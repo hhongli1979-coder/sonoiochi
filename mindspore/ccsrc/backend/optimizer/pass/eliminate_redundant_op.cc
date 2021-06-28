@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,11 +18,10 @@
 #include <memory>
 #include <utility>
 #include <unordered_map>
-#include <unordered_set>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
@@ -43,22 +42,26 @@ CNodePtr GetRealPrevCNode(const AnfNodePtr &node, size_t index, std::vector<Kern
 
   auto input0 = cnode->input(0);
   MS_EXCEPTION_IF_NULL(input0);
+  constexpr size_t kInput2 = 2;
   if (IsPrimitive(input0, prim::kPrimMakeTuple)) {
     auto temp_node = cnode->input(index + IntToSize(1));
     MS_EXCEPTION_IF_NULL(temp_node);
     pass_vector->push_back(make_pair(cnode, index + IntToSize(1)));
     return GetRealPrevCNode(temp_node, 0, pass_vector);
   } else if (IsPrimitive(input0, prim::kPrimTupleGetItem)) {
-    auto input2 = cnode->input(2);
+    auto input2 = cnode->input(kInput2);
     MS_EXCEPTION_IF_NULL(input2);
     auto value_node = input2->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
-    int item_idx = GetValue<int>(value_node->value());
+    auto item_idx = GetValue<int64_t>(value_node->value());
     pass_vector->push_back(make_pair(cnode, IntToSize(1)));
-    return GetRealPrevCNode(cnode->input(1), IntToSize(item_idx), pass_vector);
-  } else if (IsPrimitive(input0, prim::kPrimDepend) || IsPrimitive(input0, prim::kPrimControlDepend)) {
+    return GetRealPrevCNode(cnode->input(1), LongToSize(item_idx), pass_vector);
+  } else if (IsPrimitive(input0, prim::kPrimDepend)) {
     pass_vector->push_back(make_pair(cnode, IntToSize(1)));
     return GetRealPrevCNode(cnode->input(1), 0, pass_vector);
+  } else if (IsPrimitive(input0, prim::kPrimUpdateState)) {
+    pass_vector->push_back(make_pair(cnode, IntToSize(kUpdateStateRealInput)));
+    return GetRealPrevCNode(cnode->input(kUpdateStateRealInput), 0, pass_vector);
   } else {
     return nullptr;
   }
@@ -72,7 +75,8 @@ bool CastEliminateCondition(const CNodePtr &node1, const CNodePtr &node2) {
 
 bool TransDataOpEliminateCondition(const CNodePtr &node1, const CNodePtr &node2) {
   return AnfAlgo::GetInputFormat(node1, 0) == AnfAlgo::GetOutputFormat(node2, 0) &&
-         AnfAlgo::GetOutputFormat(node1, 0) == AnfAlgo::GetInputFormat(node2, 0);
+         AnfAlgo::GetOutputFormat(node1, 0) == AnfAlgo::GetInputFormat(node2, 0) &&
+         kernel::IsSameShape(AnfAlgo::GetInputDeviceShape(node2, 0), AnfAlgo::GetOutputDeviceShape(node1, 0));
 }
 
 const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const CNodePtr &prev_cnode,
@@ -89,26 +93,30 @@ const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNode
   auto pass_size = pass_vector->size();
   for (size_t idx = 1; idx <= pass_size - 1; ++idx) {
     auto nd = (*pass_vector)[idx].first;
-    if (AnfAlgo::CheckPrimitiveType(nd, prim::kPrimDepend) ||
-        AnfAlgo::CheckPrimitiveType(nd, prim::kPrimControlDepend)) {
+    if (AnfAlgo::CheckPrimitiveType(nd, prim::kPrimDepend)) {
       has_depend_node = true;
     }
-    if (users[nd].size() >= 2) {
+    if (users[nd].size() > 1) {
       has_node_used_more_than_once = true;
     }
   }
 
   // when no depend node and no node used more than once, no need to rebuild the pass nodes
+  constexpr size_t kOffset = 2;
   if (!has_depend_node) {
     return prev_cnode->input(1);
   } else if (!has_node_used_more_than_once) {
     (void)manager->Replace(prev_cnode, prev_cnode->input(1));
     return cnode->input(1);
   } else {  // rebuild the pass nodes
-    for (size_t idx = pass_size - 2; idx > 0; --idx) {
+    for (size_t idx = pass_size - kOffset; idx > 0; --idx) {
       auto new_node = func_graph->NewCNode((*pass_vector)[idx].first->inputs());
-      new_node->set_input((*pass_vector)[idx].second,
-                          (*pass_vector)[idx + 1].first->input((*pass_vector)[idx + 1].second));
+      if (idx == pass_size - kOffset) {
+        new_node->set_input((*pass_vector)[idx].second,
+                            (*pass_vector)[idx + 1].first->input((*pass_vector)[idx + 1].second));
+      } else {
+        new_node->set_input((*pass_vector)[idx].second, (*pass_vector)[idx + 1].first);
+      }
       (*pass_vector)[idx].first = new_node;
     }
     return (*pass_vector)[1].first;
@@ -164,26 +172,6 @@ const AnfNodePtr EliminateRedundantOp::Process(const FuncGraphPtr &func_graph, c
   if (cnode == nullptr || func_graph == nullptr) {
     return nullptr;
   }
-
-  if (AnfAlgo::IsGraphKernel(node)) {
-    // do eliminate for ops in graph kernel.
-    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-    MS_EXCEPTION_IF_NULL(sub_graph);
-    auto mng = sub_graph->manager();
-    MS_EXCEPTION_IF_NULL(mng);
-    std::vector<AnfNodePtr> todo;
-    kernel::GetValidKernelNodes(sub_graph, &todo);
-    for (auto &t : todo) {
-      CNodePtr t_cnode = t->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(t_cnode);
-      auto t_new_node = DoEliminate(sub_graph, t_cnode);
-      if (t_new_node != nullptr && t_new_node != t) {
-        (void)mng->Replace(t, t_new_node);
-      }
-    }
-    return node;
-  }
-  // do eliminate for single op.
   return DoEliminate(func_graph, cnode);
 }
 }  // namespace opt

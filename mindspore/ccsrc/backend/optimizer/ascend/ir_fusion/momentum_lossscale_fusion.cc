@@ -29,6 +29,9 @@ bool CheckValueNodeInputOfMul(const AnfNodePtr &node) {
   if (!node->isa<ValueNode>()) {
     return false;
   }
+  if (AnfAlgo::IsDynamicShape(node)) {
+    return false;
+  }
   std::vector<size_t> mul_input_shape = AnfAlgo::GetOutputInferShape(node, 0);
   return mul_input_shape.empty() || (mul_input_shape.size() == 1 && mul_input_shape[0] == 1);
 }
@@ -40,7 +43,9 @@ const BaseRef MomentumLossscaleFusion::DefinePattern() const {
   VarPtr X1 = std::make_shared<Var>();
   VarPtr X2 = std::make_shared<Var>();
   VarPtr X4 = std::make_shared<Var>();
-  return VectorRef({prim::kPrimApplyMomentum, X0, X1, X2, VectorRef({prim::kPrimMul, Xs}), X4});
+  // UpdateState node
+  VarPtr X5 = std::make_shared<Var>();
+  return VectorRef({prim::kPrimApplyMomentum, X0, X1, X2, VectorRef({prim::kPrimMul, Xs}), X4, X5});
 }
 
 const AnfNodePtr MomentumLossscaleFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
@@ -49,14 +54,15 @@ const AnfNodePtr MomentumLossscaleFusion::Process(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  CheckCNodeInputSize(cnode, kApplyMomentumInputNum);
-  AnfNodePtr mul = cnode->input(4);
+  CheckCNodeInputSize(cnode, kApplyMomentumInputTensorNum);
+  AnfNodePtr mul = cnode->input(kIndex4);
   MS_EXCEPTION_IF_NULL(mul);
   auto mul_cnode = mul->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(mul_cnode);
-  CheckCNodeInputSize(mul_cnode, kMulInputNum);
+  CheckCNodeInputSize(mul_cnode, kMulInputTensorNum);
   size_t value_node_index = 0;
-  for (size_t i = 1; i < kMulInputNum; ++i) {
+  // All real inputs include 1prim + x*TensorInput
+  for (size_t i = 1; i < kMulInputTensorNum + 1; ++i) {
     if (CheckValueNodeInputOfMul(mul_cnode->input(i))) {
       value_node_index = i;
       break;
@@ -67,18 +73,22 @@ const AnfNodePtr MomentumLossscaleFusion::Process(const FuncGraphPtr &func_graph
     return nullptr;
   }
   auto new_prim = std::make_shared<Primitive>(kFusedMulApplyMomentumOpName);
+  auto depend_prim = NewValueNode(prim::kPrimDepend);
+  auto depend = func_graph->NewCNode({depend_prim, cnode->input(kIndex5), cnode->input(kIndex6)});  // depend on monad
+  depend->set_abstract(cnode->input(kIndex5)->abstract());
+  depend->set_scope(cnode->input(kIndex5)->scope());
   std::vector<AnfNodePtr> new_node_inputs{NewValueNode(new_prim),
-                                          cnode->input(1),
-                                          cnode->input(2),
-                                          cnode->input(3),
-                                          mul_cnode->input(kMulInputNum - value_node_index),
-                                          cnode->input(5),
+                                          cnode->input(kIndex1),
+                                          cnode->input(kIndex2),
+                                          cnode->input(kIndex3),
+                                          mul_cnode->input(kMulInputTensorNum + 1 - value_node_index),
+                                          depend,
                                           mul_cnode->input(value_node_index)};
   auto new_node = func_graph->NewCNode(new_node_inputs);
   MS_EXCEPTION_IF_NULL(new_node);
   AnfAlgo::CopyNodeAttrs(node, new_node);
   auto input_names_value = AnfAlgo::GetNodeAttr<std::vector<std::string>>(new_node, kAttrInputNames);
-  input_names_value[3] = "x1";
+  input_names_value[kIndex3] = "x1";
   input_names_value.emplace_back("x2");
   AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(input_names_value), new_node);
   new_node->set_abstract(node->abstract());

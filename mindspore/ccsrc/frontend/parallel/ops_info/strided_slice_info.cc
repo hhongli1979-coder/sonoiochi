@@ -28,24 +28,24 @@
 
 namespace mindspore {
 namespace parallel {
-Status StridedSliceInfo::GetMask(const std::string &mask_name, int32_t *mask_value) {
+Status StridedSliceInfo::GetMask(const std::string &mask_name, int64_t *mask_value) {
   if (mask_value == nullptr) {
     return FAILED;
   }
   auto mask_iter = attrs_.find(mask_name);
   if (mask_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(mask_iter->second);
-    if (mask_iter->second->isa<Int32Imm>()) {
-      *mask_value = mask_iter->second->cast<Int32ImmPtr>()->value();
+    if (mask_iter->second->isa<Int64Imm>()) {
+      *mask_value = mask_iter->second->cast<Int64ImmPtr>()->value();
     } else {
-      MS_LOG(ERROR) << name_ << ": The value of " << mask_name << " is not int";
+      MS_LOG(ERROR) << name_ << ": The value of " << mask_name << " is not int64_t";
       return FAILED;
     }
   }
   return SUCCESS;
 }
 
-Status GetInput(const ValuePtr &input_value, std::vector<int32_t> *input) {
+Status GetInput(const ValuePtr &input_value, std::vector<int64_t> *input) {
   MS_EXCEPTION_IF_NULL(input_value);
   ValueTuplePtr value_tuple = input_value->cast<ValueTuplePtr>();
   if (value_tuple == nullptr) {
@@ -55,11 +55,11 @@ Status GetInput(const ValuePtr &input_value, std::vector<int32_t> *input) {
 
   for (auto &element : value_tuple->value()) {
     MS_EXCEPTION_IF_NULL(element);
-    if (element->isa<Int32Imm>()) {
-      int32_t value = element->cast<Int32ImmPtr>()->value();
+    if (element->isa<Int64Imm>()) {
+      int64_t value = element->cast<Int64ImmPtr>()->value();
       input->push_back(value);
     } else {
-      MS_LOG(ERROR) << "The value must be int32";
+      MS_LOG(ERROR) << "The value must be int64";
       return FAILED;
     }
   }
@@ -98,7 +98,7 @@ Status StridedSliceInfo::GetAttrs() {
 
 Status StridedSliceInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy";
     return FAILED;
   }
@@ -110,8 +110,7 @@ Status StridedSliceInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   Dimensions strategy_value = stra[0];
-  bool has_split = std::any_of(strategy_value.begin(), strategy_value.end(), [](int32_t v) { return v > 1; });
-
+  bool has_split = std::any_of(strategy_value.begin(), strategy_value.end(), [](int64_t v) { return v > 1; });
   if (has_split && has_mask_) {
     MS_LOG(ERROR) << name_ << ": When there is a mask, the input is not supported to be split";
     return FAILED;
@@ -165,8 +164,8 @@ Status StridedSliceInfo::InferTensorMap() {
   }
 
   // cannot use dev_matrix_shape_ replace inputs_shape_[0], because it may not be fully split in all devices.
-  int32_t size = SizeToInt(inputs_shape_[0].size());
-  for (int i = 0; i < size; ++i) {
+  int64_t size = SizeToLong(inputs_shape_[0].size());
+  for (int64_t i = 0; i < size; ++i) {
     tensor_map.push_back(size - i - 1);
   }
 
@@ -202,30 +201,6 @@ Status StridedSliceInfo::InferMirrorOps() {
   return SUCCESS;
 }
 
-Status StridedSliceInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": Invalid args";
-    return FAILED;
-  }
-  // infer tensor layout
-  TensorLayout input_layout, output_layout;
-  if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed.";
-    return FAILED;
-  }
-  if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed.";
-    return FAILED;
-  }
-
-  TensorInfo input_tensor_info(input_layout);
-  TensorInfo output_tensor_info(output_layout);
-
-  inputs_tensor_info_.push_back(input_tensor_info);
-  outputs_tensor_info_.push_back(output_tensor_info);
-  return SUCCESS;
-}
-
 // Note: if the batch dimension is not fully fetched, the batch strategy may not work.
 std::shared_ptr<Strategys> StridedSliceInfo::GenerateBatchStrategies() {
   split_flag_list_ = {true};
@@ -233,23 +208,10 @@ std::shared_ptr<Strategys> StridedSliceInfo::GenerateBatchStrategies() {
 }
 
 Status StridedSliceInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    return FAILED;
-  }
-
-  return SUCCESS;
+  return SetCostUnderStrategyBase(strategy);
 }
 
-Status StridedSliceInfo::GenerateStrategies(int32_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
-  if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
-  }
+std::vector<StrategyPtr> StridedSliceInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input_split(inputs_shape_[0].size(), 1);
   if (has_mask_) {
     for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
@@ -266,21 +228,11 @@ Status StridedSliceInfo::GenerateStrategies(int32_t stage_id) {
   Shapes splittable_inputs = {input_split};
 
   std::vector<StrategyPtr> sp_vector;
-  is_auto_parallel_ = true;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": generate strategies failed";
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 Status StridedSliceInfo::Init(const StrategyPtr &strategy) {

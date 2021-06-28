@@ -14,36 +14,30 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/caffe/caffe_reshape_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_reshape_parser.h"
+#include "ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto,
-                                 const caffe::LayerParameter &weight,
-                                 schema::CNodeT *op,
-                                 std::vector<schema::TensorT *> *weightVec) {
-  std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
-  attr->format = schema::Format_NCHW;
+ops::PrimitiveC *CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto prim = std::make_unique<ops::Reshape>();
 
-  const caffe::ReshapeParameter reshapeParam = proto.reshape_param();
-
+  const caffe::ReshapeParameter &reshapeParam = proto.reshape_param();
   if (!reshapeParam.has_shape()) {
-    // MS_LOGE("Reshape has no shape info, ret fail");
-    return RET_ERROR;
+    MS_LOG(ERROR) << "Reshape has no shape info, ret fail";
+    return nullptr;
   }
-
+  std::vector<int32_t> shape;
   const caffe::BlobShape &blob_shape = reshapeParam.shape();
   for (int i = 0; i < blob_shape.dim_size(); i++) {
-    attr->shape.push_back(blob_shape.dim(i));
+    shape.push_back(blob_shape.dim(i));
   }
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.type = schema::PrimitiveType_Reshape;
-  op->primitive->value.value = attr.release();
-  return RET_OK;
+  prim->AddAttr("shape", MakeValue(shape));
+
+  return prim.release();
 }
 
 CaffeNodeRegistrar g_caffeReshapeParser("Reshape", new CaffeReshapeParser());
 }  // namespace lite
 }  // namespace mindspore
-

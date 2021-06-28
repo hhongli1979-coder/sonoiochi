@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_UTILS_PROFILE_H_
-#define MINDSPORE_CCSRC_UTILS_PROFILE_H_
+#ifndef MINDSPORE_CORE_UTILS_PROFILE_H_
+#define MINDSPORE_CORE_UTILS_PROFILE_H_
 
 #include <map>
 #include <string>
@@ -221,7 +221,6 @@ class MsProfile {
   std::map<std::string, TimeStat> time_stat_;  // record time and count info from some activity
   ProfileBase *profile_ = nullptr;             // record hierarchical profile info
 };
-
 }  // namespace mindspore
 
 #ifdef ENABLE_PROFILE
@@ -230,4 +229,4 @@ class MsProfile {
 #define WITH(x) NoProfTransaction(x) -
 #endif
 
-#endif  // MINDSPORE_CCSRC_UTILS_PROFILE_H_
+#endif  // MINDSPORE_CORE_UTILS_PROFILE_H_

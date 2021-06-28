@@ -18,8 +18,9 @@ Testing Pad op in DE
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore import log as logger
 from util import diff_mse, save_and_check_md5
 
@@ -43,7 +44,7 @@ def test_pad_op():
               pad_op,
               ]
 
-    data1 = data1.map(input_columns=["image"], operations=ctrans)
+    data1 = data1.map(operations=ctrans, input_columns=["image"])
 
     # Second dataset
     transforms = [
@@ -51,11 +52,12 @@ def test_pad_op():
         py_vision.Pad(100),
         py_vision.ToTensor(),
     ]
-    transform = py_vision.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform())
+    data2 = data2.map(operations=transform, input_columns=["image"])
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         c_image = item1["image"]
         py_image = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
 
@@ -69,6 +71,26 @@ def test_pad_op():
         logger.info("mse is {}".format(mse))
         assert mse < 0.01
 
+
+def test_pad_op2():
+    """
+    Test Pad op2
+    """
+    logger.info("test padding parameter with size 2")
+
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    decode_op = c_vision.Decode()
+    resize_op = c_vision.Resize([90, 90])
+    pad_op = c_vision.Pad((100, 9,))
+    ctrans = [decode_op, resize_op, pad_op]
+
+    data1 = data1.map(operations=ctrans, input_columns=["image"])
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(data["image"].shape)
+        # It pads left, top with 100 and right, bottom with 9,
+        # so the final size of image is 90 + 100 + 9 = 199
+        assert data["image"].shape[0] == 199
+        assert data["image"].shape[1] == 199
 
 
 def test_pad_grayscale():
@@ -85,15 +107,15 @@ def test_pad_grayscale():
         (lambda image: (image.transpose(1, 2, 0) * 255).astype(np.uint8))
     ]
 
-    transform = py_vision.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform())
+    data1 = data1.map(operations=transform, input_columns=["image"])
 
     # if input is grayscale, the output dimensions should be single channel
     pad_gray = c_vision.Pad(100, fill_value=(20, 20, 20))
-    data1 = data1.map(input_columns=["image"], operations=pad_gray)
+    data1 = data1.map(operations=pad_gray, input_columns=["image"])
     dataset_shape_1 = []
-    for item1 in data1.create_dict_iterator():
+    for item1 in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         c_image = item1["image"]
         dataset_shape_1.append(c_image.shape)
 
@@ -105,9 +127,9 @@ def test_pad_grayscale():
     ctrans = [decode_op, pad_gray]
     dataset_shape_2 = []
 
-    data2 = data2.map(input_columns=["image"], operations=ctrans)
+    data2 = data2.map(operations=ctrans, input_columns=["image"])
 
-    for item2 in data2.create_dict_iterator():
+    for item2 in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
         c_image = item2["image"]
         dataset_shape_2.append(c_image.shape)
 
@@ -131,7 +153,7 @@ def test_pad_md5():
               pad_op,
               ]
 
-    data1 = data1.map(input_columns=["image"], operations=ctrans)
+    data1 = data1.map(operations=ctrans, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -140,8 +162,8 @@ def test_pad_md5():
         py_vision.Pad(150),
         py_vision.ToTensor(),
     ]
-    transform = py_vision.ComposeOp(pytrans)
-    data2 = data2.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.py_transforms.Compose(pytrans)
+    data2 = data2.map(operations=transform, input_columns=["image"])
     # Compare with expected md5 from images
     filename1 = "pad_01_c_result.npz"
     save_and_check_md5(data1, filename1, generate_golden=GENERATE_GOLDEN)

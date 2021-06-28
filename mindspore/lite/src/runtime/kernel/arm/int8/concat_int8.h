@@ -18,28 +18,56 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONCAT_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include <limits>
+#include "nnacl/int8/concat_int8.h"
+#include "include/errorcode.h"
+#include "src/inner_kernel.h"
 #include "include/context.h"
-#include "src/runtime/kernel/arm/base/concat_base.h"
-
-using mindspore::lite::Context;
 
 namespace mindspore::kernel {
-class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
+class ConcatInt8CPUKernel : public InnerKernel {
  public:
-  ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; }
+  ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs, const mindspore::lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    concat_param_ = reinterpret_cast<ConcatParameter *>(op_parameter_);
+  }
+  ~ConcatInt8CPUKernel() override {
+    if (input_data_ != nullptr) {
+      free(input_data_);
+    }
+    int *output_shape = concat_param_->output_shapes_;
+    if (output_shape != nullptr) {
+      free(output_shape);
+    }
+    for (std::size_t i = 0; i < in_tensors().size(); i++) {
+      int *input_shape = concat_param_->input_shapes_[i];
+      if (input_shape != nullptr) {
+        free(input_shape);
+      }
+    }
+    if (concat_param_->input_shapes_ != nullptr) {
+      free(concat_param_->input_shapes_);
+    }
+    if (concat_param_->quant_arg_.in_args_ != nullptr) {
+      free(concat_param_->quant_arg_.in_args_);
+    }
+  }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoExecute(int task_id);
 
  private:
-  ConcatQuantArg *quant_concat_parm_;
+  int64_t before_axis_size = 0;
+  int64_t count_unit_ = 0;
+  int8_t **input_data_ = nullptr;
+  int8_t *output_data_ = nullptr;
+  ConcatParameter *concat_param_ = nullptr;
 };
+
+int ConcatInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONCAT_INT8_H_
-

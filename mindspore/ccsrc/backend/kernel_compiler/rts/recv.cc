@@ -18,15 +18,12 @@
 #include <memory>
 #include "runtime/stream.h"
 #include "utils/ms_context.h"
-#include "runtime/device/ascend/ascend_stream_assign.h"
 #include "framework/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace kernel {
-using ge::model_runner::EventWaitTaskInfo;
-using mindspore::device::ascend::AscendStreamAssign;
+using mindspore::ge::model_runner::EventWaitTaskInfo;
 using EventWaitTaskInfoPtr = std::shared_ptr<EventWaitTaskInfo>;
 
 RecvKernel::RecvKernel() { event_id_ = 0; }
@@ -45,8 +42,8 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool RecvKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                        const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool RecvKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                        const std::vector<AddressPtr> &, void *stream_ptr) {
   rtEvent_t stream_event{};
   auto status = rtStreamWaitEvent(stream_ptr, stream_event);
   if (status != RT_ERROR_NONE) {

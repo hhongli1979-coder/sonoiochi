@@ -14,23 +14,59 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_constant_parser.h"
+#include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_constant_parser.h"
+#include "tools/converter/parser/onnx/onnx_model_parser.h"
+#include "tools/converter/ops/ops_def.h"
+#include "tools/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph,
-                                 const onnx::NodeProto &onnx_node,
-                                 schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Constant;
-    op->primitive->value.value = nullptr;
+STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_tensor, ops::PrimitiveC *prim) {
+  auto data_type =
+    OnnxModelParser::GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(onnx_const_tensor.data_type()));
+  if (data_type == kTypeUnknown) {
+    MS_LOG(ERROR) << "not support onnx data type "
+                  << static_cast<onnx::TensorProto_DataType>(onnx_const_tensor.data_type());
+    return RET_ERROR;
   }
+  std::vector<int64_t> shape_vector(onnx_const_tensor.dims().begin(), onnx_const_tensor.dims().end());
+  auto tensor_info = std::make_shared<tensor::Tensor>(data_type, shape_vector);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "new a tensor::Tensor failed.";
+    return RET_ERROR;
+  }
+  if (OnnxModelParser::CopyOnnxTensorData(onnx_const_tensor, tensor_info) != RET_OK) {
+    MS_LOG(ERROR) << "get value failed.";
+    return RET_ERROR;
+  }
+  prim->set_attr("const_data", tensor_info);
   return RET_OK;
+}
+
+ops::PrimitiveC *OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<lite::Constant>();
+
+  for (const auto &attr : onnx_node.attribute()) {
+    if (attr.name() == "sparse_value") {
+      MS_LOG(WARNING) << "sparse_value";
+      continue;
+    }
+    if (attr.name() == "value") {
+      const auto &const_tensor = attr.t();
+      if (AddDataInfoAttr(const_tensor, prim.get()) != RET_OK) {
+        MS_LOG(ERROR) << "add basic attr failed.";
+        return nullptr;
+      }
+    } else {
+      MS_LOG(ERROR) << "processing Constant op attr " << attr.name() << " not implemented";
+      return nullptr;
+    }
+  }
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxConstantParser("Constant", new OnnxConstantParser());
 }  // namespace lite
 }  // namespace mindspore
-

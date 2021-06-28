@@ -45,10 +45,10 @@ def test_simple_sync_wait():
 
     aug = Augment(0)
     dataset = dataset.sync_wait(condition_name="policy", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
     dataset = dataset.batch(batch_size)
     count = 0
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert data["input"][0] == count
         count += batch_size
         data = {"loss": count}
@@ -68,11 +68,11 @@ def test_simple_shuffle_sync():
     aug = Augment(0)
     dataset = dataset.shuffle(shuffle_size)
     dataset = dataset.sync_wait(condition_name="policy", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
     dataset = dataset.batch(batch_size)
 
     count = 0
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         count += 1
         data = {"loss": count}
         dataset.sync_update(condition_name="policy", data=data)
@@ -91,14 +91,14 @@ def test_two_sync():
     # notice that with our design, we need to have step_size = shuffle size
     dataset = dataset.sync_wait(condition_name="every batch", callback=aug.update)
 
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
 
     dataset = dataset.sync_wait(num_batch=2, condition_name="every 2 batches")
 
     dataset = dataset.batch(batch_size)
 
     count = 0
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         count += 1
         data = {"loss": count}
         dataset.sync_update(condition_name="every batch", data=data)
@@ -116,13 +116,13 @@ def test_sync_epoch():
 
     aug = Augment(0)
     dataset = dataset.sync_wait(condition_name="policy", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
     dataset = dataset.batch(batch_size, drop_remainder=True)
 
     for _ in range(3):
         aug.update({"loss": 0})
         count = 0
-        for data in dataset.create_dict_iterator():
+        for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert data["input"][0] == count
             count += batch_size
             data = {"loss": count}
@@ -139,17 +139,18 @@ def test_multiple_iterators():
 
     aug = Augment(0)
     dataset = dataset.sync_wait(condition_name="policy", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
     dataset = dataset.batch(batch_size, drop_remainder=True)
     # 2nd dataset
     dataset2 = ds.GeneratorDataset(gen, column_names=["input"])
 
     aug = Augment(0)
     dataset2 = dataset2.sync_wait(condition_name="policy", callback=aug.update)
-    dataset2 = dataset2.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset2 = dataset2.map(operations=[aug.preprocess], input_columns=["input"])
     dataset2 = dataset2.batch(batch_size, drop_remainder=True)
 
-    for item1, item2 in zip(dataset.create_dict_iterator(), dataset2.create_dict_iterator()):
+    for item1, item2 in zip(dataset.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            dataset2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         assert item1["input"][0] == item2["input"][0]
         data1 = {"loss": item1["input"][0]}
         data2 = {"loss": item2["input"][0]}
@@ -168,7 +169,7 @@ def test_sync_exception_01():
 
     aug = Augment(0)
     dataset = dataset.sync_wait(condition_name="policy", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
 
     with pytest.raises(RuntimeError) as e:
         dataset.shuffle(shuffle_size)
@@ -186,7 +187,7 @@ def test_sync_exception_02():
     aug = Augment(0)
     dataset = dataset.sync_wait(condition_name="every batch", callback=aug.update)
 
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
 
     with pytest.raises(RuntimeError) as e:
         dataset.sync_wait(num_batch=2, condition_name="every batch")
@@ -219,10 +220,10 @@ def test_sync_exception_04():
     aug = Augment(0)
     # try to create dataset with batch_size < 0
     dataset = dataset.sync_wait(condition_name="every batch", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
     count = 0
     with pytest.raises(RuntimeError) as e:
-        for _ in dataset.create_dict_iterator():
+        for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             count += 1
             data = {"loss": count}
             dataset.sync_update(condition_name="every batch", num_batch=-1, data=data)
@@ -240,15 +241,48 @@ def test_sync_exception_05():
     aug = Augment(0)
     # try to create dataset with batch_size < 0
     dataset = dataset.sync_wait(condition_name="every batch", callback=aug.update)
-    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.map(operations=[aug.preprocess], input_columns=["input"])
     with pytest.raises(RuntimeError) as e:
-        for _ in dataset.create_dict_iterator():
+        for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             dataset.disable_sync()
             count += 1
             data = {"loss": count}
             dataset.disable_sync()
             dataset.sync_update(condition_name="every", data=data)
     assert "Condition name not found" in str(e.value)
+
+
+def test_simple_sync_wait_empty_condition_name():
+    """ callback is none, sync_wait and sync_update's condition_name is empty string ('') """
+    logger.info("test_simple_sync_wait_empty_condition_name")
+    batch_size = 10
+    dataset = ds.GeneratorDataset(gen, column_names=["input"])
+
+    aug = Augment(0)
+    dataset = dataset.sync_wait(condition_name='', num_batch=1)
+    dataset = dataset.map(input_columns=["input"], operations=[aug.preprocess])
+    dataset = dataset.batch(batch_size)
+
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        count += 1
+        data = {"loss": count}
+        dataset.sync_update(condition_name="", data=data)
+
+
+def test_sync_exception_06():
+    """
+    Test sync: with string batch size
+    """
+    logger.info("test_sync_exception_03")
+
+    dataset = ds.GeneratorDataset(gen, column_names=["input"])
+
+    aug = Augment(0)
+    # try to create dataset with batch_size < 0
+    with pytest.raises(TypeError) as e:
+        dataset.sync_wait(condition_name="every batch", num_batch="123", callback=aug.update)
+    assert "is not of type [<class 'int'>]" in str(e.value)
 
 
 if __name__ == "__main__":
@@ -260,5 +294,7 @@ if __name__ == "__main__":
     test_sync_exception_03()
     test_sync_exception_04()
     test_sync_exception_05()
+    test_sync_exception_06()
     test_sync_epoch()
     test_multiple_iterators()
+    test_simple_sync_wait_empty_condition_name()

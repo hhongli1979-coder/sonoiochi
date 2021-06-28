@@ -13,11 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Loss scale manager abstract class."""
-from .._checkparam import Validator as validator
-from .._checkparam import Rel
-from .. import nn
 
-__all__ = ["LossScaleManager", "FixedLossScaleManager", "DynamicLossScaleManager"]
+from .._checkparam import Validator as validator
+from .. import nn
 
 
 class LossScaleManager:
@@ -35,17 +33,31 @@ class LossScaleManager:
     def get_update_cell(self):
         """Get the loss scaling update logic cell."""
 
+
 class FixedLossScaleManager(LossScaleManager):
     """
     Fixed loss-scale manager.
 
     Args:
-        loss_scale (float): Loss scale. Default: 128.0.
-        drop_overflow_update (bool): whether to do optimizer if there is overflow. Default: True.
+        loss_scale (float): Loss scale. Note that if `drop_overflow_update` is set to False, the value of `loss_scale`
+            in optimizer that you used need to be set to the same value as here. Default: 128.0.
+        drop_overflow_update (bool): Whether to execute optimizer if there is an overflow. If True, the optimizer will
+            not executed when overflow occurs. Default: True.
 
     Examples:
+        >>> from mindspore import Model, nn, FixedLossScaleManager
+        >>>
+        >>> net = Net()
+        >>> #1) Drop the parameter update if there is an overflow
         >>> loss_scale_manager = FixedLossScaleManager()
-        >>> model = Model(net, loss_scale_manager=loss_scale_manager)
+        >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)
+        >>>
+        >>> #2) Execute parameter update even if overflow occurs
+        >>> loss_scale = 1024
+        >>> loss_scale_manager = FixedLossScaleManager(loss_scale, False)
+        >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9, loss_scale=loss_scale)
+        >>> model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)
     """
     def __init__(self, loss_scale=128.0, drop_overflow_update=True):
         if loss_scale < 1:
@@ -55,23 +67,39 @@ class FixedLossScaleManager(LossScaleManager):
         self._drop_overflow_update = drop_overflow_update
 
     def get_loss_scale(self):
-        """Get loss scale value."""
+        """
+        Get loss scale value.
+
+        Returns:
+            bool, `loss_scale` value.
+        """
         return self._loss_scale
 
     def get_drop_overflow_update(self):
-        """Get the flag whether to drop optimizer update when there is overflow happened"""
+        """
+        Get the flag whether to drop optimizer update when there is an overflow.
+
+        Returns:
+            bool, `drop_overflow_update` value.
+        """
         return self._drop_overflow_update
 
     def update_loss_scale(self, overflow):
         """
-        Update loss scale value.
+        Update loss scale value. The interface at `FixedLossScaleManager` will do nothing.
 
         Args:
             overflow (bool): Whether it overflows.
         """
 
     def get_update_cell(self):
-        "Returns the cell for `TrainOneStepWithLossScaleCell`"
+        """
+        Returns the update cell for `TrainOneStepWithLossScaleCell`.
+
+        Returns:
+            None or Cell. Cell object, used to update `loss_scale`, when `drop_overflow_update` is True. None when
+            `drop_overflow_update` is False.
+        """
         if not self._drop_overflow_update:
             return None
         return nn.FixedLossScaleUpdateCell(self._loss_scale)
@@ -82,13 +110,18 @@ class DynamicLossScaleManager(LossScaleManager):
     Dynamic loss-scale manager.
 
     Args:
-        init_loss_scale (float): Init loss scale. Default: 2**24.
+        init_loss_scale (float): Initialize loss scale. Default: 2**24.
         scale_factor (int): Coefficient of increase and decrease. Default: 2.
         scale_window (int): Maximum continuous normal steps when there is no overflow. Default: 2000.
 
     Examples:
+        >>> from mindspore import Model, nn
+        >>> from mindspore.train.loss_scale_manager import DynamicLossScaleManager
+        >>>
+        >>> net = Net()
         >>> loss_scale_manager = DynamicLossScaleManager()
-        >>> model = Model(net, loss_scale_manager=loss_scale_manager)
+        >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)
     """
     def __init__(self,
                  init_loss_scale=2 ** 24,
@@ -97,7 +130,7 @@ class DynamicLossScaleManager(LossScaleManager):
         if init_loss_scale < 1.0:
             raise ValueError("Loss scale value should be > 1")
         self.loss_scale = init_loss_scale
-        validator.check_integer("scale_window", scale_window, 0, Rel.GT, self.__class__.__name__)
+        validator.check_positive_int(scale_window, "scale_window", self.__class__.__name__)
         self.scale_window = scale_window
         if scale_factor <= 0:
             raise ValueError("Scale factor should be > 1")
@@ -110,7 +143,12 @@ class DynamicLossScaleManager(LossScaleManager):
         self.bad_step = 0
 
     def get_loss_scale(self):
-        """Get loss scale value."""
+        """
+        Get loss scale value.
+
+        Returns:
+            bool, `loss_scale` value.
+        """
         return self.loss_scale
 
     def update_loss_scale(self, overflow):
@@ -118,7 +156,7 @@ class DynamicLossScaleManager(LossScaleManager):
         Update loss scale value.
 
         Args:
-            overflow: Boolean. Whether it overflows.
+            overflow (bool): Whether it overflows.
         """
         if overflow:
             self.loss_scale = max(self.loss_scale * self.decrease_ratio, 1)
@@ -135,9 +173,19 @@ class DynamicLossScaleManager(LossScaleManager):
         self.cur_iter += 1
 
     def get_drop_overflow_update(self):
-        """Get the flag whether to drop optimizer update when there is overflow happened"""
+        """
+        Get the flag whether to drop optimizer update when there is an overflow.
+
+        Returns:
+            bool, always return True at `DynamicLossScaleManager`.
+        """
         return True
 
     def get_update_cell(self):
-        "Returns the cell for `TrainOneStepWithLossScaleCell`"
+        """
+        Returns the update cell for `TrainOneStepWithLossScaleCell`.
+
+        Returns:
+            Cell, cell object used to update `loss_scale`.
+        """
         return nn.DynamicLossScaleUpdateCell(self.loss_scale, self.scale_factor, self.scale_window)

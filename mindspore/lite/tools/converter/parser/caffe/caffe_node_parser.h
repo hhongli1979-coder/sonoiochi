@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_
-#define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_
 
 #include <string>
 #include <vector>
 #include "google/protobuf/message.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
-#include "tools/converter/parser/caffe/caffe.pb.h"
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser.h"
+#include "schema/inner/model_generated.h"
+#include "proto/caffe.pb.h"
+#include "tools/converter/parser/caffe/caffe_node_parser.h"
 #include "include/errorcode.h"
+#include "src/common/log_adapter.h"
+#include "ops/primitive_c.h"
+#include "mindspore/core/utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace lite {
-
 class CaffeNodeParser {
  public:
-  explicit CaffeNodeParser(const std::string &nodeName) : name(nodeName) {}
+  explicit CaffeNodeParser(const std::string nodeName) : name(nodeName) {}
 
   virtual ~CaffeNodeParser() {}
 
-  virtual int Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
-                       std::vector<schema::TensorT *> *weightVec) = 0;
+  virtual ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+    return nullptr;
+  }
 
  protected:
-  const std::string &name;
+  const std::string name;
 };
 
 schema::TensorT *ConvertWeight(const caffe::BlobProto &proto);
@@ -47,5 +50,4 @@ STATUS ConvertShape(const caffe::BlobProto &proto, std::vector<int32_t> *shape);
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_

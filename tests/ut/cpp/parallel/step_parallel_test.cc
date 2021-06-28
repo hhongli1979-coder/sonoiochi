@@ -20,6 +20,7 @@
 #include "debug/draw.h"
 #include "frontend/operator/ops.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace parallel {
@@ -30,8 +31,6 @@ class TestStepParallel : public UT::Common {
   void SetUp();
   void TearDown() {}
 };
-
-void TestStepParallel::SetUp() { UT::InitPythonPath(); }
 
 void Init_Device_Manager() {
   RankList dev_list;
@@ -51,27 +50,23 @@ void Init_Device_Manager() {
   g_device_manager->Init(dev_list, local_dev, stage_map, "hccl");
 }
 
-CNodePtr Make_Node(Shape x, Shape y, Shape out, int condition = 0) {
-  std::vector<int32_t> x_shape;
-  std::vector<int32_t> y_shape;
-  std::vector<int32_t> out_shape;
+void TestStepParallel::SetUp() {
+  UT::InitPythonPath();
+  Init_Device_Manager();
+}
+
+CNodePtr Make_Node(Shape x, Shape y, Shape out, int64_t condition = 0) {
   FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
   ParameterPtr param1 = func_graph->add_parameter();
   ParameterPtr param2 = func_graph->add_parameter();
-  (void)std::transform(x.begin(), x.end(), std::back_inserter(x_shape),
-                       [](const int64_t &value) { return static_cast<int>(value); });
-  (void)std::transform(y.begin(), y.end(), std::back_inserter(y_shape),
-                       [](const int64_t &value) { return static_cast<int>(value); });
-  (void)std::transform(out.begin(), out.end(), std::back_inserter(out_shape),
-                       [](const int64_t &value) { return static_cast<int>(value); });
   param1->set_name("x");
   param2->set_name("y");
   BaseShapePtr shape1 = std::make_shared<abstract::Shape>(x);
   BaseShapePtr shape2 = std::make_shared<abstract::Shape>(y);
   BaseShapePtr shape3 = std::make_shared<abstract::Shape>(out);
-  std::shared_ptr<tensor::Tensor> inputs_x = std::make_shared<tensor::Tensor>(kNumberTypeInt32, x_shape);
-  std::shared_ptr<tensor::Tensor> inputs_y = std::make_shared<tensor::Tensor>(kNumberTypeInt32, y_shape);
-  std::shared_ptr<tensor::Tensor> inputs_out = std::make_shared<tensor::Tensor>(kNumberTypeInt32, out_shape);
+  std::shared_ptr<tensor::Tensor> inputs_x = std::make_shared<tensor::Tensor>(kNumberTypeInt32, x);
+  std::shared_ptr<tensor::Tensor> inputs_y = std::make_shared<tensor::Tensor>(kNumberTypeInt32, y);
+  std::shared_ptr<tensor::Tensor> inputs_out = std::make_shared<tensor::Tensor>(kNumberTypeInt32, out);
   AbstractBasePtr abstract1 = abstract::FromValue(inputs_x, true);
   AbstractBasePtr abstract2 = abstract::FromValue(inputs_y, true);
   AbstractBasePtr abstract3 = abstract::FromValue(inputs_out, true);
@@ -85,8 +80,7 @@ CNodePtr Make_Node(Shape x, Shape y, Shape out, int condition = 0) {
       break;
     }
     case 1: {
-      abstract1->set_shape(nullptr);
-      param1->set_abstract(abstract1);
+      // Don't set abstract of param1, expecting a exception raised.
       param2->set_abstract(abstract2);
       break;
     }
@@ -95,7 +89,7 @@ CNodePtr Make_Node(Shape x, Shape y, Shape out, int condition = 0) {
       abstract2->set_shape(shape2);
       param1->set_abstract(abstract1);
       param2->set_abstract(abstract2);
-      abstract3 = abstract::FromValue(1, false);
+      abstract3 = abstract::FromValue(static_cast<int64_t>(1), false);
       break;
     }
     case 3: {
@@ -120,12 +114,12 @@ CNodePtr Make_Node(Shape x, Shape y, Shape out, int condition = 0) {
   return node;
 }
 
-FuncGraphManagerPtr Make_Manager(int condition = 0) {
-  std::vector<int32_t> inputs_x = {64, 32};
-  std::vector<int32_t> inputs_y = {32, 64};
-  std::vector<int32_t> inputs_z = {64, 128};
-  std::vector<int32_t> outputs_1 = {64, 64};
-  std::vector<int32_t> outputs_2 = {64, 128};
+FuncGraphManagerPtr Make_Manager(int64_t condition = 0) {
+  std::vector<int64_t> inputs_x = {64, 32};
+  std::vector<int64_t> inputs_y = {32, 64};
+  std::vector<int64_t> inputs_z = {64, 128};
+  std::vector<int64_t> outputs_1 = {64, 64};
+  std::vector<int64_t> outputs_2 = {64, 128};
   FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
   ParameterPtr param1 = func_graph->add_parameter();
   ParameterPtr param2 = func_graph->add_parameter();
@@ -185,11 +179,11 @@ FuncGraphManagerPtr Make_Manager(int condition = 0) {
   prim2->AddAttr("strategy", var2);
   switch (condition) {
     case 1: {
-      prim1->set_attr("strategy", MakeValue(0));
+      prim1->set_attr("strategy", MakeValue(static_cast<int64_t>(0)));
       break;
     }
     case 2: {
-      std::vector<ValuePtr> elements_t = {MakeValue(0)};
+      std::vector<ValuePtr> elements_t = {MakeValue(static_cast<int64_t>(0))};
       ValueTuplePtr var_t = std::make_shared<ValueTuple>(elements_t);
       prim1->set_attr("strategy", var_t);
       break;
@@ -217,7 +211,7 @@ TEST_F(TestStepParallel, GetPythonPath1) {
 }
 
 TEST_F(TestStepParallel, GetPythonPath2) {
-  OperatorName operator_name = "TensorAdd";
+  OperatorName operator_name = "Add";
   const std::string expect = "mindspore.ops.operations";
   auto temp = parallel::GetOpPythonPath(operator_name);
   ASSERT_EQ(temp, expect);
@@ -277,15 +271,6 @@ TEST_F(TestStepParallel, ExtractShape3) {
   std::vector<Shapes> shape_expect = {inputs_shape, inputs_shape};
   std::vector<Shapes> shape_test = ExtractShape(node);
   ASSERT_EQ(shape_test, shape_expect);
-}
-
-TEST_F(TestStepParallel, ExtractShape4) {
-  Shape inputs_x_dims = {64, 32};
-  Shape inputs_y_dims = {32, 64};
-  Shape outputs_dims = {64, 64};
-  CNodePtr node = Make_Node(inputs_x_dims, inputs_y_dims, outputs_dims, 2);
-  Shapes inputs_shape = std::vector<Shape>{inputs_x_dims, inputs_y_dims};
-  EXPECT_THROW({ ExtractShape(node); }, std::runtime_error);
 }
 
 TEST_F(TestStepParallel, CreatOpInstance) {
@@ -353,18 +338,17 @@ TEST_F(TestStepParallel, CreatOpInstance1) {
 }
 
 TEST_F(TestStepParallel, OperatorInstance) {
-  Init_Device_Manager();
-  // creat attrs and prim
+  // create  attrs and prim
   PrimitivePtr prim = NewValueNode(prim::kPrimMatMul)->value()->cast<PrimitivePtr>();
   ValuePtr transpose_a = MakeValue(false);
   ValuePtr transpose_b = MakeValue(false);
   prim->set_attr("transpose_a", transpose_a);
   prim->set_attr("transpose_b", transpose_b);
   auto attrs = prim->attrs();
-  // creat strategy
+  // create  strategy
   Strategys strategy = {{2, 2}, {2, 4}};
   StrategyPtr strategyPtr = parallel::NewStrategy(0, strategy);
-  // creat shape
+  // create  shape
   Shapes inputs_shape = std::vector<Shape>{{64, 32}, {32, 64}};
   Shapes outputs_shape = std::vector<Shape>{{64, 64}};
   std::vector<Shapes> shape = {inputs_shape, outputs_shape};
@@ -377,7 +361,6 @@ TEST_F(TestStepParallel, OperatorInstance) {
 }
 
 TEST_F(TestStepParallel, ExtractInformation) {
-  Init_Device_Manager();
   FuncGraphManagerPtr manager = Make_Manager();
   FuncGraphSet graphs = manager->func_graphs();
   FuncGraphPtr graph = *graphs.begin();
@@ -387,7 +370,6 @@ TEST_F(TestStepParallel, ExtractInformation) {
 }
 
 TEST_F(TestStepParallel, ExtractInformation2) {
-  Init_Device_Manager();
   FuncGraphManagerPtr manager = Make_Manager(2);
   FuncGraphSet graphs = manager->func_graphs();
   FuncGraphPtr graph = *graphs.begin();
@@ -397,7 +379,6 @@ TEST_F(TestStepParallel, ExtractInformation2) {
 }
 
 TEST_F(TestStepParallel, ExtractInformation3) {
-  Init_Device_Manager();
   FuncGraphManagerPtr manager = Make_Manager(3);
   FuncGraphSet graphs = manager->func_graphs();
   FuncGraphPtr graph = *graphs.begin();
@@ -407,7 +388,6 @@ TEST_F(TestStepParallel, ExtractInformation3) {
 }
 
 TEST_F(TestStepParallel, ForwardCommunication1) {
-  Init_Device_Manager();
   ValuePtr attr0_value = MakeValue(REDUCE_OP_SUM);
   ValuePtr attr1_value = MakeValue("0-1-2");
   Attr attr0 = std::make_pair("op", attr0_value);
@@ -433,7 +413,7 @@ TEST_F(TestStepParallel, ForwardCommunication1) {
     PrimitivePtr prim = cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
     if (prim->name() == "MatMul") {
       ForwardCommunication(op_list, cnode);
-      draw::Draw("./forwardcommunication.dot", func_graph);
+      draw::Draw("forwardcommunication.dot", func_graph);
     }
   }
   AnfNodeSet after_nodes = manager->all_nodes();
@@ -443,7 +423,7 @@ TEST_F(TestStepParallel, ForwardCommunication1) {
     }
     auto &inputs = node->cast<CNodePtr>()->inputs();
     PrimitivePtr prim = inputs[0]->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
-    if (prim->name() == "return" || prim->name() == "MatMul") {
+    if (prim->name() == "Return" || prim->name() == "MatMul") {
       if (!inputs[1]->isa<Parameter>()) {
         CNodePtr pre_node = inputs[1]->cast<CNodePtr>();
         PrimitivePtr pre_prim = pre_node->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
@@ -507,8 +487,7 @@ TEST_F(TestStepParallel, ForwardCommunication3) {
 }
 
 TEST_F(TestStepParallel, GetTensorInLayout) {
-  Init_Device_Manager();
-  // creat attrs and prim
+  // create  attrs and prim
   FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
   Shape inputs_x_dims = {64, 32};
   Shape inputs_y_dims = {32, 64};
@@ -522,10 +501,10 @@ TEST_F(TestStepParallel, GetTensorInLayout) {
   prim->set_attr("transpose_a", transpose_a);
   prim->set_attr("transpose_b", transpose_b);
   auto attrs = prim->attrs();
-  // creat strategy
+  // create  strategy
   Strategys strategy = {{2, 2}, {2, 4}};
   StrategyPtr strategyPtr = parallel::NewStrategy(0, strategy);
-  // creat shape
+  // create  shape
   Shapes inputs_shape = std::vector<Shape>{{64, 32}, {32, 64}};
   Shapes outputs_shape = std::vector<Shape>{{64, 64}};
   std::vector<Shapes> shape = {inputs_shape, outputs_shape};

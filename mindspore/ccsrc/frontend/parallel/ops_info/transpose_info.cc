@@ -27,18 +27,7 @@
 
 namespace mindspore {
 namespace parallel {
-Status TransposeInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Invalid strategy.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Invalid strategy.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
-}
+Status TransposeInfo::CheckStrategy(const StrategyPtr &strategy) { return CheckStrategyValue(strategy, inputs_shape_); }
 
 Status TransposeInfo::InferDevMatrixShape() {
   Strategys stra = strategy_->GetInputDim();
@@ -79,8 +68,8 @@ Status TransposeInfo::ComputeAxis() {
   axis_v_.clear();
   for (auto &element : elements) {
     MS_EXCEPTION_IF_NULL(element);
-    if (element->isa<Int32Imm>()) {
-      int32_t axis = element->cast<Int32ImmPtr>()->value();
+    if (element->isa<Int64Imm>()) {
+      int64_t axis = element->cast<Int64ImmPtr>()->value();
       axis_v_.push_back(axis);
     } else {
       MS_LOG(ERROR) << name_ << ": The value of axis must be int32.";
@@ -88,7 +77,7 @@ Status TransposeInfo::ComputeAxis() {
     }
   }
 
-  for (int32_t i = 0; i < SizeToInt(axis_v_.size()); i++) {
+  for (int64_t i = 0; i < SizeToLong(axis_v_.size()); i++) {
     auto iter = std::find(axis_v_.begin(), axis_v_.end(), i);
     if (iter == axis_v_.end()) {
       MS_LOG(ERROR) << name_ << ": axis_v_ must be a permutation.";
@@ -107,72 +96,15 @@ Status TransposeInfo::InferTensorMap() {
 
   Shape tensor_map_index_input;
   for (size_t j = 0; j < inputs_shape_[0].size(); ++j) {
-    tensor_map_index_input.push_back(SizeToInt(inputs_shape_[0].size() - j - 1));
+    tensor_map_index_input.push_back(SizeToLong(inputs_shape_[0].size() - j - 1));
   }
   inputs_tensor_map_.push_back(tensor_map_index_input);
 
   Shape tensor_map_index_output = tensor_map_index_input;
-  for (uint32_t i = 0; i < tensor_map_index_output.size(); i++) {
-    tensor_map_index_output[i] = tensor_map_index_input[IntToUint(axis_v_[i])];
+  for (uint64_t i = 0; i < tensor_map_index_output.size(); i++) {
+    tensor_map_index_output[i] = tensor_map_index_input[LongToUlong(axis_v_[i])];
   }
   outputs_tensor_map_.push_back(tensor_map_index_output);
-  return SUCCESS;
-}
-
-// the output tensor strategy is the permutation of input tensor strategy, the permutation is axis_v
-Strategys TransposeInfo::GetOutputsStrategy() {
-  Strategys outputs_strategy;
-  Dimensions strategy = input_strategy_;
-  for (uint32_t i = 0; i < strategy.size(); i++) {
-    strategy[i] = input_strategy_[IntToUint(axis_v_[i])];
-  }
-  outputs_strategy.push_back(strategy);
-  return outputs_strategy;
-}
-
-Status TransposeInfo::InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout) {
-  if ((inputs_layout == nullptr) || (outputs_layout == nullptr)) {
-    MS_LOG(ERROR) << name_ << ": InferTensorLayout: the layout is null.";
-    return FAILED;
-  }
-  Shape shape_in = inputs_shape_.at(0);
-  TensorMap tensor_map_in = inputs_tensor_map_.at(0);
-  Shape shape_out = outputs_shape_.at(0);
-  TensorMap tensor_map_out = outputs_tensor_map_.at(0);
-
-  TensorLayout tensor_layout_in, tensor_layout_out;
-  if ((tensor_layout_in.InitFromVector(dev_matrix_shape_, tensor_map_in, shape_in) != SUCCESS) ||
-      (tensor_layout_out.InitFromVector(dev_matrix_shape_, tensor_map_out, shape_out) != SUCCESS)) {
-    return FAILED;
-  }
-
-  inputs_layout->push_back(tensor_layout_in);
-  outputs_layout->push_back(tensor_layout_out);
-  return SUCCESS;
-}
-
-Status TransposeInfo::InferTensorInfo() {
-  Shapes inputs_slice_shape, outputs_slice_shape;
-  Strategys inputs_strategy = strategy_->GetInputDim();
-  Strategys outputs_strategy = GetOutputsStrategy();
-  if (InferSliceShape(inputs_strategy, outputs_strategy, &inputs_slice_shape, &outputs_slice_shape) != SUCCESS) {
-    return FAILED;
-  }
-
-  TensorLayouts inputs_layout, outputs_layout;
-  if (InferTensorLayout(&inputs_layout, &outputs_layout) != SUCCESS) {
-    return FAILED;
-  }
-  TensorLayout tensor_layout_in = inputs_layout.at(0);
-  TensorLayout tensor_layout_out = outputs_layout.at(0);
-  Shape shape_array_in = inputs_shape_.at(0);
-  Shape slice_shape_in = inputs_slice_shape.at(0);
-  Shape shape_array_out = outputs_shape_.at(0);
-  Shape slice_shape_out = outputs_slice_shape.at(0);
-  TensorInfo tensor_info_in(tensor_layout_in, shape_array_in, slice_shape_in);
-  TensorInfo tensor_info_out(tensor_layout_out, shape_array_out, slice_shape_out);
-  inputs_tensor_info_.push_back(tensor_info_in);
-  outputs_tensor_info_.push_back(tensor_info_out);
   return SUCCESS;
 }
 
@@ -190,11 +122,7 @@ Status TransposeInfo::Init(const StrategyPtr &strategy) {
 
 Status TransposeInfo::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
-    }
+    MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
     return FAILED;
   }
 
@@ -203,45 +131,18 @@ Status TransposeInfo::InitForCostModel(const StrategyPtr &strategy) {
 }
 
 Status TransposeInfo::SetCostUnderStrategy(const mindspore::parallel::StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
+  return SetCostUnderStrategyBase(strategy);
 }
 
-Status TransposeInfo::GenerateStrategies(int32_t stage_id) {
-  if (GetAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": GetAttrs failed.";
-    return FAILED;
-  }
-  if ((inputs_shape_.size() != 1) || (outputs_shape_.size() != 1)) {
-    MS_LOG(ERROR) << name_ << ": inputs shape size or outputs shape size is wrong, " << inputs_shape_.size() << ", "
-                  << outputs_shape_.size();
-    return FAILED;
-  }
-  is_auto_parallel_ = true;
+std::vector<StrategyPtr> TransposeInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": GenerateStrategiesForIndependentInputs failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": GenerateStrategiesForIndependentInputs failed";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << "strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+
+  return sp_vector;
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -17,7 +17,8 @@ import os
 import struct
 from mindspore.profiler.common.util import fwrite_format, get_file_join_name
 from mindspore import log as logger
-
+from mindspore.profiler.common.validator.validate_path import \
+    validate_and_normalize_path
 
 class HWTSLogParser:
     """
@@ -28,7 +29,8 @@ class HWTSLogParser:
          output_filename (str): The output data path and name. Such as: './output_format_data_hwts_0.txt'.
     """
 
-    _source_file_target = 'hwts.log.data.45.dev.profiler_default_tag'
+    _source_file_target_old = 'hwts.log.data.45.dev.profiler_default_tag'
+    _source_file_target = 'hwts.data'
     _dst_file_title = 'title:45 HWTS data'
     _dst_file_column_title = 'Type           cnt  Core_ID  Block_ID  Task_ID  Cycle_counter   Stream_ID'
 
@@ -42,11 +44,15 @@ class HWTSLogParser:
 
         file_name = get_file_join_name(self._input_path, self._source_file_target)
         if not file_name:
-            data_path = os.path.join(self._input_path, "data")
-            file_name = get_file_join_name(data_path, self._source_file_target)
+            file_name = get_file_join_name(self._input_path, self._source_file_target_old)
             if not file_name:
-                msg = "Fail to find hwts log file, under profiling directory"
-                raise RuntimeError(msg)
+                data_path = os.path.join(self._input_path, "data")
+                file_name = get_file_join_name(data_path, self._source_file_target)
+                if not file_name:
+                    file_name = get_file_join_name(data_path, self._source_file_target_old)
+                    if not file_name:
+                        msg = "Fail to find hwts log file, under profiling directory"
+                        raise RuntimeError(msg)
 
         return file_name
 
@@ -63,15 +69,22 @@ class HWTSLogParser:
 
         result_data = ""
 
+        self._source_flie_name = validate_and_normalize_path(self._source_flie_name)
         with open(self._source_flie_name, 'rb') as hwts_data:
             while True:
+                # read 64 bit data
                 line = hwts_data.read(64)
                 if line:
                     if not line.strip():
                         continue
+                    if len(line) < 64:
+                        logger.warning("Length of hwts data is less than 64")
+                        continue
                 else:
                     break
                 byte_first_four = struct.unpack('BBHHH', line[0:8])
+                # byte_first[0:4] refers to count. byte_first[4] refers to is_warn_res0_0v.
+                # byte_first[5:8] refers to the type of ms.
                 byte_first = bin(byte_first_four[0]).replace('0b', '').zfill(8)
                 ms_type = byte_first[-3:]
                 is_warn_res0_ov = byte_first[4]

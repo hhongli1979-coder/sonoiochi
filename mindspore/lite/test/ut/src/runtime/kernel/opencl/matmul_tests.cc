@@ -13,74 +13,120 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
-#include <memory>
-#include "mindspore/core/utils/log_adapter.h"
-#include "common/common_test.h"
-#include "mindspore/lite/src/common/file_utils.h"
-#include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/kernel/matmul.h"
+#include "ut/src/runtime/kernel/opencl/common.h"
+#include "nnacl/matmul_parameter.h"
 
-namespace mindspore {
-class TestMatMulOpenCL : public mindspore::Common {
- public:
-  TestMatMulOpenCL() {}
-};
+namespace mindspore::lite::opencl::test {
 
-TEST_F(TestMatMulOpenCL, MatMulFp32) {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  ocl_runtime->Init();
-  size_t input_size;
-  int ci = 1280;
-  int co = 1001;
-  std::string input_path = "./test_data/matmul/matmul_fp32_input.bin";
-  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+class TestOpenCL_MatMul : public CommonTest {};
 
-  size_t weight_size;
-  std::string weight_path = "./test_data/matmul/matmul_fp32_weight.bin";
-  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-
-  lite::tensor::Tensor *tensor_x = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {1, 1, 1, ci});
-  tensor_x->SetData(input_data);
-
-  lite::tensor::Tensor *tensor_w = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {co, 1, 1, ci});
-  tensor_w->SetData(weight_data);
-
-  lite::tensor::Tensor *tensor_out = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {1, 1, 1, co});
-  std::vector<lite::tensor::Tensor *> inputs{tensor_x, tensor_w};
-  std::vector<lite::tensor::Tensor *> outputs{tensor_out};
-  auto *arith_kernel = new kernel::MatMulOpenCLKernel(nullptr, inputs, outputs, false);
-  arith_kernel->Init();
-
-  std::vector<kernel::LiteKernel *> kernels{arith_kernel};
-  auto *pGraph = new kernel::SubGraphOpenCLKernel({tensor_x}, outputs, kernels, kernels, kernels);
-  pGraph->Init();
-  pGraph->Run();
-
-  size_t output_size;
-  std::string output_path = "./test_data/matmul/matmul_fp32_output.bin";
-  auto correct_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
-  printf("==================output data=================\n");
-  float *output_data = reinterpret_cast<float *>(tensor_out->Data());
-  std::cout << std::endl;
-  int size_n = co;
-  size_n = size_n > 100 ? 100 : size_n;
-  for (int i = 0; i < size_n; i++) {
-    std::cout << output_data[i] << " ";
-  }
-  std::cout << std::endl;
-
-
-  // compare
-  CompareOutputData(output_data, correct_data, co, 0.00001);
-
-  delete input_data;
-  delete weight_data;
-  delete tensor_x;
-  delete tensor_w;
-  delete tensor_out;
-  delete correct_data;
-  MS_LOG(INFO) << "TestMatMulFp32 passed";
+namespace {
+// PrimitiveType_MatMul: src/ops/populate/matmul_populate.cc
+OpParameter *CreateParameter(bool a_transpose = false, bool b_transpose = true) {
+  auto *param = test::CreateParameter<MatMulParameter>(schema::PrimitiveType_MatMul);
+  param->a_transpose_ = a_transpose;
+  param->b_transpose_ = b_transpose;
+  param->has_bias_ = false;
+  param->act_type_ = ActType_No;
+  return reinterpret_cast<OpParameter *>(param);
 }
-}  // namespace mindspore
+}  // namespace
+
+TEST_F(TestOpenCL_MatMul, 2D) {
+  int ci = 5;
+  int co = 3;
+  std::vector<int> input_shape = {1, ci};
+  std::vector<int> output_shape = {1, co};
+  std::vector<int> weight_shape = {co, ci};
+  float input_data[] = {0, 1, 2, 3, 4};
+  float weight_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float output_data[] = {10, 10, 10};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter();
+    TestMain({{input_shape, input_data, VAR}, {weight_shape, weight_data, CONST_TENSOR}}, {output_shape, output_data},
+             param, fp16_enable);
+  }
+}
+
+TEST_F(TestOpenCL_MatMul, 4D) {
+  int a = 1;
+  int b = 2;
+  int m = 2;
+  int ci = 5;
+  int co = 3;
+  std::vector<int> input_shape = {a, b, m, ci};
+  std::vector<int> output_shape = {a, b, m, co};
+  std::vector<int> weight_shape = {a, b, co, ci};
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float weight_data[] = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+                         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30};
+  float output_data[] = {15, 40, 65, 15, 40, 65, 90, 115, 140, 90, 115, 140};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter();
+    TestMain({{input_shape, input_data, VAR}, {weight_shape, weight_data, CONST_TENSOR}}, {output_shape, output_data},
+             param, fp16_enable);
+  }
+}
+
+TEST_F(TestOpenCL_MatMul, 3D) {
+  int a = 2;
+  int m = 2;
+  int ci = 5;
+  int co = 3;
+  std::vector<int> input_shape = {a, m, ci};
+  std::vector<int> output_shape = {a, m, co};
+  std::vector<int> weight_shape = {a, co, ci};
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float weight_data[] = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+                         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30};
+  float output_data[] = {15, 40, 65, 15, 40, 65, 90, 115, 140, 90, 115, 140};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter();
+    TestMain({{input_shape, input_data, VAR}, {weight_shape, weight_data, CONST_TENSOR}}, {output_shape, output_data},
+             param, fp16_enable);
+  }
+}
+// Check and optimize
+TEST_F(TestOpenCL_MatMul, ActWeightTransposeB3D) {
+  int a = 2;
+  int m = 2;
+  int ci = 5;
+  int co = 3;
+  std::vector<int> input_shape = {a, m, ci};
+  std::vector<int> output_shape = {a, m, co};
+  std::vector<int> weight_shape = {a, co, ci};
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float weight_data[] = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+                         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30};
+  float output_data[] = {15, 40, 65, 15, 40, 65, 90, 115, 140, 90, 115, 140};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter();
+    TestMain({{input_shape, input_data, VAR}, {weight_shape, weight_data, VAR}}, {output_shape, output_data}, param,
+             fp16_enable);
+  }
+}
+// Check and optimize
+TEST_F(TestOpenCL_MatMul, ActWeight3D) {
+  int a = 2;
+  int m = 2;
+  int ci = 5;
+  int co = 3;
+  std::vector<int> input_shape = {a, m, ci};
+  std::vector<int> output_shape = {a, m, co};
+  std::vector<int> weight_shape = {a, ci, co};
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float weight_data[] = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+                         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30};
+  float output_data[] = {35, 40, 45, 35, 40, 45, 110, 115, 120, 110, 115, 120};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(false, false);
+    TestMain({{input_shape, input_data, VAR}, {weight_shape, weight_data, VAR}}, {output_shape, output_data}, param,
+             fp16_enable);
+  }
+}
+}  // namespace mindspore::lite::opencl::test

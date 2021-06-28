@@ -14,49 +14,42 @@
  * limitations under the License.
  */
 
-#ifndef MS_MODEL_PARSER_H
-#define MS_MODEL_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MODEL_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MODEL_PARSER_H
 #include <google/protobuf/message.h>
 #include <string>
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "src/common/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
-#include "include/errorcode.h"
+#include "ir/func_graph.h"
+#include "include/registry/model_parser_registry.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::lite {
 using namespace schema;
 class ModelParser {
  public:
-  ModelParser() {}
+  ModelParser() = default;
 
-  virtual ~ModelParser() {}
+  virtual ~ModelParser() = default;
 
-  virtual FuncGraphPtr ParseToAnf(const std::string &modelFile, const std::string &weightFile) {
-    auto *meta_graph = Parse(modelFile, weightFile);
-    if (meta_graph == nullptr) {
-      MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
-      return nullptr;
-    }
-    return Fb2Anf(Parse(modelFile, weightFile));
-  }
-  virtual schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) = 0;
+  virtual FuncGraphPtr Parse(const converter::ConverterParameters &flags) { return this->res_graph_; }
 
- public:
-  static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
-    MS_EXCEPTION_IF_NULL(meta_graph);
-    auto func_graph = std::make_shared<FuncGraph>();
-    auto importer = new AnfImporterFromMetaGraphT(meta_graph, func_graph);
-    auto ret = importer->Import();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
-      return nullptr;
-    }
-    return func_graph;
-  }
+ protected:
+  FuncGraphPtr res_graph_ = nullptr;
 };
+
+typedef ModelParser *(*ModelParserCreator)();
+
+template <class T>
+ModelParser *LiteModelParserCreator() {
+  auto *parser = new (std::nothrow) T();
+  if (parser == nullptr) {
+    MS_LOG(ERROR) << "new model parser failed";
+    return nullptr;
+  }
+  return parser;
+}
 }  // namespace mindspore::lite
 
 #endif
-
-

@@ -14,14 +14,21 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 #include <string>
 
 namespace mindspore {
 namespace lite {
 OnnxNodeParserRegistry::OnnxNodeParserRegistry() = default;
 
-OnnxNodeParserRegistry::~OnnxNodeParserRegistry() = default;
+OnnxNodeParserRegistry::~OnnxNodeParserRegistry() {
+  for (auto ite : parsers) {
+    if (ite.second != nullptr) {
+      delete ite.second;
+      ite.second = nullptr;
+    }
+  }
+}
 
 OnnxNodeParserRegistry *OnnxNodeParserRegistry::GetInstance() {
   static OnnxNodeParserRegistry instance;
@@ -33,13 +40,7 @@ OnnxNodeParser *OnnxNodeParserRegistry::GetNodeParser(const std::string &name) {
   if (it != parsers.end()) {
     return it->second;
   }
-  for (auto const &i : parsers) {
-    if (name.find(i.first) != std::string::npos) {
-      return i.second;
-    }
-  }
   return nullptr;
 }
 }  // namespace lite
 }  // namespace mindspore
-

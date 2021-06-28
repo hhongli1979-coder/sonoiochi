@@ -17,17 +17,21 @@
 """The module of parser python object, called by c++."""
 
 import ast
-import types
-import inspect
 import hashlib
-from textwrap import dedent
+import inspect
+import types
 from dataclasses import is_dataclass
+from textwrap import dedent
+
 import asttokens
-import mindspore.nn as nn
+
+from mindspore import Tensor as MsTensor
+from mindspore import context
 from mindspore import log as logger
+from mindspore import nn
 from mindspore import ops
-from mindspore.common.dtype import pytype_to_dtype
 from mindspore.common.api import _MindSporeFunction
+from mindspore.common.dtype import pytype_to_dtype
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import parse_object_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
 
@@ -62,6 +66,7 @@ AST_SUB_TYPE_NAME = 5                  # ast.Name
 AST_SUB_TYPE_TUPLE = 6                 # ast.Tuple
 AST_SUB_TYPE_SUBSCRIPT = 7             # ast.Subscript
 AST_SUB_TYPE_STARRED = 8               # ast.Starred
+AST_SUB_TYPE_ATTRIBUTE = 9             # ast.Attribute
 AST_SUB_TYPE_UNKNOWN = 0xFF            # unknown
 
 # Process expr statement white list
@@ -96,12 +101,13 @@ def get_parse_method_of_class(obj, parse_method=None):
     method_name = None
     if parse_method is not None:
         method_name = parse_method
-    else:
-        if isinstance(obj, nn.Cell):
-            if obj.enable_hook:
-                method_name = "_hook_construct"
-            else:
-                method_name = "construct"
+    elif isinstance(obj, nn.Cell):
+        if obj.enable_hook:
+            if context.get_context("mode") == context.GRAPH_MODE:
+                raise ValueError("The graph mode does not support hook function.")
+            method_name = "_hook_construct"
+        else:
+            method_name = "construct"
     if method_name is not None:
         if hasattr(obj, method_name):
             method = getattr(obj, method_name)
@@ -146,7 +152,7 @@ def resolve_symbol(namespace, symbol):
         resolve_ = namespace[symbol]
 
         # list and dict is not hashable ,it can not be key for the map, just return the result
-        if isinstance(resolve_, (list, dict)):
+        if isinstance(resolve_, (tuple, list, dict)):
             return resolve_
 
         # dataclass may not be hashable
@@ -158,7 +164,7 @@ def resolve_symbol(namespace, symbol):
             resolve_ = convert_object_map.get(resolve_)
             logger.debug("convert resolve = %r", resolve_)
             if resolve_ == NO_IMPLEMENT:
-                raise NotImplementedError("not implemented for ", str(symbol))
+                raise NotImplementedError(f"Not support for `{symbol}`")
     except Exception as e:
         if isinstance(e, NotImplementedError):
             raise e
@@ -193,9 +199,12 @@ def get_object_key(obj):
             obj_key = "%s_ID" % (str(obj.__class__.__name__) + str(obj.__name__) + obj.cell_init_args)
         obj_id = "%s_ID%d" % (str(obj.__class__.__name__) + str(obj.__name__), id(obj))
     else:
+        # `<class 'xxxxxxx'>`
+        # -> `xxxxxxx`
+        tag = str(obj.__class__)[8:-2]
         if hasattr(obj, "cell_init_args"):
-            obj_key = "%s_ID" % (str(obj.__class__.__name__) + obj.cell_init_args)
-        obj_id = "%s_ID%d" % (str(obj.__class__.__name__), id(obj))
+            obj_key = "%s_ID" % (tag + obj.cell_init_args)
+        obj_id = "%s_ID%d" % (tag, id(obj))
     logger.debug("obj_key %s obj_id = %s", obj_key, obj_id)
 
     # method has same id of different instance
@@ -239,7 +248,7 @@ def get_obj_type(obj):
     else:
         # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
         is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
-        raise TypeError(f'Invalid object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
+        raise TypeError(f'Not support for this object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
                         f'`{obj.shape if is_ndarray else obj}`.')
     return obj_type
 
@@ -268,16 +277,42 @@ def _is_dataclass_instance(obj):
     return is_dataclass(obj) and not isinstance(obj, type)
 
 
-def create_obj_instance(cls_type, args_tuple=None):
+def _convert_tuple_to_args_kwargs(params):
+    args = tuple()
+    kwargs = dict()
+    for param in params:
+        if isinstance(param, dict):
+            kwargs.update(param)
+        else:
+            args += (param,)
+    return (args, kwargs)
+
+
+def create_obj_instance(cls_type, params=None):
     """Create python instance."""
+    if not isinstance(cls_type, type):
+        logger.warning(f"create_obj_instance(), cls_type is not a type, cls_type: {cls_type}")
+        return None
+
+    # Check the type, now only support nn.Cell and Primitive.
     obj = None
-    if isinstance(cls_type, type):
-        # check the type, now only support nn.Cell and Primitive
-        if issubclass(cls_type, (nn.Cell, ops.Primitive)):
-            if args_tuple is not None:
-                obj = cls_type(*args_tuple)
-            else:
-                obj = cls_type()
+    if issubclass(cls_type, (nn.Cell, ops.Primitive)):
+        # Check arguments, only support *args or **kwargs.
+        if params is None:
+            obj = cls_type()
+        elif isinstance(params, tuple):
+            args, kwargs = _convert_tuple_to_args_kwargs(params)
+            logger.debug(f"create_obj_instance(), args: {args}, kwargs: {kwargs}")
+            if args and kwargs:
+                obj = cls_type(*args, **kwargs)
+            elif args:
+                obj = cls_type(*args)
+            elif kwargs:
+                obj = cls_type(**kwargs)
+        # If invalid parameters.
+        if obj is None:
+            raise ValueError(f"When call 'create_instance', the parameter should be *args or **kwargs, "
+                             f"but got {params.__class__.__name__}, params: {params}")
     return obj
 
 
@@ -314,6 +349,134 @@ def get_dataclass_methods(cls):
                for name in dir(cls)
                if isinstance(getattr(cls, name), (types.FunctionType,))}
     return methods
+
+
+def convert_to_ms_tensor(data):
+    """Convert C++ tensor to mindspore tensor."""
+    return MsTensor(data)
+
+
+def get_object_description(obj, fname, fline):
+    """return method or funcition description for error report, include location, class name, etc."""
+    if isinstance(obj, types.MethodType):
+        obj_cls = obj.__self__.__class__
+        class_name = f'{obj_cls.__module__}.{obj_cls.__qualname__}'
+        cls_fname = inspect.getfile(obj_cls)
+        _, cls_fline = inspect.getsourcelines(obj_cls)
+        class_loc = f'{cls_fname}:{cls_fline}'
+        return f"bound method '{obj.__name__}' at {fname}:{fline} of <{class_name} at {class_loc} object>"
+    if isinstance(obj, types.FunctionType):
+        return f"function '{obj.__name__}' at {fname}:{fline}"
+    if isinstance(obj, ast.FunctionDef):
+        return f"function '{obj.name}' at {fname}:{fline}"
+    return str(obj)
+
+
+def expand_expr_statement(node):
+    """
+    Process the expr statement and expand it.
+
+    Returns:
+        tuple, (True, expr.value, x)/(False, None, None).
+    """
+    if isinstance(node, ast.Expr):
+        expr_value = node.value
+        if isinstance(expr_value, ast.Call):
+            func = expr_value.func
+            if isinstance(func, ast.Attribute) and \
+                    hasattr(func, "attr") and \
+                    hasattr(func, "value"):
+                method = func.attr
+                target = func.value
+                if method in parse_expr_statement_white_list:
+                    logger.debug("Expand expr, target:%s, method:%s", target, method)
+                    return True, expr_value, target
+        if not isinstance(expr_value, ast.Str):
+            return True, expr_value
+    return (False,)
+
+
+def get_ast_namespace_symbol(obj):
+    """Get obj type and namespace and symbol."""
+    # step 1:get symbol from object map
+    ops_info = parse_object_map.get(type(obj), SYMBOL_UNDEFINE)
+    logger.debug("ops info = %r", ops_info)
+    return ops_info
+
+
+def get_operation_namespace_symbol(var: str):
+    """Get operation namespace and symbol."""
+    ops_info = (trope_ns, var)
+    logger.debug("get operation ops info = %r", ops_info)
+    return ops_info
+
+
+def get_ast_type(node):
+    """Get the ast type."""
+    ast_type = AST_SUB_TYPE_UNKNOWN
+    if isinstance(node, ast.And):
+        ast_type = AST_SUB_TYPE_AND
+    elif isinstance(node, ast.Or):
+        ast_type = AST_SUB_TYPE_OR
+    elif isinstance(node, ast.Name):
+        ast_type = AST_SUB_TYPE_NAME
+    elif isinstance(node, ast.Tuple):
+        ast_type = AST_SUB_TYPE_TUPLE
+    elif isinstance(node, ast.Subscript):
+        ast_type = AST_SUB_TYPE_SUBSCRIPT
+    elif isinstance(node, ast.Starred):
+        ast_type = AST_SUB_TYPE_STARRED
+    elif isinstance(node, ast.Attribute):
+        ast_type = AST_SUB_TYPE_ATTRIBUTE
+    else:
+        ast_type = AST_SUB_TYPE_UNKNOWN
+    return ast_type
+
+
+def get_node_type(node):
+    """Process an ast node."""
+    method_name = f'{node.__class__.__name__}'
+    node_type = [method_name]
+    # judge the ast main type
+    if isinstance(node, ast.stmt):
+        node_type.append(AST_MAIN_TYPE_STMT)
+    elif isinstance(node, (ast.expr, ast.slice)) or node is None:
+        # ast.slice and ast.expr should be expr
+        node_type.append(AST_MAIN_TYPE_EXPR)
+    else:
+        node_type.append(AST_MAIN_TYPE_UNKNOWN)
+    return node_type
+
+
+def get_args_default_values(node):
+    """get the args'default values of parse object."""
+    nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
+    defaults = nondefaults + node.args.defaults + node.args.kw_defaults
+    if node.args.vararg:
+        defaults.append(None)
+    if node.args.kwarg:
+        defaults.append(None)
+    return defaults
+
+
+def get_args(node):
+    """Get the arg of parse object."""
+    args = []
+    # process position args
+    for arg in node.args.args:
+        args.append(arg)
+
+    # process kwonlyargs: kwonlyargs is append after position args
+    if node.args.kwonlyargs:
+        for kwarg in node.args.kwonlyargs:
+            args.append(kwarg)
+    # process vararg: vararg is append after kwonlyargs
+    if node.args.vararg:
+        args.append(node.args.vararg)
+    # process kwarg: kwarg is append after vararg
+    if node.args.kwarg:
+        args.append(node.args.kwarg)
+    return args
 
 
 class Parser:
@@ -355,99 +518,34 @@ class Parser:
                 self.col_offset = \
                     len(original_src.split('\n')[0]) - len(src.split('\n')[0])
                 logger.debug("get source = %s", src)
-                tree = asttokens.ASTTokens(src, parse=True).tree
+                try:
+                    tree = asttokens.ASTTokens(src, parse=True).tree
+                except IndentationError as idt_err:
+                    idt_err.filename = self.filename
+                    idt_err.lineno = self.line_offset
+                    idt_err.msg = f"There are incorrect indentations in definition or comment of function: " \
+                                  f"'{self.fn.__qualname__}'."
+                    raise idt_err
                 Parser.ast_cache[hexstr] = tree
         else:
             logger.error("Fn type is invalid")
         return tree
 
-    def get_args(self, node):
-        """Get the arg of parse object."""
-        args = []
-        # process position args
-        for arg in node.args.args:
-            args.append(arg)
-
-        # process kwonlyargs: kwonlyargs is append after position args
-        if node.args.kwonlyargs:
-            for kwarg in node.args.kwonlyargs:
-                args.append(kwarg)
-        # process vararg: vararg is append after kwonlyargs
-        if node.args.vararg:
-            args.append(node.args.vararg)
-        # process kwarg: kwarg is append after vararg
-        if node.args.kwarg:
-            args.append(node.args.kwarg)
-        return args
-
-    def get_args_default_values(self, node):
-        """get the args'default values of parse object."""
-        nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
-        defaults = nondefaults + node.args.defaults + node.args.kw_defaults
-        if node.args.vararg:
-            defaults.append(None)
-        if node.args.kwarg:
-            defaults.append(None)
-        return defaults
-
-    def get_node_type(self, node):
-        """Process an ast node."""
-        method_name = f'{node.__class__.__name__}'
-        node_type = [method_name]
-        # judge the ast main type
-        if isinstance(node, ast.stmt):
-            node_type.append(AST_MAIN_TYPE_STMT)
-        elif isinstance(node, (ast.expr, ast.slice)) or node is None:
-            # ast.slice and ast.expr should be expr
-            node_type.append(AST_MAIN_TYPE_EXPR)
-        else:
-            node_type.append(AST_MAIN_TYPE_UNKNOWN)
-        return node_type
-
-    def get_ast_type(self, node):
-        """Get the ast type."""
-        ast_type = AST_SUB_TYPE_UNKNOWN
-        if isinstance(node, ast.And):
-            ast_type = AST_SUB_TYPE_AND
-        elif isinstance(node, ast.Or):
-            ast_type = AST_SUB_TYPE_OR
-        elif isinstance(node, ast.Name):
-            ast_type = AST_SUB_TYPE_NAME
-        elif isinstance(node, ast.Tuple):
-            ast_type = AST_SUB_TYPE_TUPLE
-        elif isinstance(node, ast.Subscript):
-            ast_type = AST_SUB_TYPE_SUBSCRIPT
-        elif isinstance(node, ast.Starred):
-            ast_type = AST_SUB_TYPE_STARRED
-        else:
-            ast_type = AST_SUB_TYPE_UNKNOWN
-        return ast_type
-
     def get_namespace_symbol(self, var: str):
+
         """Get symbol type and namespace and symbol."""
         if var in self.closure_namespace:
-            ops_info = (self.closure_namespace, var)
             logger.debug("in closure_namespace")
-        elif var in self.global_namespace:
-            ops_info = (self.global_namespace, var)
+            return self.closure_namespace, var
+        if var in self.global_namespace:
             logger.debug("in global_namespace")
-        else:
-            ops_info = parse_object_map.get(SYMBOL_UNDEFINE)
-            ops_info = [ops_info[0], var]
-        return ops_info
-
-    def get_operation_namespace_symbol(self, var: str):
-        """Get operation namespace and symbol."""
-        ops_info = (trope_ns, var)
-        logger.debug("get operation ops info = %r", ops_info)
-        return ops_info
-
-    def get_ast_namespace_symbol(self, obj):
-        """Get obj type and namespace and symbol."""
-        # step 1:get symbol from object map
-        ops_info = parse_object_map.get(type(obj), SYMBOL_UNDEFINE)
-        logger.debug("ops info = %r", ops_info)
-        return ops_info
+            value = self.global_namespace[var]
+            if isinstance(value, type(abs)) and self.global_namespace[var] not in convert_object_map:
+                error_info = f"The builtin function '{var}' is not supported in graph mode."
+                return None, var, error_info
+            return self.global_namespace, var
+        error_info = f"The name '{var}' is not defined."
+        return None, var, error_info
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""
@@ -508,25 +606,3 @@ class Parser:
             else:
                 ret = ret + [0, 0, 0, 0]
         return ret
-
-    def expand_expr_statement(self, node):
-        """
-        Process the expr statement and expand it.
-
-        Returns:
-            tuple, (True, expr.value, x)/(False, None, None).
-        """
-        if isinstance(node, ast.Expr) and hasattr(node, "value"):
-            expr_value = node.value
-            if isinstance(expr_value, ast.Call):
-                func = expr_value.func
-                if isinstance(func, ast.Attribute) and \
-                        hasattr(func, "attr") and \
-                        hasattr(func, "value"):
-                    method = func.attr
-                    target = func.value
-                    if method in parse_expr_statement_white_list:
-                        logger.debug("Expand expr, target:%s, method:%s", target, method)
-                        return True, expr_value, target
-                return True, expr_value
-        return False, None, None

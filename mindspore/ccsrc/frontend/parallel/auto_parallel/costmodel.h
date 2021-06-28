@@ -24,18 +24,19 @@
 #include <vector>
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
+#include "frontend/parallel/costmodel_context.h"
 
 namespace mindspore {
 namespace parallel {
 struct Decision;
 using OperatorName = std::string;
 using Attr = std::pair<std::string, ValuePtr>;
-using Param = std::pair<std::pair<std::string, ValuePtr>, int32_t>;
+using Param = std::pair<std::pair<std::string, ValuePtr>, int64_t>;
 using OperatorParams = std::vector<Param>;
 using OperatorAttrs = std::vector<Attr>;
 // OutPutInfo.fist: true if the operator's output is a tuple
 // OutPutInfo.second: elements number of the tuple output. Only meaningful if OutPutInfo.fist is true.
-using OutPutInfo = std::pair<bool, uint32_t>;
+using OutPutInfo = std::pair<bool, uint64_t>;
 using OutPutInfoVector = std::vector<OutPutInfo>;
 using OperatorArgs = std::pair<OperatorAttrs, OperatorParams>;
 using Operator = std::pair<OperatorName, OperatorArgs>;
@@ -44,8 +45,8 @@ using RedistributionOpListPtr = std::shared_ptr<std::pair<OperatorVector, OutPut
 
 struct Cost {
   Cost();
-  Cost(double computation, double commuication, const std::shared_ptr<Decision> &decision_ = nullptr)
-      : computation_cost_(computation), communication_cost_(commuication), decision_ptr_(std::move(decision_)) {
+  Cost(double computation, double communication, const std::shared_ptr<Decision> &decision_ = nullptr)
+      : computation_cost_(computation), communication_cost_(communication), decision_ptr_(std::move(decision_)) {
     memory_with_reuse_ = 0.0;
     communication_without_parameter_ = 0.0;
     communication_with_partial_para_ = 0.0;
@@ -246,14 +247,15 @@ struct SourceEliminationDecision : public Decision {
  */
 struct TriangleEliminationDecision : public Decision {
   TriangleEliminationDecision(StrategyPtr elimi_stra, CostPtr elimi_op_cost, CostPtr l_edge_cost, CostPtr r_edge_cost,
-                              StrategyPtr left_stra, CostPtr l_node_cost, StrategyPtr right_stra)
+                              StrategyPtr left_stra, CostPtr l_node_cost, StrategyPtr right_stra, CostPtr r_node_cost)
       : eliminated_op_strategy_(std::move(elimi_stra)),
         eliminated_op_cost_(std::move(elimi_op_cost)),
         left_edge_cost_(std::move(l_edge_cost)),
         right_edge_cost_(std::move(r_edge_cost)),
         left_node_strategy_(std::move(left_stra)),
         left_node_cost_(std::move(l_node_cost)),
-        right_node_strategy_(std::move(right_stra)) {
+        right_node_strategy_(std::move(right_stra)),
+        right_node_cost_(std::move(r_node_cost)) {
     type_ = DecisionType::TRIANGLE_ELIMINATION;
   }
 
@@ -264,6 +266,7 @@ struct TriangleEliminationDecision : public Decision {
   StrategyPtr left_node_strategy_;
   CostPtr left_node_cost_;
   StrategyPtr right_node_strategy_;
+  CostPtr right_node_cost_;
   MS_DECLARE_PARENT(TriangleEliminationDecision, Decision);
 };
 
@@ -271,7 +274,7 @@ struct TriangleEliminationDecision : public Decision {
  *
  *  v <--- u ---> w  ==> v    w  In the original graph, u has 0 incoming edges, and multiple outgoing edges.
  *  In addition, v and w have other complicated connections, resulting in v and w can not be performed other
- *  eliminations. After the StarElimination, u is merged into v, and the resulting graph is splitted into multiple
+ *  eliminations. After the StarElimination, u is merged into v, and the resulting graph is split into multiple
  *  connected components.
  *  NOTE: this elimination MUST be performed only when the above 5 operation cannot be applied.
  */

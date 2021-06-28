@@ -17,38 +17,28 @@
 #include "tools/converter/parser/tflite/tflite_lrn_parser.h"
 #include <vector>
 #include <memory>
+#include "ops/lrn.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteLRNParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                              const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                              const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                              schema::CNodeT *op,
-                              TensorCache *tensor_cache,
-                              bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteLRNParser";
-  std::unique_ptr<schema::LocalResponseNormalizationT> attr(new schema::LocalResponseNormalizationT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsLocalResponseNormalizationOptions();
+ops::PrimitiveC *TfliteLRNParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::LRN>();
+
+  MS_ASSERT(tflite_op != nullptr);
+  const auto &tflite_attr = tflite_op->builtin_options.AsLocalResponseNormalizationOptions();
   if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+    MS_LOG(ERROR) << "get op LRN attr failed";
+    return nullptr;
   }
+  prim->set_depth_radius(tflite_attr->radius);
+  prim->set_alpha(tflite_attr->alpha);
+  prim->set_beta(tflite_attr->beta);
+  prim->set_bias(tflite_attr->bias);
 
-  attr->depth_radius = tflite_attr->radius;
-  attr->alpha = tflite_attr->alpha;
-  attr->beta = tflite_attr->beta;
-  attr->bias = tflite_attr->bias;
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_LocalResponseNormalization;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteLRNParser("LocalResponseNorm", new TfliteLRNParser());
+TfliteNodeRegister g_tfliteLRNParser(tflite::BuiltinOperator_LOCAL_RESPONSE_NORMALIZATION, new TfliteLRNParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,16 +16,17 @@
 import csv
 import json
 import os
+import stat
 from decimal import Decimal
 
 from mindspore import log as logger
 from mindspore.profiler.common.exceptions.exceptions import ProfilerIOException, \
-    ProfilerFileNotFoundException, ProfilerRawFileException
+    ProfilerFileNotFoundException, ProfilerRawFileException, ProfilerParamValueErrorException
 from mindspore.profiler.common.util import query_latest_trace_time_file, to_int, to_millisecond
 from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
 from mindspore.profiler.parser.container import TimelineContainer
 
-SIZE_LIMIT = 20 * 1024 * 1024  # 20MB
+SIZE_LIMIT_DEFAULT = 20 * 1024 * 1024  # 20MB
 
 
 class Integrator:
@@ -44,7 +45,7 @@ class Integrator:
                            'percent']
     _header_aicore_detail = ['full_op_name', 'execution_time']
     _header_aicpu = ['serial_number', 'op_type', 'total_time', 'dispatch_time',
-                     'run_start', 'run_end']
+                     'execution_time', 'run_start', 'run_end']
 
     _file_name_aicore_type_time = 'aicore_intermediate_{}_type.csv'
     _file_name_aicore_detail_info = 'aicore_intermediate_{}_detail.csv'
@@ -91,6 +92,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_framework.format(self._device_id)
         )
+        framework_file = validate_and_normalize_path(framework_file)
         if not os.path.isfile(framework_file):
             return
 
@@ -130,6 +132,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_aicore_detail_time.format(self._device_id)
         )
+        aicore_detail_file = validate_and_normalize_path(aicore_detail_file)
         if not os.path.isfile(aicore_detail_file):
             return
 
@@ -169,6 +172,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_aicpu_time.format(self._device_id)
         )
+        aicpu_file = validate_and_normalize_path(aicpu_file)
         if not os.path.isfile(aicpu_file):
             return
 
@@ -197,6 +201,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_aicore_type_time.format(self._device_id)
         )
+        op_type_file_path = validate_and_normalize_path(op_type_file_path)
         if not os.path.isfile(op_type_file_path):
             logger.warning('The file <%s> does not exist.', op_type_file_path)
             return
@@ -217,6 +222,8 @@ class Integrator:
             self._profiling_dir,
             self._file_name_framework.format(self._device_id)
         )
+        op_detail_file_path = validate_and_normalize_path(op_detail_file_path)
+        framework_file_path = validate_and_normalize_path(framework_file_path)
         if not os.path.isfile(op_detail_file_path):
             logger.warning('The file <%s> does not exist.', op_detail_file_path)
             return
@@ -251,6 +258,7 @@ class Integrator:
         if not file_path:
             logger.error("Failed to find parsed trace time file.")
             raise ProfilerFileNotFoundException('parsed step trace time file')
+        file_path = validate_and_normalize_path(file_path)
         with open(file_path, 'r') as handle:
             csv_reader = csv.reader(handle)
             self.__column__ = next(csv_reader)
@@ -261,6 +269,7 @@ class Integrator:
     def _load_point_info(self):
         """Load point info."""
         file_path = os.path.join(self._profiling_dir, 'step_trace_point_info.json')
+        file_path = validate_and_normalize_path(file_path)
         if os.path.isfile(file_path):
             with open(file_path, 'r', encoding='utf-8') as file:
                 try:
@@ -483,35 +492,48 @@ class Integrator:
             self._display_col_names_detail.append(self._col_names_detail[5])
 
 
-class TimelineAnalyser:
+class BaseTimelineGenerator:
     """
     Analyse timeline data from file.
     """
     __col_names__ = ['op_name', 'stream_id', 'start_time', 'duration']
     _output_timeline_data_file_path = 'output_timeline_data_{}.txt'
-    _min_cycle_counter_file_path = 'min_cycle_counter_{}.txt'
-    _display_filename = 'timeline_display_{}.json'
-    _timeline_summary_filename = 'timeline_summary_{}.json'
     _timeline_meta = []
+    _format_meta_data_list = []
+    _thread_processed_list = []
+    _map_tid_name_to_int = {
+        "Steps": (-4, 100000),
+        "Scope Name": (-3, 100001),
+        "GpuOps": (-2, 100002),
+        "HostCpuOps": (-1, 100003)
+    }
     _timeline_summary = {
         'total_time': 0,
         'num_of_streams': 0,
         'num_of_ops': 0,
-        'op_exe_times': 0
+        'op_exe_times': 0,
+        'max_scope_name_num': 0,
     }
+    _op_name_idx, _tid_idx, _start_time_idx, _duration_idx = 0, 1, 2, 3
+    _max_scope_name_num = 0
 
-    def __init__(self, profiling_dir, device_id):
-        self._profiling_dir = profiling_dir
-        self._device_id = device_id
+    def _load_timeline_data(self):
+        """Load timeline data from file."""
 
-    def write_timeline(self):
+    def _parse_timeline_data(self):
+        """Parse timeline data."""
+
+    def init_timeline(self):
+        """Init timeline metadata, adding all collected info."""
+
+    def write_timeline(self, size_limit=SIZE_LIMIT_DEFAULT):
         """Load data according to the parsed profiling files."""
         # Write timeline to file.
         logger.info('Writing timeline file...')
-        self.write_timeline_to_json_by_limitation()
+        self.write_timeline_to_json_by_limitation(size_limit)
         logger.info('Finished file writing!')
 
-    def write_timeline_to_json_by_limitation(self):
+    def write_timeline_to_json_by_limitation(self, size_limit):
         """Write timeline to json by limitation."""
         display_filename = self._display_filename.format(self._device_id)
         display_file_path = os.path.join(
@@ -526,13 +548,17 @@ class TimelineAnalyser:
                 json_file.write('[')
                 for index, item in enumerate(self._timeline_meta):
                     json.dump(item, json_file)
+                    if "scope_level" in item.keys():
+                        self._max_scope_name_num = max(
+                            self._max_scope_name_num, item["scope_level"] + 1)
                     file_size = os.path.getsize(display_file_path)
-                    if file_size > SIZE_LIMIT:
+                    if file_size > size_limit:
                         break
                     if index == length - 1:
                         break
                     json_file.write(',')
                 json_file.write(']')
+                os.chmod(display_file_path, stat.S_IREAD | stat.S_IWRITE)
         except (IOError, OSError) as err:
             logger.error('Error occurred when write timeline display file: %s', err)
             raise ProfilerIOException
@@ -549,9 +575,427 @@ class TimelineAnalyser:
         try:
             with open(timeline_summary_file_path, 'w') as json_file:
                 json.dump(self._timeline_summary, json_file)
+            os.chmod(timeline_summary_file_path, stat.S_IREAD | stat.S_IWRITE)
         except (IOError, OSError) as err:
             logger.error('Error occurred when write timeline summary file: %s', err)
             raise ProfilerIOException
+
+    @staticmethod
+    def _update_num_of_streams(timeline, stream_count_dict):
+        """Update number of streams."""
+        stream_id = timeline[1]
+        if stream_id in ["Steps", "Scope Name"]:
+            return
+        if stream_id not in stream_count_dict.keys():
+            stream_count_dict[stream_id] = 1
+        else:
+            stream_count_dict[stream_id] += 1
+
+    def _update_format_meta_data(self, timeline_dict):
+        """Update format meta data which control the display arrange and map the thread name."""
+        thread_name_meta_data = {
+            "name": "thread_name",
+            "pid": int(self._device_id),
+            "tid": 100000,
+            "ts": 0,
+            "ph": "M",
+            "cat": "__metadata",
+            "args": {
+                "name": "Steps"
+            }
+        }
+        tid_name = timeline_dict['tid']
+        sort_index = 0
+
+        if tid_name in self._map_tid_name_to_int.keys():
+            sort_index, tid = self._map_tid_name_to_int[tid_name]
+        elif tid_name.startswith("Stream"):
+            tid = int(tid_name.split("#")[-1])
+        else:
+            return
+
+        thread_name_meta_data["tid"] = tid
+        thread_name_meta_data["args"]["name"] = tid_name
+        thread_sort_meta_data = thread_name_meta_data.copy()
+        thread_sort_meta_data['name'] = "thread_sort_index"
+        thread_sort_meta_data["args"] = {"sort_index": sort_index}
+        timeline_dict["tid"] = tid
+
+        if tid_name in self._thread_processed_list:
+            return
+
+        self._thread_processed_list.append(tid_name)
+        self._format_meta_data_list.append(thread_name_meta_data)
+        self._format_meta_data_list.append(thread_sort_meta_data)
+
+    def _get_max_scope_name_num(self, timeline_list):
+        """Get the max number of scope level from all operator."""
+        max_scope_name_num = 0
+        for time_item in timeline_list:
+            cur_scope_name_num = len(time_item[self._op_name_idx].split('/')) - 1
+            max_scope_name_num = max(cur_scope_name_num, max_scope_name_num)
+
+        return max_scope_name_num
+
+    def _get_scope_name_time_list(self, timeline_list, subgraph, factor_start_time_to_duration=1):
+        """Produce the timeline of hierarchical scope name."""
+        # the key of scope_name_start_duration_dict is scope name, the value is a dict which store the
+        # start and end index of time_item in timeline_list.
+        scope_name_start_duration_dict = {}
+        scope_name_time_list = []
+        op_full_name_idx, scope_name_idx, invalid_idx = 0, 0, -1
+        tid = "Scope Name"
+        for idx, time_item in enumerate(timeline_list):
+            scope_name_list = time_item[op_full_name_idx].split('/')[:-1]
+            # skip Default/InitDataSetQueue operator.
+            if time_item[op_full_name_idx].startswith("Default/InitDataSetQueue"):
+                scope_name_list = []
+            # process scope name of subgraph(Default/Gradients/recompute_Default) only.
+            if scope_name_list and scope_name_list[0] != subgraph:
+                scope_name_list = []
+            # add the level of scope name, used to distinguish the same name at different scope level.
+            scope_name_list = [f"{scope_level}-{scope_name}"
+                               for scope_level, scope_name in enumerate(scope_name_list)]
+
+            # update the start and end index of time_item according to current scope_name
+            for scope_name in scope_name_list:
+                init_start_end_idx_dict = {'start_item_idx': idx, 'end_item_idx': idx}
+                if scope_name not in scope_name_start_duration_dict:
+                    scope_name_start_duration_dict[scope_name] = init_start_end_idx_dict
+                if scope_name_start_duration_dict[scope_name]['start_item_idx'] == invalid_idx:
+                    scope_name_start_duration_dict[scope_name] = init_start_end_idx_dict
+                else:
+                    scope_name_start_duration_dict[scope_name]['end_item_idx'] = idx
+            # if the key(scope name) in scope_name_start_duration_dict does not appear in scope_name_list,
+            # it means this key(scope name) is end and it is append to scope_name_time_list.
+            for key, val in scope_name_start_duration_dict.items():
+                if val['start_item_idx'] == invalid_idx:
+                    continue
+                if (key not in scope_name_list) \
+                        or idx == (len(timeline_list) - 1) \
+                        or time_item[op_full_name_idx] == self._step_end_op_name:
+                    start_time = timeline_list[val['start_item_idx']][self._start_time_idx]
+                    duration = (float(timeline_list[val['end_item_idx']][self._start_time_idx]) - float(start_time)) * \
+                        factor_start_time_to_duration + float(timeline_list[val['end_item_idx']][self._duration_idx])
+                    scope_name_time_item = [key, tid, start_time, duration]
+                    scope_name_time_list.append(scope_name_time_item)
+                    scope_name_start_duration_dict[key]['start_item_idx'] = invalid_idx
+
+        # x[scope_name_idx] is a scope name like "0-Default".
+        # if two element in scope_name_time_list have the same start time,
+        # the previous element in list will displayed at the higher line in UI page.
+        scope_name_time_list.sort(
+            key=lambda x: (float(x[self._start_time_idx]), int(x[scope_name_idx].split('-')[0]))
+        )
+
+        return scope_name_time_list
+
+    def _set_step_start_and_end_op_name(self, timeline_list):
+        """Set the start and end operator full name of each step."""
+        if not timeline_list:
+            return
+        start_op_idx = 0
+        if timeline_list[0][self._op_name_idx].startswith("Default/InitDataSetQueue"):
+            start_op_idx = 1
+        self._step_start_op_name = timeline_list[start_op_idx][self._op_name_idx]
+        self._step_end_op_name = self._step_start_op_name
+        if len(timeline_list) > (start_op_idx + 1):
+            for time_item in timeline_list[start_op_idx + 1:]:
+                if time_item[self._op_name_idx] != self._step_start_op_name:
+                    self._step_end_op_name = time_item[self._op_name_idx]
+                else:
+                    break
+
+    def _get_step_time_list(self, timeline_list, factor_start_time_to_duration=1):
+        """Produce the time of each step."""
+        # Record the time of each step.
+        step_time_list = []
+        step_num = 1
+        tid = "Steps"
+        cur_step_start_time, cur_step_duration_time = 0, 0
+        for time_item in timeline_list:
+            if time_item[self._op_name_idx] == self._step_start_op_name:
+                cur_step_start_time = time_item[self._start_time_idx]
+            if time_item[self._op_name_idx] == self._step_end_op_name:
+                cur_step_duration_time = (float(time_item[self._start_time_idx]) - float(cur_step_start_time)) * \
+                    factor_start_time_to_duration + float(time_item[self._duration_idx])
+                step_time_item = [str(step_num), tid, float(cur_step_start_time), cur_step_duration_time]
+                step_time_list.append(step_time_item)
+                step_num += 1
+
+        return step_time_list
+
+
+class GpuTimelineGenerator(BaseTimelineGenerator):
+    """Generate gpu Timeline data from file."""
+    _display_filename = 'gpu_timeline_display_{}.json'
+    _timeline_summary_filename = 'gpu_timeline_summary_{}.json'
+    _output_op_execute_time_file_path = "gpu_op_execute_timestamp_{}.txt"
+    _output_activity_execute_time_file_path = "activity_execute_timestamp_{}.txt"
+    _output_gpu_activity_info_file_path = "gpu_activity_data_{}.csv"
+    _step_trace_original_filename = 'step_trace_profiling_{}.txt'
+    _activity_keys_list = []
+
+    def __init__(self, profiling_dir, device_id):
+        self._profiling_dir = profiling_dir
+        self._device_id = device_id
+        self._timeline_meta = []
+
+    def _get_and_validate_path(self, file_name):
+        """Generate op or activity file path from file name, and validate this path."""
+        file_path = os.path.join(
+            self._profiling_dir,
+            file_name.format(self._device_id)
+        )
+        file_path = validate_and_normalize_path(file_path)
+        if not os.path.exists(file_path):
+            logger.error(f"Failed to find parsed timeline file {file_path}.")
+            raise ProfilerFileNotFoundException('parsed timeline file')
+
+        return file_path
+
+    def _parse_timeline_data(self, timeline, min_cycle_counter):
+        """Parse timeline data."""
+        # factor to convert the time unit of start_time(ts) from 1ns to 1us for timeline display
+        factor = 1000
+        op_meta = TimelineContainer(timeline)
+        timeline_dict = {}
+        timeline_dict['name'] = op_meta.op_name
+        timeline_dict['ph'] = 'X'
+        timeline_dict['tid'] = op_meta.stream_id
+        timeline_dict['ts'] = (op_meta.start_time - min_cycle_counter) / factor
+        dur = op_meta.duration
+        timeline_dict['dur'] = dur
+        timeline_dict['pid'] = int(self._device_id)
+        if op_meta.stream_id == "Scope Name":
+            # remove the level of scope name which has a format like "0-conv2-Conv2d".
+            timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
+            timeline_dict['scope_level'] = int(op_meta.op_name.split('-')[0])
+
+        if len(timeline) > 4:
+            # len(timeline) > 4 refers to activity data, else op data.
+            # Add args for activity data
+            args_dict = {}
+            for ix, value in enumerate(timeline[4:]):
+                args_dict[self._activity_keys_list[ix]] = value
+            timeline_dict['args'] = args_dict
+            timeline_dict['tid'] = f"Stream #{timeline_dict['tid']}"
+        elif op_meta.stream_id not in ["Scope Name", "Steps"]:
+            # Update total time of operator execution.
+            self._timeline_summary['total_time'] += dur / factor
+            self._timeline_summary['op_exe_times'] += 1
+
+        self._update_format_meta_data(timeline_dict)
+        self._timeline_meta.append(timeline_dict)
+
+    def _load_timeline_data(self):
+        """Load timeline data from file."""
+        op_file_path = self._get_and_validate_path(
+            self._output_op_execute_time_file_path)
+        activity_file_path = self._get_and_validate_path(
+            self._output_activity_execute_time_file_path)
+        activity_args_file_path = self._get_and_validate_path(
+            self._output_gpu_activity_info_file_path)
+
+        timeline_list = self._load_op_data(op_file_path)
+
+        # Add host cpu op timeline.
+        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._device_id)
+        cpu_timeline_list = cpu_timeline_generator.load_cpu_op_data()
+        if cpu_timeline_list:
+            self._clock_synchronize_to_gpu(cpu_timeline_list)
+            timeline_list.extend(cpu_timeline_list)
+        timeline_list.sort(key=lambda x: float(x[2]))
+        self._max_scope_name_num = self._get_max_scope_name_num(timeline_list)
+        self._timeline_summary['max_scope_name_num'] = self._max_scope_name_num
+
+        # Generate step time.
+        factor_start_time_uint_to_duration = 1e-3
+        self._set_step_start_and_end_op_name(timeline_list)
+        # Fit gpu kernel async launch solution.
+        if self.is_gpu_kernel_async_launch():
+            step_time_list = self._get_step_time_list_from_step_trace()
+        else:
+            step_time_list = self._get_step_time_list(timeline_list, factor_start_time_uint_to_duration)
+
+        # Add Scope Name.
+        default_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "Default",
+                                                                      factor_start_time_uint_to_duration)
+        gradient_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "Gradients",
+                                                                       factor_start_time_uint_to_duration)
+        recompute_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "recompute_Default",
+                                                                        factor_start_time_uint_to_duration)
+        timeline_list.extend(default_scope_name_time_list)
+        timeline_list.extend(gradient_scope_name_time_list)
+        timeline_list.extend(recompute_scope_name_time_list)
+        timeline_list.extend(step_time_list)
+
+        timeline_list.sort(key=lambda x: (float(x[self._start_time_idx]), x[self._tid_idx]))
+
+        # Add cuda activity timeline.
+        activity_timeline_list = self._load_activity_data(activity_file_path, activity_args_file_path)
+        timeline_list.extend(activity_timeline_list)
+        timeline_list.sort(key=lambda x: float(x[2]))
+
+        return timeline_list
+
+    def _clock_synchronize_to_gpu(self, timeline_list):
+        """Synchronize the timestamp from device to host."""
+        start_time_file_path = os.path.join(self._profiling_dir, f"start_time_{self._device_id}.txt")
+
+        try:
+            with open(start_time_file_path) as f_obj:
+                lines = f_obj.readlines()
+                # lines[0] stores the host monotonic time of start training.
+                host_monotonic_start_time = int(lines[0].strip().split(':')[-1])
+                # lines[1] stores the gpu time of start training.
+                gpu_start_time = int(lines[1].strip().split(':')[-1])
+        except (IOError, OSError) as err:
+            logger.error(f'Error occurred when read {start_time_file_path}: {err}')
+            raise ProfilerIOException
+
+        time_diff = gpu_start_time - host_monotonic_start_time
+        for idx, time_item in enumerate(timeline_list):
+            timeline_list[idx][self._start_time_idx] = int(time_item[self._start_time_idx]) + time_diff
+
+    def _load_op_data(self, op_file_path):
+        """Load operator data from file"""
+        op_timeline_list = []
+        try:
+            with open(op_file_path, 'r') as f_obj:
+                for line in f_obj:
+                    self._timeline_summary['num_of_ops'] += 1
+                    op_list = line.strip('\n').strip().split(';')
+                    time_arr = op_list[-1]
+                    time_arr = time_arr.split(" ")
+                    for time in time_arr:
+                        time = time.split(",")
+                        line_list = op_list[:2] + time
+                        op_timeline_list.append(line_list)
+        except (IOError, OSError) as err:
+            logger.error('Error occurred when load operator timeline data intermediate file: %s', err)
+            raise ProfilerIOException
+
+        return op_timeline_list
+
+    def _load_activity_data(self, activity_file_path, activity_args_file_path):
+        """Load activity data from file"""
+        activity_timeline_list = []
+        try:
+            args_dict = {}
+            with open(activity_args_file_path, 'r') as args_file:
+                csv_reader = csv.reader(args_file)
+                keys_list = next(csv_reader)
+                # keys_list [name, type, op_full_name, stream_id, block_dim, grid_dim, ...]
+                self._activity_keys_list = keys_list[1:3] + keys_list[4:6]
+                for info in csv_reader:
+                    args_dict[info[0]] = info[1:3] + info[4:6]
+            with open(activity_file_path, 'r') as f_obj:
+                for line in f_obj:
+                    line_list = line.strip('\n').split(';')
+                    # concat activity args info.
+                    line_list += args_dict[line_list[0]]
+                    activity_timeline_list.append(line_list)
+        except (IOError, OSError) as err:
+            logger.error('Error occurred when load activity timeline data intermediate file: %s', err)
+            raise ProfilerIOException
+
+        return activity_timeline_list
+
+
+    def init_timeline(self):
+        """Init timeline metadata, adding all collected info."""
+        timeline_list = self._load_timeline_data()
+
+        # Init a dict for counting the num of streams.
+        stream_count_dict = {}
+        for timeline in timeline_list:
+            self._parse_timeline_data(timeline, 0)
+            # Updating the collection of streams.
+            if len(timeline) == 4:
+                self._update_num_of_streams(timeline, stream_count_dict)
+
+        # Add format thread meta data.
+        self._format_meta_data_list.extend(self._timeline_meta)
+        self._timeline_meta = self._format_meta_data_list
+
+        # Update timeline summary info
+        self._timeline_summary['num_of_streams'] += len(stream_count_dict.keys())
+
+    def check_op_name(self, op_name):
+        """
+        Check whether the operator name exists.
+
+        Args:
+            op_name (str): The operator name or operator name prefix.
+
+        Returns:
+            bool, `True` if the operator name does exist, else `False`.
+        """
+        if not op_name:
+            raise ProfilerParamValueErrorException('The op_name should exist.')
+        for op_time_info in self._timeline_meta:
+            full_op_name = op_time_info['name']
+            if full_op_name and full_op_name.startswith(op_name):
+                return True
+        return False
+
+    def _get_step_time_list_from_step_trace(self):
+        """Produce the time of each step based on step_trace_profiling file."""
+        # Record the time of each step.
+        step_time_list = []
+        step_start_op_name = []
+        step_end_op_name = []
+        step_num = 1
+        tid = "Steps"
+        step_trace_profiling_path = self._get_and_validate_path(
+            self._step_trace_original_filename
+        )
+
+        try:
+            with open(step_trace_profiling_path, 'r') as f_obj:
+                for line in f_obj:
+                    line = line.strip().split()
+                    step_start_op_name.append(line[0].split(',')[0])
+                    step_end_op_name.append(line[3].split(',')[0])
+                    cur_step_start_time = float(line[0].split(',')[1])
+                    cur_step_end_time = float(line[3].split(',')[1])
+                    # convert duration time unit from ns to us.
+                    cur_step_duration_time = (cur_step_end_time - cur_step_start_time) / 1e3
+                    step_time_item = [str(step_num), tid, cur_step_start_time, cur_step_duration_time]
+                    step_time_list.append(step_time_item)
+                    step_num += 1
+        except (IOError, OSError) as err:
+            logger.error(f'Error occurred when read {step_trace_profiling_path}: {err}')
+            raise ProfilerIOException
+
+        return step_time_list
+
+    def is_gpu_kernel_async_launch(self):
+        """Recognize the solution that launch the gpu kernel async."""
+        step_trace_profiling_path = self._get_and_validate_path(
+            self._step_trace_original_filename
+        )
+        try:
+            with open(step_trace_profiling_path, 'r') as f_obj:
+                line = next(f_obj)
+                first_string = line.strip().split()[0]
+                # the data format of launch the gpu kernel async is "Default/op1,160123 op-name"
+                # otherwise, the data format is "Default/op1 160123,12 "
+                return bool(len(first_string.split(',')) == 2)
+        except (IOError, OSError) as err:
+            logger.error(f'Error occurred when read {step_trace_profiling_path}: {err}')
+            raise ProfilerIOException
+
+
+class AscendTimelineGenerator(BaseTimelineGenerator):
+    """Generate ascend Timeline data from file."""
+    _display_filename = 'ascend_timeline_display_{}.json'
+    _timeline_summary_filename = 'ascend_timeline_summary_{}.json'
+
+    def __init__(self, profiling_dir, device_id):
+        self._profiling_dir = profiling_dir
+        self._device_id = device_id
 
     def _load_timeline_data(self):
         """Load timeline data from file."""
@@ -570,6 +1014,7 @@ class TimelineAnalyser:
                 for line in f_obj:
                     if not line.startswith('op_name'):
                         line_list = line.strip('\n').split(',')
+                        line_list[self._tid_idx] = f"Stream #{line_list[self._tid_idx]}"
                         timeline_list.append(line_list)
         except (IOError, OSError) as err:
             logger.error('Error occurred when read timeline intermediate file: %s', err)
@@ -589,53 +1034,23 @@ class TimelineAnalyser:
         timeline_dict['ts'] = (op_meta.start_time - min_cycle_counter) * factor
         dur = op_meta.duration * factor
         timeline_dict['dur'] = dur
+        if op_meta.stream_id == "Scope Name":
+            # remove the level of scope name which has a format like "0-conv2-Conv2d".
+            timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
+            timeline_dict['scope_level'] = int(op_meta.op_name.split('-')[0])
+
         if op_meta.pid is None:
             timeline_dict['pid'] = int(self._device_id)
             # Update total time of operator execution.
-            self._timeline_summary['total_time'] += dur
+            if op_meta.stream_id not in ["Steps", "Scope Name"]:
+                self._timeline_summary['total_time'] += op_meta.duration
         else:  # AllReduce and AI CPU pid
             timeline_dict['pid'] = op_meta.pid
+
+        self._update_format_meta_data(timeline_dict)
         self._timeline_meta.append(timeline_dict)
 
-    @staticmethod
-    def _update_num_of_streams(timeline, stream_count_dict):
-        """Update number of streams."""
-        stream_id = timeline[1]
-        if stream_id not in stream_count_dict.keys():
-            stream_count_dict[stream_id] = 1
-        else:
-            stream_count_dict[stream_id] += 1
-
-    def get_min_cycle_counter(self):
-        """
-        Get minimum cycle counter.
-
-        Returns:
-            float, the minimum value of the cycle counter.
-        """
-        file_path = os.path.join(
-            self._profiling_dir,
-            self._min_cycle_counter_file_path.format(self._device_id)
-        )
-
-        file_path = validate_and_normalize_path(file_path)
-
-        if os.path.exists(file_path):
-            try:
-                with open(file_path, 'r') as f_obj:
-                    min_cycle_counter = f_obj.read()
-                    min_cycle_counter = float(min_cycle_counter) \
-                        if not min_cycle_counter == 'inf' else 0
-            except (IOError, OSError) as err:
-                logger.error('Error occurred when read minimum cycle counter: %s', err)
-                raise ProfilerIOException
-        else:
-            min_cycle_counter = 0
-            logger.info("No min cycle counter recorded.")
-
-        return min_cycle_counter
-
-    def init_timeline(self, all_reduce_info, framework_info, aicpu_info, min_cycle_counter):
+    def init_timeline(self, all_reduce_info, framework_info, aicpu_info, min_cycle_counter, source_path):
         """
         Init timeline metadata, adding all collected info.
 
@@ -650,13 +1065,36 @@ class TimelineAnalyser:
 
         logger.info('Initiating timeline...')
         timeline_list = self._load_timeline_data()
+        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._device_id)
+        cpu_timeline_list = cpu_timeline_generator.get_timeline_data()
+        if cpu_timeline_list:
+            self._clock_synchronize_to_device(cpu_timeline_list, source_path)
+            timeline_list.extend(cpu_timeline_list)
+        timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
+        self._max_scope_name_num = self._get_max_scope_name_num(timeline_list)
         self._timeline_summary['op_exe_times'] = len(timeline_list)
+        self._timeline_summary['max_scope_name_num'] = self._max_scope_name_num
+
+        # Generate step time.
+        self._set_step_start_and_end_op_name(timeline_list)
+        step_time_list = self._get_step_time_list(timeline_list)
+
+        # Add Scope Name.
+        default_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "Default")
+        gradient_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "Gradients")
+        recompute_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "recompute_Default")
+        timeline_list.extend(step_time_list)
+        timeline_list.extend(default_scope_name_time_list)
+        timeline_list.extend(recompute_scope_name_time_list)
+        timeline_list.extend(gradient_scope_name_time_list)
+
+        timeline_list.sort(key=lambda x: (float(x[self._start_time_idx]), x[self._tid_idx]))
 
         # Add AllReduce info to timeline temp list and sort by start time.
         if all_reduce_info:
             logger.debug('AllReduce info found. Start adding info into timeline...')
             timeline_list.extend(all_reduce_info)
-            timeline_list.sort(key=lambda x: float(x[2]))
+            timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
 
         # Add AI CPU data into timeline temp list and sort by start time.
         aicpu_data = aicpu_info.get('info')
@@ -676,6 +1114,9 @@ class TimelineAnalyser:
             if len(timeline) == 4:
                 self._update_num_of_streams(timeline, stream_count_dict)
 
+        # Add format thread meta data.
+        self._format_meta_data_list.extend(self._timeline_meta)
+        self._timeline_meta = self._format_meta_data_list
         # Get framework metadata.
         framework_obj_list = framework_info.get('object')
         # The length of list is the number of operators.
@@ -685,6 +1126,36 @@ class TimelineAnalyser:
 
         # Update timeline summary info
         self._timeline_summary['num_of_streams'] += len(stream_count_dict.keys())
+
+    def _clock_synchronize_to_device(self, timeline_list, source_path):
+        """Synchronize the timestamp from host to device."""
+        host_start_file_path = os.path.join(source_path, f"host_start.log.{self._device_id}")
+        dev_start_file_path = os.path.join(source_path, f"dev_start.log.{self._device_id}")
+
+        try:
+            with open(host_start_file_path) as f_obj:
+                lines = f_obj.readlines()
+                # lines[2] stores host monotonic_raw time of start training.
+                host_monotonic = int(lines[2].strip().split(':')[1])
+        except (IOError, OSError) as err:
+            logger.error('Error occurred when read host_start.log: %s', err)
+            raise ProfilerIOException
+        try:
+            with open(dev_start_file_path) as f_obj:
+                lines = f_obj.readlines()
+                # lines[2] stores device cycle counter of start training.
+                dev_cntvct = int(lines[2].strip().split(':')[1])
+        except (IOError, OSError) as err:
+            logger.error('Error occurred when read dev_start.log: %s', err)
+            raise ProfilerIOException
+
+        factor_ns_to_ms = 1e-6
+        factor_ten_ns_to_ns = 10
+        factor_ms_to_ns = 1e6
+        for idx, time_item in enumerate(timeline_list):
+            host_time = int(float(time_item[self._start_time_idx]) * factor_ms_to_ns)
+            device_time = dev_cntvct * factor_ten_ns_to_ns + (host_time - host_monotonic)
+            timeline_list[idx][self._start_time_idx] = device_time * factor_ns_to_ms
 
     def _add_framework_info(self, framework_obj_list):
         """
@@ -718,3 +1189,43 @@ class TimelineAnalyser:
                 timeline_item['name'] = framework_item.get('name')
                 timeline_item['args'] = framework_item.get('args')
         logger.debug('Finished adding framework info into timeline...')
+
+class CpuTimelineGenerator(GpuTimelineGenerator):
+    """Generate cpu Timeline data from file."""
+    _output_op_execute_time_file_path = "cpu_op_execute_timestamp_{}.txt"
+
+    def _get_and_validate_path(self, file_name):
+        """Generate op or activity file path from file name, and validate this path."""
+        file_path = os.path.join(
+            self._profiling_dir,
+            file_name.format(self._device_id)
+        )
+        file_path = validate_and_normalize_path(file_path)
+
+        return file_path
+
+    def load_cpu_op_data(self):
+        """Load cpu operator data from file"""
+        op_file_path = self._get_and_validate_path(
+            self._output_op_execute_time_file_path)
+        timeline_list = []
+        if not os.path.exists(op_file_path):
+            logger.info("No cpu operator info.")
+            return timeline_list
+        timeline_list = self._load_op_data(op_file_path)
+        factor_ms_to_us = 1e-3
+        for time_item in timeline_list:
+            time_item[self._duration_idx] = float(time_item[self._duration_idx]) / factor_ms_to_us
+
+        return timeline_list
+
+    def get_timeline_data(self):
+        """Get timeline data from file."""
+        timeline_list = self.load_cpu_op_data()
+        factor_ns_to_ms = 1e6
+        factor_us_to_ms = 1e3
+        for time_item in timeline_list:
+            time_item[self._start_time_idx] = float(time_item[self._start_time_idx]) / factor_ns_to_ms
+            time_item[self._duration_idx] = float(time_item[self._duration_idx]) / factor_us_to_ms
+
+        return timeline_list

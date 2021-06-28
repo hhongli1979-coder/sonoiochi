@@ -15,7 +15,9 @@
  */
 #include "backend/kernel_compiler/cpu/ps/embedding_look_up_proxy_kernel.h"
 #include <vector>
-#include "frontend/parallel/ps/worker.h"
+#include <algorithm>
+#include "ps/worker.h"
+#include "ps/util.h"
 
 namespace mindspore {
 namespace kernel {
@@ -29,48 +31,62 @@ void EmbeddingLookUpProxyKernel::InitKernel(const CNodePtr &kernel_node) {
   for (auto dim : input_shape) {
     input_dims_ *= dim;
   }
+  if (input_dims_ * sizeof(float) > INT_MAX) {
+    MS_LOG(EXCEPTION) << "PS mode embedding lookup max embedding table size is " << INT_MAX << ", current shape "
+                      << input_shape << " is too large.";
+  }
 
-  if (mindspore::parallel::ps::Util::IsRoleOfWorker()) {
+  if (mindspore::ps::PSContext::instance()->is_worker()) {
     key_ = AnfAlgo::GetNodeAttr<size_t>(kernel_node, kAttrPsKey);
   }
-  std::vector<size_t> keys{key_, key_, key_};
-  std::vector<size_t> values;
-  values.insert(values.end(), input_shape.begin(), input_shape.end());
-  values.insert(values.end(), indices_shape.begin(), indices_shape.end());
-  values.insert(values.end(), output_shape.begin(), output_shape.end());
+  std::vector<float> values;
+  std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(values),
+                 [](size_t dim) -> float { return SizeToFloat(dim); });
+  std::transform(indices_shape.begin(), indices_shape.end(), std::back_inserter(values),
+                 [](size_t dim) -> float { return SizeToFloat(dim); });
+  std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(values),
+                 [](size_t dim) -> float { return SizeToFloat(dim); });
   MS_LOG(INFO) << "Init embedding lookup proxy kernel, input shape:" << input_shape
                << ", indices_shape:" << indices_shape << ", output_shape:" << output_shape;
-  std::vector<int> lens{SizeToInt(input_shape.size()), SizeToInt(indices_shape.size()), SizeToInt(output_shape.size())};
-  const char *env_role = getenv(mindspore::parallel::ps::kEnvRole);
-  if (env_role != nullptr && strcmp(env_role, mindspore::parallel::ps::kEnvRoleOfWorker) == 0) {
-    parallel::ps::Worker<float>::GetInstance().AddEmbeddingTable(key_, input_shape[axis]);
-    parallel::ps::Worker<float>::GetInstance().InitPSEmbeddingTable(keys, values, lens);
+  std::vector<int64_t> lens{SizeToLong(input_shape.size()), SizeToLong(indices_shape.size()),
+                            SizeToLong(output_shape.size())};
+  if (mindspore::ps::PSContext::instance()->is_worker()) {
+    mindspore::ps::Worker::GetInstance().AddEmbeddingTable(key_, input_shape[axis]);
+    mindspore::ps::ParamInitInfoMessage info;
+    mindspore::ps::Worker::GetInstance().InitPSEmbeddingTable(key_, input_shape, indices_shape, output_shape, info);
   }
 }
 
 bool EmbeddingLookUpProxyKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                        const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                        const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
+  if (inputs.size() != 2) {
+    MS_LOG(EXCEPTION) << "Inputs size is " << inputs.size() << ", but EmbeddingLookUpProxyKernel needs 2.";
+  }
+  if (outputs.size() != 1) {
+    MS_LOG(EXCEPTION) << "Outputs size is " << outputs.size() << ", but EmbeddingLookUpProxyKernel needs 1.";
+  }
   auto indices_addr = reinterpret_cast<int *>(inputs[1]->addr);
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
   size_t input_size = inputs[1]->size;
   size_t output_size = outputs[0]->size;
 
-  size_t size = input_size / sizeof(float);
-  ::ps::SArray<int> lookup_ids(size, 0);
-  ::ps::SArray<int> lengths{size};
-  ::ps::SArray<float> lookup_result(output_size / sizeof(float), 0);
-
-  auto ret = memcpy_s(lookup_ids.data(), input_size, indices_addr, input_size);
+  size_t size = input_size / sizeof(int);
+  std::vector<int> lookup_ids(size, 0);
+  std::vector<int> lengths{SizeToInt(size)};
+  std::vector<float> lookup_result(output_size / sizeof(float), 0);
+  auto ret = memcpy_s(lookup_ids.data(), lookup_ids.size() * sizeof(int), indices_addr, input_size);
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "Lookup id memcpy failed.";
+    return false;
   }
-  parallel::ps::Worker<float>::GetInstance().DoPSEmbeddingLookup({key_}, lookup_ids, lengths, &lookup_result,
-                                                                 parallel::ps::kEmbeddingLookupCmd);
+  mindspore::ps::Worker::GetInstance().DoPSEmbeddingLookup(key_, lookup_ids, &lookup_result,
+                                                           mindspore::ps::kEmbeddingLookupCmd);
 
-  auto ret2 = memcpy_s(output_addr, output_size, lookup_result.data(), output_size);
+  auto ret2 = memcpy_s(output_addr, outputs[0]->size, lookup_result.data(), output_size);
   if (ret2 != EOK) {
     MS_LOG(EXCEPTION) << "Lookup result memcpy failed.";
+    return false;
   }
   return true;
 }

@@ -14,40 +14,31 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_transpose_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_transpose_parser.h"
+#include <vector>
+#include "ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
-                                  const onnx::NodeProto &onnx_node,
-                                  schema::CNodeT *op) {
-  unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
-  attr->conjugate = false;
+ops::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Transpose>();
+
+  std::vector<int32_t> perm;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
-    if (attribute_name == "axes") {
-      attr->perm.resize(onnx_node_attr.ints_size());
+    if (attribute_name == "axes" || attribute_name == "perm") {
+      perm.resize(onnx_node_attr.ints_size());
       for (int i = 0; i < onnx_node_attr.ints_size(); ++i) {
-        attr->perm[i] = onnx_node_attr.ints(i);
-      }
-    }
-    if (attribute_name == "perm") {
-      attr->perm.resize(onnx_node_attr.ints_size());
-      for (int i = 0; i < onnx_node_attr.ints_size(); ++i) {
-        attr->perm[i] = onnx_node_attr.ints(i);
+        perm[i] = onnx_node_attr.ints(i);
       }
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Transpose;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  prim->AddAttr("perm", MakeValue(perm));
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxTransposeParser("Transpose", new OnnxTransposeParser());
+OnnxNodeRegistrar g_onnxInt8TransposeParser("Int8Transpose", new OnnxTransposeParser());
 }  // namespace lite
 }  // namespace mindspore
-

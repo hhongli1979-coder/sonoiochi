@@ -14,8 +14,10 @@
 # ============================================================================
 """ut for model serialize(save/load)"""
 import os
+import platform
 import stat
 import time
+import secrets
 
 import numpy as np
 import pytest
@@ -31,7 +33,7 @@ from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import operations as P
 from mindspore.train.callback import _CheckpointManager
 from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net, \
-    _exec_save_checkpoint, export, _save_graph
+     export, _save_graph, load
 from ..ut_filter import non_graph_engine
 
 context.set_context(mode=context.GRAPH_MODE, print_file_path="print/print.pb")
@@ -75,7 +77,7 @@ def test_save_graph():
     class Net1(nn.Cell):
         def __init__(self):
             super(Net1, self).__init__()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
 
         def construct(self, x, y):
             z = self.add(x, y)
@@ -87,12 +89,16 @@ def test_save_graph():
     x = Tensor(np.random.rand(2, 1, 2, 3).astype(np.float32))
     y = Tensor(np.array([1.2]).astype(np.float32))
     out_put = net(x, y)
-    _save_graph(network=net, file_name="net-graph.meta")
+    output_file = "net-graph.meta"
+    _save_graph(network=net, file_name=output_file)
     out_me_list.append(out_put)
+    assert os.path.exists(output_file)
+    os.chmod(output_file, stat.S_IWRITE)
+    os.remove(output_file)
 
 
-def test_save_checkpoint():
-    """ test_save_checkpoint """
+def test_save_checkpoint_for_list():
+    """ test save_checkpoint for list"""
     parameter_list = []
     one_param = {}
     param1 = {}
@@ -115,6 +121,30 @@ def test_save_checkpoint():
     save_checkpoint(parameter_list, ckpt_file_name)
 
 
+def test_save_checkpoint_for_list_append_info():
+    """ test save_checkpoint for list append info"""
+    parameter_list = []
+    one_param = {}
+    param1 = {}
+    param2 = {}
+    one_param['name'] = "param_test"
+    one_param['data'] = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]), dtype=mstype.float32)
+    param1['name'] = "param"
+    param1['data'] = Tensor(np.random.randint(0, 255, [12, 1024]), dtype=mstype.float32)
+    param2['name'] = "new_param"
+    param2['data'] = Tensor(np.random.randint(0, 255, [12, 1024, 1]), dtype=mstype.float32)
+    parameter_list.append(one_param)
+    parameter_list.append(param1)
+    parameter_list.append(param2)
+    append_dict = {"lr": 0.01, "epoch": 20, "train": True}
+    if os.path.exists('./parameters.ckpt'):
+        os.chmod('./parameters.ckpt', stat.S_IWRITE)
+        os.remove('./parameters.ckpt')
+
+    ckpt_file_name = os.path.join(_cur_dir, './parameters.ckpt')
+    save_checkpoint(parameter_list, ckpt_file_name, append_dict=append_dict)
+
+
 def test_load_checkpoint_error_filename():
     ckpt_file_name = 1
     with pytest.raises(ValueError):
@@ -125,7 +155,7 @@ def test_load_checkpoint():
     ckpt_file_name = os.path.join(_cur_dir, './parameters.ckpt')
     par_dict = load_checkpoint(ckpt_file_name)
 
-    assert len(par_dict) == 3
+    assert len(par_dict) == 6
     assert par_dict['param_test'].name == 'param_test'
     assert par_dict['param_test'].data.dtype == mstype.float32
     assert par_dict['param_test'].data.shape == (1, 3, 224, 224)
@@ -199,7 +229,7 @@ def test_load_param_into_net_error_dict():
 def test_load_param_into_net_erro_dict_param():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = ''
@@ -212,7 +242,7 @@ def test_load_param_into_net_has_more_param():
     """ test_load_param_into_net_has_more_param """
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.float32),
@@ -222,16 +252,16 @@ def test_load_param_into_net_has_more_param():
                           name="conv1.weight")
     parameter_dict["conv1.w"] = two_param
     load_param_into_net(net, parameter_dict)
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 1
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 1
 
 
 def test_load_param_into_net_param_type_and_shape_error():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
-    one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7))), name="conv1.weight")
+    one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.int32), name="conv1.weight")
     parameter_dict["conv1.weight"] = one_param
     with pytest.raises(RuntimeError):
         load_param_into_net(net, parameter_dict)
@@ -240,7 +270,7 @@ def test_load_param_into_net_param_type_and_shape_error():
 def test_load_param_into_net_param_type_error():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.int32),
@@ -253,7 +283,7 @@ def test_load_param_into_net_param_type_error():
 def test_load_param_into_net_param_shape_error():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7,)), dtype=mstype.int32),
@@ -266,24 +296,25 @@ def test_load_param_into_net_param_shape_error():
 def test_load_param_into_net():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.float32),
                           name="conv1.weight")
     parameter_dict["conv1.weight"] = one_param
     load_param_into_net(net, parameter_dict)
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 1
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 1
 
 
-def test_exec_save_checkpoint():
+def test_save_checkpoint_for_network():
+    """ test save_checkpoint for network"""
     net = Net()
-    loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True)
     opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
 
     loss_net = WithLossCell(net, loss)
     train_network = TrainOneStepCell(loss_net, opt)
-    _exec_save_checkpoint(train_network, ckpt_file_name="./new_ckpt.ckpt")
+    save_checkpoint(train_network, ckpt_file_name="./new_ckpt.ckpt")
 
     load_checkpoint("new_ckpt.ckpt")
 
@@ -292,6 +323,30 @@ def test_load_checkpoint_empty_file():
     os.mknod("empty.ckpt")
     with pytest.raises(ValueError):
         load_checkpoint("empty.ckpt")
+
+
+def test_save_and_load_checkpoint_for_network_with_encryption():
+    """ test save and checkpoint for network with encryption"""
+    net = Net()
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True)
+    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
+
+    loss_net = WithLossCell(net, loss)
+    train_network = TrainOneStepCell(loss_net, opt)
+    key = secrets.token_bytes(16)
+    mode = "AES-GCM"
+    ckpt_path = "./encrypt_ckpt.ckpt"
+    if platform.system().lower() == "windows":
+        with pytest.raises(NotImplementedError):
+            save_checkpoint(train_network, ckpt_file_name=ckpt_path, enc_key=key, enc_mode=mode)
+            param_dict = load_checkpoint(ckpt_path, dec_key=key, dec_mode="AES-GCM")
+            load_param_into_net(net, param_dict)
+    else:
+        save_checkpoint(train_network, ckpt_file_name=ckpt_path, enc_key=key, enc_mode=mode)
+        param_dict = load_checkpoint(ckpt_path, dec_key=key, dec_mode="AES-GCM")
+        load_param_into_net(net, param_dict)
+    if os.path.exists(ckpt_path):
+        os.remove(ckpt_path)
 
 
 class MYNET(nn.Cell):
@@ -318,14 +373,25 @@ class MYNET(nn.Cell):
 def test_export():
     net = MYNET()
     input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]).astype(np.float32))
-    export(net, input_data, file_name="./me_export.pb", file_format="GEIR")
+    with pytest.raises(ValueError):
+        export(net, input_data, file_name="./me_export.pb", file_format="AIR")
 
 
 @non_graph_engine
-def test_binary_export():
+def test_mindir_export():
     net = MYNET()
     input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]).astype(np.float32))
-    export(net, input_data, file_name="./me_binary_export.pb", file_format="BINARY")
+    export(net, input_data, file_name="./me_binary_export", file_format="MINDIR")
+
+
+@non_graph_engine
+def test_mindir_export_and_load_with_encryption():
+    net = MYNET()
+    input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]).astype(np.float32))
+    key = secrets.token_bytes(16)
+    export(net, input_data, file_name="./me_cipher_binary_export.mindir", file_format="MINDIR", enc_key=key)
+    load("./me_cipher_binary_export.mindir", dec_key=key)
+
 
 
 class PrintNet(nn.Cell):

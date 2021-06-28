@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,28 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_FLAG_PARSER_H_
-#define PREDICT_COMMON_FLAG_PARSER_H_
+#ifndef MINDSPORE_LITE_TOOLS_COMMON_FLAG_PARSER_H
+#define MINDSPORE_LITE_TOOLS_COMMON_FLAG_PARSER_H
 
 #include <functional>
 #include <map>
 #include <utility>
 #include <string>
-
 #include "src/common/utils.h"
 #include "tools/common/option.h"
 
 namespace mindspore {
 namespace lite {
-struct FlagInfo;
-
 struct Nothing {};
 
 class FlagParser {
  public:
-  FlagParser() { AddFlag(&FlagParser::help, "help", "print usage message", false); }
+  FlagParser() { AddFlag(&FlagParser::help, helpStr, "print usage message", ""); }
 
-  virtual ~FlagParser() {}
+  virtual ~FlagParser() = default;
 
   // only support read flags from command line
   virtual Option<std::string> ParseFlags(int argc, const char *const *argv, bool supportUnknown = false,
@@ -44,6 +41,7 @@ class FlagParser {
 
   template <typename Flags, typename T1, typename T2>
   void AddFlag(T1 *t1, const std::string &flagName, const std::string &helpInfo, const T2 *t2);
+
   template <typename Flags, typename T1, typename T2>
   void AddFlag(T1 *t1, const std::string &flagName, const std::string &helpInfo, const T2 &t2);
 
@@ -60,7 +58,7 @@ class FlagParser {
   // Option-type fields
   template <typename Flags, typename T>
   void AddFlag(Option<T> Flags::*t, const std::string &flagName, const std::string &helpInfo);
-  bool help;
+  bool help{};
 
  protected:
   template <typename Flags>
@@ -70,14 +68,15 @@ class FlagParser {
 
   std::string binName;
   Option<std::string> usageMsg;
+  std::string helpStr = "help";
 
  private:
   struct FlagInfo {
     std::string flagName;
-    bool isRequired;
-    bool isBoolean;
+    bool isRequired = false;
+    bool isBoolean = false;
     std::string helpInfo;
-    bool isParsed;
+    bool isParsed = false;
     std::function<Option<Nothing>(FlagParser *, const std::string &)> parse;
   };
 
@@ -93,7 +92,7 @@ class FlagParser {
 
   Option<std::string> InnerParseFlags(std::multimap<std::string, Option<std::string>> *values);
 
-  bool GetRealFlagName(std::string *flagName, const std::string &oriFlagName);
+  static bool GetRealFlagName(std::string *flagName, const std::string &oriFlagName);
 
   std::map<std::string, FlagInfo> flags;
 };
@@ -114,7 +113,7 @@ template <typename Flags, typename T>
 void FlagParser::ConstructFlag(Option<T> Flags::*t1, const std::string &flagName, const std::string &helpInfo,
                                FlagInfo *flag) {
   if (flag == nullptr) {
-    // MS_LOGE("FlagInfo is nullptr");
+    MS_LOG(ERROR) << "FlagInfo is nullptr";
     return;
   }
   flag->flagName = flagName;
@@ -128,11 +127,11 @@ void FlagParser::ConstructFlag(Option<T> Flags::*t1, const std::string &flagName
 template <typename Flags, typename T>
 void FlagParser::ConstructFlag(T Flags::*t1, const std::string &flagName, const std::string &helpInfo, FlagInfo *flag) {
   if (flag == nullptr) {
-    // MS_LOGE("FlagInfo is nullptr");
+    MS_LOG(ERROR) << "FlagInfo is nullptr";
     return;
   }
   if (t1 == nullptr) {
-    // MS_LOGE("t1 is nullptr");
+    MS_LOG(ERROR) << "t1 is nullptr";
     return;
   }
   flag->flagName = flagName;
@@ -146,7 +145,7 @@ inline void FlagParser::AddFlag(const FlagInfo &flagItem) { flags[flagItem.flagN
 template <typename Flags, typename T>
 void FlagParser::AddFlag(T Flags::*t, const std::string &flagName, const std::string &helpInfo) {
   if (t == nullptr) {
-    // MS_LOGE("t1 is nullptr");
+    MS_LOG(ERROR) << "t1 is nullptr";
     return;
   }
   AddFlag(t, flagName, helpInfo, static_cast<const T *>(nullptr));
@@ -155,7 +154,7 @@ void FlagParser::AddFlag(T Flags::*t, const std::string &flagName, const std::st
 template <typename Flags, typename T1, typename T2>
 void FlagParser::AddFlag(T1 Flags::*t1, const std::string &flagName, const std::string &helpInfo, const T2 &t2) {
   if (t1 == nullptr) {
-    // MS_LOGE("t1 is nullptr");
+    MS_LOG(ERROR) << "t1 is nullptr";
     return;
   }
   AddFlag(t1, flagName, helpInfo, &t2);
@@ -165,7 +164,7 @@ void FlagParser::AddFlag(T1 Flags::*t1, const std::string &flagName, const std::
 template <typename Flags, typename T1, typename T2>
 void AddFlag(T1 *t1, const std::string &flagName, const std::string &helpInfo, const T2 &t2) {
   if (t1 == nullptr) {
-    // MS_LOGE("t1 is nullptr");
+    MS_LOG(ERROR) << "t1 is nullptr";
     return;
   }
   AddFlag(t1, flagName, helpInfo, &t2);
@@ -174,13 +173,13 @@ void AddFlag(T1 *t1, const std::string &flagName, const std::string &helpInfo, c
 template <typename Flags, typename T1, typename T2>
 void FlagParser::AddFlag(T1 *t1, const std::string &flagName, const std::string &helpInfo, const T2 *t2) {
   if (t1 == nullptr) {
-    // MS_LOGE("t1 is nullptr");
+    MS_LOG(ERROR) << "t1 is nullptr";
     return;
   }
 
   FlagInfo flagItem;
 
-  // flagItem is as a output parameter
+  // flagItem is as an output parameter
   ConstructFlag(t1, flagName, helpInfo, flagItem);
   flagItem.parse = [t1](FlagParser *base, const std::string &value) -> Option<Nothing> {
     if (base != nullptr) {
@@ -214,11 +213,11 @@ void FlagParser::AddFlag(T1 *t1, const std::string &flagName, const std::string 
 template <typename Flags, typename T1, typename T2>
 void FlagParser::AddFlag(T1 Flags::*t1, const std::string &flagName, const std::string &helpInfo, const T2 *t2) {
   if (t1 == nullptr) {
-    // MS_LOGE("t1 is nullptr");
+    MS_LOG(ERROR) << "t1 is nullptr";
     return;
   }
 
-  Flags *flag = dynamic_cast<Flags *>(this);
+  auto *flag = dynamic_cast<Flags *>(this);
   if (flag == nullptr) {
     return;
   }
@@ -228,7 +227,10 @@ void FlagParser::AddFlag(T1 Flags::*t1, const std::string &flagName, const std::
   // flagItem is as a output parameter
   ConstructFlag(t1, flagName, helpInfo, &flagItem);
   flagItem.parse = [t1](FlagParser *base, const std::string &value) -> Option<Nothing> {
-    Flags *flag = dynamic_cast<Flags *>(base);
+    auto *flag = dynamic_cast<Flags *>(base);
+    if (flag == nullptr) {
+      return Option<Nothing>(None());
+    }
     if (base != nullptr) {
       Option<T1> ret = Option<T1>(GenericParseValue<T1>(value));
       if (ret.IsNone()) {
@@ -263,13 +265,13 @@ void FlagParser::AddFlag(T1 Flags::*t1, const std::string &flagName, const std::
 template <typename Flags, typename T>
 void FlagParser::AddFlag(Option<T> Flags::*t, const std::string &flagName, const std::string &helpInfo) {
   if (t == nullptr) {
-    // MS_LOGE("t is nullptr");
+    MS_LOG(ERROR) << "t is nullptr";
     return;
   }
 
-  Flags *flag = dynamic_cast<Flags *>(this);
+  auto *flag = dynamic_cast<Flags *>(this);
   if (flag == nullptr) {
-    // MS_LOGE("dynamic_cast failed");
+    MS_LOG(ERROR) << "dynamic_cast failed";
     return;
   }
 
@@ -278,7 +280,7 @@ void FlagParser::AddFlag(Option<T> Flags::*t, const std::string &flagName, const
   ConstructFlag(t, flagName, helpInfo, &flagItem);
   flagItem.isRequired = false;
   flagItem.parse = [t](FlagParser *base, const std::string &value) -> Option<Nothing> {
-    Flags *flag = dynamic_cast<Flags *>(base);
+    auto *flag = dynamic_cast<Flags *>(base);
     if (base != nullptr) {
       Option<T> ret = Option<std::string>(GenericParseValue<T>(value));
       if (ret.IsNone()) {
@@ -297,5 +299,4 @@ void FlagParser::AddFlag(Option<T> Flags::*t, const std::string &flagName, const
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // PREDICT_COMMON_FLAG_PARSER_H_
-
+#endif  // MINDSPORE_LITE_TOOLS_COMMON_FLAG_PARSER_H

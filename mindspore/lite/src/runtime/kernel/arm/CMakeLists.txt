@@ -1,29 +1,33 @@
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/)
+
 file(GLOB KERNEL_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/base/*.cc
-        nnacl/*.cc
-        nnacl/fp32/*.cc
-        nnacl/int8/*.cc
-        nnacl/quantization/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/fp32/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/int8/*.cc
-        )
+    ${CMAKE_CURRENT_SOURCE_DIR}/base/*.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/fp32/*.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/int8/*.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/string/*.cc
+    )
+list(REMOVE_ITEM KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/int8/opt_op_handler.cc)
 
-if (PLATFORM_ARM64)
-    # assembly
-    file(GLOB ASSEMBLY_SRC nnacl/assembly/arm64/*.s
-            nnacl/assembly/arm64/*.S)
-    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
+if(SUPPORT_TRAIN)
+    file(GLOB TRAIN_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16_grad/*.cc)
+    file(GLOB TRAIN_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp32_grad/*.cc)
+    set(KERNEL_SRC ${KERNEL_SRC} ${TRAIN_KERNEL_SRC})
 endif()
 
-if (PLATFORM_ARM32)
-    # assembly
-    file(GLOB ASSEMBLY_SRC nnacl/assembly/arm32/*.s
-            nnacl/assembly/arm32/*.S
-            )
-    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
-endif()
+add_library(cpu_kernel_mid OBJECT ${KERNEL_SRC})
+add_dependencies(cpu_kernel_mid fbs_src)
 
-add_library(cpu_kernel_mid_ OBJECT ${KERNEL_SRC})
-add_subdirectory(nnacl)
+if(PLATFORM_ARM)
+    if(ENABLE_FP16)
+        file(GLOB FP16_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16/*.cc)
+        if(SUPPORT_TRAIN)
+            file(GLOB FP16_KERNEL_TRAIN_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16_grad/*.cc)
+            set(FP16_KERNEL_SRC ${FP16_KERNEL_SRC} ${FP16_KERNEL_TRAIN_SRC})
+        endif()
+        add_library(cpu_fp16_kernel_mid OBJECT ${FP16_KERNEL_SRC})
+        add_dependencies(cpu_fp16_kernel_mid fbs_src)
+    endif()
+    file(GLOB OPT_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/int8/opt_op_handler.cc)
+    add_library(cpu_opt_kernel_mid OBJECT ${OPT_KERNEL_SRC})
+    add_dependencies(cpu_kernel_mid fbs_src)
+endif()

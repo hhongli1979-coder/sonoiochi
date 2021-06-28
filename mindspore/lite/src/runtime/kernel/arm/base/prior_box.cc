@@ -18,10 +18,9 @@
 #include <cmath>
 #include "src/runtime/kernel/arm/base/prior_box.h"
 #include "schema/model_generated.h"
-#include "src/kernel_factory.h"
+#include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -39,20 +38,30 @@ int PriorBoxCPUKernel::Init() {
     MS_LOG(ERROR) << "PriorBoxParameter nullptr";
     return RET_NULL_PTR;
   }
-  MS_ASSERT(inputs_.size() == kInputNum);
-  MS_ASSERT(outputs_.size() == kOutputNum);
 
-  auto ret = GeneratePriorBox();
+  if (in_tensors_.size() != kInputNum) {
+    MS_LOG(ERROR) << "Size of input tensors is wrong.";
+    return RET_ERROR;
+  }
+  if (out_tensors_.size() != kOutputNum) {
+    MS_LOG(ERROR) << "Size of output tensors is wrong.";
+    return RET_ERROR;
+  }
 
-  return ret;
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
 }
 
-int PriorBoxCPUKernel::GeneratePriorBox() {
-  const int fmap_w = inputs_[0]->Width();
-  const int fmap_h = inputs_[0]->Height();
+int PriorBoxCPUKernel::ReSize() { return GeneratePriorBox(); }
 
-  const int image_w = prior_box_param_->image_size_w > 0 ? prior_box_param_->image_size_w : inputs_[1]->Width();
-  const int image_h = prior_box_param_->image_size_h > 0 ? prior_box_param_->image_size_h : inputs_[1]->Height();
+int PriorBoxCPUKernel::GeneratePriorBox() {
+  const int fmap_w = in_tensors_.at(0)->Width();
+  const int fmap_h = in_tensors_.at(0)->Height();
+
+  const int image_w = prior_box_param_->image_size_w > 0 ? prior_box_param_->image_size_w : in_tensors_.at(1)->Width();
+  const int image_h = prior_box_param_->image_size_h > 0 ? prior_box_param_->image_size_h : in_tensors_.at(1)->Height();
 
   const float step_w =
     prior_box_param_->step_w > 0.0f ? prior_box_param_->step_w : static_cast<float>(image_w) / fmap_w;
@@ -69,11 +78,14 @@ int PriorBoxCPUKernel::GeneratePriorBox() {
     if (!exist) {
       different_aspect_ratios.emplace_back(ratio);
       if (prior_box_param_->flip) {
+        MS_ASSERT(fabs(ratio) > 1e-5);
         different_aspect_ratios.emplace_back(1.0f / ratio);
       }
     }
   }
 
+  MS_ASSERT(fmap_w);
+  MS_ASSERT(fmap_h);
   for (int i = 0; i < fmap_h; i++) {
     float cy = i + prior_box_param_->offset;
     for (int j = 0; j < fmap_w; j++) {
@@ -123,8 +135,8 @@ int PriorBoxCPUKernel::GeneratePriorBox() {
   }
 
   // variance
-  for (auto i = 0; i < outputs_[0]->Height() / PRIOR_BOX_VAR_NUM; i++) {
-    for (auto j = 0; j < PRIOR_BOX_VAR_NUM; j++) {
+  for (auto i = 0; i < out_tensors_[0]->Height() / COMM_SHAPE_SIZE; i++) {
+    for (auto j = 0; j < COMM_SHAPE_SIZE; j++) {
       output_.emplace_back(prior_box_param_->variances[j]);
     }
   }
@@ -133,15 +145,15 @@ int PriorBoxCPUKernel::GeneratePriorBox() {
 
 int PriorBoxCPUKernel::PriorBoxImpl(int task_id) {
   auto src = output_.data();
-  auto output = outputs_.at(0);
+  auto output = out_tensors_.at(0);
   if (output == nullptr) {
     return RET_NULL_PTR;
   }
-  auto ret = PriorBox(src, reinterpret_cast<float *>(output->Data()), output_.size(), task_id, thread_count_);
+  auto ret = PriorBox(src, reinterpret_cast<float *>(output->MutableData()), output_.size(), task_id, thread_count_);
   return ret;
 }
 
-int RunPriorBox(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int RunPriorBox(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto prior_box = reinterpret_cast<PriorBoxCPUKernel *>(cdata);
 
   auto error_code = prior_box->PriorBoxImpl(task_id);
@@ -153,7 +165,7 @@ int RunPriorBox(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int PriorBoxCPUKernel::Run() {
-  int error_code = LiteBackendParallelLaunch(RunPriorBox, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, RunPriorBox, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "PriorBox run error, error_code[" << error_code << "]";
     return RET_ERROR;
@@ -161,33 +173,6 @@ int PriorBoxCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuPriorBoxKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const Context *ctx,
-                                             const kernel::KernelKey &desc) {
-  if (opParameter == nullptr) {
-    MS_LOG(ERROR) << "Input opParameter is nullptr!";
-    return nullptr;
-  }
-  if (desc.type != schema::PrimitiveType_PriorBox) {
-    MS_LOG(ERROR) << "PriorBox invalid desc type " << desc.type;
-    return nullptr;
-  }
-  auto *kernel = new (std::nothrow) PriorBoxCPUKernel(opParameter, inputs, outputs, ctx);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new PriorBoxCPUKernel fail!";
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PriorBox, CpuPriorBoxKernelCreator)
-REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PriorBox, CpuPriorBoxKernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PriorBox, LiteKernelCreator<PriorBoxCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PriorBox, LiteKernelCreator<PriorBoxCPUKernel>)
 }  // namespace mindspore::kernel

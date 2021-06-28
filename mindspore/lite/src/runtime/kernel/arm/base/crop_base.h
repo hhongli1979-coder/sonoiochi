@@ -18,28 +18,29 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CROP_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/crop_parameter.h"
-
-using mindspore::lite::Context;
+#include "src/inner_kernel.h"
+#include "nnacl/crop_parameter.h"
 
 namespace mindspore::kernel {
-class CropBaseCPUKernel : public LiteKernel {
+class CropBaseCPUKernel : public InnerKernel {
  public:
-  CropBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    opParameter->thread_num_ = ctx->thread_num_;
+  CropBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                    const std::vector<lite::Tensor *> &outputs, const mindspore::lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    crop_para_ = reinterpret_cast<CropParameter *>(op_parameter_);
+    crop_para_->thread_count_ = op_parameter_->thread_num_;
   }
   ~CropBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override { return 0; }
 
  protected:
-  int thread_count_;
-  const Context *ctx_;
+  std::vector<int> input_shape_;
+  std::vector<int> output_shape_;
+  CropParameter *crop_para_;
+  void PadOffset(int input_dim, CropParameter *crop_para);
 };
 }  // namespace mindspore::kernel
 

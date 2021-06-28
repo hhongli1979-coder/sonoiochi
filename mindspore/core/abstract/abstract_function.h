@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -86,6 +86,8 @@ class PrimitiveAbstractClosure : public AbstractFuncAtom {
 
   std::string ToString() const override { return "Prim: " + prim_->name(); }
 
+  ValuePtr RealBuildValue() const override { return prim_; }
+
  private:
   PrimitivePtr prim_;
   // store it as weak_ptr to break reference cycle.
@@ -113,6 +115,8 @@ class FuncGraphAbstractClosure : public AbstractFuncAtom {
 
   AnfNodePtr tracking_id() const override { return tracking_id_.lock(); }
 
+  void set_tracking_id(AnfNodePtr node) override { tracking_id_ = AnfNodeWeakPtr(node); }
+
   AbstractFunctionPtr Copy() const override {
     return std::make_shared<FuncGraphAbstractClosure>(func_graph_, context_, tracking_id());
   }
@@ -128,8 +132,8 @@ class FuncGraphAbstractClosure : public AbstractFuncAtom {
   // To discriminate different usage of same graph by using this tracking_id,
   // so different tracking_id will produce different FuncGraphAbstractClosure,
   // different FuncGraphEvaluator.
-  // Espcecially usefull for recursive func graph call, so it will not mess up
-  // the graph_context_ in FuncGraphEvaluator.
+  // Espcecially useful for recursive func graph call, so it will not mess up
+  // the `context_` in FuncGraphEvaluator.
   // Notes: Be careful to use nullptr for this variable.
   // store it as weak_ptr to break reference cycle.
   AnfNodeWeakPtr tracking_id_;
@@ -181,6 +185,7 @@ class PartialAbstractClosure : public AbstractFuncAtom {
 
   AbstractFunctionPtr fn() { return fn_; }
   AbstractBasePtrList args() { return args_spec_list_; }
+  ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
   AnfNodePtr node() { return node_.lock(); }
   void set_node(const AnfNodePtr &node) { node_ = AnfNodeWeakPtr(node); }
   AbstractFunctionPtr Copy() const override {
@@ -197,6 +202,7 @@ class PartialAbstractClosure : public AbstractFuncAtom {
   // The CNode which this PartialAbstractClosure evaluated from.
   AnfNodeWeakPtr node_;
 };
+using PartialAbstractClosurePtr = std::shared_ptr<PartialAbstractClosure>;
 
 class JTransformedAbstractClosure : public AbstractFuncAtom {
  public:

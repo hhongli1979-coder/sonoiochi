@@ -14,25 +14,27 @@
 # ============================================================================
 """ test_framstruct """
 import numpy as np
-import pytest
-
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter, ParameterTuple
-from mindspore.common.tensor import Tensor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.utils.check_gradient import (
     ms_function, check_jacobian, Tensor, NNGradChecker,
-    OperationGradChecker, check_gradient, ScalarGradChecker)
+    OperationGradChecker, check_gradient)
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
+
 def setup_module(module):
     context.set_context(mode=context.PYNATIVE_MODE)
+
+
+grad_all = C.GradOperation(get_all=True)
+grad_by_list = C.GradOperation(get_by_list=True)
 
 
 @ms_function
@@ -73,13 +75,11 @@ def dynamic_make_tuple(x, lower, upper):
 
 
 def test_dynamic_make_tuple():
-    # Dynamicly recursively creating static type is invalid in mindspore, as mindspore is a static language.
-    with pytest.raises(RuntimeError):
-        dynamic_make_tuple(2, 1, 5)
+    assert dynamic_make_tuple(2, 1, 5) == (2, 2, 2, 2)
 
 
 def test_make_tuple():
-    # Staticly recursively creating static type is valid in mindspore.
+    # Statically recursively creating static type is valid in mindspore.
     @ms_function
     def make_tuple(x):
         out = ()
@@ -109,12 +109,12 @@ def add_mul(x, y):
 
 def mainf(x, y):
     """ mainf """
-    return C.grad_all(mul)(x, y)
+    return grad_all(mul)(x, y)
 
 
 def grad_add_mul(x, y):
     """ grad_add_mul """
-    return C.grad_all(add_mul)(x, y)
+    return grad_all(add_mul)(x, y)
 
 
 @ms_function
@@ -267,15 +267,6 @@ def rec(x):
         return rec(x - 1)
     return x
 
-@ms_function
-def grad_rec(input_x):
-    return C.grad(rec)(input_x)
-
-def test_grad_rec():
-    """ test_grad_rec """
-    res = grad_rec(3)
-    assert res == 1
-
 
 def test_me_rec():
     """ test_me_rec """
@@ -297,13 +288,6 @@ def test_while2():
     assert res == 6
 
 
-def test_grad_while2():
-    @ms_function
-    def df_t2_while(input_x, input_y):
-        return C.grad(t2_while)(input_x, input_y)
-    assert df_t2_while(2, 3) == 3
-
-
 def if_test(a, b):
     """ if_test """
     if a > b:
@@ -313,30 +297,12 @@ def if_test(a, b):
 
 def grad_if(x, y):
     """ grad_if """
-    return C.grad_all(if_test)(x, y)
+    return grad_all(if_test)(x, y)
 
 
 def test_grad_if():
     """ test_grad_if """
     assert grad_if(Tensor(5, dtype=ms.int32), Tensor(4, dtype=ms.int32)) == (3, 0)
-
-
-# While loop is not unrolled in forward and backward graphs.
-def test_dont_unroll_while():
-    def dont_unroll_while(x, y):
-        i = 2
-        out = y - x
-        while i < 10:
-            out = mul(x, y)
-            i = i + 1
-        return out
-
-    @ms_function()
-    def invoke_while(x, y):
-        return C.grad(dont_unroll_while)(x, y)
-
-    res = invoke_while(2, 3)
-    assert res == 3
 
 
 class ConvNet(nn.Cell):
@@ -418,7 +384,7 @@ def _while(x):
 
 def grad_while(x):
     """ grad_while """
-    return C.grad_all(_while)(x)
+    return grad_all(_while)(x)
 
 
 def test_grad_while():
@@ -437,13 +403,6 @@ def factorial(n):
 def test_factorial():
     res = factorial(3)
     assert res == 6
-
-
-def test_grad_factorial():
-    @ms_function
-    def df_factorial(x):
-        return C.grad(factorial)(x)
-    assert df_factorial(3) == 11
 
 
 @ms_function
@@ -517,15 +476,11 @@ def _for(x):
         ret = ret * i
     return ret
 
+
 @ms_function
 def grad_for(x):
     """ grad_for """
-    return C.grad_all(_for)(x)
-
-
-def test_grad_for():
-    """ test_grad_for """
-    assert grad_for(5) == (60,)
+    return grad_all(_for)(x)
 
 
 @ms_function
@@ -669,15 +624,6 @@ def test_arithmetic_simplify_08():
     assert np.all(res.asnumpy() == expect)
 
 
-def test_ScalarGradChecker():
-    """ test_ScalarGradChecker """
-
-    def scalar_f(x, y):
-        return x * y
-
-    check_gradient(scalar_f, 1.0, 4.0, grad_checker_class=ScalarGradChecker, sampling_times=1)
-
-
 def test_GradCheckerPrimitive():
     """ test_GradCheckerPrimitive """
     matmul = P.MatMul()
@@ -731,15 +677,6 @@ def test_OperationGradChecker():
                    input_selector=[1], sampling_times=2)
 
 
-def test_ScalarJacobianChecker():
-    """ test_ScalarJacobianChecker """
-
-    def scalar_f(x, y):
-        return x * y
-
-    check_jacobian(scalar_f, 1.0, 4.0, grad_checker_class=ScalarGradChecker, input_selector=[0])
-
-
 def test_OperationJacobianChecker():
     """ test_OperationJacobianChecker """
 
@@ -789,13 +726,6 @@ def multi_outputs(x, y):
     return 2 * z, 2 * z
 
 
-def test_grad_multi_outputs():
-    @ms_function
-    def df_multi_outputs(x, y):
-        return C.grad_all_with_sens(multi_outputs)(x, y, (1, 1))
-    assert df_multi_outputs(2, 3) == (4, 4)
-
-
 @ms_function
 def while_sp(x, y, z):
     out = x
@@ -820,7 +750,7 @@ def grad_refactor_simple_1(x, y):
 
 
 def test_grad_refactor_simple_1():
-    assert C.grad_all(grad_refactor_simple_1)(Tensor(2, dtype=ms.int32), Tensor(1, dtype=ms.int32)) == (4, 2)
+    assert grad_all(grad_refactor_simple_1)(Tensor(2, dtype=ms.int32), Tensor(1, dtype=ms.int32)) == (4, 2)
 
 
 def grad_refactor_simple_2(x, y, z):
@@ -832,7 +762,7 @@ def test_grad_refactor_simple_2():
     x = Tensor(2, dtype=ms.int32)
     y = Tensor(3, dtype=ms.int32)
     z = Tensor(0, dtype=ms.int32)
-    assert C.grad_all(grad_refactor_simple_2)(x, y, z) == (7, 4, 7)
+    assert grad_all(grad_refactor_simple_2)(x, y, z) == (7, 4, 7)
 
 
 def grad_refactor_1(a, b):
@@ -845,7 +775,7 @@ def grad_refactor_1(a, b):
 
 
 def test_grad_refactor_1():
-    assert C.grad_all(grad_refactor_1)(Tensor(2, dtype=ms.int32), Tensor(3, dtype=ms.int32)) == (3, 2)
+    assert grad_all(grad_refactor_1)(Tensor(2, dtype=ms.int32), Tensor(3, dtype=ms.int32)) == (3, 2)
 
 
 def grad_refactor_2(a, b):
@@ -858,7 +788,7 @@ def grad_refactor_2(a, b):
 
 
 def test_grad_refactor_2():
-    assert C.grad_all(grad_refactor_2)(Tensor(2, dtype=ms.int32), Tensor(3, dtype=ms.int32)) == (27, 54)
+    assert grad_all(grad_refactor_2)(Tensor(2, dtype=ms.int32), Tensor(3, dtype=ms.int32)) == (27, 54)
 
 
 def grad_refactor_3(a):
@@ -866,13 +796,6 @@ def grad_refactor_3(a):
     if a > 3:
         return 0
     return 3 * a
-
-
-def test_grad_refactor_3():
-    @ms_function
-    def df_refactor_3(x):
-        return C.grad_all(grad_refactor_3)(x)
-    assert df_refactor_3(3) == (3,)
 
 
 def grad_refactor_4(a):
@@ -883,7 +806,7 @@ def grad_refactor_4(a):
 
 
 def test_grad_refactor_4():
-    assert C.grad_all(grad_refactor_4)(Tensor(4, dtype=ms.int32)) == (3,)
+    assert grad_all(grad_refactor_4)(Tensor(4, dtype=ms.int32)) == (3,)
 
 
 def grad_refactor_5(a):
@@ -891,13 +814,6 @@ def grad_refactor_5(a):
     if a > 3:
         return 1
     return a
-
-
-def test_grad_refactor_5():
-    @ms_function
-    def df_refactor_5(x):
-        return C.grad_all(grad_refactor_5)(x)
-    assert df_refactor_5(1) == (1,)
 
 
 def grad_refactor_6(a, b):
@@ -908,7 +824,7 @@ def grad_refactor_6(a, b):
 
 
 def test_grad_refactor_6():
-    assert C.grad_all(grad_refactor_6)(Tensor(3, dtype=ms.int32), Tensor(2, dtype=ms.int32)) == (3, 1)
+    assert grad_all(grad_refactor_6)(Tensor(3, dtype=ms.int32), Tensor(2, dtype=ms.int32)) == (3, 1)
 
 
 def grad_refactor_while(x):
@@ -917,13 +833,6 @@ def grad_refactor_while(x):
     while rval < 4:
         rval = rval * rval
     return rval
-
-
-def test_grad_refactor_9():
-    @ms_function
-    def df_refactor_while(input_x):
-        return C.grad_all(grad_refactor_while)(input_x)
-    assert df_refactor_while(3) == (6,)
 
 
 def grad_refactor__while_1(x):
@@ -938,7 +847,7 @@ def grad_refactor__while_1(x):
 
 def test_grad_refactor_10():
     """ test_grad_while """
-    assert C.grad_all(grad_refactor__while_1)(Tensor(5, dtype=ms.int32)) == (60,)
+    assert grad_all(grad_refactor__while_1)(Tensor(5, dtype=ms.int32)) == (60,)
 
 
 def test_grad_refactor_11():
@@ -952,7 +861,7 @@ def test_grad_refactor_11():
             return x * y * y
 
     net = Net()
-    C.grad_all(net)(Tensor(np.ones([2]).astype(np.float32)), Tensor(np.ones([2]).astype(np.float32)))
+    grad_all(net)(Tensor(np.ones([2]).astype(np.float32)), Tensor(np.ones([2]).astype(np.float32)))
 
 
 def test_grad_refactor_12():
@@ -967,7 +876,7 @@ def test_grad_refactor_12():
             return x * self.z * y
 
     net = Net()
-    C.grad_all(net)(Tensor(np.ones([2]).astype(np.float32)), Tensor(np.zeros([2]).astype(np.float32)))
+    grad_all(net)(Tensor(np.ones([2]).astype(np.float32)), Tensor(np.zeros([2]).astype(np.float32)))
 
 
 def test_grad_refactor_13():
@@ -983,7 +892,7 @@ def test_grad_refactor_13():
 
     net = Net()
     weights = ParameterTuple(net.trainable_params())
-    C.grad_by_list(net, weights)(Tensor(np.ones([2]).astype(np.float32)), Tensor(np.zeros([2]).astype(np.float32)))
+    grad_by_list(net, weights)(Tensor(np.ones([2]).astype(np.float32)), Tensor(np.zeros([2]).astype(np.float32)))
 
 
 def grad_refactor_14(a, b):
@@ -1001,13 +910,6 @@ def grad_refactor_14(a, b):
         return b
 
     return inner1(b) + inner2(a) + inner3(a)
-
-
-def test_grad_refactor_14():
-    @ms_function
-    def df_refactor_14(x, y):
-        return C.grad_all(grad_refactor_14)(x, y)
-    assert df_refactor_14(2, 3) == (3, 9)
 
 
 # pylint: disable=using-constant-test
@@ -1029,7 +931,7 @@ def test_grad_if_defer_inline():
     network = IfDeferInline([128, 96])
     network.add_flags(defer_inline=False)
     inp = Tensor(np.ones([128, 96]).astype(np.float32))
-    grads = C.grad_all(network)(inp)
+    grads = grad_all(network)(inp)
     assert np.all(grads[0].asnumpy() == np.full([128, 96], 0.6, dtype=np.float32))
 
 
@@ -1038,6 +940,8 @@ def test_dict_const():
         def __init__(self):
             super(Net, self).__init__()
             self.res = {'1': 10}
+
         def construct(self):
             return self.res
+
     Net()()

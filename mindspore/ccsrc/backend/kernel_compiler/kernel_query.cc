@@ -18,12 +18,14 @@
 #include <memory>
 #include <algorithm>
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_metadata.h"
+#include "backend/kernel_compiler/host/host_kernel_metadata.h"
 #include "backend/kernel_compiler/rts/rt_kernel_info.h"
 #include "backend/kernel_compiler/hccl/hccl_kernel_metadata.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_select.h"
 #include "backend/kernel_compiler/akg/akg_kernel_metadata.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -70,9 +72,8 @@ void KernelQueryAll(const CNodePtr &kernel_node,
                     std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
-
+  std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
   TbeMetadataInfo(kernel_node, kernel_info_list);
-
   if (kernel_info_list->empty()) {
     AicpuMetadataInfo(kernel_node, kernel_info_list);
     if (!kernel_info_list->empty()) {
@@ -81,16 +82,21 @@ void KernelQueryAll(const CNodePtr &kernel_node,
       AnfAlgo::SetNodeAttr(kAttrIsAICPUKernel, MakeValue(true), kernel_node);
     }
   }
-
   if (kernel_info_list->empty()) {
     GetRtKelInfo(kernel_node, kernel_info_list);
   }
-
   if (kernel_info_list->empty()) {
     HcclMetadataInfo(kernel_node, kernel_info_list);
   }
   if (kernel_info_list->empty()) {
-    MS_LOG(EXCEPTION) << "Op " << kernel_node->DebugString() << "kernel query fail!";
+    HostMetadataInfo(kernel_node, kernel_info_list);
+  }
+  if (kernel_info_list->empty()) {
+    MS_EXCEPTION(NotExistsError) << "Can not find any available operator info for op [" << op_name << ", "
+                                 << kernel_node->fullname_with_scope()
+                                 << "]. Node DebugString:" << kernel_node->DebugString()
+                                 << ", maybe the operator can not supported on current platform. \n trace "
+                                 << trace::DumpSourceLines(kernel_node);
   }
 }
 
@@ -99,14 +105,13 @@ void KernelQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
 
-  std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
-
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->enable_graph_kernel() && IsPrimitiveCNode(kernel_node, prim::kPrimBatchMatMul)) {
+
+  const PrimitivePtr kPrimProdForceSeA = std::make_shared<Primitive>("ProdForceSeA");
+  if (IsPrimitiveCNode(kernel_node, kPrimProdForceSeA)) {
     kernel_type = KernelType::AKG_KERNEL;
   }
-
   switch (kernel_type) {
     case KernelType::AKG_KERNEL:
       AkgMetadataInfo(kernel_node, kernel_info_list);
@@ -117,7 +122,11 @@ void KernelQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel
   }
 
   if (kernel_info_list->empty()) {
-    MS_EXCEPTION(NotExistsError) << "Op[" << kernel_node->DebugString() << "] kernel query fail!";
+    MS_EXCEPTION(NotExistsError) << "Can not find any available operator info for op ["
+                                 << AnfAlgo::GetCNodeName(kernel_node) << ", " << kernel_node->fullname_with_scope()
+                                 << "]. Node DebugString:" << kernel_node->DebugString()
+                                 << ", maybe the operator can not supported on current platform. \n trace "
+                                 << trace::DumpSourceLines(kernel_node);
   }
   // check output
   FilterInvalidKernelInfo(kernel_node, kernel_info_list);
@@ -130,6 +139,7 @@ void AICPUQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel:
   AicpuMetadataInfo(kernel_node, kernel_info_list);
   FilterInvalidKernelInfo(kernel_node, kernel_info_list);
 }
+
 bool IsSupportedByAICPU(const AnfNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(select_kernel_build_info);
@@ -140,7 +150,7 @@ bool IsSupportedByAICPU(const AnfNodePtr &kernel_node, const KernelBuildInfoPtr 
   return std::any_of(kernel_info_list.begin(), kernel_info_list.end(),
                      [&select_kernel_build_info](const kernel::KernelBuildInfoPtr item) {
                        MS_EXCEPTION_IF_NULL(item);
-                       return *item == *select_kernel_build_info;
+                       return item->IsSimilarityKernelBuildInfo(*select_kernel_build_info);
                      });
 }
 

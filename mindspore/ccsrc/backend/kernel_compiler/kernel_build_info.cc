@@ -30,7 +30,7 @@ std::string KernelBuildInfo::GetInputFormat(size_t input_index) const {
 
 std::string KernelBuildInfo::GetOutputFormat(size_t output_index) const {
   if (output_index >= outputs_format_.size()) {
-    MS_LOG(ERROR) << "The index [" << output_index << "] is exceed the number of input node";
+    MS_LOG(ERROR) << "The index [" << output_index << "] is exceed the number of output";
     return kInvalidFormat;
   }
   return outputs_format_[output_index];
@@ -52,6 +52,8 @@ TypeId KernelBuildInfo::GetOutputDeviceType(size_t output_index) const {
   return outputs_device_type_[output_index];
 }
 
+const std::string &KernelBuildInfo::GetOriginDataFormat() const { return origin_data_format_; }
+
 const std::vector<std::string> &KernelBuildInfo::GetAllInputFormats() const { return inputs_format_; }
 
 const std::vector<std::string> &KernelBuildInfo::GetAllOutputFormats() const { return outputs_format_; }
@@ -64,9 +66,9 @@ size_t KernelBuildInfo::GetInputNum() const { return inputs_format_.size(); }
 
 size_t KernelBuildInfo::GetOutputNum() const { return outputs_format_.size(); }
 
-std::vector<Axis> KernelBuildInfo::GetInputReshapeType(size_t input_index) const {
+std::string KernelBuildInfo::GetInputReshapeType(size_t input_index) const {
   if (input_reshape_type_.empty()) {
-    return {};
+    return "";
   }
   if (input_index >= input_reshape_type_.size()) {
     MS_LOG(EXCEPTION) << "The index [" << input_index << "] is exceed the number of input node size "
@@ -75,9 +77,9 @@ std::vector<Axis> KernelBuildInfo::GetInputReshapeType(size_t input_index) const
   return input_reshape_type_[input_index];
 }
 
-std::vector<Axis> KernelBuildInfo::GetOutputReshapeType(size_t output_index) const {
+std::string KernelBuildInfo::GetOutputReshapeType(size_t output_index) const {
   if (output_reshape_type_.empty()) {
-    return {};
+    return "";
   }
   if (output_index >= output_reshape_type_.size()) {
     MS_LOG(EXCEPTION) << "The index [" << output_index << "] is exceed the number of output node size "
@@ -106,10 +108,7 @@ std::string KernelBuildInfo::ToString() const {
   return output_buffer.str();
 }
 
-bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {
-  if (kernel_type_ != other.kernel_type_ || fusion_type_ != other.fusion_type_ || processor_ != other.processor_) {
-    return false;
-  }
+bool KernelBuildInfo::IsSimilarityKernelBuildInfo(const KernelBuildInfo &other) const {
   if (inputs_format_ != other.inputs_format_ || outputs_format_ != other.outputs_format_) {
     if (op_pattern_ != kFormatAgnosticPattern) {
       return false;
@@ -121,6 +120,13 @@ bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {
   return !(inputs_device_type_ != other.inputs_device_type_ || outputs_device_type_ != other.outputs_device_type_);
 }
 
+bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {
+  if (kernel_type_ != other.kernel_type_ || fusion_type_ != other.fusion_type_ || processor_ != other.processor_) {
+    return false;
+  }
+  return IsSimilarityKernelBuildInfo(other);
+}
+
 bool KernelBuildInfo::IsInputDefaultPadding() const { return input_reshape_type_.empty(); }
 
 bool KernelBuildInfo::IsOutputDefaultPadding() const { return output_reshape_type_.empty(); }
@@ -130,6 +136,11 @@ bool KernelBuildInfo::operator!=(const KernelBuildInfo &other) const { return !(
 void KernelBuildInfo::KernelBuildInfoBuilder::SetKernelType(const KernelType &kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->kernel_type_ = kernel_type;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetOriginDataFormat(const std::string &origin_data_format) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  kernel_build_info_->origin_data_format_ = origin_data_format;
 }
 
 void KernelBuildInfo::KernelBuildInfoBuilder::SetInputsFormat(const std::vector<std::string> &inputs_format) {
@@ -164,14 +175,13 @@ void KernelBuildInfo::KernelBuildInfoBuilder::SetProcessor(Processor processor) 
 
 std::shared_ptr<KernelBuildInfo> KernelBuildInfo::KernelBuildInfoBuilder::Build() { return kernel_build_info_; }
 
-void KernelBuildInfo::KernelBuildInfoBuilder::SetInputsReshapeType(
-  const std::vector<std::vector<Axis>> &input_reshape_type) {
+void KernelBuildInfo::KernelBuildInfoBuilder::SetInputsReshapeType(const std::vector<std::string> &input_reshape_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->input_reshape_type_ = input_reshape_type;
 }
 
 void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputsReshapeType(
-  const std::vector<std::vector<Axis>> &output_reshape_type) {
+  const std::vector<std::string> &output_reshape_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->output_reshape_type_ = output_reshape_type;
 }
@@ -195,22 +205,21 @@ void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputFormat(const std::string 
   }
   kernel_build_info_->outputs_format_[index] = format;
 }
-void KernelBuildInfo::KernelBuildInfoBuilder::SetInputReshapeType(const std::vector<Axis> &input_reshape_type,
-                                                                  size_t index) {
+void KernelBuildInfo::KernelBuildInfoBuilder::SetInputReshapeType(const std::string &input_reshape_type, size_t index) {
   if (index >= kernel_build_info_->input_reshape_type_.size()) {
     MS_LOG(EXCEPTION) << "index outof range!";
   }
-  std::copy(input_reshape_type.begin(), input_reshape_type.end(),
-            std::back_inserter(kernel_build_info_->input_reshape_type_[index]));
+  (void)std::copy(input_reshape_type.begin(), input_reshape_type.end(),
+                  std::back_inserter(kernel_build_info_->input_reshape_type_[index]));
 }
 
-void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputReshapeType(const std::vector<Axis> &output_reshape_type,
+void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputReshapeType(const std::string &output_reshape_type,
                                                                    size_t index) {
   if (index >= kernel_build_info_->output_reshape_type_.size()) {
     MS_LOG(EXCEPTION) << "index outof range!";
   }
-  std::copy(output_reshape_type.begin(), output_reshape_type.end(),
-            std::back_inserter(kernel_build_info_->output_reshape_type_[index]));
+  (void)std::copy(output_reshape_type.begin(), output_reshape_type.end(),
+                  std::back_inserter(kernel_build_info_->output_reshape_type_[index]));
 }
 
 void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputDeviceType(const TypeId &output_device_type, size_t index) {

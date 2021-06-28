@@ -53,8 +53,8 @@ Status TileInfo::GetAttrs() {
 
   for (auto &element : elements) {
     MS_EXCEPTION_IF_NULL(element);
-    if (element->isa<Int32Imm>()) {
-      int64_t axis = static_cast<int64_t>(element->cast<Int32ImmPtr>()->value());
+    if (element->isa<Int64Imm>()) {
+      int64_t axis = static_cast<int64_t>(element->cast<Int64ImmPtr>()->value());
       full_multiples_.push_back(axis);
     } else {
       MS_LOG(ERROR) << name_ << ": The value of axis must be int32.";
@@ -65,21 +65,27 @@ Status TileInfo::GetAttrs() {
   return SUCCESS;
 }
 
+// if some dimension of multiples > 1, split the multiple; otherwise, split the dimension of input
 Status TileInfo::CheckStrategy(const StrategyPtr &strategy) {
-  Shapes multiples = {full_multiples_};
-  if (CheckStrategyValue(strategy, multiples, is_auto_parallel_) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy.";
-    return FAILED;
+  Shape tmp;
+  for (size_t i = 0; i < full_multiples_.size(); ++i) {
+    if (full_multiples_[i] != 1) {
+      tmp.push_back(full_multiples_[i]);
+    } else {
+      tmp.push_back(inputs_shape_[0][i]);
+    }
   }
-
-  return SUCCESS;
+  Shapes multiples = {tmp};
+  MS_LOG(INFO) << name_ << ": The input shape is " << ShapeToString(inputs_shape_[0]) << ", the multiples is "
+               << ShapeToString(full_multiples_) << ", so the 'shape' can be split is " << ShapeToString(tmp);
+  return CheckStrategyValue(strategy, multiples);
 }
 
 Status TileInfo::InferDevMatrixShape() {
   MS_EXCEPTION_IF_NULL(strategy_);
   std::vector<Dimensions> stra = strategy_->GetInputDim();
   if (stra.empty()) {
-    MS_LOG(ERROR) << name_ << "The strategy is empty";
+    MS_LOG(ERROR) << name_ << ": The strategy is empty";
     return FAILED;
   }
   if (full_multiples_.size() != stra[0].size()) {
@@ -91,6 +97,9 @@ Status TileInfo::InferDevMatrixShape() {
 
   slice_multiples_ = full_multiples_;
   for (size_t i = 0; i < full_multiples_.size(); ++i) {
+    if (full_multiples_[i] == 1) {
+      continue;
+    }
     slice_multiples_[i] = slice_multiples_[i] / dev_matrix_shape_[i];
   }
   return SUCCESS;
@@ -100,18 +109,23 @@ Status TileInfo::InferTensorMap() {
   TensorMap input_tensor_map;
   TensorMap output_tensor_map;
   if (inputs_shape_.empty() || outputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << "The inputs or outputs' shape is empty";
+    MS_LOG(ERROR) << name_ << ": The inputs or outputs' shape is empty";
     return FAILED;
   }
 
-  // the input tensor cannot be split
+  // if some dimension of multiples > 1, split the multiple; otherwise, split the dimension of input
   for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
-    input_tensor_map.push_back(MAP_NONE);
+    input_tensor_map.push_back(inputs_shape_[0].size() - i - 1);
+  }
+  for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
+    if (full_multiples_[i] != 1) {
+      input_tensor_map[i] = MAP_NONE;
+    }
   }
 
   // cannot use dev_matrix_shape_ replace outputs_shape_[0], because it may not be fully split in all devices.
-  int32_t size = SizeToInt(outputs_shape_[0].size());
-  for (int i = 0; i < size; ++i) {
+  int64_t size = SizeToLong(outputs_shape_[0].size());
+  for (int64_t i = 0; i < size; ++i) {
     output_tensor_map.push_back(size - i - 1);
   }
 
@@ -141,38 +155,14 @@ Status TileInfo::InferMirrorOps() {
   return SUCCESS;
 }
 
-Status TileInfo::InferTensorInfo() {
-  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": Invalid args";
-    return FAILED;
-  }
-  // infer tensor layout
-  TensorLayout input_layout, output_layout;
-  if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed.";
-    return FAILED;
-  }
-  if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed.";
-    return FAILED;
-  }
-
-  TensorInfo input_tensor_info(input_layout);
-  TensorInfo output_tensor_info(output_layout);
-
-  inputs_tensor_info_.push_back(input_tensor_info);
-  outputs_tensor_info_.push_back(output_tensor_info);
-  return SUCCESS;
-}
-
 void TileInfo::UpdateMultiples(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() != 3) {
-    MS_LOG(EXCEPTION) << "The size of tile cnode's inputs must be 3";
+    MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 3";
   }
 
   if (!IsValueNode<ValueTuple>(cnode->input(2))) {
-    MS_LOG(EXCEPTION) << "The input[2] of tile cnode is not ValueTuple.";
+    MS_LOG(EXCEPTION) << name_ << ": The input[2] of tile cnode is not ValueTuple.";
   }
 
   auto func_graph = cnode->func_graph();
@@ -180,10 +170,7 @@ void TileInfo::UpdateMultiples(const CNodePtr &cnode) {
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
-  std::vector<int32_t> slice_multiples_int;
-  (void)std::transform(slice_multiples_.begin(), slice_multiples_.end(), std::back_inserter(slice_multiples_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr new_multiples = MakeValue(slice_multiples_int);
+  ValuePtr new_multiples = MakeValue(slice_multiples_);
   AnfNodePtr val = NewValueNode(new_multiples);
   (void)manager->Replace(cnode->input(2), val);
 }
@@ -197,40 +184,26 @@ std::shared_ptr<Strategys> TileInfo::GenerateBatchStrategies() {
   return GenerateBatchStrategiesBySplitFlag(multiples_shape, split_flag_list_);
 }
 
-Status TileInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    return FAILED;
-  }
+Status TileInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-  return SUCCESS;
-}
-
-Status TileInfo::GenerateStrategies(int32_t stage_id) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer attrs failed";
-    return FAILED;
-  }
+std::vector<StrategyPtr> TileInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape multiples_split(full_multiples_.size(), 1);
   Shapes splittable_inputs = {multiples_split};
 
+  // if some dimension of multiples > 1, split the multiple; otherwise, split the dimension of input
   std::vector<StrategyPtr> sp_vector;
-  is_auto_parallel_ = true;
-  Shapes tmp_inputs_shape = {full_multiples_};
-  if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_inputs, &sp_vector) != SUCCESS) {
-    return FAILED;
-  }
-
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    PrintStrategy(sp);
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
+  Shape tmp_input_shape = full_multiples_;
+  for (size_t i = 0; i < full_multiples_.size(); ++i) {
+    if (full_multiples_[i] == 0) {
+      tmp_input_shape[i] = inputs_shape_[0][i];
     }
   }
-  return SUCCESS;
+  Shapes tmp_inputs_shape = {full_multiples_};
+  if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_inputs, &sp_vector) != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": generate strategies failed";
+  }
+
+  return sp_vector;
 }
 
 Status TileInfo::Init(const StrategyPtr &strategy) {

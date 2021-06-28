@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_COMMON_DUPLEX_PIPE_H_
 
 #include <unistd.h>
+#include <signal.h>
 #include <string>
 #include <memory>
 #include <initializer_list>
@@ -38,19 +39,17 @@ class DuplexPipe : public std::enable_shared_from_this<mindspore::DuplexPipe> {
   constexpr inline static unsigned int kTimeOutSeconds = 5;
 
   DuplexPipe() = default;
-  ~DuplexPipe() = default;
+  ~DuplexPipe();
 
   // Create a subprocess and open a duplex pipe between local and remote
-  int Open(std::initializer_list<std::string> arg_list, bool append_fds = false);
+  int Open(const std::initializer_list<std::string> &arg_list, bool append_fds = false);
   void Close();
   void SetTimeOutSeconds(unsigned int secs) { time_out_secs_ = secs; }
-  void SetTimeOutCallback(const std::function<void()> &cb) {
-    has_time_out_callback_ = true;
-    time_out_callback_ = cb;
-  }
+  void SetTimeOutCallback(const std::shared_ptr<std::function<void()>> cb) { time_out_callback_ = cb; }
+  void SetFinalizeCallback(const std::shared_ptr<std::function<void()>> cb) { finalize_callback_ = cb; }
 
   // Write the 'buf' to remote stdin
-  void Write(const std::string &buf, bool flush = true);
+  void Write(const std::string &buf, bool flush = true) const;
   // Read from remote stdout/stderr into 'c_buf_'
   std::string Read();
 
@@ -61,19 +60,29 @@ class DuplexPipe : public std::enable_shared_from_this<mindspore::DuplexPipe> {
   DuplexPipe &operator>>(std::string &buf);
 
  private:
-  void SetTimeOut() { alarm_.Set(shared_from_this(), time_out_secs_); }
-  void CancelTimeOut() { alarm_.Cancel(); }
-  void TimeOut() {
-    if (has_time_out_callback_) {
-      time_out_callback_();
+  void SetTimeOut() {
+    if (time_out_callback_ != nullptr && signal_handler_ != nullptr) {
+      signal_handler_->SetAlarm(time_out_secs_);
+    }
+  }
+  void CancelTimeOut() {
+    if (time_out_callback_ != nullptr && signal_handler_ != nullptr) {
+      signal_handler_->CancelAlarm();
+    }
+  }
+  void NotifyTimeOut() {
+    if (time_out_callback_ != nullptr) {
+      (*time_out_callback_)();
     }
     Close();
     DP_EXCEPTION << "Time out when read from pipe";
   }
 
-  // Subprocess id in parent process,
-  // otherwise zero in child process.
-  pid_t pid_;
+  void NotifyFinalize() {
+    if (finalize_callback_ != nullptr) {
+      (*finalize_callback_)();
+    }
+  }
 
   // Pipe: { Local:fd1_[1] --> Remote:fd1_[0] }
   // Remote:fd1_[0] would be redirected by subprocess's stdin.
@@ -91,33 +100,35 @@ class DuplexPipe : public std::enable_shared_from_this<mindspore::DuplexPipe> {
 
   int local_stdin_;
   int local_stdout_;
-  int local_stderr_;
   int remote_stdin_;
   int remote_stdout_;
-  int remote_stderr_;
 
-  class Alarm {
+  class SignalHandler {
    public:
-    Alarm() = default;
-    ~Alarm() = default;
+    SignalHandler(const std::weak_ptr<DuplexPipe> &dp, pid_t *pid);
+    ~SignalHandler();
 
-    void Set(std::shared_ptr<DuplexPipe> dp, unsigned int interval_secs);
-    void Cancel();
+    void SetAlarm(unsigned int interval_secs) const;
+    void CancelAlarm() const;
 
    private:
-    static void SigHandler(int sig) {
-      DP_INFO << "Signal: " << sig;
-      dp_->TimeOut();
-    }
+    static void SigAlarmHandler(int sig);
+    static void SigPipeHandler(int sig);
+    static void SigChildHandler(int sig);
 
-    inline static std::shared_ptr<DuplexPipe> dp_;
+    inline static std::weak_ptr<DuplexPipe> dp_;
+    inline static pid_t *child_pid_;
   };
 
   unsigned int time_out_secs_ = kTimeOutSeconds;
-  bool has_time_out_callback_ = false;
-  std::function<void()> time_out_callback_;
-  Alarm alarm_;
+  std::shared_ptr<std::function<void()>> time_out_callback_;
+  std::shared_ptr<std::function<void()>> finalize_callback_;
+  // signal_handler_ has a pid_ pointer, so it must be ahead of pid_
+  std::shared_ptr<SignalHandler> signal_handler_;
+
+  // Subprocess id in parent process,
+  // otherwise zero in child process.
+  pid_t pid_;
 };
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_COMMON_DUPLEX_PIPE_H_

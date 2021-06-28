@@ -14,49 +14,71 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/int8/depth_to_space_int8.h"
-#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/depth_to_space.h"
-#include "src/runtime/kernel/arm/nnacl/int8/depth_to_space_int8.h"
-#include "include/errorcode.h"
 
-using mindspore::lite::RET_OK;
+using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_FORMAT_ERR;
+using mindspore::lite::RET_OK;
+using mindspore::lite::RET_PARAM_INVALID;
+using mindspore::schema::PrimitiveType_DepthToSpace;
 
 namespace mindspore::kernel {
-int DepthToSpaceInt8CPUKernel::Init() {
-  auto ret = DepthToSpaceBaseCPUKernel::Init();
-  if (ret != RET_OK) {
-    return ret;
+DepthToSpaceInt8CPUKernel::~DepthToSpaceInt8CPUKernel() {
+  if (in_quant_arg_ != nullptr) {
+    free(in_quant_arg_);
+    in_quant_arg_ = nullptr;
   }
-  DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
-  param->data_type_size_ = sizeof(int8_t);
-
-  auto *input_tensor = inputs_.at(kInputIndex);
-  auto in_quant_args = input_tensor->GetQuantParams();
-  in_quant_arg_.scale_ = in_quant_args.front().scale;
-  in_quant_arg_.zp_ = in_quant_args.front().zeroPoint;
-
-  auto *out_tensor = outputs_.at(kOutputIndex);
-  auto out_quant_args = out_tensor->GetQuantParams();
-  out_quant_arg_.scale_ = out_quant_args.front().scale;
-  out_quant_arg_.zp_ = out_quant_args.front().zeroPoint;
-  return RET_OK;
+  if (out_quant_arg_ != nullptr) {
+    free(out_quant_arg_);
+    out_quant_arg_ = nullptr;
+  }
 }
+
+int DepthToSpaceInt8CPUKernel::Init() {
+  param_->data_type_size_ = sizeof(int8_t);
+
+  in_quant_arg_ = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
+  if (in_quant_arg_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc QuantArg for DepthToSpace int8 op failed!";
+    return RET_ERROR;
+  }
+  auto *input_tensor = in_tensors_.at(kInputIndex);
+  auto in_quant_args = input_tensor->quant_params();
+  in_quant_arg_->scale_ = in_quant_args.front().scale;
+  in_quant_arg_->zp_ = in_quant_args.front().zeroPoint;
+
+  out_quant_arg_ = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
+  if (out_quant_arg_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc QuantArg for DepthToSpace int8 op failed!";
+    return RET_ERROR;
+  }
+  auto *out_tensor = out_tensors_.at(kOutputIndex);
+  auto out_quant_args = out_tensor->quant_params();
+  out_quant_arg_->scale_ = out_quant_args.front().scale;
+  out_quant_arg_->zp_ = out_quant_args.front().zeroPoint;
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int DepthToSpaceInt8CPUKernel::ReSize() { return DepthToSpaceBaseCPUKernel::ReSize(); }
 
 int DepthToSpaceInt8CPUKernel::Run() {
-  auto input = inputs_[0];
-  auto output = outputs_[0];
-  const int8_t *input_data = reinterpret_cast<const int8_t *>(input->Data());
-  int8_t *output_data = reinterpret_cast<int8_t *>(output->Data());
+  auto input = in_tensors_[0];
+  auto output = out_tensors_[0];
+  const int8_t *input_data = reinterpret_cast<const int8_t *>(input->data_c());
+  int8_t *output_data = reinterpret_cast<int8_t *>(output->data_c());
   auto in_shape = input->shape();
-  DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
-  if (in_quant_arg_.scale_ == out_quant_arg_.scale_ && in_quant_arg_.zp_ == out_quant_arg_.zp_) {
-    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), param);
+  if (in_quant_arg_->scale_ == out_quant_arg_->scale_ && in_quant_arg_->zp_ == out_quant_arg_->zp_) {
+    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), param_);
   } else {
-    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), param, &in_quant_arg_, &out_quant_arg_);
+    DepthToSpaceForNHWCInt8(input_data, output_data, in_shape.data(), param_, in_quant_arg_, out_quant_arg_);
   }
   return RET_OK;
 }
+
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_DepthToSpace, LiteKernelCreator<DepthToSpaceInt8CPUKernel>)
 }  // namespace mindspore::kernel

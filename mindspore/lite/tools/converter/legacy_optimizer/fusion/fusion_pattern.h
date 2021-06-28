@@ -1,7 +1,5 @@
-#include <memory>
-
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,8 +21,8 @@
 #include <utility>
 #include <vector>
 #include <map>
-// #include <memory>
-#include "utils/log_adapter.h"
+#include <memory>
+#include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
@@ -38,9 +36,9 @@ struct Path {
 
 // Op description in pattern
 struct PatternOp {
-  std::string id;          // id of op in pattern
+  std::string id;                            // id of op in pattern
   std::vector<schema::PrimitiveType> types;  // type of matchable op
-  // TODO(...): only support node with no more than two preNode now
+  // only support node with no more than two preNode now
   // avoid loop reference
   std::shared_ptr<PatternOp> left;   // left input patternOp of this patternOp
   std::shared_ptr<PatternOp> right;  // right input patternOp of this patternOp
@@ -65,7 +63,7 @@ struct PatternOp {
     this->path->nodeIdx = -1;
     this->pathSetted = false;
   }
-  static std::shared_ptr<PatternOp> Copy(const std::shared_ptr<PatternOp>& src) {
+  static std::shared_ptr<PatternOp> Copy(const std::shared_ptr<PatternOp> &src) {
     if (src == nullptr) {
       return nullptr;
     }
@@ -99,7 +97,7 @@ class FusionPattern {
 
   FusionPattern &AddPatternOp(const std::string &id, const std::vector<schema::PrimitiveType> &types);
 
-  FusionPattern &AddPatternOp(const std::shared_ptr<PatternOp>& patternOp);
+  FusionPattern &AddPatternOp(const std::shared_ptr<PatternOp> &patternOp);
 
   FusionPattern &RemovePatternOp(const std::string &id);
 
@@ -138,4 +136,3 @@ class FusionPattern {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FUSION_PATTERN_H
-

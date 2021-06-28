@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-"""greater_equal_impl"""
+"""Implementation for internal polymorphism `greater_equal` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 
 # greater_equal is a metagraph object which will determine if two objects are greater_equal according to input type
 # using ".register" decorator
-greater_equal = base.MultitypeFuncGraph("greater_equal")
+greater_equal = base.MultitypeFuncGraph("greater_equal", True)
 
 
 @greater_equal.register("Number", "Number")
@@ -36,6 +36,7 @@ def _greater_equal_scala(x, y):
    """
     return F.scalar_ge(x, y)
 
+
 @greater_equal.register("Tensor", "Number")
 @greater_equal.register("Number", "Tensor")
 @greater_equal.register("Tensor", "Tensor")
@@ -50,4 +51,4 @@ def _greater_equal_tensor(x, y):
     Returns:
        Tensor, return value by operator P.GreaterEqual.
    """
-    return  F.tensor_ge(x, y)
+    return F.tensor_ge(x, y)

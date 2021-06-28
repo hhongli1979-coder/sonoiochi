@@ -18,6 +18,7 @@
 
 #include "minddata/dataset/api/python/pybind_register.h"
 
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/mindrecord/include/shard_distributed_sample.h"
 #include "minddata/mindrecord/include/shard_operator.h"
@@ -41,19 +42,19 @@ PYBIND_REGISTER(ShardDistributedSample, 1, ([](const py::module *m) {
                   (void)py::class_<mindrecord::ShardDistributedSample, mindrecord::ShardSample,
                                    std::shared_ptr<mindrecord::ShardDistributedSample>>(*m,
                                                                                         "MindrecordDistributedSampler")
-                    .def(py::init<int64_t, int64_t, bool, uint32_t, int64_t>());
+                    .def(py::init<int64_t, int64_t, bool, uint32_t, int64_t, int64_t>());
                 }));
 
 PYBIND_REGISTER(
   ShardPkSample, 1, ([](const py::module *m) {
     (void)py::class_<mindrecord::ShardPkSample, mindrecord::ShardOperator, std::shared_ptr<mindrecord::ShardPkSample>>(
       *m, "MindrecordPkSampler")
-      .def(py::init([](int64_t kVal, std::string kColumn, bool shuffle) {
+      .def(py::init([](int64_t kVal, std::string kColumn, bool shuffle, int64_t num_samples) {
         if (shuffle == true) {
           return std::make_shared<mindrecord::ShardPkSample>(kColumn, kVal, std::numeric_limits<int64_t>::max(),
-                                                             GetSeed());
+                                                             GetSeed(), num_samples);
         } else {
-          return std::make_shared<mindrecord::ShardPkSample>(kColumn, kVal);
+          return std::make_shared<mindrecord::ShardPkSample>(kColumn, kVal, num_samples);
         }
       }));
   }));
@@ -61,15 +62,16 @@ PYBIND_REGISTER(
 PYBIND_REGISTER(
   ShardSample, 0, ([](const py::module *m) {
     (void)py::class_<mindrecord::ShardSample, mindrecord::ShardOperator, std::shared_ptr<mindrecord::ShardSample>>(
-      *m, "MindrecordSubsetRandomSampler")
-      .def(py::init<std::vector<int64_t>, uint32_t>(), py::arg("indices"), py::arg("seed") = GetSeed());
+      *m, "MindrecordSubsetSampler")
+      .def(py::init<std::vector<int64_t>, uint32_t>())
+      .def(py::init<std::vector<int64_t>>());
   }));
 
 PYBIND_REGISTER(ShardSequentialSample, 0, ([](const py::module *m) {
                   (void)py::class_<mindrecord::ShardSequentialSample, mindrecord::ShardSample,
                                    std::shared_ptr<mindrecord::ShardSequentialSample>>(*m,
                                                                                        "MindrecordSequentialSampler")
-                    .def(py::init([](int num_samples, int start_index) {
+                    .def(py::init([](int64_t num_samples, int64_t start_index) {
                       return std::make_shared<mindrecord::ShardSequentialSample>(num_samples, start_index);
                     }));
                 }));
@@ -82,6 +84,15 @@ PYBIND_REGISTER(
         return std::make_shared<mindrecord::ShardShuffle>(GetSeed(), num_samples, replacement, reshuffle_each_epoch);
       }));
   }));
+
+PYBIND_REGISTER(ShuffleMode, 1, ([](const py::module *m) {
+                  (void)py::enum_<ShuffleMode>(*m, "ShuffleMode", py::arithmetic())
+                    .value("FALSE", ShuffleMode::kFalse)
+                    .value("FILES", ShuffleMode::kFiles)
+                    .value("GLOBAL", ShuffleMode::kGlobal)
+                    .value("INFILE", ShuffleMode::kInfile)
+                    .export_values();
+                }));
 
 }  // namespace dataset
 }  // namespace mindspore

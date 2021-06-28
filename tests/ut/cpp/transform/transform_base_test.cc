@@ -16,7 +16,8 @@
 #include <iostream>
 #include "common/common_test.h"
 #include "transform/transform_base_test.h"
-#include "utils/tensor_py.h"
+#include "pybind_api/ir/tensor_py.h"
+#include "pipeline/jit/parse/resolve.h"
 
 using mindspore::tensor::TensorPy;
 
@@ -61,7 +62,7 @@ void PrintMeTensor(MeTensor* tensor) {
   py::array tensor_data = TensorPy::AsNumpy(*tensor);
   std::cout << std::string(py::str(tensor_data)) << std::endl;
 
-  std::cout << "tensor dtype is: " << std::string(tensor_data.dtype().str()) << std::endl;
+  std::cout << "tensor dtype is: " << py::str(tensor_data.dtype()) << std::endl;
 }
 
 FuncGraphPtr MakeFuncGraph(const PrimitivePtr prim, unsigned int nparam) {
@@ -89,15 +90,15 @@ FuncGraphPtr MakeFuncGraph(const PrimitivePtr prim, unsigned int nparam) {
   }
   CNodePtr cnode_prim = func_graph->NewCNode(inputs);
   inputs.clear();
-  inputs.push_back(NewValueNode(std::make_shared<Primitive>("return")));
+  inputs.push_back(NewValueNode(std::make_shared<Primitive>("Return")));
   inputs.push_back(cnode_prim);
   CNodePtr cnode_return = func_graph->NewCNode(inputs);
   func_graph->set_return(cnode_return);
   return func_graph;
 }
 
-MeTensorPtr MakeTensor(const TypePtr& t, std::initializer_list<int> shp) {
-  auto shape = std::vector<int>(shp);
+MeTensorPtr MakeTensor(const TypePtr& t, std::initializer_list<int64_t> shp) {
+  auto shape = std::vector<int64_t>(shp);
   auto tensor = std::make_shared<tensor::Tensor>(t->type_id(), shape);
   return tensor;
 }

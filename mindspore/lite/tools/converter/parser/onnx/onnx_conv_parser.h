@@ -14,23 +14,27 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_CONV_PARSER_H
-#define MS_ONNX_CONV_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_CONV_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_CONV_PARSER_H
 
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser.h"
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include <memory>
+#include <vector>
+#include "tools/converter/parser/onnx/onnx_node_parser.h"
+#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
 class OnnxConvParser : public OnnxNodeParser {
  public:
   OnnxConvParser() : OnnxNodeParser("Conv") {}
-  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+  ~OnnxConvParser() override = default;
 
- private:
-  bool ParseGroupConvolution(schema::CNodeT *op, schema::Conv2DT *attr);
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
+
+STATUS ParseVecAttr(const onnx::NodeProto &onnx_node, std::vector<int64_t> *kernels, std::vector<int64_t> *strides,
+                    std::vector<int64_t> *dilation, std::vector<int64_t> *pads, bool *conv1d);
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MS_ONNX_CONV_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_CONV_PARSER_H

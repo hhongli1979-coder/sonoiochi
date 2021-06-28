@@ -17,35 +17,47 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_MUL_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/mul_parameter.h"
-#include "src/runtime/runtime_api.h"
+#include <limits>
+#include <algorithm>
+#include "src/inner_kernel.h"
+#include "nnacl/mul_parameter.h"
+#include "nnacl/int8/mul_int8.h"
+#include "nnacl/int8/arithmetic_int8.h"
 
 namespace mindspore::kernel {
-class MulInt8CPUKernel : public LiteKernel {
+class MulInt8CPUKernel : public InnerKernel {
  public:
-  explicit MulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx_->thread_num_) {}
-  ~MulInt8CPUKernel() override {};
+  explicit MulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(op_parameter_->thread_num_) {
+    tile_para = reinterpret_cast<ArithmeticParameter *>(parameter);
+  }
+  ~MulInt8CPUKernel() override;
 
   int Init() override;
   int ReSize() override;
+  void CheckSameShapeSize(std::vector<int> in_tensor0_shape, std::vector<int> in_tensor1_shape);
+  void CheckIfFastImpl();
   int Run() override;
-  int DoExecute(int tId);
+  int DoExecute(int task_id);
+  int FastDoExecute(int task_id);
 
  private:
-  const lite::Context *ctx_;
-  MulParameter para_;
-  int thread_count_;
-  int64_t elements_num_;
-  int64_t count_unit_;
+  const lite::InnerContext *ctx_ = nullptr;
+  ArithmeticParameter *tile_para = nullptr;
+  MulQuantArg *quant_args_ = nullptr;
+  bool fast_hw_broadcast_ = false;
+  bool input1_hw_broadcast_ = false;
+  int thread_count_ = 1;
+  int64_t elements_num_ = 0;
+  int64_t count_unit_ = 0;
   int8_t *input0_data_ = nullptr;
   int8_t *input1_data_ = nullptr;
   int8_t *output_data_ = nullptr;
 };
 
-int MulInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
+int MulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
+int FastHWBroadcatMulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_MUL_INT8_H_

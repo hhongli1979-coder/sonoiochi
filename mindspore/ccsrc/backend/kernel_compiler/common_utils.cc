@@ -27,9 +27,10 @@
 #include "utils/ms_utils.h"
 #include "ir/manager.h"
 #include "ir/meta_tensor.h"
-#include "ir/func_graph.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "ir/graph_utils.h"
+#include "utils/ms_context.h"
+#include "mindspore/ccsrc/debug/common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -140,9 +141,9 @@ bool CheckCache(const std::string &kernel_name) {
   std::string kernel_json = bin_map->Search(kernel_name);
   bool ret = (!kernel_json.empty());
   if (ret) {
-    MS_LOG(INFO) << "Kernel name:" << kernel_name << " has registed.";
+    MS_LOG(INFO) << "Kernel name:" << kernel_name << " has registered.";
   } else {
-    MS_LOG(INFO) << "Kernel name:" << kernel_name << " will been registed.";
+    MS_LOG(INFO) << "Kernel name:" << kernel_name << " will been registered.";
   }
   return ret;
 }
@@ -178,7 +179,7 @@ KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &pro
   if (processor == kProcessorAiCore || processor == kProcessorAiCpu) {
     kernel_json = kCceKernelMeta;
   } else {
-    kernel_json = bin_map->GetKernelMetaPath();
+    kernel_json = bin_map->kernel_meta_path();
   }
   (void)kernel_json.append(kernel_name).append(kJsonSuffix);
   KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
@@ -206,10 +207,13 @@ TypeId DtypeToTypeId(const std::string &dtypes) {
   }
 }
 
-std::string TypeId2String(TypeId type_id) {
+std::string TypeId2String(TypeId type_id, bool unknown_as_default) {
   auto iter = type_id_str_map.find(type_id);
   if (iter == type_id_str_map.end()) {
-    return std::string(TypeIdLabel(type_id));
+    if (!unknown_as_default) {
+      MS_EXCEPTION(ArgumentError) << "Illegal input dtype." << TypeIdLabel(type_id);
+    }
+    return "float32";
   }
   return iter->second;
 }
@@ -233,7 +237,7 @@ size_t GetDtypeNbyte(const std::string &dtypes) {
 }
 
 bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inputs, size_t real_input_num,
-                               size_t builder_idex, const std::vector<int> &dyn_input_sizes,
+                               size_t builder_idex, const std::vector<int64_t> &dyn_input_sizes,
                                const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder) {
   MS_EXCEPTION_IF_NULL(builder);
 
@@ -260,7 +264,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         return false;
       }
 
-      for (int t = 0; t < dyn_input_sizes[dyn_input_idx]; t++) {
+      for (int64_t t = 0; t < dyn_input_sizes[dyn_input_idx]; t++) {
         kernel_info_index++;
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
@@ -374,11 +378,11 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   size_t real_output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   std::vector<std::shared_ptr<OpIOInfo>> inputs = op_info_ptr->inputs_ptr();
   std::vector<std::shared_ptr<OpIOInfo>> outputs = op_info_ptr->outputs_ptr();
-  std::vector<int> dyn_input_sizes;
+  std::vector<int64_t> dyn_input_sizes;
   auto primitive = AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(primitive);
   if (primitive->GetAttr("dyn_input_sizes") != nullptr) {
-    dyn_input_sizes = GetValue<std::vector<int>>(primitive->GetAttr("dyn_input_sizes"));
+    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr("dyn_input_sizes"));
   }
   if (inputs.size() > 0) {
     MS_EXCEPTION_IF_NULL(inputs[0]);
@@ -428,35 +432,30 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   return true;
 }
 
-void SaveJsonInfo(const std::string &json_name, const std::string &info) {
-  char real_path[PATH_MAX] = {0};
-  std::string path = kCceKernelMeta + json_name + kInfoSuffix;
-  if (path.size() > PATH_MAX) {
-    MS_LOG(DEBUG) << "file path " << path << " is too long.";
+void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path) {
+  std::string path = base_path + json_name + kInfoSuffix;
+  auto realpath = Common::GetRealPath(path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << path;
     return;
   }
-  std::ofstream filewrite;
-  filewrite.open(path);
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  std::ofstream filewrite(realpath.value());
   if (!filewrite.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!";
     return;
   }
   filewrite << info << std::endl;
   filewrite.close();
-#if defined(_WIN32) || defined(_WIN64)
-  if (nullptr == _fullpath(real_path, path.c_str(), PATH_MAX)) {
-    MS_LOG(DEBUG) << "dir " << path << " does not exit.";
-    return;
-  }
-#else
-  if (nullptr == realpath(path.c_str(), real_path)) {
-    MS_LOG(DEBUG) << "dir " << path << " does not exit.";
-    return;
-  }
-#endif
-  MS_LOG(INFO) << "real path is :" << real_path;
-  if (chmod(real_path, S_IRUSR) == -1) {
-    MS_LOG(DEBUG) << "modify file:" << real_path << " to read only fail.";
-  }
+  ChangeFileMode(realpath.value(), S_IRUSR);
+}
+
+Processor GetProcessor(const string &processor) {
+  if (processor == kProcessorAiCore) return Processor::AICORE;
+  if (processor == kProcessorAiCpu) return Processor::AICPU;
+  if (processor == kProcessorCuda) return Processor::CUDA;
+  MS_LOG(DEBUG) << "Unknown processor type.";
+  return Processor::UNKNOWN;
 }
 
 std::string GetProcessor(const AnfNodePtr &anf_node) {
@@ -504,332 +503,6 @@ int Sign(float x) {
   return 0;
 }
 
-namespace {
-struct BucketSparseGradient {
-  float *value_;
-  int *indices_;
-  int *global_indices_;
-  size_t indices_size_;
-};
-
-struct MultiThreadReduceSparseGradientParam {
-  SparseGradient *input_grad_{nullptr};
-  SparseGradient *workspace_grad_{nullptr};
-  SparseGradient *output_grad_{nullptr};
-  size_t max_index_{0};
-  size_t value_stride_{0};
-  size_t thread_num_{0};
-  bool use_sort_reduce_{false};
-};
-
-void CalculateEachBucketSize(const std::shared_ptr<SparseGradient> &sparse_grad, size_t max_index,
-                             std::vector<size_t> *each_bucket_size) {
-  MS_LOG(DEBUG) << "Start";
-  MS_EXCEPTION_IF_NULL(sparse_grad);
-  MS_EXCEPTION_IF_NULL(sparse_grad->indices_);
-  MS_EXCEPTION_IF_NULL(each_bucket_size);
-  size_t bucket_num = each_bucket_size->size();
-  for (size_t i = 0; i < sparse_grad->indices_size_; ++i) {
-    int index = sparse_grad->indices_[i];
-    if (index >= 0 && IntToSize(index) < max_index) {
-      auto bucket_id = index % bucket_num;
-      each_bucket_size->at(bucket_id)++;
-    }
-  }
-  MS_LOG(DEBUG) << "End";
-}
-
-void SplitAndCalculateSegmentBucketSize(const MultiThreadReduceSparseGradientParam &param,
-                                        std::vector<std::shared_ptr<SparseGradient>> *segments_ptr,
-                                        std::vector<std::shared_ptr<std::vector<size_t>>> *segment_bucket_sizes_ptr) {
-  MS_EXCEPTION_IF_NULL(param.input_grad_);
-  MS_EXCEPTION_IF_NULL(segment_bucket_sizes_ptr);
-  MS_EXCEPTION_IF_NULL(segments_ptr);
-  auto &segments = *segments_ptr;
-  auto &segment_bucket_sizes = *segment_bucket_sizes_ptr;
-  auto input_grad = param.input_grad_;
-  if (param.thread_num_ < 1) {
-    MS_EXCEPTION(ArgumentError) << "Input param thread num must > 0!";
-  }
-  size_t thread_indices_size = input_grad->indices_size_ / param.thread_num_;
-  size_t left_indices_size = input_grad->indices_size_ % param.thread_num_;
-  std::vector<std::thread> threads;
-  threads.reserve(param.thread_num_);
-  segments.reserve(param.thread_num_);
-
-  size_t current_indices_offset = 0;
-  for (size_t i = 0; i < param.thread_num_; ++i) {
-    segment_bucket_sizes.emplace_back(std::make_shared<std::vector<size_t>>(param.thread_num_, 0));
-    size_t indices_size = thread_indices_size;
-    if (i < left_indices_size) {
-      indices_size += 1;
-    }
-    segments.emplace_back(std::make_shared<SparseGradient>());
-    segments[i]->value_ = input_grad->value_ + current_indices_offset * param.value_stride_;
-    segments[i]->indices_ = input_grad->indices_ + current_indices_offset;
-    segments[i]->indices_size_ = indices_size;
-    threads.emplace_back(
-      std::thread(CalculateEachBucketSize, segments[i], param.max_index_, segment_bucket_sizes[i].get()));
-    current_indices_offset += indices_size;
-  }
-
-  for (size_t i = 0; i < param.thread_num_; ++i) {
-    threads[i].join();
-  }
-}
-
-void CopySegmentIndicesToBucket(const MultiThreadReduceSparseGradientParam &param,
-                                const std::shared_ptr<SparseGradient> &segment, size_t bucket_offset,
-                                const std::vector<std::shared_ptr<BucketSparseGradient>> &buckets) {
-  MS_LOG(DEBUG) << "Start";
-  MS_EXCEPTION_IF_NULL(segment);
-  MS_EXCEPTION_IF_NULL(segment->indices_);
-  std::vector<size_t> bucket_data_num(param.thread_num_, 0);
-  for (size_t i = 0; i < segment->indices_size_; ++i) {
-    int index = segment->indices_[i];
-    if (index >= 0 && IntToSize(index) < param.max_index_) {
-      auto bucket_id = index % param.thread_num_;
-      auto bucket_index = bucket_data_num[bucket_id];
-      buckets[bucket_id]->indices_[bucket_index] = index;
-      buckets[bucket_id]->global_indices_[bucket_index] = bucket_offset + i;
-      bucket_data_num[bucket_id]++;
-    }
-  }
-  MS_LOG(DEBUG) << "End";
-}
-
-void GatherSegmentIndicesToOutputBucket(const MultiThreadReduceSparseGradientParam &param,
-                                        const std::vector<std::shared_ptr<SparseGradient>> &segments,
-                                        const std::vector<std::shared_ptr<std::vector<size_t>>> &segment_bucket_sizes,
-                                        std::vector<std::shared_ptr<BucketSparseGradient>> *buckets_ptr) {
-  MS_EXCEPTION_IF_NULL(param.output_grad_);
-  MS_EXCEPTION_IF_NULL(param.output_grad_->value_);
-  MS_EXCEPTION_IF_NULL(param.output_grad_->indices_);
-  MS_EXCEPTION_IF_NULL(buckets_ptr);
-  auto &buckets = *buckets_ptr;
-  size_t thread_num = param.thread_num_;
-  if (thread_num != segment_bucket_sizes.size()) {
-    MS_EXCEPTION(ArgumentError) << "Input param thread num not equal to segment size!";
-  }
-  std::vector<size_t> bucket_data_size(thread_num, 0);
-  for (size_t i = 0; i < thread_num; ++i) {
-    for (size_t j = 0; j < thread_num; ++j) {
-      bucket_data_size[j] += segment_bucket_sizes[i]->at(j);
-    }
-  }
-  size_t current_indices_offset = 0;
-  for (size_t i = 0; i < thread_num; ++i) {
-    buckets.emplace_back(std::make_shared<BucketSparseGradient>());
-    buckets[i]->value_ = param.output_grad_->value_ + current_indices_offset * param.value_stride_;
-    buckets[i]->indices_ = param.output_grad_->indices_ + current_indices_offset;
-    buckets[i]->global_indices_ = param.workspace_grad_->indices_ + current_indices_offset;
-    buckets[i]->indices_size_ = bucket_data_size[i];
-    current_indices_offset += bucket_data_size[i];
-  }
-  std::vector<size_t> tmp_bucket_data_size(thread_num, 0);
-  std::vector<std::vector<std::shared_ptr<BucketSparseGradient>>> each_thread_buckets;
-  for (size_t i = 0; i < thread_num; ++i) {
-    std::vector<std::shared_ptr<BucketSparseGradient>> thread_buckets;
-    for (size_t j = 0; j < thread_num; ++j) {
-      thread_buckets.emplace_back(std::make_shared<BucketSparseGradient>());
-      thread_buckets[j]->indices_ = buckets[j]->indices_ + tmp_bucket_data_size[j];
-      thread_buckets[j]->global_indices_ = buckets[j]->global_indices_ + tmp_bucket_data_size[j];
-      thread_buckets[j]->value_ = buckets[j]->value_ + tmp_bucket_data_size[j] * param.value_stride_;
-      thread_buckets[j]->indices_size_ = segment_bucket_sizes[i]->at(j);
-      tmp_bucket_data_size[j] += segment_bucket_sizes[i]->at(j);
-    }
-    each_thread_buckets.emplace_back(thread_buckets);
-  }
-  std::vector<std::thread> threads;
-  threads.reserve(thread_num);
-  current_indices_offset = 0;
-  for (size_t i = 0; i < thread_num; ++i) {
-    threads.emplace_back(
-      std::thread(CopySegmentIndicesToBucket, param, segments[i], current_indices_offset, each_thread_buckets[i]));
-    current_indices_offset += segments[i]->indices_size_;
-  }
-  for (size_t i = 0; i < thread_num; ++i) {
-    threads[i].join();
-  }
-}
-
-void SortAndReduceBucketSparseGradient(const MultiThreadReduceSparseGradientParam &param,
-                                       const std::shared_ptr<BucketSparseGradient> &bucket,
-                                       const std::shared_ptr<SparseGradient> &reduced_bucket) {
-  MS_LOG(DEBUG) << "Start";
-  MS_EXCEPTION_IF_NULL(bucket);
-  MS_EXCEPTION_IF_NULL(bucket->value_);
-  MS_EXCEPTION_IF_NULL(bucket->indices_);
-  MS_EXCEPTION_IF_NULL(reduced_bucket);
-  MS_EXCEPTION_IF_NULL(reduced_bucket->value_);
-  MS_EXCEPTION_IF_NULL(reduced_bucket->indices_);
-  std::vector<std::pair<int, int>> sorted_indices;
-  sorted_indices.reserve(bucket->indices_size_);
-  for (size_t i = 0; i < bucket->indices_size_; ++i) {
-    int index = bucket->indices_[i];
-    int global_index = bucket->global_indices_[i];
-    sorted_indices.emplace_back(std::pair<int, int>(index, global_index));
-  }
-  std::sort(sorted_indices.begin(), sorted_indices.end());
-
-  float *global_value = param.input_grad_->value_;
-  size_t unique_indices_size = 0;
-  size_t max_length = reduced_bucket->indices_size_ * param.value_stride_;
-  int last_index{0};
-  size_t value_offset{0};
-  for (size_t i = 0; i < sorted_indices.size(); ++i) {
-    int index = sorted_indices[i].first;
-    int global_index = sorted_indices[i].second;
-    int global_value_offset = global_index * param.value_stride_;
-    if (i == 0 || index != last_index) {
-      if (i != 0) {
-        unique_indices_size++;
-      }
-      reduced_bucket->indices_[unique_indices_size] = index;
-      value_offset = unique_indices_size * param.value_stride_;
-      auto ret_code = memcpy_s(reduced_bucket->value_ + value_offset, (max_length - value_offset) * sizeof(float),
-                               global_value + global_value_offset, param.value_stride_ * sizeof(float));
-      if (ret_code != EOK) {
-        MS_LOG(EXCEPTION) << "Failed to copy data!";
-      }
-    } else {
-      for (size_t j = 0; j < param.value_stride_; ++j) {
-        reduced_bucket->value_[value_offset + j] += global_value[global_value_offset + j];
-      }
-    }
-    last_index = index;
-  }
-  reduced_bucket->indices_size_ = unique_indices_size;
-  MS_LOG(DEBUG) << "End";
-}
-
-void ReduceBucketSparseGradient(const MultiThreadReduceSparseGradientParam &param,
-                                const std::shared_ptr<BucketSparseGradient> &bucket,
-                                const std::shared_ptr<SparseGradient> &reduced_bucket) {
-  MS_LOG(DEBUG) << "Start";
-  MS_EXCEPTION_IF_NULL(bucket);
-  MS_EXCEPTION_IF_NULL(bucket->value_);
-  MS_EXCEPTION_IF_NULL(bucket->indices_);
-  MS_EXCEPTION_IF_NULL(reduced_bucket);
-  MS_EXCEPTION_IF_NULL(reduced_bucket->value_);
-  MS_EXCEPTION_IF_NULL(reduced_bucket->indices_);
-
-  float *global_value = param.input_grad_->value_;
-  std::unordered_map<int, size_t> index_map;
-  size_t unique_indices_size = 0;
-  size_t max_length = reduced_bucket->indices_size_ * param.value_stride_;
-  for (size_t i = 0; i < bucket->indices_size_; ++i) {
-    int index = bucket->indices_[i];
-    int global_index = bucket->global_indices_[i];
-    auto iter = index_map.find(index);
-    if (iter == index_map.end()) {
-      reduced_bucket->indices_[unique_indices_size] = index;
-      size_t start_index = unique_indices_size * param.value_stride_;
-      index_map[index] = start_index;
-      auto ret_code = memcpy_s(reduced_bucket->value_ + start_index, (max_length - start_index) * sizeof(float),
-                               global_value + global_index * param.value_stride_, param.value_stride_ * sizeof(float));
-      if (ret_code != EOK) {
-        MS_LOG(EXCEPTION) << "Failed to copy data!";
-      }
-      unique_indices_size++;
-    } else {
-      size_t start_index = iter->second;
-      size_t end_index = start_index + param.value_stride_;
-      for (size_t j = start_index, k = global_index * param.value_stride_; j < end_index; ++j, ++k) {
-        reduced_bucket->value_[j] += global_value[k];
-      }
-    }
-  }
-  reduced_bucket->indices_size_ = unique_indices_size;
-  MS_LOG(DEBUG) << "End";
-}
-
-void ReduceBucketSparseGradientToWorkspace(const MultiThreadReduceSparseGradientParam &param,
-                                           const std::vector<std::shared_ptr<BucketSparseGradient>> &buckets,
-                                           std::vector<std::shared_ptr<SparseGradient>> *reduced_buckets_ptr) {
-  MS_EXCEPTION_IF_NULL(param.workspace_grad_);
-  MS_EXCEPTION_IF_NULL(param.workspace_grad_->value_);
-  MS_EXCEPTION_IF_NULL(param.workspace_grad_->indices_);
-  MS_EXCEPTION_IF_NULL(reduced_buckets_ptr);
-  auto &reduced_buckets = *reduced_buckets_ptr;
-  size_t thread_num = buckets.size();
-  std::vector<std::thread> threads;
-  threads.reserve(thread_num);
-
-  size_t current_indices_offset = 0;
-  for (size_t i = 0; i < thread_num; ++i) {
-    reduced_buckets.emplace_back(std::make_shared<SparseGradient>());
-    reduced_buckets[i]->value_ = param.workspace_grad_->value_ + current_indices_offset * param.value_stride_;
-    reduced_buckets[i]->indices_ = param.workspace_grad_->indices_ + current_indices_offset;
-    reduced_buckets[i]->indices_size_ = buckets[i]->indices_size_;
-    if (param.use_sort_reduce_) {
-      threads.emplace_back(std::thread(SortAndReduceBucketSparseGradient, param, buckets[i], reduced_buckets[i]));
-    } else {
-      threads.emplace_back(std::thread(ReduceBucketSparseGradient, param, buckets[i], reduced_buckets[i]));
-    }
-    current_indices_offset += buckets[i]->indices_size_;
-  }
-  for (size_t i = 0; i < thread_num; ++i) {
-    threads[i].join();
-  }
-}
-
-void MergeReduceSparseGradient(const MultiThreadReduceSparseGradientParam &param,
-                               const std::vector<std::shared_ptr<SparseGradient>> &reduced_buckets) {
-  MS_EXCEPTION_IF_NULL(param.output_grad_);
-  auto output_grad = param.output_grad_;
-  MS_EXCEPTION_IF_NULL(output_grad->value_);
-  MS_EXCEPTION_IF_NULL(output_grad->indices_);
-  size_t stride_data_size = param.value_stride_ * sizeof(float);
-  size_t unique_indices_size = 0;
-  for (size_t i = 0; i < reduced_buckets.size(); ++i) {
-    auto &bucket = reduced_buckets[i];
-    MS_EXCEPTION_IF_NULL(bucket);
-    if (bucket->indices_size_ == 0) {
-      continue;
-    }
-    auto ret_code = memcpy_s(output_grad->value_ + unique_indices_size * param.value_stride_,
-                             (output_grad->indices_size_ - unique_indices_size) * stride_data_size, bucket->value_,
-                             bucket->indices_size_ * stride_data_size);
-    if (ret_code != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to copy data!";
-    }
-    ret_code = memcpy_s(output_grad->indices_ + unique_indices_size,
-                        (output_grad->indices_size_ - unique_indices_size) * sizeof(int), bucket->indices_,
-                        bucket->indices_size_ * sizeof(int));
-    if (ret_code != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to copy data!";
-    }
-    unique_indices_size += bucket->indices_size_;
-  }
-  output_grad->indices_size_ = unique_indices_size;
-}
-}  // namespace
-
-void BucketReduceSparseGradient(const ReduceSparseGradientParam &param) {
-  MS_LOG(DEBUG) << "Start";
-  MS_EXCEPTION_IF_NULL(param.input_grad_);
-  size_t thread_num = 23;
-  if (param.input_grad_->indices_size_ < thread_num) {
-    thread_num = param.input_grad_->indices_size_;
-  }
-  MultiThreadReduceSparseGradientParam multi_thread_param({param.input_grad_, param.workspace_grad_, param.output_grad_,
-                                                           param.max_index_, param.value_stride_, thread_num,
-                                                           param.use_sort_reduce_});
-  std::vector<std::shared_ptr<SparseGradient>> segments;
-  std::vector<std::shared_ptr<std::vector<size_t>>> segment_bucket_sizes;
-  SplitAndCalculateSegmentBucketSize(multi_thread_param, &segments, &segment_bucket_sizes);
-
-  std::vector<std::shared_ptr<BucketSparseGradient>> buckets;
-  GatherSegmentIndicesToOutputBucket(multi_thread_param, segments, segment_bucket_sizes, &buckets);
-
-  std::vector<std::shared_ptr<SparseGradient>> reduced_buckets;
-  ReduceBucketSparseGradientToWorkspace(multi_thread_param, buckets, &reduced_buckets);
-
-  MergeReduceSparseGradient(multi_thread_param, reduced_buckets);
-  MS_LOG(DEBUG) << "End";
-}
-
 std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t index) {
   MS_EXCEPTION_IF_NULL(anf_node);
 
@@ -868,11 +541,11 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
           continue;
         }
 
-        std::vector<int> dyn_input_sizes;
+        std::vector<int64_t> dyn_input_sizes;
         auto prim = AnfAlgo::GetCNodePrimitive(anf_node);
         MS_EXCEPTION_IF_NULL(prim);
         if (prim->GetAttr(kAttrDynInputSizes) != nullptr) {
-          dyn_input_sizes = GetValue<const std::vector<int>>(prim->GetAttr(kAttrDynInputSizes));
+          dyn_input_sizes = GetValue<const std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
         }
 
         if (dyn_input_sizes.empty()) {
@@ -955,16 +628,21 @@ void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr>
 
 void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *node_list,
                          std::vector<AnfNodePtr> *input_list, std::vector<AnfNodePtr> *output_list) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node_list);
   MS_EXCEPTION_IF_NULL(input_list);
-  MS_EXCEPTION_IF_NULL(output_list);
-  MS_EXCEPTION_IF_NULL(func_graph);
 
   GetValidKernelNodes(func_graph, node_list);
 
   auto parameters = func_graph->parameters();
   input_list->insert(input_list->begin(), parameters.begin(), parameters.end());
 
+  GetFuncGraphOutputNodes(func_graph, output_list);
+}
+
+void GetFuncGraphOutputNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *output_list) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(output_list);
   auto func_output = func_graph->output();
   MS_EXCEPTION_IF_NULL(func_output);
   if (func_output->isa<CNode>()) {
@@ -1012,56 +690,41 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
   auto type_id = tensor->data_type();
   auto *data = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data);
-  if (tensor->DataDim() > 1 || tensor->DataSize() != 1) {
+  if (tensor->DataSize() > 1) {
     // not const tensor.
-    MS_LOG(WARNING) << "We take first value of tensor whose datasize != 1, [" << input_node->DebugString(2) << "]";
+    MS_LOG(WARNING) << "Not take value of tensor whose datasize greater than 1, [" << input_node->DebugString(2) << "]";
+    return false;
   }
 
-  if (type_id == kFloat32->type_id()) {
-    float *val = static_cast<float *>(data);
-    MS_EXCEPTION_IF_NULL(val);
-    (*node_json)["value"] = val[0];
-    MS_LOG(DEBUG) << "Value of tensor[" << cnode->DebugString() << "] is [float32][" << *val << "].";
-    return true;
+  if (type_id == kFloat64->type_id()) {
+    (*node_json)["value"] = static_cast<double *>(data)[0];
+  } else if (type_id == kFloat32->type_id()) {
+    (*node_json)["value"] = static_cast<float *>(data)[0];
   } else if (type_id == kFloat16->type_id()) {
     float16 *val = static_cast<float16 *>(data);
-    MS_EXCEPTION_IF_NULL(val);
     (*node_json)["value"] = static_cast<float>(val[0]);
-    MS_LOG(INFO) << "Value of tensor[" << cnode->DebugString() << "] is [float16][" << *val << "].";
-    return true;
+  } else if (type_id == kUInt64->type_id()) {
+    (*node_json)["value"] = static_cast<uint64_t *>(data)[0];
+  } else if (type_id == kUInt32->type_id()) {
+    (*node_json)["value"] = static_cast<uint32_t *>(data)[0];
+  } else if (type_id == kUInt16->type_id()) {
+    (*node_json)["value"] = static_cast<uint16_t *>(data)[0];
+  } else if (type_id == kUInt8->type_id()) {
+    (*node_json)["value"] = static_cast<uint8_t *>(data)[0];
+  } else if (type_id == kInt64->type_id()) {
+    (*node_json)["value"] = static_cast<int64_t *>(data)[0];
   } else if (type_id == kInt32->type_id()) {
-    int *val = static_cast<int *>(data);
-    MS_EXCEPTION_IF_NULL(val);
-    (*node_json)["value"] = val[0];
-    MS_LOG(INFO) << "Value of tensor[" << cnode->DebugString() << "] is [int32][" << *val << "].";
-    return true;
+    (*node_json)["value"] = static_cast<int32_t *>(data)[0];
+  } else if (type_id == kInt16->type_id()) {
+    (*node_json)["value"] = static_cast<int16_t *>(data)[0];
+  } else if (type_id == kInt8->type_id()) {
+    (*node_json)["value"] = static_cast<int8_t *>(data)[0];
+  } else if (type_id == kBool->type_id()) {
+    (*node_json)["value"] = static_cast<bool *>(data)[0];
+  } else {
+    MS_LOG(EXCEPTION) << "Unknown value type of tensor[" << cnode->DebugString() << "]";
   }
-  MS_LOG(ERROR) << "Unknown value type of tensor[" << cnode->DebugString() << "]";
-  return false;
-}
-
-void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<AnfNodePtr, size_t>> *node_list) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(node_list);
-  auto output = func_graph->output();
-  MS_EXCEPTION_IF_NULL(output);
-  if (AnfAlgo::IsRealKernel(output)) {
-    // single output.
-    node_list->push_back(std::make_pair(output, 0));
-    return;
-  } else if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
-    auto output_cnode = output->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(output_cnode);
-    // multi output.
-    auto &inputs = output_cnode->inputs();
-    for (size_t i = 1; i < inputs.size(); ++i) {
-      auto in_with_idx = AnfAlgo::VisitKernel(inputs[i], 0);
-      node_list->push_back(in_with_idx);
-    }
-    return;
-  }
-  MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
-                              << " of graph: " << func_graph->ToString();
+  return true;
 }
 
 bool IsWeightBoundary(const AnfNodePtr &node) {
@@ -1074,55 +737,124 @@ bool IsWeightBoundary(const AnfNodePtr &node) {
   return false;
 }
 
-void MultiThreadCompute(const MultiThreadComputeFunc &func, MultiThreadComputeParams *params,
-                        size_t total_compute_size) {
-  const size_t kThreadNum = 24;
-  std::vector<std::thread> threads;
-  threads.reserve(kThreadNum);
-  size_t start = 0;
-  size_t once_compute_size = (total_compute_size + kThreadNum - 1) / kThreadNum;
-  while (start < total_compute_size) {
-    size_t end = (start + once_compute_size) > total_compute_size ? total_compute_size : (start + once_compute_size);
-    threads.emplace_back(std::thread(func, params, start, end));
-    start += once_compute_size;
-  }
-  for (size_t i = 0; i < threads.size(); ++i) {
-    threads[i].join();
-  }
-}
-
-std::vector<int> GetReduceAttrAxis(const CNodePtr &cnode) {
+std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   if (AnfAlgo::GetInputTensorNum(cnode) != AnfAlgo::GetOutputTensorNum(cnode) &&
       AnfAlgo::GetInputTensorNum(cnode) != 1) {
     MS_LOG(EXCEPTION) << "the kind of reduce node [" << cnode->DebugString()
                       << "] is not single input or single output ";
   }
-  std::vector<int> axis;
+  std::vector<int64_t> axis;
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
   auto axis_attr = primitive->GetAttr(kAxis);
   if (axis_attr == nullptr) {
-    MS_LOG(ERROR) << "This node does't have axie attr.";
-    return std::vector<int>();
+    MS_LOG(ERROR) << "This node doesn't have axie attr.";
+    return std::vector<int64_t>();
   }
-  auto type = axis_attr->type();
-  MS_EXCEPTION_IF_NULL(type);
-  std::vector<int> axis_list;
-  if (type->ToString() == kTypeInt32) {
-    axis_list.emplace_back(GetValue<int>(axis_attr));
+  std::vector<int64_t> axis_list;
+  if (axis_attr->isa<Int64Imm>()) {
+    (void)axis_list.emplace_back(GetValue<int64_t>(axis_attr));
   } else {
-    axis_list = GetValue<std::vector<int>>(axis_attr);
+    axis_list = GetValue<std::vector<int64_t>>(axis_attr);
   }
   for (const auto &elem : axis_list) {
     if (elem < 0) {
-      axis.emplace_back(input_shape.size() + elem);
+      (void)axis.emplace_back(input_shape.size() + elem);
     } else {
-      axis.emplace_back(elem);
+      (void)axis.emplace_back(elem);
     }
   }
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), cnode);
   return axis;
+}
+
+std::string GetProcessorStr(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::string processor = kProcessorUnknown;
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(anf_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  // we may call this before kernel select.
+  if (build_info == nullptr) {
+    return processor;
+  }
+  switch (build_info->processor()) {
+    case Processor::AICORE:
+      processor = kProcessorAiCore;
+      break;
+
+    case Processor::AICPU:
+      processor = kProcessorAiCpu;
+      break;
+
+    case Processor::CUDA:
+      processor = kProcessorCuda;
+      break;
+
+    default:
+      MS_LOG(ERROR) << "Unknown processor type.";
+      break;
+  }
+
+  return processor;
+}
+
+Processor GetProcessorFromContext() {
+  kernel::Processor processor = kernel::Processor::UNKNOWN;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_info = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_info == kGPUDevice) {
+    processor = kernel::Processor::CUDA;
+  } else if (device_info == kAscendDevice) {
+    processor = kernel::Processor::AICORE;
+  }
+  return processor;
+}
+
+std::string GetStrProcessorFromContext() {
+  auto processor = GetProcessorFromContext();
+  string str_processor = kernel::kProcessorUnknown;
+  if (processor == kernel::Processor::CUDA) {
+    str_processor = kernel::kProcessorCuda;
+  } else if (processor == kernel::Processor::AICORE) {
+    str_processor = kernel::kProcessorAiCore;
+  }
+  return str_processor;
+}
+
+float Scaling(size_t in_size, size_t out_size, bool align_corners) {
+  return (align_corners && out_size > 1) ? (in_size - 1) / static_cast<float>(out_size - 1)
+                                         : in_size / static_cast<float>(out_size);
+}
+
+float ScaleGrid(const int x, const float scale) { return static_cast<float>(x) * scale; }
+
+void ComputeInterpolationWeights(const size_t out_size, const size_t in_size, const float scale,
+                                 CachedInterpolation *interpolation) {
+  interpolation[out_size].lower = 0;
+  interpolation[out_size].upper = 0;
+  for (size_t i = 0; i <= out_size - 1; ++i) {
+    const float in = ScaleGrid(i, scale);
+    const float in_f = std::floor(in);
+    interpolation[i].lower = std::max(static_cast<size_t>(in_f), static_cast<size_t>(0));
+    interpolation[i].upper = std::min(static_cast<size_t>(std::ceil(in)), in_size - 1);
+    interpolation[i].lerp = in - in_f;
+  }
+}
+
+bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int64_t *size_i) {
+  MS_EXCEPTION_IF_NULL(type_ptr);
+  size_t type_byte = GetTypeByte(type_ptr);
+  if (type_byte == 0) {
+    return false;
+  }
+  for (size_t j = 0; j < shape.size(); j++) {
+    size_i[0] = LongMulWithOverflowCheck(size_i[0], static_cast<int>(shape[j]));
+  }
+  size_i[0] = LongMulWithOverflowCheck(size_i[0], SizeToInt(type_byte));
+  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore

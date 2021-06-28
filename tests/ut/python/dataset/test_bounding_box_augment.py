@@ -19,7 +19,7 @@ Testing the bounding box augment op in DE
 import numpy as np
 import mindspore.log as logger
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
+import mindspore.dataset.vision.c_transforms as c_vision
 
 from util import visualize_with_bounding_boxes, InvalidBBoxType, check_bad_bbox, \
     config_get_set_seed, config_get_set_num_parallel_workers, save_and_check_md5
@@ -42,24 +42,24 @@ def test_bounding_box_augment_with_rotation_op(plot_vis=False):
     original_seed = config_get_set_seed(0)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
 
     # Ratio is set to 1 to apply rotation on all bounding boxes.
     test_op = c_vision.BoundingBoxAugment(c_vision.RandomRotation(90), 1)
 
     # map to apply ops
-    dataVoc2 = dataVoc2.map(input_columns=["image", "bbox"],
+    dataVoc2 = dataVoc2.map(operations=[test_op], input_columns=["image", "bbox"],
                             output_columns=["image", "bbox"],
-                            columns_order=["image", "bbox"],
-                            operations=[test_op])
+                            column_order=["image", "bbox"])
 
     filename = "bounding_box_augment_rotation_c_result.npz"
     save_and_check_md5(dataVoc2, filename, generate_golden=GENERATE_GOLDEN)
 
     unaugSamp, augSamp = [], []
 
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
+    for unAug, Aug in zip(dataVoc1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                          dataVoc2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         unaugSamp.append(unAug)
         augSamp.append(Aug)
 
@@ -81,24 +81,24 @@ def test_bounding_box_augment_with_crop_op(plot_vis=False):
     original_seed = config_get_set_seed(0)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
 
     # Ratio is set to 0.9 to apply RandomCrop of size (50, 50) on 90% of the bounding boxes.
     test_op = c_vision.BoundingBoxAugment(c_vision.RandomCrop(50), 0.9)
 
     # map to apply ops
-    dataVoc2 = dataVoc2.map(input_columns=["image", "bbox"],
+    dataVoc2 = dataVoc2.map(operations=[test_op], input_columns=["image", "bbox"],
                             output_columns=["image", "bbox"],
-                            columns_order=["image", "bbox"],
-                            operations=[test_op])
+                            column_order=["image", "bbox"])
 
     filename = "bounding_box_augment_crop_c_result.npz"
     save_and_check_md5(dataVoc2, filename, generate_golden=GENERATE_GOLDEN)
 
     unaugSamp, augSamp = [], []
 
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
+    for unAug, Aug in zip(dataVoc1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                          dataVoc2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         unaugSamp.append(unAug)
         augSamp.append(Aug)
 
@@ -120,23 +120,23 @@ def test_bounding_box_augment_valid_ratio_c(plot_vis=False):
     original_seed = config_get_set_seed(1)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
 
     test_op = c_vision.BoundingBoxAugment(c_vision.RandomHorizontalFlip(1), 0.9)
 
     # map to apply ops
-    dataVoc2 = dataVoc2.map(input_columns=["image", "bbox"],
+    dataVoc2 = dataVoc2.map(operations=[test_op], input_columns=["image", "bbox"],
                             output_columns=["image", "bbox"],
-                            columns_order=["image", "bbox"],
-                            operations=[test_op])  # Add column for "bbox"
+                            column_order=["image", "bbox"])  # Add column for "bbox"
 
     filename = "bounding_box_augment_valid_ratio_c_result.npz"
     save_and_check_md5(dataVoc2, filename, generate_golden=GENERATE_GOLDEN)
 
     unaugSamp, augSamp = [], []
 
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
+    for unAug, Aug in zip(dataVoc1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                          dataVoc2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         unaugSamp.append(unAug)
         augSamp.append(Aug)
 
@@ -163,14 +163,14 @@ def test_bounding_box_augment_op_coco_c(plot_vis=False):
 
     test_op = c_vision.BoundingBoxAugment(c_vision.RandomHorizontalFlip(1), 1)
 
-    dataCoco2 = dataCoco2.map(input_columns=["image", "bbox"],
+    dataCoco2 = dataCoco2.map(operations=[test_op], input_columns=["image", "bbox"],
                               output_columns=["image", "bbox"],
-                              columns_order=["image", "bbox"],
-                              operations=[test_op])
+                              column_order=["image", "bbox"])
 
     unaugSamp, augSamp = [], []
 
-    for unAug, Aug in zip(dataCoco1.create_dict_iterator(), dataCoco2.create_dict_iterator()):
+    for unAug, Aug in zip(dataCoco1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                          dataCoco2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         unaugSamp.append(unAug)
         augSamp.append(Aug)
 
@@ -188,33 +188,33 @@ def test_bounding_box_augment_valid_edge_c(plot_vis=False):
     original_seed = config_get_set_seed(1)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
 
     test_op = c_vision.BoundingBoxAugment(c_vision.RandomHorizontalFlip(1), 1)
 
     # map to apply ops
     # Add column for "bbox"
-    dataVoc1 = dataVoc1.map(input_columns=["image", "bbox"],
+    dataVoc1 = dataVoc1.map(
+        operations=lambda img, bbox: (img, np.array([[0, 0, img.shape[1], img.shape[0], 0, 0, 0]]).astype(np.float32)),
+        input_columns=["image", "bbox"],
+        output_columns=["image", "bbox"],
+        column_order=["image", "bbox"])
+    dataVoc2 = dataVoc2.map(
+        operations=lambda img, bbox: (img, np.array([[0, 0, img.shape[1], img.shape[0], 0, 0, 0]]).astype(np.float32)),
+        input_columns=["image", "bbox"],
+        output_columns=["image", "bbox"],
+        column_order=["image", "bbox"])
+    dataVoc2 = dataVoc2.map(operations=[test_op], input_columns=["image", "bbox"],
                             output_columns=["image", "bbox"],
-                            columns_order=["image", "bbox"],
-                            operations=lambda img, bbox:
-                            (img, np.array([[0, 0, img.shape[1], img.shape[0], 0, 0, 0]]).astype(np.float32)))
-    dataVoc2 = dataVoc2.map(input_columns=["image", "bbox"],
-                            output_columns=["image", "bbox"],
-                            columns_order=["image", "bbox"],
-                            operations=lambda img, bbox:
-                            (img, np.array([[0, 0, img.shape[1], img.shape[0], 0, 0, 0]]).astype(np.float32)))
-    dataVoc2 = dataVoc2.map(input_columns=["image", "bbox"],
-                            output_columns=["image", "bbox"],
-                            columns_order=["image", "bbox"],
-                            operations=[test_op])
+                            column_order=["image", "bbox"])
     filename = "bounding_box_augment_valid_edge_c_result.npz"
     save_and_check_md5(dataVoc2, filename, generate_golden=GENERATE_GOLDEN)
 
     unaugSamp, augSamp = [], []
 
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
+    for unAug, Aug in zip(dataVoc1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                          dataVoc2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         unaugSamp.append(unAug)
         augSamp.append(Aug)
 
@@ -232,19 +232,18 @@ def test_bounding_box_augment_invalid_ratio_c():
     """
     logger.info("test_bounding_box_augment_invalid_ratio_c")
 
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
 
     try:
         # ratio range is from 0 - 1
         test_op = c_vision.BoundingBoxAugment(c_vision.RandomHorizontalFlip(1), 1.5)
         # map to apply ops
-        dataVoc2 = dataVoc2.map(input_columns=["image", "bbox"],
+        dataVoc2 = dataVoc2.map(operations=[test_op], input_columns=["image", "bbox"],
                                 output_columns=["image", "bbox"],
-                                columns_order=["image", "bbox"],
-                                operations=[test_op])  # Add column for "bbox"
+                                column_order=["image", "bbox"])  # Add column for "bbox"
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
-        assert "Input ratio is not within the required interval of (0.0 to 1.0)." in str(error)
+        assert "Input ratio is not within the required interval of [0.0, 1.0]." in str(error)
 
 
 def test_bounding_box_augment_invalid_bounds_c():
@@ -256,13 +255,13 @@ def test_bounding_box_augment_invalid_bounds_c():
     test_op = c_vision.BoundingBoxAugment(c_vision.RandomHorizontalFlip(1),
                                           1)
 
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
     check_bad_bbox(dataVoc2, test_op, InvalidBBoxType.WidthOverflow, "bounding boxes is out of bounds of the image")
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
     check_bad_bbox(dataVoc2, test_op, InvalidBBoxType.HeightOverflow, "bounding boxes is out of bounds of the image")
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    check_bad_bbox(dataVoc2, test_op, InvalidBBoxType.NegativeXY, "min_x")
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
+    check_bad_bbox(dataVoc2, test_op, InvalidBBoxType.NegativeXY, "negative value")
+    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
     check_bad_bbox(dataVoc2, test_op, InvalidBBoxType.WrongShape, "4 features")
 
 

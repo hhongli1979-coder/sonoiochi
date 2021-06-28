@@ -85,7 +85,7 @@ class GpuBufferMgr {
 
   // call for Push thread
   EXPORT unsigned int Open(unsigned int device_id, const std::string &channel_name, const std::vector<size_t> &shape,
-                           std::function<void(void *)> func);
+                           std::function<void(void *, int32_t)> func);
 
   // call for Front/Pop thread
   EXPORT unsigned int Open(unsigned int device_id, const std::string &channel_name, const std::vector<size_t> &shape);
@@ -110,6 +110,14 @@ class GpuBufferMgr {
 
   // call for dataset send thread
   EXPORT void CloseConfirm();
+
+  EXPORT size_t Size(unsigned int handle);
+
+  EXPORT size_t Size(unsigned int device_id, const std::string &channel_name);
+
+  EXPORT size_t Capacity(unsigned int handle);
+
+  EXPORT size_t Capacity(unsigned int device_id, const std::string &channel_name);
 
  private:
   void set_device() const;

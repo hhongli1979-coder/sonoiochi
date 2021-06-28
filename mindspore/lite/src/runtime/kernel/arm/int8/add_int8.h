@@ -17,17 +17,21 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/add_int8.h"
-#include "src/runtime/runtime_api.h"
+#include <limits>
+#include <algorithm>
+#include "src/inner_kernel.h"
+#include "nnacl/int8/add_int8.h"
+#include "nnacl/arithmetic.h"
 
 namespace mindspore::kernel {
-class QuantizedAddCPUKernel : public LiteKernel {
+class QuantizedAddCPUKernel : public InnerKernel {
  public:
-  explicit QuantizedAddCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx_->thread_num_) {}
-  ~QuantizedAddCPUKernel() override {}
+  explicit QuantizedAddCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    arith_para_ = reinterpret_cast<ArithmeticParameter *>(parameter);
+  }
+  ~QuantizedAddCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
@@ -35,17 +39,22 @@ class QuantizedAddCPUKernel : public LiteKernel {
   int DoExecute(int tId);
 
  private:
-  const lite::Context *ctx_;
-  AddQuantParameter para_;
-  int thread_count_;
-  int64_t elements_num_;
-  int64_t count_unit_;
+  int BroadcastRun(int task_id);
+
+ private:
+  AddQuantParameter *para_ = nullptr;
+  ArithmeticParameter *arith_para_ = nullptr;
+  int in_size_ = 0;
+  int out_size_ = 0;
+  int thread_count_ = 1;
+  int elements_num_ = 0;
+  bool support_opt_add_ = false;
   int8_t *input0_data_ = nullptr;
   int8_t *input1_data_ = nullptr;
   int8_t *output_data_ = nullptr;
 };
 
-int AddInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
+int AddInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H_

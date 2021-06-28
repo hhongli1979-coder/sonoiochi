@@ -29,20 +29,21 @@
 
 namespace mindspore {
 namespace parallel {
-class GatherV2PInfo : public OperatorInfo {
+class GatherPInfo : public OperatorInfo {
  public:
-  GatherV2PInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-                const PrimitiveAttrs &attrs)
+  GatherPInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+              const PrimitiveAttrs &attrs, const std::string &replace_op_name = GATHERV2)
       : OperatorInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<GatherV2PCost>()),
         axis_(0),
         bias_(0),
         index_offset_(0),
-        slice_size_(0) {}
-  ~GatherV2PInfo() override = default;
+        slice_size_(0),
+        replace_op_name_(replace_op_name) {}
+  ~GatherPInfo() override = default;
   Status Init(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
 
-  Status GenerateStrategies(int32_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
   std::shared_ptr<Strategys> GenerateBatchStrategies() override;
@@ -56,44 +57,50 @@ class GatherV2PInfo : public OperatorInfo {
   Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
+  void InferInputsTensorMap();
+  void InferOutputsTensorMap();
   Status GetAttrs() override;
 
   Status ComputeReplaceGraph(const CNodePtr &cnode);
-  Status CheckManualSplit();
+  Status CheckManualSplit(const Strategys &strategy);
+  Status CheckSplitAxisStrategy(const StrategyPtr &strategy);
+  Status SetAttribute(const StrategyPtr &strategy);
+  Status GetManualSplitAttr();
+  Status GetManualSplitWithoutOffsetAttr();
   Status ComputeReplaceOp();
   Status InferBias();
   Status InferOffset();
   Status InferGroup();
+  bool ShardBatchAndAxis(const Strategys &strategy);
 
-  int32_t axis_;
+  int64_t axis_;
   std::string target_ = DEVICE;
-  std::string replace_op_name_ = GATHERV2;
   int64_t bias_;
   int64_t index_offset_;
   int64_t slice_size_;
-  Shape out_dev_matrix_shape_;
+  std::string replace_op_name_ = GATHERV2;
   Group group_;
   bool manual_split_ = false;
+  bool dynamic_shape_indices_ = false;
+  bool axis_split_forward_allreduce_ = false;  // when axis is split, use reducescatter as default in forward
+  bool shard_batch_and_axis_ = false;
   std::vector<int64_t> param_split_shapes_;
   std::vector<int64_t> index_offsets_;
 };
 
-class SparseGatherV2Info : public GatherV2PInfo {
+class SparseGatherV2Info : public GatherPInfo {
  public:
   SparseGatherV2Info(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-                     const PrimitiveAttrs &attrs)
-      : GatherV2PInfo(name, inputs_shape, outputs_shape, attrs) {}
+                     const PrimitiveAttrs &attrs, const std::string &replace_op_name = SPARSE_GATHERV2)
+      : GatherPInfo(name, inputs_shape, outputs_shape, attrs, replace_op_name) {}
   ~SparseGatherV2Info() override = default;
-
- private:
-  std::string replace_op_name_ = SPARSE_GATHERV2;
 };
 
-class EmbeddingLookupInfo : public GatherV2PInfo {
+class EmbeddingLookupInfo : public GatherPInfo {
  public:
   EmbeddingLookupInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                       const PrimitiveAttrs &attrs)
-      : GatherV2PInfo(name, inputs_shape, outputs_shape, attrs) {}
+      : GatherPInfo(name, inputs_shape, outputs_shape, attrs) {}
   ~EmbeddingLookupInfo() override = default;
 };
 }  // namespace parallel

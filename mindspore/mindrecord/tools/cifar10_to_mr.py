@@ -24,7 +24,8 @@ from mindspore import log as logger
 from .cifar10 import Cifar10
 from ..common.exceptions import PathNotExistsError
 from ..filewriter import FileWriter
-from ..shardutils import check_filename, SUCCESS, FAILED
+from ..shardutils import check_filename, ExceptionThread, SUCCESS, FAILED
+
 try:
     cv2 = import_module("cv2")
 except ModuleNotFoundError:
@@ -32,9 +33,10 @@ except ModuleNotFoundError:
 
 __all__ = ['Cifar10ToMR']
 
+
 class Cifar10ToMR:
     """
-    Class is for transformation from cifar10 to MindRecord.
+    A class to transform from cifar10 to MindRecord.
 
     Args:
         source (str): the cifar10 directory to be transformed.
@@ -43,6 +45,7 @@ class Cifar10ToMR:
     Raises:
         ValueError: If source or destination is invalid.
     """
+
     def __init__(self, source, destination):
         check_filename(source)
         self.source = source
@@ -65,15 +68,15 @@ class Cifar10ToMR:
         self.destination = destination
         self.writer = None
 
-    def transform(self, fields=None):
+    def run(self, fields=None):
         """
-        Executes transformation from cifar10 to MindRecord.
+        Execute transformation from cifar10 to MindRecord.
 
         Args:
-            fields (list[str], optional): list of index fields, ie. ["label"] (default=None).
+            fields (list[str], optional): A list of index fields. Default: None.
 
         Returns:
-            SUCCESS/FAILED, whether successfully written into MindRecord.
+            MSRStatus, whether cifar10 is successfully transformed to MindRecord.
         """
         if fields and not isinstance(fields, list):
             raise ValueError("The parameter fields should be None or list")
@@ -100,6 +103,20 @@ class Cifar10ToMR:
             return FAILED
         return SUCCESS
 
+    def transform(self, fields=None):
+        """
+        Encapsulate the run function to exit normally
+        """
+
+        t = ExceptionThread(target=self.run, kwargs={'fields': fields})
+        t.daemon = True
+        t.start()
+        t.join()
+        if t.exitcode != 0:
+            raise t.exception
+        return t.res
+
+
 def _construct_raw_data(images, labels):
     """
     Construct raw data from cifar10 data.
@@ -109,7 +126,7 @@ def _construct_raw_data(images, labels):
         labels (list): label list from cifar10.
 
     Returns:
-        SUCCESS/FAILED, whether successfully written into MindRecord.
+        list[dict], data dictionary constructed from cifar10.
     """
     if not cv2:
         raise ModuleNotFoundError("opencv-python module not found, please use pip install it.")
@@ -124,6 +141,7 @@ def _construct_raw_data(images, labels):
         raw_data.append(row_data)
     return raw_data
 
+
 def _generate_mindrecord(file_name, raw_data, fields, schema_desc):
     """
     Generate MindRecord file from raw data.
@@ -136,7 +154,7 @@ def _generate_mindrecord(file_name, raw_data, fields, schema_desc):
         schema_desc (str): String of schema description.
 
     Returns:
-        SUCCESS/FAILED, whether successfully written into MindRecord.
+        MSRStatus, whether successfully written into MindRecord.
     """
     schema = {"id": {"type": "int64"}, "label": {"type": "int64"},
               "data": {"type": "bytes"}}

@@ -26,9 +26,14 @@ import mindspore.nn as nn
 from mindspore.ops import composite as C
 from mindspore import Tensor, SparseTensor, context
 
-context.set_context(mode=context.GRAPH_MODE, enable_sparse=True)
+@pytest.fixture(scope="module", autouse=True)
+def setup_teardown():
+    context.set_context(mode=context.GRAPH_MODE, enable_sparse=True)
+    yield
+    context.set_context(enable_sparse=False)
 
-grad_op = C.GradOperation('get_all', get_all=True)
+
+grad_op = C.GradOperation(get_all=True)
 
 class MakeSparseTensor(nn.Cell):
     def __init__(self, dense_shape):

@@ -15,22 +15,15 @@
  */
 
 #include "tools/converter/parser/tflite/tflite_util.h"
-#include <map>
 #include <string>
-#include "utils/log_adapter.h"
+#include <vector>
+#include <cmath>
+#include <memory>
+#include "src/common/log_adapter.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
-std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationFunctionMap{
-  {tflite::ActivationFunctionType_NONE, schema::ActivationType_NO_ACTIVATION},
-  {tflite::ActivationFunctionType_RELU, schema::ActivationType_RELU},
-  {tflite::ActivationFunctionType_RELU6, schema::ActivationType_RELU6},
-};
-
-schema::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType) {
-  return tfMsActivationFunctionMap.at(tfliteAFType);
-}
-
 std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_CONV_2D, "Conv2D"},
   {tflite::BuiltinOperator_DEPTHWISE_CONV_2D, "DepthwiseConv2D"},
@@ -49,7 +42,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_TRANSPOSE, "Transpose"},
   {tflite::BuiltinOperator_PACK, "Stack"},
   {tflite::BuiltinOperator_MEAN, "Mean"},
-  {tflite::BuiltinOperator_RELU6, "Relu6"},
+  {tflite::BuiltinOperator_RELU6, "ReLU6"},
   {tflite::BuiltinOperator_TANH, "Tanh"},
   {tflite::BuiltinOperator_RSQRT, "Rsqrt"},
   {tflite::BuiltinOperator_ARG_MAX, "Argmax"},
@@ -58,7 +51,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_TRANSPOSE_CONV, "DeConv2D"},
   {tflite::BuiltinOperator_PAD, "Pad"},
   {tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR, "NearestNeighbor"},
-  {tflite::BuiltinOperator_RELU, "Relu"},
+  {tflite::BuiltinOperator_RELU, "ReLU"},
   {tflite::BuiltinOperator_LEAKY_RELU, "LeakyRelu"},
   {tflite::BuiltinOperator_SQUEEZE, "Squeeze"},
   {tflite::BuiltinOperator_POW, "Pow"},
@@ -76,7 +69,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_RANGE, "Range"},
   {tflite::BuiltinOperator_RANK, "Rank"},
   {tflite::BuiltinOperator_LOCAL_RESPONSE_NORMALIZATION, "LocalResponseNorm"},
-  {tflite::BuiltinOperator_GATHER, "GatherV2"},
+  {tflite::BuiltinOperator_GATHER, "Gather"},
   {tflite::BuiltinOperator_EXP, "Exp"},
   {tflite::BuiltinOperator_SPLIT_V, "SplitV"},
   {tflite::BuiltinOperator_SPLIT, "Split"},
@@ -94,12 +87,11 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_LOGICAL_NOT, "LogicalNot"},
   {tflite::BuiltinOperator_LOGICAL_AND, "LogicalAnd"},
   {tflite::BuiltinOperator_LOGICAL_OR, "LogicalOr"},
-  {tflite::BuiltinOperator_HARD_SWISH, "HardSwish"},
+  {tflite::BuiltinOperator_HARD_SWISH, "HSwish"},
   {tflite::BuiltinOperator_SUM, "Sum"},
   {tflite::BuiltinOperator_REDUCE_PROD, "ReduceProd"},
   {tflite::BuiltinOperator_REDUCE_MAX, "ReduceMax"},
   {tflite::BuiltinOperator_REDUCE_MIN, "ReduceMin"},
-  // {tflite::BuiltinOperator_REDUCE_ANY, "ReduceAny"},
   {tflite::BuiltinOperator_SCATTER_ND, "ScatterNd"},
   {tflite::BuiltinOperator_MAXIMUM, "Maximum"},
   {tflite::BuiltinOperator_MINIMUM, "Minimum"},
@@ -114,7 +106,6 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_DEPTH_TO_SPACE, "DepthToSpace"},
   {tflite::BuiltinOperator_SPACE_TO_BATCH_ND, "SpaceToBatchND"},
   {tflite::BuiltinOperator_SPACE_TO_DEPTH, "SpaceToDepth"},
-  {tflite::BuiltinOperator_PRELU, "Prelu"},
   {tflite::BuiltinOperator_ROUND, "Round"},
   {tflite::BuiltinOperator_WHERE, "Where"},
   {tflite::BuiltinOperator_SPARSE_TO_DENSE, "SparseToDense"},
@@ -124,22 +115,42 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_REVERSE_SEQUENCE, "ReverseSequence"},
   {tflite::BuiltinOperator_UNIQUE, "Unique"},
   {tflite::BuiltinOperator_UNPACK, "Unstack"},
+  {tflite::BuiltinOperator_CUSTOM, "Custom"},
+  {tflite::BuiltinOperator_MIRROR_PAD, "MirrorPad"},
+  {tflite::BuiltinOperator_NEG, "Neg"},
+  {tflite::BuiltinOperator_PRELU, "PRELU"},
+  {tflite::BuiltinOperator_HASHTABLE_LOOKUP, "HashtableLookup"},
+  {tflite::BuiltinOperator_LSH_PROJECTION, "LshProjection"},
+  {tflite::BuiltinOperator_SKIP_GRAM, "SKipGram"},
+  {tflite::BuiltinOperator_WHILE, "While"},
 };
+
+std::map<tflite::ActivationFunctionType, mindspore::ActivationType> tfMsActivationFunctionMap{
+  {tflite::ActivationFunctionType_NONE, mindspore::ActivationType::NO_ACTIVATION},
+  {tflite::ActivationFunctionType_RELU, mindspore::ActivationType::RELU},
+  {tflite::ActivationFunctionType_RELU6, mindspore::ActivationType::RELU6},
+  {tflite::ActivationFunctionType_TANH, mindspore::ActivationType::TANH},
+};
+
+std::map<int, TypeId> type_map = {
+  {tflite::TensorType_FLOAT64, TypeId::kNumberTypeFloat64},    {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
+  {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},    {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},
+  {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},        {tflite::TensorType_INT8, TypeId::kNumberTypeInt8},
+  {tflite::TensorType_INT64, TypeId::kNumberTypeInt64},        {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
+  {tflite::TensorType_BOOL, TypeId::kNumberTypeBool},          {tflite::TensorType_STRING, TypeId::kObjectTypeString},
+  {tflite::TensorType_COMPLEX64, TypeId::kNumberTypeComplex64}};
+
+mindspore::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType) {
+  return tfMsActivationFunctionMap.at(tfliteAFType);
+}
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
   auto iter = tfMsOpTypeMap.find(tfliteOpType);
   if (iter == tfMsOpTypeMap.end()) {
-    // return "unsupported_op_type";
     return tflite::EnumNameBuiltinOperator(tfliteOpType);
   }
   return iter->second;
 }
-
-std::map<int, TypeId> type_map = {
-  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32}, {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
-  {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},     {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
-  {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},
-};
 
 TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   auto iter = type_map.find(tflite_data_type);
@@ -149,13 +160,23 @@ TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   return iter->second;
 }
 
-schema::PadMode GetPadMode(tflite::Padding tflite_padmode) {
+std::string GetPadModeStr(tflite::Padding tflite_padmode) {
   if (tflite_padmode == tflite::Padding_SAME) {
-    return schema::PadMode_SAME;
+    return "same";
   } else if (tflite_padmode == tflite::Padding_VALID) {
-    return schema::PadMode_VALID;
+    return "valid";
   } else {
-    return schema::PadMode_NOTSET;
+    return "pad";
+  }
+}
+
+mindspore::PadMode GetPadMode(tflite::Padding tflite_padmode) {
+  if (tflite_padmode == tflite::Padding_SAME) {
+    return mindspore::PadMode::SAME;
+  } else if (tflite_padmode == tflite::Padding_VALID) {
+    return mindspore::PadMode::VALID;
+  } else {
+    return mindspore::PadMode::PAD;
   }
 }
 
@@ -164,7 +185,7 @@ size_t GetDataTypeSize(const TypeId &data_type) {
     case TypeId::kNumberTypeFloat32:
       return sizeof(float);
     case TypeId::kNumberTypeFloat16:
-      return sizeof(float) >> 1;
+      return sizeof(float) / 2;
     case TypeId::kNumberTypeInt8:
       return sizeof(int8_t);
     case TypeId::kNumberTypeInt32:
@@ -173,9 +194,55 @@ size_t GetDataTypeSize(const TypeId &data_type) {
       return sizeof(uint8_t);
     case TypeId::kNumberTypeUInt32:
       return sizeof(uint32_t);
+    case TypeId::kNumberTypeInt64:
+      return sizeof(int64_t);
     default:
-      MS_LOG(ERROR) << "unsupport datatype";
+      MS_LOG(ERROR) << data_type << " is Unsupported datatype";
+      return TypeId::kTypeUnknown;
   }
+}
+
+STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, mindspore::PadMode pad_mode, int strideH,
+                       int strideW, int windowH, int windowW, std::vector<int64_t> *params) {
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "the input tensor is null";
+    return RET_ERROR;
+  }
+  if (tensor->shape.empty()) {
+    MS_LOG(DEBUG) << "the tensor's shape is dynamic, which obtain only when running.";
+    return RET_NO_CHANGE;
+  }
+  int padUp = 0;
+  int padDown = 0;
+  int padLeft = 0;
+  int padRight = 0;
+  if (pad_mode == mindspore::PadMode::SAME) {
+    auto shape = tensor->shape;
+    int H_input = shape.at(1);
+    int W_input = shape.at(2);
+    if (strideH == 0) {
+      MS_LOG(ERROR) << "strideH is zero";
+      return RET_ERROR;
+    }
+    int H_output = ceil(H_input * 1.0 / strideH);
+    int pad_needed_H = (H_output - 1) * strideH + windowH - H_input;
+    padUp = floor(pad_needed_H / 2.0);
+    padDown = pad_needed_H - padUp;
+    if (strideW == 0) {
+      MS_LOG(ERROR) << "strideW is zero";
+      return RET_ERROR;
+    }
+    int W_output = ceil(W_input * 1.0 / strideW);
+    int pad_needed_W = (W_output - 1) * strideW + windowW - W_input;
+    padLeft = floor(pad_needed_W / 2.0);
+    padRight = pad_needed_W - padLeft;
+  }
+
+  params->emplace_back(padUp);
+  params->emplace_back(padDown);
+  params->emplace_back(padLeft);
+  params->emplace_back(padRight);
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore

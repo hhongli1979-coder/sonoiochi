@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,23 +17,24 @@
 set -e
 BASEPATH=$(cd "$(dirname $0)"; pwd)
 CUDA_PATH=""
-CUDNN_PATH=""
 export BUILD_PATH="${BASEPATH}/build/"
 # print usage message
 usage()
 {
   echo "Usage:"
-  echo "bash build.sh [-d] [-r] [-v] [-c on|off] [-t on|off] [-g on|off] [-h] [-b ge] [-m infer|train] \\"
-  echo "              [-a on|off] [-Q on|off] [-p on|off] [-i] [-L] [-R] [-D on|off] [-j[n]] [-e gpu|d|cpu] \\"
-  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I arm64|arm32|x86_64] [-K] \\"
-  echo "              [-B on|off] [-w on|off] [-E] [-l on|off] [-n]"
+  echo "bash build.sh [-d] [-r] [-v] [-c on|off] [-t ut|st] [-g on|off] [-h] [-b ge] [-m infer|train] \\"
+  echo "              [-a on|off] [-p on|off] [-i] [-R] [-D on|off] [-j[n]] [-e gpu|ascend|cpu] \\"
+  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 10.1|11.1|310|910] [-I arm64|arm32|x86_64] [-K] \\"
+  echo "              [-B on|off] [-E] [-l on|off] [-n full|lite|off] [-H on|off] \\"
+  echo "              [-A on|off] [-S on|off] [-k on|off] [-W sse|neon|avx|off] \\"
+  echo "              [-L Tensor-RT path]  \\"
   echo ""
   echo "Options:"
   echo "    -d Debug mode"
   echo "    -r Release mode, default mode"
   echo "    -v Display build command"
   echo "    -c Enable code coverage, default off"
-  echo "    -t Run testcases, default on"
+  echo "    -t Run testcases, default off"
   echo "    -g Use glog to output log, default on"
   echo "    -h Print usage"
   echo "    -b Select other backend, available: \\"
@@ -43,23 +44,25 @@ usage()
   echo "    -p Enable pipeline profile, print to stdout, default off"
   echo "    -R Enable pipeline profile, record to json, default off"
   echo "    -i Enable increment building, default off"
-  echo "    -L Enable load ANF-IR as input of 'infer', default off"
   echo "    -j[n] Set the threads when building (Default: -j8)"
-  echo "    -e Use gpu, d or cpu"
+  echo "    -e Use cpu, gpu or ascend"
   echo "    -P Enable dump anf graph to file in ProtoBuffer format, default on"
-  echo "    -Q Enable dump memory, default off"
   echo "    -D Enable dumping of function graph ir, default on"
   echo "    -z Compile dataset & mindrecord, default on"
-  echo "    -n Compile minddata lite"
+  echo "    -n Compile minddata with mindspore lite, available: off, lite, full, lite_cv, full mode in lite train and lite_cv, wrapper mode in lite predict"
   echo "    -M Enable MPI and NCCL for GPU training, gpu default on"
-  echo "    -V Specify the minimum required cuda version, default CUDA 10.1"
-  echo "    -I Compile lite"
+  echo "    -V Specify the device version, if -e gpu, default CUDA 10.1, if -e ascend, default Ascend 910"
+  echo "    -I Enable compiling mindspore lite for arm64, arm32 or x86_64, default disable mindspore lite compilation"
+  echo "    -A Enable compiling mindspore lite aar package, option: on/off, default: off"
   echo "    -K Compile with AKG, default on"
-  echo "    -s Enable serving module, default off"
-  echo "    -w Enable acl module, default off"
-  echo "    -B Enable debugger, default off"
+  echo "    -B Enable debugger, default on"
   echo "    -E Enable IBVERBS for parameter server, default off"
   echo "    -l Compile with python dependency, default on"
+  echo "    -S Enable enable download cmake compile dependency from gitee , default off"
+  echo "    -k Enable make clean, clean up compilation generated cache "
+  echo "    -W Enable x86_64 SSE or AVX instruction set, use [sse|avx|neon|off], default off for lite and avx for CPU"
+  echo "    -H Enable hidden"
+  echo "    -L Link and specify Tensor-RT library path, default disable Tensor-RT lib linking"
 }
 
 # check value of input is 'on' or 'off'
@@ -82,47 +85,62 @@ checkopts()
   VERBOSE=""
   ENABLE_COVERAGE="off"
   RUN_TESTCASES="off"
+  RUN_CPP_ST_TESTS="off"
   ENABLE_BACKEND=""
   TRAIN_MODE="INFER"
   ENABLE_ASAN="off"
   ENABLE_PROFILE="off"
   INC_BUILD="off"
-  ENABLE_LOAD_IR="off"
   ENABLE_TIMELINE="off"
   ENABLE_DUMP2PROTO="on"
-  ENABLE_DUMPE2E="off"
   ENABLE_DUMP_IR="on"
   COMPILE_MINDDATA="on"
-  COMPILE_MINDDATA_LITE="off"
+  COMPILE_MINDDATA_LITE="lite_cv"
   ENABLE_MPI="off"
   CUDA_VERSION="10.1"
   COMPILE_LITE="off"
   LITE_PLATFORM=""
-  SUPPORT_TRAIN="off"
+  LITE_ENABLE_AAR="off"
   USE_GLOG="on"
   ENABLE_AKG="on"
-  ENABLE_SERVING="off"
   ENABLE_ACL="off"
-  ENABLE_DEBUGGER="off"
+  ENABLE_D="off"
+  ENABLE_DEBUGGER="on"
   ENABLE_IBVERBS="off"
   ENABLE_PYTHON="on"
   ENABLE_GPU="off"
-
+  ENABLE_VERBOSE="off"
+  ENABLE_GITEE="off"
+  ENABLE_MAKE_CLEAN="off"
+  X86_64_SIMD="off"
+  ARM_SIMD="off"
+  DEVICE_VERSION=""
+  DEVICE=""
+  ENABLE_HIDDEN="on"
+  TENSORRT_HOME=""
   # Process the options
-  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:l:I:LRP:Q:D:zM:V:K:swB:En' opt
+  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:l:I:RP:D:zM:V:K:B:En:A:S:k:W:H:L:' opt
   do
+    CASE_SENSIVE_ARG=${OPTARG}
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
       d)
         DEBUG_MODE="on"
         ;;
       n)
-        COMPILE_MINDDATA_LITE="on"
+        if [[ "X$OPTARG" == "Xoff" || "X$OPTARG" == "Xlite" || "X$OPTARG" == "Xfull" || "X$OPTARG" == "Xlite_cv"  || "X$OPTARG" == "Xwrapper" ]]; then
+          COMPILE_MINDDATA_LITE="$OPTARG"
+        else
+          echo "Invalid value ${OPTARG} for option -n"
+          usage
+          exit 1
+        fi
         ;;
       r)
         DEBUG_MODE="off"
         ;;
       v)
+        ENABLE_VERBOSE="on"
         VERBOSE="VERBOSE=1"
         ;;
       j)
@@ -133,8 +151,17 @@ checkopts()
         ENABLE_COVERAGE="$OPTARG"
         ;;
       t)
-        check_on_off $OPTARG t
-        RUN_TESTCASES="$OPTARG"
+        if [[ "X$OPTARG" == "Xon" || "X$OPTARG" == "Xut" ]]; then
+          RUN_TESTCASES="on"
+        elif [[ "X$OPTARG" == "Xoff" ]]; then
+          RUN_TESTCASES="off"
+        elif [[ "X$OPTARG" == "Xst" ]]; then
+          RUN_CPP_ST_TESTS="on"
+        else
+          echo "Invalid value ${OPTARG} for option -t"
+          usage
+          exit 1
+        fi
         ;;
       g)
         check_on_off $OPTARG g
@@ -178,56 +205,34 @@ checkopts()
         fi
         TRAIN_MODE=$(echo "$OPTARG" | tr '[a-z]' '[A-Z]')
         ;;
-      L)
-        ENABLE_LOAD_IR="on"
-        echo "build with enable load anf ir"
-        ;;
       R)
         ENABLE_TIMELINE="on"
         echo "enable time_line record"
         ;;
+      S)
+        check_on_off $OPTARG S
+        ENABLE_GITEE="$OPTARG"
+        echo "enable download from gitee"
+        ;;
+      k)
+        check_on_off $OPTARG k
+        ENABLE_MAKE_CLEAN="$OPTARG"
+        echo "enable make clean"
+        ;;
       e)
-        if [[ "X$OPTARG" == "Xgpu" ]]; then
-          ENABLE_GPU="on"
-          ENABLE_CPU="on"
-          ENABLE_MPI="on"
-        elif [[ "X$OPTARG" == "Xd" || "X$OPTARG" == "Xascend" ]]; then
-          ENABLE_D="on"
-          ENABLE_CPU="on"
-          ENABLE_SERVING="on"
-        elif [[ "X$OPTARG" == "Xcpu" ]]; then
-          ENABLE_CPU="on"
-        else
-          echo "Invalid value ${OPTARG} for option -e"
-          usage
-          exit 1
-        fi
+        DEVICE=$OPTARG
         ;;
       M)
         check_on_off $OPTARG M
         ENABLE_MPI="$OPTARG"
         ;;
       V)
-        if [[ "X$OPTARG" != "X9.2" && "X$OPTARG" != "X10.1" ]]; then
-          echo "Invalid value ${OPTARG} for option -V"
-          usage
-          exit 1
-        fi
-        if [[ "X$OPTARG" == "X9.2" ]]; then
-          echo "Unsupported CUDA version 9.2"
-          exit 1
-        fi
-        CUDA_VERSION="$OPTARG"
+        DEVICE_VERSION=$OPTARG
         ;;
       P)
         check_on_off $OPTARG p
         ENABLE_DUMP2PROTO="$OPTARG"
         echo "enable dump anf graph to proto file"
-        ;;
-      Q)
-        check_on_off $OPTARG Q
-        ENABLE_DUMPE2E="$OPTARG"
-        echo "enable dump end to end"
         ;;
       D)
         check_on_off $OPTARG D
@@ -236,8 +241,8 @@ checkopts()
         ;;
       z)
         eval ARG=\$\{$OPTIND\}
-        if [[ -n $ARG && $ARG != -* ]]; then
-          OPTARG=$ARG
+        if [[ -n "$ARG" && "$ARG" != -* ]]; then
+          OPTARG="$ARG"
           check_on_off $OPTARG z
           OPTIND=$((OPTIND + 1))
         else
@@ -254,7 +259,6 @@ checkopts()
         elif [[ "$OPTARG" == "arm32" ]]; then
           LITE_PLATFORM="arm32"
         elif [[ "$OPTARG" == "x86_64" ]]; then
-          ENABLE_CONVERTER="on"
           LITE_PLATFORM="x86_64"
         else
           echo "-I parameter must be arm64、arm32 or x86_64"
@@ -265,22 +269,42 @@ checkopts()
         ENABLE_AKG="on"
         echo "enable compile with akg"
         ;;
-      s)
-        ENABLE_SERVING="on"
-        echo "enable serving"
-        ;;
-      w)
-        ENABLE_ACL="on"
-        echo "enable acl"
-        ;;
       B)
         check_on_off $OPTARG B
-        ENABLE_DEBUGGER="on"
-        echo "enable debugger"
+        ENABLE_DEBUGGER="$OPTARG"
         ;;
       E)
         ENABLE_IBVERBS="on"
         echo "enable IBVERBS for parameter server"
+        ;;
+      A)
+        COMPILE_LITE="on"
+        if [[ "$OPTARG" == "on" ]]; then
+          LITE_ENABLE_AAR="on"
+        fi
+        ;;
+      W)
+        if [[ "$OPTARG" != "sse" && "$OPTARG" != "off" && "$OPTARG" != "avx" && "$OPTARG" != "neon" ]]; then
+          echo "Invalid value ${OPTARG} for option -W, -W parameter must be sse|neon|avx|off"
+          usage
+          exit 1
+        fi
+        if [[ "$OPTARG" == "sse" || "$OPTARG" == "avx" ]]; then
+          X86_64_SIMD="$OPTARG"
+        fi
+        if [[ "$OPTARG" == "neon" ]]; then
+          ARM_SIMD="$OPTARG"
+        fi
+        ;;
+      H)
+        check_on_off $OPTARG H
+        ENABLE_HIDDEN="$OPTARG"
+        echo "${OPTARG} hidden"
+        ;;
+      L)
+        ENABLE_TRT="on"
+        TENSORRT_HOME="$CASE_SENSIVE_ARG"
+        echo "Link Tensor-RT library. Path: ${CASE_SENSIVE_ARG}"
         ;;
       *)
         echo "Unknown option ${opt}!"
@@ -288,17 +312,67 @@ checkopts()
         exit 1
     esac
   done
+
+  if [[ "X$RUN_TESTCASES" == "Xon" && "X$DEVICE" != "X" ]]; then
+    echo "WARNING:Option -e can't be set while option -t on/ut is set, reset device to empty."
+    DEVICE=""
+  fi
+
+  # Parse device
+  # Process build option
+  if [[ "X$DEVICE" == "Xgpu" ]]; then
+    ENABLE_GPU="on"
+    ENABLE_CPU="on"
+    ENABLE_MPI="on"
+    # version default 10.1
+    if [[ "X$DEVICE_VERSION" == "X" ]]; then
+      DEVICE_VERSION=10.1
+    fi
+    if [[ "X$DEVICE_VERSION" != "X11.1" && "X$DEVICE_VERSION" != "X10.1" ]]; then
+      echo "Invalid value ${DEVICE_VERSION} for option -V"
+      usage
+      exit 1
+    fi
+    CUDA_VERSION="$DEVICE_VERSION"
+  elif [[ "X$DEVICE" == "Xd" || "X$DEVICE" == "Xascend" ]]; then
+    # version default 910
+    if [[ "X$DEVICE_VERSION" == "X" ]]; then
+      DEVICE_VERSION=910
+    fi
+    # building 310 package by giving specific -V 310 instruction
+    if [[ "X$DEVICE_VERSION" == "X310" ]]; then
+      ENABLE_ACL="on"
+    # universal ascend package
+    elif [[ "X$DEVICE_VERSION" == "X910" ]]; then
+      ENABLE_D="on"
+      ENABLE_ACL="on"
+      ENABLE_CPU="on"
+    else
+      echo "Invalid value ${DEVICE_VERSION} for option -V"
+      usage
+      exit 1
+    fi
+  elif [[ "X$DEVICE" == "Xcpu" ]]; then
+    ENABLE_CPU="on"
+  elif [[ "X$DEVICE" == "X" ]]; then
+    :
+  else
+    echo "Invalid value ${DEVICE} for option -e"
+    usage
+    exit 1
+  fi
 }
-checkopts "$@"
-if [[ "X$ENABLE_GPU" = "Xon" ]] && [[ "X$ENABLE_DUMPE2E" = "Xon" ]]; then
-    ENABLE_DEBUGGER="on"
-fi
-echo "---------------- MindSpore: build start ----------------"
-mkdir -pv "${BUILD_PATH}/package/mindspore/lib"
-git submodule update --init graphengine
-if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" || "X$ENABLE_GPU" = "Xon" ]]; then
-    git submodule update --init --recursive akg
-fi
+
+update_submodule()
+{
+  git submodule update --init graphengine
+  cd "${BASEPATH}/graphengine"
+  git submodule update --init metadef
+  cd "${BASEPATH}"
+  if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" || "X$ENABLE_GPU" = "Xon" ]]; then
+      git submodule update --init --recursive akg
+  fi
+}
 
 build_exit()
 {
@@ -314,12 +388,14 @@ build_mindspore()
     mkdir -pv "${BUILD_PATH}/mindspore"
     cd "${BUILD_PATH}/mindspore"
     CMAKE_ARGS="-DDEBUG_MODE=$DEBUG_MODE -DBUILD_PATH=$BUILD_PATH"
-    CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_LOAD_ANF_IR=$ENABLE_LOAD_IR"
     if [[ "X$ENABLE_COVERAGE" = "Xon" ]]; then
       CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_COVERAGE=ON"
     fi
     if [[ "X$RUN_TESTCASES" = "Xon" ]]; then
       CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_TESTCASES=ON"
+    fi
+    if [[ "X$RUN_CPP_ST_TESTS" = "Xon" ]]; then
+      CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_CPP_ST=ON"
     fi
     if [[ -n "$ENABLE_BACKEND" ]]; then
       CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_${ENABLE_BACKEND}=ON"
@@ -339,8 +415,8 @@ build_mindspore()
     if [[ "X$ENABLE_DUMP2PROTO" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_PROTO=ON"
     fi
-    if [[ "X$ENABLE_DUMPE2E" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_E2E=ON"
+    if [[ "X$ENABLE_GITEE" = "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GITEE=ON"
     fi
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_IR=${ENABLE_DUMP_IR}"
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_PYTHON=${ENABLE_PYTHON}"
@@ -351,10 +427,10 @@ build_mindspore()
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_D=ON"
     fi
     if [[ "X$ENABLE_GPU" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GPU=ON -DUSE_CUDA=ON -DCUDA_PATH=$CUDA_PATH -DCUDNN_PATH=$CUDNN_PATH -DMS_REQUIRE_CUDA_VERSION=${CUDA_VERSION}"
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GPU=ON -DUSE_CUDA=ON -DCUDA_PATH=$CUDA_PATH -DMS_REQUIRE_CUDA_VERSION=${CUDA_VERSION}"
     fi
     if [[ "X$ENABLE_CPU" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_CPU=ON"
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_CPU=ON -DX86_64_SIMD=${X86_64_SIMD} -DARM_SIMD=${ARM_SIMD}"
     fi
     if [[ "X$COMPILE_MINDDATA" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_MINDDATA=ON"
@@ -364,9 +440,6 @@ build_mindspore()
     fi
     if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" || "X$ENABLE_GPU" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
-    fi
-    if [[ "X$ENABLE_SERVING" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_SERVING=ON"
     fi
     if [[ "X$ENABLE_ACL" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_ACL=ON"
@@ -378,6 +451,12 @@ build_mindspore()
     if [[ "X$ENABLE_IBVERBS" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_IBVERBS=ON"
     fi
+    if [[ "X$ENABLE_HIDDEN" = "Xoff" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_HIDDEN=OFF"
+    fi
+    if [[ "X$ENABLE_TRT" == "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DTENSORRT_HOME=${TENSORRT_HOME}"
+    fi
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then
       cmake ${CMAKE_ARGS} ../..
@@ -385,325 +464,370 @@ build_mindspore()
     if [[ -n "$VERBOSE" ]]; then
       CMAKE_VERBOSE="--verbose"
     fi
-    if [[ "X$ENABLE_ACL" = "Xon" ]]; then
-    cmake --build . ${CMAKE_VERBOSE} -j$THREAD_NUM
-    else
     cmake --build . --target package ${CMAKE_VERBOSE} -j$THREAD_NUM
-    fi
-    echo "success to build mindspore project!"
+    echo "success building mindspore project!"
 }
 
 checkndk() {
     if [ "${ANDROID_NDK}" ]; then
-        echo -e "\e[31mANDROID_NDK_PATH=$ANDROID_NDK  \e[0m"
+        echo -e "\e[31mANDROID_NDK=$ANDROID_NDK  \e[0m"
     else
-        echo -e "\e[31mplease set ANDROID_NDK_PATH in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r20b/ \e[0m"
+        echo -e "\e[31mplease set ANDROID_NDK in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r20b/ \e[0m"
         exit 1
     fi
 }
 
-gene_flatbuffer() {
-    FLAT_DIR="${BASEPATH}/mindspore/lite/schema"
-    cd ${FLAT_DIR} && rm -rf "${FLAT_DIR}/inner" && mkdir -p "${FLAT_DIR}/inner"
-    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
-    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
-
-    FLAT_DIR="${BASEPATH}/mindspore/lite/tools/converter/parser/tflite"
-    cd ${FLAT_DIR}
-    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/"
+get_version() {
+    VERSION_MAJOR=$(grep "const int ms_version_major =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
+    VERSION_MINOR=$(grep "const int ms_version_minor =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
+    VERSION_REVISION=$(grep "const int ms_version_revision =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
+    VERSION_STR=${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}
 }
 
-build_flatbuffer() {
-    cd ${BASEPATH}
-    FLATC="${BASEPATH}"/third_party/flatbuffers/build/flatc
-    if [[ ! -f "${FLATC}" ]]; then
-        git submodule update --init --recursive third_party/flatbuffers
-        cd ${BASEPATH}/third_party/flatbuffers
-        rm -rf build && mkdir -pv build && cd build && cmake .. && make -j$THREAD_NUM
-        gene_flatbuffer
-    fi
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        gene_flatbuffer
-    fi
+write_commit_file() {
+    COMMIT_STR=$(git log -1 | grep commit)
+    echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"
 }
 
-gene_protobuf() {
-    PROTO_SRC_DIR="${BASEPATH}/mindspore/lite/tools/converter/parser/caffe"
-    find ${PROTO_SRC_DIR} -name "*.proto" -print0 | xargs -0 "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
-    PROTO_SRC_DIR="${BASEPATH}/mindspore/lite/tools/converter/parser/onnx"
-    find ${PROTO_SRC_DIR} -name "*.proto" -print0 | xargs -0 "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
-}
-
-build_protobuf() {
-    cd ${BASEPATH}
-    PROTOC="${BASEPATH}"/third_party/protobuf/build/bin/protoc
-    if [[ ! -f "${PROTOC}" ]]; then
-        git submodule update --init --recursive third_party/protobuf
-        cd ${BASEPATH}/third_party/protobuf
-        rm -rf build && mkdir -pv build && ./autogen.sh
-        ./configure --prefix=${BASEPATH}/third_party/protobuf/build
-        make clean && make -j$THREAD_NUM && make install
-        gene_protobuf
-    fi
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        gene_protobuf
-    fi
-}
-
-build_gtest() {
-    cd ${BASEPATH}
-    git submodule update --init --recursive third_party/googletest
-}
-
-gene_clhpp() {
-    CL_SRC_DIR="${BASEPATH}/mindspore/lite/src/runtime/kernel/opencl/cl"
-    for sub_dir in "${CL_SRC_DIR}"/*
-    do
-        data_type="$(basename ${sub_dir})"
-        if [ ! -d ${CL_SRC_DIR}/${data_type} ]; then
-          continue
-        fi
-        cd ${CL_SRC_DIR}/${data_type}
-        rm -rf *.inc
-        echo "$(cd "$(dirname $0)"; pwd)"
-        for file_path in "${CL_SRC_DIR}/${data_type}"/*
-        do
-            file="$(basename ${file_path})"
-            inc_file=`echo ${CL_SRC_DIR}/${data_type}/${file} | sed 's/$/.inc/'`
-            sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${data_type}/${file} > ${inc_file}
-            kernel_name=`echo ${file} | sed s'/.\{3\}$//'`
-	    sed -i "1i\static const char *${kernel_name}_source_${data_type} =\"\\n\" \\" ${inc_file}
-            sed -i '$a\;' ${inc_file}
-        done
-    done
-}
-
-gene_ocl_program() {
-    CL_SRC_DIR="${BASEPATH}/mindspore/lite/src/runtime/kernel/opencl/cl"
-    SPIRV_DIR=build/spirv
-    rm -rf ${SPIRV_DIR}
-    mkdir -pv ${SPIRV_DIR}
-    for sub_dir in "${CL_SRC_DIR}"/*
-    do
-        data_type="$(basename ${sub_dir})"
-        if [ ! -d ${CL_SRC_DIR}/${data_type} ]; then
-          continue
-        fi
-        #echo $(cd "$(dirname $0)"; pwd)
-        for file_path in "${CL_SRC_DIR}/${data_type}"/*
-        do
-          file="$(basename ${file_path})"
-          if [ "${file##*.}" != "cl" ]; then
-            continue
-          fi
-          clang -Xclang -finclude-default-header -cl-std=CL2.0 --target=spir64-unknown-unknown -emit-llvm \
-                -c -O0 -o ${SPIRV_DIR}/${file%.*}.bc ${CL_SRC_DIR}/${data_type}/${file}
-        done
-    done
-
-    bcs=`ls ${SPIRV_DIR}/*.bc`
-    llvm-link ${bcs} -o ${SPIRV_DIR}/program.bc
-    llvm-spirv -o ${SPIRV_DIR}/program.spv ${SPIRV_DIR}/program.bc
-
-    CL_PROGRAM_PATH="${BASEPATH}/mindspore/lite/src/runtime/kernel/opencl/cl/program.inc"
-    echo "#include <vector>" > ${CL_PROGRAM_PATH}
-    echo "std::vector<unsigned char> g_program_binary = {" >> ${CL_PROGRAM_PATH}
-    #hexdump -v -e '16/1 "0x%02x, " "\n"' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}
-    hexdump -v -e '1/1 "0x%02x, "' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}
-    echo "};" >> ${CL_PROGRAM_PATH}
-    echo "Compile SPIRV done"
-}
-
-build_opencl() {
-    cd ${BASEPATH}
-    git submodule update --init third_party/OpenCL-Headers
-    git submodule update --init third_party/OpenCL-CLHPP
-    if [[ "${OPENCL_OFFLINE_COMPILE}" == "on" ]]; then
-        gene_ocl_program
-    else
-        gene_clhpp
-    fi
-}
-
-build_opencv() {
-    cd ${BASEPATH}
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        git submodule update --init --recursive third_party/opencv
-        cd ${BASEPATH}/third_party/opencv
-        rm -rf build && mkdir -p build && cd build && cmake ${CMAKE_MINDDATA_ARGS} -DBUILD_SHARED_LIBS=ON -DBUILD_ANDROID_PROJECTS=OFF \
-          -DBUILD_LIST=core,imgcodecs,imgproc -DBUILD_ZLIB=ON .. && make -j$THREAD_NUM
-    fi
-}
-
-build_jpeg_turbo() {
-    cd ${BASEPATH}
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        git submodule update --init --recursive third_party/libjpeg-turbo
-        cd ${BASEPATH}/third_party/libjpeg-turbo
-        rm -rf build && mkdir -p build && cd build && cmake ${CMAKE_MINDDATA_ARGS} -DCMAKE_BUILD_TYPE=Release \
-          -DCMAKE_INSTALL_PREFIX="${BASEPATH}/third_party/libjpeg-turbo" .. && make -j$THREAD_NUM && make install
-    fi
-}
-
-build_eigen() {
-    cd ${BASEPATH}
-    git submodule update --init --recursive third_party/eigen
-}
-
-build_minddata_lite_deps()
+build_lite_x86_64_jni_and_jar()
 {
-  echo "start build minddata lite project"
-  if [[ "${LITE_PLATFORM}" == "arm64" ]]; then
-        CMAKE_MINDDATA_ARGS="-DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake -DANDROID_NATIVE_API_LEVEL=19    \
-              -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang                 \
-              -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=${BUILD_TYPE}"
-    elif [[ "${LITE_PLATFORM}" == "arm32" ]]; then
-        CMAKE_MINDDATA_ARGS="-DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake -DANDROID_NATIVE_API_LEVEL=19    \
-              -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=armeabi-v7a -DANDROID_TOOLCHAIN_NAME=clang                                     \
-              -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=${BUILD_TYPE}"
-    else
-        CMAKE_MINDDATA_ARGS="-DCMAKE_BUILD_TYPE=${BUILD_TYPE}"
+    # copy x86 so
+    local is_train=on
+    cd ${BASEPATH}/output/tmp
+    local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
+
+    cd ${BASEPATH}/output/tmp/
+    rm -rf ${pkg_name}
+    tar -zxf ${BASEPATH}/output/tmp/${pkg_name}.tar.gz
+    rm -rf ${LITE_JAVA_PATH}/java/linux_x86/libs/   && mkdir -pv ${LITE_JAVA_PATH}/java/linux_x86/libs/
+    rm -rf ${LITE_JAVA_PATH}/native/libs/linux_x86/ && mkdir -pv ${LITE_JAVA_PATH}/native/libs/linux_x86/
+    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/java/linux_x86/libs/
+    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/native/libs/linux_x86/
+    local train_so=$pkg_name/runtime/lib/libmindspore-lite-train.so
+    if [ ! -f "$train_so" ]; then
+      echo "not exist"
+      is_train=off
     fi
-  build_opencv
-  build_eigen
-  build_jpeg_turbo
+    if [[ "X$is_train" = "Xon" ]]; then
+        cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/java/linux_x86/libs/
+        cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/native/libs/linux_x86/
+    fi
+    # build jni so
+    cd ${BASEPATH}/mindspore/lite/build
+    rm -rf java/jni && mkdir -pv java/jni
+    cd java/jni
+    cmake -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} \
+          -DCMAKE_BUILD_TYPE=${LITE_BUILD_TYPE} -DENABLE_VERBOSE=${ENABLE_VERBOSE} -DSUPPORT_TRAIN=${is_train} "${LITE_JAVA_PATH}/native/"
+    make -j$THREAD_NUM
+    if [[ $? -ne 0 ]]; then
+        echo "---------------- mindspore lite: build jni x86_64 failed----------------"
+        exit 1
+    fi
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/java/linux_x86/libs/
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/linux_x86/
+    cp ./libmindspore-lite-jni.so ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
+    if [[ "X$is_train" = "Xon" ]]; then
+        cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/linux_x86/libs/
+        cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/linux_x86/
+        cp ./libmindspore-lite-train-jni.so ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
+    fi
+
+    # build java common
+    cd ${LITE_JAVA_PATH}/java/common
+    gradle clean
+    gradle build
+    cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_x86/libs/
+
+    # build jar
+    cd ${LITE_JAVA_PATH}/java/linux_x86/
+    gradle clean
+    gradle releaseJar
+    cp ./build/lib/jar/*.jar ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
+
+    # package
+    cd ${BASEPATH}/output/tmp
+    rm -rf ${pkg_name}.tar.gz ${pkg_name}.tar.gz.sha256
+    tar czf ${pkg_name}.tar.gz ${pkg_name}
+    sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
+    rm -rf ${LITE_JAVA_PATH}/java/linux_x86/libs/
+    rm -rf ${LITE_JAVA_PATH}/native/libs/linux_x86/
 }
 
 build_lite()
 {
-    echo "start build mindspore lite project"
-
-    if [ "${ENABLE_GPU}" == "on" ] && [ "${LITE_PLATFORM}" == "arm64" ]; then
-      echo "start build opencl"
-      build_opencl
-    fi
-    if [[ "${LITE_PLATFORM}" == "x86_64" ]]; then
-      build_protobuf
-    fi
-    build_flatbuffer
-    build_gtest
-
-    if [ "${COMPILE_MINDDATA_LITE}" == "on" ]; then
-        build_minddata_lite_deps
-    fi
-
-    cd "${BASEPATH}/mindspore/lite"
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        rm -rf build
-    fi
-    mkdir -pv build
-    cd build
-    BUILD_TYPE="Release"
-    if [[ "${DEBUG_MODE}" == "on" ]]; then
-      BUILD_TYPE="Debug"
-    fi
-
-    if [[ "${LITE_PLATFORM}" == "arm64" ]]; then
-        checkndk
-        cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
-              -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
-              -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_TRAIN=${SUPPORT_TRAIN}                     \
-              -DBUILD_DEVICE=on -DPLATFORM_ARM64=on -DBUILD_CONVERTER=off -DENABLE_NEON=on -DENABLE_FP16="off"      \
-              -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
-              "${BASEPATH}/mindspore/lite"
-    elif [[ "${LITE_PLATFORM}" == "arm32" ]]; then
-        checkndk
-        cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
-              -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="clang"                      \
-              -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE=${BUILD_TYPE}                                                      \
-              -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DENABLE_NEON=on -DSUPPORT_TRAIN=${SUPPORT_TRAIN} -DBUILD_CONVERTER=off    \
-              -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
-               "${BASEPATH}/mindspore/lite"
+    [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output
+    get_version
+    echo "============ Start building MindSpore Lite ${VERSION_STR} ============"
+    local local_lite_platform=${LITE_PLATFORM}
+    if [[ "${LITE_ENABLE_AAR}" == "on" ]]; then
+      local_lite_platform=$1
+      mkdir -pv ${BASEPATH}/mindspore/lite/build/java
+      cd ${BASEPATH}/mindspore/lite/build/
+      [ -n "${BASEPATH}" ] && find . -maxdepth 1 | grep -v java | grep '/' | xargs -I {} rm -rf {}
     else
-        cmake -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DSUPPORT_TRAIN=${SUPPORT_TRAIN}   \
-        -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_GPU=${ENABLE_GPU} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
-        -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} "${BASEPATH}/mindspore/lite"
+      if [[ "${INC_BUILD}" == "off" ]]; then
+          [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/mindspore/lite/build
+      fi
+      mkdir -pv ${BASEPATH}/mindspore/lite/build
     fi
-    VERBOSE=2 make -j$THREAD_NUM
-    COMPILE_RET=$?
+    cd ${BASEPATH}/mindspore/lite/build
+    write_commit_file
 
-    if [[ "${COMPILE_RET}" -ne 0 ]]; then
-        echo "---------------- mindspore lite: build failed ----------------"
+    if [[ "${local_lite_platform}" == "arm32" ]]; then
+      if [[ "${TOOLCHAIN_FILE}" && "${TOOLCHAIN_NAME}" ]]; then
+        COMPILE_MINDDATA_LITE="off"
+        CMAKE_TOOLCHAIN_FILE=${TOOLCHAIN_FILE}
+        CMAKE_TOOLCHAIN_NAME=${TOOLCHAIN_NAME}
+      else
+        CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
+        ANDROID_NATIVE_API_LEVEL="19"
+        CMAKE_ANDROID_NDK=${ANDROID_NDK}
+        CMAKE_ANDROID_ABI="armeabi-v7a"
+        CMAKE_ANDROID_TOOLCHAIN_NAME="clang"
+        CMAKE_ANDROID_STL=${MSLITE_ANDROID_STL}
+        CMAKE_BUILD_TYPE=${LITE_BUILD_TYPE}
+        ENABLE_FP16="on"
+      fi
+    fi
+
+    if [[ "${local_lite_platform}" == "arm64" ]]; then
+      if [ "$(uname)" == "Darwin" ]; then
+        pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch64
+        cmake -DCMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake -DARCHS="arm64" -DENABLE_BITCODE=0                   \
+              -DCMAKE_BUILD_TYPE="Release" -DBUILD_MINDDATA="" -DPLATFORM_ARM64="on" -DENABLE_NEON="on" -DENABLE_FP16="on" \
+              -DMSLITE_ENABLE_TRAIN="off" -DENABLE_MINDRT="on" -DMSLITE_GPU_BACKEND="off" -DMSLITE_ENABLE_NPU="off"        \
+              -DENABLE_ASAN=${ENABLE_ASAN} -DCMAKE_INSTALL_PREFIX=${BUILD_PATH}/output/tmp -G Xcode ..
+      else
+        checkndk
+        echo "default link libc++_static.a, export MSLITE_ANDROID_STL=c++_shared to link libc++_shared.so"
+        cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"         \
+              -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"     \
+              -DANDROID_STL=${MSLITE_ANDROID_STL} -DCMAKE_BUILD_TYPE=${LITE_BUILD_TYPE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
+              -DPLATFORM_ARM64="on" -DENABLE_NEON="on" -DENABLE_FP16="on" -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp           \
+              -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION}   \
+              -DENABLE_ASAN=${ENABLE_ASAN} -DENABLE_VERBOSE=${ENABLE_VERBOSE} "${BASEPATH}/mindspore/lite"
+      fi
+    elif [[ "${local_lite_platform}" == "arm32" ]]; then
+      if [ "$(uname)" == "Darwin" ]; then
+        pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch32
+        cmake -DCMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake -DARCHS="armv7;armv7s" -DENABLE_BITCODE=0     \
+              -DCMAKE_BUILD_TYPE="Release" -DBUILD_MINDDATA="" -DPLATFORM_ARM32="on" -DENABLE_NEON="on"             \
+              -DMSLITE_ENABLE_TRAIN="off" -DENABLE_MINDRT="on" -DMSLITE_GPU_BACKEND="off" -DMSLITE_ENABLE_NPU="off" \
+              -DENABLE_ASAN=${ENABLE_ASAN} -DCMAKE_INSTALL_PREFIX=${BUILD_PATH}/output/tmp -G Xcode ..
+      else
+        checkndk
+        echo "default link libc++_static.a, export MSLITE_ANDROID_STL=c++_shared to link libc++_shared.so"
+        cmake -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DTOOLCHAIN_NAME=${CMAKE_TOOLCHAIN_NAME} -DANDROID_NATIVE_API_LEVEL=${ANDROID_NATIVE_API_LEVEL}          \
+              -DANDROID_NDK=${CMAKE_ANDROID_NDK} -DANDROID_ABI=${CMAKE_ANDROID_ABI} -DANDROID_TOOLCHAIN_NAME=${CMAKE_ANDROID_TOOLCHAIN_NAME}                    \
+              -DANDROID_STL=${CMAKE_ANDROID_STL}  -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
+              -DPLATFORM_ARM32="on" -DENABLE_NEON="on"  -DENABLE_FP16=${ENABLE_FP16} -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp           \
+              -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION}    \
+              -DENABLE_ASAN=${ENABLE_ASAN} -DENABLE_VERBOSE=${ENABLE_VERBOSE} "${BASEPATH}/mindspore/lite"
+      fi
     else
-        mkdir -pv ${BASEPATH}/mindspore/lite/output/
-        if [[ "$LITE_PLATFORM" == "x86_64" ]]; then
-            OUTPUT_DIR=${BASEPATH}/output/MSLite-0.6.0-linux_x86_64
-            rm -rf ${OUTPUT_DIR} && mkdir -p ${OUTPUT_DIR} && cd ${OUTPUT_DIR}
-            mkdir -p ${OUTPUT_DIR}/converter && mkdir -p ${OUTPUT_DIR}/time_profile
-            mkdir -p ${OUTPUT_DIR}/benchmark && mkdir -p ${OUTPUT_DIR}/include && mkdir -p ${OUTPUT_DIR}/lib
-            mkdir -p ${OUTPUT_DIR}/third_party
-            cp ${BASEPATH}/mindspore/lite/build/tools/converter/converter_lite ${OUTPUT_DIR}/converter/
-            cp ${BASEPATH}/mindspore/lite/build/tools/benchmark/benchmark ${OUTPUT_DIR}/benchmark/
-            cp ${BASEPATH}/mindspore/lite/build/tools/time_profile/timeprofile ${OUTPUT_DIR}/time_profile/
-            cp ${BASEPATH}/mindspore/lite/include/*.h ${OUTPUT_DIR}/include/
-            mkdir -p ${OUTPUT_DIR}/include/ir/dtype/
-            cp ${BASEPATH}/mindspore/core/ir/dtype/type_id.h ${OUTPUT_DIR}/include/ir/dtype/
-            mkdir -p ${OUTPUT_DIR}/include/schema/
-            cp ${BASEPATH}/mindspore/lite/schema/*.h ${OUTPUT_DIR}/include/schema/
-            cp ${BASEPATH}/mindspore/lite/build/src/libmindspore-lite.so ${OUTPUT_DIR}/lib/
-            mkdir -p ${OUTPUT_DIR}/third_party/protobuf/lib
-            cp -r ${BASEPATH}/third_party/protobuf/build/include/ ${OUTPUT_DIR}/third_party/protobuf/
-            cp -r ${BASEPATH}/third_party/protobuf/build/lib/libprotobuf.so.19 ${OUTPUT_DIR}/third_party/protobuf/lib/
-            cp -r ${BASEPATH}/third_party/protobuf/build/lib/libprotobuf.so.19.0.0 ${OUTPUT_DIR}/third_party/protobuf/lib/
-            mkdir -p ${OUTPUT_DIR}/third_party/flatbuffers
-            cp -r ${BASEPATH}/third_party/flatbuffers/include/ ${OUTPUT_DIR}/third_party/flatbuffers/
-            cd ..
-            tar -czf MSLite-0.6.0-linux_x86_64.tar.gz MSLite-0.6.0-linux_x86_64/ --warning=no-file-changed
-            sha256sum MSLite-0.6.0-linux_x86_64.tar.gz > MSLite-0.6.0-linux_x86_64.tar.gz.sha256
-            rm -rf MSLite-0.6.0-linux_x86_64/
-        elif [[ "$LITE_PLATFORM" == "arm64" ]]; then
-            OUTPUT_DIR=${BASEPATH}/output/MSLite-0.6.0-linux_arm64
-            rm -rf ${OUTPUT_DIR} && mkdir -p ${OUTPUT_DIR} && cd ${OUTPUT_DIR}
-            mkdir -p ${OUTPUT_DIR}/time_profile && mkdir -p ${OUTPUT_DIR}/benchmark
-            mkdir -p ${OUTPUT_DIR}/include && mkdir -p ${OUTPUT_DIR}/lib
-            mkdir -p ${OUTPUT_DIR}/third_party
-            cp ${BASEPATH}/mindspore/lite/build/tools/benchmark/benchmark ${OUTPUT_DIR}/benchmark/
-            cp ${BASEPATH}/mindspore/lite/build/tools/time_profile/timeprofile ${OUTPUT_DIR}/time_profile/
-            cp ${BASEPATH}/mindspore/lite/include/*.h ${OUTPUT_DIR}/include/
-            mkdir -p ${OUTPUT_DIR}/include/ir/dtype/
-            cp ${BASEPATH}/mindspore/core/ir/dtype/type_id.h ${OUTPUT_DIR}/include/ir/dtype/
-            mkdir -p ${OUTPUT_DIR}/include/schema/
-            cp ${BASEPATH}/mindspore/lite/schema/*.h ${OUTPUT_DIR}/include/schema/
-            cp ${BASEPATH}/mindspore/lite/build/src/libmindspore-lite.so ${OUTPUT_DIR}/lib/
-            mkdir -p ${OUTPUT_DIR}/third_party/flatbuffers
-            cp -r ${BASEPATH}/third_party/flatbuffers/include/ ${OUTPUT_DIR}/third_party/flatbuffers/
-            cd ..
-            tar -czf MSLite-0.6.0-linux_arm64.tar.gz MSLite-0.6.0-linux_arm64/ --warning=no-file-changed
-            sha256sum MSLite-0.6.0-linux_arm64.tar.gz > MSLite-0.6.0-linux_arm64.tar.gz.sha256
-            rm -rf MSLite-0.6.0-linux_arm64/
-        elif [[ "$LITE_PLATFORM" == "arm32" ]]; then
-            OUTPUT_DIR=${BASEPATH}/output/MSLite-0.6.0-linux_arm32
-            rm -rf ${OUTPUT_DIR} && mkdir -p ${OUTPUT_DIR} && cd ${OUTPUT_DIR}
-            mkdir -p ${OUTPUT_DIR}/time_profile && mkdir -p ${OUTPUT_DIR}/benchmark
-            mkdir -p ${OUTPUT_DIR}/include && mkdir -p ${OUTPUT_DIR}/lib
-            mkdir -p ${OUTPUT_DIR}/third_party
-            cp ${BASEPATH}/mindspore/lite/build/tools/benchmark/benchmark ${OUTPUT_DIR}/benchmark/
-            cp ${BASEPATH}/mindspore/lite/build/tools/time_profile/timeprofile ${OUTPUT_DIR}/time_profile/
-            cp ${BASEPATH}/mindspore/lite/include/*.h ${OUTPUT_DIR}/include/
-            mkdir -p ${OUTPUT_DIR}/include/ir/dtype/
-            cp ${BASEPATH}/mindspore/core/ir/dtype/type_id.h ${OUTPUT_DIR}/include/ir/dtype/
-            mkdir -p ${OUTPUT_DIR}/include/schema/
-            cp ${BASEPATH}/mindspore/lite/schema/*.h ${OUTPUT_DIR}/include/schema/
-            cp ${BASEPATH}/mindspore/lite/build/src/libmindspore-lite.so ${OUTPUT_DIR}/lib/
-            mkdir -p ${OUTPUT_DIR}/third_party/flatbuffers
-            cp -r ${BASEPATH}/third_party/flatbuffers/include/ ${OUTPUT_DIR}/third_party/flatbuffers/
-            cd ..
-            tar -czf MSLite-0.6.0-linux_arm32.tar.gz MSLite-0.6.0-linux_arm32/ --warning=no-file-changed
-            sha256sum MSLite-0.6.0-linux_arm32.tar.gz > MSLite-0.6.0-linux_arm32.tar.gz.sha256
-            rm -rf MSLite-0.6.0-linux_arm32/
+        cmake -DPLATFORM_X86_64=on -DCMAKE_BUILD_TYPE=${LITE_BUILD_TYPE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE}              \
+              -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} \
+              -DENABLE_ASAN=${ENABLE_ASAN} -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp -DENABLE_VERBOSE=${ENABLE_VERBOSE} "${BASEPATH}/mindspore/lite"
+    fi
+    if [ "$(uname)" == "Darwin" ]; then
+      xcodebuild ONLY_ACTIVE_ARCH=NO -configuration Release -scheme mindspore-lite_static -target mindspore-lite_static -sdk iphoneos -quiet
+    else
+      make -j$THREAD_NUM && make install && make package
+      if [[ "${local_lite_platform}" == "x86_64" ]]; then
+        if [ "${JAVA_HOME}" ]; then
+            echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
+            build_lite_x86_64_jni_and_jar
+        else
+            echo -e "\e[31mJAVA_HOME is not set, so jni and jar packages will not be compiled \e[0m"
+            echo -e "\e[31mIf you want to compile the JAR package, please set $JAVA_HOME. For example: export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk-amd64 \e[0m"
         fi
+      fi
+    fi
+    if [[ $? -ne 0 ]]; then
+        echo "---------------- mindspore lite: build failed ----------------"
+        exit 1
+    else
+        if [ "$(uname)" == "Darwin" ]; then
+          mkdir -p ${BASEPATH}/output
+          cp -r ${BASEPATH}/mindspore/lite/build/src/Release-iphoneos/mindspore-lite.framework ${BASEPATH}/output/mindspore-lite.framework
+          cd ${BASEPATH}/output
+          tar -zcvf ${pkg_name}.tar.gz mindspore-lite.framework/
+          sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
+          rm -r mindspore-lite.framework
+        else
+          mv ${BASEPATH}/output/tmp/*.tar.gz* ${BASEPATH}/output/
+        fi
+        [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output/tmp/
         echo "---------------- mindspore lite: build success ----------------"
     fi
 }
 
+build_lite_arm64_and_jni() {
+    # build arm64
+    build_lite "arm64"
+    # copy arm64 so
+    local is_train=on
+    local pkg_name=mindspore-lite-${VERSION_STR}-android-aarch64
+    cd "${BASEPATH}/mindspore/lite/build"
+
+    rm -rf ${pkg_name}
+    tar -zxf ${BASEPATH}/output/${pkg_name}.tar.gz
+    rm -rf ${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/ && mkdir -p ${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/
+    rm -rf ${LITE_JAVA_PATH}/native/libs/arm64-v8a/   && mkdir -p ${LITE_JAVA_PATH}/native/libs/arm64-v8a/
+    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/
+    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/native/libs/arm64-v8a/
+    local train_so=$pkg_name/runtime/lib/libmindspore-lite-train.so
+    if [ ! -f "$train_so" ]; then
+      echo "not exist"
+      is_train=off
+    fi
+    if [[ "X$is_train" = "Xon" ]]; then
+      cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/
+      cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/native/libs/arm64-v8a/
+    fi
+    # build jni so
+    [ -n "${BASEPATH}" ] && rm -rf java/jni && mkdir -pv java/jni
+    cd java/jni
+    cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
+          -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
+          -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} \
+          -DANDROID_STL=${MSLITE_ANDROID_STL} -DCMAKE_BUILD_TYPE=${LITE_BUILD_TYPE} -DENABLE_VERBOSE=${ENABLE_VERBOSE} \
+          -DSUPPORT_TRAIN=${is_train} -DPLATFORM_ARM64=on "${LITE_JAVA_PATH}/native/"
+    make -j$THREAD_NUM
+    if [[ $? -ne 0 ]]; then
+        echo "---------------- mindspore lite: build jni arm64 failed----------------"
+        exit 1
+    fi
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/arm64-v8a/
+    if [[ "X$is_train" = "Xon" ]]; then
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/arm64-v8a/
+    fi
+}
+
+build_lite_arm32_and_jni() {
+    # build arm32
+    build_lite "arm32"
+    # copy arm32 so
+    local is_train=on
+    local pkg_name=mindspore-lite-${VERSION_STR}-android-aarch32
+    cd "${BASEPATH}/mindspore/lite/build"
+
+    rm -rf ${pkg_name}
+    tar -zxf ${BASEPATH}/output/${pkg_name}.tar.gz
+    rm -rf ${LITE_JAVA_PATH}/java/app/libs/armeabi-v7a/ && mkdir -pv ${LITE_JAVA_PATH}/java/app/libs/armeabi-v7a/
+    rm -rf ${LITE_JAVA_PATH}/native/libs/armeabi-v7a/   && mkdir -pv ${LITE_JAVA_PATH}/native/libs/armeabi-v7a/
+    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/java/app/libs/armeabi-v7a/
+    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/native/libs/armeabi-v7a/
+    local train_so=$pkg_name/runtime/lib/libmindspore-lite-train.so
+    if [ ! -f "$train_so" ]; then
+      echo "not exist"
+      is_train=off
+    fi
+    if [[ "X$is_train" = "Xon" ]]; then
+      cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/java/app/libs/armeabi-v7a/
+      cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/native/libs/armeabi-v7a/
+    fi
+
+    # build jni so
+    [ -n "${BASEPATH}" ] && rm -rf java/jni && mkdir -pv java/jni
+    cd java/jni
+    cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
+          -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
+          -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} \
+          -DANDROID_STL=${MSLITE_ANDROID_STL} -DCMAKE_BUILD_TYPE=${LITE_BUILD_TYPE} -DENABLE_VERBOSE=${ENABLE_VERBOSE} \
+          -DSUPPORT_TRAIN=${is_train} -DPLATFORM_ARM32=on "${LITE_JAVA_PATH}/native"
+    make -j$THREAD_NUM
+    if [[ $? -ne 0 ]]; then
+        echo "---------------- mindspore lite: build jni arm32 failed----------------"
+        exit 1
+    fi
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/java/app/libs/armeabi-v7a/
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/armeabi-v7a/
+    if [[ "X$is_train" = "Xon" ]]; then
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/app/libs/armeabi-v7a/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/armeabi-v7a/
+    fi
+}
+
+check_java_home() {
+    if [ "${JAVA_HOME}" ]; then
+        echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
+    else
+        echo -e "\e[31mplease set $JAVA_HOME in environment variable for example: export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk-amd64 \e[0m"
+        exit 1
+    fi
+}
+
+build_aar() {
+    get_version
+    if [[ "X${INC_BUILD}" == "Xoff" ]]; then
+        [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/mindspore/lite/build
+    fi
+    # build common module
+    cd ${LITE_JAVA_PATH}/java/common
+    gradle clean
+    gradle build
+
+    # build aar
+    local npu_bak=${MSLITE_ENABLE_NPU}
+    export MSLITE_ENABLE_NPU="off"
+    build_lite_arm64_and_jni
+    build_lite_arm32_and_jni
+    export MSLITE_ENABLE_NPU=${npu_bak}
+
+    cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/app/libs
+    cd ${LITE_JAVA_PATH}/java/app
+    gradle clean
+    gradle build
+    gradle publish -PLITE_VERSION=${VERSION_STR}
+
+    cd ${LITE_JAVA_PATH}/java/app/build
+    [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output/*.tar.gz*
+    zip -r ${BASEPATH}/output/mindspore-lite-maven-${VERSION_STR}.zip mindspore
+    cd ${BASEPATH}/output
+    sha256sum mindspore-lite-maven-${VERSION_STR}.zip > mindspore-lite-maven-${VERSION_STR}.zip.sha256
+}
+
+make_clean()
+{
+  echo "enable make clean"
+  cd "${BUILD_PATH}/mindspore"
+  cmake --build . --target clean
+}
+
+echo "---------------- MindSpore: build start ----------------"
+checkopts "$@"
+
 if [[ "X$COMPILE_LITE" = "Xon" ]]; then
+  LITE_JAVA_PATH=${BASEPATH}/mindspore/lite/java
+  LITE_BUILD_TYPE="Release"
+  if [[ "${DEBUG_MODE}" == "on" ]]; then
+    LITE_BUILD_TYPE="Debug"
+  fi
+  if [[ "X$LITE_ENABLE_AAR" = "Xon" ]]; then
+    build_aar
+  elif [[ "X$LITE_PLATFORM" != "X" ]]; then
     build_lite
-    exit
+  else
+    echo "Invalid parameter"
+  fi
 else
-    build_mindspore
+  mkdir -pv "${BUILD_PATH}/package/mindspore/lib"
+  update_submodule
+
+  build_mindspore
+
+  if [[ "X$ENABLE_MAKE_CLEAN" = "Xon" ]]; then
+    make_clean
+  fi
+  if [[ "X$ENABLE_ACL" == "Xon" ]] && [[ "X$ENABLE_D" == "Xoff" ]]; then
+      echo "acl mode, skipping deploy phase"
+      rm -rf ${BASEPATH}/output/_CPack_Packages/
+    else
+      cp -rf ${BUILD_PATH}/package/mindspore/lib ${BUILD_PATH}/../mindspore
+      cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BUILD_PATH}/../mindspore
+  fi
 fi
-
-cp -rf ${BUILD_PATH}/package/mindspore/lib ${BUILD_PATH}/../mindspore
-cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BUILD_PATH}/../mindspore
-
-echo "---------------- mindspore: build end   ----------------"
+echo "---------------- MindSpore: build end   ----------------"

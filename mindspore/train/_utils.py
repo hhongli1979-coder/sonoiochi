@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,8 +23,12 @@ from mindspore.common.dtype import dtype_to_nptype, pytype_to_dtype
 from mindspore.common import dtype as mstype
 from mindspore import log as logger
 from mindspore.common.api import _executor
+from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
+from mindspore.train.checkpoint_pb2 import Checkpoint
+from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strategy
 
 from .lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
+
 
 def _convert_type(types):
     """
@@ -50,7 +54,7 @@ def _get_types_and_shapes(dataset):
     return dataset_types, dataset_shapes
 
 
-def _exec_datagraph(exec_dataset, dataset_size, phase='dataset'):
+def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_info_queue=False):
     """Initialize and execute the dataset graph."""
     batch_size = exec_dataset.get_batch_size()
     input_indexs = exec_dataset.input_indexs
@@ -58,7 +62,7 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset'):
     # transform data format
     dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
     send_epoch_end = bool(dataset_size == -1)
-    exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end)
+    exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
 
     _executor.init_dataset(exec_dataset.queue_name,
                            dataset_size,
@@ -73,23 +77,22 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset'):
 
 def _make_directory(path: str):
     """Make directory."""
-    real_path = None
     if path is None or not isinstance(path, str) or path.strip() == "":
         logger.error("The path(%r) is invalid type.", path)
-        raise TypeError("Input path is invaild type")
+        raise TypeError("Input path is invalid type")
 
-    # convert the relative paths
     path = os.path.realpath(path)
     logger.debug("The abs path is %r", path)
 
-    # check the path is exist and write permissions?
     if os.path.exists(path):
         real_path = path
     else:
-        # All exceptions need to be caught because create directory maybe have some limit(permissions)
         logger.debug("The directory(%s) doesn't exist, will create it", path)
         try:
-            os.makedirs(path, exist_ok=True)
+            permissions = os.R_OK | os.W_OK | os.X_OK
+            os.umask(permissions << 3 | permissions)
+            mode = permissions << 6
+            os.makedirs(path, mode=mode, exist_ok=True)
             real_path = path
         except PermissionError as e:
             logger.error("No write permission on the directory(%r), error = %r", path, e)
@@ -145,41 +148,6 @@ def _to_tensor(elem, scaling_sens=None):
     return lst[0] if len(lst) == 1 else tuple(lst)
 
 
-def _to_full_tensor(elem, device_num, global_rank, scaling_sens=None):
-    """Convert numpy to tensor, expanding batch dimension according to device_num, adapt to feed the data
-       from host solution."""
-    lst = []
-    if not isinstance(elem, (tuple, list)):
-        elem = [elem]
-    if global_rank >= device_num:
-        raise ValueError("The global rank must be smaller than device number, the global rank is {}, "
-                         "the device num is {}".format(global_rank, device_num))
-
-    for data in elem:
-        if isinstance(data, np.ndarray):
-            data = Tensor(data)
-        if not isinstance(data, Tensor):
-            raise ValueError("elements in tensors must be Tensor")
-        shape_ = data.shape
-        type_ = data.dtype
-        new_shape = ()
-        batchsize_per_device = 1
-        for i, item in enumerate(shape_):
-            if i == 0:
-                new_shape += (item * device_num,)
-                batchsize_per_device = item
-            else:
-                new_shape += (item,)
-        new_tensor_numpy = np.zeros(new_shape, dtype_to_nptype(type_))
-        start = global_rank * batchsize_per_device
-        new_tensor_numpy[start: start + batchsize_per_device] = data.asnumpy()
-        new_tensor = Tensor(new_tensor_numpy)
-        lst.append(new_tensor)
-    if scaling_sens:
-        lst.append(Tensor(scaling_sens, mstype.float32))
-    return tuple(lst)
-
-
 def _construct_input_tensors(dataset_types, dataset_shapes, device_number=1):
     """Construct tensor list to initialize the network which implemented in dataset sink."""
     tensor_list_run = _construct_tensor_list(dataset_types, dataset_shapes, batch_expand_num=1)
@@ -187,23 +155,10 @@ def _construct_input_tensors(dataset_types, dataset_shapes, device_number=1):
     return tensor_list_run, tensor_list_compile
 
 
-def _to_full_shapes(shapes, device_num):
-    """Expanding batch dimension according to device_num, adapt to mindspore minddata graph solution."""
-    new_shapes = []
-    for shape in shapes:
-        new_shape = ()
-        for i, item in enumerate(shape):
-            if i == 0:
-                new_shape += (item * device_num,)
-            else:
-                new_shape += (item,)
-        new_shapes.append(new_shape)
-    return new_shapes
-
-
 def _check_to_numpy(plugin, tensor):
     """Check the tensor and return a numpy.ndarray."""
     np_value = tensor.asnumpy()
+    np_value = np_value.copy()
     if plugin == 'scalar':
         if np_value.size == 1:
             return np_value
@@ -251,4 +206,45 @@ def check_value_type(arg_name, arg_value, valid_types):
 
     if not is_valid:
         raise TypeError(f'For `{arg_name}` the type should be a valid type of {[t.__name__ for t in valid_types]}, '
-                        f'bug got {type(arg_value).__name__}.')
+                        f'but got {type(arg_value).__name__}.')
+
+
+def read_proto(file_name, proto_format="MINDIR", display_data=False):
+    """
+    Read protobuf file.
+
+    Args:
+        file_name (str): File name.
+        proto_format (str): Proto format {MINDIR, CKPT, CKPT_STRATEGY}.  Default: MINDIR.
+        display_data (bool): Whether display data. Default: False.
+
+    Returns:
+        Object, proto object.
+    """
+
+    if proto_format == "MINDIR":
+        model = mindir_model()
+    elif proto_format == "CKPT":
+        model = Checkpoint()
+    elif proto_format == "CKPT_STRATEGY":
+        model = ckpt_strategy()
+    else:
+        raise ValueError("Unsupported proto format.")
+
+    try:
+        with open(file_name, "rb") as f:
+            pb_content = f.read()
+            model.ParseFromString(pb_content)
+    except BaseException as e:
+        logger.error("Failed to read the file `%s`, please check the correct of the file.", file_name)
+        raise ValueError(e.__str__())
+
+    if proto_format == "MINDIR" and not display_data:
+        for param_proto in model.graph.parameter:
+            param_proto.raw_data = b'\0'
+
+    if proto_format == "CKPT" and not display_data:
+        for element in model.value:
+            element.tensor.tensor_content = b'\0'
+
+    return model

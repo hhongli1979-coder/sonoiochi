@@ -42,7 +42,7 @@ class TestOptLib : public UT::Common {
     parse::data_converter::ClearObjectCache();
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    ms_context->set_execution_mode(kGraphMode);
+    ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   }
   FuncGraphPtr RunTransform(FuncGraphPtr gbefore, const SubstitutionList &transform) {
     equiv_node.clear();
@@ -88,14 +88,6 @@ class TestOptLib : public UT::Common {
   irpass::OptimizeIRPassLib irpass;
 };
 
-TEST_F(TestOptLib, test_expendJ) {
-  FuncGraphPtr before = getPyFun("test_expendJ");
-
-  ASSERT_TRUE(nullptr != before);
-
-  FuncGraphPtr after = RunSubs(before, std::vector<SubstitutionPtr>({irpass.expand_jprim_}));
-}
-
 TEST_F(TestOptLib, test_simplify_always_true_false) {
   FuncGraphPtr before1 = getPyFun.CallAndParseRet("test_simplify_always_true_false", "before_1");
   FuncGraphPtr before2 = getPyFun.CallAndParseRet("test_simplify_always_true_false", "before_2");
@@ -111,8 +103,11 @@ TEST_F(TestOptLib, test_inline) {
   // add infer and renormalize
   std::shared_ptr<mindspore::pipeline::Resource> res = std::make_shared<mindspore::pipeline::Resource>();
   AbstractBasePtrList args_spec_list;
-  AbstractBasePtr abstract_v1 = abstract::FromValue(1, true);
-  AbstractBasePtr abstract_v2 = abstract::FromValue(2, true);
+  tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), std::vector<int64_t>{2, 3});
+  tensor::TensorPtr y_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), std::vector<int64_t>{2, 3});
+
+  AbstractBasePtr abstract_v1 = abstract::FromValue(x_tensor, true);
+  AbstractBasePtr abstract_v2 = abstract::FromValue(y_tensor, true);
   args_spec_list.push_back(abstract_v1);
   args_spec_list.push_back(abstract_v2);
   AnalysisResult result = pipeline::AbstractAnalyze(res, before1, args_spec_list);
@@ -190,7 +185,7 @@ TEST_F(TestOptLib, test_elim_cast_same_dtype) {
     cast_py->set_attr("DstT", TypeIdToType(kNumberTypeFloat32));
 
     auto x_node = inputs[1];
-    std::vector<int> shp = {2, 3};
+    std::vector<int64_t> shp = {2, 3};
     tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
@@ -220,7 +215,7 @@ TEST_F(TestOptLib, test_elim_reshape_same_shape) {
   auto &inputs = before->output()->cast<CNodePtr>()->inputs();
   if (inputs.size() > 1) {
     auto x_node = inputs[1];
-    std::vector<int> shp = {2, 3};
+    std::vector<int64_t> shp = {2, 3};
     tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
@@ -230,7 +225,7 @@ TEST_F(TestOptLib, test_elim_reshape_same_shape) {
   ASSERT_TRUE(CheckOpt(before, after, patterns));
   if (inputs.size() > 1) {
     auto x_node = inputs[1];
-    std::vector<int> shp = {3, 2};
+    std::vector<int64_t> shp = {3, 2};
     tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
@@ -286,7 +281,7 @@ TEST_F(TestOptLib, test_elim_reduce_mean_shape_one) {
   auto inputs = before->output()->cast<CNodePtr>()->inputs();
   if (inputs.size() > 2) {
     auto x_node = inputs[1];
-    std::vector<int> shp = {1};
+    std::vector<int64_t> shp = {1};
     tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
@@ -308,7 +303,7 @@ TEST_F(TestOptLib, test_elim_all_shape_one) {
   auto inputs = before->output()->cast<CNodePtr>()->inputs();
   if (inputs.size() > 2) {
     auto x_node = inputs[1];
-    std::vector<int> shp = {1};
+    std::vector<int64_t> shp = {1};
     tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
@@ -329,7 +324,7 @@ TEST_F(TestOptLib, test_elim_sum_shape_one) {
   auto inputs = before->output()->cast<CNodePtr>()->inputs();
   if (inputs.size() > 2) {
     auto x_node = inputs[1];
-    std::vector<int> shp = {1};
+    std::vector<int64_t> shp = {1};
     tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
@@ -349,22 +344,21 @@ TEST_F(TestOptLib, test_tuple_getitem) {
   FuncGraphPtr after_1 = getPyFun.CallAndParseRet("test_tuple_getitem", "after_1");
 
   FuncGraphPtr make_get_const = std::make_shared<FuncGraph>();
-  auto value_node_1 = NewValueNode(1);
-  auto value_node_2 = NewValueNode(2);
-  std::vector<int> vec{1, 2};
+  auto value_node_1 = NewValueNode(static_cast<int64_t>(1));
+  auto value_node_2 = NewValueNode(static_cast<int64_t>(2));
+  std::vector<int64_t> vec{1, 2};
   auto value_node_tuple = NewValueNode(MakeValue(vec));
-  std::vector<AnfNodePtr> node_list{
-    NewValueNode(prim::kPrimTupleGetItem),
-    value_node_tuple,
-    value_node_1
-  };
+  std::vector<AnfNodePtr> node_list{NewValueNode(prim::kPrimTupleGetItem), value_node_tuple, value_node_1};
   auto get_item = make_get_const->NewCNode(node_list);
   make_get_const->set_output(get_item);
 
   FuncGraphPtr after_2 = std::make_shared<FuncGraph>();
   after_2->set_output(value_node_2);
 
-  auto patterns = std::vector<SubstitutionPtr>({irpass.item_tuple_eliminate_});
+  auto patterns = std::vector<SubstitutionPtr>(
+    {irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+     irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+     irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
   ASSERT_TRUE(CheckOpt(make_get_0, after_0, patterns));
   ASSERT_TRUE(CheckOpt(make_get_1, after_1, patterns));
   ASSERT_TRUE(CheckOpt(make_get_const, after_2, patterns));
@@ -376,7 +370,10 @@ TEST_F(TestOptLib, test_tuple_setitem) {
   FuncGraphPtr after_0 = getPyFun.CallAndParseRet("test_tuple_setitem", "after_0");
   FuncGraphPtr after_1 = getPyFun.CallAndParseRet("test_tuple_setitem", "after_1");
 
-  auto patterns = std::vector<SubstitutionPtr>({irpass.item_tuple_eliminate_});
+  auto patterns = std::vector<SubstitutionPtr>(
+    {irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+     irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+     irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
 
   ASSERT_TRUE(CheckOpt(before_0, after_0, patterns));
   ASSERT_TRUE(CheckOpt(before_1, after_1, patterns));
@@ -388,7 +385,10 @@ TEST_F(TestOptLib, test_tuple_get_set_item) {
   FuncGraphPtr before_1 = getPyFun.CallAndParseRet("test_tuple_get_set_item", "before_0");
   FuncGraphPtr after_1 = getPyFun.CallAndParseRet("test_tuple_get_set_item", "after_0");
 
-  auto patterns = std::vector<SubstitutionPtr>({irpass.item_tuple_eliminate_});
+  auto patterns = std::vector<SubstitutionPtr>(
+    {irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+     irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+     irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
 
   ASSERT_TRUE(CheckOpt(before_0, after_0, patterns));
   ASSERT_TRUE(CheckOpt(before_1, after_1, patterns));
@@ -519,11 +519,11 @@ TEST_F(TestOptLib, test_reducesum_one) {
   FuncGraphPtr after3 = getPyFun.CallAndParseRet("test_reducesum_one", "after_3");
   auto patterns = std::vector<SubstitutionPtr>({irpass.reduce_eliminate_});
 
-  std::vector<int> shp = {3, 2, 2, 1};
+  std::vector<int64_t> shp = {3, 2, 2, 1};
   tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
   auto x_abstract = x_tensor->ToAbstract();
 
-  std::vector<int> shp2 = {3, 2, 1, 1};
+  std::vector<int64_t> shp2 = {3, 2, 1, 1};
   tensor::TensorPtr x_tensor2 = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp2);
   auto x_abstract2 = x_tensor2->ToAbstract();
 
@@ -598,12 +598,10 @@ TEST_F(TestOptLib, test_adjust_allreduce_mul_add) {
   FuncGraphPtr before2l = getPyFun.CallAndParseRet("test_adjust_allreduce_mul_add", "before2l");
   FuncGraphPtr after2 = getPyFun.CallAndParseRet("test_adjust_allreduce_mul_add", "after2");
   auto patterns = std::vector<SubstitutionPtr>({irpass.adjust_all_reduce_mul_add_});
-  ASSERT_TRUE(CheckOpt(beforell, after1, patterns));
+  ASSERT_TRUE(CheckOpt(beforell, after1, patterns, true));
   ASSERT_TRUE(CheckOpt(beforelr, after1, patterns));
   ASSERT_TRUE(CheckOpt(beforerl, after1, patterns));
   ASSERT_TRUE(CheckOpt(beforerr, after1, patterns));
-  ASSERT_TRUE(CheckOpt(before2l, after2, patterns));
-  ASSERT_TRUE(CheckOpt(before2r, after2, patterns));
 }
 
 TEST_F(TestOptLib, test_row_tensor) {

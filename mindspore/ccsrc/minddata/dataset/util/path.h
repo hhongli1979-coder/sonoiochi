@@ -78,13 +78,27 @@ class Path {
 
   Path operator/(const char *);
 
+  bool operator==(const Path &rhs) const { return (path_ == rhs.path_); }
+
+  bool operator!=(const Path &rhs) const { return (path_ != rhs.path_); }
+
+  bool operator<(const Path &rhs) const { return (path_ < rhs.path_); }
+
+  bool operator>(const Path &rhs) const { return (path_ > rhs.path_); }
+
+  bool operator<=(const Path &rhs) const { return (path_ <= rhs.path_); }
+
+  bool operator>=(const Path &rhs) const { return (path_ >= rhs.path_); }
+
   bool Exists();
 
   bool IsDirectory();
 
-  Status CreateDirectory();
+  Status CreateDirectory(bool is_common_dir = false);
 
-  Status CreateDirectories();
+  Status CreateDirectories(bool is_common_dir = false);
+
+  Status CreateCommonDirectories();
 
   std::string Extension() const;
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,17 +19,18 @@
 #include <algorithm>
 
 #include "ir/manager.h"
-#include "ir/param_value.h"
+#include "ir/param_info.h"
 #include "base/core_ops.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/profile.h"
 #include "utils/ms_context.h"
 #include "ir/graph_utils.h"
+#include "utils/parallel_node_check.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {
-Cloner::Cloner(const FuncGraphPtrList &func_graphs, bool clone_all_valuenodes, bool clone_all_child_graphs,
+Cloner::Cloner(const FuncGraphVector &func_graphs, bool clone_all_valuenodes, bool clone_all_child_graphs,
                bool clone_all_used_graphs, const TraceInfoPtr &relation, const TraceInfoPtr &target_relation)
     : clone_all_valuenodes_(clone_all_valuenodes),
       clone_all_child_graphs_(clone_all_child_graphs),
@@ -66,9 +67,10 @@ void Cloner::CloneNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
 void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, bool is_add) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(target);
-  TraceManager::DebugTrace(node->debug_info(), relation_);
+  TraceGuard trace_guard(node->debug_info(), relation_);
   auto new_param = (is_add) ? target->add_parameter() : std::make_shared<Parameter>(target);
   auto old_param = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(old_param);
   new_param->set_abstract(old_param->abstract());
   new_param->set_name(old_param->name());
   if (old_param->has_default()) {
@@ -78,48 +80,45 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_param->set_scope(scope);
   repl_node_[node] = new_param;
-  TraceManager::EndTrace();
 }
 
 void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(target);
-  TraceManager::DebugTrace(node->debug_info(), relation_);
+  TraceGuard trace_guard(node->debug_info(), relation_);
   CNodePtr new_node = std::make_shared<CNode>(AnfNodePtrList{}, target);
   auto old_node = node->cast<CNodePtr>();
-  new_node->set_abstract(old_node->abstract());
-  new_node->set_forward(old_node->forward());
+  new_node->CloneCNodeInfo(old_node);
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_node->set_scope(scope);
-  new_node->set_kernel_info(old_node->kernel_info_ptr());
+  if (IsParallelConsiderCNode(old_node) && new_node->scope() == kDefaultScope) {
+    new_node->set_fullname_with_scope(old_node->fullname_with_scope());
+  }
   repl_node_[old_node] = new_node;
   nodes_.emplace_back(old_node, new_node);
-  TraceManager::EndTrace();
 }
 
 void Cloner::CloneValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  TraceManager::DebugTrace(node->debug_info(), relation_);
+  TraceGuard trace_guard(node->debug_info(), relation_);
   ValueNodePtr new_const = NewValueNode(GetValueNode(node));
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
   new_const->set_has_new_value(node->cast<ValueNodePtr>()->has_new_value());
   repl_node_[node] = new_const;
-  TraceManager::EndTrace();
 }
 
 void Cloner::CloneValueNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(target);
-  TraceManager::DebugTrace(node->debug_info(), relation_);
+  TraceGuard trace_guard(node->debug_info(), relation_);
   ValueNodePtr new_const = NewValueNode(target);
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
   new_const->set_has_new_value(node->cast<ValueNodePtr>()->has_new_value());
   repl_node_[node] = new_const;
-  TraceManager::EndTrace();
 }
 
 void Cloner::CloneValueNodes(const FuncGraphPtr &func_graph) {
@@ -185,18 +184,23 @@ void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const Func
   MS_EXCEPTION_IF_NULL(target_func_graph);
   MS_EXCEPTION_IF_NULL(manager_);
 
+  target_func_graph->set_stage(func_graph->stage());
   auto old_return = func_graph->get_return();
   if (old_return != nullptr) {
-    auto return_node = repl_node_[old_return]->cast<CNodePtr>();
-    if (return_node == nullptr) {
+    auto iter = repl_node_.find(old_return);
+    if (iter == repl_node_.end()) {
       MS_LOG(EXCEPTION) << "Can't find replicate node for return.";
     }
+    MS_EXCEPTION_IF_NULL(iter->second);
+    auto return_node = iter->second->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(return_node);
     target_func_graph->set_return(return_node);
   }
 
   auto &cnodes = func_graph->func_graph_cnodes_index();
   for (auto &cnode : cnodes) {
     auto parent = cnode.first->first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(parent);
     auto valuenode = parent->input(cnode.first->second);
     CloneValueNode(valuenode, target_func_graph);
   }
@@ -206,8 +210,8 @@ void Cloner::InlineCloneParameters(const FuncGraphPtr &func_graph, const AnfNode
   MS_EXCEPTION_IF_NULL(func_graph);
   auto &old_params = func_graph->parameters();
   if (old_params.size() != params.size()) {
-    MS_LOG(EXCEPTION) << "Origin params size[" << old_params.size() << "], inline params size[" << params.size() << "]";
-    return;
+    MS_EXCEPTION(TypeError) << "Origin params size[" << old_params.size() << "], inline params size[" << params.size()
+                            << "]";
   }
   for (size_t i = 0; i < old_params.size(); ++i) {
     repl_node_[old_params[i]] = params[i];
@@ -217,7 +221,7 @@ void Cloner::InlineCloneParameters(const FuncGraphPtr &func_graph, const AnfNode
 void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, FuncGraphPtr *const target_func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
-  TraceManager::DebugTrace(func_graph->debug_info(), target_relation_);
+  TraceGuard trace_guard(func_graph->debug_info(), target_relation_);
   *target_func_graph = std::make_shared<FuncGraph>();
   (*target_func_graph)->set_attrs(func_graph->attrs());
   (*target_func_graph)->joined_shapes_ = func_graph->joined_shapes_;
@@ -228,7 +232,8 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, FuncGraphPtr *cons
   (*target_func_graph)->set_hyper_param_count(func_graph->hyper_param_count());
   (*target_func_graph)->set_is_generate(func_graph->is_generated());
   (*target_func_graph)->set_stub(func_graph->stub());
-  TraceManager::EndTrace();
+  (*target_func_graph)->set_switch_input(func_graph->switch_input());
+  (*target_func_graph)->set_switch_layer_input(func_graph->switch_layer_input());
 }
 
 void Cloner::CloneParameters(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
@@ -270,9 +275,8 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) {
 }
 
 ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodePtr &node, bool is_add) {
-  TraceManager::DebugTrace(std::make_shared<TraceCopy>(node->debug_info()));
+  TraceGuard guard(std::make_shared<TraceCopy>(node->debug_info()));
   ParameterPtr param = std::make_shared<Parameter>(func_graph);
-  TraceManager::EndTrace();
   CloneParameter(param, node);
   if (is_add) {
     func_graph->add_parameter(param);
@@ -334,12 +338,20 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   }
   auto cnode = node->cast<CNodePtr>();
   auto inputs = cnode->inputs();
-  (void)std::copy(params.begin(), params.end(), std::back_inserter(inputs));
+  constexpr auto caller_first_arg_index = 2;
+  std::vector<AnfNodePtr> add_params{params.begin(), params.end()};
+  for (size_t i = caller_first_arg_index; i < inputs.size(); i++) {
+    auto ret = std::find(add_params.begin(), add_params.end(), inputs[i]);
+    if (ret != add_params.end()) {
+      add_params.erase(ret);
+    }
+  }
+  (void)std::copy(add_params.begin(), add_params.end(), std::back_inserter(inputs));
   cnode->set_inputs(inputs);
-  OrderParameters(func_graph, inputs);
+  OrderParameters(func_graph, inputs, caller_first_arg_index);
 }
 
-void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs) {
+void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs, size_t arg_start_index) {
   std::unordered_set<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
     (void)old_params.insert(repl_node_[param]);
@@ -347,7 +359,7 @@ void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrLis
   std::unordered_set<AnfNodePtr> new_params;
   AnfNodePtrList parameters;
   // Ignore the 1st and 2nd param of inputs(such as. partial graph)
-  for (size_t i = 2; i < inputs.size(); ++i) {
+  for (size_t i = arg_start_index; i < inputs.size(); ++i) {
     auto input = inputs[i];
     auto param = repl_node_[input];
     if (old_params.find(param) != old_params.end()) {
@@ -460,6 +472,32 @@ void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &t
   for (auto &node : nodes) {
     CloneNode(node, target_func_graph);
   }
+  // Only func_graph is inlined, it cannot be found in repl;
+  if (repl_func_graph_.find(func_graph) != repl_func_graph_.end()) {
+    CloneOrderList(func_graph, target_func_graph);
+  }
+}
+
+void Cloner::CloneOrderList(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
+  for (auto &cnode : func_graph->order_list()) {
+    auto it = repl_node_.find(cnode);
+    if (it == repl_node_.end()) {
+      // For cnode which generated in Analyze phase, it cannot got from nodes API of func_graph,
+      // so it cannot be cloned in normal Clone API.
+      // If we ignore it, the order will be lost.
+      // Therefore we put this old node as placeholder to the order list of target func_graph to
+      // keep the order.
+      // It may be replaced in ProgramSpecialize.
+      // If this disconnected node is not used in target func_graph, it will be cleared after
+      // ProgramSpecialize;
+      target_func_graph->AppendOrderList(cnode);
+      continue;
+    }
+    auto repl_cnode = dyn_cast<CNode>(it->second);
+    if (repl_cnode) {
+      target_func_graph->AppendOrderList(repl_cnode);
+    }
+  }
 }
 
 void Cloner::Run() {
@@ -469,7 +507,7 @@ void Cloner::Run() {
 
   if (type_ < kLifting) {
     // Basic and Inline Clone
-    FuncGraphPtrList func_graphs;
+    FuncGraphVector func_graphs;
     (void)std::transform(todo_.begin(), todo_.end(), std::back_inserter(func_graphs),
                          [](const CloneInfo &item) -> FuncGraphPtr { return item.origin; });
     manager_ = Manage(func_graphs, false);
@@ -608,7 +646,7 @@ FuncGraphPtr LiftingClone(const FuncGraphPtr &func_graph) {
 
 ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &relation) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphPtrList func_graphs = {func_graph};
+  FuncGraphVector func_graphs = {func_graph};
   ClonerPtr cloner =
     std::make_shared<Cloner>(func_graphs, false, false, false, std::make_shared<TraceCopy>(), relation);
 #ifdef ENABLE_PROFILE
@@ -623,16 +661,14 @@ ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &r
 
 FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &relation) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  TraceManager::DebugTrace(func_graph->debug_info(), relation);
+  TraceGuard guard(func_graph->debug_info(), relation);
   auto new_func_graph = std::make_shared<FuncGraph>();
-  TraceManager::EndTrace();
 
   auto &parameters = func_graph->parameters();
   (void)std::for_each(parameters.begin(), parameters.end(), [&new_func_graph](const AnfNodePtr &param) -> void {
     MS_EXCEPTION_IF_NULL(param);
-    TraceManager::DebugTrace(std::make_shared<TraceCopy>(param->debug_info()));
-    (void)new_func_graph->add_parameter();
-    TraceManager::EndTrace();
+    TraceGuard trace_guard(std::make_shared<TraceCopy>(param->debug_info()));
+    (void)new_func_graph->add_parameter()->set_abstract(param->abstract());
   });
 
   Cloner cloner = Cloner();
@@ -645,11 +681,13 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   new_func_graph->set_hyper_param_count(func_graph->hyper_param_count());
   new_func_graph->set_is_generate(func_graph->is_generated());
   new_func_graph->set_stub(func_graph->stub());
+  new_func_graph->set_switch_input(func_graph->switch_input());
+  new_func_graph->set_switch_layer_input(func_graph->switch_layer_input());
   for (auto &item : func_graph->parameter_default_value()) {
     new_func_graph->set_param_default_value(item.first, cloner[item.second]);
   }
 
-  if (MsContext::GetInstance()->is_multi_graph_sink()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
     if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
       new_func_graph->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
     }
@@ -658,6 +696,7 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
     new_func_graph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
   }
+  new_func_graph->set_stage(func_graph->stage());
 
   return new_func_graph;
 }

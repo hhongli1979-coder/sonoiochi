@@ -29,7 +29,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 class NetReluGrad(nn.Cell):
     def __init__(self):
         super(NetReluGrad, self).__init__()
-        self.rekuGrad = G.ReluGrad()
+        self.relu_grad = G.ReluGrad()
         self.x = Parameter(initializer(Tensor(np.array([[[[-1, 1, 1],
                                                           [1, -1, 1],
                                                           [1, 1, -1]]]]).astype(np.float32)), [1, 1, 3, 3]), name='x')
@@ -38,7 +38,7 @@ class NetReluGrad(nn.Cell):
                                                            [1, 1, 1]]]]).astype(np.float32)), [1, 1, 3, 3]), name='dy')
 
     def construct(self):
-        return self.rekuGrad(self.dy, self.x)
+        return self.relu_grad(self.dy, self.x)
 
 
 @pytest.mark.level0
@@ -47,7 +47,7 @@ class NetReluGrad(nn.Cell):
 def test_relu_grad():
     relu_grad = NetReluGrad()
     output = relu_grad()
-    expect = np.array([[[[0, 0, 1,], [0, 0, 0,], [1, 1, 0.]]]]).astype(np.float32)
+    expect = np.array([[[[0, 0, 1], [0, 0, 0], [1, 1, 0]]]]).astype(np.float32)
     error = np.ones(shape=[3, 3]) * 1.0e-6
-    diff = output.asnumpy() - expect
+    diff = np.abs(output.asnumpy() - expect)
     assert np.all(diff < error)

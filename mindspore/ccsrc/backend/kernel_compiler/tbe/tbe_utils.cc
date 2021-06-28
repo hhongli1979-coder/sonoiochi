@@ -16,26 +16,23 @@
 
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 
-#include <sys/types.h>
 #include <dirent.h>
-#include <vector>
 #include <string>
-#include <utility>
 #include <map>
+#include <set>
+#include <list>
 #include <functional>
 #include <iostream>
 #include <fstream>
 
 #include "runtime/kernel.h"
-#include "backend/kernel_compiler/oplib/oplib.h"
 #include "utils/utils.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_utils.h"
-#include "runtime/device/kernel_info.h"
+#include "utils/ms_context.h"
 #include "ir/dtype/type.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "securec/include/securec.h"
-#include "frontend/operator/ops.h"
 
 namespace mindspore {
 namespace kernel {
@@ -47,27 +44,41 @@ constexpr auto kInfoSuffix = ".info";
 uintptr_t KernelManager::kernel_stub_gen_ = 0;
 std::unordered_map<string, KernelMetaPtr> KernelManager::info_table_ = {};
 
+void TbeUtils::GenSocInfo(nlohmann::json *soc_info_json) {
+  MS_EXCEPTION_IF_NULL(soc_info_json);
+  std::list<int64_t> list;
+  (*soc_info_json)["coreNum"] = "";
+  (*soc_info_json)["coreType"] = "";
+  (*soc_info_json)["l1Fusion"] = "false";
+  (*soc_info_json)["l2Fusion"] = "false";
+  (*soc_info_json)["l2Mode"] = "2";
+  (*soc_info_json)["op_debug_level"] = "";
+  (*soc_info_json)["op_impl_mode"] = "";
+  (*soc_info_json)["op_impl_mode_list"] = list;
+}
+
 void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info) {
   char real_path[PATH_MAX] = {0};
   std::string path = kCceKernelMeta + json_name + kInfoSuffix;
-  if (path.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "file path: " << path << "is too long.";
+  if (path.size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "File path: " << path << "is too long.";
     return;
   }
   std::ifstream fin(path);
   if (fin) {
-    MS_LOG(INFO) << "json file exist, no need to create.";
+    MS_LOG(INFO) << "Json file exist(" << path << "), no need to create.";
     return;
   }
   std::ofstream file_write;
   file_write.open(path);
   if (!file_write.is_open()) {
+    MS_LOG(WARNING) << "Create info file failed(" << path << ").";
     return;
   }
   file_write << info << std::endl;
   file_write.close();
   if (realpath(path.c_str(), real_path) == nullptr) {
-    MS_LOG(INFO) << "dir: " << path << "does not exit.";
+    MS_LOG(WARNING) << "Get realpath failed(" << path << ").";
     return;
   }
   MS_LOG(INFO) << "real path is: " << real_path;
@@ -79,11 +90,9 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
 void TbeUtils::LoadCache() {
   static bool has_load = false;
   if (!has_load) {
-    KernelMeta *bin_map = KernelMeta::GetInstance();
-    if (bin_map != nullptr && !bin_map->ReadIndex(kCceKernelMeta)) {
+    auto bin_map = KernelMeta::GetInstance();
+    if (!bin_map->ReadIndex(kCceKernelMeta)) {
       MS_LOG(INFO) << "Cache initialize failed[" << kCceKernelMeta << "]";
-    } else {
-      MS_LOG(INFO) << "Cache initialize to " << kCceKernelMeta;
     }
     has_load = true;
   }
@@ -107,8 +116,8 @@ KernelPackPtr TbeUtils::InsertCache(const std::string &kernel_name, const std::s
   return SearchCache(kernel_name, processor);
 }
 
-int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buffer, void **module,
-                                  const string &magic) {
+int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buffer, void **module, const string &magic,
+                                  const bool dynamic_flag) {
   static std::map<string, uint32_t> magic_maps = {{"RT_DEV_BINARY_MAGIC_ELF", RT_DEV_BINARY_MAGIC_ELF},
                                                   {"RT_DEV_BINARY_MAGIC_PLAIN", RT_DEV_BINARY_MAGIC_PLAIN},
                                                   {"RT_DEV_BINARY_MAGIC_PLAIN_AICPU", RT_DEV_BINARY_MAGIC_PLAIN_AICPU},
@@ -123,8 +132,9 @@ int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buf
   }
   dev_bin.magic = iter->second;
   dev_bin.length = kernel_buffer.len;
-  dev_bin.version = 2;
-  if (RT_ERROR_NONE != rtDevBinaryRegister(&dev_bin, module)) {
+  dev_bin.version = 0;
+  auto ret = dynamic_flag ? rtRegisterAllKernel(&dev_bin, module) : rtDevBinaryRegister(&dev_bin, module);
+  if (RT_ERROR_NONE != ret) {
     MS_LOG(INFO) << "Call runtime rtDevBinaryRegister error.";
     return -1;
   }
@@ -132,7 +142,8 @@ int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buf
 }
 
 uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel_pack, bool force_reload,
-                                     uint32_t *block_dim) {
+                                     uint32_t *block_dim, const bool dynamic_flag, void **handle,
+                                     std::string *origin_key) {
   auto kernel = kernel_pack.GetKernel();
   if (kernel == nullptr) {
     MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr.";
@@ -153,13 +164,23 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
     if (iter != info_table_.end()) {
       auto kernelmeta = iter->second;
       *block_dim = kernelmeta->block_dim_;
-      return kernelmeta->func_stub_;
+      if (!dynamic_flag) {
+        return kernelmeta->func_stub_;
+      }
     }
   }
   void *module = nullptr;
-  if (BinaryRegister((*kernel_pack.GetKernel()), &module, magic) != 0) {
+  if (BinaryRegister((*kernel_pack.GetKernel()), &module, magic, dynamic_flag) != 0) {
     MS_LOG(INFO) << "Call runtime BinaryRegister error.";
+    if (module != nullptr) {
+      (void)rtDevBinaryUnRegister(module);
+    }
     return 0;
+  }
+  if (dynamic_flag) {
+    *handle = module;
+    *origin_key = func_name;
+    return 1;
   }
   // to diff different funcs.
   uintptr_t func_stub = ++kernel_stub_gen_;
@@ -195,13 +216,14 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
     dir = opendir(bin_dir.c_str());
   }
   struct dirent *entry;
+  constexpr size_t SUFFIX_LENS = 5;
   while ((entry = readdir(dir)) != nullptr) {
     string bin_dir_tmp = bin_dir;
     std::string cce_json = entry->d_name;
-    if (cce_json.length() <= 5) {
+    if (cce_json.length() <= SUFFIX_LENS) {
       continue;
     }
-    std::string suffix = cce_json.substr(cce_json.length() - 5);
+    std::string suffix = cce_json.substr(cce_json.length() - SUFFIX_LENS);
     if (suffix != kJsonSuffix) {
       continue;
     }
@@ -220,7 +242,6 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
   }
   (void)closedir(dir);
 
-  MS_LOG(INFO) << "Cache kernel initialized, kernel size: " << kernel_index_map_.size();
   return true;
 }
 
@@ -229,7 +250,6 @@ KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const st
   // 1. pack has been created
   auto kernel_pack_iter = kernel_pack_map_.find(kernel_name);
   if (kernel_pack_iter != kernel_pack_map_.end()) {
-    MS_LOG(INFO) << "kernel pack [" << kernel_name << "]has been created.";
     ret = kernel_pack_iter->second;
   } else {
     // 2. kernel file has been create, but pack does not been created.
@@ -243,7 +263,7 @@ KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const st
     kernel_pack_map_[kernel_name] = ret;
     auto iter = kernel_index_map_.find(kernel_name);
     if (iter == kernel_index_map_.end()) {
-      MS_LOG(INFO) << "kernel name [" << kernel_name << "] has been ceated first.";
+      MS_LOG(INFO) << "kernel name [" << kernel_name << "] has been created first.";
       kernel_index_map_[kernel_name] = cce_json;
     }
   }

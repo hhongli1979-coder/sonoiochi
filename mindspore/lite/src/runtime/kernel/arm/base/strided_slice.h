@@ -18,23 +18,40 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_STRIDED_SLICE_H_
 
 #include <vector>
-#include "ir/anf.h"
-#include "src/lite_kernel.h"
+#include "nnacl/fp32/strided_slice_fp32.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class StridedSliceCPUKernel : public LiteKernel {
+class StridedSliceCPUKernel : public InnerKernel {
  public:
-  StridedSliceCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                        const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->thread_num_) {}
+  StridedSliceCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    param_ = reinterpret_cast<StridedSliceParameter *>(parameter);
+  }
   ~StridedSliceCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  bool MatchFastPattern();
+  void InitFastRunParam();
+  int NormalRun();
+  int FastRun();
+  int FastRunImpl(int task_id);
 
  private:
-  int thread_num_;
+  StridedSliceParameter *param_;
+  uint8_t *input_ptr_ = nullptr;
+  uint8_t *output_ptr_ = nullptr;
+  int split_axis_{-1};
+  int inner_{1};
+  int outer_{1};
+  int cal_num_per_thread_{1};
+  size_t inner_size_{1};
+  bool fast_run_{false};
+  bool parallel_on_split_axis_{false};
+  bool parallel_on_outer_{false};
 };
 }  // namespace mindspore::kernel
 

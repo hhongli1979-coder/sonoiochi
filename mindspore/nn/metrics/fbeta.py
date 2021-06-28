@@ -16,28 +16,34 @@
 import sys
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class Fbeta(Metric):
     r"""
     Calculates the fbeta score.
 
-    Fbeta score is a weighted mean of precison and recall.
+    Fbeta score is a weighted mean of precision and recall.
 
     .. math::
         F_\beta=\frac{(1+\beta^2) \cdot true\_positive}
                 {(1+\beta^2) \cdot true\_positive +\beta^2 \cdot false\_negative + false\_positive}
 
     Args:
-        beta (float): The weight of precision.
+        beta (Union[float, int]): The weight of precision.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([1, 0, 1]))
         >>> metric = nn.Fbeta(1)
+        >>> metric.clear()
         >>> metric.update(x, y)
         >>> fbeta = metric.eval()
+        >>> print(fbeta)
+        [0.66666667 0.66666667]
     """
     def __init__(self, beta):
         super(Fbeta, self).__init__()
@@ -54,6 +60,7 @@ class Fbeta(Metric):
         self._positives = 0
         self._class_num = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result `y_pred` and `y`.
@@ -119,17 +126,22 @@ class Fbeta(Metric):
 class F1(Fbeta):
     r"""
     Calculates the F1 score. F1 is a special case of Fbeta when beta is 1.
-    Refer to class `Fbeta` for more details.
+    Refer to class :class:`mindspore.nn.Fbeta` for more details.
 
     .. math::
-        F_\beta=\frac{2\cdot true\_positive}{2\cdot true\_positive + false\_negative + false\_positive}
+        F_1=\frac{2\cdot true\_positive}{2\cdot true\_positive + false\_negative + false\_positive}
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([1, 0, 1]))
         >>> metric = nn.F1()
         >>> metric.update(x, y)
-        >>> fbeta = metric.eval()
+        >>> result = metric.eval()
+        >>> print(result)
+        [0.66666667 0.66666667]
     """
     def __init__(self):
         super(F1, self).__init__(1.0)

@@ -266,6 +266,31 @@ class _CostModelContext:
             raise ValueError("Context handle is none in context!!!")
         return self._context_handle.get_run_phase()
 
+    def set_dp_algo_single_loop(self, single_loop):
+        """
+        Set the flag of generating a single suite of OperatorInfos in for-loop.
+
+        Args:
+            single_loop (bool): The parameter for the single loop flag.
+
+        Raises:
+            ValueError: If context handle is none.
+        """
+        if self._context_handle is None:
+            raise ValueError("Context handle is none in context!!!")
+        self._context_handle.set_dp_algo_single_loop(single_loop)
+
+    def get_dp_algo_single_loop(self):
+        """
+        Get the flag of whether or not generating a single suite of OperatorInfos in for-loop.
+
+        Raises:
+            ValueError: If context handle is none.
+        """
+        if self._context_handle is None:
+            raise ValueError("Context handle is none in context!!!")
+        return self._context_handle.get_dp_algo_single_loop()
+
     def set_costmodel_allreduce_fusion_algorithm(self, algorithm):
         """
         Set costmodel allreduce fusion algorithm.
@@ -398,7 +423,7 @@ class _CostModelContext:
         Set costmodel allreduce fusion allreduce bandwidth.
 
         Args:
-            allreduce_bandwidth (int): The bancwidth of AllReduce.
+            allreduce_bandwidth (int): The bandwidth of AllReduce.
 
         Raises:
             ValueError: If context handle is none.
@@ -479,7 +504,6 @@ set_cost_model_context_func_map = {
     "costmodel_communi_threshold": cost_model_context().set_costmodel_communi_threshold,
     "costmodel_communi_const": cost_model_context().set_costmodel_communi_const,
     "costmodel_communi_bias": cost_model_context().set_costmodel_communi_bias,
-    "multi_subgraphs": cost_model_context().set_multi_subgraphs,
     "run_phase": cost_model_context().set_run_phase,
     "costmodel_allreduce_fusion_algorithm": cost_model_context().set_costmodel_allreduce_fusion_algorithm,
     "costmodel_allreduce_fusion_times": cost_model_context().set_costmodel_allreduce_fusion_times,
@@ -501,7 +525,6 @@ get_cost_model_context_func_map = {
     "costmodel_communi_threshold": cost_model_context().get_costmodel_communi_threshold,
     "costmodel_communi_const": cost_model_context().get_costmodel_communi_const,
     "costmodel_communi_bias": cost_model_context().get_costmodel_communi_bias,
-    "multi_subgraphs": cost_model_context().get_multi_subgraphs,
     "run_phase": cost_model_context().get_run_phase,
     "costmodel_allreduce_fusion_algorithm": cost_model_context().get_costmodel_allreduce_fusion_algorithm,
     "costmodel_allreduce_fusion_times": cost_model_context().get_costmodel_allreduce_fusion_times,
@@ -538,7 +561,6 @@ def set_cost_model_context(**kwargs):
         costmodel_communi_threshold (float): A parameter used in adjusting communication calculation for practice.
         costmodel_communi_const (float): A parameter used in adjusting communication calculation for practice.
         costmodel_communi_bias (float): A parameter used in adjusting communication calculation for practice.
-        multi_subgraphs (bool): A parameter used in marking the flag of ANF graph containing multiple subgraphs.
         run_phase (int): A parameter indicating which phase is running: training (0) or inference (1). Default: 0.
         costmodel_allreduce_fusion_algorithm (int): The allreduce fusion algorithm.
             0: bypass allreduce fusion;
@@ -591,3 +613,37 @@ def get_cost_model_context(attr_key):
 def reset_cost_model_context():
     """Reset cost model context attributes."""
     cost_model_context().reset_cost_model()
+
+
+def _set_multi_subgraphs(multi_subgraph=True):
+    """
+    Set the flag of ANF graph containing multiple subgraphs.
+
+    Args:
+        multi_subgraph (bool): A parameter used in marking the multi-subgraphs flag.
+    """
+    cost_model_context().set_multi_subgraphs(multi_subgraph)
+
+
+def _get_multi_subgraphs():
+    """
+        Get the flag of ANF graph containing multiple subgraphs.
+    """
+    return cost_model_context().get_multi_subgraphs()
+
+
+def _set_algo_single_loop(single_loop=True):
+    """
+    Set the flag of generating a single suite of OperatorInfos in for-loop.
+
+    Args:
+        single_loop (bool): The parameter for the single loop flag.
+    """
+    cost_model_context().set_dp_algo_single_loop(single_loop)
+
+
+def _get_algo_single_loop():
+    """
+    Get the flag of whether or not generating a single suite of OperatorInfos in for-loop.
+    """
+    return cost_model_context().get_dp_algo_single_loop()

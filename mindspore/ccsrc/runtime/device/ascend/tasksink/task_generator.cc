@@ -18,10 +18,12 @@
 
 #include <runtime/rt.h>
 #include "backend/kernel_compiler/task_stream.h"
-#include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -37,6 +39,18 @@ bool TaskGenerator::GenTasks(const std::vector<CNodePtr> &anf_node_list, std::ve
     return false;
   }
   MS_LOG(INFO) << "GenTasks end...";
+#ifdef ENABLE_DUMP_IR
+  string task_info_name = "task_info_graph." + std::to_string(graph_id);
+  mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_name, task_debug_info_list_);
+#endif
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  if (save_graphs) {
+    std::string file_path = save_graphs_path + "/" + "task_info" + "_graph_" + std::to_string(graph_id) + ".ir";
+    DumpTaskInfo(file_path);
+  }
   return true;
 }
 
@@ -51,7 +65,7 @@ void TaskGenerator::LaunchAddrCleanAkgKernel(const CNodePtr &anf_node_ptr, Addre
     MS_EXCEPTION_IF_NULL(graph);
     auto manager = graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
-    auto node_users = manager->node_users();
+    auto &node_users = manager->node_users();
     if (node_users[anf_node_ptr].empty()) {
       MS_LOG(EXCEPTION) << "Node users of " << anf_node_ptr->ToString() << " is empty.";
     }
@@ -78,42 +92,48 @@ void TaskGenerator::LaunchAddrCleanAkgKernel(const CNodePtr &anf_node_ptr, Addre
 void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressPtrList *kernel_inputs) {
   MS_EXCEPTION_IF_NULL(anf_node_ptr);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
-  if (anf_node_ptr->inputs().size() != 2) {
+  // akg process
+  if (AnfAlgo::GetKernelType(anf_node_ptr) == KernelType::AKG_KERNEL) {
     LaunchAddrCleanAkgKernel(anf_node_ptr, kernel_inputs);
     return;
   }
-  MS_EXCEPTION_IF_NULL(anf_node_ptr->inputs()[1]);
-  auto pre_node = (anf_node_ptr->inputs()[1])->cast<CNodePtr>();
-  // set clean output addr
-  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
-    auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
-    for (auto index : clean_output_indexs) {
-      auto device_address = AnfAlgo::GetOutputAddr(pre_node, index);
-      kernel::AddressPtr input = std::make_shared<kernel::Address>();
-      MS_EXCEPTION_IF_NULL(input);
-      input->addr = device_address->ptr_;
-      MS_EXCEPTION_IF_NULL(input->addr);
-      input->size = device_address->size_;
-      kernel_inputs->push_back(input);
+  // tbe process
+  auto input_tensor_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
+  for (size_t i = 0; i < input_tensor_num; i++) {
+    // set clean output addr
+    MS_EXCEPTION_IF_NULL(anf_node_ptr->inputs()[i + 1]);
+    auto pre_node = anf_node_ptr->input(i + 1)->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
+      auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
+      for (auto index : clean_output_indexs) {
+        auto device_address = AnfAlgo::GetOutputAddr(pre_node, index);
+        kernel::AddressPtr input = std::make_shared<kernel::Address>();
+        MS_EXCEPTION_IF_NULL(input);
+        input->addr = device_address->ptr_;
+        MS_EXCEPTION_IF_NULL(input->addr);
+        input->size = device_address->size_;
+        kernel_inputs->push_back(input);
+      }
+      MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexs.size();
     }
-    MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexs.size();
-  }
-  // set clean workspace address
-  if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
-    auto clean_workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
-    for (const auto &index : clean_workspace_indexs) {
-      auto device_address = AnfAlgo::GetWorkspaceAddr(pre_node, index);
-      kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
-      MS_EXCEPTION_IF_NULL(workspace);
-      workspace->addr = device_address->ptr_;
-      MS_EXCEPTION_IF_NULL(workspace->addr);
-      workspace->size = device_address->size_;
-      kernel_inputs->push_back(workspace);
+    // set clean workspace address
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
+      auto clean_workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
+      for (const auto &index : clean_workspace_indexs) {
+        auto device_address = AnfAlgo::GetWorkspaceAddr(pre_node, index);
+        kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+        MS_EXCEPTION_IF_NULL(workspace);
+        workspace->addr = device_address->ptr_;
+        MS_EXCEPTION_IF_NULL(workspace->addr);
+        workspace->size = device_address->size_;
+        kernel_inputs->push_back(workspace);
+      }
+      MS_LOG(DEBUG) << "AtomicAddClean clean workspace size:" << clean_workspace_indexs.size();
     }
   }
   auto clear_mems = AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
   if (kernel_inputs->size() != clear_mems.size()) {
-    MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size,kerenl_inputs size:"
+    MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size, kernel inputs size:"
                       << kernel_inputs->size() << ",clean mem size" << clear_mems.size();
   }
 }
@@ -128,22 +148,64 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   auto kernel_mod = AnfAlgo::GetKernelMod(anf_node_ptr);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   kernel_mod->set_kernel_name(anf_node_ptr->fullname_with_scope());
-  if (AnfAlgo::GetCNodeName(anf_node_ptr) != kAtomicAddrCleanOpName) {
-    for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(anf_node_ptr); ++i) {
+  auto op_name = AnfAlgo::GetCNodeName(anf_node_ptr);
+  constexpr size_t kNonePlaceholderIdx = 3;
+  if ((op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, anf_node_ptr)) {
+    MS_LOG(INFO) << "Skip task generation for NonTask op " << anf_node_ptr->fullname_with_scope();
+    auto debug_info = std::make_shared<TaskDebugInfo>();
+    debug_info->op_name_ = anf_node_ptr->fullname_with_scope() + "-NonTask";
+    debug_info->task_num_ = 0;
+    task_debug_info_list_.push_back(debug_info);
+    return true;
+  }
+
+  if (op_name != kAtomicAddrCleanOpName) {
+    size_t input_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
+    for (size_t i = 0; i < input_num; ++i) {
+      if (op_name == kDynamicRNNOpName && i == kNonePlaceholderIdx) {
+        continue;
+      }
+      if (op_name == kDynamicGRUV2OpName) {
+        auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node_ptr, "placeholder_index");
+        auto item = find(none_index.begin(), none_index.end(), i);
+        if (item != none_index.end()) {
+          continue;
+        }
+      }
       auto real_input_index = AnfAlgo::GetRealInputIndex(anf_node_ptr, i);
       auto device_address = AnfAlgo::GetPrevNodeOutputAddr(anf_node_ptr, real_input_index);
       AddressPtr input = std::make_shared<Address>();
       input->addr = device_address->ptr_;
       input->size = device_address->size_;
+
+      auto prenode_with_index = AnfAlgo::GetPrevNodeOutput(anf_node_ptr, i);
+      if (AnfAlgo::IsRealCNodeKernel(prenode_with_index.first)) {
+        if ((AnfAlgo::GetCNodeName(prenode_with_index.first) == kSplitOpName ||
+             AnfAlgo::GetCNodeName(prenode_with_index.first) == kSplitVOpName) &&
+            AnfAlgo::HasNodeAttr(kAttrNonTask, prenode_with_index.first->cast<CNodePtr>())) {
+          // use memory offset to implement NonTask Type Split op
+          // when op A -> split(NonTask) -> op B, op B's input addr is split's input0's addr + offset
+          // offset is split's output index * split's output size
+          auto split_input0_device_address = AnfAlgo::GetPrevNodeOutputAddr(prenode_with_index.first, 0);
+          input->addr =
+            static_cast<uint8_t *>(split_input0_device_address->ptr_) + (prenode_with_index.second * input->size);
+          MS_LOG(INFO) << "Change " << anf_node_ptr->fullname_with_scope() << "'s input " << i << " address to "
+                       << split_input0_device_address->ptr_ << " + " << prenode_with_index.second * input->size;
+        }
+      }
       kernel_inputs.push_back(input);
     }
 
-    for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(anf_node_ptr); ++i) {
-      auto it = AnfAlgo::GetOutputAddr(anf_node_ptr, i);
-      AddressPtr output = std::make_shared<Address>();
-      output->addr = it->ptr_;
-      output->size = it->size_;
-      kernel_outputs.push_back(output);
+    // No kernel output if output of the cnode is monad, such as LabelSwitch.
+    if (!HasAbstractMonad(anf_node_ptr)) {
+      size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node_ptr);
+      for (size_t i = 0; i < output_num; ++i) {
+        auto it = AnfAlgo::GetOutputAddr(anf_node_ptr, i);
+        AddressPtr output = std::make_shared<Address>();
+        output->addr = it->ptr_;
+        output->size = it->size_;
+        kernel_outputs.push_back(output);
+      }
     }
 
     for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
@@ -163,6 +225,15 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   std::vector<TaskInfoPtr> task_info_ptrs =
     ascend_kernel_mod->GenTask(kernel_inputs, kernel_workspaces, kernel_outputs, stream_id);
   task_info_list->insert(task_info_list->end(), task_info_ptrs.begin(), task_info_ptrs.end());
+  auto debug_info = std::make_shared<TaskDebugInfo>();
+  debug_info->op_name_ = anf_node_ptr->fullname_with_scope();
+  debug_info->task_num_ = task_info_ptrs.size();
+  debug_info->stream_id_ = task_info_ptrs[0]->stream_id();
+  debug_info->dump_flag_ = task_info_ptrs[0]->dump_flag();
+  debug_info->input_addrs_ = kernel_inputs;
+  debug_info->output_addrs_ = kernel_outputs;
+  debug_info->workspace_addrs_ = kernel_workspaces;
+  task_debug_info_list_.push_back(debug_info);
   return true;
 }
 
@@ -192,7 +263,110 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
   if (ProfilingManager::GetInstance().IsProfiling()) {
     ProfilingUtils::SetGraphProfilingCNode(graph_id, profiling_cnode_list);
   }
+
   return true;
+}
+
+#ifdef ENABLE_DUMP_IR
+void TaskGenerator::DumpTaskInfo(const string &real_filename,
+                                 const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
+  OrderedMap<AnfNodePtr, int32_t> para_map;
+  ChangeFileMode(real_filename, S_IRWXU);
+  SaveTaskDebugInfoToFile(real_filename, task_debug_info_list);
+  // set file mode to read only by user
+  ChangeFileMode(real_filename, S_IRUSR);
+}
+
+void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
+  if (real_filename.size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "File path " << real_filename << " is too long.";
+    return;
+  }
+  char real_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
+    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
+  }
+#else
+  if (realpath(real_filename.c_str(), real_path) == nullptr) {
+    MS_LOG(DEBUG) << "Dir " << real_filename << " does not exit.";
+  }
+#endif
+
+  OrderedMap<AnfNodePtr, int32_t> para_map;
+  std::string path_string = real_path;
+  ChangeFileMode(path_string, S_IRWXU);
+  SaveTaskDebugInfoToFile(path_string, task_debug_info_list_);
+  // set file mode to read only by user
+  ChangeFileMode(path_string, S_IRUSR);
+}
+#else
+void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
+                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+}
+void TaskGenerator::DumpTaskInfo(const string &real_filename,
+                                 const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
+                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+}
+#endif
+
+void TaskGenerator::SaveTaskDebugInfoToFile(const std::string &real_filename,
+                                            const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
+  std::ofstream fout(real_filename);
+
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open dump file '" << real_filename << "' failed!";
+    return;
+  }
+
+  size_t index = 0;
+  for (auto &task_debug_info : task_debug_info_list) {
+    fout << "op_name:" << task_debug_info->op_name_ << "\n"
+         << "task_index:" << index << "\t"
+         << "task_num:" << task_debug_info->task_num_ << "\t"
+         << "task0_stream_id:" << task_debug_info->stream_id_ << "\t"
+         << "task0_type:" << task_debug_info->type_ << "\t"
+         << "task0_dump_flag:" << task_debug_info->dump_flag_ << "\n";
+    index++;
+    if (task_debug_info->input_addrs_.size()) {
+      fout << "input address:";
+      for (auto &input : task_debug_info->input_addrs_) {
+        fout << input->addr << "(" << input->size << ")\t";
+      }
+      fout << "\n";
+    }
+
+    if (task_debug_info->output_addrs_.size()) {
+      fout << "output address:";
+      for (auto &output : task_debug_info->output_addrs_) {
+        fout << output->addr << "(" << output->size << ")\t";
+      }
+      fout << "\n";
+    }
+
+    if (task_debug_info->workspace_addrs_.size()) {
+      fout << "workspace address:";
+      for (auto &workspace : task_debug_info->workspace_addrs_) {
+        fout << workspace->addr << "(" << workspace->size << ")\t";
+      }
+      fout << "\n";
+    }
+    fout << "\n";
+  }
+
+  fout.close();
 }
 }  // namespace tasksink
 }  // namespace ascend

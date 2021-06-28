@@ -39,10 +39,6 @@ Status ConnectorSize::Sample() {
 
 // JSON serializer helper function
 json ConnectorSize::ParseOpInfo(const DatasetOp &node, const std::vector<int32_t> &size) {
-  auto children = node.Children();
-  std::vector<int32_t> children_id;
-  std::transform(children.begin(), children.end(), std::back_inserter(children_id),
-                 [](std::shared_ptr<DatasetOp> op) -> int32_t { return op->id(); });
   json json_node;
   json_node["op_id"] = node.id();
   json_node["op_type"] = node.Name();
@@ -54,6 +50,11 @@ json ConnectorSize::ParseOpInfo(const DatasetOp &node, const std::vector<int32_t
     metrics["output_queue"] = {{"size", size}, {"length", node.ConnectorCapacity()}};
   }
   json_node["metrics"] = metrics;
+
+  auto children = node.Children();
+  std::vector<int32_t> children_id;
+  std::transform(children.begin(), children.end(), std::back_inserter(children_id),
+                 [](std::shared_ptr<DatasetOp> op) -> int32_t { return op->id(); });
   if (!children_id.empty()) {
     json_node["children"] = children_id;
   }
@@ -62,27 +63,43 @@ json ConnectorSize::ParseOpInfo(const DatasetOp &node, const std::vector<int32_t
 }
 
 // Save profiling data to file
+// If the file is already exist (created by other sampling node), simply add the data to metrics field.
 Status ConnectorSize::SaveToFile() {
-  std::ofstream os(file_path_, std::ios::trunc);
-  uint32_t idx = 0;
   json output;
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  output["sampling_interval"] = cfg->monitor_sampling_interval();
+  RETURN_IF_NOT_OK(ReadJson(&output));
+
+  Path path = Path(file_path_);
+  uint32_t idx = 0;
   // Traverse the ExecutionTree for JSON node generation
   for (auto &node : *tree_) {
     std::vector<int32_t> cur_queue_size;
     std::transform(sample_table_.begin(), sample_table_.end(), std::back_inserter(cur_queue_size),
                    [&](const ConnectorSizeSample &sample) { return sample[idx]; });
-    json json_node = ParseOpInfo(node, cur_queue_size);
-    output["op_info"].push_back(json_node);
+    if (!path.Exists()) {
+      json json_node = ParseOpInfo(node, cur_queue_size);
+      output["op_info"].push_back(json_node);
+    } else {
+      if (!node.inlined() && node.Name() != "DeviceQueueOp") {
+        auto &ops_data = output["op_info"];
+        ops_data[idx]["metrics"]["output_queue"]["size"] = cur_queue_size;
+        ops_data[idx]["metrics"]["output_queue"]["length"] = node.ConnectorCapacity();
+      }
+    }
+
     idx++;
   }
+
+  // Discard the content of the file when opening.
+  std::ofstream os(file_path_, std::ios::trunc);
   os << output;
   return Status::OK();
 }
+
 Status ConnectorSize::Init(const std::string &dir_path, const std::string &device_id) {
   file_path_ = (Path(dir_path) / Path("pipeline_profiling_" + device_id + ".json")).toString();
   return Status::OK();
 }
+
+Status ConnectorSize::Analyze() { return Status::OK(); }
 }  // namespace dataset
 }  // namespace mindspore

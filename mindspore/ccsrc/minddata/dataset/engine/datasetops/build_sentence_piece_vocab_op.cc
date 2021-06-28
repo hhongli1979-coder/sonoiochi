@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,12 +18,11 @@
 
 #include <iomanip>
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/engine/opt/pass.h"
 
 namespace mindspore {
 namespace dataset {
 BuildSentencePieceVocabOp::BuildSentencePieceVocabOp(std::shared_ptr<SentencePieceVocab> vocab,
-                                                     std::vector<std::string> col_names, uint32_t vocab_size,
+                                                     std::vector<std::string> col_names, int32_t vocab_size,
                                                      float character_coverage, SentencePieceModel model_type,
                                                      const std::unordered_map<std::string, std::string> &params,
                                                      int32_t op_conn_size)
@@ -41,10 +40,12 @@ BuildSentencePieceVocabOp::BuildSentencePieceVocabOp(std::shared_ptr<SentencePie
 }
 
 Status BuildSentencePieceVocabOp::operator()() {
-  RETURN_UNEXPECTED_IF_NULL(tree_);
+  if (tree_ == nullptr) {
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Pipeline init failed, Execution tree not set.");
+  }
   RETURN_IF_NOT_OK(sentence_queue_->Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(
-    tree_->AllTasks()->CreateAsyncTask("sentenceTask", std::bind(&BuildSentencePieceVocabOp::SentenceThread, this)));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
+    "sentenceTask", std::bind(&BuildSentencePieceVocabOp::SentenceThread, this), nullptr, id()));
   TaskManager::FindMe()->Post();
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
   TensorRow new_row;
@@ -56,12 +57,13 @@ Status BuildSentencePieceVocabOp::operator()() {
       RETURN_IF_NOT_OK(sentence_queue_->EmplaceBack(new_row));
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(!eoe_warning, "no op should be after from_dataset (repeat detected)");
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
+    CHECK_FAIL_RETURN_UNEXPECTED(!eoe_warning, "no operator should be after from_dataset (repeat detected)");
     eoe_warning = true;
   }
   // add empty tensorRow for quit
   TensorRow empty_row = {};
-  sentence_queue_->EmplaceBack(empty_row);
+  RETURN_IF_NOT_OK(sentence_queue_->EmplaceBack(empty_row));
   return Status::OK();
 }
 
@@ -70,11 +72,12 @@ Status BuildSentencePieceVocabOp::SentenceThread() {
   if (col_names_.empty() == true) {
     auto itr = column_name_id_map_.find("text");
     CHECK_FAIL_RETURN_UNEXPECTED(itr != column_name_id_map_.end(),
-                                 "'text' column doesn't exist when column name is empty");
+                                 "Invalid data, 'text' column does not exist in dataset.");
     col_id_ = itr->second;
   } else {
     auto itr = column_name_id_map_.find(col_names_[0]);
-    CHECK_FAIL_RETURN_UNEXPECTED(itr != column_name_id_map_.end(), col_names_[0] + "column doesn't exist");
+    CHECK_FAIL_RETURN_UNEXPECTED(itr != column_name_id_map_.end(),
+                                 "Invalid parameter, column name: " + col_names_[0] + " does not exist in dataset.");
     col_id_ = itr->second;
   }
   std::unique_ptr<DatasetSentenceIterator> sentence_iter = std::make_unique<DatasetSentenceIterator>(this);
@@ -82,15 +85,16 @@ Status BuildSentencePieceVocabOp::SentenceThread() {
   sentencepiece::util::Status s_status =
     sentencepiece::SentencePieceTrainer::Train(BuildParams(), sentence_iter.get(), &model_proto);
   if (!s_status.ok()) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, s_status.message());
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, s_status.message());
   } else {
     if (vocab_ == nullptr) {
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "sentencepiece vocab ptr must not be nullptr");
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                    "Invalid parameter, SentencePiece vocab not set.");
     }
     vocab_->set_model_proto(model_proto);
   }
-  RETURN_IF_NOT_OK(out_connector_->Add(0, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE)));
-  RETURN_IF_NOT_OK(out_connector_->Add(0, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF)));
+  RETURN_IF_NOT_OK(out_connector_->SendEOE());
+  RETURN_IF_NOT_OK(out_connector_->SendEOF());
   return Status::OK();
 }
 
@@ -141,36 +145,24 @@ void BuildSentencePieceVocabOp::Next(std::string *sentence) {
   }
 
   if (new_row[col_id_]->type().IsNumeric() || new_row[col_id_]->Rank() > 1) {
-    ret_status_ = Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
-                         "for dataset only words on string columns or must bu scalar");
+    ret_status_ =
+      Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+             "Invalid data, build_sentence_piece_vocab only works on string data with rank equal to 1, got type: " +
+               new_row[col_id_]->type().ToString() + "and rank: " + std::to_string(new_row[col_id_]->Rank()));
     read_done_ = true;
     return;
   }
 
   std::string_view sentence_v;
-  new_row[col_id_]->GetItemAt(&sentence_v, {});
+  ret_status_ = new_row[col_id_]->GetItemAt(&sentence_v, {});
+  if (ret_status_.IsError()) {
+    read_done_ = true;
+    return;
+  }
 
   std::string st{sentence_v};
   *sentence = st;
   ret_status_ = Status::OK();
-}
-
-// Pre-Visitor accept method for NodePass
-Status BuildSentencePieceVocabOp::PreAccept(NodePass *p, bool *modified) {
-  // Downcast shared pointer then call the pre-visitation
-  return p->PreRunOnNode(shared_from_base<BuildSentencePieceVocabOp>(), modified);
-}
-
-Status BuildSentencePieceVocabOp::Builder::Build(std::shared_ptr<BuildSentencePieceVocabOp> *op) {
-  (*op) = std::make_shared<BuildSentencePieceVocabOp>(builder_vocab_, builder_col_names_, builder_vocab_size_,
-                                                      builder_character_coverage_, builder_model_type_, builder_params_,
-                                                      builder_connector_size_);
-  return Status::OK();
-}
-
-BuildSentencePieceVocabOp::Builder::Builder() {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_connector_size_ = cfg->op_connector_size();
 }
 
 BuildSentencePieceVocabOp::DatasetSentenceIterator::DatasetSentenceIterator(BuildSentencePieceVocabOp *s_p_vocab_ptr)

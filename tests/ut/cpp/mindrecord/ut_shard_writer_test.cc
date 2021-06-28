@@ -74,7 +74,7 @@ TEST_F(TestShardWriter, TestShardWriterOneSample) {
       }
     }
   }
-  dataset.Finish();
+  dataset.Close();
   for (int i = 1; i <= 4; i++) {
     string filename = std::string("./OneSample.shard0") + std::to_string(i);
     string db_name = std::string("./OneSample.shard0") + std::to_string(i) + ".db";
@@ -104,7 +104,7 @@ TEST_F(TestShardWriter, TestShardWriterShiftRawPage) {
   LoadData(input_path1, json_buffer1, kMaxNum);
   MS_LOG(INFO) << "Load Meta Data Already.";
 
-  // get files' pathes stored in vector<string> image_filenames
+  // get files' paths stored in vector<string> image_filenames
   mindrecord::GetAbsoluteFiles(path_dir, image_filenames);  // get all files whose path within path_dir
   MS_LOG(INFO) << "Only process 10 file names:";
   image_filenames.resize(kMaxNum);
@@ -236,7 +236,7 @@ TEST_F(TestShardWriter, TestShardWriterTrial) {
   LoadData(input_path1, json_buffer1, kMaxNum);
   MS_LOG(INFO) << "Load Meta Data Already.";
 
-  // get files' pathes stored in vector<string> image_filenames
+  // get files' paths stored in vector<string> image_filenames
   mindrecord::GetAbsoluteFiles(path_dir, image_filenames);  // get all files whose path within path_dir
   MS_LOG(INFO) << "Only process 10 file names:";
   image_filenames.resize(kMaxNum);
@@ -375,7 +375,7 @@ TEST_F(TestShardWriter, TestShardWriterTrialNoFields) {
   LoadData(input_path1, json_buffer1, kMaxNum);
   MS_LOG(INFO) << "Load Meta Data Already.";
 
-  // get files' pathes stored in vector<string> image_filenames
+  // get files' paths stored in vector<string> image_filenames
   mindrecord::GetAbsoluteFiles(path_dir, image_filenames);  // get all files whose path within path_dir
   MS_LOG(INFO) << "Only process 10 file names:";
   image_filenames.resize(kMaxNum);
@@ -509,7 +509,7 @@ TEST_F(TestShardWriter, DataCheck) {
   LoadData(input_path1, json_buffer1, kMaxNum);
   MS_LOG(INFO) << "Load Meta Data Already.";
 
-  // get files' pathes stored in vector<string> image_filenames
+  // get files' paths stored in vector<string> image_filenames
   mindrecord::GetAbsoluteFiles(path_dir, image_filenames);  // get all files whose path within path_dir
   MS_LOG(INFO) << "Only process 10 file names:";
   image_filenames.resize(kMaxNum);
@@ -610,7 +610,7 @@ TEST_F(TestShardWriter, AllRawDataWrong) {
   LoadData(input_path1, json_buffer1, kMaxNum);
   MS_LOG(INFO) << "Load Meta Data Already.";
 
-  // get files' pathes stored in vector<string> image_filenames
+  // get files' paths stored in vector<string> image_filenames
   mindrecord::GetAbsoluteFiles(path_dir, image_filenames);  // get all files whose path within path_dir
   MS_LOG(INFO) << "Only process 10 file names:";
   image_filenames.resize(kMaxNum);
@@ -775,7 +775,7 @@ TEST_F(TestShardWriter, TestShardReaderStringAndNumberColumnInIndex) {
     }
   }
   ASSERT_TRUE(count == 10);
-  dataset.Finish();
+  dataset.Close();
 
   for (const auto &filename : file_names) {
     auto filename_db = filename + ".db";
@@ -858,7 +858,7 @@ TEST_F(TestShardWriter, TestShardNoBlob) {
     }
   }
   ASSERT_TRUE(count == 10);
-  dataset.Finish();
+  dataset.Close();
   for (const auto &filename : file_names) {
     auto filename_db = filename + ".db";
     remove(common::SafeCStr(filename_db));
@@ -952,7 +952,7 @@ TEST_F(TestShardWriter, TestShardReaderStringAndNumberNotColumnInIndex) {
     }
   }
   ASSERT_TRUE(count == 10);
-  dataset.Finish();
+  dataset.Close();
   for (const auto &filename : file_names) {
     auto filename_db = filename + ".db";
     remove(common::SafeCStr(filename_db));
@@ -1060,7 +1060,7 @@ TEST_F(TestShardWriter, TestShardWriter10Sample40Shard) {
     count++;
   }
   ASSERT_TRUE(count == 10);
-  dataset.Finish();
+  dataset.Close();
   for (const auto &filename : file_names) {
     auto filename_db = filename + ".db";
     remove(common::SafeCStr(filename_db));

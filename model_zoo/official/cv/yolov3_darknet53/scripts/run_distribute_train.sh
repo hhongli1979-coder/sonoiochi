@@ -55,7 +55,7 @@ fi
 
 export DEVICE_NUM=8
 export RANK_SIZE=8
-export RANK_TABLE_FILEH=$RANK_TABLE_FILE
+export RANK_TABLE_FILE=$RANK_TABLE_FILE
 
 for((i=0; i<${DEVICE_NUM}; i++))
 do
@@ -64,7 +64,9 @@ do
     rm -rf ./train_parallel$i
     mkdir ./train_parallel$i
     cp ../*.py ./train_parallel$i
+    cp ../*.yaml ./train_parallel$i
     cp -r ../src ./train_parallel$i
+    cp -r ../model_utils ./train_parallel$i
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
@@ -72,7 +74,9 @@ do
         --data_dir=$DATASET_PATH \
         --pretrained_backbone=$PRETRAINED_BACKBONE \
         --is_distributed=1 \
-        --lr=0.1 \
+        --lr=0.001 \
+        --loss_scale=1024 \
+        --weight_decay=0.016 \
         --T_max=320 \
         --max_epoch=320 \
         --warmup_epochs=4 \

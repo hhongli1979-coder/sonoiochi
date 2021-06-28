@@ -31,6 +31,7 @@
 #include "frontend/operator/ops.h"
 #include "vm/segment_runner.h"
 #include "vm/backend.h"
+#include "vm/graph_partition.h"
 
 // mindspore namespace is the top level namespace of MindSpore project.
 // Other namespace should be a sub namespace of mindspore namespace in the ME project.
@@ -42,8 +43,9 @@ extern const char kGeVm[];
 // A sub namespace in ME to support compile related definition.
 namespace compile {
 extern std::vector<PrimitivePtr> nonlinear_ops;
+extern std::vector<PrimitivePtr> control_ops;
 const std::vector<PrimitivePtr> &GetMsNonlinearOps();
-
+FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
 using VmEvalFunc = std::function<BaseRef(const VectorRef &)>;
 using VmEvalFuncPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 
@@ -57,11 +59,10 @@ class CompileGraph {
   bool IsCut(const AnfNodePtr &node);
   void Push(const AnfNodePtr &node);
   void Tie(const AnfNodePtr &n1, const AnfNodePtr &n2) { slots_[n2] = slots_[n1]; }
-  void Ret(int nargs);
-  int Ref(const AnfNodePtr &node);
-  VectorRef SplitNodes(const FuncGraphPtr &func_graph);
+  void Ret(int64_t nargs);
+  int64_t Ref(const AnfNodePtr &node);
 
-  void set_height(int h) {
+  void set_height(int64_t h) {
     height_ = h;
     if (height_ > max_height_) {
       max_height_ = height_;
@@ -76,13 +77,12 @@ class CompileGraph {
   }
 
  private:
-  VectorRef SplitNodesWithTarget(const std::vector<AnfNodePtr> &input_nodes, const FuncGraphPtr &graph);
   void PushParameters(const FuncGraphPtr &func_graph);
-  bool SplitGraph(const FuncGraphPtr &func_graph);
-  int LinConvert(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_list, const std::string &target = "");
-  int InterpretNode(const FuncGraphPtr &func_graph, const CNodePtr &node);
-  int AddCall(const FuncGraphPtr &graph, const CNodePtr &node);
-  void AddPadStack(int param_height);
+  bool Compile(const FuncGraphPtr &func_graph);
+  int64_t LinConvert(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment, const std::string &target = "");
+  int64_t InterpretNode(const FuncGraphPtr &func_graph, const CNodePtr &node);
+  int64_t AddCall(const FuncGraphPtr &graph, const CNodePtr &node);
+  void AddPadStack(int64_t param_height);
   void AddTailCall(const AnfNodePtr &fn, size_t size);
   void AddPartial(const CNodePtr &node);
   void AddMakeTuple(const CNodePtr &node);
@@ -92,17 +92,18 @@ class CompileGraph {
   void AddPrimitive(const CNodePtr &node, const PrimitivePtr &prim);
   void AddInput(const AnfNodePtr &node);
   void AddExternal(const LinConvertResult &result);
-  void AddInst(const Instruction &inst, const int &arg);
+  void AddInst(const Instruction &inst, const int64_t &arg);
   void AddInst(const Instruction &inst, const ValuePtr &arg);
   void AddInst(const Instruction &inst, const VectorRef &args);
 
   BackendPtr backend_;
+  GraphPartitionPtr graph_partition_;
   LinkFuncType lin_convert_;
-  bool is_gevm_convert_;
-  int height_{0};
-  int max_height_{0};
-  std::vector<PrimitivePtr> cut_list_;
-  std::unordered_map<AnfNodePtr, int> slots_;
+
+  int64_t height_{0};
+  int64_t max_height_{0};
+
+  std::unordered_map<AnfNodePtr, int64_t> slots_;
   InstSet inst_;
 };
 
@@ -123,11 +124,10 @@ class CompileGraphs {
   void Compile(const FuncGraphPtr &func_graph);
   FinalVMPtr Link(const FuncGraphPtr &func_graph);
   FinalVMPtr CompileAndLink(const FuncGraphPtr &func_graph);
-  static bool ContainMixedTarget(const FuncGraphPtr &graph);
 
  private:
   InstSet insts_;
-  std::unordered_map<FuncGraphPtr, int> mapping_;
+  std::unordered_map<FuncGraphPtr, int64_t> mapping_;
   CompileGraphPtr transform_;
   BackendPtr backend_;
 };

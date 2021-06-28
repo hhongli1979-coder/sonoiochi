@@ -14,49 +14,43 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/caffe/caffe_crop_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_crop_parser.h"
-
-const int32_t CROP_AXIS = 2;
+#include "ops/crop.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto,
-                              const caffe::LayerParameter &weight,
-                              schema::CNodeT *op,
-                              std::vector<schema::TensorT *> *weightVec) {
-  std::unique_ptr<schema::CropT> attr(new schema::CropT());
-  if (!proto.has_crop_param()) {
-    attr->axis = CROP_AXIS;
-    std::vector<int64_t> offsets(2, 0);
-    attr->offsets = offsets;
-  } else {
-    const caffe::CropParameter cropParam = proto.crop_param();
+ops::PrimitiveC *CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto prim = std::make_unique<ops::Crop>();
 
+  if (!proto.has_crop_param()) {
+    prim->set_axis(2);
+    std::vector<int64_t> offsets(2, 0);
+    prim->set_offsets(offsets);
+  } else {
+    const caffe::CropParameter &cropParam = proto.crop_param();
     if (cropParam.has_axis()) {
       if (cropParam.axis() == -1) {
-        // MS_LOGW("axis with -1 may lead to calculation errors when input less than 4 dims.");
+        MS_LOG(WARNING) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
       }
-      attr->axis = cropParam.axis();
+      prim->set_axis(cropParam.axis());
     } else {
-      attr->axis = CROP_AXIS;
+      prim->set_axis(2);
     }
 
     if (cropParam.offset_size() != 0) {
       std::vector<int64_t> offsets;
+      offsets.reserve(cropParam.offset_size());
       for (int i = 0; i < cropParam.offset_size(); i++) {
         offsets.push_back(cropParam.offset(i));
       }
-      attr->offsets = offsets;
+      prim->set_offsets(offsets);
     }
   }
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.value = attr.release();
-  op->primitive->value.type = schema::PrimitiveType_Crop;
-  return RET_OK;
+
+  return prim.release();
 }
 
 CaffeNodeRegistrar g_caffeCropParser("Crop", new CaffeCropParser());
 }  // namespace lite
 }  // namespace mindspore
-

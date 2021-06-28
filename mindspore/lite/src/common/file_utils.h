@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_COMMON_FILE_UTILS_H_
-#define MINDSPORE_LITE_COMMON_FILE_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_COMMON_FILE_UTILS_H_
+#define MINDSPORE_LITE_SRC_COMMON_FILE_UTILS_H_
 
 #include <cstdio>
 #include <cstdlib>
@@ -25,7 +25,7 @@
 #include <memory>
 #include <fstream>
 #include "src/common/utils.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -33,10 +33,20 @@ char *ReadFile(const char *file, size_t *size);
 
 std::string RealPath(const char *path);
 
+int CreateOutputDir(std::string *dir);
+
 template <typename T>
-void WriteToTxt(const std::string& file_path, void *data, size_t element_size) {
+void WriteToTxt(const std::string &file_path, void *data, size_t element_size) {
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "data is nullptr.";
+    return;
+  }
   std::ofstream out_file;
   out_file.open(file_path, std::ios::out);
+  if (!out_file.is_open()) {
+    MS_LOG(ERROR) << "file open failed";
+    return;
+  }
   auto real_data = reinterpret_cast<T *>(data);
   for (size_t i = 0; i < element_size; i++) {
     out_file << real_data[i] << " ";
@@ -44,15 +54,24 @@ void WriteToTxt(const std::string& file_path, void *data, size_t element_size) {
   out_file.close();
 }
 
-int WriteToBin(const std::string& file_path, void *data, size_t size);
-
-int CompareOutputData(float *output_data, float *correct_data, int data_size);
-void CompareOutput(float *output_data, std::string file_path);
+inline int WriteToBin(const std::string &file_path, void *data, const size_t size) {
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "data is nullptr.";
+    return RET_ERROR;
+  }
+  std::ofstream out_file;
+  out_file.open(file_path.c_str(), std::ios::binary);
+  if (!out_file.good() || !out_file.is_open()) {
+    return RET_ERROR;
+  }
+  out_file.write(reinterpret_cast<char *>(data), size);
+  out_file.close();
+  return RET_OK;
+}
 
 std::string GetAndroidPackageName();
 std::string GetAndroidPackagePath();
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_COMMON_FILE_UTILS_H_
-
+#endif  // MINDSPORE_LITE_SRC_COMMON_FILE_UTILS_H_

@@ -18,8 +18,14 @@ High-Level training interfaces.
 Helper functions in train piplines.
 """
 from .model import Model
-from .parallel_utils import ParallelMode
-from .dataset_helper import DatasetHelper
+from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
+from .amp import build_train_network
+from .loss_scale_manager import LossScaleManager, FixedLossScaleManager, DynamicLossScaleManager
+from .serialization import save_checkpoint, load_checkpoint, load_param_into_net, export, load, parse_print,\
+    build_searched_strategy, merge_sliced_parameter, load_distributed_checkpoint, async_ckpt_thread_status
 
-__all__ = ["Model", "ParallelMode", "DatasetHelper", "amp"]
+__all__ = ["Model", "DatasetHelper", "amp", "connect_network_with_dataset", "build_train_network", "LossScaleManager",
+           "FixedLossScaleManager", "DynamicLossScaleManager", "save_checkpoint", "load_checkpoint",
+           "load_param_into_net", "export", "load", "parse_print", "build_searched_strategy", "merge_sliced_parameter",
+           "load_distributed_checkpoint", "async_ckpt_thread_status"]

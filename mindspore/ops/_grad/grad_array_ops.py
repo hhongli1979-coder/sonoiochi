@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 
 """array_ops"""
 
+import numpy as np
 import mindspore as ms
 from mindspore.ops import composite as C
 from .. import operations as P
@@ -28,11 +29,13 @@ from ..primitive import constexpr
 from ... import context
 from ...common import dtype as mstype
 from ...common.tensor import RowTensor
+from .._utils.utils import range_op, get_1d_shape, generate_shape_index
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
 transpose = P.Transpose()
 shape_op = P.Shape()
+dyn_shape_op = P.DynamicShape()
 reshape = P.Reshape()
 size_op = P.Size()
 invert_permutation = P.InvertPermutation()
@@ -50,6 +53,26 @@ def get_bprop_fill(self):
     return bprop
 
 
+@bprop_getters.register(P.Ones)
+def get_bprop_ones(self):
+    """Generate bprop for Ones"""
+
+    def bprop(dims, dtype, out, dout):
+        return zeros_like(dims)
+
+    return bprop
+
+
+@bprop_getters.register(P.Zeros)
+def get_bprop_zeros(self):
+    """Generate bprop for Zeros"""
+
+    def bprop(dims, dtype, out, dout):
+        return zeros_like(dims)
+
+    return bprop
+
+
 @bprop_getters.register(P.DType)
 def get_bprop_dtype(self):
     """Generate bprop for DType"""
@@ -61,22 +84,29 @@ def get_bprop_dtype(self):
 
 
 dout_cast = C.MultitypeFuncGraph("dout_cast")
+
+
 @dout_cast.register("Tensor", "Tensor")
 def dout_cast_tensor(dout, x):
+    """Casts dout to the dtype of x for Tensor."""
     cast = P.Cast()
     get_dtype = P.DType()
     dx = cast(dout, get_dtype(x))
     return dx
+
 
 @dout_cast.register("Number", "Number")
 def dout_cast_number(dout, x):
+    """Casts dout to the dtype of x for Number."""
     cast = P.Cast()
     get_dtype = P.DType()
     dx = cast(dout, get_dtype(x))
     return dx
 
+
 @dout_cast.register("RowTensor", "Tensor")
 def dout_cast_row_tensor(dout, x):
+    """Casts dout values to the dtype of x for RowTensor."""
     cast = P.Cast()
     get_dtype = P.DType()
     values = cast(dout.values, get_dtype(x))
@@ -230,6 +260,7 @@ def get_bprop_embedding_lookup(self):
     """Generate bprop for EmbeddingLookup"""
     sub_op = P.Sub()
     reshape_op = P.Reshape()
+
     def bprop_sparse(x, indices, offset, out, dout):
         x_shp = shape_op(x)
         new_indices = sub_op(indices, offset)
@@ -241,7 +272,28 @@ def get_bprop_embedding_lookup(self):
         # Reshape the 'actual_dout' on device
         actual_dout = reshape_op(dout, actual_dout_shape_changed)
         return RowTensor(new_indices, actual_dout, x_shp), zeros_like(indices), zeros_like(offset)
+
     return bprop_sparse
+
+
+@constexpr
+def make_begin(shp):
+    """Creates a tuple with zero according to the shape."""
+    begin = tuple([0 for _ in shp])
+    return begin
+
+
+@bprop_getters.register(P.Padding)
+def get_bprop_padding(self):
+    """Grad definition for `Padding` operation."""
+
+    def bprop(x, out, dout):
+        shp = shape_op(x)
+        begin = make_begin(shp)
+        dx = P.Slice()(dout, begin, shp)
+        return (dx,)
+
+    return bprop
 
 
 @bprop_getters.register(P.Transpose)
@@ -259,16 +311,16 @@ def _concat_grad_uniform(input_shapes, input_nums):
     """Helper function for bprop of Concat"""
     is_uniform = True
     for i in range(1, input_nums):
-        if input_shapes[i-1] != input_shapes[i]:
+        if input_shapes[i - 1] != input_shapes[i]:
             is_uniform = False
             break
     return is_uniform
+
 
 @bprop_getters.register(P.Concat)
 def get_bprop_concat(self):
     """Generate bprop for Concat"""
     axis = self.axis
-    is_ascend = context.get_context('device_target') == "Ascend"
 
     def bprop(x, out, dout):
         dx = ()
@@ -278,13 +330,14 @@ def get_bprop_concat(self):
         for i in range(input_nums):
             input_shapes = input_shapes + (shape_op(x[i]),)
         is_uniform = _concat_grad_uniform(input_shapes, input_nums)
-        if is_uniform and is_ascend:
+        if is_uniform:
             dx = P.Split(axis, input_nums)(dout)
         else:
             for i in range(input_nums):
                 slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
                 dx = dx + (slice_out,)
         return (dx,)
+
     return bprop
 
 
@@ -299,28 +352,10 @@ def get_bprop_slice(self):
     """Generate bprop for Slice"""
 
     def bprop(x, begin, size, out, dout):
-        dx = P.Pad(_slice_grad_pad(begin, size, shape_op(x)))(dout)
+        dx = G.SliceGrad()(dout, x, begin, size)
         return (dx, zeros_like(begin), zeros_like(size))
 
-    def bprop_grad(x, begin, size, out, dout):
-        dx = dx = G.SliceGrad()(dout, x, begin, size)
-        return (dx, zeros_like(begin), zeros_like(size))
-
-    if context.get_context('device_target') == "GPU" or context.get_context('device_target') == "CPU":
-        return bprop_grad
     return bprop
-
-
-@constexpr
-def _generate_shape_index(out_shape, indices_shape, axis):
-    out_rank = len(out_shape)
-    ind_rank = len(indices_shape)
-    if axis < 0:
-        axis += out_rank - ind_rank + 1
-    perm_part1 = tuple(range(axis, axis + ind_rank))
-    index = tuple(range(out_rank))
-    perm = perm_part1 + index[:axis] + index[axis + ind_rank:]
-    return perm
 
 
 @constexpr
@@ -333,20 +368,115 @@ def _generate_inverse_index(x_shape, axis):
     return perm
 
 
+@constexpr
+def _regenerate_output_shape(x_shp, ind_shp, axis):
+    rank = len(x_shp)
+    if axis < 0:
+        axis += rank
+    out_shape = x_shp[:axis] + ind_shp + x_shp[axis + 1:]
+    return out_shape
+
+
+@bprop_getters.register(P.Gather)
 @bprop_getters.register(P.GatherV2)
 def get_bprop_gather_v2(self):
     """Generate bprop for GatherV2"""
 
     def bprop(x, indices, axis, out, dout):
+        orig_indices = indices
         if F.rank(dout) == 0:
             dout = P.ExpandDims()(dout, -1)
         if F.rank(indices) == 0:
             indices = P.ExpandDims()(indices, -1)
+            x_shp = shape_op(x)
+            ind_shp = shape_op(indices)
+            out_shp = _regenerate_output_shape(x_shp, ind_shp, axis)
+            dout = reshape(dout, out_shp)
+
         x_shp = shape_op(x)
         out_shp = shape_op(dout)
         ind_shp = shape_op(indices)
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
-        perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
+        perm_1 = generate_shape_index(out_shp, ind_shp, axis)
+        values_transpose = transpose(dout, perm_1)
+        if -1 in shape_op(x):
+            params_grad = unsorted_segment_sum(values_transpose, indices, dyn_shape_op(x)[axis])
+        else:
+            params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+        # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
+        perm_2 = _generate_inverse_index(x_shp, axis)
+        params_grad = transpose(params_grad, perm_2)
+        return params_grad, zeros_like(orig_indices), zeros_like(axis)
+
+    return bprop
+
+
+@bprop_getters.register(P.GatherD)
+def get_bprop_gather_d(self):
+    """Generate bprop for GatherD"""
+
+    def bprop(x, dim, index, out, dout):
+        x_shp = shape_op(x)
+        dx = G.GatherDGrad(dim, x_shp)(index, dout)
+        return dx, zeros_like(dim), zeros_like(index)
+
+    return bprop
+
+@bprop_getters.register(G.GatherDGrad)
+def get_bprop_gather_d_grad(self):
+    """Generate bprop for GatherDGrad"""
+    op = P.Gather()
+    dim = self.dim
+    x_shp = self.out_shape
+    def bprop(index, x, out, dout):
+        index_shp = shape_op(index)
+        dim_before_axis = 1
+        for i in range(dim):
+            dim_before_axis *= x_shp[i]
+        dim_at_axis_index = index_shp[dim]
+        dim_at_axis_output = x_shp[dim]
+        dim_after_axis = 1
+        for i in range(dim+1, len(x_shp)):
+            dim_after_axis *= x_shp[i]
+        element = dim_before_axis * dim_at_axis_index * dim_after_axis
+        id_ = range_op(0, element, 1, index.dtype)
+        i = id_ // (dim_at_axis_index * dim_after_axis)
+        k = id_ % dim_after_axis
+        j = P.Cast()(index < 0, index.dtype)
+        j_read = dim_at_axis_index * j + index
+        j_read = P.Reshape()(j_read, (-1,))
+        read_id = i*dim_at_axis_output*dim_after_axis + j_read * dim_after_axis + k
+        dout = P.Reshape()(dout, (-1,))
+        dx = op(dout, read_id, 0)
+        dx = P.Reshape()(dx, shape_op(x))
+        return zeros_like(index), dx
+
+    return bprop
+
+@bprop_getters.register(P.SparseGatherV2)
+def get_bprop_sparse_gather_v2(self):
+    """Generate bprop for SparseGatherV2"""
+
+    def bprop(x, indices, axis, out, dout):
+        x_shp = shape_op(x)
+        if axis == 0:
+            indices_size = (size_op(indices),)
+            if len(x_shp) <= 1:
+                x_tail_shp = ()
+            else:
+                x_tail_shp = x_shp[1:]
+            values_shape = indices_size + x_tail_shp
+            values = reshape(dout, values_shape)
+            indices_new = reshape(indices, indices_size)
+            return RowTensor(indices_new, values, x_shp), zeros_like(indices), zeros_like(axis)
+        if F.rank(dout) == 0:
+            dout = P.ExpandDims()(dout, -1)
+        if F.rank(indices) == 0:
+            indices = P.ExpandDims()(indices, -1)
+        out_shp = shape_op(dout)
+        ind_shp = shape_op(indices)
+        # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
+        perm_1 = generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
         params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
@@ -357,33 +487,79 @@ def get_bprop_gather_v2(self):
     return bprop
 
 
-@bprop_getters.register(P.SparseGatherV2)
-def get_bprop_sparse_gather_v2(self):
-    """Generate bprop for SparseGatherV2"""
+@constexpr
+def _get_transposition(axis, rank):
+    """helper function for grad of Sort"""
+    if axis < 0:
+        axis += rank
+    transposition = np.r_[np.arange(axis), [rank - 1], np.arange(axis + 1, rank - 1), [axis]]
+    trans = tuple(transposition.tolist())
+    return trans
 
-    def bprop(x, indices, axis, out, dout):
-        x_shp = shape_op(x)
-        if axis == 0:
-            indices_size = (size_op(indices),)
-            x_tail_shp = x_shp[1:]
-            values_shape = indices_size + x_tail_shp
-            values = reshape(dout, values_shape)
-            indices = reshape(indices, indices_size)
-            return RowTensor(indices, values, x_shp), zeros_like(indices), zeros_like(axis)
-        if F.rank(dout) == 0:
-            dout = P.ExpandDims()(dout, -1)
-        if F.rank(indices) == 0:
-            indices = P.ExpandDims()(indices, -1)
-        out_shp = shape_op(dout)
-        ind_shp = shape_op(indices)
-        # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
-        perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
-        values_transpose = transpose(dout, perm_1)
-        params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
-        # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
-        perm_2 = _generate_inverse_index(x_shp, axis)
-        params_grad = transpose(params_grad, perm_2)
-        return params_grad, zeros_like(indices), zeros_like(axis)
+
+@bprop_getters.register(P.Sort)
+def get_bprop_sort(self):
+    """Grad definition for `Sort` operation."""
+    axis = self.axis
+    descending = self.descending
+    scatter = P.ScatterNd()
+    expand_dims = P.ExpandDims()
+    reshape_op = P.Reshape()
+    dtype = P.DType()
+    topk = P.TopK()
+    neg = P.Neg()
+    tranpose = P.Transpose()
+
+    def bprop(input_x, out, dout):
+        x_shape = input_x.shape
+        k = x_shape[axis]
+        rank = F.rank(input_x)
+        dvalue = dout[0]
+        if not descending:
+            input_x = neg(input_x)
+            dvalue = neg(dvalue)
+        if axis == -1 or (axis + 1) == rank:
+            transposition = None
+            top_k_input = input_x
+        else:
+            transposition = _get_transposition(axis, rank)
+            top_k_input = tranpose(input_x, transposition)
+
+        _, indices = topk(top_k_input, k)
+        ind_shape = indices.shape
+        top_k_input_shape = top_k_input.shape
+        in_lastdim = top_k_input_shape[-1]
+        ind_lastdim = ind_shape[-1]
+        ind_2d = reshape_op(indices, (-1, ind_lastdim))
+        outer_dim = ind_2d.shape[0]
+
+        indices_dtype = dtype(indices)
+        range_flatten_index = range_op(0, outer_dim * in_lastdim, in_lastdim, indices_dtype)
+
+        # expand_dims to (k, 1), then broadcast
+        ind = reshape_op(ind_2d + expand_dims(range_flatten_index, -1), (-1,))
+        x_shape_1d = get_1d_shape(top_k_input_shape)
+
+        if transposition is not None:
+            dvalue = tranpose(dvalue, invert_permutation(transposition))
+            out_grad = reshape_op(
+                scatter(expand_dims(ind, -1), reshape_op(dvalue, (-1,)), x_shape_1d), top_k_input_shape)
+            dx = tranpose(out_grad, invert_permutation(transposition))
+        else:
+            dx = reshape_op(scatter(expand_dims(ind, -1), reshape_op(dvalue, (-1,)), x_shape_1d), top_k_input_shape)
+        if not descending:
+            dx = neg(dx)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Identity)
+def get_bprop_identity(self):
+    """Generate bprop for Identity"""
+
+    def bprop(x, out, dout):
+        return (dout,)
 
     return bprop
 
@@ -394,17 +570,19 @@ def get_bprop_range(self):
 
     def bprop(x, out, dout):
         return (zeros_like(x),)
+
     return bprop
 
 
 @bprop_getters.register(P.Pack)
-def get_bprop_pack(self):
-    """Generate bprop for Pack"""
+@bprop_getters.register(P.Stack)
+def get_bprop_stack(self):
+    """Generate bprop for Stack"""
     axis = self.axis
 
     def bprop(x, out, dout):
-        pack_grad = P.Unpack(axis)
-        out = pack_grad(dout)
+        stack_grad = P.Unstack(axis)
+        out = stack_grad(dout)
         if is_sub_class(F.typeof(x), ms.list_):
             ret = []
             for item in out:
@@ -425,16 +603,17 @@ def get_bprop_reverse_v2(self):
         dx = reverse_grad(dout)
         return (dx,)
 
-    return  bprop
+    return bprop
 
-@bprop_getters.register(P.Unpack)
-def get_bprop_unpack(self):
-    """Generate bprop for Unpack"""
+
+@bprop_getters.register(P.Unstack)
+def get_bprop_unstack(self):
+    """Generate bprop for Unstack"""
     axis = self.axis
 
     def bprop(x, out, dout):
-        unpack_grad = P.Pack(axis)
-        out = unpack_grad(dout)
+        unstack_grad = P.Stack(axis)
+        out = unstack_grad(dout)
         return (out,)
 
     return bprop
@@ -489,7 +668,7 @@ def get_bprop_oneslike(self):
 
 @bprop_getters.register(P.ZerosLike)
 def get_bprop_zeroslike(self):
-    """Generate bprop for OnesLike"""
+    """Generate bprop for ZerosLike"""
 
     def bprop(x, out, dout):
         return (zeros_like(x),)
@@ -555,6 +734,7 @@ def get_bprop_scatter_non_aliasing_add_update(self):
 
     return bprop
 
+
 @bprop_getters.register(P.TensorScatterUpdate)
 def get_bprop_tensor_scatter_update(self):
     """Generate bprop for TensorScatterUpdate"""
@@ -569,11 +749,22 @@ def get_bprop_tensor_scatter_update(self):
     return bprop
 
 
+@bprop_getters.register(P.TensorScatterAdd)
+def get_bprop_tensor_scatter_add(self):
+    """Generate bprop for TensorScatterAdd"""
+    gather_nd = P.GatherNd()
+
+    def bprop(x, indices, update, out, dout):
+        update_grad = gather_nd(dout, indices)
+        return dout, zeros_like(indices), update_grad
+
+    return bprop
+
 
 @bprop_getters.register(P.ScatterMax)
 def get_bprop_scatter_max(self):
     """Generate bprop for ScatterMax"""
-    gather = P.GatherV2()
+    gather = P.Gather()
 
     def bprop(x, indices, update, out, dout):
         return dout, zeros_like(indices), gather(dout, indices, 0)
@@ -645,13 +836,13 @@ def get_bprop_diag_part(self):
     return bprop
 
 
-def _GatherDropNegatives(params,
-                         ids,
-                         zero_clipped_indices=None,
-                         is_positive=None):
+def _gather_drop_negatives(params,
+                           ids,
+                           zero_clipped_indices=None,
+                           is_positive=None):
     """Helper function for unsorted segment ops."""
     maximum = P.Maximum()
-    gather = P.GatherV2()
+    gather = P.Gather()
     greater_equal = P.GreaterEqual()
     rank = P.Rank()
     fill = P.Fill()
@@ -673,12 +864,33 @@ def _GatherDropNegatives(params,
     return (select(is_positive, gathered, zero_slice), zero_clipped_indices, is_positive)
 
 
+def _unsorted_segment_min_or_max_grad(x, segment_ids, num_segments, out, dout):
+    """Gradient for UnsortedSegmentMin or UnsortedSegmentMax"""
+    equal = P.Equal()
+    cast = P.Cast()
+    divide = P.RealDiv()
+    get_dtype = P.DType()
+    select = P.Select()
+
+    gathered_outputs, zero_clipped_indices, is_positive = _gather_drop_negatives(out, segment_ids, None, None)
+    is_selected = equal(x, gathered_outputs)
+    is_selected = logical_and(is_selected, is_positive)
+    num_selected = unsorted_segment_sum(cast(is_selected, get_dtype(dout)),
+                                        segment_ids, num_segments)
+    weighted_grads = divide(dout, num_selected)
+    gathered_grads, _, _ = _gather_drop_negatives(weighted_grads, None,
+                                                  zero_clipped_indices, is_positive)
+    zeros = zeros_like(gathered_grads)
+    return select(is_selected, gathered_grads, zeros), zeros_like(segment_ids), zeros_like(num_segments)
+
+
 @bprop_getters.register(P.UnsortedSegmentSum)
 def get_bprop_unsorted_segment_sum(self):
     """Generate bprop for UnsortedSegmentSum"""
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        return _GatherDropNegatives(dout, segment_ids)[0], zeros_like(segment_ids), zeros_like(num_segments)
+        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
+               zeros_like(num_segments)
 
     return bprop
 
@@ -686,23 +898,20 @@ def get_bprop_unsorted_segment_sum(self):
 @bprop_getters.register(P.UnsortedSegmentMin)
 def get_bprop_unsorted_segment_min(self):
     """Generate bprop for UnsortedSegmentMin"""
-    equal = P.Equal()
-    cast = P.Cast()
-    divide = P.RealDiv()
-    get_dtype = P.DType()
-    select = P.Select()
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        gathered_outputs, zero_clipped_indices, is_positive = _GatherDropNegatives(out, segment_ids)
-        is_selected = equal(x, gathered_outputs)
-        is_selected = logical_and(is_selected, is_positive)
-        num_selected = unsorted_segment_sum(cast(is_selected, get_dtype(dout)),
-                                            segment_ids, num_segments)
-        weighted_grads = divide(dout, num_selected)
-        gathered_grads, _, _ = _GatherDropNegatives(weighted_grads, None,
-                                                    zero_clipped_indices, is_positive)
-        zeros = zeros_like(gathered_grads)
-        return select(is_selected, gathered_grads, zeros), zeros_like(segment_ids), zeros_like(num_segments)
+        return _unsorted_segment_min_or_max_grad(x, segment_ids, num_segments, out, dout)
+
+    return bprop
+
+
+@bprop_getters.register(P.UnsortedSegmentMax)
+def get_bprop_unsorted_segment_max(self):
+    """Generate bprop for UnsortedSegmentMax"""
+
+    def bprop(x, segment_ids, num_segments, out, dout):
+        return _unsorted_segment_min_or_max_grad(x, segment_ids, num_segments, out, dout)
+
     return bprop
 
 
@@ -712,7 +921,7 @@ def get_bprop_unsorted_segment_prod(self):
     equal = P.Equal()
     cast = P.Cast()
     select = P.Select()
-    gather = P.GatherV2()
+    gather = P.Gather()
     greater = P.Greater()
     ones_like = P.OnesLike()
     maximum = P.Maximum()
@@ -729,7 +938,7 @@ def get_bprop_unsorted_segment_prod(self):
         gathered_non_zero_prod = gather(non_zero_prod, zero_clipped_indices, 0)
         prod_divided_by_x = gathered_prod / x
         partial_derivative = select(is_zero, gathered_non_zero_prod, prod_divided_by_x)
-        gathered_grad, _, _ = _GatherDropNegatives(grad, segment_ids, zero_clipped_indices)
+        gathered_grad, _, _ = _gather_drop_negatives(grad, segment_ids, zero_clipped_indices, None)
         dx = gathered_grad * partial_derivative
         return dx, zeros_like(segment_ids), zeros_like(num_segments)
 
@@ -764,9 +973,11 @@ def get_bprop_batch_to_space(self):
 def get_bprop_space_to_batch_nd(self):
     """Generate bprop for SpaceToBatchND"""
     space_to_batch_nd_grad = P.BatchToSpaceND(self.block_shape, self.paddings)
+
     def bprop(x, out, dout):
         dx = space_to_batch_nd_grad(dout)
         return (dx,)
+
     return bprop
 
 
@@ -774,20 +985,23 @@ def get_bprop_space_to_batch_nd(self):
 def get_bprop_batch_to_space_nd(self):
     """Generate bprop for BatchToSpaceND"""
     batch_to_space_nd_grad = P.SpaceToBatchND(self.block_shape, self.crops)
+
     def bprop(x, out, dout):
         dx = batch_to_space_nd_grad(dout)
         return (dx,)
+
     return bprop
+
 
 @bprop_getters.register(P.BroadcastTo)
 def get_bprop_broadcast_to(self):
     """Generate bprop for BroadcastTo"""
     reduce_keep_dim = P.ReduceSum(keep_dims=True)
-    broadcast_shape = self.shape
 
     def bprop(x, out, dout):
         x_shape = shape_op(x)
         dout_shape = shape_op(dout)
+        broadcast_shape = shape_op(out)
 
         if x_shape == dout_shape:
             return (dout,)
@@ -795,6 +1009,7 @@ def get_bprop_broadcast_to(self):
         reduced_grad = reduce_keep_dim(dout, reduction_axes)
         dx = reshape(reduced_grad, x_shape)
         return (dx,)
+
     return bprop
 
 
@@ -806,6 +1021,7 @@ def get_bprop_reverse_sequence(self):
     def bprop(x, seq_lengths, out, dout):
         dx = reverse_sequence_grad(dout, seq_lengths)
         return dx, zeros_like(seq_lengths)
+
     return bprop
 
 
@@ -813,9 +1029,11 @@ def get_bprop_reverse_sequence(self):
 def get_bprop_trans_shape(self):
     """Generate bprop for TransShape"""
     op = P.TransShape()
+
     def bprop(x, shape, out, dout):
         dx = op(dout, shape_op(x))
         return (dx, zeros_like(shape))
+
     return bprop
 
 
@@ -823,7 +1041,21 @@ def get_bprop_trans_shape(self):
 def get_bprop_unique(self):
     """Generate bprop for Unique"""
     op = G.UniqueGrad()
+
     def bprop(x, out, dout):
         dx = op(dout, out)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.MaskedSelect)
+def get_bprop_masked_select(self):
+    """Generate bprop for MaskedSelect"""
+    op = G.MaskedSelectGrad()
+
+    def bprop(x, mask, out, dout):
+        dx = op(x, mask, dout)
+        return (dx, zeros_like(mask))
+
     return bprop

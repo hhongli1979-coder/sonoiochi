@@ -27,7 +27,8 @@
 
 #include "pybind11/pybind11.h"
 #include "ir/anf.h"
-#include "utils/primitive_py.h"
+#include "pybind_api/ir/primitive_py.h"
+#include "pipeline/jit/parse/parse.h"
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
@@ -49,20 +50,24 @@ enum PynativeStatusCode {
 enum RunOpArgsEnum { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 
 struct OpExecInfo {
+  bool is_dynamic_shape = false;
+  bool is_mixed_precision_cast = false;
+  size_t next_input_index = 0;
   std::string op_name;
-  std::string prim_id;
+  std::string op_info;
+  std::string next_op_name = "";
   PrimitivePyPtr py_primitive;
   AbstractBasePtr abstract;
-  ValuePtr value = nullptr;
 
   py::list op_inputs;
-  py::dict op_attrs;
-  std::vector<bool> inputs_mask;
+  std::vector<int64_t> inputs_mask;
 };
 using OpExecInfoPtr = std::shared_ptr<OpExecInfo>;
-OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
 
-const std::set<std::string> ignore_infer_prim = {"make_ref", "mixed_precision_cast"};
+const std::set<std::string> ignore_infer_prim = {"mixed_precision_cast"};
+const std::set<std::string> force_infer_prim = {"TopK", "DropoutGenMask"};
+const std::set<std::string> dynamic_shape_const_input_to_attr = {"Cast", "ExpandDims", "Reshape", "EmbeddingLookup",
+                                                                 "Transpose"};
 }  // namespace pynative
 }  // namespace mindspore
 

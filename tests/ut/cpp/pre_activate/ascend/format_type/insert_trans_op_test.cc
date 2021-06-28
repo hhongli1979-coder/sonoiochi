@@ -39,7 +39,7 @@ class TestHWInsertTransOp : public BackendCommon {
   ~TestHWInsertTransOp() override = default;
   FuncGraphPtr GetSingleOutputGraph(std::string func_name, std::string sub_func_name, std::string format) {
     FuncGraphPtr g = getPyFun_.CallAndParseRet(func_name, sub_func_name);
-    std::vector<int> shp{2, 32, 224, 224};
+    std::vector<int64_t> shp{2, 32, 224, 224};
     auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
     AbstractBasePtrList args_spec_list{x_abstract, x_abstract};
     auto fg = GetKernelGraph(g, args_spec_list);
@@ -50,8 +50,8 @@ class TestHWInsertTransOp : public BackendCommon {
     KernelBuildInfoBuilder builder;
     builder.SetInputsFormat({format, format});
     builder.SetInputsDeviceType({kFloat16->type_id(), kFloat16->type_id()});
-    builder.SetInputsReshapeType({{},{}});
-    builder.SetOutputsReshapeType({});
+    builder.SetInputsReshapeType({"", ""});
+    builder.SetOutputsReshapeType({""});
     builder.SetOutputsFormat({format});
     builder.SetOutputsDeviceType({kFloat16->type_id()});
     add->set_kernel_info(std::make_shared<device::KernelInfo>());
@@ -60,7 +60,7 @@ class TestHWInsertTransOp : public BackendCommon {
   }
   FuncGraphPtr GetMutilpleOutputGraph(std::string func_name, std::string sub_func_name, std::string format) {
     FuncGraphPtr g = getPyFun_.CallAndParseRet(func_name, sub_func_name);
-    std::vector<int> shp{2, 32, 224, 224};
+    std::vector<int64_t> shp{2, 32, 224, 224};
     auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
     AbstractBasePtrList args_spec_list{x_abstract};
     auto fg = GetKernelGraph(g, args_spec_list);
@@ -72,8 +72,8 @@ class TestHWInsertTransOp : public BackendCommon {
     EXPECT_NE(ret->input(1)->cast<CNodePtr>()->input(1)->cast<CNodePtr>()->input(1), nullptr);
     auto max_pool = ret->input(1)->cast<CNodePtr>()->input(1)->cast<CNodePtr>()->input(1);
     KernelBuildInfoBuilder builder;
-    builder.SetInputsReshapeType({{}});
-    builder.SetOutputsReshapeType({{},{}});
+    builder.SetInputsReshapeType({""});
+    builder.SetOutputsReshapeType({"", ""});
     builder.SetInputsFormat({kOpFormat_DEFAULT});
     builder.SetInputsDeviceType({kFloat16->type_id()});
     builder.SetOutputsFormat({format, format});
@@ -92,8 +92,8 @@ class MockInsertTransOpKernelSelectTrans4Dto5D : public KernelSelect {
   ~MockInsertTransOpKernelSelectTrans4Dto5D() override = default;
   void SelectKernel(const CNodePtr &cnode) override {
     KernelBuildInfoBuilder builder;
-    builder.SetInputsReshapeType({{}});
-    builder.SetOutputsReshapeType({{}});
+    builder.SetInputsReshapeType({""});
+    builder.SetOutputsReshapeType({""});
     builder.SetInputsFormat({"NCHW"});
     builder.SetInputsDeviceType({kFloat16->type_id()});
     builder.SetOutputsFormat({"NC1HWC0"});
@@ -112,7 +112,7 @@ TEST_F(TestHWInsertTransOp, test_insert_trans_op_for_single_output) {
    */
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  ms_context->set_execution_mode(kGraphMode);
+  ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   auto fg = GetSingleOutputGraph("test_insert_trans_op_for_single_output", "before", "NC1HWC0");
   // Do insert_trans_op_ pass of hardware opt
   auto graph_optimizer = std::make_shared<opt::GraphOptimizer>();

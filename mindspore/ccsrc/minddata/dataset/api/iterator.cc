@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,99 +13,147 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "minddata/dataset/include/iterator.h"
-#include "minddata/dataset/core/client.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/iterator.h"
+#include "minddata/dataset/engine/consumers/pull_based_tree_consumer.h"
+#include "minddata/dataset/engine/consumers/tree_consumer.h"
+#include "minddata/dataset/engine/runtime_context.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+
+Iterator::Iterator() : consumer_(nullptr) {}
+Iterator::~Iterator() { Stop(); }
 
 // Get the next row from the data pipeline.
-void Iterator::GetNextRow(TensorMap *row) {
-  Status rc = iterator_->GetNextAsMap(row);
+Status Iterator::GetNextRowCharIF(MSTensorMapChar *row) {
+  // Clean data row
+  row->clear();
+  std::unordered_map<std::string, std::shared_ptr<dataset::Tensor>> md_map;
+  Status rc = consumer_->GetNextAsMap(&md_map);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetNextRow: Failed to get next row.";
+    MS_LOG(ERROR) << "GetNextRow: Failed to get next row. Error status: " << rc;
     row->clear();
+    return rc;
   }
+  for (auto de_tensor : md_map) {
+    std::vector<char> col_name(de_tensor.first.begin(), de_tensor.first.end());
+    row->insert(std::make_pair(col_name, mindspore::MSTensor(std::make_shared<DETensor>(de_tensor.second))));
+  }
+
+  return Status::OK();
+}
+
+// Get the next row from the data pipeline.
+Status Iterator::GetNextRow(MSTensorVec *row) {
+  // Clean data row
+  row->clear();
+  // create a dataset tensor row and fetch. Then we convert the output to MSTensor
+  std::vector<std::shared_ptr<dataset::Tensor>> md_row;
+  Status rc = consumer_->GetNextAsVector(&md_row);
+  if (rc.IsError()) {
+    row->clear();
+    return rc;
+  }
+  std::transform(md_row.begin(), md_row.end(), std::back_inserter(*row),
+                 [](auto t) { return mindspore::MSTensor(std::make_shared<DETensor>(t)); });
+  return Status::OK();
 }
 
 // Shut down the data pipeline.
 void Iterator::Stop() {
-  // Releasing the iterator_ unique_ptre. This should trigger the destructor of iterator_.
-  iterator_.reset();
-
-  // Release ownership of tree_ shared pointer. This will decrement the ref count.
-  tree_.reset();
+  if (runtime_context_ != nullptr) {
+    Status rc = runtime_context_->Terminate();
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << rc.ToString();
+    }
+  }
 }
 
 // Function to build and launch the execution tree.
-Status Iterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds) {
-  // One time init
-  Status rc;
-  rc = GlobalInit();
-  RETURN_IF_NOT_OK(rc);
-
-  // Instantiate the execution tree
-  tree_ = std::make_shared<ExecutionTree>();
-
-  // Iterative BFS converting Dataset tree into runtime Execution tree.
-  std::queue<std::pair<std::shared_ptr<Dataset>, std::shared_ptr<DatasetOp>>> q;
-
-  if (ds == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Input is null pointer");
-  } else {
-    // Convert the current root node.
-    auto root_ops = ds->Build();
-    if (root_ops.empty()) {
-      RETURN_STATUS_UNEXPECTED("Node operation returned nothing");
-    }
-
-    auto root_op = root_ops.front();
-
-    RETURN_UNEXPECTED_IF_NULL(root_op);
-
-    RETURN_IF_NOT_OK(tree_->AssociateNode(root_op));
-
-    q.push(std::make_pair(ds, root_op));
-
-    // Traverse down to the children and convert them to the corresponding DatasetOps (i.e. execution tree nodes)
-    while (!q.empty()) {
-      auto node_pair = q.front();
-      q.pop();
-      // Iterate through all the direct children of the first element in our BFS queue
-      for (auto child : node_pair.first->children) {
-        auto child_ops = child->Build();
-        if (child_ops.empty()) {
-          RETURN_STATUS_UNEXPECTED("Node operation returned nothing");
-        }
-        auto node_op = node_pair.second;
-        // Iterate through all the DatasetOps returned by calling Build on the last Dataset object, associate them
-        // with the execution tree and add the child and parent relationship between the nodes
-        // Note that some Dataset objects might return more than one DatasetOps
-        // e.g. MapDataset will return MapOp and ProjectOp if project_columns is set for MapDataset
-        for (auto child_op : child_ops) {
-          RETURN_IF_NOT_OK(tree_->AssociateNode(child_op));
-          RETURN_IF_NOT_OK(node_op->AddChild(child_op));
-          node_op = child_op;
-        }
-        // Add the child and the last element of the returned DatasetOps (which is now the leaf node in our current
-        // execution tree) to the BFS queue
-        q.push(std::make_pair(child, child_ops.back()));
-      }
-    }
-    RETURN_IF_NOT_OK(tree_->AssignRoot(root_op));
-  }
-
-  // Launch the execution tree.
-  RETURN_IF_NOT_OK(tree_->Prepare());
-  RETURN_IF_NOT_OK(tree_->Launch());
-  iterator_ = std::make_unique<DatasetIterator>(tree_);
-  RETURN_UNEXPECTED_IF_NULL(iterator_);
-
-  return rc;
+Status Iterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds, int32_t num_epochs) {
+  runtime_context_ = std::make_unique<NativeRuntimeContext>();
+  RETURN_IF_NOT_OK(runtime_context_->Init());
+  auto consumer = std::make_unique<IteratorConsumer>(num_epochs);
+  consumer_ = consumer.get();
+  RETURN_IF_NOT_OK(consumer->Init(ds->IRNode()));
+  runtime_context_->AssignConsumer(std::move(consumer));
+  return Status::OK();
 }
 
-}  // namespace api
+PullIterator::PullIterator() : pull_consumer_(nullptr) {}
+// Get the next row from the data pipeline.
+Status PullIterator::GetRows(int32_t num_rows, std::vector<MSTensorVec> *const row) {
+  for (int i = 0; i < num_rows; i++) {
+    std::vector<std::shared_ptr<dataset::Tensor>> md_row;
+    Status rc = pull_consumer_->GetNextAsVector(&md_row);
+
+    if (rc.IsError()) {
+      row->clear();
+      MS_LOG(ERROR) << "GetNextRow: Failed to get next row. Error status: " << rc;
+      return rc;
+    }
+
+    MSTensorVec ms_row = {};
+    for (auto de_tensor : md_row) {
+      CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(), "Apply transform failed, output tensor has no data");
+      ms_row.push_back(mindspore::MSTensor(std::make_shared<DETensor>(de_tensor)));
+    }
+    row->push_back(ms_row);
+  }
+  return Status::OK();
+}
+
+Status PullIterator::GetNextRow(MSTensorVec *const row) {
+  CHECK_FAIL_RETURN_UNEXPECTED(pull_consumer_ != nullptr, "Consumer is nullptr.");
+  std::vector<std::shared_ptr<dataset::Tensor>> md_row;
+  Status rc = pull_consumer_->GetNextAsVector(&md_row);
+  if (rc.IsError()) {
+    row->clear();
+    MS_LOG(ERROR) << "GetNextRow: Failed to get next row. Error status: " << rc;
+    return rc;
+  }
+
+  for (auto de_tensor : md_row) {
+    CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(), "Apply transform failed, output tensor has no data");
+    row->push_back(mindspore::MSTensor(std::make_shared<DETensor>(de_tensor)));
+  }
+  return Status::OK();
+}
+
+// Function to build and launch the execution tree. This function kicks off a different type of consumer
+// for the tree, the reason why this is the case is due to the fact that PullBasedIterator does not need
+// to instantiate threads for each op. As such, the call to the consumer will by pass the execution tree.
+Status PullIterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds) {
+  if (pull_consumer_ == nullptr) pull_consumer_ = std::make_unique<PullBasedIteratorConsumer>();
+  RETURN_IF_NOT_OK(pull_consumer_->Init(std::move(ds->IRNode())));
+  return Status::OK();
+}
+
+Iterator::_Iterator::_Iterator(Iterator *lt) : lt_{lt}, cur_row_{nullptr} {
+  if (lt_) {
+    cur_row_ = new MSTensorMap();
+    Status rc = lt_->GetNextRow(cur_row_);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "Error getting next row. Message: " << rc;
+      cur_row_ = nullptr;
+    }
+  }
+}
+Iterator::_Iterator &Iterator::_Iterator::operator++() {
+  if (lt_) {
+    ++ind_;
+    Status rc = lt_->GetNextRow(cur_row_);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "Error getting next row. Message: " << rc;
+      cur_row_ = nullptr;
+    }
+  }
+  if (cur_row_ && cur_row_->size() == 0) {
+    delete cur_row_;
+    cur_row_ = nullptr;
+  }
+  return *this;
+}
 }  // namespace dataset
 }  // namespace mindspore

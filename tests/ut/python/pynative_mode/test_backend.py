@@ -14,6 +14,7 @@
 # ============================================================================
 """ test_backend """
 import os
+import shutil
 import pytest
 
 import mindspore.nn as nn
@@ -33,7 +34,7 @@ class Net(nn.Cell):
 
     def __init__(self):
         super(Net, self).__init__()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.x = Parameter(initializer('normal', [1, 3, 3, 4]), name='x')
         self.y = Parameter(initializer('normal', [1, 3, 3, 4]), name='y')
 
@@ -86,6 +87,6 @@ def teardown_module():
         if not os.path.exists(item_name):
             continue
         if os.path.isdir(item_name):
-            os.rmdir(item_name)
+            shutil.rmtree(item_name)
         elif os.path.isfile(item_name):
             os.remove(item_name)

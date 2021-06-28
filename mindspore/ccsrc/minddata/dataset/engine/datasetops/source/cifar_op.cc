@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,138 +18,46 @@
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
+#include <set>
 #include <utility>
 
-#include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
-#include "minddata/dataset/engine/opt/pass.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace dataset {
+
 constexpr uint32_t kCifarImageHeight = 32;
 constexpr uint32_t kCifarImageWidth = 32;
 constexpr uint32_t kCifarImageChannel = 3;
 constexpr uint32_t kCifarBlockImageNum = 5;
 constexpr uint32_t kCifarImageSize = kCifarImageHeight * kCifarImageWidth * kCifarImageChannel;
-
-CifarOp::Builder::Builder() : sampler_(nullptr) {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  num_workers_ = cfg->num_parallel_workers();
-  rows_per_buffer_ = cfg->rows_per_buffer();
-  op_connect_size_ = cfg->op_connector_size();
-  cifar_type_ = kCifar10;
-}
-
-Status CifarOp::Builder::Build(std::shared_ptr<CifarOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  if (sampler_ == nullptr) {
-    const int64_t num_samples = 0;
-    const int64_t start_index = 0;
-    sampler_ = std::make_shared<SequentialSampler>(start_index, num_samples);
-  }
-  schema_ = std::make_unique<DataSchema>();
-  TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_IF_NOT_OK(schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
-  if (cifar_type_ == kCifar10) {
-    RETURN_IF_NOT_OK(
-      schema_->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-  } else {
-    RETURN_IF_NOT_OK(schema_->AddColumn(
-      ColDescriptor("coarse_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-    TensorShape another_scalar = TensorShape::CreateScalar();
-    RETURN_IF_NOT_OK(schema_->AddColumn(
-      ColDescriptor("fine_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &another_scalar)));
-  }
-
-  *ptr = std::make_shared<CifarOp>(cifar_type_, num_workers_, rows_per_buffer_, dir_, op_connect_size_,
-                                   std::move(schema_), std::move(sampler_));
-  return Status::OK();
-}
-
-Status CifarOp::Builder::SanityCheck() {
-  Path dir(dir_);
-  std::string err_msg;
-  err_msg += dir.IsDirectory() == false ? "Cifar path is invalid or not set\n" : "";
-  err_msg += num_workers_ <= 0 ? "Num of parallel workers is negative or 0\n" : "";
-  return err_msg.empty() ? Status::OK() : Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, err_msg);
-}
-
-CifarOp::CifarOp(CifarType type, int32_t num_works, int32_t rows_per_buf, const std::string &file_dir,
-                 int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<Sampler> sampler)
-    : ParallelOp(num_works, queue_size, std::move(sampler)),
+CifarOp::CifarOp(CifarType type, const std::string &usage, int32_t num_works, const std::string &file_dir,
+                 int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler)
+    : MappableLeafOp(num_works, queue_size, std::move(sampler)),
       cifar_type_(type),
-      rows_per_buffer_(rows_per_buf),
+      usage_(usage),
       folder_path_(file_dir),
-      data_schema_(std::move(data_schema)),
-      row_cnt_(0),
-      buf_cnt_(0) {
+      data_schema_(std::move(data_schema)) {
   constexpr uint64_t kUtilQueueSize = 512;
   cifar_raw_data_block_ = std::make_unique<Queue<std::vector<unsigned char>>>(kUtilQueueSize);
   io_block_queues_.Init(num_workers_, queue_size);
 }
 
-// Main logic, Register Queue with TaskGroup, launch all threads and do the functor's work
-Status CifarOp::operator()() {
-  RETURN_IF_NOT_OK(LaunchThreadsAndInitOp());
-  std::unique_ptr<DataBuffer> sampler_buffer;
-  RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
-  while (true) {  // each iterator is 1 epoch
-    std::vector<int64_t> keys;
-    keys.reserve(rows_per_buffer_);
-    while (sampler_buffer->eoe() == false) {
-      TensorRow sample_row;
-      RETURN_IF_NOT_OK(sampler_buffer->PopRow(&sample_row));
-      std::shared_ptr<Tensor> sample_ids = sample_row[0];
-      for (auto itr = sample_ids->begin<int64_t>(); itr != sample_ids->end<int64_t>(); itr++) {
-        keys.push_back(*itr);
-        row_cnt_++;
-        if ((*itr) >= num_rows_) continue;  // index out of bound, skipping
-        if (row_cnt_ % rows_per_buffer_ == 0) {
-          RETURN_IF_NOT_OK(io_block_queues_[buf_cnt_++ % num_workers_]->Add(
-            std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone))));
-          keys.clear();
-        }
-      }
-      RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
-    }
-    if (keys.empty() == false) {
-      RETURN_IF_NOT_OK(io_block_queues_[(buf_cnt_++) % num_workers_]->Add(
-        std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone))));
-    }
-    if (IsLastIteration()) {
-      RETURN_IF_NOT_OK(
-        io_block_queues_[(buf_cnt_++) % num_workers_]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockFlagEoe)));
-      RETURN_IF_NOT_OK(
-        io_block_queues_[(buf_cnt_++) % num_workers_]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockFlagEof)));
-      for (int32_t i = 0; i < num_workers_; i++) {
-        RETURN_IF_NOT_OK(
-          io_block_queues_[i]->Add(std::make_unique<IOBlock>(std::vector<int64_t>(), IOBlock::kDeIoBlockNone)));
-      }
-      return Status::OK();
-    } else {  // not the last repeat. Acquire lock, sleeps master thread, wait for the wake-up from reset
-      RETURN_IF_NOT_OK(
-        io_block_queues_[(buf_cnt_++) % num_workers_]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockFlagEoe)));
-      RETURN_IF_NOT_OK(wp_.Wait());  // Master thread goes to sleep after it has made all the IOBlocks
-      wp_.Clear();
-      RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
-    }
-    UpdateRepeatAndEpochCounter();
-  }
-}
-
 Status CifarOp::LaunchThreadsAndInitOp() {
   if (tree_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("tree_ not set");
+    RETURN_STATUS_UNEXPECTED("Pipeline init failed, Execution tree not set.");
   }
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
+    "Get cifar data block", std::bind(&CifarOp::ReadCifarBlockDataAsync, this), nullptr, id()));
   RETURN_IF_NOT_OK(
-    tree_->AllTasks()->CreateAsyncTask("Get cifar data block", std::bind(&CifarOp::ReadCifarBlockDataAsync, this)));
-  RETURN_IF_NOT_OK(tree_->LaunchWorkers(num_workers_, std::bind(&CifarOp::WorkerEntry, this, std::placeholders::_1)));
+    tree_->LaunchWorkers(num_workers_, std::bind(&CifarOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   TaskManager::FindMe()->Post();
   // The order of the following 2 functions must not be changed!
   RETURN_IF_NOT_OK(ParseCifarData());  // Parse cifar data and get num rows, blocking
@@ -157,63 +65,27 @@ Status CifarOp::LaunchThreadsAndInitOp() {
   return Status::OK();
 }
 
-// contains the main logic of pulling a IOBlock from IOBlockQueue, load a buffer and push the buffer to out_connector_
-// IMPORTANT: 1 IOBlock produces 1 DataBuffer
-Status CifarOp::WorkerEntry(int32_t worker_id) {
-  TaskManager::FindMe()->Post();
-  int64_t buffer_id = worker_id;
-  std::unique_ptr<IOBlock> io_block;
-  RETURN_IF_NOT_OK(io_block_queues_[worker_id]->PopFront(&io_block));
-  while (io_block != nullptr) {
-    if (io_block->eoe() == true) {
-      RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE)));
-      buffer_id = worker_id;
-    } else if (io_block->eof() == true) {
-      RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF)));
-    } else {
-      std::vector<int64_t> keys;
-      RETURN_IF_NOT_OK(io_block->GetKeys(&keys));
-      if (keys.empty() == true) {
-        return Status::OK();  // empty key is a quit signal for workers
-      }
-      std::unique_ptr<DataBuffer> db = std::make_unique<DataBuffer>(buffer_id, DataBuffer::kDeBFlagNone);
-      RETURN_IF_NOT_OK(LoadBuffer(keys, &db));
-      RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::move(db)));
-      buffer_id += num_workers_;
-    }
-    RETURN_IF_NOT_OK(io_block_queues_[worker_id]->PopFront(&io_block));
-  }
-  RETURN_STATUS_UNEXPECTED("Unexpected nullptr received in worker");
-}
-
-// Load 1 TensorRow (image,label). 1 function call produces 1 TensorTow in a DataBuffer
-Status CifarOp::LoadTensorRow(uint64_t index, TensorRow *trow) {
+// Load 1 TensorRow (image,label). 1 function call produces 1 TensorTow
+Status CifarOp::LoadTensorRow(row_id_type index, TensorRow *trow) {
   std::shared_ptr<Tensor> label;
   std::shared_ptr<Tensor> fine_label;
   std::shared_ptr<Tensor> ori_image = cifar_image_label_pairs_[index].first;
   std::shared_ptr<Tensor> copy_image;
+  uint64_t path_index = std::ceil(index / kCifarBlockImageNum);
   RETURN_IF_NOT_OK(Tensor::CreateFromTensor(ori_image, &copy_image));
   RETURN_IF_NOT_OK(Tensor::CreateScalar(cifar_image_label_pairs_[index].second[0], &label));
 
   if (cifar_image_label_pairs_[index].second.size() > 1) {
     RETURN_IF_NOT_OK(Tensor::CreateScalar(cifar_image_label_pairs_[index].second[1], &fine_label));
     (*trow) = TensorRow(index, {copy_image, std::move(label), std::move(fine_label)});
+    // Add file path info
+    trow->setPath({path_record_[path_index], path_record_[path_index], path_record_[path_index]});
   } else {
     (*trow) = TensorRow(index, {copy_image, std::move(label)});
+    // Add file path info
+    trow->setPath({path_record_[path_index], path_record_[path_index]});
   }
 
-  return Status::OK();
-}
-
-// Looping over LoadTensorRow to make 1 DataBuffer. 1 function call produces 1 buffer
-Status CifarOp::LoadBuffer(const std::vector<int64_t> &keys, std::unique_ptr<DataBuffer> *db) {
-  std::unique_ptr<TensorQTable> deq = std::make_unique<TensorQTable>();
-  for (const int64_t &key : keys) {
-    TensorRow trow;
-    RETURN_IF_NOT_OK(LoadTensorRow(key, &trow));
-    deq->push_back(std::move(trow));
-  }
-  (*db)->set_tensor_table(std::move(deq));
   return Status::OK();
 }
 
@@ -231,20 +103,6 @@ void CifarOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-// Reset Sampler and wakeup Master thread (functor)
-Status CifarOp::Reset() {
-  RETURN_IF_NOT_OK(sampler_->ResetSampler());
-  row_cnt_ = 0;
-  wp_.Set();  // wake up master thread after reset is done
-  return Status::OK();
-}
-
-// hand shake with Sampler, allow Sampler to call RandomAccessOp's functions to get NumRows
-Status CifarOp::InitSampler() {
-  RETURN_IF_NOT_OK(sampler_->HandshakeRandomAccessOp(this));
-  return Status::OK();
-}
-
 Status CifarOp::ReadCifarBlockDataAsync() {
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(GetCifarFiles());
@@ -258,22 +116,38 @@ Status CifarOp::ReadCifarBlockDataAsync() {
 }
 
 Status CifarOp::ReadCifar10BlockData() {
+  // CIFAR 10 has 6 bin files. data_batch_1.bin ... data_batch_5.bin and 1 test_batch.bin file
+  // each of the file has exactly 10K images and labels and size is 30,730 KB
+  // each image has the dimension of 32 x 32 x 3 = 3072 plus 1 label (label has 10 classes) so each row has 3073 bytes
   constexpr uint32_t num_cifar10_records = 10000;
   uint32_t block_size = (kCifarImageSize + 1) * kCifarBlockImageNum;  // about 2M
   std::vector<unsigned char> image_data(block_size * sizeof(unsigned char), 0);
   for (auto &file : cifar_files_) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in.is_open()) {
-      std::string err_msg = file + " can not be opened.";
-      RETURN_STATUS_UNEXPECTED(err_msg);
+    // check the validity of the file path
+    Path file_path(file);
+    CHECK_FAIL_RETURN_UNEXPECTED(file_path.Exists() && !file_path.IsDirectory(),
+                                 "Invalid file, failed to find cifar10 file: " + file);
+    std::string file_name = file_path.Basename();
+
+    if (usage_ == "train") {
+      if (file_name.find("data_batch") == std::string::npos) continue;
+    } else if (usage_ == "test") {
+      if (file_name.find("test_batch") == std::string::npos) continue;
+    } else {  // get all the files that contain the word batch, aka any cifar 100 files
+      if (file_name.find("batch") == std::string::npos) continue;
     }
+
+    std::ifstream in(file, std::ios::binary);
+    CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar10 file: " + file +
+                                                 ", make sure file not damaged or permission denied.");
 
     for (uint32_t index = 0; index < num_cifar10_records / kCifarBlockImageNum; ++index) {
       (void)in.read(reinterpret_cast<char *>(&(image_data[0])), block_size * sizeof(unsigned char));
-      if (in.fail()) {
-        RETURN_STATUS_UNEXPECTED("Fail to read cifar file" + file);
-      }
+      CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid data, failed to read data from cifar10 file: " + file +
+                                                 ", re-download dataset(make sure it is CIFAR-10 binary version).");
       (void)cifar_raw_data_block_->EmplaceBack(image_data);
+      // Add file path info
+      path_record_.push_back(file);
     }
     in.close();
   }
@@ -283,34 +157,43 @@ Status CifarOp::ReadCifar10BlockData() {
 }
 
 Status CifarOp::ReadCifar100BlockData() {
-  uint32_t num_cifar100_records = 0;                                  // test:10000, train:50000
+  // CIFAR 100 has 2 bin files. train.bin (60K imgs)  153,700KB and test.bin (30,740KB) (10K imgs)
+  // each img has two labels. Each row then is 32 * 32 *5 + 2 = 3,074 Bytes
+  uint32_t num_cifar100_records = 0;  // test:10000, train:50000
+  constexpr uint32_t num_cifar100_test_records = 10000;
+  constexpr uint32_t num_cifar100_train_records = 50000;
   uint32_t block_size = (kCifarImageSize + 2) * kCifarBlockImageNum;  // about 2M
   std::vector<unsigned char> image_data(block_size * sizeof(unsigned char), 0);
   for (auto &file : cifar_files_) {
-    int pos = file.find_last_of('/');
-    if (pos == std::string::npos) {
-      RETURN_STATUS_UNEXPECTED("Invalid cifar100 file path");
-    }
-    std::string file_name(file.substr(pos + 1));
+    // check the validity of the file path
+    Path file_path(file);
+    CHECK_FAIL_RETURN_UNEXPECTED(file_path.Exists() && !file_path.IsDirectory(),
+                                 "Invalid file, failed to find cifar100 file: " + file);
+    std::string file_name = file_path.Basename();
+
+    // if usage is train/test, get only these 2 files
+    if (usage_ == "train" && file_name.find("train") == std::string::npos) continue;
+    if (usage_ == "test" && file_name.find("test") == std::string::npos) continue;
+
     if (file_name.find("test") != std::string::npos) {
-      num_cifar100_records = 10000;
+      num_cifar100_records = num_cifar100_test_records;
     } else if (file_name.find("train") != std::string::npos) {
-      num_cifar100_records = 50000;
+      num_cifar100_records = num_cifar100_train_records;
     } else {
-      RETURN_STATUS_UNEXPECTED("Cifar 100 file not found!");
+      RETURN_STATUS_UNEXPECTED("Invalid file, Cifar100 train/test file not found in: " + file_name);
     }
 
     std::ifstream in(file, std::ios::binary);
-    if (!in.is_open()) {
-      RETURN_STATUS_UNEXPECTED(file + " can not be opened.");
-    }
+    CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar100 file: " + file +
+                                                 ", make sure file not damaged or permission denied.");
 
     for (uint32_t index = 0; index < num_cifar100_records / kCifarBlockImageNum; index++) {
       (void)in.read(reinterpret_cast<char *>(&(image_data[0])), block_size * sizeof(unsigned char));
-      if (in.fail()) {
-        RETURN_STATUS_UNEXPECTED("Fail to read cifar file" + file);
-      }
+      CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid data, failed to read data from cifar100 file: " + file +
+                                                 ", re-download dataset(make sure it is CIFAR-100 binary version).");
       (void)cifar_raw_data_block_->EmplaceBack(image_data);
+      // Add file path info
+      path_record_.push_back(file);
     }
     in.close();
   }
@@ -319,23 +202,21 @@ Status CifarOp::ReadCifar100BlockData() {
 }
 
 Status CifarOp::GetCifarFiles() {
-  // Initialize queue to hold the file names
   const std::string kExtension = ".bin";
-  Path dataset_directory(folder_path_);
-  auto dirIt = Path::DirIterator::OpenDirectory(&dataset_directory);
+  Path dir_path(folder_path_);
+  auto dirIt = Path::DirIterator::OpenDirectory(&dir_path);
   if (dirIt) {
     while (dirIt->hasNext()) {
       Path file = dirIt->next();
-      std::string filename = file.toString();
-      if (filename.find(kExtension) != std::string::npos) {
-        cifar_files_.push_back(filename);
-        MS_LOG(INFO) << "Cifar operator found file at " << filename << ".";
+      if (file.Extension() == kExtension) {
+        cifar_files_.push_back(file.toString());
       }
     }
   } else {
-    std::string err_msg = "Unable to open directory " + dataset_directory.toString();
-    RETURN_STATUS_UNEXPECTED(err_msg);
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString() +
+                             ", make sure file not damaged or permission denied.");
   }
+  CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "Invalid file, no .bin files found under " + folder_path_);
   std::sort(cifar_files_.begin(), cifar_files_.end());
   return Status::OK();
 }
@@ -359,10 +240,10 @@ Status CifarOp::ParseCifarData() {
                                            data_schema_->column(0).type(), &image_tensor));
       auto itr = image_tensor->begin<uint8_t>();
       uint32_t total_pix = kCifarImageHeight * kCifarImageWidth;
-      for (int pix = 0; pix < total_pix; ++pix) {
-        for (int ch = 0; ch < kCifarImageChannel; ++ch) {
+      for (uint32_t pix = 0; pix < total_pix; ++pix) {
+        for (uint32_t ch = 0; ch < kCifarImageChannel; ++ch) {
           *itr = block[cur_block_index + ch * total_pix + pix];
-          itr++;
+          ++itr;
         }
       }
       cur_block_index += total_pix * kCifarImageChannel;
@@ -375,9 +256,8 @@ Status CifarOp::ParseCifarData() {
   num_rows_ = cifar_image_label_pairs_.size();
   if (num_rows_ == 0) {
     std::string api = cifar_type_ == kCifar10 ? "Cifar10Dataset" : "Cifar100Dataset";
-    std::string err_msg = "There is no valid data matching the dataset API " + api +
-                          ".Please check file path or dataset API validation first.";
-    RETURN_STATUS_UNEXPECTED(err_msg);
+    RETURN_STATUS_UNEXPECTED("Invalid data, data file may not suitable to read with " + api +
+                             " API. Check file in directory:" + folder_path_);
   }
   cifar_raw_data_block_->Reset();
   return Status::OK();
@@ -386,7 +266,9 @@ Status CifarOp::ParseCifarData() {
 // Derived from RandomAccessOp
 Status CifarOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
   if (cls_ids == nullptr || !cls_ids->empty()) {
-    RETURN_STATUS_UNEXPECTED("ImageLabelPair not set");
+    RETURN_STATUS_UNEXPECTED(
+      "[Internal ERROR] Map for containing image-index pair is nullptr or has been set in other place,"
+      "it must be empty before using GetClassIds.");
   }
 
   for (uint64_t index = 0; index < cifar_image_label_pairs_.size(); ++index) {
@@ -400,56 +282,88 @@ Status CifarOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) co
   return Status::OK();
 }
 
-Status CifarOp::CountTotalRows(const std::string &dir, bool isCIFAR10, int64_t *count) {
+Status CifarOp::CountTotalRows(const std::string &dir, const std::string &usage, bool isCIFAR10, int64_t *count) {
   // the logic of counting the number of samples is copied from ReadCifar100Block() and ReadCifar10Block()
-  std::shared_ptr<CifarOp> op;
+  // Note that this count logic is flawed, should be able to copy the sampler of original CifarOp without state
   *count = 0;
-  RETURN_IF_NOT_OK(Builder().SetCifarDir(dir).SetCifarType(isCIFAR10).Build(&op));
+  const int64_t num_samples = 0;
+  const int64_t start_index = 0;
+  auto new_sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
+
+  CifarType type = isCIFAR10 ? kCifar10 : kCifar100;
+  // build a new unique schema object
+  auto new_schema = std::make_unique<DataSchema>();
+  TensorShape scalar = TensorShape::CreateScalar();
+  RETURN_IF_NOT_OK(
+    new_schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
+  if (type == kCifar10) {
+    RETURN_IF_NOT_OK(
+      new_schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
+  } else {
+    RETURN_IF_NOT_OK(new_schema->AddColumn(
+      ColDescriptor("coarse_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
+    TensorShape another_scalar = TensorShape::CreateScalar();
+    RETURN_IF_NOT_OK(new_schema->AddColumn(
+      ColDescriptor("fine_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &another_scalar)));
+  }
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  int32_t num_workers = cfg->num_parallel_workers();
+  int32_t op_connect_size = cfg->op_connector_size();
+  std::shared_ptr<CifarOp> op = std::make_shared<CifarOp>(type, usage, num_workers, dir, op_connect_size,
+                                                          std::move(new_schema), std::move(new_sampler));
+
   RETURN_IF_NOT_OK(op->GetCifarFiles());
   if (op->cifar_type_ == kCifar10) {
     constexpr int64_t num_cifar10_records = 10000;
     for (auto &file : op->cifar_files_) {
-      std::ifstream in(file, std::ios::binary);
-      if (!in.is_open()) {
-        std::string err_msg = file + " can not be opened.";
-        RETURN_STATUS_UNEXPECTED(err_msg);
+      Path file_path(file);
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        file_path.Exists() && !file_path.IsDirectory(),
+        "Invalid file, failed to open cifar10 file: " + file + ", make sure file not damaged or permission denied.");
+      std::string file_name = file_path.Basename();
+
+      if (op->usage_ == "train") {
+        if (file_name.find("data_batch") == std::string::npos) continue;
+      } else if (op->usage_ == "test") {
+        if (file_name.find("test_batch") == std::string::npos) continue;
+      } else {  // get all the files that contain the word batch, aka any cifar 100 files
+        if (file_name.find("batch") == std::string::npos) continue;
       }
+
+      std::ifstream in(file, std::ios::binary);
+
+      CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar10 file: " + file +
+                                                   ", make sure file not damaged or permission denied.");
       *count = *count + num_cifar10_records;
     }
     return Status::OK();
   } else {
+    const uint32_t kCifar100RecordsPerTestFile = 10000;
+    const uint32_t kCifar100RecordsPerTrainFile = 50000;
     int64_t num_cifar100_records = 0;
     for (auto &file : op->cifar_files_) {
-      size_t pos = file.find_last_of('/');
-      if (pos == std::string::npos) {
-        std::string err_msg = "Invalid cifar100 file path";
-        RETURN_STATUS_UNEXPECTED(err_msg);
-      }
-      std::string file_name;
-      if (file.size() > 0)
-        file_name = file.substr(pos + 1);
-      else
-        RETURN_STATUS_UNEXPECTED("Invalid string length!");
+      Path file_path(file);
+      std::string file_name = file_path.Basename();
+
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        file_path.Exists() && !file_path.IsDirectory(),
+        "Invalid file, failed to find cifar100 file: " + file + ", make sure file not damaged or permission denied.");
+
+      if (op->usage_ == "train" && file_path.Basename().find("train") == std::string::npos) continue;
+      if (op->usage_ == "test" && file_path.Basename().find("test") == std::string::npos) continue;
+
       if (file_name.find("test") != std::string::npos) {
-        num_cifar100_records = 10000;
+        num_cifar100_records += kCifar100RecordsPerTestFile;
       } else if (file_name.find("train") != std::string::npos) {
-        num_cifar100_records = 50000;
+        num_cifar100_records += kCifar100RecordsPerTrainFile;
       }
       std::ifstream in(file, std::ios::binary);
-      if (!in.is_open()) {
-        std::string err_msg = file + " can not be opened.";
-        RETURN_STATUS_UNEXPECTED(err_msg);
-      }
+      CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open cifar100 file: " + file +
+                                                   ", make sure file not damaged or permission denied.");
     }
     *count = num_cifar100_records;
     return Status::OK();
   }
-}
-
-// Visitor accept method for NodePass
-Status CifarOp::Accept(NodePass *p, bool *modified) {
-  // Downcast shared pointer then call visitor
-  return p->RunOnNode(shared_from_base<CifarOp>(), modified);
 }
 
 Status CifarOp::ComputeColMap() {
@@ -463,5 +377,6 @@ Status CifarOp::ComputeColMap() {
   }
   return Status::OK();
 }
+
 }  // namespace dataset
 }  // namespace mindspore

@@ -16,9 +16,7 @@
 import functools
 import numpy as np
 import pytest
-from mindspore._c_expression import signature_dtype as sig_dtype
-from mindspore._c_expression import signature_kind as sig_kind
-from mindspore._c_expression import signature_rw as sig_rw
+from mindspore.ops.signature import sig_rw, sig_dtype, make_sig
 
 import mindspore as ms
 from mindspore import Tensor
@@ -36,6 +34,8 @@ from ....mindspore_test_framework.pipeline.forward.compile_forward \
 from ....mindspore_test_framework.pipeline.forward.verify_exception \
     import pipeline_for_verify_exception_for_case_by_case_config
 
+context.set_context(mode=context.PYNATIVE_MODE)
+
 
 def test_expand_dims():
     input_tensor = Tensor(np.array([[2, 2], [2, 2]]))
@@ -52,6 +52,34 @@ def test_cast():
     result = cast(input_x, td)
     expect = input_np.astype(np.int32)
     assert np.all(result.asnumpy() == expect)
+
+
+def test_ones():
+    ones = P.Ones()
+    output = ones((2, 3), mstype.int32)
+    assert output.asnumpy().shape == (2, 3)
+    assert np.sum(output.asnumpy()) == 6
+
+
+def test_ones_1():
+    ones = P.Ones()
+    output = ones(2, mstype.int32)
+    assert output.asnumpy().shape == (2,)
+    assert np.sum(output.asnumpy()) == 2
+
+
+def test_zeros():
+    zeros = P.Zeros()
+    output = zeros((2, 3), mstype.int32)
+    assert output.asnumpy().shape == (2, 3)
+    assert np.sum(output.asnumpy()) == 0
+
+
+def test_zeros_1():
+    zeros = P.Zeros()
+    output = zeros(2, mstype.int32)
+    assert output.asnumpy().shape == (2,)
+    assert np.sum(output.asnumpy()) == 0
 
 
 @non_graph_engine
@@ -126,9 +154,9 @@ class CustomOP(PrimitiveWithInfer):
 
 class CustomOP2(PrimitiveWithInfer):
     __mindspore_signature__ = (
-        ('p1', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('p2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('p3', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+        make_sig('p1', sig_rw.RW_WRITE, dtype=sig_dtype.T),
+        make_sig('p2', dtype=sig_dtype.T),
+        make_sig('p3', dtype=sig_dtype.T),
     )
 
     @prim_attr_register
@@ -182,7 +210,7 @@ class CustNet3(Cell):
 class MathBinaryNet1(Cell):
     def __init__(self):
         super(MathBinaryNet1, self).__init__()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.mul = P.Mul()
         self.max = P.Maximum()
         self.number = 3
@@ -232,19 +260,19 @@ class SpaceToBatchNet(Cell):
 class PackNet(Cell):
     def __init__(self):
         super(PackNet, self).__init__()
-        self.pack = P.Pack()
+        self.stack = P.Stack()
 
     def construct(self, x):
-        return self.pack((x, x))
+        return self.stack((x, x))
 
 
 class UnpackNet(Cell):
     def __init__(self):
         super(UnpackNet, self).__init__()
-        self.unpack = P.Unpack()
+        self.unstack = P.Unstack()
 
     def construct(self, x):
-        return self.unpack(x)
+        return self.unstack(x)
 class SpaceToDepthNet(Cell):
     def __init__(self):
         super(SpaceToDepthNet, self).__init__()

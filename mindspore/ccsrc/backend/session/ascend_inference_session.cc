@@ -16,16 +16,14 @@
 
 #include <algorithm>
 #include "backend/session/ascend_inference_session.h"
-#include "frontend/operator/ops.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
-#include "ir/param_value.h"
+#include "ir/param_info.h"
 #include "runtime/device/kernel_runtime.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_utils.h"
 #include "common/trans.h"
 #include "utils/config_manager.h"
-#include "utils/base_ref_extends.h"
 
 namespace mindspore {
 namespace session {
@@ -38,8 +36,8 @@ void AscendInferenceSession::LoadInputData(const std::shared_ptr<KernelGraph> &k
   size_t no_weight_input = 0;
   for (size_t i = 0; i < input_nodes.size(); ++i) {
     tensor::TensorPtr tensor = nullptr;
-    if (!input_nodes[i]->isa<Parameter>()) {
-      MS_LOG(ERROR) << "Kernel graph inputs have anfnode which is not Parameter";
+    if (!input_nodes[i]->isa<Parameter>() || !AnfAlgo::OutputAddrExist(input_nodes[i], 0)) {
+      MS_LOG(INFO) << "Kernel graph inputs have anfnode which is not Parameter or without output addr.";
       continue;
     }
     auto pk_node = input_nodes[i]->cast<ParameterPtr>();
@@ -49,37 +47,37 @@ void AscendInferenceSession::LoadInputData(const std::shared_ptr<KernelGraph> &k
     if (!AnfAlgo::IsParameterWeight(pk_node)) {
       tensor = inputs[no_weight_input++];
       if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
-                                            LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                            tensor->data_c())) {
+                                            LongToSize(tensor->data().nbytes()), tensor->data_type(), tensor->data_c(),
+                                            tensor->device_info().host_format_)) {
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
       }
     }
   }
 }
 
-GraphId AscendInferenceSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
-  auto graph_id = AscendSession::CompileGraph(func_graph);
+GraphId AscendInferenceSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
+  auto graph_id = AscendSession::CompileGraphImpl(func_graph);
   auto kernel_graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // load weight data to device
   auto input_nodes = kernel_graph->inputs();
   for (size_t i = 0; i < input_nodes.size(); ++i) {
     if (!input_nodes[i]->isa<Parameter>()) {
-      MS_LOG(ERROR) << "Kernel graph inputs have anfnode which is not Parameter";
+      MS_LOG(INFO) << "Kernel graph inputs have anfnode which is not Parameter or without output addr.";
       continue;
     }
     auto pk_node = input_nodes[i]->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(pk_node);
     auto device_address = AnfAlgo::GetMutableOutputAddr(pk_node, 0);
     MS_EXCEPTION_IF_NULL(device_address);
-    if (AnfAlgo::IsParameterWeight(pk_node)) {
+    if (AnfAlgo::IsParameterWeight(pk_node) || !AnfAlgo::OutputAddrExist(input_nodes[i], 0)) {
       const auto &param_value = pk_node->default_param();
       MS_EXCEPTION_IF_NULL(param_value);
       auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_value);
       MS_EXCEPTION_IF_NULL(tensor);
       if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
-                                            LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                            tensor->data_c())) {
+                                            LongToSize(tensor->data().nbytes()), tensor->data_type(), tensor->data_c(),
+                                            tensor->device_info().host_format_)) {
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
       }
     }
@@ -149,8 +147,11 @@ bool AscendInferenceSession::CompareInput(const tensor::TensorPtr &input, const 
   auto input_shape = input->shape();
   vector<size_t> trans_input;
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(trans_input),
-                       [](const int dim) { return static_cast<size_t>(dim); });
-  if (trans_input != parameter_shape) {
+                       [](const int64_t dim) { return static_cast<size_t>(dim); });
+  auto is_scalar_shape = [](const vector<size_t> &shape) {
+    return shape.empty() || (shape.size() == 1 && shape[0] == 1);
+  };
+  if ((!is_scalar_shape(trans_input) || !is_scalar_shape(parameter_shape)) && (trans_input != parameter_shape)) {
     MS_LOG(ERROR) << "Input shape is inconsistent. The actual shape is " << PrintInputShape(trans_input)
                   << ", but the parameter shape is " << PrintInputShape(parameter_shape)
                   << ". parameter : " << parameter->DebugString();
@@ -211,6 +212,5 @@ std::string AscendInferenceSession::InputsInfo(const std::vector<ParameterPtr> &
   }
   return graph + "   " + actual;
 }
-
 }  // namespace session
 }  // namespace mindspore

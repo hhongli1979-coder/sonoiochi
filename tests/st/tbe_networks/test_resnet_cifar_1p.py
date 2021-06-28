@@ -21,7 +21,7 @@ from resnet import resnet50
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 import mindspore.nn as nn
 import mindspore.ops.functional as F
 from mindspore import Tensor
@@ -68,8 +68,8 @@ def create_dataset(repeat_num=1, training=True, batch_size=32):
                 changeswap_op]
 
     # apply map operations on images
-    data_set = data_set.map(input_columns="label", operations=type_cast_op)
-    data_set = data_set.map(input_columns="image", operations=c_trans)
+    data_set = data_set.map(operations=type_cast_op, input_columns="label")
+    data_set = data_set.map(operations=c_trans, input_columns="image")
 
     # apply shuffle operations
     data_set = data_set.shuffle(buffer_size=1000)

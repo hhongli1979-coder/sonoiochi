@@ -19,7 +19,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 #include "backend/optimizer/common/helper.h"
 
@@ -31,9 +31,12 @@ CNodePtr CreateBNInferGrad(const FuncGraphPtr &graph, const CNodePtr &batchnormg
   MS_EXCEPTION_IF_NULL(batchnormgrad);
   auto prim = std::make_shared<Primitive>(kBNInferGradOpName);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim)};
-  inputs.push_back(batchnormgrad->input(1));
-  inputs.push_back(batchnormgrad->input(3));
-  inputs.push_back(batchnormgrad->input(5));
+  constexpr size_t kDBatchMean = 1;
+  constexpr size_t kInputX = 3;
+  constexpr size_t kBatchStd = 5;
+  inputs.push_back(batchnormgrad->input(kDBatchMean));
+  inputs.push_back(batchnormgrad->input(kInputX));
+  inputs.push_back(batchnormgrad->input(kBatchStd));
   auto new_node = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(batchnormgrad->scope());
@@ -45,12 +48,12 @@ CNodePtr CreateBNInferGrad(const FuncGraphPtr &graph, const CNodePtr &batchnormg
 
 bool CheckIndex(const AnfNodePtr &index_node) {
   MS_EXCEPTION_IF_NULL(index_node);
-  if (!IsValueNode<Int32Imm>(index_node)) {
+  if (!IsValueNode<Int64Imm>(index_node)) {
     return false;
   }
   ValueNodePtr value_node = index_node->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(value_node);
-  int index = GetValue<int>(value_node->value());
+  int64_t index = GetValue<int64_t>(value_node->value());
   if (index != 0) {
     MS_LOG(DEBUG) << "tuple_getitem must be 0th output of BatchNormGrad";
     return false;
@@ -61,8 +64,8 @@ bool CheckIndex(const AnfNodePtr &index_node) {
 bool CheckBatchNormGrad(const FuncGraphPtr &graph, const CNodePtr &batchnormgrad) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(batchnormgrad);
-  if (batchnormgrad->size() < kBatchNormInputNum + 1) {
-    MS_LOG(DEBUG) << "BatchNormGrad's input less than " << kBatchNormInputNum;
+  if (AnfAlgo::GetInputTensorNum(batchnormgrad) < kBNGradInputTensorNum) {
+    MS_LOG(DEBUG) << "BatchNormGrad's input number less than " << kBnInputTensorNum;
     return false;
   }
   if (!AnfAlgo::HasNodeAttr(kAttrIsTraining, batchnormgrad)) {
@@ -70,7 +73,7 @@ bool CheckBatchNormGrad(const FuncGraphPtr &graph, const CNodePtr &batchnormgrad
   }
   auto is_training = AnfAlgo::GetNodeAttr<bool>(batchnormgrad, kAttrIsTraining);
   if (is_training) {
-    MS_LOG(DEBUG) << "is_training is true, no need do fusion";
+    MS_LOG(DEBUG) << "Attr 'is_training' is true, no need do fusion";
     return false;
   }
 
@@ -81,24 +84,24 @@ bool CheckBatchNormGrad(const FuncGraphPtr &graph, const CNodePtr &batchnormgrad
   return true;
 }
 
-bool NeedFusion(const FuncGraphPtr &graph, const AnfNodePtr &node, CNodePtr *batchnormgrad) {
+bool NeedFusion(const FuncGraphPtr &graph, const AnfNodePtr &node, CNodePtr *batchnorm_grad) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto tuple_getitem = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(tuple_getitem);
-  CheckCNodeInputSize(tuple_getitem, kTupleGetItemInputSize);
+  CheckCNodeInputSize(tuple_getitem, kTupleGetItemInputTensorNum);
   AnfNodePtr index_node = tuple_getitem->input(kInputNodeOutputIndexInTupleGetItem);
   MS_EXCEPTION_IF_NULL(index_node);
   if (!CheckIndex(index_node)) {
     return false;
   }
 
-  AnfNodePtr batchnormgrad_anf = tuple_getitem->input(kRealInputNodeIndexInTupleGetItem);
-  MS_EXCEPTION_IF_NULL(batchnormgrad_anf);
-  MS_EXCEPTION_IF_NULL(batchnormgrad);
-  *batchnormgrad = batchnormgrad_anf->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(*batchnormgrad);
-  return CheckBatchNormGrad(graph, *batchnormgrad);
+  AnfNodePtr batchnorm_grad_anf = tuple_getitem->input(kRealInputNodeIndexInTupleGetItem);
+  MS_EXCEPTION_IF_NULL(batchnorm_grad_anf);
+  MS_EXCEPTION_IF_NULL(batchnorm_grad);
+  *batchnorm_grad = batchnorm_grad_anf->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(*batchnorm_grad);
+  return CheckBatchNormGrad(graph, *batchnorm_grad);
 }
 }  // namespace
 
@@ -117,11 +120,13 @@ const AnfNodePtr BatchNormGrad2BNInferGrad::Process(const FuncGraphPtr &graph, c
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
 
-  CNodePtr batchnormgrad = nullptr;
-  if (!NeedFusion(graph, node, &batchnormgrad)) {
+  CNodePtr batchnorm_grad = nullptr;
+  if (!NeedFusion(graph, node, &batchnorm_grad)) {
     return nullptr;
   }
-  return CreateBNInferGrad(graph, batchnormgrad, node);
+  auto bn_infer_grad = CreateBNInferGrad(graph, batchnorm_grad, node);
+  TransferDepend(batchnorm_grad, graph, bn_infer_grad);
+  return bn_infer_grad;
 }
 }  // namespace opt
 }  // namespace mindspore

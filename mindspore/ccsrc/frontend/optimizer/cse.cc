@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,10 +17,14 @@
  */
 
 #include "frontend/optimizer/cse.h"
+
 #include <vector>
 #include <set>
 #include <unordered_map>
-#include "./common.h"
+
+#include "abstract/abstract_function.h"
+#include "utils/flags.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -29,19 +33,37 @@ using mindspore::abstract::AbstractBase;
 using mindspore::abstract::AbstractFunction;
 using mindspore::abstract::AbstractFunctionPtr;
 
-BasePtr AbsOf(const AnfNodePtr &node) {
+bool WithRecomputedScope(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto full_name_with_scope = node->fullname_with_scope();
+  return full_name_with_scope.find(kAttrRecompute) == 0;
+}
+
+bool IsSetRecomputed(const CNodePtr &a, const CNodePtr &b) {
+  return (WithRecomputedScope(a) && !a->HasAttr(kAttrNeedCseAfterRecompute)) ||
+         (WithRecomputedScope(b) && !b->HasAttr(kAttrNeedCseAfterRecompute));
+}
+
+BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_abs = node->abstract();
-  // in testcase: TestOptOpt.CSE, node->abstract() is null;
+  // In testcase: TestOptOpt.CSE, node->abstract() is null.
   if (node_abs == nullptr) {
     return kAnyValue;
   }
-  // Ignore the tracking_id and prim pointer hash;
   if (node_abs->isa<abstract::PrimitiveAbstractClosure>()) {
+    // Ignore the tracking_id and prim pointer hash.
     auto prim_abs = node_abs->cast<abstract::PrimitiveAbstractClosurePtr>();
     return prim_abs->prim();
+  } else if (ignore_fg_abs_tracking_id && node_abs->isa<abstract::FuncGraphAbstractClosure>()) {
+    // Ignore the tracking_id.
+    auto new_fg_abs = node_abs->cast<abstract::AbstractFunctionPtr>()->Copy();
+    new_fg_abs->set_tracking_id(nullptr);
+    return new_fg_abs;
   }
-
   return node_abs;
 }
 
@@ -65,7 +87,7 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
         ValueNodePtr value_node = node->cast<ValueNodePtr>();
         auto value = value_node->value();
         MS_EXCEPTION_IF_NULL(value);
-        h = hash_combine(value->hash(), (AbsOf(value_node)->hash()));
+        h = hash_combine(value->hash(), (AbsOf(value_node, true)->hash()));
       } else if (node->isa<CNode>()) {
         auto cnode = node->cast<CNodePtr>();
         auto &inputs = cnode->inputs();
@@ -76,7 +98,7 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
       } else if (node->isa<Parameter>()) {
         h = node->hash();
       } else {
-        MS_LOG(ERROR) << "Unknow node type";
+        MS_LOG(ERROR) << "Unknown node type";
       }
 
       hashes[node] = h;
@@ -94,6 +116,7 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
 
   return changed;
 }
+
 // The op like print, summary, or the op do not has true output, and always as a depend node input.
 static bool HasSideEffect(const AnfNodePtr &node) {
   auto prim = GetCNodePrimitive(node);
@@ -131,10 +154,14 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool chec
   if (main->isa<ValueNode>() && node->isa<ValueNode>()) {
     auto main_value = GetValueNode(main);
     auto node_value = GetValueNode(node);
-    return (AbsOf(main) == AbsOf(node)) && (*main_value == *node_value);
+    return (AbsOf(main, true) == AbsOf(node, true)) && (*main_value == *node_value);
   } else if (main->isa<CNode>() && node->isa<CNode>()) {
     auto c_main = main->cast<CNodePtr>();
     auto c_node = node->cast<CNodePtr>();
+    // Not do cse for the node set recompute before the recompute pass.
+    if (IsSetRecomputed(c_main, c_node)) {
+      return false;
+    }
     // When appsame is true, check if has side effect, do not merge.
     if (check_side_effect && HasSideEffect(main)) {
       return false;
@@ -229,7 +256,6 @@ bool CSE::DoReplace(const FuncGraphManagerPtr manager, const std::vector<std::si
 bool CSE::Cse(const FuncGraphPtr root, const FuncGraphManagerPtr manager) const {
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
-
   return BuildOrderGroupAndDoReplace(manager);
 }
 }  // namespace opt

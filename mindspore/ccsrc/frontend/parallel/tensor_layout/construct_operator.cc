@@ -30,12 +30,9 @@ Status ConstructOperator::Init(const RankList &dev_list, const Shape &dev_matrix
 }
 
 // skip redistribution for reshape operator
-OperatorVector ConstructOperator::SkipRedisReshapeOP(Shape shape) {
+OperatorVector ConstructOperator::SkipRedisReshapeOP(const Shape &shape) {
   OperatorAttrs attrs;
-  std::vector<int32_t> shape_int;
-  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr param_value = MakeValue(shape_int);
+  ValuePtr param_value = MakeValue(shape);
   Attr param = std::make_pair(SHAPE, param_value);
   OperatorParams params = {std::make_pair(param, 2)};
   OperatorArgs args = std::make_pair(attrs, params);
@@ -45,7 +42,7 @@ OperatorVector ConstructOperator::SkipRedisReshapeOP(Shape shape) {
   return opvector;
 }
 
-Status ConstructOperator::ReshapeOP(Shape shape) {
+Status ConstructOperator::ReshapeOP(const Shape &shape) {
   int64_t prod = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
   int64_t prod_expect = std::accumulate(tensor_shape_.begin(), tensor_shape_.end(), 1, std::multiplies<int64_t>());
   if (prod != prod_expect) {
@@ -55,10 +52,7 @@ Status ConstructOperator::ReshapeOP(Shape shape) {
     return Status::INVALID_ARGUMENT;
   }
   OperatorAttrs attrs;
-  std::vector<int32_t> shape_int;
-  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr param_value = MakeValue(shape_int);
+  ValuePtr param_value = MakeValue(shape);
   Attr param = std::make_pair(SHAPE, param_value);
   OperatorParams params = {std::make_pair(param, 2)};
   OperatorArgs args = std::make_pair(attrs, params);
@@ -66,7 +60,7 @@ Status ConstructOperator::ReshapeOP(Shape shape) {
   return Status::SUCCESS;
 }
 
-Operator CreateStridedSliceOp(int32_t value, const Shape &begin, const Shape &end, const Shape &strides) {
+Operator CreateStridedSliceOp(int64_t value, const Shape &begin, const Shape &end, const Shape &strides) {
   ValuePtr attr_value = MakeValue(value);
   Attr attr_begin_mask = std::make_pair(BEGIN_MASK, attr_value);
   Attr attr_end_mask = std::make_pair(END_MASK, attr_value);
@@ -75,40 +69,31 @@ Operator CreateStridedSliceOp(int32_t value, const Shape &begin, const Shape &en
   Attr attr_shrink_axis_mask = std::make_pair(SHRINK_AXIS_MASK, attr_value);
   OperatorAttrs attrs = {attr_begin_mask, attr_end_mask, attr_ellipsis_mask, attr_new_axis_mask, attr_shrink_axis_mask};
 
-  std::vector<int32_t> begin_int;
-  (void)std::transform(begin.begin(), begin.end(), std::back_inserter(begin_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr param_begin_value = MakeValue(begin_int);
-  Param param_begin = std::make_pair(std::make_pair(BEGIN, param_begin_value), 2);
-  std::vector<int32_t> end_int;
-  (void)std::transform(end.begin(), end.end(), std::back_inserter(end_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr param_end_value = MakeValue(end_int);
-  Param param_end = std::make_pair(std::make_pair(END, param_end_value), 3);
+  ValuePtr param_begin_value = MakeValue(begin);
+  Param param_begin = std::make_pair(std::make_pair(BEGIN, param_begin_value), STRIDED_SLICE_BEGIN_INDEX + 1);
+  ValuePtr param_end_value = MakeValue(end);
+  Param param_end = std::make_pair(std::make_pair(END, param_end_value), STRIDED_SLICE_END_INDEX + 1);
 
-  std::vector<int32_t> strides_int;
-  (void)std::transform(strides.begin(), strides.end(), std::back_inserter(strides_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr param_strides_value = MakeValue(strides_int);
-  Param param_strides = std::make_pair(std::make_pair(STRIDES, param_strides_value), 4);
+  ValuePtr param_strides_value = MakeValue(strides);
+  Param param_strides = std::make_pair(std::make_pair(STRIDES, param_strides_value), STRIDED_SLICE_STRIDES_INDEX + 1);
   OperatorParams params = {param_begin, param_end, param_strides};
   OperatorArgs op_args = std::make_pair(attrs, params);
 
   return std::make_pair(STRIDED_SLICE, op_args);
 }
 
-Status ConstructOperator::StridedSliceOP(Args args) {
-  if (args.size() < 3) {
+Status ConstructOperator::StridedSliceOP(const Args &args) {
+  if (args.size() < STRIDED_SLICE_ARGS_SIZE) {
     MS_LOG(ERROR) << "args size should not be less than 3!";
     return Status::FAILED;
   }
-  int64_t split_count = args[0];
+  int64_t split_count = args[TRANSFER_PERMUTE_SPLIT_COUNT_INDEX];
   if (split_count <= 0) {
     MS_LOG(ERROR) << "split_count should not be less than 0!";
     return Status::FAILED;
   }
-  int64_t split_dim = args[1];
-  int64_t dev_dim = args[2];
+  int64_t split_dim = args[TRANSFER_PERMUTE_SPLIT_DIM_INDEX];
+  int64_t dev_dim = args[TRANSFER_PERMUTE_CONCAT_DIM_INDEX];
   std::vector<Group> group_list;
 
   if (CreateGroupByDim(dev_size_ - LongToSize(dev_dim) - 1, &group_list) != SUCCESS) {
@@ -152,13 +137,13 @@ Status ConstructOperator::StridedSliceOP(Args args) {
 }
 
 Status ConstructOperator::AllGatherOP(int64_t dev_dim) {
-  if ((IntToSize(dev_dim) >= dev_size_) || (dev_dim < 0)) {
+  if ((LongToSize(dev_dim) >= dev_size_) || (dev_dim < 0)) {
     MS_LOG(ERROR) << "Invalid device dimension " << dev_dim << " when construct AllGather operator!";
     return Status::INVALID_ARGUMENT;
   }
 
   std::vector<Group> group_list;
-  if (CreateGroupByDim(dev_size_ - IntToSize(dev_dim) - 1, &group_list) != SUCCESS) {
+  if (CreateGroupByDim(dev_size_ - LongToSize(dev_dim) - 1, &group_list) != SUCCESS) {
     MS_LOG(ERROR) << "AllGather op: create group failed";
     return FAILED;
   } else if (group_list.empty()) {  // this group only has one device, don't need do allgather
@@ -177,7 +162,7 @@ Status ConstructOperator::AllGatherOP(int64_t dev_dim) {
 }
 
 Status ConstructOperator::ConcatOP(int64_t concat_dim) {
-  if (IntToSize(concat_dim) >= tensor_shape_.size()) {
+  if (LongToSize(concat_dim) >= tensor_shape_.size() || concat_dim < 0) {
     MS_LOG(ERROR) << "Invalid tensor dimension " << concat_dim << " when construct Concat operator!";
     return Status::INVALID_ARGUMENT;
   }
@@ -191,6 +176,7 @@ Status ConstructOperator::ConcatOP(int64_t concat_dim) {
 }
 
 Status ConstructOperator::SplitOP(int64_t split_count) {
+  // tensor_shape_ can not be validated here
   if (split_count <= 0) {
     MS_LOG(ERROR) << "Invalid split count when construct Split operator!";
     return Status::FAILED;
@@ -207,15 +193,15 @@ Status ConstructOperator::SplitOP(int64_t split_count) {
   return Status::SUCCESS;
 }
 
-Status ConstructOperator::AlltoAllOP(Args args) {
-  if (args.size() < 4) {
-    MS_LOG(ERROR) << "args size should not be less than 4!";
+Status ConstructOperator::AlltoAllOP(const Args &args) {
+  if (args.size() < TRANSFER_PERMUTE_ARGS_SIZE) {
+    MS_LOG(ERROR) << "args size should not be less than 5!";
     return Status::FAILED;
   }
-  int64_t split_count = args[0];
-  int64_t split_dim = args[1];
-  int64_t concat_dim = args[2];
-  int64_t dev_dim = args[3];
+  int64_t split_count = args[TRANSFER_PERMUTE_SPLIT_COUNT_INDEX];
+  int64_t split_dim = args[TRANSFER_PERMUTE_SPLIT_DIM_INDEX];
+  int64_t concat_dim = args[TRANSFER_PERMUTE_CONCAT_DIM_INDEX];
+  int64_t dev_dim = args[TRANSFER_PERMUTE_DEV_DIM_INDEX];
   if (split_count <= 0) {
     MS_LOG(ERROR) << "Invalid split count when construct AlltoAll operator!";
     return Status::FAILED;
@@ -225,7 +211,7 @@ Status ConstructOperator::AlltoAllOP(Args args) {
                   << "when construct AlltoAll operator!";
     return Status::INVALID_ARGUMENT;
   }
-  if (LongToSize(concat_dim) >= tensor_shape_.size()) {
+  if (LongToSize(concat_dim) >= tensor_shape_.size() || concat_dim < 0) {
     MS_LOG(ERROR) << "Invalid split count " << split_count << " when construct AlltoAll operator!";
     return Status::INVALID_ARGUMENT;
   }
@@ -263,10 +249,10 @@ Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *grou
   MS_EXCEPTION_IF_NULL(group);
   CheckGlobalDeviceManager();
   MS_EXCEPTION_IF_NULL(g_device_manager);
-  int32_t rank = g_device_manager->global_rank();
+  int64_t rank = g_device_manager->global_rank();
   DeviceMatrix dev_matrix(rank, dev_list_, dev_matrix_shape_);
   RankList group_devices;
-  if (dev_matrix.GetDevicesAlongDim(SizeToUint(axis), &group_devices) != SUCCESS) {
+  if (dev_matrix.GetDevicesAlongDim(SizeToUlong(axis), &group_devices) != SUCCESS) {
     return FAILED;
   }
   // this group only has one device, don't need create the group

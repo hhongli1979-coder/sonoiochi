@@ -58,7 +58,7 @@ def test_two_bn():
             self.block1 = get_block()
             self.block2 = get_block()
             self.relu = P.ReLU()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.bias = Tensor(np.ones([64, 64]), dtype=ms.float32)
 
         def construct(self, x):
@@ -68,17 +68,18 @@ def test_two_bn():
             out = self.block2(out)
             return out
 
-    net = NetWithLoss(Net())
-    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    context.set_context(save_graphs=True)
+    context.set_context(save_graphs=False)
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    net = NetWithLoss(Net())
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
     net.set_auto_parallel()
+    net.set_train()
     set_algo_parameters(elementwise_op_strategy_follow=True)
     reset_op_id()
 
     _executor.compile(net, x, phase='train')
-    strategies = _executor._get_strategy(net)
+    strategies = _executor._get_shard_strategy(net)
     assert len(strategies) == 4
 
     for (k, v) in strategies.items():

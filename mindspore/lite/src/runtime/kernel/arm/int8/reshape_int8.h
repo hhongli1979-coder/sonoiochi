@@ -18,30 +18,36 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-
+#include "src/inner_kernel.h"
 #include "include/context.h"
-#include "src/runtime/kernel/arm/base/reshape_base.h"
+#include "nnacl/reshape_parameter.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
+class ReshapeInt8CPUKernel : public InnerKernel {
  public:
-  ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                       const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    reshape_param_ = reinterpret_cast<ReshapeParameter *>(op_parameter_);
+  }
   ~ReshapeInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoExecute(int task_id);
 
  private:
-  QuantArg in_quant_arg_;
-  QuantArg out_quant_arg_;
+  int64_t elements_num_ = 0;
+  int64_t count_unit_ = 0;
+  int8_t *input_data_ = nullptr;
+  int8_t *output_data_ = nullptr;
+  ReshapeParameter *reshape_param_ = nullptr;
 };
+
+int ReshapeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_
-

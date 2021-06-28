@@ -18,30 +18,30 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_PRIOR_BOX_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/reshape_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/prior_box.h"
+#include "src/inner_kernel.h"
+#include "nnacl/reshape_parameter.h"
+#include "nnacl/fp32/prior_box_fp32.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class PriorBoxCPUKernel : public LiteKernel {
+class PriorBoxCPUKernel : public InnerKernel {
  public:
-  PriorBoxCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    prior_box_param_ = reinterpret_cast<PriorBoxParameter *>(opParameter);
+  PriorBoxCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                    const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
+    prior_box_param_ = reinterpret_cast<PriorBoxParameter *>(op_parameter_);
   }
   ~PriorBoxCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override;
   int PriorBoxImpl(int task_id);
 
  protected:
+  const InnerContext *ctx_;
   int thread_count_;
-  const Context *ctx_;
 
  private:
   std::vector<float> output_;

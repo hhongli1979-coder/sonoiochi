@@ -20,8 +20,12 @@
 #include <limits>
 
 #include "utils/ms_utils.h"
+#ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
-#include "minddata/dataset/core/constants.h"
+#else
+#include "mindspore/lite/src/common/log_adapter.h"
+#endif
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
@@ -92,6 +96,7 @@ TensorShape::TensorShape(py::list l)
 }
 #endif
 
+#ifndef ENABLE_ANDROID
 TensorShape::TensorShape(cv::MatSize cv_size, uint32_t type)
     : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
   for (int i = 0; i < cv_size.dims(); i++) {
@@ -103,6 +108,7 @@ TensorShape::TensorShape(cv::MatSize cv_size, uint32_t type)
   }
   known_ = true;
 }
+#endif
 
 TensorShape TensorShape::CreateUnknownRankShape() {
   TensorShape s({});
@@ -158,7 +164,7 @@ void TensorShape::AddListToShape(const T &list) {
     }
     if (dim > kDeMaxDim) {
       std::stringstream ss;
-      ss << "Invalid shape data, dim (" << size << ") is larger than the maximum dim size(" << kDeMaxDim << ")!";
+      ss << "Invalid shape data, dim (" << dim << ") is larger than the maximum dim size(" << kDeMaxDim << ")!";
       MS_LOG(ERROR) << ss.str().c_str();
       known_ = false;
       raw_shape_.clear();
@@ -224,9 +230,15 @@ std::vector<dsize_t> TensorShape::Strides() const { return std::vector<dsize_t>{
 // Name: ToFlatIndex()
 // Description: convert a vector style index to number, used to access memory internal use only
 Status TensorShape::ToFlatIndex(const std::vector<dsize_t> &index, dsize_t *flat_index) const {
+  if (index.size() != raw_shape_.size()) {
+    std::stringstream ss;
+    ss << "Index size (" << index.size() << ") does not match the shape size (" << raw_shape_.size() << ").";
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, ss.str());
+  }
   *flat_index = 0;
   for (size_t k = 0; k < index.size(); k++) {
-    *flat_index += index[k] * strides_[k + 1];  // skip the first element of strides_ which is numOfElements
+    *flat_index +=
+      (index[k] == 0) ? 0 : index[k] * strides_[k + 1];  // skip the first element of strides_ which is numOfElements
   }
   CHECK_FAIL_RETURN_UNEXPECTED(*flat_index < NumOfElements(), "Not a valid index");
   return Status::OK();

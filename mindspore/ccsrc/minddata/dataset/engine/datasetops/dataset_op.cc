@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,20 +23,21 @@
 #include <string>
 #include <algorithm>
 
-#include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
-#include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/db_connector.h"
-#include "minddata/dataset/engine/opt/pass.h"
+#ifndef ENABLE_ANDROID
 #include "utils/system/crc32c.h"
 #include "utils/log_adapter.h"
+#else
+#include "mindspore/lite/src/common/log_adapter.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
 // Constructor
-DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler)
+DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampler)
     : oc_queue_size_(op_connector_size),
       sampler_(sampler),
       operator_id_(kInvalidOperatorId),
@@ -46,7 +47,9 @@ DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler
       op_num_repeats_per_epoch_(kInfiniteRepeat),
       op_current_repeats_(0),
       op_current_epochs_(0),
-      out_connector_(nullptr) {
+      out_connector_(nullptr),
+      dataset_size_(-1),
+      num_classes_(-1) {
   // The operator starts out with an invalid operator id.  The only way to
   // get it out of invalid state is to assign the operator to an execution tree.
 }
@@ -54,12 +57,14 @@ DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler
 // Adds a operator to become our child.
 Status DatasetOp::AddChild(std::shared_ptr<DatasetOp> child) {
   if (std::dynamic_pointer_cast<DeviceQueueOp>(child) != nullptr) {
-    std::string err_msg("DeviceQueueOp cannot be added as a child, DeviceQueueOp must be a root node");
+    std::string err_msg(
+      "DeviceQueueOp cannot be added as a child. DeviceQueueOp must be a root node, which means no operator should be "
+      "after device_queue operation.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   if (operator_id_ == kInvalidOperatorId) {
     std::string err_msg(
-      "Cannot add child node.  Tree node connections can only"
+      "Cannot add child node. Tree node connections can only "
       "be made if the node belongs to a tree.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
@@ -67,7 +72,7 @@ Status DatasetOp::AddChild(std::shared_ptr<DatasetOp> child) {
   // disallow relationships with other trees
   if (tree_ != child->tree_) {
     std::string err_msg(
-      "Cannot add child node.  Tree node connections can only be made if both nodes belong to the same tree.");
+      "Cannot add child node. Tree node connections can only be made if both nodes belong to the same tree.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   child_.push_back(child);
@@ -78,7 +83,7 @@ Status DatasetOp::AddChild(std::shared_ptr<DatasetOp> child) {
 Status DatasetOp::RemoveChild(std::shared_ptr<DatasetOp> child) {
   if (operator_id_ == kInvalidOperatorId) {
     std::string err_msg(
-      "Cannot remove child node.  Tree node connections can only"
+      "Cannot remove child node. Tree node connections can only "
       "be made if the node belongs to a tree.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
@@ -86,7 +91,7 @@ Status DatasetOp::RemoveChild(std::shared_ptr<DatasetOp> child) {
   // disallow relationships with other trees
   if (tree_ != child->tree_) {
     std::string err_msg(
-      "Cannot remove child node.  Tree node connections can only be made if both nodes belong to the same tree.");
+      "Cannot remove child node. Tree node connections can only be made if both nodes belong to the same tree.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -102,7 +107,7 @@ Status DatasetOp::InsertAsParent(std::shared_ptr<DatasetOp> to_add) {
   }
   RETURN_IF_NOT_OK(to_add->AddChild(shared_from_this()));
   if (tree_->root()->id() == this->id()) {
-    tree_->AssignRoot(to_add);
+    RETURN_IF_NOT_OK(tree_->AssignRoot(to_add));
   }
   return Status::OK();
 }
@@ -127,11 +132,11 @@ void DatasetOp::RemoveParent(const DatasetOp *parent) {
 // Removes this node from the tree and connects it's parent/child together
 Status DatasetOp::Remove() {
   if (parent_.size() > 1) {
-    std::string err_msg("No support for op removal if the operator has more than one parent");
+    std::string err_msg("No support for op removal if the operator has more than one parent.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   if (child_.size() > 1) {
-    std::string err_msg("No support for op removal if the operator has more than one child");
+    std::string err_msg("No support for op removal if the operator has more than one child.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -143,14 +148,16 @@ Status DatasetOp::Remove() {
   // If we remove B, then first take our child A and update it's parent to be C
   // It's possible the parent is null if we are the root node being removed.
   if (!child_.empty()) {
-    // If we have a parent, then assign chlid's parent to point to our parent.
+    // If we have a parent, then assign child's parent to point to our parent.
     if (!parent_.empty()) {
+      CHECK_FAIL_RETURN_UNEXPECTED(parent_[0]->Children().size() == 1,
+                                   "Removing a node whose parent has more than 1 child is not supported.");
       child_[0]->parent_[0] = parent_[0];
     } else {
       // We don't have a parent, so we are the root node being removed.
       // clear the parent list of our child so that it becomes the new root.
       child_[0]->parent_.clear();
-      tree_->AssignRoot(child_[0]);
+      RETURN_IF_NOT_OK(tree_->AssignRoot(child_[0]));
     }
   }
 
@@ -198,9 +205,6 @@ void DatasetOp::Parent(DatasetOp **parent, int32_t parent_index) const {
   }
 }
 
-// Getter function to get all of our children.
-std::vector<std::shared_ptr<DatasetOp>> DatasetOp::children() const { return child_; }
-
 // Getter function to get all of our parents.
 std::vector<DatasetOp *> DatasetOp::parents() const { return parent_; }
 
@@ -243,70 +247,67 @@ void DatasetOp::Print(std::ostream &out, bool show_all) const {
     out << "\nConnector queue size   : " << oc_queue_size_ << "\nTotal repeats : " << op_total_repeats_
         << "\nNumber repeats per epoch : " << op_num_repeats_per_epoch_;
     if (sampler_) {
-      sampler_->Print(out, show_all);
+      out << "\nSampler:\n";
+      sampler_->SamplerPrint(out, show_all);
     }
   }
 }
 
-// Gets the next buffer from the given child
-Status DatasetOp::GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) {
+Status DatasetOp::GetNextRowPullMode(TensorRow *const row) {
+  RETURN_UNEXPECTED_IF_NULL(child_[0]);
+  return child_[0]->GetNextRowPullMode(row);
+}
+
+// Gets the next row from the given child
+Status DatasetOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
   // pop is a blocked call and will throw an interruption if the whole group shuts down.
-  RETURN_IF_NOT_OK(out_connector_->PopWithRetry(static_cast<int>(worker_id), p_buffer, retry_if_eoe));
+  RETURN_IF_NOT_OK(out_connector_->PopWithRetry(static_cast<int>(worker_id), row, retry_if_eoe));
   return Status::OK();
 }
 
-// Gets the next buffer from the given child .  This function also has built-in eoe and eof
-// message handling so that child classes don't have to manually code pass-through logic when
-// those messages are received.
-Status DatasetOp::GetNextInput(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, int32_t child_index) {
-  if (child_.size() == 0) {
-    return this->GetNextBuffer(p_buffer, worker_id);
+// Gets the number of classes
+Status DatasetOp::GetNumClasses(int64_t *num_classes) {
+  if (child_.size() == 1) {
+    return child_[0]->GetNumClasses(num_classes);
+  } else if (child_.size() > 1) {
+    // It is okay for dataset to have more than 1 child, GetNumClasses shouldn't fail in this case.
+    // This is done mostly for cache, which injects cache lookup/merge operators. Cache path will
+    // always be in front of the child_ structure, so we get num classes from the last child.
+    return child_[child_.size() - 1]->GetNumClasses(num_classes);
+  } else {
+    // when num classes isn't found, the default behavior is to return -1
+    MS_LOG(WARNING) << "Num classes not defined for : " << Name();
+    *num_classes = -1;
+    return Status::OK();
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(child_index < child_.size(), "Child index too big : " + std::to_string(child_index));
-  std::shared_ptr<DatasetOp> child = child_[child_index];
-  std::unique_ptr<DataBuffer> buf;
-  RETURN_IF_NOT_OK(child->GetNextBuffer(&buf, worker_id));
-  // Loop until non EOE is received
-  while (buf->eoe()) {
-    UpdateRepeatAndEpochCounter();
-    RETURN_IF_NOT_OK(EoeReceived(worker_id));
-    if (state_ == OpState::kDeOpIdle) {
-      *p_buffer = std::move(buf);
-      return Status::OK();
-    }
-    RETURN_IF_NOT_OK(child->GetNextBuffer(&buf, worker_id));
+}
+
+Status DatasetOp::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
+  if (child_.size() == 1) {
+    return child_[0]->GetClassIndexing(output_class_indexing);
+  } else if (child_.size() > 1) {
+    // It is okay for dataset to have more than 1 child, GetClassIndexing shouldn't fail in this case.
+    // This is done mostly for cache, which injects cache lookup/merge operators. Cache path will
+    // always be in the front of the child_ structure, so we get data from the last child.
+    return child_[child_.size() - 1]->GetClassIndexing(output_class_indexing);
+  } else {
+    *output_class_indexing = {};
+    RETURN_STATUS_UNEXPECTED("Trying to get class index from leaf node, missing override.");
   }
-  // Check if the last buf is next eof
-  if (buf->eof()) {
-    RETURN_IF_NOT_OK(EofReceived(worker_id));
-  }
-  *p_buffer = std::move(buf);
-  return Status::OK();
 }
 
 // Performs handling for when an eoe message is received.
 // The base class implementation simply flows the eoe message to output. Derived classes
 // may override if they need to perform special eoe handling.
-Status DatasetOp::EoeReceived(int32_t worker_id) {
-  std::unique_ptr<DataBuffer> eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
-  return (out_connector_->Add(static_cast<int>(worker_id), std::move(eoe_buffer)));
-}
+Status DatasetOp::EoeReceived(int32_t worker_id) { return out_connector_->SendEOE(worker_id); }
 
 // Performs handling for when an eof message is received.
 // The base class implementation simply flows the eof message to output. Derived classes
 // may override if they need to perform special eof handling.
-Status DatasetOp::EofReceived(int32_t worker_id) {
-  std::unique_ptr<DataBuffer> eof_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF);
-  return (out_connector_->Add(static_cast<int>(worker_id), std::move(eof_buffer)));
-}
+Status DatasetOp::EofReceived(int32_t worker_id) { return out_connector_->SendEOF(worker_id); }
 
-// During tree prepare phase, operators may have specific pre-operations to perform depending on
-// their role.
-Status DatasetOp::PrepareNodePreAction() { return Status::OK(); }
-
-// During tree prepare phase, operators may have specific post-operations to perform depending on
-// their role.
-Status DatasetOp::PrepareNodePostAction() {
+// During tree prepare phase, operators may have specific post-operations to perform depending on their role.
+Status DatasetOp::PrepareOperator() {
   // Creating Connector object for each op.
   // The consumer of the root node is assumed to be one thread.
   // If multiple threads are consuming from the root node, they will get the ordered data in round robin fashion.
@@ -325,9 +326,6 @@ Status DatasetOp::PrepareNodePostAction() {
 
   return Status::OK();
 }
-
-// Getter function.  Base class does not have any special flags setting.
-uint32_t DatasetOp::PrepareFlags() const { return ExecutionTree::kDePrepNone; }
 
 // Derived classes may implement the reset function if the operator is stateful and needs
 // specific reset handling that is not contained in this common code version of the reset.
@@ -364,33 +362,31 @@ Status DatasetOp::ComputeColMap() {
   return Status::OK();
 }
 
-Status DatasetOp::PreAccept(NodePass *p, bool *modified) {
-  // DatasetOp is the base class of visitor target pre-visit.
-  // This method will only be called if its derived class does not implement one.
-  return p->PreRunOnNode(shared_from_this(), modified);
-}
-
-Status DatasetOp::Accept(NodePass *p, bool *modified) {
-  // DatasetOp is the base class of visitor target.
-  // This method will only be called if its derived class does not implement one.
-  return p->RunOnNode(shared_from_this(), modified);
-}
-
 // Getter for the sampler, and it also removes the sampler from the op
-Status DatasetOp::FetchRemoveSampler(std::shared_ptr<Sampler> *sampler) {
+Status DatasetOp::FetchRemoveSampler(std::shared_ptr<SamplerRT> *sampler) {
   *sampler = sampler_;  // It's okay if it sampler_ points to nullptr
   sampler_.reset();     // clear our member-copy of this pointer.  We no longer have this sampler
   return Status::OK();
 }
 
+#ifndef ENABLE_ANDROID
 uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   std::stringstream ss;
   op->tree_->Print(ss, op);
   std::string ss_str = ss.str();
 
   // Filter out the Num workers field when generating the check sum
+  ss_str = std::regex_replace(ss_str, std::regex("Number of ShardReader workers.*\n"), "");
   ss_str = std::regex_replace(ss_str, std::regex("Num workers.*\n"), "");
-  ss_str = std::regex_replace(ss_str, std::regex("\\[workers.*\\]"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("\\[workers.*?\\]"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Connector queue size.*\n"), "");
+
+  // Filter out tcp/ip information
+  ss_str = std::regex_replace(ss_str, std::regex("Hostname.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Port.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Number of rpc workers.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Prefetch size.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Local client support.*\n"), "");
 
   // Filter out Number of rows when generating the check sum
   ss_str = std::regex_replace(ss_str, std::regex("Number of rows.*\n"), "");
@@ -402,6 +398,21 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   ss_str = std::regex_replace(ss_str, std::regex("Device id.*\n"), "");
   ss_str = std::regex_replace(ss_str, std::regex("device_id.*\n"), "");
 
+  // Filter out the operator id field
+  ss_str = std::regex_replace(ss_str, std::regex(" *Parent.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex(" *Child.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex(R"(\(\s*\d+?\))"), "");
+
+  // Doesn't matter whether there is any parent node above CacheOp or not.
+  ss_str = std::regex_replace(ss_str, std::regex("Number of parents.*\n"), "");
+
+  // Filter out shuffle seed from ShuffleOp
+  ss_str = std::regex_replace(ss_str, std::regex("Shuffle seed.*\n"), "");
+
+  // Filter out the total repeats and number repeats per epoch field
+  ss_str = std::regex_replace(ss_str, std::regex("Total repeats.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Number repeats per epoch.*\n"), "");
+
   // The Cache crc and Server cache id field is different when creating new cache_client and re-using the same
   // cache_client later. So we filter out these two fields to allow cache sharing.
   ss_str = std::regex_replace(ss_str, std::regex("Cache crc.*\n"), "");
@@ -412,10 +423,38 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   uint32_t cache_crc = system::Crc32c::GetMaskCrc32cValue(ss_str.c_str(), ss_str.length());
   return cache_crc;
 }
+#endif
 
 void DatasetOp::UpdateRepeatAndEpochCounter() {
   op_current_repeats_++;
   if (op_current_repeats_ % op_num_repeats_per_epoch_ == 0) op_current_epochs_++;
+  MS_LOG(DEBUG) << Name() << " current repeats: " << op_current_repeats_ << ", current epochs: " << op_current_epochs_;
+}
+
+int64_t DatasetOp::GetTreeBatchSize() {
+  if (child_.size() == 1) {
+    return child_[0]->GetTreeBatchSize();
+  } else if (child_.size() > 1) {
+    // It is okay for dataset to have more than 1 child, GetBatchSize shouldn't fail in this case.
+    // This is done mostly for cache, which injects cache lookup/merge operators. Cache path will
+    // always be in front of the child_ structure, so we get data from the last child.
+    return child_[child_.size() - 1]->GetTreeBatchSize();
+  } else {
+    return 1;
+  }
+}
+
+int64_t DatasetOp::GetTreeRepeatCount() {
+  if (child_.size() == 1) {
+    return child_[0]->GetTreeRepeatCount();
+  } else if (child_.size() > 1) {
+    // It is okay for dataset to have more than 1 child, GetRepeatCount shouldn't fail in this case.
+    // This is done mostly for cache, which injects cache lookup/merge operators. Cache path will
+    // always be in front of the child_ structure, so we get data from the last child.
+    return child_[child_.size() - 1]->GetTreeRepeatCount();
+  } else {
+    return 1;
+  }
 }
 }  // namespace dataset
 }  // namespace mindspore

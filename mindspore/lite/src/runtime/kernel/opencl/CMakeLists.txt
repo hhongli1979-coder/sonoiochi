@@ -1,13 +1,8 @@
-set(OPENCL_KERNEL_SRC
-    ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_opencl_kernel.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/utils.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/arithmetic.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/convolution.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/depthwise_conv2d.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/pooling2d.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/matmul.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/softmax.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/concat.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/conv2d_transpose.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/transpose.cc
-    )
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
+    file(GLOB_RECURSE OPENCL_KERNEL_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/int8/*.cc)
+    add_library(opencl_kernel_mid OBJECT ${OPENCL_KERNEL_SRC})
+    add_dependencies(opencl_kernel_mid fbs_src)
+endif()

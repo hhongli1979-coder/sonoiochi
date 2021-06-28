@@ -18,32 +18,41 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_SPLIT_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/split_parameter.h"
-
-using mindspore::lite::Context;
+#include "include/errorcode.h"
+#include "include/context.h"
+#include "src/inner_kernel.h"
+#include "nnacl/split_parameter.h"
+#include "nnacl/base/split_base.h"
 
 namespace mindspore::kernel {
-class SplitBaseCPUKernel : public LiteKernel {
+class SplitBaseCPUKernel : public InnerKernel {
  public:
-  SplitBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    param = reinterpret_cast<SplitParameter *>(opParameter);
+  SplitBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                     const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    param = reinterpret_cast<SplitParameter *>(op_parameter_);
   }
-  ~SplitBaseCPUKernel() = default;
-
+  ~SplitBaseCPUKernel() override {
+    if (param != nullptr && param->split_sizes_ != nullptr) {
+      free(param->split_sizes_);
+      param->split_sizes_ = nullptr;
+    }
+  }
   int Init() override;
-  int ReSize() override { return 0; }
-  int Run() override { return 0; }
+  int ReSize() override;
+  int Run() override;
+
+ public:
+  int Split(int task_id);
+  static int CheckAndInitSplitParam(const lite::Tensor &in_tensor, SplitParameter *param);
 
  protected:
-  int thread_count_;
-  const Context *ctx_;
-  int thread_n_stride_;
-  int thread_n_num_;
-  int num_unit_;
-  SplitParameter *param;
+  int thread_n_stride_ = 0;
+  int thread_n_num_ = 0;
+  int num_unit_ = 0;
+  SplitParameter *param = nullptr;
+  void *input_ptr_ = nullptr;
+  std::vector<void *> output_ptr_;
 };
 }  // namespace mindspore::kernel
 

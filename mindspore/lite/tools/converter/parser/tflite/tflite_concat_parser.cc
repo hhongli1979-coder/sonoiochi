@@ -14,40 +14,28 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_concat_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_concat_parser.h"
+#include "ops/concat.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                 schema::CNodeT *op,
-                                 TensorCache *tensor_cache,
-                                 bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteConcatParser";
-  std::unique_ptr<schema::ConcatT> attr(new schema::ConcatT());
-  const auto &tfliteAttr = tfliteOp->builtin_options.AsConcatenationOptions();
-  if (tfliteAttr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
-    return RET_NULL_PTR;
-  }
+ops::PrimitiveC *TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Concat>();
 
-  attr->axis = tfliteAttr->axis;
-  attr->n = tfliteOp->inputs.size();
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Concat;
-    op->primitive->value.value = attr.release();
+  MS_ASSERT(tflite_op != nullptr);
+  const auto &tflite_attr = tflite_op->builtin_options.AsConcatenationOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op concat attr failed";
+    return nullptr;
   }
-  return RET_OK;
+  prim->set_axis(tflite_attr->axis);
+
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteConcatParser("Concat", new TfliteConcatParser());
+TfliteNodeRegister g_tfliteConcatParser(tflite::BuiltinOperator_CONCATENATION, new TfliteConcatParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

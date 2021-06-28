@@ -17,6 +17,8 @@ import pytest
 import numpy as np
 import mindspore.dataset as ds
 from mindspore import log as logger
+from mindspore.dataset.engine import SamplingStrategy
+from mindspore.dataset.engine import OutputFormat
 
 DATASET_FILE = "../data/mindrecord/testGraphData/testdata"
 SOCIAL_DATA_FILE = "../data/mindrecord/testGraphData/sns"
@@ -34,6 +36,23 @@ def test_graphdata_getfullneighbor():
     assert neighbor.shape == (10, 6)
     row_tensor = g.get_node_feature(neighbor.tolist(), [2, 3])
     assert row_tensor[0].shape == (10, 6)
+
+
+def test_graphdata_getallneighbors_special_format():
+    """
+    Test get all neighbors with special format
+    """
+    logger.info('test get all neighbors with special format.\n')
+    g = ds.GraphData(DATASET_FILE, 2)
+    nodes = g.get_all_nodes(1)
+    assert len(nodes) == 10
+
+    neighbor_coo = g.get_all_neighbors(nodes, 2, OutputFormat.COO)
+    assert neighbor_coo.shape == (20, 2)
+
+    offset_table, neighbor_csr = g.get_all_neighbors(nodes, 2, OutputFormat.CSR)
+    assert offset_table.shape == (10,)
+    assert neighbor_csr.shape == (20,)
 
 
 def test_graphdata_getnodefeature_input_check():
@@ -97,7 +116,10 @@ def test_graphdata_getsampledneighbors():
     nodes = g.get_nodes_from_edges(edges)
     assert len(nodes) == 40
     neighbor = g.get_sampled_neighbors(
-        np.unique(nodes[0:21, 0]), [2, 3], [2, 1])
+        np.unique(nodes[0:21, 0]), [2, 3], [2, 1], SamplingStrategy.RANDOM)
+    assert neighbor.shape == (10, 9)
+    neighbor = g.get_sampled_neighbors(
+        np.unique(nodes[0:21, 0]), [2, 3], [2, 1], SamplingStrategy.EDGE_WEIGHT)
     assert neighbor.shape == (10, 9)
 
 
@@ -186,7 +208,7 @@ def test_graphdata_generatordataset():
     dataset = ds.GeneratorDataset(source=GNNGraphDataset(g, batch_num), column_names=out_column_names,
                                   sampler=RandomBatchedSampler(edge_num, batch_num), num_parallel_workers=4)
     dataset = dataset.repeat(2)
-    itr = dataset.create_dict_iterator()
+    itr = dataset.create_dict_iterator(num_epochs=1, output_numpy=True)
     i = 0
     for data in itr:
         assert data['neighbors'].shape == (2, 7)
@@ -237,6 +259,48 @@ def test_graphdata_getedgefeature():
     assert features[1].shape == (40,)
 
 
+def test_graphdata_getedgefeature_invalidcase():
+    """
+    Test get edge feature with invalid edge id, 0 should be returned for those invalid edge id in correct index
+    """
+    logger.info('test get_edge_feature.\n')
+    g = ds.GraphData(DATASET_FILE)
+    edges = g.get_all_edges(0)
+    edges[-6] = -1
+    features = g.get_edge_feature(edges, [1, 2])
+    assert features[0].shape == (40,)
+    assert features[1].shape == (40,)
+    assert features[0][-6] == 0
+    assert features[1][-6] == 0.
+
+
+def test_graphdata_getnodefeature_invalidcase():
+    """
+    Test get node feature with invalid node id, 0 should be returned for those invalid node id in correct index
+    """
+    logger.info('test get_node_feature.\n')
+    g = ds.GraphData(DATASET_FILE)
+    nodes = g.get_all_nodes(node_type=1)
+    nodes[5] = -1
+    features = g.get_node_feature(node_list=nodes, feature_types=[2, 3])
+    assert features[0].shape == (10,)
+    assert features[1].shape == (10,)
+    assert features[0][5] == 0.
+    assert features[1][5] == 0
+
+
+def test_graphdata_getedgesfromnodes():
+    """
+    Test get edges from nodes
+    """
+    logger.info('test get_edges_from_nodes\n')
+    g = ds.GraphData(DATASET_FILE)
+
+    nodes_pair_list = [(101, 201), (103, 207), (204, 105), (108, 208), (110, 210), (210, 110)]
+    edges = g.get_edges_from_nodes(node_list=nodes_pair_list)
+    assert edges.tolist() == [1, 9, 31, 17, 20, 40]
+
+
 if __name__ == '__main__':
     test_graphdata_getfullneighbor()
     test_graphdata_getnodefeature_input_check()
@@ -247,3 +311,6 @@ if __name__ == '__main__':
     test_graphdata_randomwalkdefault()
     test_graphdata_randomwalk()
     test_graphdata_getedgefeature()
+    test_graphdata_getedgesfromnodes()
+    test_graphdata_getnodefeature_invalidcase()
+    test_graphdata_getedgefeature_invalidcase()

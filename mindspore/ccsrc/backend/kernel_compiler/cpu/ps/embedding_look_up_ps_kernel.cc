@@ -15,16 +15,16 @@
  */
 
 #include "backend/kernel_compiler/cpu/ps/embedding_look_up_ps_kernel.h"
-#include <functional>
 #include <vector>
 #include <memory>
+#include <functional>
 #include "backend/kernel_compiler/common_utils.h"
-#include "frontend/parallel/ps/util.h"
+#include "ps/util.h"
 
 namespace mindspore {
 namespace kernel {
 namespace ps {
-using mindspore::parallel::ps::Util;
+using mindspore::ps::Util;
 constexpr int kAxis = 0;
 void EmbeddingLookUpPSKernel::InitKernel(
   const std::shared_ptr<std::vector<std::shared_ptr<std::vector<size_t>>>> &shapes) {
@@ -41,9 +41,9 @@ void EmbeddingLookUpPSKernel::InitKernel(
   }
   auto output_shape = *(shape_vec[2]);
 
-  size_t offset = 0;
+  int64_t offset = 0;
   for (size_t i = 0; i < rank_id_; i++) {
-    offset += Util::LocalShard(input_shape_[kAxis], i, pserver_num_);
+    offset += Util::LocalShard(SizeToLong(input_shape_[kAxis]), SizeToLong(i), SizeToLong(pserver_num_));
   }
   offset_ = offset;
 
@@ -55,9 +55,8 @@ void EmbeddingLookUpPSKernel::InitKernel(
   output_size_list_.emplace_back(output_size);
 }
 
-void EmbeddingLookUpPSKernel::ReInit(const std::shared_ptr<std::vector<std::shared_ptr<std::vector<size_t>>>> &shapes) {
-  const std::vector<std::shared_ptr<std::vector<size_t>>> &shape_vec = *shapes;
-  const auto &indices_shape = *(shape_vec[0]);
+void EmbeddingLookUpPSKernel::ReInit(const std::vector<std::vector<size_t>> &shapes) {
+  const auto &indices_shape = shapes[0];
   indices_lens_ = indices_shape[0];
 
   size_t output_size = sizeof(float) * indices_lens_;
@@ -71,6 +70,24 @@ void EmbeddingLookUpPSKernel::ReInit(const std::shared_ptr<std::vector<std::shar
 bool EmbeddingLookUpPSKernel::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) {
   return Launch(inputs, workspace, outputs);
+}
+
+void EmbeddingLookUpPSKernel::UpdateEmbeddings(float *embedding_table, const size_t *lookup_ids,
+                                               const float *update_vals, size_t ids_size) {
+  size_t copy_len = outer_dim_size_ * sizeof(float);
+  size_t dest_len = copy_len;
+  for (size_t i = 0; i < ids_size; ++i) {
+    int index = SizeToInt(lookup_ids[i]) - LongToInt(offset_);
+    if (index >= 0 && index < SizeToInt(first_dim_size_)) {
+      auto ret = memcpy_s(embedding_table + IntToSize(index) * outer_dim_size_, dest_len,
+                          update_vals + i * outer_dim_size_, copy_len);
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "LookUpTable task memcpy failed.";
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "UpdateEmbeddings index invalid.";
+    }
+  }
 }
 
 const std::vector<size_t> &EmbeddingLookUpPSKernel::input_sizes() const { return input_shape_; }

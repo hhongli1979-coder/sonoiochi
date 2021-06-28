@@ -18,6 +18,7 @@
 
 #include "common/common_test.h"
 
+#include "pybind11/pybind11.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "abstract/utils.h"
 #include "pipeline/jit/static_analysis/prim.h"
@@ -37,6 +38,12 @@ class TestAbstract : public UT::Common {
 };
 
 TEST_F(TestAbstract, TestParseDataClass) {
+  // Check initialization before callback to Python.
+  if (Py_IsInitialized() == 0) {
+    Py_Initialize();
+  }
+  PyEval_InitThreads();
+
   py::object fn = parse::python_adapter::GetPyFn("gtest_input.pipeline.parse.parser_test", "TestFoo");
 
   ClassPtr cls_ptr = parse::ParseDataClass(fn);
@@ -77,7 +84,7 @@ TEST_F(TestAbstract, TestParseDataClass) {
   ASSERT_TRUE(foo != nullptr);
 
   AbstractBasePtr abstract_x = FromValue(1.1, true);
-  AbstractBasePtr abstract_y = FromValue(5, true);
+  AbstractBasePtr abstract_y = FromValue(static_cast<int64_t>(5), true);
 
   auto partical_func = dyn_cast<PartialAbstractClosure>(foo);
   AbstractBasePtrList args_spec_list = partical_func->args();
@@ -86,10 +93,10 @@ TEST_F(TestAbstract, TestParseDataClass) {
 
   AbstractBasePtrList args_list = {abs_scalar, abstract_x, abstract_y};
 
-  StandardPrimitiveEvalImpl eval_impl = GetPrimitiveInferImpl(prim::kPrimMakeRecord);
-  ASSERT_TRUE(nullptr != eval_impl);
+  auto eval_impl = GetPrimitiveInferImpl(prim::kPrimMakeRecord);
+  ASSERT_TRUE(nullptr != eval_impl.infer_shape_impl_);
 
-  AbstractBasePtr new_cls = eval_impl(nullptr, prim::kPrimMakeRecord, args_list);
+  AbstractBasePtr new_cls = eval_impl.infer_shape_impl_(nullptr, prim::kPrimMakeRecord, args_list);
   ASSERT_TRUE(nullptr != new_cls);
 }
 

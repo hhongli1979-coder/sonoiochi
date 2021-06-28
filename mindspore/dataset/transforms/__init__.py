@@ -13,9 +13,9 @@
 # limitations under the License.
 """
 This module is to support common augmentations. C_transforms is a high performance
-image augmentation module which is developed with c++ opencv. Py_transforms
-provide more kinds of image augmentations which is developed with python PIL.
+image augmentation module which is developed with C++ OpenCV. Py_transforms
+provide more kinds of image augmentations which is developed with Python PIL.
 """
-from . import vision
+from .. import vision
 from . import c_transforms
 from . import py_transforms

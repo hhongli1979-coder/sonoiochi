@@ -14,37 +14,35 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_stack_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_stack_parser.h"
+#include "ops/stack.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteStackParser";
-  std::unique_ptr<schema::StackT> attr(new schema::StackT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsPackOptions();
+ops::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Stack>();
+
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsPackOptions();
   if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+    MS_LOG(ERROR) << "get op stack attr failed";
+    return nullptr;
   }
+  prim->set_axis(tflite_attr->axis);
 
-  attr->axis = tflite_attr->axis;
-  attr->n = tflite_attr->values_count;
-  attr->isScale.assign(tfliteTensors[tfliteOp->inputs[0]]->shape.begin(),
-                       tfliteTensors[tfliteOp->inputs[0]]->shape.end());
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Stack;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteStackParser("Stack", new TfliteStackParser());
+TfliteNodeRegister g_tfliteStackParser(tflite::BuiltinOperator_PACK, new TfliteStackParser());
 }  // namespace lite
 }  // namespace mindspore

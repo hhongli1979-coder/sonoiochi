@@ -21,10 +21,8 @@
 namespace mindspore {
 class TestTfliteParserAddN : public TestTfliteParser {
  public:
-  TestTfliteParserAddN() {}
-  void SetUp() override {
-    meta_graph = LoadAndConvert("./addn.tflite");
-  }
+  TestTfliteParserAddN() = default;
+  void SetUp() override { meta_graph = LoadAndConvert("./addn.tflite"); }
 };
 
 TEST_F(TestTfliteParserAddN, OpType) {
@@ -32,13 +30,5 @@ TEST_F(TestTfliteParserAddN, OpType) {
   ASSERT_GT(meta_graph->nodes.size(), 0);
   ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
   ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_AddN) << "wrong Op Type";
-}
-
-TEST_F(TestTfliteParserAddN, AttrValue) {
-  ASSERT_NE(meta_graph, nullptr);
-  ASSERT_GT(meta_graph->nodes.size(), 0);
-  ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
-  ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsAddN(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsAddN()->N, 4);
 }
 }  // namespace mindspore

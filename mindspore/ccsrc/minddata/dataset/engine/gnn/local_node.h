@@ -18,11 +18,12 @@
 
 #include <memory>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
-#include "minddata/dataset/util/status.h"
 #include "minddata/dataset/engine/gnn/node.h"
 #include "minddata/dataset/engine/gnn/feature.h"
+#include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
@@ -33,48 +34,66 @@ class LocalNode : public Node {
   // Constructor
   // @param NodeIdType id - node id
   // @param NodeType type - node type
-  LocalNode(NodeIdType id, NodeType type);
+  LocalNode(NodeIdType id, NodeType type, WeightType weight);
 
   ~LocalNode() = default;
 
   // Get the feature of a node
   // @param FeatureType feature_type - type of feature
   // @param std::shared_ptr<Feature> *out_feature - Returned feature
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetFeatures(FeatureType feature_type, std::shared_ptr<Feature> *out_feature) override;
 
   // Get the all neighbors of a node
   // @param NodeType neighbor_type - type of neighbor
   // @param std::vector<NodeIdType> *out_neighbors - Returned neighbors id
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetAllNeighbors(NodeType neighbor_type, std::vector<NodeIdType> *out_neighbors,
                          bool exclude_itself = false) override;
 
   // Get the sampled neighbors of a node
   // @param NodeType neighbor_type - type of neighbor
   // @param int32_t samples_num - Number of neighbors to be acquired
+  // @param SamplingStrategy strategy - Sampling strategy
   // @param std::vector<NodeIdType> *out_neighbors - Returned neighbors id
-  // @return Status - The error code return
-  Status GetSampledNeighbors(NodeType neighbor_type, int32_t samples_num,
+  // @return Status The status code returned
+  Status GetSampledNeighbors(NodeType neighbor_type, int32_t samples_num, SamplingStrategy strategy,
                              std::vector<NodeIdType> *out_neighbors) override;
 
   // Add neighbor of node
   // @param std::shared_ptr<Node> node -
-  // @return Status - The error code return
-  Status AddNeighbor(const std::shared_ptr<Node> &node) override;
+  // @return Status The status code returned
+  Status AddNeighbor(const std::shared_ptr<Node> &node, const WeightType &) override;
+
+  // Add adjacent node and relative edge for source node
+  // @param std::shared_ptr<Node> node - the node to be inserted into adjacent table
+  // @param std::shared_ptr<Edge> edge - the edge related to the adjacent node of source node
+  // @return Status - The status code that indicate the result of function execution
+  Status AddAdjacent(const std::shared_ptr<Node> &node, const std::shared_ptr<Edge> &edge) override;
+
+  // Get relative connecting edge of adjacent node by node id
+  // @param NodeIdType - The id of adjacent node to be processed
+  // @param std::shared_ptr<EdgeIdType> - The id of relative connecting edge
+  // @return Status - The status code that indicate the result of function execution
+  Status GetEdgeByAdjNodeId(const NodeIdType &adj_node_id, EdgeIdType *out_edge_id) override;
 
   // Update feature of node
   // @param std::shared_ptr<Feature> feature -
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status UpdateFeature(const std::shared_ptr<Feature> &feature) override;
 
  private:
-  Status GetSampledNeighbors(const std::vector<std::shared_ptr<Node>> &neighbors, int32_t samples_num,
-                             std::vector<NodeIdType> *out);
+  Status GetRandomSampledNeighbors(const std::vector<std::shared_ptr<Node>> &neighbors, int32_t samples_num,
+                                   std::vector<NodeIdType> *out);
+
+  Status GetWeightSampledNeighbors(const std::vector<std::shared_ptr<Node>> &neighbors,
+                                   const std::vector<WeightType> &weights, int32_t samples_num,
+                                   std::vector<NodeIdType> *out);
 
   std::mt19937 rnd_;
   std::unordered_map<FeatureType, std::shared_ptr<Feature>> features_;
-  std::unordered_map<NodeType, std::vector<std::shared_ptr<Node>>> neighbor_nodes_;
+  std::unordered_map<NodeType, std::pair<std::vector<std::shared_ptr<Node>>, std::vector<WeightType>>> neighbor_nodes_;
+  std::unordered_map<NodeIdType, EdgeIdType> adjacent_nodes_;
 };
 }  // namespace gnn
 }  // namespace dataset

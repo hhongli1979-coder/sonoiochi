@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-
+import os
+import pytest
 import mindspore.dataset as ds
 
 
@@ -26,7 +27,7 @@ def test_clue():
     data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=False)
     data = data.repeat(2)
     data = data.skip(3)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'sentence1': d['sentence1'].item().decode("utf8"),
@@ -43,7 +44,7 @@ def test_clue_num_shards():
 
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', num_shards=3, shard_id=1)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'sentence1': d['sentence1'].item().decode("utf8"),
@@ -60,7 +61,7 @@ def test_clue_num_samples():
 
     data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', num_samples=2)
     count = 0
-    for _ in data.create_dict_iterator():
+    for _ in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         count += 1
     assert count == 2
 
@@ -87,7 +88,7 @@ def test_clue_afqmc():
     # train
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'sentence1': d['sentence1'].item().decode("utf8"),
@@ -98,7 +99,7 @@ def test_clue_afqmc():
     # test
     buffer = []
     data = ds.CLUEDataset(TEST_FILE, task='AFQMC', usage='test', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'sentence1': d['sentence1'].item().decode("utf8"),
@@ -109,7 +110,7 @@ def test_clue_afqmc():
     # evaluation
     buffer = []
     data = ds.CLUEDataset(EVAL_FILE, task='AFQMC', usage='eval', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'sentence1': d['sentence1'].item().decode("utf8"),
@@ -129,7 +130,7 @@ def test_clue_cmnli():
     # train
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='CMNLI', usage='train', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'sentence1': d['sentence1'].item().decode("utf8"),
@@ -140,7 +141,7 @@ def test_clue_cmnli():
     # test
     buffer = []
     data = ds.CLUEDataset(TEST_FILE, task='CMNLI', usage='test', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'sentence1': d['sentence1'],
@@ -151,7 +152,7 @@ def test_clue_cmnli():
     # eval
     buffer = []
     data = ds.CLUEDataset(EVAL_FILE, task='CMNLI', usage='eval', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'],
             'sentence1': d['sentence1'],
@@ -171,7 +172,7 @@ def test_clue_csl():
     # train
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='CSL', usage='train', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'abst': d['abst'].item().decode("utf8"),
@@ -183,7 +184,7 @@ def test_clue_csl():
     # test
     buffer = []
     data = ds.CLUEDataset(TEST_FILE, task='CSL', usage='test', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'abst': d['abst'].item().decode("utf8"),
@@ -194,7 +195,7 @@ def test_clue_csl():
     # eval
     buffer = []
     data = ds.CLUEDataset(EVAL_FILE, task='CSL', usage='eval', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'abst': d['abst'].item().decode("utf8"),
@@ -215,7 +216,7 @@ def test_clue_iflytek():
     # train
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='IFLYTEK', usage='train', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'label_des': d['label_des'].item().decode("utf8"),
@@ -226,7 +227,7 @@ def test_clue_iflytek():
     # test
     buffer = []
     data = ds.CLUEDataset(TEST_FILE, task='IFLYTEK', usage='test', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'sentence': d['sentence'].item().decode("utf8")
@@ -236,7 +237,7 @@ def test_clue_iflytek():
     # eval
     buffer = []
     data = ds.CLUEDataset(EVAL_FILE, task='IFLYTEK', usage='eval', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'label_des': d['label_des'].item().decode("utf8"),
@@ -256,7 +257,7 @@ def test_clue_tnews():
     # train
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='TNEWS', usage='train', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'label_desc': d['label_desc'].item().decode("utf8"),
@@ -269,7 +270,7 @@ def test_clue_tnews():
     # test
     buffer = []
     data = ds.CLUEDataset(TEST_FILE, task='TNEWS', usage='test', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'id': d['id'],
             'sentence': d['sentence'].item().decode("utf8"),
@@ -281,7 +282,7 @@ def test_clue_tnews():
     # eval
     buffer = []
     data = ds.CLUEDataset(EVAL_FILE, task='TNEWS', usage='eval', shuffle=False)
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'label': d['label'].item().decode("utf8"),
             'label_desc': d['label_desc'].item().decode("utf8"),
@@ -303,7 +304,7 @@ def test_clue_wsc():
     # train
     buffer = []
     data = ds.CLUEDataset(TRAIN_FILE, task='WSC', usage='train')
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'span1_index': d['span1_index'],
             'span2_index': d['span2_index'],
@@ -318,7 +319,7 @@ def test_clue_wsc():
     # test
     buffer = []
     data = ds.CLUEDataset(TEST_FILE, task='WSC', usage='test')
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'span1_index': d['span1_index'],
             'span2_index': d['span2_index'],
@@ -332,7 +333,7 @@ def test_clue_wsc():
     # eval
     buffer = []
     data = ds.CLUEDataset(EVAL_FILE, task='WSC', usage='eval')
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         buffer.append({
             'span1_index': d['span1_index'],
             'span2_index': d['span2_index'],
@@ -354,6 +355,54 @@ def test_clue_to_device():
     data.send()
 
 
+def test_clue_invalid_files():
+    """
+    Test CLUE with invalid files
+    """
+    AFQMC_DIR = '../data/dataset/testCLUE/afqmc'
+    afqmc_train_json = os.path.join(AFQMC_DIR)
+    with pytest.raises(ValueError) as info:
+        _ = ds.CLUEDataset(afqmc_train_json, task='AFQMC', usage='train', shuffle=False)
+    assert "The following patterns did not match any files" in str(info.value)
+    assert AFQMC_DIR in str(info.value)
+
+
+def test_clue_exception_file_path():
+    """
+    Test file info in err msg when exception occur of CLUE dataset
+    """
+    TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
+    def exception_func(item):
+        raise Exception("Error occur!")
+
+    try:
+        data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train')
+        data = data.map(operations=exception_func, input_columns=["label"], num_parallel_workers=1)
+        for _ in data.create_dict_iterator():
+            pass
+        assert False
+    except RuntimeError as e:
+        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+
+    try:
+        data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train')
+        data = data.map(operations=exception_func, input_columns=["sentence1"], num_parallel_workers=1)
+        for _ in data.create_dict_iterator():
+            pass
+        assert False
+    except RuntimeError as e:
+        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+
+    try:
+        data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train')
+        data = data.map(operations=exception_func, input_columns=["sentence2"], num_parallel_workers=1)
+        for _ in data.create_dict_iterator():
+            pass
+        assert False
+    except RuntimeError as e:
+        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+
+
 if __name__ == "__main__":
     test_clue()
     test_clue_num_shards()
@@ -366,3 +415,5 @@ if __name__ == "__main__":
     test_clue_tnews()
     test_clue_wsc()
     test_clue_to_device()
+    test_clue_invalid_files()
+    test_clue_exception_file_path()

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-
+import pytest
 import mindspore.dataset as ds
 from mindspore import log as logger
 
@@ -48,7 +48,7 @@ def test_take_01():
 
     # Here i refers to index, d refers to data element
     for _, d in enumerate(data1):
-        assert d[0][0] == 0
+        assert d[0].asnumpy()[0] == 0
 
     assert sum([1 for _ in data1]) == 2
 
@@ -65,7 +65,7 @@ def test_take_02():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i % 2 == d[0][0]
+        assert i % 2 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 4
 
@@ -82,7 +82,7 @@ def test_take_03():
 
     # Here i refers to index, d refers to data elements
     for i, d in enumerate(data1):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 6
 
@@ -99,7 +99,7 @@ def test_take_04():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 6
 
@@ -115,7 +115,7 @@ def test_take_05():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i == d[0][0]
+        assert i == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 2
 
@@ -132,7 +132,7 @@ def test_take_06():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 4
 
@@ -163,7 +163,7 @@ def test_take_08():
 
 def test_take_09():
     """
-    Test take: repeat count is -1, and read the whole dataset, take after repeat
+    Test take: take count is -1, and read the whole dataset, take after repeat
     """
     logger.info("test_take_09")
     data1 = ds.GeneratorDataset(generator, ["data"])
@@ -173,14 +173,14 @@ def test_take_09():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 6
 
 
 def test_take_10():
     """
-    Test take: repeat count is -1, and read the whole dataset, take before repeat
+    Test take: take count is -1, and read the whole dataset, take before repeat
     """
     logger.info("test_take_10")
     data1 = ds.GeneratorDataset(generator, ["data"])
@@ -190,7 +190,7 @@ def test_take_10():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 6
 
@@ -208,7 +208,7 @@ def test_take_11():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert 2 * (i % 2) == d[0][0]
+        assert 2 * (i % 2) == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 4
 
@@ -226,7 +226,7 @@ def test_take_12():
 
     # Here i refers to index, d refers to data element
     for _, d in enumerate(data1):
-        assert d[0][0] == 0
+        assert d[0].asnumpy()[0] == 0
 
     assert sum([1 for _ in data1]) == 2
 
@@ -245,7 +245,7 @@ def test_take_13():
 
     # Here i refers to index, d refers to data element
     for _, d in enumerate(data1):
-        assert d[0][0] == 2
+        assert d[0].asnumpy()[0] == 2
 
     assert sum([1 for _ in data1]) == 2
 
@@ -264,7 +264,7 @@ def test_take_14():
 
     # Here i refers to index, d refers to data element
     for _, d in enumerate(data1):
-        assert d[0][0] == 2
+        assert d[0].asnumpy()[0] == 2
 
     assert sum([1 for _ in data1]) == 2
 
@@ -281,7 +281,7 @@ def test_take_15():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert (i + 2) == d[0][0]
+        assert (i + 2) == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 4
 
@@ -298,14 +298,14 @@ def test_take_16():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert (i + 3) == d[0][0]
+        assert (i + 3) == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 5
 
 
 def test_take_17():
     """
-    Test take: take first, then do fiter operation
+    Test take: take first, then do filter operation
     """
     logger.info("test_take_17")
     data1 = ds.GeneratorDataset(generator_10, ["data"])
@@ -315,14 +315,14 @@ def test_take_17():
 
     # Here i refers to index, d refers to data element
     for i, d in enumerate(data1):
-        assert i == d[0][0]
+        assert i == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data1]) == 4
 
 
 def test_take_18():
     """
-    Test take: take first, then do fiter, skip, batch and repeat operation
+    Test take: take first, then do filter, skip, batch and repeat operation
     """
     logger.info("test_take_18")
     data1 = ds.GeneratorDataset(generator_10, ["data"])
@@ -336,10 +336,22 @@ def test_take_18():
 
     # Here i refers to index, d refers to data element
     for _, d in enumerate(data1):
-        assert d[0][0] == 2
+        assert d[0].asnumpy()[0] == 2
 
     assert sum([1 for _ in data1]) == 2
 
+
+def test_take_19():
+    """
+    Test take: take is after batch, that mean take(N), N refer to batches num
+    """
+    logger.info("test_take_19")
+    with pytest.raises(ValueError) as info:
+        data1 = ds.GeneratorDataset(generator, ["data"])
+
+        data1 = data1.batch(2)
+        data1 = data1.take(0)
+    assert "positive integer" in str(info.value)
 
 if __name__ == '__main__':
     test_take_01()
@@ -360,4 +372,5 @@ if __name__ == '__main__':
     test_take_16()
     test_take_17()
     test_take_18()
+    test_take_19()
     logger.info('== test take operation finished ==')

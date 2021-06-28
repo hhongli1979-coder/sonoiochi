@@ -29,171 +29,15 @@
 namespace mindspore {
 namespace kernel {
 namespace tbe {
-static std::map<string, string> tbe_func_adapter_map = {
-  {"softmax", "softmax_v2"},
-  {"log_softmax", "log_softmax_v2"},
-  {"apply_momentum", "apply_momentum_d"},
-  {"apply_ftrl", "apply_ftrl_d"},
-  {"re_lu6", "relu6"},
-  {"re_lu6_grad", "relu6_grad"},
-  {"re_lu", "relu"},
-  {"reverse_v2", "reverse_v2_d"},
-  {"re_luv2", "relu_v2"},
-  {"p_re_lu", "prelu"},
-  {"p_re_lu_grad", "prelu_grad"},
-  {"tensor_add", "add"},
-  {"reduce_mean", "reduce_mean_d"},
-  {"reduce_max", "reduce_max_d"},
-  {"reduce_min", "reduce_min_d"},
-  {"avg_pool_grad", "avg_pool_grad_d"},
-  {"avg_pool_grad_vm", "avg_pool_grad_d"},
-  {"conv2d_backprop_filter", "conv2d_backprop_filter_d"},
-  {"conv2d_backprop_input", "conv2d_backprop_input_d"},
-  {"depthwise_conv2d_native", "depthwise_conv2d"},
-  {"depthwise_conv2d_native_backprop_filter", "depthwise_conv2d_backprop_filter_d"},
-  {"depthwise_conv2d_native_backprop_input", "depthwise_conv2d_backprop_input_d"},
-  {"scatter_nd", "scatter_nd_d"},
-  {"tile", "tile_d"},
-  {"gather_v2", "gather_v2_d"},
-  {"sparse_gather_v2", "gather_v2_d"},
-  {"batch_mat_mul", "batch_matmul"},
-  {"b_n_training_reduce", "bn_training_reduce"},
-  {"b_n_training_update", "bn_training_update"},
-  {"b_n_training_update_v2", "bn_training_update_v2"},
-  {"b_n_training_update_v3", "bn_training_update_v3"},
-  {"b_n_training_reduce_grad", "bn_training_reduce_grad"},
-  {"b_n_training_update_grad", "bn_training_update_grad"},
-  {"b_n_infer", "bn_infer"},
-  {"b_n_infer_grad", "bn_infer_grad"},
-  {"b_n_inference", "bninference_d"},
-  {"n_pu_clear_float_status", "n_p_u_clear_float_status"},
-  {"n_pu_get_float_status", "n_p_u_get_float_status"},
-  {"n_pu_alloc_float_status", "n_p_u_alloc_float_status"},
-  {"dropout_do_mask", "drop_out_do_mask"},
-  {"strided_slice", "strided_slice_d"},
-  {"strided_slice_grad", "strided_slice_grad_d"},
-  {"sparse_apply_ftrl", "sparse_apply_ftrl_d"},
-  {"sparse_apply_ftrl_v2", "sparse_apply_ftrl_v2_d"},
-  {"apply_ada_max", "apply_ada_max_d"},
-  {"apply_adadelta", "apply_adadelta_d"},
-  {"apply_adagrad", "apply_adagrad_d"},
-  {"apply_adagrad_v2", "apply_adagradv2_d"},
-  {"sparse_apply_adagrad", "sparse_apply_adagrad_d"},
-  {"sparse_apply_adagrad_v2", "sparse_apply_adagrad_v2_d"},
-  {"apply_proximal_adagrad", "apply_proximal_adagrad_d"},
-  {"sparse_apply_proximal_adagrad", "sparse_apply_proximal_adagrad_d"},
-  {"apply_add_sign", "apply_add_sign_d"},
-  {"apply_power_sign", "apply_power_sign_d"},
-  {"apply_centered_rms_prop", "apply_centered_rms_prop_d"},
-  {"transpose", "transpose_d"},
-  {"fill", "fill_d"},
-  {"unsorted_segment_sum", "unsorted_segment_sum_d"},
-  {"unsorted_segment_prod", "unsorted_segment_prod_d"},
-  {"concat", "concat_d"},
-  {"slice", "slice_d"},
-  {"reduce_sum", "reduce_sum_d"},
-  {"inplace_add", "inplace_add_d"},
-  {"inplace_sub", "inplace_sub_d"},
-  {"one_hot", "one_hot_d"},
-  {"sum", "reduce_sum_d"},
-  {"lamb_next_mv_with_decay", "lamb_next_m_v_with_decay"},
-  {"lamb_next_mv", "lamb_next_m_v"},
-  {"split", "split_d"},
-  {"split_v", "split_v_d"},
-  {"resize_nearest_neighbor", "resize_nearest_neighbor_v2_d"},
-  {"resize_nearest_neighbor_grad", "resize_nearest_neighbor_v2_grad_d"},
-  {"pad", "pad_d"},
-  {"argmax", "arg_max_d"},
-  {"argmin", "arg_min_d"},
-  {"space_to_batch", "space_to_batch_d"},
-  {"batch_to_space", "batch_to_space_d"},
-  {"space_to_batch_nd", "space_to_batch_nd_d"},
-  {"batch_to_space_nd", "batch_to_space_nd_d"},
-  {"resize_bilinear", "resize_bilinear_v2_d"},
-  {"resize_bilinear_grad", "resize_bilinear_v2_grad"},
-  {"adam", "apply_adam_d"},
-  {"r_oi_align", "roi_align"},
-  {"r_oi_align_grad", "roi_align_grad"},
-  {"i_ou", "iou"},
-  {"s_gd", "sgd"},
-  {"l_rn", "lrn"},
-  {"l_rn_grad", "lrn_grad"},
-  {"l_ars_update", "lars_v2_update"},
-  {"n_ms_with_mask", "nms_with_mask"},
-  {"square_sum_all", "square_sum_all"},
-  {"cum_sum", "cumsum_d"},
-  {"range", "range_d"},
-  {"lin_space", "lin_space_d"},
-  {"inv_grad", "inv_grad"},
-  {"apply_rms_prop", "apply_rms_prop_d"},
-  {"cum_prod", "cumprod_d"},
-  {"reduce_all", "reduce_all_d"},
-  {"reduce_any", "reduce_any_d"},
-  {"sparse_apply_adagrad", "sparse_apply_adagrad_d"},
-  {"unsorted_segment_min", "unsorted_segment_min_d"},
-  {"reduce_prod", "reduce_prod_d"},
-  {"a_cos", "acos"},
-  {"a_cos_grad", "acos_grad"},
-  {"histogram_fixed_width", "histogram_fixed_width_d"},
-  {"broadcast_to", "broadcast_to_d"},
-  {"inplace_update", "inplace_update_d"},
-  {"i_fmr", "ifmr"},
-  {"matrix_diag", "matrix_diag_d"},
-  {"matrix_diag_part", "matrix_diag_part_d"},
-  {"matrix_set_diag", "matrix_set_diag_d"}};
-
-void TbeAdapter::NormalizeFuncName(std::string *func_name) {
-  if (func_name == nullptr) {
-    MS_LOG(EXCEPTION) << "func_name is null";
-  }
-  std::string name_tmp;
-  bool sub_head = false;
-  for (string::iterator iter = func_name->begin(); iter != func_name->end(); ++iter) {
-    if (islower(*iter)) {
-      sub_head = false;
-    }
-    if (isdigit(*iter)) {
-      sub_head = true;
-    }
-    if (isupper(*iter) && iter != func_name->begin()) {
-      if (!sub_head) {
-        (void)name_tmp.insert(name_tmp.end(), '_');
-        sub_head = true;
-      } else {
-        string::iterator iter_next = iter + 1;
-        if (iter_next != func_name->end()) {
-          if (islower(*iter_next)) {
-            (void)name_tmp.insert(name_tmp.end(), '_');
-          }
-        }
-      }
-    }
-    (void)name_tmp.insert(name_tmp.end(), *iter);
-  }
-  (void)transform(name_tmp.begin(), name_tmp.end(), name_tmp.begin(), ::tolower);
-  *func_name = name_tmp;
-  auto iter = tbe_func_adapter_map.find(*func_name);
-  if (iter != tbe_func_adapter_map.end()) {
-    MS_LOG(INFO) << "map actual op from me " << *func_name << " to tbe op" << iter->second;
-    *func_name = iter->second;
-  }
-}
-
-void TbeAdapter::SetTbeAttrsForTransDataOp(const mindspore::AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  if (AnfAlgo::GetCNodeName(anf_node) == kTransDataOpName) {
-    std::string input_format = AnfAlgo::GetInputFormat(anf_node, 0);
-    std::string output_format = AnfAlgo::GetOutputFormat(anf_node, 0);
-    if (input_format == kOpFormat_DEFAULT) {
-      input_format = kOpFormat_NCHW;
-    }
-    if (output_format == kOpFormat_DEFAULT) {
-      output_format = kOpFormat_NCHW;
-    }
-    AnfAlgo::SetNodeAttr("src_format", MakeValue(input_format), anf_node);
-    AnfAlgo::SetNodeAttr("dst_format", MakeValue(output_format), anf_node);
-  }
-}
+constexpr size_t INPUT0 = 0;
+constexpr size_t INPUT1 = 1;
+constexpr size_t INPUT2 = 2;
+constexpr size_t INPUT3 = 3;
+constexpr size_t INPUT4 = 4;
+constexpr size_t INPUT5 = 5;
+constexpr size_t INPUT6 = 6;
+constexpr size_t INPUT7 = 7;
+constexpr size_t INPUT8 = 8;
 
 std::unordered_set<std::string> input_order_adjusted_ops = {
   "Conv2DBackpropInput",        "Conv2DBackpropFilter", "LogSoftmaxGrad", "LayerNormGrad",       "LayerNormXBackprop",
@@ -206,24 +50,24 @@ void TbeAdapter::InputOrderPass(const std::string &op_name, std::vector<std::vec
     (void)std::copy(inputs_list.begin(), inputs_list.end(), std::back_inserter((*inputs_json)));
   } else {
     if (op_name == "MinimumGrad" || op_name == "MaximumGrad") {
-      inputs_json->push_back(inputs_list[2]);
-      inputs_json->push_back(inputs_list[0]);
-      inputs_json->push_back(inputs_list[1]);
+      inputs_json->push_back(inputs_list[INPUT2]);
+      inputs_json->push_back(inputs_list[INPUT0]);
+      inputs_json->push_back(inputs_list[INPUT1]);
       for (size_t i = 3; i < inputs_list.size(); ++i) {
         inputs_json->push_back(inputs_list[i]);
       }
     } else if (op_name == "ApplyCenteredRMSProp") {
       // Parameter order of ApplyCenteredRMSProp's TBE implementation is different from python API, so map
       // TBE parameter to correspond python API parameter by latter's index using hardcode
-      inputs_json->push_back(inputs_list[0]);
-      inputs_json->push_back(inputs_list[1]);
-      inputs_json->push_back(inputs_list[2]);
-      inputs_json->push_back(inputs_list[3]);
-      inputs_json->push_back(inputs_list[5]);
-      inputs_json->push_back(inputs_list[6]);
-      inputs_json->push_back(inputs_list[7]);
-      inputs_json->push_back(inputs_list[8]);
-      inputs_json->push_back(inputs_list[4]);
+      inputs_json->push_back(inputs_list[INPUT0]);
+      inputs_json->push_back(inputs_list[INPUT1]);
+      inputs_json->push_back(inputs_list[INPUT2]);
+      inputs_json->push_back(inputs_list[INPUT3]);
+      inputs_json->push_back(inputs_list[INPUT5]);
+      inputs_json->push_back(inputs_list[INPUT6]);
+      inputs_json->push_back(inputs_list[INPUT7]);
+      inputs_json->push_back(inputs_list[INPUT8]);
+      inputs_json->push_back(inputs_list[INPUT4]);
     } else {
       inputs_json->push_back(inputs_list[1]);
       inputs_json->push_back(inputs_list[0]);
@@ -264,15 +108,15 @@ void TbeAdapter::FusionDataOrderPass(const std::string &op_name, const std::vect
     (void)std::copy(data_layer.begin(), data_layer.end(), std::back_inserter((*reorder_data_layer)));
   } else {
     if (op_name == "MinimumGrad" || op_name == "MaximumGrad") {
-      reorder_data_layer->emplace_back(data_layer[2]);
-      reorder_data_layer->emplace_back(data_layer[0]);
-      reorder_data_layer->emplace_back(data_layer[1]);
+      (void)reorder_data_layer->emplace_back(data_layer[INPUT2]);
+      (void)reorder_data_layer->emplace_back(data_layer[INPUT0]);
+      (void)reorder_data_layer->emplace_back(data_layer[INPUT1]);
       for (size_t i = 3; i < data_layer.size(); ++i) {
-        reorder_data_layer->emplace_back(data_layer[i]);
+        (void)reorder_data_layer->emplace_back(data_layer[i]);
       }
     } else {
-      reorder_data_layer->emplace_back(data_layer[1]);
-      reorder_data_layer->emplace_back(data_layer[0]);
+      (void)reorder_data_layer->emplace_back(data_layer[INPUT1]);
+      (void)reorder_data_layer->emplace_back(data_layer[INPUT0]);
       for (size_t i = 2; i < data_layer.size(); ++i) {
         reorder_data_layer->emplace_back(data_layer[i]);
       }
@@ -281,8 +125,8 @@ void TbeAdapter::FusionDataOrderPass(const std::string &op_name, const std::vect
 }
 
 std::map<std::string, FAttrsPass> TbeAdapter::build_json_attr_pass_map_ = {
-  {"MaximumGrad", TbeAdapter::MaximumGradAttrJsonPass},
-  {"MinimumGrad", TbeAdapter::MinimumGradAttrJsonPass},
+  {"MaximumGrad", TbeAdapter::MaxiOrMinimumGradAttrJsonPass},
+  {"MinimumGrad", TbeAdapter::MaxiOrMinimumGradAttrJsonPass},
   {"Cast", TbeAdapter::CastAttrJsonPass}};
 
 bool TbeAdapter::RunAttrPass(const mindspore::AnfNodePtr &anf_node,
@@ -298,9 +142,9 @@ bool TbeAdapter::RunAttrPass(const mindspore::AnfNodePtr &anf_node,
   return false;
 }
 
-void TbeAdapter::MaximumGradAttrJsonPass(const mindspore::AnfNodePtr &anf_node,
-                                         const std::vector<std::shared_ptr<mindspore::kernel::OpAttr>> &op_info_attrs,
-                                         nlohmann::json *attrs_json) {
+void TbeAdapter::MaxiOrMinimumGradAttrJsonPass(const AnfNodePtr &anf_node,
+                                               const std::vector<std::shared_ptr<OpAttr>> &op_info_attrs,
+                                               nlohmann::json *attrs_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(attrs_json);
   auto attr_num = op_info_attrs.size();
@@ -321,55 +165,36 @@ void TbeAdapter::MaximumGradAttrJsonPass(const mindspore::AnfNodePtr &anf_node,
     attr_obj["name"] = attr_name;
     attrs_json->push_back(attr_obj);
   }
-  MS_LOG(INFO) << "MaximumGradAttrJsonPass done.";
-}
-
-void TbeAdapter::MinimumGradAttrJsonPass(const mindspore::AnfNodePtr &anf_node,
-                                         const std::vector<std::shared_ptr<mindspore::kernel::OpAttr>> &op_info_attrs,
-                                         nlohmann::json *attrs_json) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(attrs_json);
-  auto attr_num = op_info_attrs.size();
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (size_t i = 0; i < attr_num; i++) {
-    nlohmann::json attr_obj;
-    MS_EXCEPTION_IF_NULL(op_info_attrs[i]);
-    std::string attr_name = op_info_attrs[i]->name();
-    auto value = primitive->GetAttr(attr_name);
-    if (value != nullptr) {
-      bool attr_value = GetValue<bool>(value);
-      attr_obj["value"] = attr_value;
-      attr_obj["valid"] = true;
-    } else {
-      attr_obj["valid"] = false;
-    }
-    attr_obj["name"] = attr_name;
-    attrs_json->push_back(attr_obj);
-  }
-  MS_LOG(INFO) << "MinimumGradAttrJsonPass done.";
+  MS_LOG(INFO) << "MaxiOrMinimumGradAttrJsonPass done.";
 }
 
 static int TypeStrToDstType(const std::string &type_str) {
-  int ret = -1;
+  constexpr int kInvalid = -1;
+  constexpr int kFloat = 0;
+  constexpr int kFloat16 = 1;
+  constexpr int kInt8 = 2;
+  constexpr int kInt32 = 3;
+  constexpr int kUint8 = 4;
+  constexpr int kUint64 = 10;
+  constexpr int kBool = 12;
   if (type_str == "Float" || type_str == "Float32") {
-    ret = 0;
+    return kFloat;
   } else if (type_str == "Float16") {
-    ret = 1;
+    return kFloat16;
   } else if (type_str == "Int8") {
-    ret = 2;
+    return kInt8;
   } else if (type_str == "Int32") {
-    ret = 3;
+    return kInt32;
   } else if (type_str == "UInt8") {
-    ret = 4;
+    return kUint8;
   } else if (type_str == "UInt64") {
-    ret = 10;
+    return kUint64;
   } else if (type_str == "Bool") {
-    ret = 12;
+    return kBool;
   } else {
     MS_LOG(INFO) << "Error type str is invailed: " << type_str;
   }
-  return ret;
+  return kInvalid;
 }
 
 void TbeAdapter::CastAttrJsonPass(const mindspore::AnfNodePtr &anf_node,
@@ -393,7 +218,6 @@ void TbeAdapter::CastAttrJsonPass(const mindspore::AnfNodePtr &anf_node,
   attr_obj["valid"] = true;
   attr_obj["name"] = attr_name;
   attrs_json->push_back(attr_obj);
-  MS_LOG(INFO) << "CastAttrJsonPass done.";
 }
 
 void TbeAdapter::GenTopKV2IndicesTensorInfo(const std::shared_ptr<mindspore::AnfNode> &anf_node,

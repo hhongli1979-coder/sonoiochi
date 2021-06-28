@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_SOFTMAX_GPU_KERNEL_H_
 
 #include <vector>
+#include <algorithm>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/kernel_constants.h"
@@ -39,7 +40,7 @@ class SoftmaxGpuKernel : public GpuKernel {
         input_size_(0),
         output_size_(0),
         workspace_size_(0),
-        axis_(0),
+        need_transpose_(false),
         shape_size_(0),
         batch_size_(0),
         channel_size_(0),
@@ -61,29 +62,34 @@ class SoftmaxGpuKernel : public GpuKernel {
     const float alpha = 1;
     const float beta = 0;
 
-    if (axis_ == 1) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(cudnnSoftmaxForward(cudnn_handle_, algo_, mode_, &alpha, input_descriptor_,
+    if (need_transpose_ == false) {
+      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
+                                  cudnnSoftmaxForward(cudnn_handle_, algo_, mode_, &alpha, input_descriptor_,
                                                       input_addr, &beta, output_descriptor_, output_addr),
                                   "cudnnSoftmaxForward failed");
     } else {
       T *transpose_input_addr = GetDeviceAddress<T>(workspace, 0);
       T *transpose_output_addr = GetDeviceAddress<T>(workspace, 1);
-      int *input_shape = GetDeviceAddress<int>(workspace, 2);
-      int *transpose_shape = GetDeviceAddress<int>(workspace, 3);
-      int *transpose_axis = GetDeviceAddress<int>(workspace, 4);
-      CHECK_CUDA_RET_WITH_EXCEPT(cudaMemcpyAsync(input_shape, &input_shape_[0], workspace_size_, cudaMemcpyHostToDevice,
+      size_t *input_shape = GetDeviceAddress<size_t>(workspace, 2);
+      size_t *transpose_shape = GetDeviceAddress<size_t>(workspace, 3);
+      size_t *transpose_axis = GetDeviceAddress<size_t>(workspace, 4);
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(input_shape, &input_shape_[0], workspace_size_, cudaMemcpyHostToDevice,
                                                  reinterpret_cast<cudaStream_t>(stream_ptr)),
                                  "cudaMemcpyAsync input_shape failed");
-      CHECK_CUDA_RET_WITH_EXCEPT(cudaMemcpyAsync(transpose_shape, &transpose_shape_[0], workspace_size_,
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(transpose_shape, &transpose_shape_[0], workspace_size_,
                                                  cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
                                  "cudaMemcpyAsync input_shape failed");
-      CHECK_CUDA_RET_WITH_EXCEPT(cudaMemcpyAsync(transpose_axis, &transpose_axis_[0], workspace_size_,
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(transpose_axis, &transpose_axis_[0], workspace_size_,
                                                  cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
                                  "cudaMemcpyAsync input_axis failed");
-      int size = SizeToInt(input_size_ / sizeof(T));
+      size_t size = input_size_ / sizeof(T);
       CalTranspose(size, input_addr, input_shape, transpose_axis, shape_size_, transpose_input_addr,
                    reinterpret_cast<cudaStream_t>(stream_ptr));
       CHECK_CUDNN_RET_WITH_EXCEPT(
+        kernel_node_,
         cudnnSoftmaxForward(cudnn_handle_, algo_, mode_, &alpha, input_descriptor_, transpose_input_addr, &beta,
                             output_descriptor_, transpose_output_addr),
         "cudnnSoftmaxForward failed");
@@ -94,6 +100,7 @@ class SoftmaxGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_node_ = kernel_node;
     InitResource();
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
@@ -113,22 +120,27 @@ class SoftmaxGpuKernel : public GpuKernel {
       InitSizeLists();
       return true;
     }
-    shape_size_ = SizeToInt(input_shape.size());
+    shape_size_ = input_shape.size();
     auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     if (kernel_name == "LogSoftmax") {
       algo_ = CUDNN_SOFTMAX_LOG;
-      auto axis = GetAttr<int>(kernel_node, "axis");
+      auto axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
       InitSizeByAxis(input_shape, axis);
     } else {
       algo_ = CUDNN_SOFTMAX_ACCURATE;
-      auto axis = GetAttr<std::vector<int>>(kernel_node, "axis");
+      std::vector<int> axis;
+      std::vector<int64_t> axis_me = GetAttr<std::vector<int64_t>>(kernel_node, "axis");
+      (void)std::transform(axis_me.begin(), axis_me.end(), std::back_inserter(axis),
+                           [](const int64_t &value) { return static_cast<int>(value); });
       InitSizeByAxis(input_shape, axis[0]);
     }
     CHECK_CUDNN_RET_WITH_EXCEPT(
+      kernel_node_,
       cudnnSetTensor4dDescriptor(input_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, SizeToInt(batch_size_),
                                  SizeToInt(channel_size_), SizeToInt(height_), SizeToInt(width_)),
       "set input_descriptor failed");
     CHECK_CUDNN_RET_WITH_EXCEPT(
+      kernel_node_,
       cudnnSetTensor4dDescriptor(output_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, SizeToInt(batch_size_),
                                  SizeToInt(channel_size_), SizeToInt(height_), SizeToInt(width_)),
       "set output_descriptor failed");
@@ -136,11 +148,20 @@ class SoftmaxGpuKernel : public GpuKernel {
     return true;
   }
 
+  void DestroyResource() noexcept override {
+    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(output_descriptor_),
+                               "destroy output_descriptor failed");
+    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(input_descriptor_),
+                               "destroy input_descriptor failed");
+  }
+
  protected:
   void InitResource() override {
     cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-    CHECK_CUDNN_RET_WITH_EXCEPT(cudnnCreateTensorDescriptor(&input_descriptor_), "create input_descriptor failed");
-    CHECK_CUDNN_RET_WITH_EXCEPT(cudnnCreateTensorDescriptor(&output_descriptor_), "create output_descriptor failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&input_descriptor_),
+                                "create input_descriptor failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&output_descriptor_),
+                                "create output_descriptor failed");
   }
 
   void InitSizeLists() override {
@@ -155,28 +176,33 @@ class SoftmaxGpuKernel : public GpuKernel {
   }
 
  private:
-  void DestroyResource() noexcept {
-    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyTensorDescriptor(output_descriptor_), "destroy output_descriptor failed");
-    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyTensorDescriptor(input_descriptor_), "destroy input_descriptor failed");
-  }
-
   void InitSizeByAxis(const std::vector<size_t> &input_shape, const int &axis) {
     if (input_shape.size() == 2) {
       InitSizeByAxis2D(input_shape, axis);
     } else {
-      InitSizeByAxisLastDim(input_shape, axis);
+      int axis_pos = axis;
+      if (axis_pos < 0) {
+        axis_pos += input_shape.size();
+      }
+
+      if (axis_pos == SizeToInt(input_shape.size() - 1)) {
+        InitSizeByAxisLastDim(input_shape, axis_pos);
+      } else {
+        InitSizeByAxisND(input_shape, axis_pos);
+      }
     }
   }
 
   void InitSizeByAxis2D(const std::vector<size_t> &input_shape, const int &axis) {
-    axis_ = axis;
-    if (axis_ < 0) {
-      axis_ += shape_size_;
+    int axis_pos = axis;
+    if (axis_pos < 0) {
+      axis_pos += SizeToInt(shape_size_);
     }
-    if (axis_ == 1) {
+    if (axis_pos == 1) {
       batch_size_ = input_shape[0];
       channel_size_ = input_shape[1];
-    } else if (axis_ == 0) {
+      need_transpose_ = false;
+    } else if (axis_pos == 0) {
       batch_size_ = input_shape[1];
       channel_size_ = input_shape[0];
       input_shape_.push_back(input_shape[0]);
@@ -185,6 +211,7 @@ class SoftmaxGpuKernel : public GpuKernel {
       transpose_shape_.push_back(input_shape[0]);
       transpose_axis_.push_back(1);
       transpose_axis_.push_back(0);
+      need_transpose_ = true;
     } else {
       MS_LOG(EXCEPTION) << "Input is " << shape_size_ << "-D, but axis(" << axis << ") is invalid.";
     }
@@ -193,7 +220,7 @@ class SoftmaxGpuKernel : public GpuKernel {
     width_ = 1;
     input_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;
     output_size_ = input_size_;
-    workspace_size_ = IntToSize(shape_size_) * sizeof(int);
+    workspace_size_ = shape_size_ * sizeof(size_t);
   }
 
   void InitSizeByAxisLastDim(const std::vector<size_t> &input_shape, const int &axis) {
@@ -210,7 +237,7 @@ class SoftmaxGpuKernel : public GpuKernel {
     for (size_t i = 0; i < input_shape.size() - 1; i++) {
       n *= input_shape[i];
     }
-    axis_ = 1;
+
     batch_size_ = n;
     channel_size_ = input_shape[axis_pos];
     height_ = 1;
@@ -219,6 +246,42 @@ class SoftmaxGpuKernel : public GpuKernel {
     output_size_ = input_size_;
     input_shape_.push_back(batch_size_);
     input_shape_.push_back(channel_size_);
+    need_transpose_ = false;
+  }
+
+  void InitSizeByAxisND(const std::vector<size_t> &input_shape, const int &axis) {
+    size_t axis_pos = axis;
+    if (axis_pos < 0) {
+      axis_pos += input_shape.size();
+    }
+
+    // n keep tracks of squeezed size
+    size_t n = 1;
+    for (size_t i = 0; i < input_shape.size(); i++) {
+      input_shape_.push_back(input_shape[i]);
+      if (i == axis_pos) {
+        size_t lastIndex = input_shape.size() - 1;
+        transpose_shape_.push_back(input_shape[lastIndex]);
+        transpose_axis_.push_back(lastIndex);
+      } else if (i == (input_shape.size() - 1)) {
+        transpose_shape_.push_back(input_shape[axis_pos]);
+        transpose_axis_.push_back(axis_pos);
+        n *= input_shape[i];
+      } else {
+        transpose_shape_.push_back(input_shape[i]);
+        transpose_axis_.push_back(i);
+        n *= input_shape[i];
+      }
+    }
+
+    batch_size_ = n;
+    channel_size_ = input_shape[axis_pos];
+    height_ = 1;
+    width_ = 1;
+    input_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;
+    output_size_ = input_size_;
+    workspace_size_ = shape_size_ * sizeof(size_t);
+    need_transpose_ = true;
   }
 
   cudnnHandle_t cudnn_handle_;
@@ -235,11 +298,11 @@ class SoftmaxGpuKernel : public GpuKernel {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
 
-  std::vector<int> input_shape_;
-  std::vector<int> transpose_shape_;
-  std::vector<int> transpose_axis_;
-  int axis_;
-  int shape_size_;
+  std::vector<size_t> input_shape_;
+  std::vector<size_t> transpose_shape_;
+  std::vector<size_t> transpose_axis_;
+  bool need_transpose_;
+  size_t shape_size_;
 
   size_t batch_size_;
   size_t channel_size_;

@@ -14,42 +14,25 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/caffe/caffe_prelu_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_prelu_parser.h"
+#include "ops/fusion/prelu_fusion.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto,
-                               const caffe::LayerParameter &weight,
-                               schema::CNodeT *op,
-                               std::vector<schema::TensorT *> *weightVec) {
-  std::unique_ptr<schema::CaffePReLUT> attr(new schema::CaffePReLUT());
-  const caffe::PReLUParameter pReluParam = proto.prelu_param();
+ops::PrimitiveC *CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto prim = std::make_unique<ops::PReLUFusion>();
 
-  if (pReluParam.has_channel_shared()) {
-    attr->channelShared = pReluParam.channel_shared();
+  const caffe::PReLUParameter &prelu_param = proto.prelu_param();
+  if (prelu_param.has_channel_shared()) {
+    prim->set_channel_shared(prelu_param.channel_shared());
   } else {
-    attr->channelShared = false;
+    prim->set_channel_shared(false);
   }
 
-  if (weight.blobs_size() == 0) {
-    // MS_LOGE("PRelu No blobs data in layer %s", proto.name().c_str());
-    return RET_ERROR;
-  }
-
-  auto slope = ConvertWeight(weight.blobs(0));
-  if (slope == nullptr) {
-    // MS_LOGE("CaffePRelu convert slope for layer %s failed.", weight.name().c_str());
-    return RET_ERROR;
-  }
-  weightVec->push_back(slope);
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.type = schema::PrimitiveType_CaffePReLU;
-  op->primitive->value.value = attr.release();
-  return RET_OK;
+  return prim.release();
 }
 
 CaffeNodeRegistrar g_caffePReluParser("PReLU", new CaffePReluParser());
 }  // namespace lite
 }  // namespace mindspore
-

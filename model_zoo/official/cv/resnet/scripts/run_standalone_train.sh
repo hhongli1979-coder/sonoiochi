@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,15 +14,19 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 3 ] && [ $# != 4 ]
+CURPATH="$(dirname "$0")"
+. ${CURPATH}/cache_util.sh
+
+if [ $# != 3 ] && [ $# != 4 ] && [ $# != 5 ]
 then 
-    echo "Usage: sh run_standalone_train.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)"
+    echo "Usage: bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)"
+    echo "       bash run_standalone_train.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [RUN_EVAL](optional) [EVAL_DATASET_PATH](optional)"
 exit 1
 fi
 
-if [ $1 != "resnet50" ] && [ $1 != "resnet101" ]
+if [ $1 != "resnet18" ] && [ $1 != "resnet34" ] && [ $1 != "resnet50" ] && [ $1 != "resnet101" ] && [ $1 != "se-resnet50" ]
 then 
-    echo "error: the selected net is neither resnet50 nor resnet101"
+    echo "error: the selected net is neither resnet50 nor resnet101 and se-resnet50"
 exit 1
 fi
 
@@ -38,6 +42,11 @@ then
 exit 1
 fi
 
+if [ $1 == "se-resnet50" ] && [ $2 == "cifar10" ]
+then
+    echo "error: evaluating se-resnet50 with cifar10 dataset is unsupported now!"
+exit 1
+fi
 
 get_real_path(){
   if [ "${1:0:1}" == "/" ]; then
@@ -54,6 +63,12 @@ then
     PATH2=$(get_real_path $4)
 fi
 
+if [ $# == 5 ]
+then
+  RUN_EVAL=$4
+  EVAL_DATASET_PATH=$(get_real_path $5)
+fi
+
 if [ ! -d $PATH1 ]
 then 
     echo "error: DATASET_PATH=$PATH1 is not a directory"
@@ -66,9 +81,20 @@ then
 exit 1
 fi
 
+if [ "x${RUN_EVAL}" == "xTrue" ] && [ ! -d $EVAL_DATASET_PATH ]
+then
+  echo "error: EVAL_DATASET_PATH=$EVAL_DATASET_PATH is not a directory"
+  exit 1
+fi
+
+if [ "x${RUN_EVAL}" == "xTrue" ]
+then
+  bootup_cache_server
+  CACHE_SESSION_ID=$(generate_cache_session)
+fi
+
 ulimit -u unlimited
 export DEVICE_NUM=1
-export DEVICE_ID=0
 export RANK_ID=0
 export RANK_SIZE=1
 
@@ -91,5 +117,15 @@ fi
 if [ $# == 4 ]
 then
     python train.py --net=$1 --dataset=$2 --dataset_path=$PATH1 --pre_trained=$PATH2 &> log &
+fi
+
+if [ $# == 5 ]
+then
+    python train.py --net=$1 --dataset=$2 --dataset_path=$PATH1 --run_eval=$RUN_EVAL \
+           --eval_dataset_path=$EVAL_DATASET_PATH --enable_cache=True --cache_session_id=$CACHE_SESSION_ID &> log &
+    if [ "x${RUN_EVAL}" == "xTrue" ]
+    then
+      echo -e "\nWhen training run is done, remember to shut down the cache server via \"cache_admin --stop\""
+    fi
 fi
 cd ..

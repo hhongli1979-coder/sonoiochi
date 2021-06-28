@@ -15,7 +15,7 @@
 # ============================================================================
 
 echo "=============================================================================================================="
-echo "Please run the scipt as: "
+echo "Please run the script as: "
 echo "bash scripts/run_standalone_gd.sh"
 echo "for example: bash scripts/run_standalone_gd.sh"
 echo "running....... please see details by log.txt"
@@ -39,4 +39,5 @@ python ${PROJECT_DIR}/../run_general_distill.py  \
     --save_ckpt_path="" \
     --load_teacher_ckpt_path="" \
     --data_dir="" \
-    --schema_dir="" > log.txt 2>&1 &
+    --schema_dir="" \
+    --dataset_type="tfrecord" > log.txt 2>&1 &

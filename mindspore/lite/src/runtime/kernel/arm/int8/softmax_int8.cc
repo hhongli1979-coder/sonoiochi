@@ -15,51 +15,78 @@
  */
 
 #include "src/runtime/kernel/arm/int8/softmax_int8.h"
-#include "src/runtime/kernel/arm/nnacl/int8/softmax_int8.h"
+#include <limits>
+#include "nnacl/int8/softmax_int8.h"
 #include "schema/model_generated.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "src/kernel_registry.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
+using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_NULL_PTR;
+using mindspore::schema::PrimitiveType_Softmax;
+
 namespace mindspore::kernel {
-
-int SoftmaxInt8CPUKernel::Init() {
-  SoftmaxBaseCPUKernel::Init();
-
-  auto *input_tensor = inputs_.at(kInputIndex);
-  MS_ASSERT(input_tensor);
-
-  auto in_quant_args = input_tensor->GetQuantParams();
-  quant_params_.in_quant_args_.scale_ = in_quant_args.front().scale;
-  quant_params_.in_quant_args_.zp_ = in_quant_args.front().zeroPoint;
-
-  auto *out_tensor = outputs_.at(kOutputIndex);
-  MS_ASSERT(out_tensor);
-
-  auto out_quant_args = out_tensor->GetQuantParams();
-  quant_params_.out_quant_arg_.scale_ = out_quant_args.front().scale;
-  quant_params_.out_quant_arg_.zp_ = out_quant_args.front().zeroPoint;
-
-  int inner_size = 1;
-  for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
-    inner_size *= softmax_param_->input_shape_[i];
+SoftmaxInt8CPUKernel::~SoftmaxInt8CPUKernel() {
+  if (quant_param_ != nullptr) {
+    free(quant_param_);
+    quant_param_ = nullptr;
   }
-
-  exp_data_ = reinterpret_cast<float *>(malloc(softmax_param_->element_size_ * sizeof(float)));
-  sum_data_ = reinterpret_cast<float *>(malloc(inner_size * sizeof(float)));
-  return RET_OK;
 }
 
-int SoftmaxInt8CPUKernel::ReSize() { return RET_OK; }
+int SoftmaxInt8CPUKernel::Init() {
+  auto ret = SoftmaxBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  quant_param_ = reinterpret_cast<SoftmaxQuantArg *>(malloc(sizeof(SoftmaxQuantArg)));
+  if (quant_param_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc SoftmaxQuantArg for Softmax int8 op failed!";
+    return RET_ERROR;
+  }
+
+  auto *input_tensor = in_tensors_.at(kInputIndex);
+  MS_ASSERT(input_tensor);
+
+  auto in_quant_args = input_tensor->quant_params();
+  quant_param_->in_quant_args_.scale_ = in_quant_args.front().scale;
+  quant_param_->in_quant_args_.zp_ = -in_quant_args.front().zeroPoint;
+
+  auto *out_tensor = out_tensors_.at(kOutputIndex);
+  MS_ASSERT(out_tensor);
+
+  auto out_quant_args = out_tensor->quant_params();
+  quant_param_->out_quant_arg_.scale_ = out_quant_args.front().scale;
+  quant_param_->out_quant_arg_.zp_ = -out_quant_args.front().zeroPoint;
+  quant_param_->output_activation_min_ = std::numeric_limits<int8_t>::min();
+  quant_param_->output_activation_max_ = std::numeric_limits<int8_t>::max();
+
+  const double input_real_multiplier =
+    MSMIN(quant_param_->in_quant_args_.scale_ * (1 << (unsigned int)(31 - 5)), (1ll << 31) - 1.0);
+  int right_shift = 0;
+  QuantizeMultiplierSmallerThanOne(input_real_multiplier, &quant_param_->output_multiplier_, &right_shift);
+  quant_param_->shift_left_ = right_shift < 0 ? -right_shift : 0;
+  quant_param_->shift_right_ = right_shift > 0 ? right_shift : 0;
+
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+
+  return ReSize();
+}
+
+int SoftmaxInt8CPUKernel::ReSize() { return SoftmaxBaseCPUKernel::ReSize(); }
 
 int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
-  MS_ASSERT(inputs_.size() == 1);
-  MS_ASSERT(outputs_.size() == 1);
+  MS_ASSERT(in_tensors_.size() == 1);
+  MS_ASSERT(out_tensors_.size() == 1);
 
-  auto input_ptr = reinterpret_cast<int8_t *>(inputs_.at(0)->Data());
-  auto output_ptr = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
+  auto input_ptr = reinterpret_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  MS_ASSERT(input_ptr);
+  auto output_ptr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
+  MS_ASSERT(output_ptr);
 
   int outter_size = 1, inner_size = 1;
   for (int i = 0; i < softmax_param_->axis_; i++) {
@@ -71,12 +98,10 @@ int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
 
   int stride = UP_DIV(outter_size, thread_count_);
   int count = MSMIN(stride, outter_size - stride * task_id);
+  int stride_size = stride * task_id * inner_size;
 
-  input_ptr += stride * task_id * inner_size;
-  output_ptr += stride * task_id * inner_size;
-  exp_data_ += stride * task_id * inner_size;
-
-  auto error_code = Softmax(input_ptr, output_ptr, count, exp_data_, sum_data_, quant_params_, softmax_param_);
+  auto error_code = SoftmaxInt8(input_ptr + stride_size, output_ptr + stride_size, count, exp_data_ + stride_size,
+                                sum_data_, quant_param_, softmax_param_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DoSoftmax error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
@@ -84,7 +109,7 @@ int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
   return RET_OK;
 }
 
-int SoftmaxRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SoftmaxRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto softmax_kernel = reinterpret_cast<SoftmaxInt8CPUKernel *>(cdata);
   auto error_code = softmax_kernel->DoSoftmax(task_id);
   if (error_code != RET_OK) {
@@ -95,17 +120,26 @@ int SoftmaxRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int SoftmaxInt8CPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<int8_t *>(inputs_.at(0)->Data());
-  int ele_size = softmax_param_->element_size_;
-  for (int i = 0; i < ele_size; i++) {
-    float input_scaled = ((input_ptr[i] - quant_params_.in_quant_args_.zp_) * quant_params_.in_quant_args_.scale_);
-    exp_data_[i] = exp(input_scaled);
+  exp_data_ = reinterpret_cast<int *>(context_->allocator->Malloc(softmax_param_->element_size_ * sizeof(int)));
+  int inner_size = 1;
+  for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
+    inner_size *= softmax_param_->input_shape_[i];
   }
-  int error_code = LiteBackendParallelLaunch(SoftmaxRun, this, thread_count_);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "Softmax function error error_code[" << error_code << "]";
+  sum_data_ = reinterpret_cast<int *>(context_->allocator->Malloc(inner_size * sizeof(int)));
+  if (exp_data_ == nullptr || sum_data_ == nullptr) {
+    MS_LOG(ERROR) << "Memory allocation failed";
+    context_->allocator->Free(exp_data_);
+    context_->allocator->Free(sum_data_);
     return RET_ERROR;
   }
-  return RET_OK;
+  auto ret = ParallelLaunch(this->context_, SoftmaxRun, this, thread_count_);
+  context_->allocator->Free(exp_data_);
+  context_->allocator->Free(sum_data_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Softmax function error error_code[" << ret << "]";
+  }
+  return ret;
 }
+
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Softmax, LiteKernelCreator<SoftmaxInt8CPUKernel>)
 }  // namespace mindspore::kernel

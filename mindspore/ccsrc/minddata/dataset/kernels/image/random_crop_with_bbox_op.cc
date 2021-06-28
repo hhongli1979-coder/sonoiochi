@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 
-#include <random>
 #include <algorithm>
 #include <utility>
 
 #include "minddata/dataset/kernels/image/random_crop_with_bbox_op.h"
+#include "minddata/dataset/kernels/image/bounding_box.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
-#include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
 Status RandomCropWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
-  BOUNDING_BOX_CHECK(input);
+  RETURN_IF_NOT_OK(BoundingBox::ValidateBoundingBoxes(input));
 
   std::shared_ptr<Tensor> pad_image;
   int32_t t_pad_top, t_pad_bottom, t_pad_left, t_pad_right;
@@ -35,8 +34,8 @@ Status RandomCropWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) 
 
   int32_t padded_image_h;
   int32_t padded_image_w;
-
-  output->resize(2);
+  const int output_count = 2;
+  output->resize(output_count);
   (*output)[1] = std::move(input[1]);  // since some boxes may be removed
 
   bool crop_further = true;  // Whether further cropping will be required or not, true unless required size matches
@@ -45,8 +44,8 @@ Status RandomCropWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) 
                                &padded_image_w, &padded_image_h, &crop_further));
 
   // update bounding boxes with new values based on relevant image padding
-  if (t_pad_left || t_pad_bottom) {
-    RETURN_IF_NOT_OK(PadBBoxes(&(*output)[1], boxCount, t_pad_left, t_pad_top));
+  if (t_pad_left || t_pad_top) {
+    RETURN_IF_NOT_OK(BoundingBox::PadBBoxes(&(*output)[1], boxCount, t_pad_top, t_pad_left));
   }
   if (!crop_further) {
     // no further cropping required
@@ -59,7 +58,7 @@ Status RandomCropWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) 
   RandomCropOp::GenRandomXY(&x, &y, padded_image_w, padded_image_h);
   int maxX = x + RandomCropOp::crop_width_;  // max dims of selected CropBox on image
   int maxY = y + RandomCropOp::crop_height_;
-  RETURN_IF_NOT_OK(UpdateBBoxesForCrop(&(*output)[1], &boxCount, x, y, maxX, maxY));
+  RETURN_IF_NOT_OK(BoundingBox::UpdateBBoxesForCrop(&(*output)[1], &boxCount, x, y, maxX, maxY));
   return Crop(pad_image, &(*output)[0], x, y, RandomCropOp::crop_width_, RandomCropOp::crop_height_);
 }
 }  // namespace dataset

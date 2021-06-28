@@ -13,151 +13,334 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
-#include <memory>
-#include "utils/log_adapter.h"
-#include "common/common_test.h"
-#include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/kernel/concat.h"
+#include "ut/src/runtime/kernel/opencl/common.h"
+#include "nnacl/concat_parameter.h"
 
+namespace mindspore::lite::opencl::test {
 
-int DivideRoundUp(int n, int div) {
-  int q = n / div;
-  return n % div == 0 ? q : q + 1;
-}
-void printfNode(float *result, const std::vector<int> &tempNode) {
-  for (int i = 0; i < tempNode[0]; i++) {
-    for (int j = 0; j < tempNode[1]; j++) {
-      for (int k = 0; k < tempNode[2]; k++) {
-        for (int w = 0; w < tempNode[3]; w++) {
-          std::cout
-            << result[i * tempNode[2] * tempNode[1] * tempNode[3] + j * tempNode[2] * tempNode[3] + k * tempNode[3] + w]
-            << "  ";
-        }
-        std::cout << std::endl;
-      }
-      std::cout << std::endl;
-    }
-    std::cout << std::endl;
-  }
-  std::cout << std::endl;
-}
+class TestOpenCL_Concat : public CommonTest {};
 
-void ConcatComputeByCPU_2input_dim4_axis3(float *input0, float *input1, float *output, std::vector<int> input_shape0,
-                                          std::vector<int> input_shape1, std::vector<int> output_shape,
-                                          const int axis) {
-  int postion, index0 = 0, index1 = 0;
-  for (int i = 0; i < output_shape[0]; i++) {
-    for (int j = 0; j < output_shape[1]; j++) {
-      for (int k = 0; k < output_shape[2]; k++) {
-        postion = i * output_shape[1] * output_shape[2] * output_shape[3] + j * output_shape[2] * output_shape[3] +
-                  k * output_shape[3];
-        for (int w = 0; w < output_shape[3]; w++) {
-          if (w < input_shape0[3] + input_shape1[3]) {
-            output[postion++] = (w < input_shape0[3]) ? input0[index0++] : input1[index1++];
-          } else {
-            for (int ind = input_shape0[3] + input_shape1[3]; ind < output_shape[3]; ind++) {
-              output[postion++] = 0;
-            }
-          }
-        }
-      }
-    }
-  }
+namespace {
+// PrimitiveType_Concat: src/ops/populate/concat_populate.cc
+OpParameter *CreateParameter(int axis) {
+  auto *param = test::CreateParameter<ConcatParameter>(schema::PrimitiveType_Concat);
+  param->axis_ = axis;
+  return reinterpret_cast<OpParameter *>(param);
 }
-void ConcatComputeByCPU_3input_dim4_axis3(float *input0, float *input1, float *input2, float *output,
-                                          std::vector<int> input_shape0, std::vector<int> input_shape1,
-                                          std::vector<int> input_shape2, std::vector<int> output_shape,
-                                          const int axis) {
-  int postion, index0 = 0, index1 = 0, index2 = 0;
-  for (int i = 0; i < output_shape[0]; i++) {
-    for (int j = 0; j < output_shape[1]; j++) {
-      for (int k = 0; k < output_shape[2]; k++) {
-        postion = i * output_shape[1] * output_shape[2] * output_shape[3] + j * output_shape[2] * output_shape[3] +
-                  k * output_shape[3];
-        for (int w = 0; w < output_shape[3]; w++) {
-          if (w < input_shape0[3] + input_shape1[3]) {
-            output[postion++] = (w < input_shape0[3]) ? input0[index0++] : input1[index1++];
-          } else if ((input_shape0[3] + input_shape1[3]) <= w &&
-                     w < (input_shape0[3] + input_shape1[3] + input_shape2[3])) {
-            output[postion++] = input2[index2++];
-          } else {
-            for (int ind = input_shape0[3] + input_shape1[3]; ind < output_shape[3]; ind++) {
-              output[postion++] = 0;
-            }
-          }
-        }
-      }
-    }
+}  // namespace
+
+TEST_F(TestOpenCL_Concat, input2_axis0) {
+  std::vector<int> input0_shape = {1, 1, 1, 8};
+  std::vector<int> input1_shape = {1, 1, 1, 8};
+  std::vector<int> output_shape = {2, 1, 1, 8};
+  int axis = 0;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.03, 0.37};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.47};
+  float output_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.03, 0.37, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.47};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR}, {input1_shape, input1_data, VAR}}, {output_shape, output_data}, param,
+             fp16_enable, fp16_enable ? 1e-3 : 1e-9);
   }
 }
 
-namespace mindspore {
-class TestConcatOpenCL : public mindspore::Common {
- public:
-  TestConcatOpenCL(){}
-};
-TEST_F(TestConcatOpenCL, ConcatFp32_2input_dim4_axis3) {
-  MS_LOG(INFO) << "begin test";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  ocl_runtime->Init();
-
-  MS_LOG(INFO) << "init tensors";
-  constexpr int INPUT_NUM = 3;
-  std::array<std::vector<int>, INPUT_NUM> input_shapes = {
-    std::vector<int>{1, 240, 240, 16}, std::vector<int>{1, 240, 240, 16}, std::vector<int>{1, 240, 240, 64}};
-  std::vector<int> output_shape = {1, 240, 240, 96};
-  output_shape[3] = DivideRoundUp(output_shape[3], 4) * 4;
-  auto data_type = kNumberTypeFloat32;
-  auto tensor_type = schema::NodeType_ValueNode;
-  std::vector<lite::tensor::Tensor *> inputs;
-  for (auto &shape : input_shapes) {
-    inputs.push_back(new lite::tensor::Tensor(data_type, shape, schema::Format_NHWC, tensor_type));
+TEST_F(TestOpenCL_Concat, input2_axis0_shape1) {
+  std::vector<int> input0_shape = {1};
+  std::vector<int> input1_shape = {1};
+  std::vector<int> output_shape = {2};
+  int axis = 0;
+  float input0_data[] = {0.75};
+  float input1_data[] = {0.5};
+  float output_data[] = {0.75, 0.5};
+  for (auto fp16_enable : {false}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR}, {input1_shape, input1_data, VAR}}, {output_shape, output_data}, param,
+             fp16_enable, fp16_enable ? 1e-3 : 1e-9);
   }
-  auto *output_tensor = new lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC, tensor_type);
-  std::vector<lite::tensor::Tensor *> outputs{output_tensor};
-  std::cout << "input_shapes size=: " << input_shapes.size() << std::endl;
-  MS_LOG(INFO) << "initialize tensors";
-  auto param = new ConcatParameter();
-  param->axis_ = 3;
-  auto *concat_kernel = new kernel::ConcatOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
-  concat_kernel->Init();
-
-  MS_LOG(INFO) << "initialize sub_graph";
-  std::vector<kernel::LiteKernel *> kernels{concat_kernel};
-  auto *sub_graph = new kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
-  sub_graph->Init();
-
-  MS_LOG(INFO) << "initialize input data";
-  srand(time(NULL));
-  for (auto &input_tensor : inputs) {
-    auto input_data = reinterpret_cast<float *>(input_tensor->Data());
-    static unsigned int seed = 123;
-    for (int i = 0; i < input_tensor->ElementsNum(); ++i) {
-      input_data[i] = static_cast<float>(rand_r(&seed) % 10 + 1);
-    }
-    printf("\n");
-  }
-
-  MS_LOG(INFO) << "==================output data================";
-  sub_graph->Run();
-  auto *output_data_gpu = reinterpret_cast<float *>(output_tensor->Data());
-  printf("\n");
-  auto *input_data0 = reinterpret_cast<float *>(inputs[0]->Data());
-  auto *input_data1 = reinterpret_cast<float *>(inputs[1]->Data());
-  std::vector<float> output_data_cpu(output_shape[0] * output_shape[1] * output_shape[2] * output_shape[3]);
-  if (inputs.size() == 2) {
-    ConcatComputeByCPU_2input_dim4_axis3(input_data0, input_data1, output_data_cpu.data(), input_shapes[0],
-                                         input_shapes[1], output_shape, param->axis_);
-  }
-  if (inputs.size() == 3) {
-    auto *input_data2 = reinterpret_cast<float *>(inputs[2]->Data());
-    ConcatComputeByCPU_3input_dim4_axis3(input_data0, input_data1, input_data2, output_data_cpu.data(), input_shapes[0],
-                                         input_shapes[1], input_shapes[2], output_shape, param->axis_);
-  }
-  printf("\n");
-  CompareOutputData(output_data_gpu, output_data_cpu.data(), output_tensor->ElementsNum(), 0.00001);
-  MS_LOG(INFO) << "Testconcat passed";
 }
-}  // namespace mindspore
+
+TEST_F(TestOpenCL_Concat, input2_axis1_Align) {
+  std::vector<int> input0_shape = {2, 2, 2, 8};
+  std::vector<int> input1_shape = {2, 2, 2, 8};
+  std::vector<int> output_shape = {2, 4, 2, 8};
+  int axis = 1;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41};
+  float output_data[] = {
+    0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74,
+    0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69,
+    0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,
+    0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30,
+    0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25,
+    0.39, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,
+    0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR}, {input1_shape, input1_data, VAR}}, {output_shape, output_data}, param,
+             fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input6_axis1_Align) {
+  std::vector<int> input0_shape = {2, 3, 2, 8};
+  std::vector<int> input1_shape = {2, 3, 2, 8};
+  std::vector<int> input2_shape = {2, 3, 2, 8};
+  std::vector<int> input3_shape = {2, 3, 2, 8};
+  std::vector<int> input4_shape = {2, 3, 2, 8};
+  std::vector<int> input5_shape = {2, 3, 2, 8};
+  std::vector<int> output_shape = {2, 18, 2, 8};
+  int axis = 1;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39};
+
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41};
+
+  float input2_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39};
+
+  float input3_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41};
+
+  float input4_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39};
+
+  float input5_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+                         0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41};
+  float output_data[] = {
+    0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74,
+    0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59,
+    0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,
+    0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23,
+    0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13,
+    0.41, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06,
+    0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,
+    0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+    0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74,
+    0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69,
+    0.13, 0.41, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75,
+    0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30,
+    0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13,
+    0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,
+    0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46,
+    0.69, 0.13, 0.41, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39,
+    0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74,
+    0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69,
+    0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,
+    0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23,
+    0.46, 0.69, 0.13, 0.41, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25,
+    0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06,
+    0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23, 0.46,
+    0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41,
+    0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74,
+    0.23, 0.46, 0.69, 0.13, 0.41, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59,
+    0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75,
+    0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.25, 0.39, 0.5,  0.6,  0.74, 0.23,
+    0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13,
+    0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.5,  0.6,
+    0.74, 0.23, 0.46, 0.69, 0.13, 0.41};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR},
+              {input1_shape, input1_data, VAR},
+              {input2_shape, input2_data, VAR},
+              {input3_shape, input3_data, VAR},
+              {input4_shape, input4_data, VAR},
+              {input5_shape, input5_data, VAR}},
+             {output_shape, output_data}, param, fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input6_axis2_Align) {
+  std::vector<int> input0_shape = {1, 1, 8};
+  std::vector<int> input1_shape = {1, 1, 8};
+  std::vector<int> input2_shape = {1, 1, 8};
+  std::vector<int> input3_shape = {1, 1, 8};
+  std::vector<int> input4_shape = {1, 1, 8};
+  std::vector<int> input5_shape = {1, 1, 8};
+  std::vector<int> output_shape = {1, 1, 48};
+  int axis = 2;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.13, 0.16};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.47, 0.16};
+  float input2_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.16};
+  float input3_data[] = {0.52, 0.63, 0.78, 0.43, 0.56, 0.69, 0.87, 0.16};
+  float input4_data[] = {0.5, 0.6, 0.74, 0.30, 0.9, 0.59, 0.13, 0.16};
+  float input5_data[] = {0.75, 0.06, 0.74, 0.23, 0.46, 0.69, 0.47, 0.16};
+  float output_data[] = {0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.13, 0.16, 0.5,  0.6,  0.74, 0.23,
+                         0.46, 0.69, 0.47, 0.16, 0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.16,
+                         0.52, 0.63, 0.78, 0.43, 0.56, 0.69, 0.87, 0.16, 0.5,  0.6,  0.74, 0.30,
+                         0.9,  0.59, 0.13, 0.16, 0.75, 0.06, 0.74, 0.23, 0.46, 0.69, 0.47, 0.16};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR},
+              {input1_shape, input1_data, VAR},
+              {input2_shape, input2_data, VAR},
+              {input3_shape, input3_data, VAR},
+              {input4_shape, input4_data, VAR},
+              {input5_shape, input5_data, VAR}},
+             {output_shape, output_data}, param, fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input2_axis3_UnAlign) {
+  std::vector<int> input0_shape = {2, 2, 2, 8};
+  std::vector<int> input1_shape = {2, 2, 2, 9};
+  std::vector<int> output_shape = {2, 2, 2, 17};
+  int axis = 3;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39,
+                         0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39};
+  float input1_data[] = {0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69,
+                         0.13, 0.41, 0.52, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52, 0.5,  0.6,  0.74,
+                         0.23, 0.46, 0.69, 0.13, 0.41, 0.52, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+                         0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69,
+                         0.13, 0.41, 0.52, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52};
+  float output_data[] = {
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+    0.75, 0.06, 0.74, 0.30, 0.9, 0.59, 0.25, 0.39, 0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.13, 0.41, 0.52,
+  };
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR}, {input1_shape, input1_data, VAR}}, {output_shape, output_data}, param,
+             fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input3_axis1_UnAlign) {
+  std::vector<int> input0_shape = {1, 6};
+  std::vector<int> input1_shape = {1, 7};
+  std::vector<int> input2_shape = {1, 8};
+  std::vector<int> output_shape = {1, 21};
+  int axis = 1;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.47};
+  float input2_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13};
+  float output_data[] = {0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.5,  0.6,  0.74, 0.23, 0.46,
+                         0.69, 0.47, 0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR}, {input1_shape, input1_data, VAR}, {input2_shape, input2_data, VAR}},
+             {output_shape, output_data}, param, fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input4_axis3_UnAlign) {
+  std::vector<int> input0_shape = {1, 1, 1, 6};
+  std::vector<int> input1_shape = {1, 1, 1, 7};
+  std::vector<int> input2_shape = {1, 1, 1, 8};
+  std::vector<int> input3_shape = {1, 1, 1, 9};
+  std::vector<int> output_shape = {1, 1, 1, 30};
+  int axis = -1;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.47};
+  float input2_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13};
+  float input3_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.26};
+  float output_data[] = {0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.47, 0.03, 0.37,
+                         0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.26};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR},
+              {input1_shape, input1_data, VAR},
+              {input2_shape, input2_data, VAR},
+              {input3_shape, input3_data, VAR}},
+             {output_shape, output_data}, param, fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input5_axis3_UnAlign) {
+  std::vector<int> input0_shape = {1, 1, 1, 6};
+  std::vector<int> input1_shape = {1, 1, 1, 7};
+  std::vector<int> input2_shape = {1, 1, 1, 8};
+  std::vector<int> input3_shape = {1, 1, 1, 9};
+  std::vector<int> input4_shape = {1, 1, 1, 10};
+  std::vector<int> output_shape = {1, 1, 1, 40};
+  int axis = 3;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.47};
+  float input2_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13};
+  float input3_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.26};
+  float input4_data[] = {0.06, 0.47, 0.74, 0.23, 0.56, 0.69, 0.73, 0.13, 0.96, 0.78};
+  float output_data[] = {0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.47, 0.03,
+                         0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13,
+                         0.13, 0.26, 0.06, 0.47, 0.74, 0.23, 0.56, 0.69, 0.73, 0.13, 0.96, 0.78};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR},
+              {input1_shape, input1_data, VAR},
+              {input2_shape, input2_data, VAR},
+              {input3_shape, input3_data, VAR},
+              {input4_shape, input4_data, VAR}},
+             {output_shape, output_data}, param, fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+TEST_F(TestOpenCL_Concat, input6_axis3_UnAlign) {
+  std::vector<int> input0_shape = {1, 1, 1, 6};
+  std::vector<int> input1_shape = {1, 1, 1, 7};
+  std::vector<int> input2_shape = {1, 1, 1, 8};
+  std::vector<int> input3_shape = {1, 1, 1, 9};
+  std::vector<int> input4_shape = {1, 1, 1, 10};
+  std::vector<int> input5_shape = {1, 1, 1, 11};
+  std::vector<int> output_shape = {1, 1, 1, 51};
+  int axis = 3;
+  float input0_data[] = {0.75, 0.06, 0.74, 0.30, 0.9, 0.59};
+  float input1_data[] = {0.5, 0.6, 0.74, 0.23, 0.46, 0.69, 0.47};
+  float input2_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13};
+  float input3_data[] = {0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.26};
+  float input4_data[] = {0.06, 0.47, 0.74, 0.23, 0.56, 0.69, 0.73, 0.13, 0.96, 0.78};
+  float input5_data[] = {0.16, 0.77, 0.84, 0.53, 0.36, 0.29, 0.53, 0.23, 0.86, 0.48, 0.36};
+  float output_data[] = {0.75, 0.06, 0.74, 0.30, 0.9,  0.59, 0.5,  0.6,  0.74, 0.23, 0.46, 0.69, 0.47,
+                         0.03, 0.37, 0.74, 0.23, 0.46, 0.69, 0.13, 0.13, 0.03, 0.37, 0.74, 0.23, 0.46,
+                         0.69, 0.13, 0.13, 0.26, 0.06, 0.47, 0.74, 0.23, 0.56, 0.69, 0.73, 0.13, 0.96,
+                         0.78, 0.16, 0.77, 0.84, 0.53, 0.36, 0.29, 0.53, 0.23, 0.86, 0.48, 0.36};
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input0_shape, input0_data, VAR},
+              {input1_shape, input1_data, VAR},
+              {input2_shape, input2_data, VAR},
+              {input3_shape, input3_data, VAR},
+              {input4_shape, input4_data, VAR},
+              {input5_shape, input5_data, VAR}},
+             {output_shape, output_data}, param, fp16_enable, fp16_enable ? 1e-3 : 1e-9);
+  }
+}
+
+}  // namespace mindspore::lite::opencl::test

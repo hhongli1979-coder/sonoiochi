@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,10 +21,8 @@
 namespace mindspore {
 class TestTfliteParserSpaceToBatchND : public TestTfliteParser {
  public:
-  TestTfliteParserSpaceToBatchND() {}
-  void SetUp() override {
-    meta_graph = LoadAndConvert("./space_to_batch_nd.tflite");
-  }
+  TestTfliteParserSpaceToBatchND() = default;
+  void SetUp() override { meta_graph = LoadAndConvert("./space_to_batch_nd.tflite"); }
 };
 
 TEST_F(TestTfliteParserSpaceToBatchND, OpType) {
@@ -35,13 +33,9 @@ TEST_F(TestTfliteParserSpaceToBatchND, OpType) {
 }
 
 TEST_F(TestTfliteParserSpaceToBatchND, AttrValue) {
-  std::vector<int> blockshape{2, 2};
-  std::vector<int> padding{0, 0, 2, 0};
-  ASSERT_NE(meta_graph, nullptr);
-  ASSERT_GT(meta_graph->nodes.size(), 0);
-  ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsSpaceToBatchND(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsSpaceToBatchND()->blockShape, blockshape);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsSpaceToBatchND()->paddings, padding);
+  auto val = meta_graph->nodes.front()->primitive->value.AsSpaceToBatchND();
+  std::vector<int64_t> blockshape = {2, 2};
+  ASSERT_EQ(val->block_shape, blockshape);
 }
 }  // namespace mindspore

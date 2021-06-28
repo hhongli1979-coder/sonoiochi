@@ -14,29 +14,24 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_batchnorm_parser.h"
+#include "tools/converter/parser/onnx/onnx_batchnorm_parser.h"
 #include <memory>
+#include "ops/fused_batch_norm.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                  schema::CNodeT *op) {
-  unique_ptr<schema::FusedBatchNormT> attr(new schema::FusedBatchNormT());
+ops::PrimitiveC *OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::FusedBatchNorm>();
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "epsilon") {
-      attr->epsilon = onnx_node_attr.f();
+      prim->set_epsilon(onnx_node_attr.f());
     } else if (onnx_node_attr.name() == "momentum") {
-      attr->momentum = onnx_node_attr.f();
-    } else if (onnx_node_attr.name() == "spatial") {
-      attr->spatial = static_cast<int32_t>(onnx_node_attr.i());
+      prim->set_momentum(onnx_node_attr.f());
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_FusedBatchNorm;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxBatchNormParser("BatchNormalization", new OnnxBatchNormParser());

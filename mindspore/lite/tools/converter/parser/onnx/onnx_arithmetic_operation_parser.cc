@@ -14,228 +14,196 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_arithmetic_operation_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_arithmetic_operation_parser.h"
+#include <numeric>
+#include <functional>
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/div_fusion.h"
+#include "ops/fusion/sub_fusion.h"
+#include "ops/fusion/exp_fusion.h"
+#include "ops/equal.h"
+#include "ops/less.h"
+#include "ops/greater.h"
+#include "ops/floor.h"
+#include "ops/abs.h"
+#include "ops/cos.h"
+#include "ops/ceil.h"
+#include "ops/log.h"
+#include "ops/atan.h"
+#include "ops/asin.h"
+#include "ops/logical_and.h"
+#include "ops/logical_not.h"
+#include "ops/logical_or.h"
+#include "ops/neg.h"
+#include "ops/round.h"
+#include "ops/tan.h"
+#include "ops/sqrt.h"
+#include "ops/fusion/pow_fusion.h"
+#include "ops/minimum.h"
+#include "ops/maximum.h"
+#include "ops/eltwise.h"
+#include "ops/sin.h"
+#include "ops/reciprocal.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Add;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::AddFusion>();
+  return prim.release();
 }
 
-STATUS OnnxSubParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Sub;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxSubParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::SubFusion>();
+  return prim.release();
 }
 
-STATUS OnnxMulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Mul;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxDivParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::DivFusion>();
+  return prim.release();
 }
 
-STATUS OnnxDivParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_RealDiv;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxMulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::MulFusion>();
+  return prim.release();
 }
 
-STATUS OnnxMeanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Mean;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Equal>();
+  return prim.release();
 }
 
-STATUS OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Power;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph,
-                              const onnx::NodeProto &onnx_node,
-                              schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Equal;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxLessParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Less>();
+  return prim.release();
 }
 
-STATUS OnnxLessParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Less;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
-                                schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Greater;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Greater>();
+  return prim.release();
 }
 
-STATUS OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Min;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Floor>();
+  return prim.release();
 }
 
-STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
-                                schema::CNodeT *op) {
-  std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
-  if (onnx_node.op_type() == "Prod") {
-    attr->mode = schema::EltwiseMode_PROD;
-  } else if (onnx_node.op_type() == "Prod") {
-    attr->mode = schema::EltwiseMode_SUM;
-  } else if (onnx_node.op_type() == "Sum") {
-    attr->mode = schema::EltwiseMode_MAXIMUM;
-  }
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Eltwise;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxAbsParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Abs>();
+  return prim.release();
 }
 
-STATUS OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph,
-                              const onnx::NodeProto &onnx_node,
-                              schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Floor;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxAbsParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Abs;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxNegParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Neg;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxExpParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Exp;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxCosParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Cos;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxSinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Sin;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxSqrtParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Sqrt;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxCeilParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Ceil;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxLogParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Log;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxTanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Tan;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxAtanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Atan;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
-}
-STATUS OnnxAsinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Asin;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxExpParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::ExpFusion>();
+
+  prim->set_base(-1.0);
+  prim->set_scale(1.0);
+  prim->set_shift(0.0);
+
+  return prim.release();
 }
 
-STATUS OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.value = nullptr;
+ops::PrimitiveC *OnnxCosParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Cos>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxCeilParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Ceil>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxLogParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Log>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxAtanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Atan>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxAsinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Asin>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxAndParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::LogicalAnd>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxOrParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::LogicalOr>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxNotParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::LogicalNot>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxNegParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Neg>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxRoundParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Round>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxSinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Sin>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxTanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Tan>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxSqrtParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Sqrt>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::PowFusion>();
+
+  prim->set_scale(1.0);
+  prim->set_shift(0.0);
+
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Minimum>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Maximum>();
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Eltwise>();
+
+  if (onnx_node.op_type() == "Sum") {
+    prim->set_mode(mindspore::EltwiseMode::SUM);
+  } else {
+    MS_LOG(ERROR) << "unsupported Eltwise type";
+    return nullptr;
   }
-  return RET_OK;
+
+  return prim.release();
+}
+
+ops::PrimitiveC *OnnxReciprocalParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Reciprocal>();
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxAddParser("Add", new OnnxAddParser());
@@ -243,15 +211,13 @@ OnnxNodeRegistrar g_onnxInt8AddParser("Int8Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxSubParser("Sub", new OnnxSubParser());
 OnnxNodeRegistrar g_onnxMulParser("Mul", new OnnxMulParser());
 OnnxNodeRegistrar g_onnxDivParser("Div", new OnnxDivParser());
-OnnxNodeRegistrar g_onnxMeanParser("Mean", new OnnxMeanParser());
-OnnxNodeRegistrar g_onnxPowParser("Power", new OnnxPowParser());
+OnnxNodeRegistrar g_onnxPowParser("Pow", new OnnxPowParser());
 OnnxNodeRegistrar g_onnxEqualParser("Equal", new OnnxEqualParser());
 OnnxNodeRegistrar g_onnxLessParser("Less", new OnnxLessParser());
 OnnxNodeRegistrar g_onnxGreaterParser("Greater", new OnnxGreaterParser());
 OnnxNodeRegistrar g_onnxMinParser("Min", new OnnxMinParser());
-OnnxNodeRegistrar g_onnxProdParser("Prod", new OnnxEltwiseParser());
 OnnxNodeRegistrar g_onnxSumParser("Sum", new OnnxEltwiseParser());
-OnnxNodeRegistrar g_onnxMaxParser("Max", new OnnxEltwiseParser());
+OnnxNodeRegistrar g_onnxMaxParser("Max", new OnnxMaxParser());
 OnnxNodeRegistrar g_onnxFloorParser("Floor", new OnnxFloorParser());
 OnnxNodeRegistrar g_onnxAbsParser("Abs", new OnnxAbsParser());
 OnnxNodeRegistrar g_onnxNegParser("Neg", new OnnxNegParser());
@@ -264,7 +230,10 @@ OnnxNodeRegistrar g_onnxLogParser("Log", new OnnxLogParser());
 OnnxNodeRegistrar g_onnxTanParser("Tan", new OnnxTanParser());
 OnnxNodeRegistrar g_onnxAtanParser("Atan", new OnnxAtanParser());
 OnnxNodeRegistrar g_onnxAsinParser("Asin", new OnnxAsinParser());
-OnnxNodeRegistrar g_onnxTanhParser("Tanh", new OnnxTanhParser());
+OnnxNodeRegistrar g_onnxAndParser("And", new OnnxAndParser());
+OnnxNodeRegistrar g_onnxOrParser("Or", new OnnxOrParser());
+OnnxNodeRegistrar g_onnxNotParser("Not", new OnnxNotParser());
+OnnxNodeRegistrar g_onnxRoundParser("Round", new OnnxRoundParser());
+OnnxNodeRegistrar g_onnxReciprocalParser("Reciprocal", new OnnxReciprocalParser());
 }  // namespace lite
 }  // namespace mindspore
-

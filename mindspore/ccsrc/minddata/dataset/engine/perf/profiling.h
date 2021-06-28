@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <memory>
 #include <chrono>
+#include <nlohmann/json.hpp>
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -33,6 +34,7 @@ const char kDeviceQueueTracingName[] = "Device_Queue_Tracing";
 const char kDatasetIteratorTracingName[] = "Dataset_Iterator_Tracing";
 const char kConnectorSizeSamplingName[] = "Connector_Size_Sampling";
 const char kConnectorThroughputSamplingName[] = "Connector_Throughput_Sampling";
+const char kCpuSamplingName[] = "Cpu_Sampling";
 
 // Profiling is a class of basic unit of profiling action
 // This base class encapsulate the serialization output logic
@@ -52,6 +54,8 @@ class Profiling : std::enable_shared_from_this<Profiling> {
   // Profiling name
   virtual std::string Name() const = 0;
 
+  virtual Status ChangeFileMode() = 0;
+
  protected:
   std::string file_path_;
 };
@@ -62,12 +66,20 @@ class Sampling : public Profiling {
   // Sampling action function. This function will be invoked by performance monitor thread.
   virtual Status Sample() = 0;
   // virtual Status TestPrint() = 0;
+  virtual Status Analyze() = 0;
   virtual ~Sampling() = default;
+  Status ReadJson(nlohmann::json *output);
 };
 
 // Tracing is class of profiling which record samples upon request.
 class Tracing : public Profiling {
-  // Tracing does not define a fixed interface to provide flexible on data recording.
+ public:
+  // Tracing has minimal interface to provide flexible on data recording.
+  // It only includes some common routines.
+  Status SaveToFile();
+
+ protected:
+  std::vector<std::string> value_;
 };
 
 // ProfilingManager is a class manages all profiling infrastructure
@@ -78,51 +90,66 @@ class Tracing : public Profiling {
 // 4) Manage profiling data serialization process
 class ProfilingManager {
  public:
-  explicit ProfilingManager(ExecutionTree *tree) : tree_(tree) {}
+  explicit ProfilingManager(ExecutionTree *tree);
 
   ~ProfilingManager() = default;
 
   Status Initialize();
 
   // Save profile data to file
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status SaveProfilingData();
 
   // Sampling node getter
   // @param name - The name of the requested node
   // @param node - Pointer to the shared pointer for the Sampling node
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetSamplingNode(const std::string &name, std::shared_ptr<Sampling> *node);
 
   // Tracing node getter
   // @param name - The name of the requested node
   // @param node - Pointer to the shared pointer for the Tracing node
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetTracingNode(const std::string &name, std::shared_ptr<Tracing> *node);
 
-  // If profiling is enabled.
+  // return true if env variable has profiling enabled and enabled_ is set to true.
   bool IsProfilingEnable() const;
+
+  // Calling this would disable Profiling functionality for the entire duration of ExecutionTree. It cannot be
+  // re-enabled. Each execution_tree is associated with a unique profiling_manager which will start when tree is
+  // launched. This is the master off switch, once called, it won't start profiler even if env variable says so.
+  void DisableProfiling() { enabled_ = false; }
 
   const std::unordered_map<std::string, std::shared_ptr<Sampling>> &GetSamplingNodes() { return sampling_nodes_; }
 
+  // Launch monitoring thread.
+  Status LaunchMonitor();
+
+  Status ChangeFileMode();
+
+  // Analyze profile data and print warning messages
+  Status Analyze();
+
  private:
+  std::unique_ptr<Monitor> perf_monitor_;
+  bool enabled_;
   std::unordered_map<std::string, std::shared_ptr<Tracing>> tracing_nodes_;
 
   std::unordered_map<std::string, std::shared_ptr<Sampling>> sampling_nodes_;
 
   // Register profile node to tree
   // @param node - Profiling node
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status RegisterTracingNode(std::shared_ptr<Tracing> node);
 
   // Register profile node to tree
   // @param node - Profiling node
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status RegisterSamplingNode(std::shared_ptr<Sampling> node);
 
-  ExecutionTree *tree_ = nullptr;  // ExecutionTree pointer
-  std::string dir_path_;           // where to create profiling file
-  std::string device_id_;          // used when create profiling file,filename_deviceid.suffix
+  ExecutionTree *tree_;    // ExecutionTree pointer
+  std::string dir_path_;   // where to create profiling file
+  std::string device_id_;  // used when create profiling file,filename_device_id.suffix
 };
 
 enum ProfilingType { TIME, CONNECTOR_DEPTH };
@@ -136,9 +163,8 @@ enum ProfilingTimeSubType {
 
 class ProfilingTime {
  public:
-  static int64_t GetCurMilliSecond();
+  static uint64_t GetCurMilliSecond();
 };
-
 }  // namespace dataset
 }  // namespace mindspore
 #endif

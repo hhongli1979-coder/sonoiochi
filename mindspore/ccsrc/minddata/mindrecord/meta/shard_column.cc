@@ -24,7 +24,15 @@ namespace mindspore {
 namespace mindrecord {
 ShardColumn::ShardColumn(const std::shared_ptr<ShardHeader> &shard_header, bool compress_integer) {
   auto first_schema = shard_header->GetSchemas()[0];
-  auto schema = first_schema->GetSchema()["schema"];
+  json schema_json = first_schema->GetSchema();
+  Init(schema_json, compress_integer);
+}
+
+ShardColumn::ShardColumn(const json &schema_json, bool compress_integer) { Init(schema_json, compress_integer); }
+
+void ShardColumn::Init(const json &schema_json, bool compress_integer) {
+  auto schema = schema_json["schema"];
+  auto blob_fields = schema_json["blob_fields"];
 
   bool has_integer_array = false;
   for (json::iterator it = schema.begin(); it != schema.end(); ++it) {
@@ -51,8 +59,6 @@ ShardColumn::ShardColumn(const std::shared_ptr<ShardHeader> &shard_header, bool 
   for (uint64_t i = 0; i < column_name_.size(); i++) {
     column_name_id_[column_name_[i]] = i;
   }
-
-  auto blob_fields = first_schema->GetBlobFields();
 
   for (const auto &field : blob_fields) {
     blob_column_.push_back(field);
@@ -131,6 +137,10 @@ MSRStatus ShardColumn::GetColumnFromJson(const std::string &column_name, const j
   // Initialize num bytes
   *n_bytes = ColumnDataTypeSize[column_data_type];
   auto json_column_value = columns_json[column_name];
+  if (!json_column_value.is_string() && !json_column_value.is_number()) {
+    MS_LOG(ERROR) << "Conversion failed (" << json_column_value << ").";
+    return FAILED;
+  }
   switch (column_data_type) {
     case ColumnFloat32: {
       return GetFloat<float>(data_ptr, json_column_value, false);
@@ -146,7 +156,12 @@ MSRStatus ShardColumn::GetColumnFromJson(const std::string &column_name, const j
     }
     default: {
       // Convert string to c_str
-      std::string tmp_string = json_column_value;
+      std::string tmp_string;
+      if (json_column_value.is_string()) {
+        tmp_string = json_column_value.get<string>();
+      } else {
+        tmp_string = json_column_value.dump();
+      }
       *n_bytes = tmp_string.size();
       auto data = reinterpret_cast<const unsigned char *>(common::SafeCStr(tmp_string));
       *data_ptr = std::make_unique<unsigned char[]>(*n_bytes);
@@ -163,10 +178,6 @@ template <typename T>
 MSRStatus ShardColumn::GetFloat(std::unique_ptr<unsigned char[]> *data_ptr, const json &json_column_value,
                                 bool use_double) {
   std::unique_ptr<T[]> array_data = std::make_unique<T[]>(1);
-  if (!json_column_value.is_string() && !json_column_value.is_number()) {
-    MS_LOG(ERROR) << "Conversion to float failed (" << json_column_value << ").";
-    return FAILED;
-  }
   if (json_column_value.is_number()) {
     array_data[0] = json_column_value;
   } else {
@@ -282,8 +293,9 @@ ColumnCategory ShardColumn::CheckColumnName(const std::string &column_name) {
   return it_blob == blob_column_id_.end() ? ColumnInRaw : ColumnInBlob;
 }
 
-std::vector<uint8_t> ShardColumn::CompressBlob(const std::vector<uint8_t> &blob) {
+std::vector<uint8_t> ShardColumn::CompressBlob(const std::vector<uint8_t> &blob, int64_t *compression_size) {
   // Skip if no compress columns
+  *compression_size = 0;
   if (!CheckCompressBlob()) return blob;
 
   std::vector<uint8_t> dst_blob;
@@ -295,7 +307,9 @@ std::vector<uint8_t> ShardColumn::CompressBlob(const std::vector<uint8_t> &blob)
 
     // Compress and return is blob has 1 column only
     if (num_blob_column_ == 1) {
-      return CompressInt(blob, int_type);
+      dst_blob = CompressInt(blob, int_type);
+      *compression_size = static_cast<int64_t>(blob.size()) - static_cast<int64_t>(dst_blob.size());
+      return dst_blob;
     }
 
     // Just copy and continue if column dat type is not int32/int64
@@ -312,13 +326,14 @@ std::vector<uint8_t> ShardColumn::CompressBlob(const std::vector<uint8_t> &blob)
     auto dst_blob_slice = CompressInt(blob_slice, int_type);
     // Get new column size
     auto new_blob_size = UIntToBytesBig(dst_blob_slice.size(), kInt64Type);
-    // Append new colmn size
+    // Append new column size
     dst_blob.insert(dst_blob.end(), new_blob_size.begin(), new_blob_size.end());
-    // Append new colmn data
+    // Append new column data
     dst_blob.insert(dst_blob.end(), dst_blob_slice.begin(), dst_blob_slice.end());
     i_src += kInt64Len + num_bytes;
   }
   MS_LOG(DEBUG) << "Compress all blob from " << blob.size() << " to " << dst_blob.size() << ".";
+  *compression_size = static_cast<int64_t>(blob.size()) - static_cast<int64_t>(dst_blob.size());
   return dst_blob;
 }
 
@@ -329,7 +344,7 @@ vector<uint8_t> ShardColumn::CompressInt(const vector<uint8_t> &src_bytes, const
   // Calculate bitmap size (bytes)
   uint64_t bitmap_size = (src_n_int + kNumDataOfByte - 1) / kNumDataOfByte;
 
-  // Initilize destination blob, more space than needed, will be resized
+  // Initialize destination blob, more space than needed, will be resized
   vector<uint8_t> dst_bytes(kBytesOfColumnLen + bitmap_size + src_bytes.size(), 0);
 
   // Write number of elements to destination blob

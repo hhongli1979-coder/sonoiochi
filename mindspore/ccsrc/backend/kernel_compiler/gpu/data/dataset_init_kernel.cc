@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/gpu/data/dataset_init_kernel.h"
+#include <algorithm>
 #include "backend/kernel_compiler/gpu/data/dataset_utils.h"
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
@@ -34,11 +35,9 @@ const std::vector<size_t> &DatasetInitKernel::GetWorkspaceSizeList() const { ret
 
 bool DatasetInitKernel::Init(const CNodePtr &kernel_node) {
   queue_name_ = GetAttr<std::string>(kernel_node, "queue_name");
-  auto shapes = GetAttr<const std::vector<std::vector<int>>>(kernel_node, "shapes");
-  auto types = GetAttr<const std::vector<TypePtr>>(kernel_node, "types");
-  if (shapes.size() != types.size()) {
-    MS_LOG(EXCEPTION) << "Invalid shapes: " << shapes << ", types: " << types;
-  }
+  std::vector<std::vector<int>> shapes;
+  std::vector<TypePtr> types;
+  GetShapeAndType(kernel_node, &shapes, &types);
 
   for (size_t i = 0; i < shapes.size(); i++) {
     int unit = UnitSizeInBytes(types[i]->type_id());

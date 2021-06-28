@@ -59,7 +59,6 @@ class Transformer(nn.Cell):
             config.hidden_dropout_prob = 0.0
             config.attention_dropout_prob = 0.0
 
-        self.input_mask_from_dataset = config.input_mask_from_dataset
         self.batch_size = config.batch_size
         self.max_positions = config.seq_length
         self.attn_embed_dim = config.hidden_size
@@ -104,7 +103,7 @@ class Transformer(nn.Cell):
         self.dtype = config.dtype
         self.cast_compute_type = SaturateCast(dst_type=config.compute_type)
         self.slice = P.StridedSlice()
-        self.dropout = nn.Dropout(keep_prob=1 - config.hidden_dropout_prob)
+        self.dropout = nn.Dropout(keep_prob=1.0 - config.hidden_dropout_prob)
 
         self._create_attention_mask_from_input_mask = CreateAttentionMaskFromInputMask(config)
 

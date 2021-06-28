@@ -20,6 +20,7 @@ which can be used to control the switch of op type: GraphKernel or Primitive.
 import importlib
 import inspect
 from mindspore import context
+from mindspore.common._decorator import deprecated
 
 
 class _OpSelector:
@@ -40,7 +41,7 @@ class _OpSelector:
     Examples:
         >>> class A: pass
         >>> selected_op = _OpSelector(A, "GraphKernel",
-        >>>                           "graph_kernel.ops.pkg", "primitive.ops.pkg")
+        ...                           "graph_kernel.ops.pkg", "primitive.ops.pkg")
         >>> # selected_op() will call graph_kernel.ops.pkg.A()
     """
     GRAPH_KERNEL = "GraphKernel"
@@ -56,7 +57,7 @@ class _OpSelector:
 
     def __call__(self, *args, **kwargs):
         _op_type = _OpSelector.DEFAULT_OP_TYPE
-        if context.get_context("enable_graph_kernel"):
+        if context.get_context("device_target") in ['Ascend', 'GPU'] and context.get_context("enable_graph_kernel"):
             if _OpSelector.KW_STR in kwargs:
                 _op_type = kwargs.get(_OpSelector.KW_STR)
                 kwargs.pop(_OpSelector.KW_STR, None)
@@ -70,6 +71,7 @@ class _OpSelector:
         return op(*args, **kwargs)
 
 
+@deprecated("1.3", "basic Primitive", False)
 def new_ops_selector(primitive_pkg, graph_kernel_pkg):
     """
     A factory method to return an op selector
@@ -83,6 +85,8 @@ def new_ops_selector(primitive_pkg, graph_kernel_pkg):
         The order of the highest priority to lowest priority is (1), (2), (3)
     If the GraphKernel switch is off, then op_type will always be PRIMITIVE.
 
+    The user-defined GraphKernel Cell is deprecated, this interface will be removed in a future version.
+
     Args:
         primitive_pkg (str): primitive op's package name
         graph_kernel_pkg (str): graph kernel op's package name
@@ -92,7 +96,7 @@ def new_ops_selector(primitive_pkg, graph_kernel_pkg):
 
     Examples:
         >>> op_selector = new_ops_selector("primitive_pkg.some.path",
-        >>>                                "graph_kernel_pkg.some.path")
+        ...                                "graph_kernel_pkg.some.path")
         >>> @op_selector
         >>> class ReduceSum: pass
     """

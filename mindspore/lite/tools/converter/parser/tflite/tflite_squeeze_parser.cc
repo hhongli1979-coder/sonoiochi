@@ -14,35 +14,33 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_squeeze_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_squeeze_parser.h"
+#include <algorithm>
+#include "ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteSqueezeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                  const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                  const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                  schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(INFO) << "parse TfliteSqueezeParser";
-  std::unique_ptr<schema::SqueezeT> attr(new schema::SqueezeT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsSqueezeOptions();
+ops::PrimitiveC *TfliteSqueezeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Squeeze>();
+
+  MS_ASSERT(tflite_op != nullptr);
+  const auto &tflite_attr = tflite_op->builtin_options.AsSqueezeOptions();
   if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
-    return RET_NULL_PTR;
+    MS_LOG(ERROR) << "get op squeeze attr failed";
+    return nullptr;
   }
+  std::vector<int64_t> dims_vector;
+  (void)std::transform(tflite_attr->squeeze_dims.begin(), tflite_attr->squeeze_dims.end(),
+                       std::back_inserter(dims_vector),
+                       [](const int64_t &value) { return static_cast<int64_t>(value); });
+  prim->set_axis(dims_vector);
 
-  attr->axis = tflite_attr->squeeze_dims;
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Squeeze;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
-TfliteNodeRegister g_TfliteSqueezeParser("Squeeze", new TfliteSqueezeParser());
+TfliteNodeRegister g_tfliteSqueezeParser(tflite::BuiltinOperator_SQUEEZE, new TfliteSqueezeParser());
 }  // namespace lite
 }  // namespace mindspore

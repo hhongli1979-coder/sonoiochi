@@ -14,36 +14,19 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_fill_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_fill_parser.h"
+#include "ops/fill.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteFillParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                              const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                              const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                              schema::CNodeT *op,
-                              TensorCache *tensor_cache,
-                              bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteFillParser";
-  std::unique_ptr<schema::FillT> attr(new schema::FillT());
-
-  if (tfliteOp->inputs.size() > 1) {
-    if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->dims)) {
-      return RET_ERROR;
-    }
-  }
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Fill;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+ops::PrimitiveC *TfliteFillParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Fill>();
+  return prim.release();
 }
 
-TfliteNodeRegister g_TfliteFillParser("Fill", new TfliteFillParser());
+TfliteNodeRegister g_tfliteFillParser(tflite::BuiltinOperator_FILL, new TfliteFillParser());
 }  // namespace lite
 }  // namespace mindspore

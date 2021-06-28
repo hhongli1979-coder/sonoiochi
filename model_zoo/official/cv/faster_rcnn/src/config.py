@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-#" :===========================================================================
+# ===========================================================================
 """
 network config setting, will be used in train.py and eval.py
 """
@@ -20,9 +20,8 @@ from easydict import EasyDict as ed
 config = ed({
     "img_width": 1280,
     "img_height": 768,
-    "keep_ratio": False,
+    "keep_ratio": True,
     "flip_ratio": 0.5,
-    "photo_ratio": 0.5,
     "expand_ratio": 1.0,
 
     # anchor
@@ -109,31 +108,31 @@ config = ed({
     "test_max_per_img": 100,
     "test_batch_size": 2,
 
-    "rpn_head_loss_type": "CrossEntropyLoss",
     "rpn_head_use_sigmoid": True,
     "rpn_head_weight": 1.0,
 
     # LR
-    "base_lr": 0.02,
-    "base_step": 58633,
-    "total_epoch": 13,
+    "base_lr": 0.04,
     "warmup_step": 500,
-    "warmup_mode": "linear",
-    "warmup_ratio": 1/3.0,
+    "warmup_ratio": 1/16.0,
     "sgd_step": [8, 11],
     "sgd_momentum": 0.9,
 
     # train
     "batch_size": 2,
-    "loss_scale": 1,
+    "loss_scale": 256,
     "momentum": 0.91,
-    "weight_decay": 1e-4,
+    "weight_decay": 1e-5,
     "epoch_size": 12,
     "save_checkpoint": True,
     "save_checkpoint_epochs": 1,
     "keep_checkpoint_max": 10,
-    "save_checkpoint_path": "./checkpoint",
+    "save_checkpoint_path": "./",
 
+    # Number of threads used to process the dataset in parallel
+    "num_parallel_workers": 8,
+    # Parallelize Python operations with multiple worker processes
+    "python_multiprocessing": True,
     "mindrecord_dir": "../MindRecord_COCO_TRAIN",
     "coco_root": "./cocodataset/",
     "train_data_type": "train2017",

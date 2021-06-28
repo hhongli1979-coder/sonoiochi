@@ -27,9 +27,9 @@ namespace tensor {
 // MetaTensor has default type_id_ which is TypeId::kTypeUnknown.
 MetaTensor::MetaTensor() : data_type_(TypeId::kTypeUnknown) {}
 
-MetaTensor::MetaTensor(const TypeId data_type, const std::vector<int> &shape) : data_type_(data_type), shape_(shape) {}
+MetaTensor::MetaTensor(const TypeId data_type, const ShapeVector &shape) : data_type_(data_type), shape_(shape) {}
 
-MetaTensor::MetaTensor(const TypePtr &type_ptr, const std::vector<int> &shape) {
+MetaTensor::MetaTensor(const TypePtr &type_ptr, const ShapeVector &shape) {
   TypeId data_type = TypeId::kTypeUnknown;
   if (type_ptr != nullptr) {
     data_type = type_ptr->type_id();
@@ -61,8 +61,8 @@ bool MetaTensor::operator==(const MetaTensor &meta_tensor) const {
 // The given index number should be in [0, shape_.size()).
 // param index Dimension index number.
 // return The size of the dimension if succeed, or -1 if failed.
-int MetaTensor::DimensionSize(const size_t index) const {
-  int dim_size = -1;
+int64_t MetaTensor::DimensionSize(const size_t index) const {
+  int64_t dim_size = -1;
   if (index < shape_.size()) {
     dim_size = shape_[index];
   } else {
@@ -71,9 +71,7 @@ int MetaTensor::DimensionSize(const size_t index) const {
   return dim_size;
 }
 
-int MetaTensor::ElementsNum() const {
-  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
-}
+int MetaTensor::ElementsNum() const { return std::accumulate(shape_.begin(), shape_.end(), 1, std::multiplies<int>()); }
 
 TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
   if (type_ptr == nullptr) {
@@ -84,14 +82,18 @@ TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
   return type_ptr;
 }
 
-void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type) {
-  DeviceInfo info(format, data_type);
+void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type, const std::string &host_format) {
+  DeviceInfo info(format, data_type, host_format);
   set_device_info(info);
 }
 
 std::string MetaTensor::ToString() const {
   std::ostringstream buf;
-  buf << "MetaTensor shape:[" << shape() << "]";
+  buf << "MetaTensor(shape=[" << shape() << "]";
+  if (is_parameter_) {
+    buf << ", name=" << param_info_->name();
+  }
+  buf << ")";
   return buf.str();
 }
 

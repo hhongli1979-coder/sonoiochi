@@ -16,8 +16,33 @@
 Testing SlidingWindow in mindspore.dataset
 """
 import numpy as np
+import pytest
 import mindspore.dataset as ds
 import mindspore.dataset.text as text
+
+
+def test_sliding_window_callable():
+    """
+    Test sliding window op is callable
+    """
+    op = text.SlidingWindow(2, 0)
+
+    input1 = ["大", "家", "早", "上", "好"]
+    expect = np.array([['大', '家'], ['家', '早'], ['早', '上'], ['上', '好']])
+    result = op(input1)
+    assert np.array_equal(result, expect)
+
+    # test 2D input
+    input2 = [["大", "家", "早", "上", "好"]]
+    with pytest.raises(RuntimeError) as info:
+        _ = op(input2)
+    assert "SlidingWindow: SlidingWindow supports 1D input only for now." in str(info.value)
+
+    # test input multiple tensors
+    with pytest.raises(RuntimeError) as info:
+        _ = op(input1, input1)
+    assert "The op is OneToOne, can only accept one tensor as input." in str(info.value)
+
 
 def test_sliding_window_string():
     """ test sliding_window with string type"""
@@ -25,16 +50,17 @@ def test_sliding_window_string():
     expect = np.array([['大', '家'], ['家', '早'], ['早', '上'], ['上', '好']])
 
     dataset = ds.NumpySlicesDataset(inputs, column_names=["text"], shuffle=False)
-    dataset = dataset.map(input_columns=["text"], operations=text.SlidingWindow(2, 0))
+    dataset = dataset.map(operations=text.SlidingWindow(2, 0), input_columns=["text"])
 
     result = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         for i in range(data['text'].shape[0]):
             result.append([])
             for j in range(data['text'].shape[1]):
                 result[i].append(data['text'][i][j].decode('utf8'))
         result = np.array(result)
     np.testing.assert_array_equal(result, expect)
+
 
 def test_sliding_window_number():
     inputs = [1]
@@ -44,20 +70,22 @@ def test_sliding_window_number():
         yield (np.array(nums),)
 
     dataset = ds.GeneratorDataset(gen(inputs), column_names=["number"])
-    dataset = dataset.map(input_columns=["number"], operations=text.SlidingWindow(1, -1))
+    dataset = dataset.map(operations=text.SlidingWindow(1, -1), input_columns=["number"])
 
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(data['number'], expect)
+
 
 def test_sliding_window_big_width():
     inputs = [[1, 2, 3, 4, 5]]
     expect = np.array([])
 
     dataset = ds.NumpySlicesDataset(inputs, column_names=["number"], shuffle=False)
-    dataset = dataset.map(input_columns=["number"], operations=text.SlidingWindow(30, 0))
+    dataset = dataset.map(operations=text.SlidingWindow(30, 0), input_columns=["number"])
 
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(data['number'], expect)
+
 
 def test_sliding_window_exception():
     try:
@@ -81,8 +109,8 @@ def test_sliding_window_exception():
     try:
         inputs = [[1, 2, 3, 4, 5]]
         dataset = ds.NumpySlicesDataset(inputs, column_names=["text"], shuffle=False)
-        dataset = dataset.map(input_columns=["text"], operations=text.SlidingWindow(3, -100))
-        for _ in dataset.create_dict_iterator():
+        dataset = dataset.map(operations=text.SlidingWindow(3, -100), input_columns=["text"])
+        for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except RuntimeError as e:
@@ -91,14 +119,16 @@ def test_sliding_window_exception():
     try:
         inputs = ["aa", "bb", "cc"]
         dataset = ds.NumpySlicesDataset(inputs, column_names=["text"], shuffle=False)
-        dataset = dataset.map(input_columns=["text"], operations=text.SlidingWindow(2, 0))
-        for _ in dataset.create_dict_iterator():
+        dataset = dataset.map(operations=text.SlidingWindow(2, 0), input_columns=["text"])
+        for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except RuntimeError as e:
-        assert "SlidingWindosOp supports 1D Tensors only for now." in str(e)
+        assert "SlidingWindow supports 1D input only for now." in str(e)
+
 
 if __name__ == '__main__':
+    test_sliding_window_callable()
     test_sliding_window_string()
     test_sliding_window_number()
     test_sliding_window_big_width()

@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t INPUT_NUM = 8;
 template <typename T>
 class BatchNormFold2GpuKernel : public GpuKernel {
  public:
@@ -68,8 +69,9 @@ class BatchNormFold2GpuKernel : public GpuKernel {
     InitResource();
 
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 8) {
-      MS_LOG(ERROR) << "Argument number is " << input_num << ", but BatchNormFold2GpuKernel needs 8.";
+    if (input_num != INPUT_NUM) {
+      MS_LOG(ERROR) << "Argument number is " << input_num << ", but BatchNormFold2GpuKernel needs " << INPUT_NUM
+                    << " inputs.";
       return false;
     }
 
@@ -89,7 +91,7 @@ class BatchNormFold2GpuKernel : public GpuKernel {
     channel_ = input_shape[1];
     height_ = input_shape[2];
     width_ = input_shape[3];
-    freeze_bn_ = GetValue<int32_t>(AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("freeze_bn"));
+    freeze_bn_ = static_cast<int>(GetValue<int64_t>(AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("freeze_bn")));
 
     InitSizeLists();
     return true;
@@ -113,8 +115,6 @@ class BatchNormFold2GpuKernel : public GpuKernel {
   }
 
  private:
-  void DestroyResource() noexcept {}
-
   cudnnHandle_t cudnn_handle_;
   bool is_null_input_;
   size_t batch_size_;

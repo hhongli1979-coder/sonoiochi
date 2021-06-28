@@ -27,25 +27,26 @@ CNodePtr CreateReduceMin(const FuncGraphPtr &graph, const AnfNodePtr &input, con
   MS_EXCEPTION_IF_NULL(old_node);
   std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceMin->name())), input};
   CNodePtr reduce_min = graph->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(reduce_min);
   reduce_min->set_scope(old_node->scope());
   AnfAlgo::CopyNodeAttr(kAttrKeepDims, old_node, reduce_min);
   return reduce_min;
 }
 
-bool NeedOptimize(const TypeId &dtype, const std::vector<size_t> &shape, const std::vector<int> &axis) {
+bool NeedOptimize(const TypeId &dtype, const std::vector<size_t> &shape, const std::vector<int64_t> &axis) {
   if (dtype != kNumberTypeFloat32) {
-    MS_LOG(INFO) << "ReduceMin's input Dtype is not float32, no need optimize!";
+    MS_LOG(INFO) << "ReduceMin's input Dtype is not float32, no need to optimize!";
     return false;
   }
   if (shape.size() == 0 || shape.size() == 1) {
-    MS_LOG(INFO) << "ReduceMin's input shape size is " << shape.size() << ", no need optimize!";
+    MS_LOG(INFO) << "ReduceMin's input shape size is " << shape.size() << ", no need to optimize!";
     return false;
   }
   if (axis.size() == 1) {
-    MS_LOG(INFO) << "ReduceMin axis size is 1, no need optimize!";
+    MS_LOG(INFO) << "ReduceMin axis size is 1, no need to optimize!";
     return false;
   }
-  int last_dim = SizeToInt(shape.size() - 1);
+  int64_t last_dim = SizeToLong(shape.size() - 1);
   if (std::find(axis.begin(), axis.end(), -1) == axis.end() &&
       std::find(axis.begin(), axis.end(), last_dim) == axis.end()) {
     MS_LOG(INFO) << "Attribute of axis does not contain the last axis, not match!";
@@ -54,15 +55,15 @@ bool NeedOptimize(const TypeId &dtype, const std::vector<size_t> &shape, const s
   return true;
 }
 
-std::vector<int> CalFirstAxis(const std::vector<size_t> &shape, const std::vector<int> &axis) {
-  std::vector<int> axis_fisrt;
-  int last_dim = SizeToInt(shape.size() - 1);
+std::vector<int64_t> CalFirstAxis(const std::vector<size_t> &shape, const std::vector<int64_t> &axis) {
+  std::vector<int64_t> axis_fisrt;
+  int64_t last_dim = SizeToLong(shape.size() - 1);
   std::copy_if(axis.begin(), axis.end(), std::back_inserter(axis_fisrt),
-               [&last_dim](int v) { return v != -1 && v != last_dim; });
+               [&last_dim](int64_t v) { return v != -1 && v != last_dim; });
 
-  int dim_size = SizeToInt(shape.size());
+  int64_t dim_size = SizeToLong(shape.size());
   if (axis_fisrt.empty()) {
-    for (int i = 0; i < dim_size - 1; ++i) {
+    for (int64_t i = 0; i < dim_size - 1; ++i) {
       axis_fisrt.push_back(i);
     }
   }
@@ -78,7 +79,7 @@ std::vector<int> CalFirstAxis(const std::vector<size_t> &shape, const std::vecto
   return axis_fisrt;
 }
 
-std::vector<size_t> GetInferShape(const std::vector<size_t> &shape, const std::vector<int> &axis_first,
+std::vector<size_t> GetInferShape(const std::vector<size_t> &shape, const std::vector<int64_t> &axis_first,
                                   bool keep_dims) {
   std::vector<size_t> shape_first;
   for (size_t item = 0; item < shape.size(); ++item) {
@@ -105,15 +106,18 @@ const AnfNodePtr ReduceMinFission::Process(const FuncGraphPtr &graph, const AnfN
   if (graph == nullptr || node == nullptr) {
     return nullptr;
   }
+  if (AnfAlgo::IsDynamicShape(node)) {
+    return nullptr;
+  }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  CheckCNodeInputSize(cnode, 2);
+  CheckCNodeInputSize(cnode, 1);
   auto shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   auto dtype = AnfAlgo::GetPrevNodeOutputInferDataType(cnode, 0);
   auto prim = AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
   if (!prim->HasAttr(kAttrAxis) || !prim->HasAttr(kAttrKeepDims)) {
-    MS_LOG(INFO) << "ReduceMin has no axis or keep_dims, no need optimize!";
+    MS_LOG(INFO) << "ReduceMin has no axis or keep_dims, no need to optimize!";
     return nullptr;
   }
   auto axis_value = prim->GetAttr(kAttrAxis);
@@ -121,17 +125,17 @@ const AnfNodePtr ReduceMinFission::Process(const FuncGraphPtr &graph, const AnfN
   if (!axis_value->isa<ValueSequeue>()) {
     return nullptr;
   }
-  auto axis = AnfAlgo::GetNodeAttr<std::vector<int>>(cnode, kAttrAxis);
+  auto axis = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrAxis);
   auto keep_dims = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrKeepDims);
 
   if (!NeedOptimize(dtype, shape, axis)) {
-    MS_LOG(INFO) << "No need optimize for this ReduceMin. " << cnode->DebugString();
+    MS_LOG(INFO) << "No need to optimize for this ReduceMin. " << cnode->DebugString();
     return nullptr;
   }
 
   // Create reduce_min1
   CNodePtr reduce_min1 = CreateReduceMin(graph, cnode->input(1), cnode);
-  std::vector<int> axis_first = CalFirstAxis(shape, axis);
+  std::vector<int64_t> axis_first = CalFirstAxis(shape, axis);
   std::vector<size_t> shape_first = GetInferShape(shape, axis_first, keep_dims);
   AnfAlgo::SetOutputInferTypeAndShape({dtype}, {shape_first}, reduce_min1.get());
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis_first), reduce_min1);
@@ -139,7 +143,7 @@ const AnfNodePtr ReduceMinFission::Process(const FuncGraphPtr &graph, const AnfN
   // Create reduce_min2
   CNodePtr reduce_min2 = CreateReduceMin(graph, reduce_min1, cnode);
   reduce_min2->set_abstract(cnode->abstract());
-  std::vector<int> axis_last = {-1};
+  std::vector<int64_t> axis_last = {-1};
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis_last), reduce_min2);
   return reduce_min2;
 }

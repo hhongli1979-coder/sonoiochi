@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Loss for evaluation"""
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class Loss(Metric):
@@ -25,6 +25,9 @@ class Loss(Metric):
         loss = \frac{\sum_{k=1}^{n}loss_k}{n}
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array(0.2), mindspore.float32)
         >>> loss = nn.Loss()
         >>> loss.clear()
@@ -40,13 +43,14 @@ class Loss(Metric):
         self._sum_loss = 0
         self._total_num = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result.
 
         Args:
             inputs: Inputs contain only one element, the element is loss. The dimension of
-                loss should be 0 or 1.
+                loss must be 0 or 1.
 
         Raises:
             ValueError: If the length of inputs is not 1.

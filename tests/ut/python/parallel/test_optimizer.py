@@ -23,8 +23,8 @@ from mindspore.nn import Dense
 from mindspore.nn import Momentum
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.ops import operations as P
-from mindspore.train.parallel_utils import ParallelMode
-
+from mindspore.context import ParallelMode
+from mindspore.communication._comm_helper import GlobalComm
 
 class Net(nn.Cell):
     def __init__(self, input_channel, out_channel):
@@ -45,7 +45,11 @@ class Net(nn.Cell):
 
 def test_dense_gen_graph():
     context.set_context(mode=context.GRAPH_MODE)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.HYBRID_PARALLEL, gradients_mean=True, device_num=8)
+    GlobalComm.CHECK_ENVS = False
     init()
+    GlobalComm.CHECK_ENVS = True
     network = Net(512, 128)
 
     loss_fn = nn.SoftmaxCrossEntropyWithLogits()
@@ -53,8 +57,6 @@ def test_dense_gen_graph():
                          learning_rate=0.1,
                          momentum=0.9)
     network = WithLossCell(network, loss_fn)
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.HYBRID_PARALLEL, mirror_mean=True, device_num=8)
     network = TrainOneStepCell(network, optimizer)
 
     predict = Tensor(np.ones([64, 512]).astype(np.float32) * 0.01)

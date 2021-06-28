@@ -12,16 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""MindSpore package."""
+""".. MindSpore package."""
 
-from . import common, train
+from .run_check import run_check
+from . import common, train, log
 from .common import *
 from .ops import _op_impl
 from .train import *
 from .log import *
 from .version import __version__
 
-__all__ = []
+
+__all__ = ["run_check"]
 __all__.extend(__version__)
 __all__.extend(common.__all__)
 __all__.extend(train.__all__)

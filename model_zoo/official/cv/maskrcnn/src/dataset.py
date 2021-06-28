@@ -17,15 +17,19 @@
 from __future__ import division
 
 import os
+import re
 import numpy as np
 from numpy import random
-
+import cv2
 import mmcv
 import mindspore.dataset as de
-import mindspore.dataset.transforms.vision.c_transforms as C
+import mindspore.dataset.vision.c_transforms as C
 from mindspore.mindrecord import FileWriter
-from src.config import config
-import cv2
+
+from .model_utils.config import config
+
+
+config.mask_shape = (28, 28)
 
 def bbox_overlaps(bboxes1, bboxes2, mode='iou'):
     """Calculate the ious between each bbox of bboxes1 and bboxes2.
@@ -301,10 +305,8 @@ def pad_to_max(img, img_shape, gt_bboxes, gt_label, gt_num, gt_mask, instance_co
     gt_label_new = np.pad(gt_label, ((0, pad_max_number - instance_count)), mode="constant", constant_values=-1)
     gt_iscrowd_new = np.pad(gt_num, ((0, pad_max_number - instance_count)), mode="constant", constant_values=1)
     gt_iscrowd_new_revert = ~(gt_iscrowd_new.astype(np.bool))
-    gt_mask_new = np.pad(gt_mask, ((0, pad_max_number - instance_count), (0, 0), (0, 0)), mode="constant",
-                         constant_values=0)
 
-    return img, img_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert, gt_mask_new
+    return img, img_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert, gt_mask
 
 def preprocess_fn(image, box, mask, mask_shape, is_training):
     """Preprocess function for dataset."""
@@ -387,8 +389,12 @@ def create_coco_label(is_training):
     if is_training:
         data_type = config.train_data_type
 
-    #Classes need to train or test.
-    train_cls = config.coco_classes
+    # Classes need to train or test.
+    # train_cls = config.coco_classes
+    train_cls = [i for i in re.findall(r'[a-zA-Z\s]+', config.coco_classes) if i != ' ']
+    train_cls = np.array(train_cls)
+    print(train_cls)
+
     train_cls_dict = {}
     for i, cls in enumerate(train_cls):
         train_cls_dict[cls] = i
@@ -406,9 +412,14 @@ def create_coco_label(is_training):
     image_anno_dict = {}
     masks = {}
     masks_shape = {}
-    for img_id in image_ids:
+    images_num = len(image_ids)
+    for ind, img_id in enumerate(image_ids):
         image_info = coco.loadImgs(img_id)
         file_name = image_info[0]["file_name"]
+        image_path = os.path.join(coco_root, data_type, file_name)
+        if not os.path.isfile(image_path):
+            print("{}/{}: {} is in annotations but not exist".format(ind + 1, images_num, image_path))
+            continue
         anno_ids = coco.getAnnIds(imgIds=img_id, iscrowd=None)
         anno = coco.loadAnns(anno_ids)
         image_path = os.path.join(coco_root, data_type, file_name)
@@ -416,7 +427,8 @@ def create_coco_label(is_training):
         instance_masks = []
         image_height = coco.imgs[img_id]["height"]
         image_width = coco.imgs[img_id]["width"]
-        print("image file name: ", file_name)
+        if (ind + 1) % 10 == 0:
+            print("{}/{}: parsing annotation for image={}".format(ind + 1, images_num, file_name))
         if not is_training:
             image_files.append(image_path)
             image_anno_dict[image_path] = np.array([0, 0, 0, 0, 0, 1])
@@ -467,7 +479,7 @@ def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="mask
     if dataset == "coco":
         image_files, image_anno_dict, masks, masks_shape = create_coco_label(is_training)
     else:
-        print("Error unsupport other dataset")
+        print("Error unsupported other dataset")
         return
 
     maskrcnn_json = {
@@ -478,13 +490,16 @@ def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="mask
     }
     writer.add_schema(maskrcnn_json, "maskrcnn_json")
 
-    for image_name in image_files:
+    image_files_num = len(image_files)
+    for ind, image_name in enumerate(image_files):
         with open(image_name, 'rb') as f:
             img = f.read()
         annos = np.array(image_anno_dict[image_name], dtype=np.int32)
         mask = masks[image_name]
         mask_shape = masks_shape[image_name]
         row = {"image": img, "annotation": annos, "mask": mask, "mask_shape": mask_shape}
+        if (ind + 1) % 10 == 0:
+            print("writing {}/{} into mindrecord".format(ind + 1, image_files_num))
         writer.write_raw_data([row])
     writer.commit()
 
@@ -498,24 +513,24 @@ def create_maskrcnn_dataset(mindrecord_file, batch_size=2, device_num=1, rank_id
                         num_parallel_workers=4, shuffle=is_training)
 
     decode = C.Decode()
-    ds = ds.map(input_columns=["image"], operations=decode)
+    ds = ds.map(operations=decode, input_columns=["image"])
     compose_map_func = (lambda image, annotation, mask, mask_shape:
                         preprocess_fn(image, annotation, mask, mask_shape, is_training))
 
     if is_training:
-        ds = ds.map(input_columns=["image", "annotation", "mask", "mask_shape"],
+        ds = ds.map(operations=compose_map_func,
+                    input_columns=["image", "annotation", "mask", "mask_shape"],
                     output_columns=["image", "image_shape", "box", "label", "valid_num", "mask"],
-                    columns_order=["image", "image_shape", "box", "label", "valid_num", "mask"],
-                    operations=compose_map_func,
+                    column_order=["image", "image_shape", "box", "label", "valid_num", "mask"],
                     python_multiprocessing=False,
                     num_parallel_workers=num_parallel_workers)
-        ds = ds.batch(batch_size, drop_remainder=True)
+        ds = ds.batch(batch_size, drop_remainder=True, pad_info={"mask": ([config.max_instance_count, None, None], 0)})
 
     else:
-        ds = ds.map(input_columns=["image", "annotation", "mask", "mask_shape"],
+        ds = ds.map(operations=compose_map_func,
+                    input_columns=["image", "annotation", "mask", "mask_shape"],
                     output_columns=["image", "image_shape", "box", "label", "valid_num", "mask"],
-                    columns_order=["image", "image_shape", "box", "label", "valid_num", "mask"],
-                    operations=compose_map_func,
+                    column_order=["image", "image_shape", "box", "label", "valid_num", "mask"],
                     num_parallel_workers=num_parallel_workers)
         ds = ds.batch(batch_size, drop_remainder=True)
 

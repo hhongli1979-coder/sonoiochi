@@ -14,23 +14,23 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_matmul_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_matmul_parser.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
-                               const onnx::NodeProto &onnx_node,
-                               schema::CNodeT *op) {
-  unique_ptr<schema::MatMulT> attr(new schema::MatMulT());
+ops::PrimitiveC *OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::MatMul>();
+
   float alpha = 1.0f;
   float beta = 1.0f;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "transA") {
-      attr->transposeA = static_cast<bool>(onnx_node_attr.i());
+      prim->set_transpose_a(static_cast<bool>(onnx_node_attr.i()));
     } else if (attribute_name == "transB") {
-      attr->transposeB = static_cast<bool>(onnx_node_attr.i());
+      prim->set_transpose_b(static_cast<bool>(onnx_node_attr.i()));
     } else if (attribute_name == "alpha") {
       alpha = onnx_node_attr.f();
     } else if (attribute_name == "beta") {
@@ -38,19 +38,14 @@ STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
     }
   }
   if (alpha != 1 || beta != 1) {
-    // MS_LOGE("not support alpha * A * B + beta * C");
-    return RET_PARAM_INVALID;
+    MS_LOG(ERROR) << "not support alpha * A * B + beta * C";
+    return nullptr;
   }
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_MatMul;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxMatmulParser("MatMul", new OnnxMatmulParser());
+OnnxNodeRegistrar g_onnxGemmParser("Gemm", new OnnxMatmulParser());
 }  // namespace lite
 }  // namespace mindspore
-

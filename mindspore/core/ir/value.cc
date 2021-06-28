@@ -200,16 +200,6 @@ bool StringImm::operator==(const Value &other) const {
 }
 bool StringImm::operator==(const StringImm &other) const { return str_ == other.str_; }
 
-bool RefKey::operator==(const Value &other) const {
-  if (other.isa<RefKey>()) {
-    auto other_ = static_cast<const RefKey &>(other);
-    return *this == other_;
-  } else {
-    return false;
-  }
-}
-bool RefKey::operator==(const RefKey &other) const { return tag_ == other.tag_; }
-
 bool AnyValue::operator==(const Value &other) const {
   if (other.isa<AnyValue>()) {
     return true;
@@ -276,7 +266,7 @@ std::string KeywordArg::ToString() const {
   buffer << "KeywordArg[";
   buffer << "key : " << key_;
   MS_EXCEPTION_IF_NULL(value_);
-  buffer << "value : " << value_->ToString();
+  buffer << ", value : " << value_->ToString();
   buffer << "]";
   return buffer.str();
 }
@@ -313,4 +303,10 @@ bool ValueDictionary::operator==(const ValueDictionary &other) const {
   }
   return true;
 }
+
+bool UMonad::operator==(const Value &other) const { return other.isa<UMonad>(); }
+const ValuePtr kUMonad = std::make_shared<UMonad>();
+
+bool IOMonad::operator==(const Value &other) const { return other.isa<IOMonad>(); }
+const ValuePtr kIOMonad = std::make_shared<IOMonad>();
 }  // namespace mindspore

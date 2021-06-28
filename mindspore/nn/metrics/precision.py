@@ -18,7 +18,7 @@ import sys
 import numpy as np
 
 from mindspore._checkparam import Validator as validator
-from ._evaluation import EvaluationBase
+from .metric import EvaluationBase, rearrange_inputs
 
 
 class Precision(EvaluationBase):
@@ -34,19 +34,25 @@ class Precision(EvaluationBase):
         \text{precision} = \frac{\text{true_positive}}{\text{true_positive} + \text{false_positive}}
 
     Note:
-        In the multi-label cases, the elements of :math:`y` and :math:`y_{pred}` should be 0 or 1.
+        In the multi-label cases, the elements of :math:`y` and :math:`y_{pred}` must be 0 or 1.
 
     Args:
         eval_type (str): Metric to calculate accuracy over a dataset, for classification or
                          multilabel. Default: 'classification'.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([1, 0, 1]))
         >>> metric = nn.Precision('classification')
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> precision = metric.eval()
+        >>> print(precision)
+        [0.5 1. ]
+
     """
     def __init__(self, eval_type='classification'):
         super(Precision, self).__init__(eval_type)
@@ -65,6 +71,7 @@ class Precision(EvaluationBase):
             self._true_positives = 0
             self._positives = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result with `y_pred` and `y`.

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,10 +21,8 @@
 namespace mindspore {
 class TestTfliteParserSpaceToDepth : public TestTfliteParser {
  public:
-  TestTfliteParserSpaceToDepth() {}
-  void SetUp() override {
-    meta_graph = LoadAndConvert("./space_to_depth.tflite");
-  }
+  TestTfliteParserSpaceToDepth() = default;
+  void SetUp() override { meta_graph = LoadAndConvert("./space_to_depth.tflite"); }
 };
 
 TEST_F(TestTfliteParserSpaceToDepth, OpType) {
@@ -35,11 +33,9 @@ TEST_F(TestTfliteParserSpaceToDepth, OpType) {
 }
 
 TEST_F(TestTfliteParserSpaceToDepth, AttrValue) {
-  ASSERT_NE(meta_graph, nullptr);
-  ASSERT_GT(meta_graph->nodes.size(), 0);
-  ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsSpaceToDepth(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsSpaceToDepth()->blockSize, 2);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsSpaceToDepth()->format, schema::Format_NHWC);
+  auto val = meta_graph->nodes.front()->primitive->value.AsSpaceToDepth();
+  ASSERT_EQ(val->block_size, 2);
+  ASSERT_EQ(val->format, schema::Format_NHWC);
 }
 }  // namespace mindspore

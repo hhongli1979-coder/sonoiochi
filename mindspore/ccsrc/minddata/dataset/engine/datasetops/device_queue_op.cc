@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,75 +14,138 @@
  * limitations under the License.
  */
 
-#include <iomanip>
+#include "minddata/dataset/engine/datasetops/device_queue_op.h"
+
+#include <algorithm>
 #include <iostream>
 #include <memory>
-#include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/engine/datasetops/device_queue_op.h"
-#include "minddata/dataset/engine/data_buffer.h"
+#include <unordered_map>
+
 #include "minddata/dataset/engine/dataset_iterator.h"
-#include "minddata/dataset/engine/opt/pass.h"
-#include "minddata/dataset/engine/perf/profiling.h"
-#include "minddata/dataset/engine/perf/device_queue_tracing.h"
-#include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/task_manager.h"
 
 namespace mindspore {
 namespace dataset {
 DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, int32_t device_id, int32_t prefetch_size,
-                             int32_t op_connector_size, bool send_epoch_end)
-    : PipelineOp(op_connector_size),
+                             bool send_epoch_end, int32_t total_batch, bool create_data_info_queue)
+    : PipelineOp(1),
       channel_name_(channel_name),
       device_type_(device_type),
       device_id_(device_id),
       prefetch_size_(prefetch_size),
       send_epoch_end_(send_epoch_end),
-      stop_send_(false) {}
+      stop_send_(false),
+      send_finished_(false),
+      total_batch_(total_batch),
+      create_data_info_queue_(create_data_info_queue),
+      data_info_queue_ptr_(nullptr),
+      first_push_flag_(false) {
+#ifdef ENABLE_GPUQUE
+  // Get the total device num of current machine
+  int32_t device_count = 0;
+  cudaGetDeviceCount(&device_count);
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  rank_id_ = cfg->rank_id();  // Get the current rank_id
+  if (device_count > 0) {
+    rank_id_ = rank_id_ % device_count;
+  }
+  // Be careful when try to modified these num_workers_ and queue_capacity_,
+  // and we suggest num_workers_ * queue_capacity_ not greater than 16, because
+  // one worker one circular_pool with 1G pin memory, so num_workers_ * queue_capacity_
+  // must limit to avoid memory overload
+  num_workers_ = kDeviceQueGpuNumThreads;
+  queue_capacity_ = kDeviceQueGpuQueueCapacity;
+#endif
+#ifdef ENABLE_TDTQUE
+  ascend_keep_waiting_ = true;
+  tdtInstancePtr = std::make_shared<TdtPlugin>(channel_name_, device_id_);
+#endif
+#ifdef ENABLE_DUMP_IR
+  md_channel_info_ = std::make_shared<MDChannelInfo>(channel_name_);
+#endif
+}
 
-DeviceQueueOp::~DeviceQueueOp() {}
+DeviceQueueOp::~DeviceQueueOp() {
+#ifdef ENABLE_DUMP_IR
+  std::string rdr_msg = md_channel_info_->ToString();
+  if (!send_finished_ && !rdr_msg.empty()) {
+    MS_LOG(INFO) << rdr_msg;
+  }
+#endif
+}
 
 #ifdef ENABLE_GPUQUE
-void ReleaseData(void *addr) {
+void DeviceQueueOp::ReleaseData(void *addr, int32_t worker_id) {
   if (addr != nullptr) {
-    free(addr);
+    pool_[worker_id]->Deallocate(addr);
   }
 }
 #endif
-
-DeviceQueueOp::Builder::Builder(int32_t prefetch_size)
-    : builder_prefetch_size_(prefetch_size),
-      builder_device_id_(0),
-      builder_device_type_(DeviceType::CPU),
-      builder_channel_name_("") {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_op_connector_size_ = cfg->op_connector_size();
-}
 
 Status DeviceQueueOp::EoeReceived(int32_t worker_id) {
   state_ = OpState::kDeOpIdle;
   return Status::OK();
 }
 
-Status DeviceQueueOp::CheckExceptions(const std::unique_ptr<DataBuffer> &buffer) const {
-  // this method checks if the buffer meets the conditions to be sent to TDT
-  if (buffer->NumRows() != 0) {
-    TensorRow row;
-    buffer->GetRow(0, &row);
-    for (const auto &item : row) {
-      CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(), "Cannot send tensor of string type to device.");
-      CHECK_FAIL_RETURN_UNEXPECTED(item->HasData(), "Cannot send tensor with no data.");
+Status DeviceQueueOp::FilterMetadata(TensorRow *row) {
+  std::unordered_map<std::string, int32_t> current_name_id_map = child_[0]->column_name_id_map();
+  TensorRow output;
+  TensorRow tmp = *row;
+  std::vector<size_t> to_keep_indices;
+  for (auto column : current_name_id_map) {
+    std::string column_name = column.first;
+    // Need to filter meta column start with kDftMetaColumnPrefix
+    size_t pos = column_name.find(kDftMetaColumnPrefix);
+    if (pos != std::string::npos && pos == 0) {
+      continue;
     }
+    to_keep_indices.push_back(column.second);
+  }
+  if (to_keep_indices.size() == 0) {
+    std::string err_msg = "No effective column found, maybe all columns are meta column and will be filtered. ";
+    err_msg += "If you want to output meta column please rename column name to a new one which is not start with ";
+    err_msg += "\"" + std::string(kDftMetaColumnPrefix) + "\"";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  std::sort(to_keep_indices.begin(), to_keep_indices.end());
+  (void)std::transform(to_keep_indices.begin(), to_keep_indices.end(), std::back_inserter(output),
+                       [&tmp](const auto &it) { return std::move(tmp[it]); });
+  *row = std::move(output);
+  return Status::OK();
+}
+
+Status DeviceQueueOp::CheckExceptions(const TensorRow &row) const {
+  // this method checks if the row meets the conditions to be sent to TDT
+  for (const auto &item : row) {
+    CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(), "Invalid data, cannot send string tensor to device.");
+    CHECK_FAIL_RETURN_UNEXPECTED(item->HasData(), "Invalid data, cannot send tensor with no data to device.");
   }
   return Status::OK();
 }
 
 Status DeviceQueueOp::operator()() {
   TaskManager::FindMe()->Post();
+  child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
 
+#ifdef ENABLE_DUMP_IR
+  if (md_channel_info_ == nullptr) {
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "[Internal ERROR] RDR module init failed.");
+  }
+#endif
   if (device_type_ == DeviceType::Ascend) {
 #ifdef ENABLE_TDTQUE
+    if (create_data_info_queue_) {
+      // This place has a race condition with GetDataInfo, so the first one
+      // arrive here will do the initialize work.
+      {
+        std::unique_lock<std::mutex> lock(data_info_mutex_);
+        if (data_info_queue_ptr_ == nullptr) {
+          data_info_queue_ptr_ = std::make_unique<DATA_INFO_QUEUE>(kDataInfoQueueCapacity);
+          RETURN_IF_NOT_OK(data_info_queue_ptr_->Register(tree_->AllTasks()));
+        }
+      }
+    }
     RETURN_IF_NOT_OK(SendDataToAscend());
 #endif
   } else if (device_type_ == DeviceType::GPU) {
@@ -99,11 +162,16 @@ Status DeviceQueueOp::operator()() {
 #ifdef ENABLE_TDTQUE
 Status DeviceQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
-  int64_t total_batch = 0;
-  double batch_start_time, end_time;
-  int32_t batch_cost, tdt_cost;
+  uint64_t batch_start_time, end_time;
+  int64_t send_batch = 0;
+  int32_t tdt_cost = 0;
   int32_t connector_size = 0;
-  int32_t connector_capacity;
+  int32_t connector_capacity = 0;
+  bool is_break_loop = false;
+
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  int64_t sending_num = cfg->sending_batches();  // Get the current sending_num
+
   std::shared_ptr<DeviceQueueTracing> profiling_node;
   bool isProfilingEnable = tree_->GetProfilingManager()->IsProfilingEnable();
   if (isProfilingEnable) {
@@ -113,146 +181,306 @@ Status DeviceQueueOp::SendDataToAscend() {
     batch_start_time = ProfilingTime::GetCurMilliSecond();
     connector_capacity = ChildOpConnectorCapacity();
   }
-  std::unique_ptr<DataBuffer> current_buffer;
-  RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
-
-  while (!current_buffer->eof()) {
-    while (!current_buffer->eoe()) {
-      RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
-      TensorRow currRow;
-      for (int row_id = 0; row_id < current_buffer->NumRows(); row_id++) {
-        RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &currRow));
-        auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost);
-        if (status == TdtStatus::FAILED) {
-          if (stop_send_) {
-            MS_LOG(INFO) << "stop_send received";
-            return Status::OK();
-          } else {
-            return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
-          }
-        }
-
-        if (isProfilingEnable) {
-          end_time = ProfilingTime::GetCurMilliSecond();
-          // record push tdt time
-          profiling_node->Record(TIME, TDT_PUSH_TIME, total_batch + 1, tdt_cost);
-          batch_cost = (int32_t)(end_time - batch_start_time);
-          // record batch time
-          profiling_node->Record(TIME, BATCH_TIME, total_batch + 1, batch_cost);
-          // record pipeline time
-          profiling_node->Record(TIME, PIPELINE_TIME, total_batch + 1, batch_cost - tdt_cost);
-          batch_start_time = end_time;
-          // record connector depth
-          profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, total_batch + 1, connector_size);
-        }
-        total_batch++;
+#ifdef ENABLE_DUMP_IR
+  md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
+  md_channel_info_->RecordPreprocessBatch(0);
+#endif
+  TensorRow curr_row;
+  RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+  while (!curr_row.eof() && !is_break_loop) {
+    while (!curr_row.eoe() && !is_break_loop) {
+      RETURN_IF_NOT_OK(FilterMetadata(&curr_row));
+      RETURN_IF_NOT_OK(CheckExceptions(curr_row));
+      WaitContinueSignal();
+#ifdef ENABLE_DUMP_IR
+      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
+      md_channel_info_->RecordPreprocessBatch(send_batch);
+      md_channel_info_->RecordPushStartTime();
+#endif
+      RETURN_IF_NOT_OK(SendRowToTdt(curr_row, isProfilingEnable, &tdt_cost));
+      if (first_push_flag_ != true) {
+        MS_LOG(INFO) << "Loading dataset and push first batch into device successful";
+        first_push_flag_ = true;
       }
+      ProfilingRecorder(isProfilingEnable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+                        connector_capacity, connector_size);
+      send_batch++;
+#ifdef ENABLE_DUMP_IR
+      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
+      md_channel_info_->RecordPreprocessBatch(send_batch);
+      md_channel_info_->RecordPushEndTime();
+#endif
+
+      if (total_batch_ > 0 && send_batch >= total_batch_) {
+        is_break_loop = true;
+        break;
+      }
+
+      // wait when sending num is not 0, and sending num no larger than already sending batch
+      LimitSendingBatches(send_batch, &sending_num, cfg);
+
       if (isProfilingEnable) {
         connector_size = ChildOpConnectorSize();
         connector_capacity = ChildOpConnectorCapacity();
       }
-      RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
-    if (current_buffer->eoe() && send_epoch_end_) {
+    if (curr_row.eoe() && send_epoch_end_) {
       TensorRow currRow;
-      auto status =
-        tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost, tdt::TDT_END_OF_SEQUENCE);
-      if (status == TdtStatus::FAILED) {
+      auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost,
+                                             ACL_TENSOR_DATA_END_OF_SEQUENCE);
+      if (status != Status::OK()) {
         if (stop_send_) {
+          send_finished_ = true;
           MS_LOG(INFO) << "stop_send received";
           return Status::OK();
-        } else {
-          return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
         }
+        return Status(StatusCode::kMDTDTPushFailure,
+                      "TDT Push data into device Failed, check the first error or TraceBack first, following are"
+                      " several possible checking way: 1) if training is not ready, still in network graph compiling"
+                      " stage, check error raised by Network used operator or environment configuration. 2) if"
+                      " interrupt in middle process of training, may check whether dataset sending num and network"
+                      " training num mismatch. 3) if this error raised in end of training, ignore this. 4) other cases,"
+                      " try find ascend host log or checking info log etc.");
       }
+      MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
+      stop_send_ = true;
     }
     if (isProfilingEnable) {
       connector_size = ChildOpConnectorSize();
       connector_capacity = ChildOpConnectorCapacity();
+      tree_->SetEpochEnd();
     }
-    RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   }
 
+  // now we use this flag to judge whether exception raised.
+  if (stop_send_ || !TaskManager::FindMe()->Interrupted()) {
+    send_finished_ = true;
+  }
   tree_->SetFinished();
-  MS_LOG(INFO) << "Device queue total batch is " << total_batch;
 
+  return Status::OK();
+}
+void DeviceQueueOp::WaitContinueSignal() const {
+  while (stop_send_ && ascend_keep_waiting_) {
+    MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
+    std::this_thread::sleep_for(std::chrono::microseconds(100));
+  }
+}
+
+void DeviceQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg) {
+  while (send_batch >= *sending_num) {
+    *sending_num = cfg->sending_batches();
+    if (*sending_num == 0) {
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    MS_LOG(INFO) << "Wait for 10 milliseconds, as needed send batch is: " << *sending_num
+                 << ", and current sending batch is:" << send_batch;
+  }
+}
+
+Status DeviceQueueOp::SendRowToTdt(TensorRow currRow, bool isProfilingEnable, int32_t *tdt_cost) {
+  auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, *tdt_cost);
+  if (status != Status::OK()) {
+    if (stop_send_) {
+      MS_LOG(INFO) << "stop_send received";
+      return Status::OK();
+    }
+    return Status(StatusCode::kMDTDTPushFailure,
+                  "TDT Push data into device Failed, check the first error or TraceBack first, following are"
+                  " several possible checking way: 1) if training is not ready, still in network graph compiling"
+                  " stage, check error raised by Network used operator or environment configuration. 2) if"
+                  " interrupt in middle process of training, may check whether dataset sending num and network"
+                  " training num mismatch. 3) if this error raised in end of training, ignore this. 4) other cases,"
+                  " try find ascend host log or checking info log ects or search this in mindspore's FAQ.");
+  }
+  if (create_data_info_queue_) {
+    DATA_INFO data_info;
+    (void)std::transform(currRow.begin(), currRow.end(), std::back_inserter(data_info),
+                         [](const std::shared_ptr<Tensor> &ts) { return std::make_pair(ts->type(), ts->shape()); });
+    RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(data_info));
+  }
   return Status::OK();
 }
 #endif
 
+#ifdef ENABLE_TDTQUE
+Status DeviceQueueOp::GetDataInfo(DATA_INFO *data_info) {
+  if (!create_data_info_queue_) {
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "DataInfo queue is not created.");
+  }
+  // This place has a race condition with operator(), so the first one
+  // arrive here will do the initialize work.
+  {
+    std::unique_lock<std::mutex> lock(data_info_mutex_);
+    if (data_info_queue_ptr_ == nullptr) {
+      data_info_queue_ptr_ = std::make_unique<DATA_INFO_QUEUE>(kDataInfoQueueCapacity);
+      RETURN_IF_NOT_OK(data_info_queue_ptr_->Register(tree_->AllTasks()));
+    }
+  }
+  RETURN_IF_NOT_OK(data_info_queue_ptr_->PopFront(data_info));
+  return Status::OK();
+}
+#else
+Status DeviceQueueOp::GetDataInfo(DATA_INFO *data_info) {
+  return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "GetDataInfo is not supported yet.");
+}
+#endif
+
 #ifdef ENABLE_GPUQUE
-Status DeviceQueueOp::SendDataToGPU() {
-  MS_LOG(INFO) << "Device queue, sending data to GPU.";
-  int64_t total_batch = 0;
-  bool is_break_loop = false;
+Status DeviceQueueOp::SetThreadDevice() {
+  // Without cudaSetDevice cuda memory will allocate on GPU:0 as default
+  // and will overload in distribute scenario.
+  auto ret = cudaSetDevice(rank_id_);
+  if (ret != cudaSuccess) {
+    std::string err;
+    err += "cudaSetDevice failed, ret[";
+    err += std::to_string(static_cast<int>(ret));
+    err += "], ";
+    err += cudaGetErrorString(ret);
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err);
+  }
+  return Status::OK();
+}
+
+Status DeviceQueueOp::LaunchParallelCopyThread() {
+  // Every thread use cuda api should SetThreadDevice
+  RETURN_IF_NOT_OK(SetThreadDevice());
+  // CircularPool may not safe under multi-threads scenario, so one worker with one pool
+  for (int i = 0; i < num_workers_; i++) {
+    std::shared_ptr<MemoryPool> pool;
+    RETURN_IF_NOT_OK(CircularPool::CreateCircularPool(&pool, -1, kDeviceQueGpuThreadMemory, false, true));
+    pool_.push_back(pool);
+  }
+  gpu_item_connector_ = std::make_unique<GpuItemConnector>(num_workers_, 1, queue_capacity_);
+  receive_queues_.Init(num_workers_, queue_capacity_);
+  RETURN_IF_NOT_OK(receive_queues_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(
+    tree_->LaunchWorkers(num_workers_, std::bind(&DeviceQueueOp::WorkerEntry, this, std::placeholders::_1), "", id()));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask("Push data to GPU queue",
+                                                      std::bind(&DeviceQueueOp::PushDataToGPU, this), nullptr, id()));
+
+  return Status::OK();
+}
+
+Status DeviceQueueOp::PushDataToGPU() {
+  // Every thread use cuda api should SetThreadDevice
+  RETURN_IF_NOT_OK(SetThreadDevice());
+  TaskManager::FindMe()->Post();
+  uint64_t batch_start_time = 0;
+  int32_t push_cost = 0;
+  int32_t connector_size = 0;
+  int32_t connector_capacity = 0;
+  std::shared_ptr<DeviceQueueTracing> profiling_node;
+  bool isProfilingEnable = tree_->GetProfilingManager()->IsProfilingEnable();
+  if (isProfilingEnable) {
+    std::shared_ptr<Tracing> node;
+    RETURN_IF_NOT_OK(tree_->GetProfilingManager()->GetTracingNode(kDeviceQueueTracingName, &node));
+    profiling_node = std::dynamic_pointer_cast<DeviceQueueTracing>(node);
+    batch_start_time = ProfilingTime::GetCurMilliSecond();
+    connector_capacity = gpu_item_connector_->capacity();
+  }
+#ifdef ENABLE_DUMP_IR
+  md_channel_info_->RecordBatchQueue(gpu_item_connector_->size());
+  md_channel_info_->RecordPreprocessBatch(0);
+#endif
+  std::vector<device::DataItemGpu> items;
+  RETURN_IF_NOT_OK(gpu_item_connector_->Pop(0, &items));
+  int64_t send_batch = 0;
   bool is_open = false;
   uint32_t handle = INVALID_HANDLE;
-
-  std::unique_ptr<DataBuffer> current_buffer;
-  RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
-
-  while (!current_buffer->eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
-    while (!current_buffer->eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
-      RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
-      TensorRow curr_row;  // batch data
-      for (int row_id = 0;
-           row_id < current_buffer->NumRows() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed(); row_id++) {
-        RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &curr_row));
-
-        std::vector<size_t> data_size;
-        for (int i = 0; i < curr_row.size(); i++) {
-          data_size.push_back(static_cast<size_t>(curr_row[i]->SizeInBytes()));
-        }
-        if (!is_open) {
-          handle = GpuBufferMgr::GetInstance().Open(0, channel_name_, data_size, ReleaseData);
-          if (handle == INVALID_HANDLE) {
-            return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "open failed");
-          }
-          is_open = true;
-        }
-        RETURN_IF_NOT_OK(RetryPushGPUData(data_size, curr_row, handle));
-        total_batch++;
+  auto release_function = std::bind(&DeviceQueueOp::ReleaseData, this, std::placeholders::_1, std::placeholders::_2);
+  while (!items.empty() && !GpuBufferMgr::GetInstance().IsClosed()) {
+#ifdef ENABLE_DUMP_IR
+    md_channel_info_->RecordBatchQueue(gpu_item_connector_->size());
+    md_channel_info_->RecordPreprocessBatch(send_batch);
+    md_channel_info_->RecordPushStartTime();
+#endif
+    if (!is_open) {
+      std::vector<size_t> data_size;
+      for (int32_t index = 0; index < items.size(); index++) {
+        data_size.push_back(items[index].data_len_);
       }
-      if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed())
-        RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
-      else
-        is_break_loop = true;
+      handle = GpuBufferMgr::GetInstance().Open(0, channel_name_, data_size, release_function);
+      if (handle == INVALID_HANDLE) {
+        return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                      "[Internal ERROR] Failed to open channel for sending data.");
+      }
+      is_open = true;
     }
-    if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed())
-      RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
-    else
-      is_break_loop = true;
+
+    // Data prefetch only when PS mode enables cache.
+    if (!ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, items[0].data_ptr_, items[0].data_len_,
+                                                        items[0].data_type_)) {
+      return Status(StatusCode::kMDTimeOut, __LINE__, __FILE__,
+                    "Failed to prefetch data in current PS mode(cache data when sending).");
+    }
+    RETURN_IF_NOT_OK(RetryPushData(handle, items));
+    send_batch++;
+    if (isProfilingEnable) {
+      uint64_t end_time = ProfilingTime::GetCurMilliSecond();
+      // record push data time
+      profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch, push_cost, end_time);
+      int32_t batch_cost = (int32_t)(end_time - batch_start_time);
+      // record batch time
+      profiling_node->Record(TIME, BATCH_TIME, send_batch, batch_cost, end_time);
+      // record pipeline time
+      profiling_node->Record(TIME, PIPELINE_TIME, send_batch, batch_cost - push_cost, end_time);
+      batch_start_time = end_time;
+      // record connector depth
+      profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch, connector_size, end_time);
+      connector_size = gpu_item_connector_->size();
+      connector_capacity = gpu_item_connector_->capacity();
+    }
+#ifdef ENABLE_DUMP_IR
+    md_channel_info_->RecordBatchQueue(gpu_item_connector_->size());
+    md_channel_info_->RecordPreprocessBatch(send_batch);
+    md_channel_info_->RecordPushEndTime();
+#endif
+    if (total_batch_ > 0 && send_batch >= total_batch_) {
+      break;
+    }
+    if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
+      auto rc = gpu_item_connector_->Pop(0, &items);
+      // If the batches send by dataset are more than gpu calculate, gpu will core for no signal notify.
+      if (rc.IsError()) {
+        GpuBufferMgr::GetInstance().Close(handle);
+        GpuBufferMgr::GetInstance().CloseConfirm();
+        return rc;
+      }
+    } else {
+      break;
+    }
   }
 
-  MS_LOG(INFO) << "Device queue total batch is " << total_batch << ".";
+  // now we use this flag to judge whether exception raised.
+  if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
+    send_finished_ = true;
+  }
+  tree_->SetFinished();
+  MS_LOG(INFO) << "Device queue send " << send_batch << " batch.";
 
   GpuBufferMgr::GetInstance().Close(handle);
   GpuBufferMgr::GetInstance().CloseConfirm();
   return Status::OK();
 }
 
-Status DeviceQueueOp::RetryPushGPUData(const std::vector<size_t> &data_size, const TensorRow &curr_row,
-                                       uint32_t handle) {
-  std::vector<device::DataItemGpu> items;
-  for (int i = 0; i < data_size.size(); i++) {
-    device::DataItemGpu data_item;
-    data_item.data_len_ = data_size[i];
-    data_item.data_ptr_ = nullptr;
-    items.push_back(data_item);
-  }
-
+Status DeviceQueueOp::RetryPushData(unsigned int handle, const std::vector<DataItemGpu> &items) {
+  bool flagLog = false;
   while (!GpuBufferMgr::GetInstance().IsClosed() && !TaskManager::FindMe()->Interrupted()) {
-    RETURN_IF_NOT_OK(MallocForGPUData(&items, curr_row));
     BlockQueueStatus_T ret = GpuBufferMgr::GetInstance().Push(handle, items, WAIT_TIME);
     if (ret) {
-      for (int i = 0; i < items.size(); i++) {
-        free(items[i].data_ptr_);
-      }
       if (ret == BlockQueueStatus_T::ERROR_INPUT) {
-        return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "invalid input Data, please check it.");
+        return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                      "Invalid data, check the output of dataset with creating iterator and print data item.");
       } else {
         if (!stop_send_) {
-          MS_LOG(WARNING) << "Retry pushing data...";
+          if (!flagLog) {
+            MS_LOG(DEBUG) << "Retry pushing data...";
+            flagLog = true;
+          }
           continue;
         }
         break;
@@ -264,19 +492,94 @@ Status DeviceQueueOp::RetryPushGPUData(const std::vector<size_t> &data_size, con
   return Status::OK();
 }
 
-Status DeviceQueueOp::MallocForGPUData(std::vector<device::DataItemGpu> *items, const TensorRow &curr_row) {
+// WorkEntry of DeviceQueueOp just do multi_threads memcpy for performance optimization.
+Status DeviceQueueOp::WorkerEntry(int32_t worker_id) {
+  // Every thread use cuda api should SetThreadDevice
+  RETURN_IF_NOT_OK(SetThreadDevice());
+  TaskManager::FindMe()->Post();
+  TensorRow current_row;
+  uint32_t batch_num = 0;
+  RETURN_IF_NOT_OK(receive_queues_[worker_id]->PopFront(&current_row));
+  while (!current_row.quit() && !GpuBufferMgr::GetInstance().IsClosed()) {
+    std::vector<device::DataItemGpu> items;
+    for (int i = 0; i < current_row.size(); i++) {
+      device::DataItemGpu data_item;
+      data_item.data_len_ = static_cast<size_t>(current_row[i]->SizeInBytes());
+      data_item.data_ptr_ = nullptr;
+      data_item.worker_id_ = worker_id;
+      items.push_back(data_item);
+    }
+    RETURN_IF_NOT_OK(MallocForGPUData(&items, current_row, worker_id));
+    RETURN_IF_NOT_OK(gpu_item_connector_->Add(worker_id, std::move(items)));
+    batch_num++;
+
+    RETURN_IF_NOT_OK(receive_queues_[worker_id]->PopFront(&current_row));
+  }
+
+  MS_LOG(INFO) << "Device queue worker id " << worker_id << "proc " << batch_num << "batch.";
+  // Add empty vector as quit flag.
+  std::vector<device::DataItemGpu> items;
+  RETURN_IF_NOT_OK(gpu_item_connector_->Add(worker_id, std::move(items)));
+  return Status::OK();
+}
+
+Status DeviceQueueOp::SendDataToGPU() {
+  RETURN_IF_NOT_OK(LaunchParallelCopyThread());
+  MS_LOG(INFO) << "Device queue, sending data to GPU.";
+  TensorRow current_row;
+  RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
+  int64_t num_buf = 0;
+  bool is_break_loop = false;
+  while (!current_row.eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+    while (!current_row.eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+      RETURN_IF_NOT_OK(FilterMetadata(&current_row));
+      RETURN_IF_NOT_OK(CheckExceptions(current_row));
+      RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_row)));
+      if (first_push_flag_ != true) {
+        MS_LOG(INFO) << "Loading dataset and push first batch into device successful";
+        first_push_flag_ = true;
+      }
+      if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
+        RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
+      } else {
+        is_break_loop = true;
+      }
+    }
+
+    if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
+      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
+    } else {
+      is_break_loop = true;
+    }
+  }
+
+  for (uint32_t index = 0; index < num_workers_; index++) {
+    TensorRow quit_flag(TensorRow::kFlagQuit);
+    RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(quit_flag)));
+  }
+
+  MS_LOG(INFO) << "Device queue receive " << num_buf - num_workers_ << " batch.";
+  return Status::OK();
+}
+
+Status DeviceQueueOp::MallocForGPUData(std::vector<device::DataItemGpu> *items, const TensorRow &curr_row,
+                                       const int32_t &worker_id) {
   int i = 0;
   for (auto &sub_item : *items) {
-    sub_item.data_ptr_ = (unsigned char *)malloc(sub_item.data_len_);
+    RETURN_IF_NOT_OK(pool_[worker_id]->Allocate(sub_item.data_len_, &sub_item.data_ptr_));
     if (sub_item.data_ptr_ == nullptr) {
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "memory malloc failed.");
+      return Status(StatusCode::kMDOutOfMemory, __LINE__, __FILE__, "Memory malloc failed.");
     }
-    (void)memset_s(sub_item.data_ptr_, sub_item.data_len_, 0, sub_item.data_len_);
+    if (curr_row[i] == nullptr) {
+      MS_LOG(ERROR) << "The pointer curr_row[" << i << "] is null";
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "TensorRow 'curr_row' contains nullptr.");
+    }
+    sub_item.data_type_ = curr_row[i]->type().ToString();
     const unsigned char *column_data = curr_row[i]->GetBuffer();
     if (memcpy_s(sub_item.data_ptr_, sub_item.data_len_, column_data,
                  static_cast<uint32_t>(curr_row[i++]->SizeInBytes())) != 0) {
       MS_LOG(ERROR) << "memcpy_s failed!";
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "memcpy_s failed.");
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "memcpy failed when using memcpy_s do copy.");
     }
   }
 
@@ -288,14 +591,14 @@ Status DeviceQueueOp::SendDataToCPU() {
   MS_LOG(INFO) << "Device queue, sending data to CPU.";
   int64_t total_batch = 0;
 
-  std::unique_ptr<ChildIterator> child_iterator = std::make_unique<ChildIterator>(this, 0, 0);
-  while (!(child_iterator->eof_handled())) {
+  while (!(child_iterator_->eof_handled())) {
     TensorRow curr_row;
-    RETURN_IF_NOT_OK(child_iterator->FetchNextTensorRow(&curr_row));
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
 
     if (!curr_row.empty()) {
-      MS_LOG(DEBUG) << "Feature size is " << curr_row[0]->SizeInBytes() << ".";
-      MS_LOG(DEBUG) << "Label size is " << curr_row[1]->SizeInBytes() << ".";
+      for (auto &tensor : curr_row) {
+        MS_LOG(DEBUG) << "Feature size is " << tensor->SizeInBytes() << ".";
+      }
       total_batch++;
       if (stop_send_) break;
     }
@@ -320,11 +623,23 @@ void DeviceQueueOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-// Visitor accept method for NodePass
-Status DeviceQueueOp::Accept(NodePass *p, bool *modified) {
-  // Downcast shared pointer then call visitor
-  return p->RunOnNode(shared_from_base<DeviceQueueOp>(), modified);
+void DeviceQueueOp::ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node,
+                                      int64_t send_batch, int32_t tdt_cost, uint64_t *batch_start_time,
+                                      uint64_t *end_time, int32_t connector_capacity, int32_t connector_size) {
+  // Record the pipeline profiling info
+  if (isProfilingEnable) {
+    *end_time = ProfilingTime::GetCurMilliSecond();
+    // record push tdt time
+    profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost, *end_time);
+    int32_t batch_cost = (int32_t)(*end_time - *batch_start_time);
+    // record batch time
+    profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost, *end_time);
+    // record pipeline time
+    profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost, *end_time);
+    *batch_start_time = *end_time;
+    // record connector depth
+    profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size, *end_time);
+  }
 }
-
 }  // namespace dataset
 }  // namespace mindspore

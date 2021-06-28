@@ -18,40 +18,67 @@ eval alexnet according to model file:
 python eval.py --data_path /YourDataPath --ckpt_path Your.ckpt
 """
 
-import argparse
-from src.config import alexnet_cfg as cfg
-from src.dataset import create_dataset_cifar10
+from src.model_utils.config import config
+from src.model_utils.moxing_adapter import moxing_wrapper
+from src.model_utils.device_adapter import get_device_id, get_device_num
+from src.dataset import create_dataset_cifar10, create_dataset_imagenet
 from src.alexnet import AlexNet
+
 import mindspore.nn as nn
 from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train import Model
 from mindspore.nn.metrics import Accuracy
+from mindspore.communication.management import init
+
+
+def modelarts_process():
+    config.ckpt_path = config.ckpt_file
+
+@moxing_wrapper(pre_process=modelarts_process)
+def eval_alexnet():
+    print("============== Starting Testing ==============")
+    device_num = get_device_num()
+    if device_num > 1:
+        # context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
+        context.set_context(mode=context.GRAPH_MODE, device_target='Davinci', save_graphs=False)
+        if config.device_target == "Ascend":
+            context.set_context(device_id=get_device_id())
+            init()
+        elif config.device_target == "GPU":
+            init()
+
+    if config.dataset_name == 'cifar10':
+        network = AlexNet(config.num_classes, phase='test')
+        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
+        opt = nn.Momentum(network.trainable_params(), config.learning_rate, config.momentum)
+        ds_eval = create_dataset_cifar10(config, config.data_path, config.batch_size, status="test", \
+            target=config.device_target)
+        param_dict = load_checkpoint(config.ckpt_path)
+        print("load checkpoint from [{}].".format(config.ckpt_path))
+        load_param_into_net(network, param_dict)
+        network.set_train(False)
+        model = Model(network, loss, opt, metrics={"Accuracy": Accuracy()})
+
+    elif config.dataset_name == 'imagenet':
+        network = AlexNet(config.num_classes, phase='test')
+        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
+        ds_eval = create_dataset_imagenet(config, config.data_path, config.batch_size, training=False)
+        param_dict = load_checkpoint(config.ckpt_path)
+        print("load checkpoint from [{}].".format(config.ckpt_path))
+        load_param_into_net(network, param_dict)
+        network.set_train(False)
+        model = Model(network, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
+
+    else:
+        raise ValueError("Unsupported dataset.")
+
+    if ds_eval.get_dataset_size() == 0:
+        raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
+
+    result = model.eval(ds_eval, dataset_sink_mode=config.dataset_sink_mode)
+    print("result : {}".format(result))
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='MindSpore AlexNet Example')
-    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
-                        help='device where the code will be implemented (default: Ascend)')
-    parser.add_argument('--data_path', type=str, default="./", help='path where the dataset is saved')
-    parser.add_argument('--ckpt_path', type=str, default="./ckpt", help='if is test, must provide\
-                        path where the trained ckpt file')
-    parser.add_argument('--dataset_sink_mode', type=bool, default=True, help='dataset_sink_mode is False or True')
-    args = parser.parse_args()
-
-    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
-
-    network = AlexNet(cfg.num_classes)
-    loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction="mean")
-    repeat_size = cfg.epoch_size
-    opt = nn.Momentum(network.trainable_params(), cfg.learning_rate, cfg.momentum)
-    model = Model(network, loss, opt, metrics={"Accuracy": Accuracy()})
-
-    print("============== Starting Testing ==============")
-    param_dict = load_checkpoint(args.ckpt_path)
-    load_param_into_net(network, param_dict)
-    ds_eval = create_dataset_cifar10(args.data_path,
-                                     cfg.batch_size,
-                                     status="test")
-    acc = model.eval(ds_eval, dataset_sink_mode=args.dataset_sink_mode)
-    print("============== {} ==============".format(acc))
+    eval_alexnet()

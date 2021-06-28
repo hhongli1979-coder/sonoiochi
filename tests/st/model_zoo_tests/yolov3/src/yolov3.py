@@ -19,6 +19,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context, Tensor
+from mindspore.context import ParallelMode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.communication.management import get_group_size
 from mindspore.common.initializer import TruncatedNormal
@@ -106,7 +107,7 @@ class BasicBlock(nn.Cell):
         self.downsample = (in_channels != out_channels)
         if self.downsample:
             self.down_sample_layer = _conv2d(in_channels, out_channels, 1, stride=stride)
-        self.add = P.TensorAdd()
+        self.add = P.Add()
 
     def construct(self, x):
         identity = x
@@ -647,15 +648,15 @@ class TrainingWrapper(nn.Cell):
         self.network = network
         self.weights = ms.ParameterTuple(network.trainable_params())
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.reducer_flag = False
         self.grad_reducer = None
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        if self.parallel_mode in [ms.ParallelMode.DATA_PARALLEL, ms.ParallelMode.HYBRID_PARALLEL]:
+        if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
             self.reducer_flag = True
         if self.reducer_flag:
-            mean = context.get_auto_parallel_context("mirror_mean")
+            mean = context.get_auto_parallel_context("gradients_mean")
             if auto_parallel_context().get_device_num_is_set():
                 degree = context.get_auto_parallel_context("device_num")
             else:

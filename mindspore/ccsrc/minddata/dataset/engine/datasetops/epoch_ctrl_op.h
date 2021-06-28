@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,23 +26,7 @@ namespace mindspore {
 namespace dataset {
 class EpochCtrlOp : public RepeatOp {
  public:
-  class Builder : public RepeatOp::Builder {
-   public:
-    // Builder constructor.  Creates the builder object.
-    // @note No default args
-    // @param count - The number of repeats to do
-    // @return This is a constructor.
-    explicit Builder(int32_t count) : RepeatOp::Builder(count) {}
-
-    // Default destructor
-    ~Builder() = default;
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new EpochCtrlOp object
-    Status Build(std::shared_ptr<EpochCtrlOp> *);
-  };
-
-  // Contructor
+  // Constructor
   explicit EpochCtrlOp(int32_t num_epoch);
 
   // Destructor
@@ -54,28 +38,18 @@ class EpochCtrlOp : public RepeatOp {
   void Print(std::ostream &out, bool show_all) const override;
   std::string Name() const override { return kEpochCtrlOp; }
 
-  // This function returns the buffer that is at the top of our output connector. The caller is
-  // typically our parent node, when the parent is asking us to provide the next buffer of data.
-  // Since EpochCtrlOp is derived from RepeatOp which is an inlined op, getting a buffer from us
-  // will simply bounce you to get a buffer from our child.
+  // This function returns the row that is at the top of our output connector. The caller is
+  // typically our parent node, when the parent is asking us to provide the next row of data.
+  // Since EpochCtrlOp is derived from RepeatOp which is an inlined op, getting a row from us
+  // will simply bounce you to get a row from our child.
   // Epoch Control Op does not eat the EOE, it will pass the EOE to the next op.
-  Status GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) override;
+  Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
 
   // Base-class override for handling cases when an eoe is received.
   // @param worker_id - The worker id
   Status EoeReceived(int32_t worker_id) override;
 
-  /// \brief Base-class override for NodePass pre-visit acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status PreAccept(NodePass *p, bool *modified) override;
-
-  /// \brief Base-class override for NodePass visitor acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status Accept(NodePass *p, bool *modified) override;
+  int64_t GetTreeRepeatCount() override;
 };
 }  // namespace dataset
 }  // namespace mindspore

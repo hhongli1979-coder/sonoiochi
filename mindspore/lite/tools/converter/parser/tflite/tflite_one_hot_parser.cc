@@ -14,39 +14,28 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_one_hot_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_one_hot_parser.h"
+#include "ops/one_hot.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteOneHotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                 schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(INFO) << "parse TfliteOneHotParser";
-  std::unique_ptr<schema::OneHotT> attr(new schema::OneHotT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsOneHotOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
-    return RET_NULL_PTR;
-  }
-  auto axis = tflite_attr->axis;
-  const auto tensor_shape = tfliteTensors[tfliteOp->inputs[0]].get()->shape;
-  if (axis < 0) {
-    axis += tensor_shape.size();
-  }
-  attr->axis = axis;
+ops::PrimitiveC *TfliteOneHotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::OneHot>();
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_OneHot;
-    op->primitive->value.value = attr.release();
+  MS_ASSERT(tflite_op != nullptr);
+  const auto &tflite_attr = tflite_op->builtin_options.AsOneHotOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op onehot attr failed";
+    return nullptr;
   }
-  return RET_OK;
+  prim->set_axis(tflite_attr->axis);
+
+  return prim.release();
 }
 
-TfliteNodeRegister g_TfliteOneHotParser("OneHot", new TfliteOneHotParser());
+TfliteNodeRegister g_tfliteOneHotParser(tflite::BuiltinOperator_ONE_HOT, new TfliteOneHotParser());
 }  // namespace lite
 }  // namespace mindspore

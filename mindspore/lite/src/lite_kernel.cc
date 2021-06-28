@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,128 +16,93 @@
 
 #include "src/lite_kernel.h"
 #include <algorithm>
+#include <set>
+#include "src/tensor.h"
 #include "src/common/utils.h"
+#include "src/runtime/infer_manager.h"
+#include "src/common/version_manager.h"
+#include "src/runtime/kernel/arm/base/merge.h"
 
 namespace mindspore::kernel {
-void LiteKernel::InitOutTensorRefCount() {
-  for (auto *tensor : this->outputs_) {
-    tensor->SetRefCount(this->out_kernel_.size());
-  }
-}
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
-int LiteKernel::DecOutTensorRefCount() {
-  for (auto *tensor : this->outputs_) {
-    tensor->decRefCount();
-    if (0 >= tensor->RefCount()) {
-      auto ret = tensor->FreeData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Free tensor data failed";
-        return ret;
-      }
+bool LiteKernel::IsReady(const std::vector<lite::Tensor *> &scope_tensors) {
+  MS_ASSERT(kernel_ != nullptr);
+  if ((desc_.provider == kBuiltin) && (kernel_->type() == schema::PrimitiveType_Merge)) {
+    return std::static_pointer_cast<MergeCPUKernel>(kernel_)->IsReady(scope_tensors);
+  }
+  auto &in_tensors = this->in_tensors();
+  return std::all_of(in_tensors.begin(), in_tensors.end(), [&](lite::Tensor *in_tensor) {
+    if (IsContain(scope_tensors, in_tensor)) {
+      return in_tensor->IsReady();
+    } else {
+      return true;
     }
-  }
-  return 0;
+  });
 }
 
-std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputKernels(
-  const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<kernel::LiteKernel *> input_kernels;
-  for (const auto kernel : kernels) {
-    for (auto input : kernel->GetInKernels()) {
-      auto iter = std::find(kernels.begin(), kernels.end(), input);
-      if (iter == kernels.end()) {
-        input_kernels.emplace_back(input);
-      }
+void LiteKernel::InitOutTensorInitRefCount() {
+  for (auto *tensor : this->out_tensors()) {
+    size_t init_ref_count = 0;
+    for (auto *post_kernel : this->out_kernels_) {
+      auto &post_in_tensors = post_kernel->in_tensors();
+      init_ref_count +=
+        std::count_if(post_in_tensors.begin(), post_in_tensors.end(),
+                      [&tensor](const lite::Tensor *post_kernel_in_tensor) { return post_kernel_in_tensor == tensor; });
     }
+    tensor->set_init_ref_count(init_ref_count);
   }
-  return input_kernels;
 }
 
-std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
-  const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<kernel::LiteKernel *> output_kernels;
-  for (const auto kernel : kernels) {
-    for (const auto output : kernel->GetOutKernels()) {
-      auto iter = std::find(kernels.begin(), kernels.end(), output);
-      if (iter == kernels.end()) {
-        output_kernels.emplace_back(output);
-      }
-    }
+std::string LiteKernel::ToString() const {
+  std::ostringstream oss;
+  oss << "LiteKernel: " << this->name();
+  oss << ", Type: " << this->type_str();
+  oss << ", " << this->in_tensors().size() << " InputTensors:";
+  for (auto tensor : in_tensors()) {
+    oss << " " << tensor;
   }
-  return output_kernels;
+  oss << ", " << this->out_tensors().size() << " OutputTensors:";
+  for (auto tensor : out_tensors()) {
+    oss << " " << tensor;
+  }
+  oss << ", " << this->in_kernels_.size() << " InputKernels:";
+  for (auto in_kernel : in_kernels_) {
+    oss << " " << in_kernel->name();
+  }
+  oss << ", " << this->out_kernels_.size() << " OutputKernels:";
+  for (auto out_kernel : out_kernels_) {
+    oss << " " << out_kernel->name();
+  }
+  return oss.str();
 }
 
-std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(
-  const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<lite::tensor::Tensor *> input_tensors;
-  std::vector<lite::tensor::Tensor *> all_output_tensors;
-  for (const auto &kernel : kernels) {
-    all_output_tensors.insert(all_output_tensors.end(), kernel->GetOutputs().begin(), kernel->GetOutputs().end());
-  }
-  std::sort(all_output_tensors.begin(), all_output_tensors.end());
-  auto end_iter = std::unique(all_output_tensors.begin(), all_output_tensors.end());
-  all_output_tensors.erase(end_iter, all_output_tensors.end());
-
-  std::vector<kernel::LiteKernel *> input_kernels = SubgraphInputKernels(kernels);
-  for (const auto &kernel : input_kernels) {
-    for (const auto &tensor : kernel->GetInputs()) {
-      auto iter = std::find(all_output_tensors.begin(), all_output_tensors.end(), tensor);
-      if (iter == all_output_tensors.end() && tensor->Data() == nullptr) {
-        input_tensors.emplace_back(tensor);
-      }
-    }
-  }
-  return input_tensors;
-}
-
-std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphOutputTensors(
-  const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<lite::tensor::Tensor *> output_tensors;
-  std::vector<lite::tensor::Tensor *> all_input_tensors;
-  for (const auto &kernel : kernels) {
-    all_input_tensors.insert(all_input_tensors.end(), kernel->GetInputs().begin(), kernel->GetInputs().end());
-  }
-  std::sort(all_input_tensors.begin(), all_input_tensors.end());
-  auto end_iter = std::unique(all_input_tensors.begin(), all_input_tensors.end());
-  all_input_tensors.erase(end_iter, all_input_tensors.end());
-
-  std::vector<kernel::LiteKernel *> output_kernels = SubgraphOutputKernels(kernels);
-  for (const auto &kernel : output_kernels) {
-    for (const auto &tensor : kernel->GetOutputs()) {
-      auto iter = std::find(all_input_tensors.begin(), all_input_tensors.end(), tensor);
-      if (iter == all_input_tensors.end()) {
-        output_tensors.emplace_back(tensor);
-      }
-    }
-  }
-  return output_tensors;
-}
-
-void LiteKernelUtil::TopologicalSortKernels(std::vector<kernel::LiteKernel *> &kernels) {
-  for (auto *kernel : kernels) {
-    for (auto *search_kernel : kernels) {
-      if (search_kernel == kernel) {
+void LiteKernel::FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope_kernels) {
+  // clean io kernels
+  this->in_kernels_.clear();
+  this->out_kernels_.clear();
+  // find io kernels, need optimize time
+  for (auto *tensor : this->in_tensors()) {
+    for (auto *scope_kernel : scope_kernels) {
+      if (scope_kernel == this) {
         continue;
       }
-      for (auto *tensor : kernel->GetInputs()) {
-        if (lite::IsContain(search_kernel->GetOutputs(), tensor)) {
-          kernel->AddInKernel(search_kernel);
-        }
+      if (lite::IsContain(scope_kernel->out_tensors(), tensor) && !lite::IsContain(this->in_kernels(), scope_kernel)) {
+        this->AddInKernel(scope_kernel);
       }
-      for (auto *tensor : kernel->GetOutputs()) {
-        if (lite::IsContain(search_kernel->GetInputs(), tensor)) {
-          kernel->AddOutKernel(search_kernel);
-        }
+    }
+  }
+
+  for (auto *tensor : this->out_tensors()) {
+    for (auto *scope_kernel : scope_kernels) {
+      if (scope_kernel == this) {
+        continue;
+      }
+      if (lite::IsContain(scope_kernel->in_tensors(), tensor) && !lite::IsContain(this->out_kernels(), scope_kernel)) {
+        this->AddOutKernel(scope_kernel);
       }
     }
   }
 }
-
-void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels) {
-  for (auto *kernel : kernels) {
-    kernel->InitOutTensorRefCount();
-  }
-}
-
-int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::tensor::Tensor *> inputs) { return -1; }
 }  // namespace mindspore::kernel

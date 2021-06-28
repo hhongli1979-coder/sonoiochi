@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,10 +44,14 @@ FuncGraph::FuncGraph()
       kwonlyargs_count_(0),
       hyper_param_count_(0),
       is_generated_(false),
+      is_bprop_(false),
       return_(nullptr),
       manager_(std::weak_ptr<FuncGraphManager>()),
-      stub_(false) {
+      stub_(false),
+      stage_(-1) {
   debug_info_ = std::make_shared<GraphDebugInfo>();
+  switch_input_ = std::make_shared<bool>(false);
+  switch_layer_input_ = std::make_shared<bool>(false);
 }
 
 abstract::AbstractBasePtr FuncGraph::ToAbstract() {
@@ -56,13 +60,27 @@ abstract::AbstractBasePtr FuncGraph::ToAbstract() {
 }
 
 AnfNodePtr FuncGraph::output() const {
+  constexpr size_t return_input_num = 2;
   // If return value is set, return should have two inputs.
-  if (return_ != nullptr && return_->inputs().size() == 2) {
+  if (return_ != nullptr && return_->inputs().size() == return_input_num) {
     return return_->input(1);
   } else {
     // If not set yet, return nullptr.
     return nullptr;
   }
+}
+
+const std::vector<AnfNodePtr> FuncGraph::get_inputs() const {
+  std::vector<AnfNodePtr> input_params;
+  for (auto const &node : parameters_) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto parameter = dyn_cast<Parameter>(node);
+    MS_EXCEPTION_IF_NULL(parameter);
+    if (!parameter->has_default()) {
+      input_params.push_back(parameter);
+    }
+  }
+  return input_params;
 }
 
 ParameterPtr FuncGraph::add_parameter() {
@@ -98,6 +116,7 @@ ParameterPtr FuncGraph::AddWeightParameter(const std::string &name) {
 bool FuncGraph::has_flag(const std::string &key) {
   auto iter = attrs_.find(key);
   if (iter != attrs_.cend()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
     if (iter->second->isa<BoolImm>()) {
       return GetValue<bool>(iter->second);
     }
@@ -117,18 +136,39 @@ ValuePtr FuncGraph::get_attr(const std::string &key) {
 }
 
 CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
-  CNodePtr cnode = std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-    order_.push_back(cnode);
-    MS_LOG(INFO) << "Graph: " << ToString() << ", push back " << cnode->DebugString() << " in order.";
-  }
+  return std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
+}
+
+CNodePtr FuncGraph::NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs) {
+  CNodePtr cnode = NewCNode(inputs);
+  order_.push_back(cnode);
   return cnode;
 }
 
-CNodePtr FuncGraph::NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope) {
-  CNodePtr app = NewCNode(inputs);
-  app->set_scope(scope);
-  return app;
+CNodePtr FuncGraph::NewCNodeInFront(const std::vector<AnfNodePtr> &inputs) {
+  CNodePtr cnode = NewCNode(inputs);
+  order_.push_front(cnode);
+  return cnode;
+}
+
+CNodePtr FuncGraph::NewCNodeBefore(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs) {
+  CNodePtr cnode = NewCNode(inputs);
+  CNodePtr pos_cnode = dyn_cast<CNode>(position);
+  auto iter = order_.find(pos_cnode);
+  order_.insert(iter, cnode);
+  return cnode;
+}
+
+CNodePtr FuncGraph::NewCNodeAfter(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs) {
+  CNodePtr cnode = NewCNode(inputs);
+  CNodePtr pos_cnode = dyn_cast<CNode>(position);
+  auto iter = order_.find(pos_cnode);
+  if (iter == order_.end()) {
+    order_.push_front(cnode);
+  } else {
+    order_.insert(std::next(iter), cnode);
+  }
+  return cnode;
 }
 
 void FuncGraph::DumpCNodeList() {
@@ -139,7 +179,11 @@ void FuncGraph::DumpCNodeList() {
 }
 
 std::string FuncGraph::ToString() const {
-  return mindspore::label_manage::Label(const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info());
+  std::ostringstream buffer;
+  auto debug_info = const_cast<FuncGraph *>(this)->shared_from_base<FuncGraph>()->debug_info();
+  buffer << mindspore::label_manage::Label(debug_info);
+  buffer << "." << debug_info->get_id();
+  return buffer.str();
 }
 
 GraphDebugInfoPtr FuncGraph::debug_info() {
@@ -150,15 +194,15 @@ GraphDebugInfoPtr FuncGraph::debug_info() {
   return this->debug_info_;
 }
 
-const AnfNodeSet &FuncGraph::nodes() { return nodes_; }
+const AnfNodeSet &FuncGraph::nodes() const { return nodes_; }
 
 void FuncGraph::CopyNodes(const FuncGraphPtr &source) { nodes_ = source->nodes(); }
 
 void FuncGraph::ClearNodes() { nodes_.clear(); }
 
-void FuncGraph::AddNode(AnfNodePtr node) { nodes_.add(node); }
+void FuncGraph::AddNode(const AnfNodePtr &node) { nodes_.add(node); }
 
-void FuncGraph::DropNode(AnfNodePtr node) {
+void FuncGraph::DropNode(const AnfNodePtr &node) {
   nodes_.erase(node);
   auto graph = node->func_graph();
   // Remove the node from order list.
@@ -167,7 +211,7 @@ void FuncGraph::DropNode(AnfNodePtr node) {
   }
 }
 
-const AnfNodeCounterMap &FuncGraph::value_nodes() { return value_nodes_; }
+const AnfNodeCounterMap &FuncGraph::value_nodes() const { return value_nodes_; }
 
 void FuncGraph::CopyValueNodes(const FuncGraphPtr &source) {
   auto &others = source->value_nodes();
@@ -178,7 +222,7 @@ void FuncGraph::CopyValueNodes(const FuncGraphPtr &source) {
 
 void FuncGraph::ClearValueNodes() { value_nodes_.clear(); }
 
-void FuncGraph::AddValueNode(AnfNodePtr node, int count) {
+void FuncGraph::AddValueNode(const AnfNodePtr &node, int count) {
   if (value_nodes_.count(node) == 0) {
     value_nodes_[node] = count;
   } else {
@@ -186,7 +230,7 @@ void FuncGraph::AddValueNode(AnfNodePtr node, int count) {
   }
 }
 
-void FuncGraph::DropValueNode(AnfNodePtr node) {
+void FuncGraph::DropValueNode(const AnfNodePtr &node) {
   if (value_nodes_.count(node) != 0) {
     if (value_nodes_[node] == 1) {
       (void)value_nodes_.erase(node);
@@ -200,20 +244,22 @@ void FuncGraph::DropValueNode(AnfNodePtr node) {
   }
 }
 
-const AnfNodeCounterMap &FuncGraph::free_variables() { return free_variables_; }
+const AnfNodeCounterMap &FuncGraph::free_variables() const { return free_variables_; }
 
 void FuncGraph::CopyFreeVariables(const FuncGraphPtr &source) {
   auto &others = source->free_variables();
   for (auto it = others.begin(); it != others.end(); it++) {
-    if (it->first->func_graph().get() != this) {
-      (void)AddFreeVariable(it->first, it->second);
+    const auto &free_var = it->first;
+    MS_EXCEPTION_IF_NULL(free_var);
+    if (free_var->func_graph().get() != this) {
+      (void)AddFreeVariable(free_var, it->second);
     }
   }
 }
 
 void FuncGraph::ClearFreeVariables() { free_variables_.clear(); }
 
-bool FuncGraph::AddFreeVariable(AnfNodePtr node, int count) {
+bool FuncGraph::AddFreeVariable(const AnfNodePtr &node, int count) {
   if (free_variables_.count(node) == 0) {
     free_variables_[node] = count;
     return true;
@@ -223,7 +269,7 @@ bool FuncGraph::AddFreeVariable(AnfNodePtr node, int count) {
   }
 }
 
-bool FuncGraph::DropFreeVariable(AnfNodePtr node) {
+bool FuncGraph::DropFreeVariable(const AnfNodePtr &node) {
   if (free_variables_.count(node) != 0) {
     if (free_variables_[node] == 1) {
       (void)free_variables_.erase(node);
@@ -255,7 +301,6 @@ std::vector<AnfNodePtr> FuncGraph::free_variables_nodes() {
       nodes.push_back(utils::cast<AnfNodePtr>(key));
     }
   }
-
   return nodes;
 }
 
@@ -272,7 +317,7 @@ std::vector<FuncGraphPtr> FuncGraph::free_variables_func_graphs() {
   return func_graphs;
 }
 
-const FuncGraphCounterMap &FuncGraph::func_graphs_used() { return func_graphs_used_; }
+const FuncGraphCounterMap &FuncGraph::func_graphs_used() const { return func_graphs_used_; }
 
 void FuncGraph::CopyFuncGraphsUsed(const FuncGraphPtr &source) {
   auto &others = source->func_graphs_used();
@@ -284,7 +329,7 @@ void FuncGraph::CopyFuncGraphsUsed(const FuncGraphPtr &source) {
 
 void FuncGraph::ClearFuncGraphsUsed() { func_graphs_used_.clear(); }
 
-bool FuncGraph::AddFuncGraphUsed(FuncGraphPtr fg, int count) {
+bool FuncGraph::AddFuncGraphUsed(const FuncGraphPtr &fg, int count) {
   if (func_graphs_used_.count(fg) == 0) {
     func_graphs_used_[fg] = count;
     return true;
@@ -294,7 +339,7 @@ bool FuncGraph::AddFuncGraphUsed(FuncGraphPtr fg, int count) {
   }
 }
 
-bool FuncGraph::DropFuncGraphUsed(FuncGraphPtr fg) {
+bool FuncGraph::DropFuncGraphUsed(const FuncGraphPtr &fg) {
   if (func_graphs_used_.count(fg) != 0) {
     if (func_graphs_used_[fg] == 1) {
       (void)func_graphs_used_.erase(fg);
@@ -317,7 +362,7 @@ const FuncGraphSet &FuncGraph::func_graphs_used_total() {
   return used;
 }
 
-const CNodeIndexCounterMap &FuncGraph::func_graph_cnodes_index() { return func_graph_cnodes_index_; }
+const CNodeIndexCounterMap &FuncGraph::func_graph_cnodes_index() const { return func_graph_cnodes_index_; }
 
 void FuncGraph::CopyFuncGraphCNodesIndex(const FuncGraphPtr &source) {
   auto &others = source->func_graph_cnodes_index();
@@ -333,7 +378,7 @@ void FuncGraph::CopyFuncGraphCNodesIndex(const FuncGraphPtr &source) {
 
 void FuncGraph::ClearFuncGraphCNodesIndex() { func_graph_cnodes_index_.clear(); }
 
-void FuncGraph::AddFuncGraphCNodeIndex(CNodeIndexPairPtr pair, int count) {
+void FuncGraph::AddFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair, int count) {
   if (func_graph_cnodes_index_.count(pair) == 0) {
     func_graph_cnodes_index_[pair] = count;
   } else {
@@ -341,7 +386,7 @@ void FuncGraph::AddFuncGraphCNodeIndex(CNodeIndexPairPtr pair, int count) {
   }
 }
 
-void FuncGraph::DropFuncGraphCNodeIndex(CNodeIndexPairPtr pair) {
+void FuncGraph::DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair) {
   if (func_graph_cnodes_index_.count(pair) != 0) {
     if (func_graph_cnodes_index_[pair] == 1) {
       (void)func_graph_cnodes_index_.erase(pair);
@@ -355,33 +400,34 @@ void FuncGraph::DropFuncGraphCNodeIndex(CNodeIndexPairPtr pair) {
   }
 }
 
-const FuncGraphCounterMap &FuncGraph::j_func_graphs() { return j_func_graphs_; }
+const std::unordered_map<AnfNodePtr, int> &FuncGraph::j_value_nodes() const { return j_value_nodes_; }
 
-void FuncGraph::CopyJFuncGraphs(const FuncGraphPtr &source) {
-  auto &others = source->j_func_graphs();
-  for (auto it = others.begin(); it != others.end(); it++) {
-    AddJFuncGraph(it->first, it->second);
+void FuncGraph::CopyJValueNodes(const FuncGraphPtr &source) {
+  MS_EXCEPTION_IF_NULL(source);
+  auto &others = source->j_value_nodes();
+  for (const auto &other : others) {
+    AddJValueNode(other.first, other.second);
   }
 }
 
-void FuncGraph::ClearJFuncGraphs() { j_func_graphs_.clear(); }
+void FuncGraph::ClearJValueNodes() { j_value_nodes_.clear(); }
 
-void FuncGraph::AddJFuncGraph(FuncGraphPtr fg, int count) {
-  if (j_func_graphs_.count(fg) == 0) {
-    j_func_graphs_[fg] = count;
+void FuncGraph::AddJValueNode(const AnfNodePtr &value_node, int count) {
+  if (j_value_nodes_.count(value_node) == 0) {
+    j_value_nodes_[value_node] = count;
   } else {
-    j_func_graphs_[fg] += count;
+    j_value_nodes_[value_node] += count;
   }
 }
 
-void FuncGraph::DropJFuncGraph(FuncGraphPtr fg) {
-  if (j_func_graphs_.count(fg) != 0) {
-    if (j_func_graphs_[fg] == 1) {
-      (void)j_func_graphs_.erase(fg);
+void FuncGraph::DropJValueNode(const AnfNodePtr &value_node) {
+  if (j_value_nodes_.count(value_node) != 0) {
+    if (j_value_nodes_[value_node] == 1) {
+      (void)j_value_nodes_.erase(value_node);
     } else {
-      j_func_graphs_[fg]--;
-      if (j_func_graphs_[fg] < 0) {
-        MS_LOG(EXCEPTION) << "Count of J FuncGraph '" << fg
+      j_value_nodes_[value_node]--;
+      if (j_value_nodes_[value_node] < 0) {
+        MS_LOG(EXCEPTION) << "Count of J ValueNode '" << value_node->DebugString()
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
       }
     }
@@ -429,7 +475,7 @@ void FuncGraph::ClearAllManagerInfo() {
   ClearFuncGraphCNodesIndex();
   ClearFreeVariables();
   ClearFuncGraphsUsed();
-  ClearJFuncGraphs();
+  ClearJValueNodes();
 }
 
 AnfNodePtr FuncGraph::GetDefaultValueByName(const std::string &name) {
@@ -475,12 +521,14 @@ AnfNodePtr FuncGraph::GetVariableArgParameter() {
     return nullptr;
   }
 
+  // one vararg + kwarg so the min param num is 2;
+  constexpr size_t min_param_num = 2;
   if (has_kwarg_) {
-    if (parameters_.size() < hyper_param_count_ + 2) {
+    if (parameters_.size() < hyper_param_count_ + min_param_num) {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 2];
+    return parameters_[parameters_.size() - hyper_param_count_ - min_param_num];
   }
 
   if (parameters_.size() < hyper_param_count_ + 1) {
@@ -495,19 +543,25 @@ std::string FuncGraph::GetVariableArgName() {
     return "";
   }
 
+  // one vararg + kwarg so the min param num is 2;
+  constexpr size_t min_param_num = 2;
   if (has_kwarg_) {
-    if (parameters_.size() < hyper_param_count_ + 2) {
+    if (parameters_.size() < hyper_param_count_ + min_param_num) {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 2]->cast<ParameterPtr>()->name();
+    const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - min_param_num]->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    return parameter->name();
   }
 
   if (parameters_.size() < hyper_param_count_ + 1) {
     MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                       << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
   }
-  return parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>()->name();
+  const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(parameter);
+  return parameter->name();
 }
 
 AnfNodePtr FuncGraph::GetVariableKwargParameter() {
@@ -527,7 +581,9 @@ std::string FuncGraph::GetVariableKwargName() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>()->name();
+    const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    return parameter->name();
   }
   return "";
 }
@@ -555,82 +611,113 @@ AnfNodePtr FuncGraph::GetParameterByName(const std::string &name) {
   return nullptr;
 }
 
-void FuncGraph::add_parameter_obj_node(const AnfNodePtr &p) { paramter_obj_nodes_.push_back(p); }
-
 std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-    MS_LOG(DEBUG) << "Return ordered cnodes.";
-    return order_;
-  } else {
-    auto this_ptr = shared_from_base<FuncGraph>();
-    auto BelongSameGraph = std::bind(IncludeBelongGraph, this_ptr, std::placeholders::_1);
-    auto SuccDepends = std::bind(SuccIncludeFV, this_ptr, std::placeholders::_1);
+  auto this_ptr = shared_from_base<FuncGraph>();
+  auto BelongSameGraph = std::bind(IncludeBelongGraph, this_ptr, std::placeholders::_1);
+  auto SuccDepends = std::bind(SuccIncludeFV, this_ptr, std::placeholders::_1);
 
-    std::list<CNodePtr> cnodes;
-    auto nodes = TopoSort(get_return(), SuccDepends, BelongSameGraph);
-    for (const auto &node : nodes) {
-      auto cnode = dyn_cast<CNode>(node);
-      if (cnode) {
-        cnodes.push_back(cnode);
-      }
+  std::list<CNodePtr> cnodes;
+  auto nodes = TopoSort(get_return(), SuccDepends, BelongSameGraph);
+  for (const auto &node : nodes) {
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode) {
+      cnodes.push_back(cnode);
     }
-    return cnodes;
   }
+  return cnodes;
 }
 
 void FuncGraph::EraseUnusedNodeInOrder() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-    auto mng = manager_.lock();
-    if (mng) {
-      auto &all_nodes = nodes();
-      // Erase unused cnode.
-      for (auto it = order_.begin(); it != order_.end();) {
-        if (all_nodes.count(*it)) {
-          (void)it++;
-        } else {
-          MS_LOG(DEBUG) << "Remove node " << (*it)->ToString() << " in graph " << ToString() << " order.";
-          it = order_.erase(it);
-        }
+  auto mng = manager_.lock();
+  if (mng) {
+    auto &all_nodes = nodes();
+    // Erase unused cnode.
+    for (auto it = order_.begin(); it != order_.end();) {
+      if (!all_nodes.contains(*it)) {
+        MS_LOG(DEBUG) << "Remove node: " << (*it)->ToString() << " in graph " << ToString() << " order.";
+        it = order_.erase(it);
+        continue;
       }
+      (void)it++;
     }
   }
 }
 
-void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &n) {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT) && n && n->isa<CNode>()) {
-    order_.remove(n->cast<CNodePtr>());
-    MS_LOG(DEBUG) << "Remove the node" << n->DebugString() << " from order list.";
+void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &node) {
+  if (node) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode) {
+      order_.erase(cnode);
+      MS_LOG(DEBUG) << "Remove node: " << node->DebugString() << " from order list.";
+    }
   }
 }
 
-void FuncGraph::CheckOrder() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-    MS_LOG(DEBUG) << "Check graph " << ToString();
-    for (auto it = order_.begin(); it != order_.end(); (void)it++) {
-      for (const auto &input_node : (*it)->inputs()) {
-        if (input_node && input_node->isa<CNode>() && input_node->func_graph() == shared_from_base<FuncGraph>()) {
-          // Need to reorder the wrong order node.
-          auto found = std::find(order_.begin(), it, input_node);
-          if (found == it) {
-            DumpCNodeList();
-            MS_LOG(EXCEPTION) << "The cnode " << (*it)->DebugString() << " order in " << ToString()
-                              << " doesn't obey the input dependency, "
-                              << "as input " << input_node->DebugString() << " is not ahead of itself.";
-          }
-        }
-      }
-    }
-    auto mng = manager_.lock();
-    if (mng != nullptr) {
-      const auto &all_nodes = nodes();
-      if (all_nodes.size() != (order_.size() + parameters_.size())) {
-        DumpCNodeList();
-        MS_LOG(EXCEPTION) << "CNode order size " << order_.size() << " is not equal to managed node size "
-                          << all_nodes.size() - parameters_.size() << ".";
-      }
-    }
-    MS_LOG(DEBUG) << "Check order okay.";
+// Maintain cnode order list when a cnode is replaced by a new one.
+void FuncGraph::ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  MS_EXCEPTION_IF_NULL(old_node);
+  MS_EXCEPTION_IF_NULL(new_node);
+  if (order_.empty()) {
+    // Skip if order list is empty.
+    return;
   }
+  auto old_cnode = old_node->cast<CNodePtr>();
+  if (old_cnode == nullptr) {
+    // Skip if old node is not cnode, since order list contains cnode only.
+    return;
+  }
+  // Search old node in order list.
+  auto iter = order_.find(old_cnode);
+  if (iter == order_.end()) {
+    // Skip if old node not found in order list.
+    return;
+  }
+  auto new_cnode = new_node->cast<CNodePtr>();
+  if (new_cnode != nullptr) {
+    // Insert new node just before the old node.
+    order_.insert(iter, new_cnode);
+  }
+  // Remove old node from order list.
+  // Unused children nodes can be cleared by EraseUnusedNodeInOrder().
+  order_.erase(iter);
+}
+
+static std::vector<AnfNodePtr> MakeInputNodes(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
+  std::vector<AnfNodePtr> input_node_list;
+  input_node_list.reserve(inputs.size() + 1);
+  input_node_list.emplace_back(std::make_shared<ValueNode>(primitive));
+  input_node_list.insert(input_node_list.end(), inputs.begin(), inputs.end());
+  return input_node_list;
+}
+
+CNodePtr FuncGraph::NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
+  auto input_node_list = MakeInputNodes(primitive, inputs);
+  return NewCNode(input_node_list);
+}
+
+CNodePtr FuncGraph::NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
+  auto input_node_list = MakeInputNodes(primitive, inputs);
+  return NewCNodeInOrder(input_node_list);
+}
+
+ParameterPtr FuncGraph::add_weight(const tensor::MetaTensorPtr &meta_tensor) {
+  auto parameter = add_parameter();
+  parameter->set_default_param(MakeValue(meta_tensor));
+  parameter->set_abstract(meta_tensor->ToAbstract());
+  return parameter;
+}
+
+bool FuncGraph::ContainMultiTarget() const {
+  auto graph_manager = manager();
+  MS_EXCEPTION_IF_NULL(graph_manager);
+  FuncGraphSet graphs = graph_manager->func_graphs();
+  for (auto &g : graphs) {
+    auto nodes = TopoSort(g->get_return());
+    if (mindspore::ContainMultiTarget(nodes)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 size_t NewFgSeenGeneration() {
@@ -639,5 +726,4 @@ size_t NewFgSeenGeneration() {
 }
 
 const PrimitivePtr FuncGraphTransform::func_graph_prim_ = std::make_shared<Primitive>("FuncGraph");
-const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 }  // namespace mindspore

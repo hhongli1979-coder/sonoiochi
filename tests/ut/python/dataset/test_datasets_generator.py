@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import copy
 import numpy as np
 import pytest
 
@@ -26,6 +27,26 @@ def generator_1d():
         yield (np.array([i]),)
 
 
+class DatasetGenerator:
+    def __init__(self):
+        pass
+
+    def __getitem__(self, item):
+        return (np.array([item]),)
+
+    def __len__(self):
+        return 10
+class DatasetGeneratorLarge:
+    def __init__(self):
+        self.data = np.array(range(4000))
+
+    def __getitem__(self, item):
+        return (self.data + item, self.data *10)
+
+    def __len__(self):
+        return 10
+
+
 def test_generator_0():
     """
     Test 1D Generator
@@ -36,7 +57,7 @@ def test_generator_0():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 1
@@ -58,7 +79,7 @@ def test_generator_1():
     data1 = ds.GeneratorDataset(generator_md, ["data"])
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([[i, i + 1], [i + 2, i + 3]])
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 1
@@ -80,7 +101,7 @@ def test_generator_2():
     data1 = ds.GeneratorDataset(generator_mc, ["col0", "col1"])
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["col0"], golden)
         golden = np.array([[i, i + 1], [i + 2, i + 3]])
@@ -100,7 +121,7 @@ def test_generator_3():
     data1 = data1.repeat(4)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 1
@@ -120,7 +141,7 @@ def test_generator_4():
     data1 = data1.batch(4)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([[i], [i + 1], [i + 2], [i + 3]])
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 4
@@ -140,7 +161,7 @@ def type_tester(t):
     data1 = data1.batch(4)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([[i], [i + 1], [i + 2], [i + 3]], dtype=t)
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 4
@@ -167,7 +188,7 @@ def type_tester_with_type_check(t, c):
     data1 = data1.batch(4)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([[i], [i + 1], [i + 2], [i + 3]], dtype=t)
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 4
@@ -202,7 +223,7 @@ def type_tester_with_type_check_2c(t, c):
     data1 = data1.batch(4)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([[i], [i + 1], [i + 2], [i + 3]], dtype=t)
         np.testing.assert_array_equal(item["data0"], golden)
         i = i + 4
@@ -231,15 +252,15 @@ def test_generator_8():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
-    data1 = data1.map(input_columns="col0", output_columns="out0", operations=(lambda x: x * 3),
+    data1 = data1.map(operations=(lambda x: x * 3), input_columns="col0", output_columns="out0",
                       num_parallel_workers=2)
-    data1 = data1.map(input_columns="col1", output_columns=["out1", "out2"], operations=(lambda x: (x * 7, x)),
-                      num_parallel_workers=2, columns_order=["out0", "out1", "out2"])
-    data1 = data1.map(input_columns="out2", output_columns="out2", operations=(lambda x: x + 1),
+    data1 = data1.map(operations=(lambda x: (x * 7, x)), input_columns="col1", output_columns=["out1", "out2"],
+                      num_parallel_workers=2, column_order=["out0", "out1", "out2"])
+    data1 = data1.map(operations=(lambda x: x + 1), input_columns="out2", output_columns="out2",
                       num_parallel_workers=2)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i * 3])
         np.testing.assert_array_equal(item["out0"], golden)
         golden = np.array([[i * 7, (i + 1) * 7], [(i + 2) * 7, (i + 3) * 7]])
@@ -258,9 +279,9 @@ def test_generator_9():
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_mc(2048), ["image", "label"])
     data2 = ds.GeneratorDataset(generator_mc(2048), ["label", "image"])
-    data1 = data1.map(input_columns="label", operations=(lambda x: x * 3),
+    data1 = data1.map(operations=(lambda x: x * 3), input_columns="label",
                       num_parallel_workers=4)
-    data2 = data2.map(input_columns="label", operations=(lambda x: x * 3),
+    data2 = data2.map(operations=(lambda x: x * 3), input_columns="label",
                       num_parallel_workers=4)
 
     # Expected column order is not changed.
@@ -269,14 +290,14 @@ def test_generator_9():
     i = 0
     for data1, data2 in zip(data1, data2):  # each data is a dictionary
         golden = np.array([i])
-        np.testing.assert_array_equal(data1[0], golden)
+        np.testing.assert_array_equal(data1[0].asnumpy(), golden)
         golden = np.array([[i * 3, (i + 1) * 3], [(i + 2) * 3, (i + 3) * 3]])
-        np.testing.assert_array_equal(data1[1], golden)
+        np.testing.assert_array_equal(data1[1].asnumpy(), golden)
 
         golden = np.array([i * 3])
-        np.testing.assert_array_equal(data2[0], golden)
+        np.testing.assert_array_equal(data2[0].asnumpy(), golden)
         golden = np.array([[i, i + 1], [i + 2, i + 3]])
-        np.testing.assert_array_equal(data2[1], golden)
+        np.testing.assert_array_equal(data2[1].asnumpy(), golden)
         i = i + 1
 
 
@@ -288,12 +309,12 @@ def test_generator_10():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
-    data1 = data1.map(input_columns="col1", output_columns=["out1", "out2"], operations=(lambda x: (x, x * 5)),
-                      columns_order=['col0', 'out1', 'out2'], num_parallel_workers=2)
+    data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns="col1", output_columns=["out1", "out2"],
+                      column_order=['col0', 'out1', 'out2'], num_parallel_workers=2)
 
     # Expected column order is |col0|out1|out2|
     i = 0
-    for item in data1.create_tuple_iterator():
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         golden = np.array([i])
         np.testing.assert_array_equal(item[0], golden)
         golden = np.array([[i, i + 1], [i + 2, i + 3]])
@@ -308,17 +329,17 @@ def test_generator_11():
     Test map column order when len(input_columns) != len(output_columns).
     """
     logger.info("Test map column order when len(input_columns) != len(output_columns), "
-                "and columns_order drops some columns.")
+                "and column_order drops some columns.")
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
-    data1 = data1.map(input_columns="col1", output_columns=["out1", "out2"], operations=(lambda x: (x, x * 5)),
-                      columns_order=['out1', 'out2'], num_parallel_workers=2)
+    data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns="col1", output_columns=["out1", "out2"],
+                      column_order=['out1', 'out2'], num_parallel_workers=2)
 
     # Expected column order is |out1|out2|
     i = 0
-    for item in data1.create_tuple_iterator():
-        # len should be 2 because col0 is dropped (not included in columns_order)
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        # len should be 2 because col0 is dropped (not included in column_order)
         assert len(item) == 2
         golden = np.array([[i, i + 1], [i + 2, i + 3]])
         np.testing.assert_array_equal(item[0], golden)
@@ -339,7 +360,7 @@ def test_generator_12():
 
     # Expected column order is |col0|col1|
     i = 0
-    for item in data1.create_tuple_iterator():
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item[0], golden)
@@ -348,11 +369,11 @@ def test_generator_12():
         i = i + 1
 
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
-    data1 = data1.map(operations=(lambda x: (x * 5)), columns_order=["col1", "col0"], num_parallel_workers=2)
+    data1 = data1.map(operations=(lambda x: (x * 5)), column_order=["col1", "col0"], num_parallel_workers=2)
 
     # Expected column order is |col0|col1|
     i = 0
-    for item in data1.create_tuple_iterator():
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item[1], golden)
@@ -373,7 +394,7 @@ def test_generator_13():
 
     # Expected column order is |out0|col1|
     i = 0
-    for item in data1.create_tuple_iterator():
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item[0], golden)
@@ -381,8 +402,8 @@ def test_generator_13():
         np.testing.assert_array_equal(item[1], golden)
         i = i + 1
 
-    for item in data1.create_dict_iterator():  # each data is a dictionary
-        # len should be 2 because col0 is dropped (not included in columns_order)
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        # len should be 2 because col0 is dropped (not included in column_order)
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item["out0"], golden)
@@ -400,7 +421,7 @@ def test_generator_14():
     source = [(np.array([x]),) for x in range(256)]
     ds1 = ds.GeneratorDataset(source, ["data"], sampler=ds.SequentialSampler(), num_parallel_workers=4).repeat(2)
     i = 0
-    for data in ds1.create_dict_iterator():  # each data is a dictionary
+    for data in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(data["data"], golden)
         i = i + 1
@@ -418,7 +439,7 @@ def test_generator_15():
     source = [(np.array([x]),) for x in range(256)]
     ds1 = ds.GeneratorDataset(source, ["data"], sampler=sampler, num_parallel_workers=4).repeat(2)
     i = 0
-    for data in ds1.create_dict_iterator():  # each data is a dictionary
+    for data in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(data["data"], golden)
         i = i + 1
@@ -437,7 +458,7 @@ def test_generator_16():
     data1 = ds.GeneratorDataset(source, ["col0", "col1"], sampler=ds.SequentialSampler())
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["col0"], golden)
         golden = np.array([i + 1])
@@ -457,11 +478,57 @@ def test_generator_17():
     data1 = ds.GeneratorDataset(source, ["col0", "col1"], sampler=sampler)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["col0"], golden)
         golden = np.array([i + 1])
         np.testing.assert_array_equal(item["col1"], golden)
+        i = i + 1
+
+def test_generator_18():
+    """
+    Test multiprocessing flag (same as test 13 with python_multiprocessing=True flag)
+    """
+    logger.info("Test map column order when input_columns is None.")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"], python_multiprocessing=True)
+    data1 = data1.map(operations=(lambda x: (x * 5)), output_columns=["out0"], num_parallel_workers=2,
+                      python_multiprocessing=True)
+
+    # Expected column order is |out0|col1|
+    i = 0
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 2
+        golden = np.array([i * 5])
+        np.testing.assert_array_equal(item[0], golden)
+        golden = np.array([[i, i + 1], [i + 2, i + 3]])
+        np.testing.assert_array_equal(item[1], golden)
+        i = i + 1
+
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        # len should be 2 because col0 is dropped (not included in column_order)
+        assert len(item) == 2
+        golden = np.array([i * 5])
+        np.testing.assert_array_equal(item["out0"], golden)
+
+def test_generator_19():
+    """
+    Test multiprocessing flag with 2 different large columns
+    """
+    logger.info("Test map column order when input_columns is None.")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(DatasetGeneratorLarge(), ["col0", "col1"], python_multiprocessing=True, shuffle=False)
+
+    # Expected column order is |out0|col1|
+    i = 0
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 2
+        golden = np.array(range(4000)) + i
+        np.testing.assert_array_equal(item[0], golden)
+        golden = np.array(range(4000)) * 10
+        np.testing.assert_array_equal(item[1], golden)
         i = i + 1
 
 
@@ -486,26 +553,28 @@ def test_generator_error_2():
         data1 = ds.GeneratorDataset(generator_np, ["data"])
         for _ in data1:
             pass
-    assert "Generator should return a tuple of numpy arrays" in str(info.value)
+    print("========", str(info.value))
+    assert "Generator should return a tuple of NumPy arrays" in str(info.value)
 
 
 def test_generator_error_3():
     with pytest.raises(ValueError) as info:
         # apply dataset operations
         data1 = ds.GeneratorDataset(generator_mc(2048), ["label", "image"])
-        data1 = data1.map(input_columns=["label"], output_columns=["out1", "out2"], operations=(lambda x: (x, x * 5)),
+        data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns=["label"], output_columns=["out1", "out2"],
                           num_parallel_workers=2)
 
         for _ in data1:
             pass
-    assert "When (len(input_columns) != len(output_columns)), columns_order must be specified." in str(info.value)
+    assert "When length of input_columns and output_columns are not equal, column_order must be specified." in \
+           str(info.value)
 
 
 def test_generator_error_4():
     with pytest.raises(RuntimeError) as info:
         # apply dataset operations
         data1 = ds.GeneratorDataset(generator_mc(2048), ["label", "image"])
-        data1 = data1.map(input_columns=["label"], operations=(lambda x: (x, x * 5)),
+        data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns=["label"],
                           num_parallel_workers=2)
 
         for _ in data1:
@@ -517,7 +586,7 @@ def test_generator_sequential_sampler():
     source = [(np.array([x]),) for x in range(64)]
     ds1 = ds.GeneratorDataset(source, ["data"], sampler=ds.SequentialSampler())
     i = 0
-    for data in ds1.create_dict_iterator():  # each data is a dictionary
+    for data in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(data["data"], golden)
         i = i + 1
@@ -526,7 +595,7 @@ def test_generator_sequential_sampler():
 def test_generator_random_sampler():
     source = [(np.array([x]),) for x in range(64)]
     ds1 = ds.GeneratorDataset(source, ["data"], shuffle=True)
-    for _ in ds1.create_dict_iterator():  # each data is a dictionary
+    for _ in ds1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         pass
 
 
@@ -535,7 +604,7 @@ def test_generator_distributed_sampler():
     for sid in range(8):
         ds1 = ds.GeneratorDataset(source, ["data"], shuffle=False, num_shards=8, shard_id=sid)
         i = sid
-        for data in ds1.create_dict_iterator():  # each data is a dictionary
+        for data in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
             golden = np.array([i])
             np.testing.assert_array_equal(data["data"], golden)
             i = i + 8
@@ -549,17 +618,17 @@ def test_generator_num_samples():
     ds3 = ds.GeneratorDataset(generator_1d, ["data"], num_samples=num_samples)
 
     count = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         count = count + 1
     assert count == num_samples
 
     count = 0
-    for _ in ds2.create_dict_iterator():
+    for _ in ds2.create_dict_iterator(num_epochs=1):
         count = count + 1
     assert count == num_samples
 
     count = 0
-    for _ in ds3.create_dict_iterator():
+    for _ in ds3.create_dict_iterator(num_epochs=1):
         count = count + 1
     assert count == num_samples
 
@@ -571,12 +640,12 @@ def test_generator_num_samples_underflow():
     ds3 = ds.GeneratorDataset(generator_1d, ["data"], num_samples=num_samples)
 
     count = 0
-    for _ in ds2.create_dict_iterator():
+    for _ in ds2.create_dict_iterator(num_epochs=1):
         count = count + 1
     assert count == 64
 
     count = 0
-    for _ in ds3.create_dict_iterator():
+    for _ in ds3.create_dict_iterator(num_epochs=1):
         count = count + 1
     assert count == 64
 
@@ -594,7 +663,7 @@ def type_tester_with_type_check_2c_schema(t, c):
     data1 = data1.batch(4)
 
     i = 0
-    for item in data1.create_dict_iterator():  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([[i], [i + 1], [i + 2], [i + 3]], dtype=t)
         np.testing.assert_array_equal(item["data0"], golden)
         i = i + 4
@@ -615,6 +684,104 @@ def test_generator_schema():
         type_tester_with_type_check_2c_schema(np_types[i], [de_types[i], de_types[i]])
 
 
+def test_generator_dataset_size_0():
+    """
+    Test GeneratorDataset get_dataset_size by iterator method.
+    """
+    logger.info("Test 1D Generator : 0 - 63 get_dataset_size")
+
+    data1 = ds.GeneratorDataset(generator_1d, ["data"])
+    data_size = data1.get_dataset_size()
+
+    num_rows = 0
+    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        num_rows = num_rows + 1
+    assert data_size == num_rows
+
+
+def test_generator_dataset_size_1():
+    """
+    Test GeneratorDataset get_dataset_size by __len__ method.
+    """
+    logger.info("Test DatasetGenerator get_dataset_size")
+
+    dataset_generator = DatasetGenerator()
+    data1 = ds.GeneratorDataset(dataset_generator, ["data"])
+
+    data_size = data1.get_dataset_size()
+
+    num_rows = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):
+        num_rows = num_rows + 1
+    assert data_size == num_rows
+
+
+def test_generator_dataset_size_2():
+    """
+    Test GeneratorDataset + repeat get_dataset_size
+    """
+    logger.info("Test 1D Generator + repeat get_dataset_size")
+
+    data1 = ds.GeneratorDataset(generator_1d, ["data"])
+    data1 = data1.repeat(2)
+
+    data_size = data1.get_dataset_size()
+
+    num_rows = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):
+        num_rows = num_rows + 1
+    assert data_size == num_rows
+
+
+def test_generator_dataset_size_3():
+    """
+    Test GeneratorDataset + batch get_dataset_size
+    """
+    logger.info("Test 1D Generator + batch get_dataset_size")
+
+    data1 = ds.GeneratorDataset(generator_1d, ["data"])
+    data1 = data1.batch(4)
+
+    data_size = data1.get_dataset_size()
+
+    num_rows = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):
+        num_rows += 1
+    assert data_size == num_rows
+
+
+def test_generator_dataset_size_4():
+    """
+    Test GeneratorDataset + num_shards
+    """
+    logger.info("Test 1D Generator : 0 - 63 + num_shards get_dataset_size")
+
+    dataset_generator = DatasetGenerator()
+    data1 = ds.GeneratorDataset(dataset_generator, ["data"], num_shards=3, shard_id=0)
+    data_size = data1.get_dataset_size()
+
+    num_rows = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+        num_rows = num_rows + 1
+    assert data_size == num_rows
+
+
+def test_generator_dataset_size_5():
+    """
+    Test get_dataset_size after create_dict_iterator
+    """
+    logger.info("Test get_dataset_size after create_dict_iterator")
+
+    dataset_generator = DatasetGenerator()
+    data1 = ds.GeneratorDataset(dataset_generator, ["data"], num_shards=3, shard_id=0)
+
+    num_rows = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+        num_rows = num_rows + 1
+    data_size = data1.get_dataset_size()
+    assert data_size == num_rows
+
+
 def manual_test_generator_keyboard_interrupt():
     """
     Test keyboard_interrupt
@@ -630,8 +797,20 @@ def manual_test_generator_keyboard_interrupt():
             return 1024
 
     ds1 = ds.GeneratorDataset(MyDS(), ["data"], num_parallel_workers=4).repeat(2)
-    for _ in ds1.create_dict_iterator():  # each data is a dictionary
+    for _ in ds1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         pass
+
+
+def test_explicit_deepcopy():
+    """
+    Test explicit_deepcopy
+    """
+    logger.info("Test explicit_deepcopy")
+
+    ds1 = ds.NumpySlicesDataset([1, 2], shuffle=False)
+    ds2 = copy.deepcopy(ds1)
+    for d1, d2 in zip(ds1, ds2):
+        assert d1 == d2
 
 
 if __name__ == "__main__":
@@ -653,6 +832,8 @@ if __name__ == "__main__":
     test_generator_15()
     test_generator_16()
     test_generator_17()
+    test_generator_18()
+    test_generator_19()
     test_generator_error_1()
     test_generator_error_2()
     test_generator_error_3()
@@ -663,3 +844,10 @@ if __name__ == "__main__":
     test_generator_num_samples()
     test_generator_num_samples_underflow()
     test_generator_schema()
+    test_generator_dataset_size_0()
+    test_generator_dataset_size_1()
+    test_generator_dataset_size_2()
+    test_generator_dataset_size_3()
+    test_generator_dataset_size_4()
+    test_generator_dataset_size_5()
+    test_explicit_deepcopy()

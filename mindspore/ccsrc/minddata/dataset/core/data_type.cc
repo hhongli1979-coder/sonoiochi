@@ -18,7 +18,11 @@
 #include "minddata/dataset/core/pybind_support.h"
 #endif
 
+#ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
+#else
+#include "mindspore/lite/src/common/log_adapter.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -39,6 +43,7 @@ py::dtype DataType::AsNumpyType() const {
 }
 #endif
 
+#ifndef ENABLE_ANDROID
 uint8_t DataType::AsCVType() const {
   uint8_t res = kCVInvalidType;
   if (type_ < DataType::NUM_OF_TYPES) {
@@ -46,7 +51,13 @@ uint8_t DataType::AsCVType() const {
   }
 
   if (res == kCVInvalidType) {
-    MS_LOG(ERROR) << "Cannot convert to OpenCV type. Return invalid type!";
+    std::string type_name = "unknown";
+    if (type_ < DataType::NUM_OF_TYPES) {
+      type_name = std::string(kTypeInfo[type_].name_);
+    }
+    std::string err_msg = "Cannot convert [" + type_name + "] to OpenCV type.";
+    err_msg += " Currently unsupported data type: [uint32, int64, uint64, string]";
+    MS_LOG(ERROR) << err_msg;
   }
 
   return res;
@@ -76,6 +87,7 @@ DataType DataType::FromCVType(int cv_type) {
       return DataType(DataType::DE_UNKNOWN);
   }
 }
+#endif
 
 DataType::DataType(const std::string &type_str) {
   if (type_str == "bool")

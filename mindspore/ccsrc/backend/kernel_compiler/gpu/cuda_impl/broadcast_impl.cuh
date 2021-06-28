@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_BROADCAST_H_
 #define MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_BROADCAST_H_
 
+#include <vector>
 #include "runtime/device/gpu/cuda_common.h"
+
+const float kFloatEplison = 1e-37;
 
 enum BroadcastOpType {
   BROADCAST_TYPE_GREATER = 0,
@@ -31,20 +34,39 @@ enum BroadcastOpType {
   BROADCAST_TYPE_ADD = 8,
   BROADCAST_TYPE_FLOORDIV = 9,
   BROADCAST_TYPE_ABSGRAD = 10,
+  BROADCAST_TYPE_DIV = 11,
+  BROADCAST_TYPE_DIVNONAN = 12,
+  BROADCAST_TYPE_EQUAL = 13,
+  BROADCAST_TYPE_SQUARED_DIFFERENCE = 14,
+  BROADCAST_TYPE_MOD = 15,
+  BROADCAST_TYPE_FLOORMOD = 16,
+  BROADCAST_TYPE_ATAN2 = 17,
+  BROADCAST_TYPE_GREATER_EQUAL = 18,
+  BROADCAST_TYPE_LESS_EQUAL = 19,
+  BROADCAST_TYPE_NOT_EQUAL = 20,
+  BROADCAST_TYPE_LOGICAL_AND = 21,
+  BROADCAST_TYPE_LOGICAL_OR = 22,
   BROADCAST_TYPE_INVALID = 0xffffffff,
 };
 
-template <typename T, typename S>
-void Broadcast(const int &l0, const int &l1, const int &l2, const int &l3, const int &r0, const int &r1, const int &r2,
-               const int &r3, const int &d0, const int &d1, const int &d2, const int &d3, enum BroadcastOpType op,
-               const T *input0, const T *input1, S *output, cudaStream_t stream);
-
-template <typename T, typename S>
-void NoBroadcast(const int &size, enum BroadcastOpType op, const T *input0, const T *input1, S *output,
-                 cudaStream_t stream);
+template <typename T>
+void ElewiseCmp(const int &nums, enum BroadcastOpType op, const T *x0, const T *x1, bool *y, cudaStream_t stream);
 
 template <typename T>
-void BroadcastTo(const int &i0, const int &i1, const int &i2, const int &i3, const int &o0, const int &o1,
-                 const int &o2, const int &o3, const T *input_addr, T *output_addr, cudaStream_t stream);
+void ElewiseArith(const int &nums, enum BroadcastOpType op, const T *x0, const T *x1, T *y, cudaStream_t stream);
 
+template <typename T>
+void BroadcastCmp(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
+                  const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0, const T *x1, bool *y,
+                  cudaStream_t stream);
+
+template <typename T>
+void BroadcastArith(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
+                    const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0, const T *x1, T *y,
+                    cudaStream_t stream);
+
+template <typename T>
+void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
+                 const size_t &o1, const size_t &o2, const size_t &o3, const T *input_addr, T *output_addr,
+                 cudaStream_t stream);
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_BROADCAST_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,28 +26,6 @@ namespace mindspore {
 namespace dataset {
 class ProjectOp : public PipelineOp {
  public:
-  // The nested builder class inside of the ProjectOp is used to help manage all of the arguments
-  // for constructing it.  This repeat op is very simple though, so this builder is really just
-  // provided for a consistent look and feel for creators of Dataset operators overall.
-  class Builder {
-   public:
-    // Builder constructor.  Creates the builder object.
-    // @param columns_to_project -
-    // @return This is a constructor.
-    explicit Builder(const std::vector<std::string> &columns_to_project);
-
-    // Builder destructor.
-    ~Builder() = default;
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new ProjectOp object.
-    Status Build(std::shared_ptr<ProjectOp> *);
-
-   private:
-    std::vector<std::string> builder_columns_to_project_;
-    Status SanityCheck() const;
-  };
-
   // Constructor of the ProjectOp.
   // @param columnsToProject -
   explicit ProjectOp(const std::vector<std::string> &columns_to_project);
@@ -75,13 +53,13 @@ class ProjectOp : public PipelineOp {
   // However, the ProjectOp is defined as a inlined operator, so it is invalid to launch the
   // functor since this op runs inlined inside another operator. The function is overloaded to
   // ensure that it is not called by mistake (it will generate an error).
-  // @return Status - The error code returned.
+  // @return Status The status code returned
   Status operator()() override;
 
-  // Gets a buffer from the child node and projects that buffer. The caller is typically our parent node.
-  // @param p_buffer - output pointer to the projected buffer.
+  // Gets a row from the child node and projects that row. The caller is typically our parent node.
+  // @param row - output pointer to the projected row.
   // @param worker_id - The worker id
-  Status GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) override;
+  Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
 
   // Base-class override. Return the number of workers in the first parent.
   // @param workerId - The worker id
@@ -93,19 +71,18 @@ class ProjectOp : public PipelineOp {
 
   // Base-class override for special eoe handler.
   // Inline operators must override this because there is no connector to push eoe onto.
-  // @return Status - The error code returned.
+  // @return Status The status code returned
   Status EoeReceived(int32_t worker_id) override;
 
   // Base-class override for special eof handler.
   // Inline operators must override this because there is no connector to push eof onto.
-  // @return Status - The error code returned.
+  // @return Status The status code returned
   Status EofReceived(int32_t worker_id) override;
 
-  // Base-class override for NodePass visitor acceptor.
-  // @param p - Pointer to the NodePass to be accepted.
-  // @param modified - Whether this node visit modified the pipeline.
-  // @return - Status of the node visit.
-  Status Accept(NodePass *p, bool *modified) override;
+  /// \brief Gets the next row
+  /// \param row[out] - Fetched TensorRow
+  /// \return Status The status code returned
+  Status GetNextRowPullMode(TensorRow *const row) override;
 
   // Op name getter
   // @return Name of the current Op
@@ -115,7 +92,7 @@ class ProjectOp : public PipelineOp {
   std::vector<std::string> columns_to_project_;
   std::vector<int32_t> projected_column_indices_;
 
-  Status Project(std::unique_ptr<DataBuffer> *data_buffer);
+  TensorRow Project(const TensorRow &row);
 
   // Computing the assignment of the column name map.
   // @return - Status

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +18,10 @@
 #include <numeric>
 #include <utility>
 #include "utils/ms_utils.h"
+#include "abstract/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "runtime/device/convert_tensor_utils.h"
 #include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
@@ -27,13 +29,7 @@
 
 namespace mindspore {
 namespace trans {
-enum kAxis : int { kN = 0, kC, kH, kW, kNchwDims, kNdhwc };
-const std::map<TypeId, size_t> type_map = {{kNumberTypeBool, 1},    {kNumberTypeInt, 4},     {kNumberTypeInt8, 1},
-                                           {kNumberTypeInt16, 2},   {kNumberTypeInt32, 4},   {kNumberTypeInt64, 8},
-                                           {kNumberTypeUInt, 4},    {kNumberTypeUInt8, 1},   {kNumberTypeUInt16, 2},
-                                           {kNumberTypeUInt32, 4},  {kNumberTypeUInt64, 8},  {kNumberTypeFloat, 4},
-                                           {kNumberTypeFloat16, 2}, {kNumberTypeFloat32, 4}, {kNumberTypeFloat64, 8}};
-
+enum kAxis : int { kN = 0, kC, kH, kW, kNchwDims, kNcdhw };
 inline void SetData(size_t size, bool pad_zero, size_t src_idx, size_t dst_idx, const FormatArgs &args, void *result) {
   switch (size) {
     case 1:
@@ -53,12 +49,39 @@ inline void SetData(size_t size, bool pad_zero, size_t src_idx, size_t dst_idx, 
   }
 }
 
+// greatest common divsor
+size_t Gcd(size_t a, size_t b) {
+  if (b == 0) {
+    return 0;
+  }
+  size_t c = b;
+  while (a % b != 0) {
+    c = a % b;
+    a = b;
+    b = c;
+  }
+  return c;
+}
+
+// least common  multiple
+size_t Lcm(size_t a, size_t b) {
+  if (b == 0) {
+    return 0;
+  }
+  size_t ret = (a * b) / (Gcd(a, b));
+  return ret;
+}
+
 template <typename T>
 T DivCeil(T n1, T n2) {
   if (n2 != 0) {
     return (n1 + n2 - 1) / n2;
   }
   return 0;
+}
+
+size_t GetShapeSize(const std::vector<size_t> &shape) {
+  return std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
 }
 
 enum DataTypeTransMode {
@@ -71,6 +94,7 @@ enum DataTypeTransMode {
   FROM_INT32_TO_FLOAT16,
   FROM_INT32_TO_UINT8,
   FROM_INT32_TO_INT8,
+  FROM_INT32_TO_INT64,
   FROM_INT32_TO_BOOL,
   FROM_UINT8_TO_FLOAT,
   FROM_UINT8_TO_INT32,
@@ -100,6 +124,7 @@ const std::map<std::pair<TypeId, TypeId>, DataTypeTransMode> mode_map{
   {std::pair<TypeId, TypeId>(kNumberTypeInt32, kNumberTypeFloat16), FROM_INT32_TO_FLOAT16},
   {std::pair<TypeId, TypeId>(kNumberTypeInt32, kNumberTypeUInt8), FROM_INT32_TO_UINT8},
   {std::pair<TypeId, TypeId>(kNumberTypeInt32, kNumberTypeInt8), FROM_INT32_TO_INT8},
+  {std::pair<TypeId, TypeId>(kNumberTypeInt32, kNumberTypeInt64), FROM_INT32_TO_INT64},
   {std::pair<TypeId, TypeId>(kNumberTypeInt32, kNumberTypeBool), FROM_INT32_TO_BOOL},
   {std::pair<TypeId, TypeId>(kNumberTypeUInt8, kNumberTypeFloat32), FROM_UINT8_TO_FLOAT},
   {std::pair<TypeId, TypeId>(kNumberTypeUInt8, kNumberTypeInt32), FROM_UINT8_TO_INT32},
@@ -115,8 +140,8 @@ const std::map<std::pair<TypeId, TypeId>, DataTypeTransMode> mode_map{
   {std::pair<TypeId, TypeId>(kNumberTypeBool, kNumberTypeFloat16), FROM_BOOL_TO_FLOAT16}};
 
 void CheckMemSize(const TypeIdArgs &args) {
-  auto src_type_size = TypeIdSize(args.host_data_type);
-  auto dst_type_size = TypeIdSize(args.device_data_type);
+  auto src_type_size = abstract::TypeIdSize(args.host_data_type);
+  auto dst_type_size = abstract::TypeIdSize(args.device_data_type);
   if (src_type_size < 1 || dst_type_size < 1) {
     MS_LOG(EXCEPTION) << "Invalid src or dst data type.";
   }
@@ -138,9 +163,9 @@ template <typename SrcT>
 void TransDataSrc2Fp16(const TypeIdArgs &args, void *dst, const size_t data_size) {
   CheckMemSize(args);
   auto src_data = static_cast<const SrcT *>(args.data);
-  auto half_data = static_cast<Eigen::half *>(dst);
+  auto half_data = static_cast<float16 *>(dst);
   for (size_t i = 0; i < data_size; i++) {
-    half_data[i] = Eigen::half(src_data[i]);
+    half_data[i] = float16(src_data[i]);
   }
 }
 
@@ -154,6 +179,7 @@ bool CastKernel(const TypeIdArgs &args, void *dst, const size_t data_size, const
     {FROM_FLOAT16_TO_UINT8, TransDataSrc2Dst<float16, uint8_t>},
     {FROM_INT32_TO_FLOAT, TransDataSrc2Dst<int32_t, float>},
     {FROM_INT32_TO_INT8, TransDataSrc2Dst<int32_t, int8_t>},
+    {FROM_INT32_TO_INT64, TransDataSrc2Dst<int32_t, int64_t>},
     {FROM_INT32_TO_UINT8, TransDataSrc2Dst<int32_t, uint8_t>},
     {FROM_INT32_TO_BOOL, TransDataSrc2Dst<int32_t, int8_t>},
     {FROM_INT32_TO_FLOAT16, TransDataSrc2Fp16<int32_t>},
@@ -187,35 +213,10 @@ bool CastKernel(const TypeIdArgs &args, void *dst, const size_t data_size, const
   }
 }
 
-size_t CubeSizeByType(const TypeId data_type) {
-  const size_t default_error = 0;
-  auto dt_size = TypeIdSize(data_type);
-  if (dt_size < 1) {
-    MS_LOG(ERROR) << "Illegal dtype.";
-    return default_error;
-  } else if (dt_size == 1) {
-    return kCubeSize * 2;
-  }
-  return kCubeSize;
-}
-
-size_t ShapeSize(const std::vector<size_t> &shape) {
-  return std::accumulate(shape.begin(), shape.end(), IntToSize(1), std::multiplies<size_t>());
-}
-
-size_t TypeIdSize(const TypeId data_type) {
-  const size_t unsupported_type_error = 0;
-  auto iter = type_map.find(data_type);
-  if (iter != type_map.end()) {
-    return iter->second;
-  }
-  return unsupported_type_error;
-}
-
 namespace {
 bool CheckDims(const std::vector<size_t> &shape) {
   if (shape.size() != kNchwDims) {
-    MS_LOG(ERROR) << "Host shape dims shoud be 4";
+    MS_LOG(ERROR) << "Host shape dims should be 4";
     return false;
   }
   return true;
@@ -281,6 +282,38 @@ std::vector<size_t> Nc1hwc0DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
+std::vector<size_t> Ndc1hwc0DeviceShape(const std::vector<size_t> &shape) {
+  // NCDHW
+  if (shape.size() != 5) {
+    MS_LOG(EXCEPTION) << "Check dims failed, expect shape dim 5, but got shape dim : " << shape.size();
+  }
+  std::vector<size_t> device_shape;
+  const size_t C1 = (shape[1] + kCubeSize - 1) / kCubeSize;
+  const size_t C0 = kCubeSize;
+  device_shape.push_back(shape[0]);
+  device_shape.push_back(shape[2]);
+  device_shape.push_back(C1);
+  device_shape.push_back(shape[3]);
+  device_shape.push_back(shape[4]);
+  device_shape.push_back(C0);
+  return device_shape;
+}
+
+std::vector<size_t> Fracz3DDeviceShape(const std::vector<size_t> &shape) {
+  // NCDHW -> Frac_Z_3D
+  if (shape.size() != 5) {
+    MS_LOG(EXCEPTION) << "Check dims failed, expect shape dim 5, but got shape dim : " << shape.size();
+  }
+  std::vector<size_t> device_shape;
+  const size_t C1 = (shape[1] + kCubeSize - 1) / kCubeSize;
+  const size_t N1 = (shape[0] + kCubeSize - 1) / kCubeSize;
+  device_shape.push_back(shape[2] * C1 * shape[3] * shape[4]);
+  device_shape.push_back(N1);
+  device_shape.push_back(kCubeSize);
+  device_shape.push_back(kCubeSize);
+  return device_shape;
+}
+
 std::vector<size_t> C1hwncoc0DeviceShape(const std::vector<size_t> &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
@@ -325,11 +358,26 @@ std::vector<size_t> Nc1hwc04DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> NdhwcDeviceShape(const std::vector<size_t> &shape) {
-  if (shape.size() < kNdhwc) {
+std::vector<size_t> NcdhwDeviceShape(const std::vector<size_t> &shape) {
+  if (shape.size() < kNcdhw) {
     MS_LOG(EXCEPTION) << "Shape dims must be 5 when format is ndhwc.";
   }
   return shape;
+}
+
+// change channel-first shape to channel-last shape.
+// eg. [2,3,4] => [2,4,3]; [2,3,4,5] => [2,4,5,3]
+std::vector<size_t> ChannelLastDeviceShape(const std::vector<size_t> &shape) {
+  auto dim = shape.size();
+  std::vector<int64_t> axis;
+  axis.resize(dim);
+  std::iota(axis.begin() + 1, axis.end(), 2);
+  axis[dim - 1] = 1;
+
+  std::vector<size_t> device_shape;
+  std::transform(axis.begin(), axis.end(), std::back_inserter(device_shape), [&shape](int n) { return shape[n]; });
+
+  return device_shape;
 }
 
 std::vector<size_t> PaddingShapeTo4dByDefault(const std::vector<size_t> &shape) {
@@ -353,17 +401,63 @@ std::vector<size_t> PaddingShapeTo4dByDefault(const std::vector<size_t> &shape) 
       std::copy(shape.begin(), shape.end(), shape_4d.begin());
       break;
     default:
-      MS_LOG(EXCEPTION) << "Unexpect shape size = " << shape.size();
+      MS_LOG(EXCEPTION) << "Unexpected shape size = " << shape.size();
   }
   return shape_4d;
 }
+
+std::vector<size_t> FracZDeviceShapeWithGroups(const std::vector<size_t> &shape, const int64_t groups = 1) {
+  if (!CheckDims(shape)) {
+    MS_LOG(EXCEPTION) << "Check dims failed.";
+  }
+  size_t group_size = LongToSize(groups);
+  size_t cin_ori = shape[kC];
+  size_t cout_ori = shape[kN] / group_size;
+  size_t e_mult = std::min(Lcm(Lcm(cin_ori, kCubeSize) / cin_ori, Lcm(cout_ori, kCubeSize) / cout_ori), group_size);
+  size_t cin_opt = DivCeil(e_mult * cin_ori, kCubeSize) * kCubeSize;
+  size_t c1_dim = cin_opt / kCubeSize;
+  size_t g_dim = DivCeil(group_size, e_mult);
+  size_t n1 = DivCeil(cout_ori * e_mult, kCubeSize);
+  std::vector<size_t> device_shape;
+  device_shape.push_back(g_dim * c1_dim * shape[kH] * shape[kW]);
+  device_shape.push_back(n1);
+  device_shape.push_back(kNiSize);
+  device_shape.push_back(kCubeSize);
+  return device_shape;
+}
 }  // namespace
+
+int64_t GetAttrGroups(const AnfNodePtr &node, const size_t index) {
+  if (node == nullptr) {
+    return 1;
+  }
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
+      if (AnfAlgo::GetCNodeName(cnode) == kAllReduceOpName) {
+        // if index not exists in fracz_group_idx, return default value 1
+        auto fz_group_idx = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrFracZGroupIdx);
+        int64_t out_index = SizeToLong(index);
+        auto fz_iter = std::find(std::begin(fz_group_idx), std::end(fz_group_idx), out_index);
+        if (fz_iter == std::end(fz_group_idx)) {
+          return 1;
+        }
+      }
+      return AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFracZGroup);
+    }
+  } else if (node->isa<Parameter>()) {
+    auto param = node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+    return param->fracz_group();
+  }
+  return 1;
+}
 
 bool IsNeedPadding(const std::string &format, const size_t shape_size) {
   if (shape_size == 0) {
     return false;
   }
-  if (format == kOpFormat_DEFAULT || format == kOpFormat_FRAC_NZ) {
+  if (format == kOpFormat_DEFAULT || format == kOpFormat_FRAC_NZ || format == kOpFormat_ChannelLast) {
     return false;
   } else if (shape_size < kNchwDims) {
     return true;
@@ -371,9 +465,23 @@ bool IsNeedPadding(const std::string &format, const size_t shape_size) {
   return false;
 }
 
-std::vector<int> GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
+std::vector<size_t> PaddingShape(const std::vector<size_t> &shape, const std::string &format,
+                                 const std::string &pad_index) {
+  std::vector<size_t> host_shape;
+  if (k3DFormatSet.find(format) != k3DFormatSet.end()) {
+    if (shape.size() >= kNcdhw) {
+      return shape;
+    }
+    host_shape = trans::PaddingShapeTo5d(shape, pad_index);
+  } else {
+    host_shape = trans::PaddingShapeTo4d(shape, pad_index);
+  }
+  return host_shape;
+}
+
+ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<int> shape;
+  ShapeVector shape;
   std::vector<size_t> host_shape;
   if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
@@ -385,21 +493,91 @@ std::vector<int> GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
       MS_LOG(EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
     }
     auto shape_temp = tensor->shape();
-    (void)std::transform(shape_temp.begin(), shape_temp.end(), std::back_inserter(host_shape), IntToSize);
+    (void)std::transform(shape_temp.begin(), shape_temp.end(), std::back_inserter(host_shape), LongToSize);
     if (host_shape.empty()) {
       host_shape.push_back(1);
     }
   } else {
     host_shape = AnfAlgo::GetOutputInferShape(node, index);
   }
-  if (trans::IsNeedPadding(AnfAlgo::GetOutputFormat(node, index), host_shape.size())) {
-    host_shape = trans::PaddingShapeTo4d(host_shape, AnfAlgo::GetOutputReshapeType(node, index));
+  auto format = AnfAlgo::GetOutputFormat(node, index);
+  if (trans::IsNeedPadding(format, host_shape.size())) {
+    host_shape = trans::PaddingShape(host_shape, format, AnfAlgo::GetOutputReshapeType(node, index));
   }
-  std::transform(host_shape.begin(), host_shape.end(), std::back_inserter(shape), SizeToInt);
+  std::transform(host_shape.begin(), host_shape.end(), std::back_inserter(shape), SizeToLong);
   return shape;
 }
 
-std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape, const std::vector<kernel::Axis> &padding_axis) {
+void StringToAxisVector4D(const std::string &reshape_type_str, std::vector<Axis> *reshape_type_vec) {
+  MS_EXCEPTION_IF_NULL(reshape_type_vec);
+  if (reshape_type_str.empty()) {
+    MS_LOG(DEBUG) << "Reshape type str is empty, no need padding.";
+    return;
+  }
+  for (const auto &c : reshape_type_str) {
+    switch (c) {
+      case 'N':
+        reshape_type_vec->push_back(N);
+        break;
+      case 'C':
+        reshape_type_vec->push_back(C);
+        break;
+      case 'H':
+        reshape_type_vec->push_back(H);
+        break;
+      case 'W':
+        reshape_type_vec->push_back(W);
+        break;
+      default:
+        MS_LOG(EXCEPTION) << "Unknown axis " << c << "in reshape type.";
+    }
+  }
+}
+void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5D> *reshape_type_vec) {
+  MS_EXCEPTION_IF_NULL(reshape_type_vec);
+  if (reshape_type_str.empty()) {
+    MS_LOG(DEBUG) << "Reshape type str is empty, no need padding.";
+    return;
+  }
+  for (const auto &c : reshape_type_str) {
+    switch (c) {
+      case 'N':
+        reshape_type_vec->push_back(N_ncdhw);
+        break;
+      case 'C':
+        reshape_type_vec->push_back(C_ncdhw);
+        break;
+      case 'D':
+        reshape_type_vec->push_back(D_ncdhw);
+        break;
+      case 'H':
+        reshape_type_vec->push_back(H_ncdhw);
+        break;
+      case 'W':
+        reshape_type_vec->push_back(W_ncdhw);
+        break;
+      default:
+        MS_LOG(EXCEPTION) << "Unknown axis " << c << "in reshape type.";
+    }
+  }
+}
+
+std::vector<size_t> PaddingShapeTo5d(const std::vector<size_t> &shape, const std::string &padding_str) {
+  std::vector<Axis5D> padding_axis;
+  StringToAxisVector5D(padding_str, &padding_axis);
+  if (padding_axis.empty() || shape.size() != padding_axis.size()) {
+    return PaddingShapeTo5dDefault(shape);
+  }
+  std::vector<size_t> shape_5d(kNcdhw, 1);
+  for (size_t index = 0; index < padding_axis.size(); index++) {
+    shape_5d[padding_axis[index]] = shape[index];
+  }
+  return shape_5d;
+}
+
+std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape, const std::string &padding_str) {
+  std::vector<Axis> padding_axis;
+  StringToAxisVector4D(padding_str, &padding_axis);
   if (padding_axis.empty() || shape.size() != padding_axis.size()) {
     return PaddingShapeTo4dByDefault(shape);
   }
@@ -410,7 +588,40 @@ std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape, const std
   return shape_4d;
 }
 
-std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format) {
+std::vector<size_t> PaddingShapeTo5dDefault(const std::vector<size_t> &shape) {
+  if (shape.size() >= kNcdhw) {
+    return shape;
+  }
+  std::vector<size_t> shape_5d(kNcdhw, 1);
+  switch (shape.size()) {
+    case 0:
+      return shape_5d;
+    case 1:
+      shape_5d[1] = shape[0];
+      break;
+    case 2:
+      shape_5d[1] = shape[0];
+      shape_5d[2] = shape[1];
+      break;
+    case 3:
+      shape_5d[1] = shape[0];
+      shape_5d[2] = shape[1];
+      shape_5d[3] = shape[2];
+      break;
+    case 4:
+      shape_5d[1] = shape[0];
+      shape_5d[2] = shape[1];
+      shape_5d[3] = shape[2];
+      shape_5d[4] = shape[3];
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Unexpected shape size = " << shape.size();
+  }
+  return shape_5d;
+}
+
+std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
+                                       const int64_t groups) {
   using DeviceShapeTransfer = std::function<std::vector<size_t>(const std::vector<size_t> &)>;
   const std::map<std::string, DeviceShapeTransfer> device_shape_map{{kOpFormat_NCHW, NchwDeviceShape},
                                                                     {kOpFormat_NHWC, NhwcDeviceShape},
@@ -420,10 +631,16 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
                                                                     {kOpFormat_C1HWNCoC0, C1hwncoc0DeviceShape},
                                                                     {kOpFormat_FRACTAL_Z_C04, FracZc04DeviceShape},
                                                                     {kOpFormat_NC1HWC0_C04, Nc1hwc04DeviceShape},
-                                                                    {kOpFormat_NDHWC, NdhwcDeviceShape}};
+                                                                    {kOpFormat_NCDHW, NcdhwDeviceShape},
+                                                                    {kOpFormat_ChannelLast, ChannelLastDeviceShape},
+                                                                    {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceShape},
+                                                                    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape}};
 
   if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
     return shape;
+  }
+  if (groups > 1 && format == kOpFormat_FRAC_Z) {
+    return FracZDeviceShapeWithGroups(shape, groups);
   }
   auto temp_shape = shape;
   std::vector<size_t> device_shape;
@@ -456,15 +673,27 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
     device_shape.push_back(kCubeSize);
     return device_shape;
   }
-  if (shape.size() != kNchwDims) {
+  if (format != kOpFormat_ChannelLast && shape.size() != kNchwDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
     MS_LOG(WARNING) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
     temp_shape = PaddingShapeTo4dByDefault(shape);
+  }
+  if (shape.size() != kNcdhw && k3DFormatSet.find(format) != k3DFormatSet.end()) {
+    temp_shape = PaddingShapeTo5dDefault(shape);
   }
   auto iter = device_shape_map.find(format);
   if (iter == device_shape_map.end()) {
     MS_LOG(EXCEPTION) << "Unexpected format[" << format << "]";
   }
   return iter->second(temp_shape);
+}
+
+std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
+                                       const AnfNodePtr &node, const size_t index) {
+  int64_t groups = 1;
+  if (format == kOpFormat_FRAC_Z) {
+    groups = GetAttrGroups(node, index);
+  }
+  return TransShapeToDevice(shape, format, groups);
 }
 
 bool CheckArgs(const FormatArgs &args, size_t *size, size_t *total_size) {
@@ -474,12 +703,12 @@ bool CheckArgs(const FormatArgs &args, size_t *size, size_t *total_size) {
   }
   MS_EXCEPTION_IF_NULL(size);
   MS_EXCEPTION_IF_NULL(total_size);
-  *size = TypeIdSize(args.src_data_type);
+  *size = abstract::TypeIdSize(args.src_data_type);
   if (*size < 1) {
     MS_LOG(ERROR) << "Illegal dtype.";
     return false;
   }
-  *total_size = ShapeSize(args.device_shape) * (*size);
+  *total_size = abstract::ShapeSize(args.device_shape) * (*size);
   if (*total_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size, total_size:" << *total_size << ", device_size:" << args.device_size;
     return false;
@@ -506,19 +735,50 @@ bool TransDataType(const TypeIdArgs &args, void *result) {
   return true;
 }
 
-bool TransFormat(const FormatArgs &args, void *result) {
-  using FormatTransfer = std::function<bool(const FormatArgs &, void *)>;
-  const std::map<std::string, FormatTransfer> format_trans_map{
-    {kOpFormat_FRAC_Z, NchwToFracZ},           {kOpFormat_FRAC_NZ, NchwToFracNz},
-    {kOpFormat_NC1HWC0, NchwToNc1hwc0},        {kOpFormat_C1HWNCoC0, NchwToC1hwncoc0},
-    {kOpFormat_FRACTAL_Z_C04, NchwToFracZc04}, {kOpFormat_NC1HWC0_C04, NchwToNc1hwc04}};
+bool TransFormat(const FormatArgs &args, void *result, int64_t groups) {
   MS_LOG(DEBUG) << "Start trans format.";
-  if (TypeIdSize(args.src_data_type) < 1) {
+  if (abstract::TypeIdSize(args.src_data_type) < 1) {
     MS_LOG(ERROR) << "Invalid datatype..";
     return false;
   }
   if (args.device_format == kOpFormat_HWCN || args.device_format == kOpFormat_NHWC) {
     return NchwTo4D(args, result);
+  }
+  if (groups > 1 && args.device_format == kOpFormat_FRAC_Z) {
+    return NchwToFracZWithGroups(args, result, groups);
+  }
+  auto iter = kTransFormatMapOfHostToDevice.find(args.device_format);
+  if (iter == kTransFormatMapOfHostToDevice.end()) {
+    MS_LOG(EXCEPTION) << "Unexpected format[" << args.device_format << "]";
+  }
+  return iter->second(args, result);
+}
+
+bool TransFormat(const FormatArgs &args, void *result, const AnfNodePtr &node, const size_t index) {
+  int64_t groups = 1;
+  if (args.device_format == kOpFormat_FRAC_Z) {
+    groups = GetAttrGroups(node, index);
+  }
+  return TransFormat(args, result, groups);
+}
+
+bool TransFormatFromDeviceToHost(const FormatArgs &args, void *result, int64_t groups) {
+  const std::map<std::string, FormatTransfer> format_trans_map{
+    {kOpFormat_FRAC_Z, FracZToNchw},         {kOpFormat_FRAC_NZ, FracNzToNchw},
+    {kOpFormat_NC1HWC0, Nc1hwc0ToNchw},      {kOpFormat_C1HWNCoC0, C1hwncoc0ToNchw},
+    {kOpFormat_NC1HWC0_C04, Nc1hwc04ToNchw}, {kOpFormat_NDC1HWC0, Ndc1hwc0ToNcdhw},
+    {kOpFormat_FRACTAL_Z_3D, FracZ3DToNcdhw}};
+
+  MS_LOG(DEBUG) << "Start trans format.";
+  if (abstract::TypeIdSize(args.src_data_type) < 1) {
+    MS_LOG(ERROR) << "Invalid datatype..";
+    return false;
+  }
+  if (args.device_format == kOpFormat_HWCN || args.device_format == kOpFormat_NHWC) {
+    return ToNchw(args, result);
+  }
+  if (groups > 1 && args.device_format == kOpFormat_FRAC_Z) {
+    return FracZToNchwWithGroups(args, result, groups);
   }
   auto iter = format_trans_map.find(args.device_format);
   if (iter == format_trans_map.end()) {
@@ -527,26 +787,12 @@ bool TransFormat(const FormatArgs &args, void *result) {
   return iter->second(args, result);
 }
 
-bool TransFormatFromDeviceToHost(const FormatArgs &args, void *result) {
-  using FormatTransfer = std::function<bool(const FormatArgs &, void *)>;
-  const std::map<std::string, FormatTransfer> format_trans_map{{kOpFormat_FRAC_Z, FracZToNchw},
-                                                               {kOpFormat_FRAC_NZ, FracNzToNchw},
-                                                               {kOpFormat_NC1HWC0, Nc1hwc0ToNchw},
-                                                               {kOpFormat_C1HWNCoC0, C1hwncoc0ToNchw},
-                                                               {kOpFormat_NC1HWC0_C04, Nc1hwc04ToNchw}};
-  MS_LOG(DEBUG) << "Start trans format.";
-  if (TypeIdSize(args.src_data_type) < 1) {
-    MS_LOG(ERROR) << "Invalid datatype..";
-    return false;
+bool TransFormatFromDeviceToHost(const FormatArgs &args, void *result, const AnfNodePtr &node, const size_t index) {
+  int64_t groups = 1;
+  if (args.device_format == kOpFormat_FRAC_Z) {
+    groups = GetAttrGroups(node, index);
   }
-  if (args.device_format == kOpFormat_HWCN || args.device_format == kOpFormat_NHWC) {
-    return ToNchw(args, result);
-  }
-  auto iter = format_trans_map.find(args.device_format);
-  if (iter == format_trans_map.end()) {
-    MS_LOG(EXCEPTION) << "Unexpected format[" << args.device_format << "]";
-  }
-  return iter->second(args, result);
+  return TransFormatFromDeviceToHost(args, result, groups);
 }
 
 bool NchwTo4D(const FormatArgs &args, void *result) {
@@ -621,7 +867,7 @@ bool NchwToFracZ(const FormatArgs &args, void *result) {
     MS_LOG(ERROR) << "Invalid host shape, host shape dims:" << args.host_shape.size() << ", expect dims:" << kNchwDims;
     return false;
   }
-  auto size = TypeIdSize(args.src_data_type);
+  auto size = abstract::TypeIdSize(args.src_data_type);
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype.";
     return false;
@@ -630,12 +876,7 @@ bool NchwToFracZ(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-
-  auto c0 = CubeSizeByType(args.src_data_type);
-  if (c0 < 1) {
-    MS_LOG(ERROR) << "Illegal dtype.";
-    return false;
-  }
+  const size_t c0 = 16;
   auto c1 = DivCeil(c, c0);
   auto hw = h * w;
   auto chw = c * hw;
@@ -682,12 +923,12 @@ bool FracZToNchw(const FormatArgs &args, void *result) {
     MS_LOG(ERROR) << "Invalid host shape, host shape dims:" << args.host_shape.size() << ", expect dims:" << kNchwDims;
     return false;
   }
-  auto size = TypeIdSize(args.src_data_type);
+  auto size = abstract::TypeIdSize(args.src_data_type);
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype.";
     return false;
   }
-  auto total_size = ShapeSize(args.device_shape) * size;
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
   if (total_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
     return false;
@@ -825,13 +1066,13 @@ bool NchwToFracNz(const FormatArgs &args, void *result) {
     MS_LOG(ERROR) << "Invalid shape size.";
     return false;
   }
-  auto size = TypeIdSize(args.src_data_type);
+  auto size = abstract::TypeIdSize(args.src_data_type);
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype";
     return false;
   }
 
-  auto dst_size = ShapeSize(args.device_shape) * size;
+  auto dst_size = abstract::ShapeSize(args.device_shape) * size;
   if (dst_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size, total_size:" << dst_size << ", device_size:" << args.device_size;
     return false;
@@ -887,13 +1128,13 @@ bool FracNzToNchw(const FormatArgs &args, void *result) {
     MS_LOG(ERROR) << "Invalid shape size.";
     return false;
   }
-  auto size = TypeIdSize(args.src_data_type);
+  auto size = abstract::TypeIdSize(args.src_data_type);
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype";
     return false;
   }
 
-  auto dst_size = ShapeSize(args.device_shape) * size;
+  auto dst_size = abstract::ShapeSize(args.device_shape) * size;
   if (dst_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size, total_size:" << dst_size << ", device_size:" << args.device_size;
     return false;
@@ -944,12 +1185,12 @@ bool NchwToNc1hwc0(const FormatArgs &args, void *result) {
     MS_LOG(ERROR) << "Invalid host shape, host shape dims:" << args.host_shape.size() << ", expect dims:" << kNchwDims;
     return false;
   }
-  auto size = TypeIdSize(args.src_data_type);
+  auto size = abstract::TypeIdSize(args.src_data_type);
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype.";
     return false;
   }
-  auto total_size = ShapeSize(args.device_shape) * size;
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
   if (total_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
     return false;
@@ -959,11 +1200,7 @@ bool NchwToNc1hwc0(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-  auto c0 = CubeSizeByType(args.src_data_type);
-  if (c0 < 1) {
-    MS_LOG(ERROR) << "Illegal dtype.";
-    return false;
-  }
+  size_t c0 = 16;
   if (args.device_format == kOpFormat_NC1HWC0_C04) {
     c0 = 4;
   }
@@ -1002,12 +1239,12 @@ bool Nc1hwc0ToNchw(const FormatArgs &args, void *result) {
     MS_LOG(ERROR) << "Invalid host shape, host shape dims:" << args.host_shape.size() << ", expect dims:" << kNchwDims;
     return false;
   }
-  auto size = TypeIdSize(args.src_data_type);
+  auto size = abstract::TypeIdSize(args.src_data_type);
   if (size < 1) {
     MS_LOG(ERROR) << "Illegal dtype.";
     return false;
   }
-  auto total_size = ShapeSize(args.device_shape) * size;
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
   if (total_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
     return false;
@@ -1120,6 +1357,310 @@ bool C1hwncoc0ToNchw(const FormatArgs &args, void *result) {
     }
   }
   return true;
+}
+
+bool Ndc1hwc0ToNcdhw(const FormatArgs &args, void *result) {
+  MS_LOG(DEBUG) << "Trans from ndc1hwc0 to ncdhw";
+  MS_EXCEPTION_IF_NULL(result);
+
+  if (args.host_shape.size() != 5) {
+    MS_LOG(ERROR) << "Illegal host shape dim, expect dim: 5, but got " << args.host_shape.size();
+    return false;
+  }
+  auto size = abstract::TypeIdSize(args.src_data_type);
+  if (size < 1) {
+    MS_LOG(ERROR) << "Illegal dtype.";
+    return false;
+  }
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
+  if (total_size != args.device_size) {
+    MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
+    return false;
+  }
+  auto n = args.host_shape[0];
+  auto c = args.host_shape[1];
+  auto d = args.host_shape[2];
+  auto h = args.host_shape[3];
+  auto w = args.host_shape[4];
+  auto c1 = args.device_shape[2];
+  auto c0 = args.device_shape[5];
+  const size_t cdhw = c * d * h * w;
+  const size_t dhw = d * h * w;
+  const size_t hw = h * w;
+  const size_t dc1hwc0 = d * c1 * h * w * c0;
+  const size_t c1hwc0 = c1 * h * w * c0;
+  const size_t hwc0 = h * w * c0;
+  const size_t wc0 = w * c0;
+
+  for (size_t n_i = 0; n_i < n; n_i++) {
+    size_t n_head = n_i * cdhw;
+    for (size_t c_i = 0; c_i < c; c_i++) {
+      size_t c_head = n_head + c_i * dhw;
+      for (size_t d_i = 0; d_i < d; d_i++) {
+        size_t d_head = c_head + d_i * hw;
+        for (size_t h_i = 0; h_i < h; h_i++) {
+          size_t h_head = d_head + h_i * w;
+          for (size_t w_i = 0; w_i < w; w_i++) {
+            size_t dst_i = h_head + w_i;
+            size_t c1_i = c_i / c0;
+            size_t c0_i = c_i % c0;
+            auto src_idx = n_i * dc1hwc0 + d_i * c1hwc0 + c1_i * hwc0 + h_i * wc0 + w_i * c0 + c0_i;
+            SetData(size, false, src_idx, dst_i, args, result);
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool NcdhwToNdc1hwc0(const FormatArgs &args, void *result) {
+  MS_LOG(DEBUG) << "Trans from ncdhw to ndc1hwc0";
+  MS_EXCEPTION_IF_NULL(result);
+
+  if (args.host_shape.size() != 5) {
+    MS_LOG(ERROR) << "Illegal host shape dim, expect dim: 5, but got " << args.host_shape.size();
+    return false;
+  }
+  auto size = abstract::TypeIdSize(args.src_data_type);
+  if (size < 1) {
+    MS_LOG(ERROR) << "Illegal dtype.";
+    return false;
+  }
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
+  if (total_size != args.device_size) {
+    MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
+    return false;
+  }
+
+  auto n = args.host_shape[0];
+  auto c = args.host_shape[1];
+  auto d = args.host_shape[2];
+  auto h = args.host_shape[3];
+  auto w = args.host_shape[4];
+  auto c0 = kCubeSize;
+  auto c1 = DivCeil(c, c0);
+  const size_t cdhw = c * d * h * w;
+  const size_t dhw = d * h * w;
+  const size_t hw = h * w;
+  const size_t dc1hwc0 = d * c1 * h * w * c0;
+  const size_t c1hwc0 = c1 * h * w * c0;
+  const size_t hwc0 = h * w * c0;
+  const size_t wc0 = w * c0;
+
+  for (size_t n_i = 0; n_i < n; n_i++) {
+    size_t n_head = n_i * dc1hwc0;
+    for (size_t d_i = 0; d_i < d; d_i++) {
+      size_t d_head = n_head + d_i * c1hwc0;
+      for (size_t c1_i = 0; c1_i < c1; c1_i++) {
+        size_t c1_head = d_head + c1_i * hwc0;
+        for (size_t h_i = 0; h_i < h; h_i++) {
+          size_t h_head = c1_head + h_i * wc0;
+          for (size_t w_i = 0; w_i < w; w_i++) {
+            size_t w_head = h_head + w_i * c0;
+            for (size_t c0_i = 0; c0_i < c0; c0_i++) {
+              size_t dst_i = c0_i + w_head;
+              size_t c_i = c0_i + c1_i * c0;
+              size_t src_i = n_i * cdhw + c_i * dhw + d_i * hw + h_i * w + w_i;
+              auto pad_zero = c_i >= c;
+              SetData(size, pad_zero, src_i, dst_i, args, result);
+            }
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool NcdhwToFracZ3D(const FormatArgs &args, void *result) {
+  MS_LOG(DEBUG) << "Trans from ncdhw to frac_z_3d";
+  MS_EXCEPTION_IF_NULL(result);
+
+  if (args.host_shape.size() != 5) {
+    MS_LOG(ERROR) << "Illegal host shape dim, expect dim: 5, but got " << args.host_shape.size();
+    return false;
+  }
+  auto size = abstract::TypeIdSize(args.src_data_type);
+  if (size < 1) {
+    MS_LOG(ERROR) << "Illegal dtype.";
+    return false;
+  }
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
+  if (total_size != args.device_size) {
+    MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
+    return false;
+  }
+
+  auto n = args.host_shape[0];
+  auto c = args.host_shape[1];
+  auto d = args.host_shape[2];
+  auto h = args.host_shape[3];
+  auto w = args.host_shape[4];
+
+  auto n1n0 = DivCeil(n, kCubeSize) * kCubeSize;
+  const size_t c0 = 16;
+  auto c1 = DivCeil(c, c0);
+  auto hw = h * w;
+  auto dhw = d * hw;
+  auto cdhw = c * dhw;
+  auto n1n0c0 = n1n0 * c0;
+  auto wn1n0c0 = w * n1n0c0;
+  auto hwn1n0c0 = h * wn1n0c0;
+  auto c1hwn1n0c0 = c1 * hwn1n0c0;
+
+  for (size_t d_i = 0; d_i < d; d_i++) {
+    for (size_t c1_i = 0; c1_i < c1; c1_i++) {
+      for (size_t h_i = 0; h_i < h; h_i++) {
+        for (size_t w_i = 0; w_i < w; w_i++) {
+          for (size_t n1n0_i = 0; n1n0_i < n1n0; n1n0_i++) {
+            for (size_t c0_i = 0; c0_i < c0; c0_i++) {
+              auto dst_i = d_i * c1hwn1n0c0 + c1_i * hwn1n0c0 + h_i * wn1n0c0 + w_i * n1n0c0 + n1n0_i * c0 + c0_i;
+              // ncdhw
+              size_t src_i = n1n0_i * cdhw + (c1_i * c0 + c0_i) * dhw + d_i * hw + h_i * w + w_i;
+              auto pad_zero = ((c1_i * c0 + c0_i) >= c) || (n1n0_i >= n);
+              SetData(size, pad_zero, src_i, dst_i, args, result);
+            }
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool FracZ3DToNcdhw(const FormatArgs &args, void *result) {
+  MS_LOG(DEBUG) << "Trans from frac_z_3d to ncdhw";
+  MS_EXCEPTION_IF_NULL(result);
+
+  if (args.host_shape.size() != 5) {
+    MS_LOG(ERROR) << "Illegal host shape dim, expect dim: 5, but got " << args.host_shape.size();
+    return false;
+  }
+  auto size = abstract::TypeIdSize(args.src_data_type);
+  if (size < 1) {
+    MS_LOG(ERROR) << "Illegal dtype.";
+    return false;
+  }
+  auto total_size = abstract::ShapeSize(args.device_shape) * size;
+  if (total_size != args.device_size) {
+    MS_LOG(ERROR) << "Illegal total data size, total_size:" << total_size << ", device_size:" << args.device_size;
+    return false;
+  }
+  auto n = args.host_shape[0];
+  auto c = args.host_shape[1];
+  auto d = args.host_shape[2];
+  auto h = args.host_shape[3];
+  auto w = args.host_shape[4];
+  auto c0 = args.device_shape[3];
+  auto c1 = DivCeil(c, kCubeSize);
+  auto n1n0 = DivCeil(n, kCubeSize) * kCubeSize;
+  auto n1n0c0 = n1n0 * c0;
+  auto wn1n0c0 = w * n1n0c0;
+  auto hwn1n0c0 = h * wn1n0c0;
+  auto c1hwn1n0c0 = c1 * hwn1n0c0;
+  auto hw = h * w;
+  auto dhw = d * hw;
+  auto cdhw = c * dhw;
+
+  for (size_t n_i = 0; n_i < n; n_i++) {
+    size_t n_head = n_i * cdhw;
+    for (size_t c_i = 0; c_i < c; c_i++) {
+      size_t c_head = n_head + c_i * dhw;
+      for (size_t d_i = 0; d_i < d; d_i++) {
+        size_t d_head = c_head + d_i * hw;
+        for (size_t h_i = 0; h_i < h; h_i++) {
+          size_t h_head = d_head + h_i * w;
+          for (size_t w_i = 0; w_i < w; w_i++) {
+            size_t dst_i = h_head + w_i;
+            size_t c1_i = c_i / c0;
+            size_t c0_i = c_i % c0;
+            size_t nc_i = n_i;
+            size_t src_i = d_i * c1hwn1n0c0 + c1_i * hwn1n0c0 + h_i * wn1n0c0 + w_i * n1n0c0 + nc_i * c0 + c0_i;
+            SetData(size, false, src_i, dst_i, args, result);
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool NchwFracZTransWithGroups(const FormatArgs &args, void *result, bool to_device, int64_t groups) {
+  MS_LOG(DEBUG) << "Trans format from nchw to frac_z";
+  MS_EXCEPTION_IF_NULL(result);
+  if (args.host_shape.size() != kNchwDims) {
+    MS_LOG(ERROR) << "Invalid host shape, host shape dims:" << args.host_shape.size() << ", expect dims:" << kNchwDims;
+    return false;
+  }
+  auto size = abstract::TypeIdSize(args.src_data_type);
+  if (size < 1) {
+    MS_LOG(ERROR) << "Illegal dtype";
+    return false;
+  }
+  auto n_dim = args.host_shape[kN];
+  auto c_dim = args.host_shape[kC];
+  auto h_dim = args.host_shape[kH];
+  auto w_dim = args.host_shape[kW];
+  size_t d_dim = 1;
+  size_t group_size = LongToSize(groups);
+  auto cin_ori = c_dim;
+  auto cout_ori = n_dim / group_size;
+  if (cin_ori == 0 || cout_ori == 0) {
+    MS_LOG(ERROR) << "cin_ori, cout_ori must not equal to 0";
+    return false;
+  }
+  size_t e_mult = std::min(Lcm(Lcm(cin_ori, kCubeSize) / cin_ori, Lcm(cout_ori, kCubeSize) / cout_ori), group_size);
+  size_t cin_opt = DivCeil(e_mult * cin_ori, kCubeSize) * kCubeSize;
+  size_t cout_opt = DivCeil(e_mult * cout_ori, kCubeSize) * kCubeSize;
+  size_t c1_dim = cin_opt / kCubeSize;
+  size_t dst_size = to_device ? GetShapeSize(args.device_shape) * size : GetShapeSize(args.host_shape) * size;
+  if (dst_size == 0) {
+    return true;
+  }
+  auto ret = memset_s(result, dst_size, 0, dst_size);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memset failed";
+    return false;
+  }
+  for (size_t g = 0; g < group_size; ++g) {
+    for (size_t d = 0; d < d_dim; ++d) {
+      for (size_t c = 0; c < c_dim; ++c) {
+        for (size_t h = 0; h < h_dim; ++h) {
+          for (size_t w = 0; w < w_dim; ++w) {
+            for (size_t n = 0; n < cout_ori; ++n) {
+              size_t e_val = g % e_mult;
+              size_t dst_ci = e_val * cin_ori + c;
+              size_t dst_co = e_val * cout_ori + n;
+              size_t src_co = g * cout_ori + n;
+              size_t temporary = dst_ci % kCubeSize;
+              size_t dev_idx = (g / e_mult) * d_dim * c1_dim * h_dim * w_dim * cout_opt * kCubeSize +
+                               d * c1_dim * h_dim * w_dim * cout_opt * kCubeSize +
+                               (dst_ci / kCubeSize) * h_dim * w_dim * cout_opt * kCubeSize +
+                               h * w_dim * cout_opt * kCubeSize + w * cout_opt * kCubeSize + dst_co * kCubeSize +
+                               temporary;
+              size_t hst_idx =
+                src_co * c_dim * d_dim * h_dim * w_dim + c * d_dim * h_dim * w_dim + d * h_dim * w_dim + h * w_dim + w;
+              if (to_device) {
+                SetData(size, false, hst_idx, dev_idx, args, result);
+              } else {
+                SetData(size, false, dev_idx, hst_idx, args, result);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool NchwToFracZWithGroups(const FormatArgs &args, void *result, int64_t groups) {
+  return NchwFracZTransWithGroups(args, result, true, groups);
+}
+
+bool FracZToNchwWithGroups(const FormatArgs &args, void *result, int64_t groups) {
+  return NchwFracZTransWithGroups(args, result, false, groups);
 }
 }  // namespace trans
 }  // namespace mindspore

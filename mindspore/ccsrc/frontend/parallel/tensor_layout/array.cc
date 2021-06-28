@@ -25,7 +25,7 @@ std::string Array::ToString() const {
   std::ostringstream buffer;
   buffer << "[ ";
   for (auto &element : array_) {
-    buffer << std::to_string(element) + " ";
+    buffer << (std::to_string(element) + " ");
   }
   buffer << "]";
   return buffer.str();
@@ -58,7 +58,7 @@ bool Array::operator==(const Array &shape) const {
   if (GetDimSize() != shape.GetDimSize()) {
     return false;
   }
-  for (uint32_t i = 0; i < GetDimSize(); i++) {
+  for (uint64_t i = 0; i < GetDimSize(); i++) {
     if (GetDimByIdx(i) != shape.GetDimByIdx(i)) {
       return false;
     }

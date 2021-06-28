@@ -96,21 +96,6 @@ TEST_F(TestParser, TestParseGraphSuccess) {
   ASSERT_TRUE(nullptr != func_graph);
 }
 
-TEST_F(TestParser, TestParseGraphFailure) {
-  GetPythonFunction("get_no_return_fn");
-
-  // create parser
-  std::shared_ptr<ParseAst> ast = std::make_shared<ParseAst>(fn);
-  bool succ = ast->InitParseAstInfo();
-  ASSERT_TRUE(succ = true);
-  std::shared_ptr<Parser> parser = std::make_shared<Parser>(ast);
-
-  // parse ast to graph
-  FuncGraphPtr func_graph = parser->ParseFuncGraph();
-  ASSERT_EQ(PARSE_NO_RETURN, parser->errcode());
-  ASSERT_TRUE(nullptr == func_graph);
-}
-
 TEST_F(TestParser, TestParseGraphIf) {
   GetPythonFunction("test_if");
 
@@ -394,6 +379,13 @@ TEST_F(TestParser, TestParseGraphCallVargs) {
   std::shared_ptr<FuncGraphManager> manager = Manage(ret_val);
   bool ret_ = ResolveAll(manager);
   ASSERT_TRUE(ret_);
+}
+
+TEST_F(TestParser, TestParserUndefinedVar) {
+  py::function fn_ = python_adapter::GetPyFn("gtest_input.pipeline.parse.parser_test", "test_parse_undefined_var");
+
+  // parse undefined var
+  EXPECT_THROW({ ParsePythonCode(fn_); }, std::runtime_error);
 }
 }  // namespace parse
 }  // namespace mindspore

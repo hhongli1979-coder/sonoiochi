@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#include "minddata/dataset/util/random.h"
 #include "minddata/mindrecord/include/shard_writer.h"
+#include "debug/common.h"
 #include "utils/ms_utils.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
 #include "./securec.h"
@@ -28,11 +30,9 @@ using mindspore::MsLogLevel::INFO;
 namespace mindspore {
 namespace mindrecord {
 ShardWriter::ShardWriter()
-    : shard_count_(1),
-      header_size_(kDefaultHeaderSize),
-      page_size_(kDefaultPageSize),
-      row_count_(0),
-      schema_count_(1) {}
+    : shard_count_(1), header_size_(kDefaultHeaderSize), page_size_(kDefaultPageSize), row_count_(0), schema_count_(1) {
+  compression_size_ = 0;
+}
 
 ShardWriter::~ShardWriter() {
   for (int i = static_cast<int>(file_streams_.size()) - 1; i >= 0; i--) {
@@ -78,10 +78,16 @@ MSRStatus ShardWriter::GetFullPathFromFileName(const std::vector<std::string> &p
 MSRStatus ShardWriter::OpenDataFiles(bool append) {
   // Open files
   for (const auto &file : file_paths_) {
+    auto realpath = Common::GetRealPath(file);
+    if (!realpath.has_value()) {
+      MS_LOG(ERROR) << "Get real path failed, path=" << file;
+      return FAILED;
+    }
+
     std::shared_ptr<std::fstream> fs = std::make_shared<std::fstream>();
     if (!append) {
       // if not append and mindrecord file exist, return FAILED
-      fs->open(common::SafeCStr(file), std::ios::in | std::ios::binary);
+      fs->open(realpath.value(), std::ios::in | std::ios::binary);
       if (fs->good()) {
         MS_LOG(ERROR) << "MindRecord file already existed, please delete file: " << common::SafeCStr(file);
         fs->close();
@@ -92,14 +98,14 @@ MSRStatus ShardWriter::OpenDataFiles(bool append) {
       // open the mindrecord file to write
       fs->open(common::SafeCStr(file), std::ios::out | std::ios::in | std::ios::binary | std::ios::trunc);
       if (!fs->good()) {
-        MS_LOG(ERROR) << "MindRecord file could not opened.";
+        MS_LOG(ERROR) << "MindRecord file could not opened: " << file;
         return FAILED;
       }
     } else {
       // open the mindrecord file to append
       fs->open(common::SafeCStr(file), std::ios::out | std::ios::in | std::ios::binary);
       if (!fs->good()) {
-        MS_LOG(ERROR) << "MindRecord file could not opened for append.";
+        MS_LOG(ERROR) << "MindRecord file could not opened for append: " << file;
         return FAILED;
       }
     }
@@ -142,11 +148,11 @@ MSRStatus ShardWriter::InitLockFile() {
 MSRStatus ShardWriter::Open(const std::vector<std::string> &paths, bool append) {
   shard_count_ = paths.size();
   if (shard_count_ > kMaxShardCount || shard_count_ == 0) {
-    MS_LOG(ERROR) << "The Shard Count greater than max value or equal to 0.";
+    MS_LOG(ERROR) << "The Shard Count greater than max value(1000) or equal to 0, but got " << shard_count_;
     return FAILED;
   }
   if (schema_count_ > kMaxSchemaCount) {
-    MS_LOG(ERROR) << "The schema Count greater than max value.";
+    MS_LOG(ERROR) << "The schema Count greater than max value(1), but got " << schema_count_;
     return FAILED;
   }
 
@@ -179,17 +185,13 @@ MSRStatus ShardWriter::OpenForAppend(const std::string &path) {
     return FAILED;
   }
   auto json_header = ret1.second;
-  auto ret2 = GetParentDir(path);
+  auto ret2 = GetDatasetFiles(path, json_header["shard_addresses"]);
   if (SUCCESS != ret2.first) {
     return FAILED;
   }
-  std::vector<std::string> real_addresses;
-  for (const auto &path : json_header["shard_addresses"]) {
-    std::string abs_path = ret2.second + string(path);
-    real_addresses.emplace_back(abs_path);
-  }
+  auto addresses = ret2.second;
   ShardHeader header = ShardHeader();
-  if (header.BuildDataset(real_addresses) == FAILED) {
+  if (header.BuildDataset(addresses) == FAILED) {
     return FAILED;
   }
   shard_header_ = std::make_shared<ShardHeader>(header);
@@ -201,9 +203,10 @@ MSRStatus ShardWriter::OpenForAppend(const std::string &path) {
   if (ret == FAILED) {
     return FAILED;
   }
-  ret = Open(real_addresses, true);
+  compression_size_ = shard_header_->GetCompressionSize();
+  ret = Open(addresses, true);
   if (ret == FAILED) {
-    MS_LOG(ERROR) << "Open file failed";
+    MS_LOG(ERROR) << "Invalid file, failed to open file: " << addresses;
     return FAILED;
   }
   shard_column_ = std::make_shared<ShardColumn>(shard_header_);
@@ -562,17 +565,23 @@ int ShardWriter::LockWriter(bool parallel_writer) {
   // Open files
   file_streams_.clear();
   for (const auto &file : file_paths_) {
+    auto realpath = Common::GetRealPath(file);
+    if (!realpath.has_value()) {
+      MS_LOG(ERROR) << "Get real path failed, path=" << file;
+      return -1;
+    }
+
     std::shared_ptr<std::fstream> fs = std::make_shared<std::fstream>();
-    fs->open(common::SafeCStr(file), std::ios::in | std::ios::out | std::ios::binary);
+    fs->open(realpath.value(), std::ios::in | std::ios::out | std::ios::binary);
     if (fs->fail()) {
-      MS_LOG(ERROR) << "File could not opened";
+      MS_LOG(ERROR) << "Invalid file, failed to open file: " << file;
       return -1;
     }
     file_streams_.push_back(fs);
   }
 
   if (shard_header_->FileToPages(pages_file_) == FAILED) {
-    MS_LOG(ERROR) << "Read pages from file failed";
+    MS_LOG(ERROR) << "Invalid data, failed to read pages from file.";
     return -1;
   }
   return fd;
@@ -614,7 +623,9 @@ MSRStatus ShardWriter::WriteRawDataPreCheck(std::map<uint64_t, std::vector<json>
   // compress blob
   if (shard_column_->CheckCompressBlob()) {
     for (auto &blob : blob_data) {
-      blob = shard_column_->CompressBlob(blob);
+      int64_t compression_bytes = 0;
+      blob = shard_column_->CompressBlob(blob, &compression_bytes);
+      compression_size_ += compression_bytes;
     }
   }
 
@@ -658,17 +669,17 @@ MSRStatus ShardWriter::MergeBlobData(const std::vector<string> &blob_fields,
     std::vector<uint8_t> buf(sizeof(uint64_t), 0);
     size_t idx = 0;
     for (auto &field : blob_fields) {
-      auto &blob = row_bin_data.at(field);
-      uint64_t blob_size = blob->size();
+      auto &b = row_bin_data.at(field);
+      uint64_t blob_size = b->size();
       // big edian
       for (size_t i = 0; i < buf.size(); ++i) {
-        buf[buf.size() - 1 - i] = std::numeric_limits<uint8_t>::max() & blob_size;
+        buf[buf.size() - 1 - i] = (std::numeric_limits<uint8_t>::max()) & blob_size;
         blob_size >>= 8u;
       }
       std::copy(buf.begin(), buf.end(), (*output)->begin() + idx);
       idx += buf.size();
-      std::copy(blob->begin(), blob->end(), (*output)->begin() + idx);
-      idx += blob->size();
+      std::copy(b->begin(), b->end(), (*output)->begin() + idx);
+      idx += b->size();
     }
   }
   return SUCCESS;
@@ -1155,8 +1166,8 @@ std::vector<std::pair<int, int>> ShardWriter::BreakIntoShards() {
 
   std::vector<int> v_list(shard_count_);
   std::iota(v_list.begin(), v_list.end(), 0);
-  std::random_device rd;
-  std::mt19937 g(rd());
+
+  std::mt19937 g = mindspore::dataset::GetRandomDevice();
   std::shuffle(v_list.begin(), v_list.end(), g);
   std::unordered_set<int> set(v_list.begin(), v_list.begin() + remains);
 
@@ -1177,6 +1188,11 @@ MSRStatus ShardWriter::WriteShardHeader() {
     MS_LOG(ERROR) << "Shard header is null";
     return FAILED;
   }
+
+  int64_t compression_temp = compression_size_;
+  uint64_t compression_size = compression_temp > 0 ? compression_temp : 0;
+  shard_header_->SetCompressionSize(compression_size);
+
   auto shard_header = shard_header_->SerializeHeader();
   // Write header data to multi files
   if (shard_count_ > static_cast<int>(file_streams_.size()) || shard_count_ > static_cast<int>(shard_header.size())) {
@@ -1289,7 +1305,7 @@ void ShardWriter::SetLastBlobPage(const int &shard_id, std::shared_ptr<Page> &la
 
 MSRStatus ShardWriter::initialize(const std::unique_ptr<ShardWriter> *writer_ptr,
                                   const std::vector<std::string> &file_names) {
-  if (nullptr == writer_ptr) {
+  if (writer_ptr == nullptr) {
     MS_LOG(ERROR) << "ShardWriter pointer is NULL.";
     return FAILED;
   }
@@ -1298,8 +1314,8 @@ MSRStatus ShardWriter::initialize(const std::unique_ptr<ShardWriter> *writer_ptr
     MS_LOG(ERROR) << "Failed to open mindrecord files to writer.";
     return FAILED;
   }
-  (*writer_ptr)->SetHeaderSize(1 << 24);
-  (*writer_ptr)->SetPageSize(1 << 25);
+  (*writer_ptr)->SetHeaderSize(kDefaultHeaderSize);
+  (*writer_ptr)->SetPageSize(kDefaultPageSize);
   return SUCCESS;
 }
 }  // namespace mindrecord

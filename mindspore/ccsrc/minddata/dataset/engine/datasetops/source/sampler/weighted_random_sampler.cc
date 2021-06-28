@@ -27,28 +27,45 @@
 namespace mindspore {
 namespace dataset {
 //  Constructor.
-WeightedRandomSampler::WeightedRandomSampler(int64_t num_samples, const std::vector<double> &weights, bool replacement,
-                                             int64_t samples_per_buffer)
-    : Sampler(num_samples, samples_per_buffer),
-      weights_(weights),
-      replacement_(replacement),
-      sample_id_(0),
-      buffer_id_(0) {}
+WeightedRandomSamplerRT::WeightedRandomSamplerRT(const std::vector<double> &weights, int64_t num_samples,
+                                                 bool replacement, int64_t samples_per_tensor)
+    : SamplerRT(num_samples, samples_per_tensor), weights_(weights), replacement_(replacement), sample_id_(0) {}
 
 // Initialized this Sampler.
-Status WeightedRandomSampler::InitSampler() {
+Status WeightedRandomSamplerRT::InitSampler() {
+  if (is_initialized) {
+    return Status::OK();
+  }
   // Special value of 0 for num_samples means that the user wants to sample the entire set of data.
   // If the user asked to sample more rows than exists in the dataset, adjust the num_samples accordingly.
   if (num_samples_ == 0 || num_samples_ > num_rows_) {
     num_samples_ = num_rows_;
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(num_rows_ > 0 && num_samples_, "num_samples & num_rows need to be positive");
-  CHECK_FAIL_RETURN_UNEXPECTED(samples_per_buffer_ > 0, "samples_per_buffer<=0\n");
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    num_rows_ > 0 && num_samples_,
+    "Invalid parameter, num_samples and num_rows must be greater than 0, but got num_rows: " +
+      std::to_string(num_rows_) + ", num_samples: " + std::to_string(num_samples_));
+  CHECK_FAIL_RETURN_UNEXPECTED(samples_per_tensor_ > 0,
+                               "Invalid parameter, samples_per_tensor(num_samples) must be greater than 0, but got " +
+                                 std::to_string(samples_per_tensor_) + ".\n");
+
+  if (weights_.size() > static_cast<size_t>(num_rows_)) {
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                  "Invalid parameter, size of sample weights must be less than or equal to num of data, "
+                  "otherwise might cause generated id out of bound or other errors, but got weight size: " +
+                    std::to_string(weights_.size()) + ", num of data: " + std::to_string(num_rows_));
+  }
+  if (!replacement_ && (weights_.size() < static_cast<size_t>(num_samples_))) {
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid parameter, without replacement, weight size must be greater than or equal to num_samples, "
+      "but got weight size: " +
+      std::to_string(weights_.size()) + ", num_samples: " + std::to_string(num_samples_));
+  }
 
   // Initialize random generator with seed from config manager
   rand_gen_.seed(GetSeed());
 
-  samples_per_buffer_ = (samples_per_buffer_ > num_samples_) ? num_samples_ : samples_per_buffer_;
+  samples_per_tensor_ = (samples_per_tensor_ > num_samples_) ? num_samples_ : samples_per_tensor_;
 
   if (!replacement_) {
     exp_dist_ = std::make_unique<std::exponential_distribution<>>(1);
@@ -57,11 +74,12 @@ Status WeightedRandomSampler::InitSampler() {
     discrete_dist_ = std::make_unique<std::discrete_distribution<int64_t>>(weights_.begin(), weights_.end());
   }
 
+  is_initialized = true;
   return Status::OK();
 }
 
 // Initialized the computation for generating weighted random numbers without replacement using onepass method.
-void WeightedRandomSampler::InitOnePassSampling() {
+void WeightedRandomSamplerRT::InitOnePassSampling() {
   exp_dist_->reset();
   onepass_ids_.clear();
   std::vector<std::pair<double, int64_t>> val_idx;
@@ -77,9 +95,8 @@ void WeightedRandomSampler::InitOnePassSampling() {
 }
 
 // Reset the internal variable to the initial state and reshuffle the indices.
-Status WeightedRandomSampler::ResetSampler() {
+Status WeightedRandomSamplerRT::ResetSampler() {
   sample_id_ = 0;
-  buffer_id_ = 0;
   rand_gen_.seed(GetSeed());
   if (!replacement_) {
     InitOnePassSampling();
@@ -95,27 +112,31 @@ Status WeightedRandomSampler::ResetSampler() {
 }
 
 // Get the sample ids.
-Status WeightedRandomSampler::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
+Status WeightedRandomSamplerRT::GetNextSample(TensorRow *out) {
   if (weights_.size() > static_cast<size_t>(num_rows_)) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
-                  "number of samples weights is more than num of rows. Might generate id out of bound OR other errors");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                  "Invalid parameter, size of sample weights must be less than or equal to num of data, "
+                  "otherwise might cause generated id out of bound or other errors, but got weight size: " +
+                    std::to_string(weights_.size()) + ", num of data: " + std::to_string(num_rows_));
   }
 
   if (!replacement_ && (weights_.size() < static_cast<size_t>(num_samples_))) {
-    RETURN_STATUS_UNEXPECTED("Without replacement, sample weights less than numSamples");
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid parameter, without replacement, weight size must be greater than or equal to num_samples, "
+      "but got weight size: " +
+      std::to_string(weights_.size()) + ", num_samples: " + std::to_string(num_samples_));
   }
 
   if (sample_id_ == num_samples_) {
-    (*out_buffer) = std::make_unique<DataBuffer>(buffer_id_++, DataBuffer::kDeBFlagEOE);
+    (*out) = TensorRow(TensorRow::kFlagEOE);
   } else {
     if (HasChildSampler()) {
       RETURN_IF_NOT_OK(child_[0]->GetNextSample(&child_ids_));
     }
 
-    (*out_buffer) = std::make_unique<DataBuffer>(buffer_id_++, DataBuffer::kDeBFlagNone);
     std::shared_ptr<Tensor> outputIds;
 
-    int64_t last_id = sample_id_ + samples_per_buffer_;
+    int64_t last_id = sample_id_ + samples_per_tensor_;
     // Handling the return all samples at once, and when last draw is not a full batch.
     if (last_id > num_samples_) {
       last_id = num_samples_;
@@ -138,7 +159,8 @@ Status WeightedRandomSampler::GetNextSample(std::unique_ptr<DataBuffer> *out_buf
       }
 
       if (genId >= num_rows_) {
-        RETURN_STATUS_UNEXPECTED("generated id is bigger than numRows (out of bound).");
+        RETURN_STATUS_UNEXPECTED("Generated indice is out of bound, expect range [0, num_data-1], got indice: " +
+                                 std::to_string(genId) + ", num_data: " + std::to_string(num_rows_ - 1));
       }
 
       if (HasChildSampler()) {
@@ -146,24 +168,33 @@ Status WeightedRandomSampler::GetNextSample(std::unique_ptr<DataBuffer> *out_buf
       }
 
       *id_ptr = genId;
-      id_ptr++;
+      ++id_ptr;
       sample_id_++;
     }
 
-    // Create a TensorTable from that single tensor and push into DataBuffer
-    (*out_buffer)->set_tensor_table(std::make_unique<TensorQTable>(1, TensorRow(1, outputIds)));
+    (*out) = {outputIds};
   }
 
   return Status::OK();
 }
 
-void WeightedRandomSampler::Print(std::ostream &out, bool show_all) const {
+void WeightedRandomSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
   out << "\nSampler: WeightedRandomSampler";
   if (show_all) {
     // Call the super class for displaying any common detailed info
-    Sampler::Print(out, show_all);
+    SamplerRT::SamplerPrint(out, show_all);
     // Then add our own info if any
   }
+}
+
+Status WeightedRandomSamplerRT::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
+  args["sampler_name"] = "WeightedRandomSampler";
+  args["weights"] = weights_;
+  args["replacement"] = replacement_;
+  *out_json = args;
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

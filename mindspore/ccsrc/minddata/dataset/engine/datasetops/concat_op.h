@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,37 +20,21 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <utility>
+#include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/pipeline_op.h"
+#include "minddata/dataset/engine/datasetops/source/sampler/distributed_sampler.h"
 
 namespace mindspore {
 namespace dataset {
 class ConcatOp : public PipelineOp {
  public:
-  // The nested builder class inside of the ConcatOp is used to help manage all of the arguments
-  // for constructing it.  This Concat op is very simple though, so this builder is really just
-  // provided for a consistent look and feel for creators of Dataset operators overall.
-  class Builder {
-   public:
-    // Builder constructor. Creates the builder object.
-    // @note No default args
-    // @return This is a constructor.
-    Builder();
-
-    // Default destructor
-    ~Builder() = default;
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new ConcatOp object
-    Status Build(std::shared_ptr<ConcatOp> *);
-
-   private:
-    int32_t builder_op_connector_size_;
-  };
-
   // Constructor of the ConcatOp.
   // @note The builder class should be used to call it
   // @param op_connector_size - connector size
-  explicit ConcatOp(int32_t op_connector_size);
+  ConcatOp();
+  ConcatOp(const std::shared_ptr<SamplerRT> &sampler, const std::vector<std::pair<int, int>> &children_flag_and_nums,
+           const std::vector<std::pair<int, int>> &children_start_end_index);
 
   // Destructor
   ~ConcatOp() = default;
@@ -72,7 +56,7 @@ class ConcatOp : public PipelineOp {
 
   // All dataset ops operate by launching a thread (see ExecutionTree). This class functor will
   // provide the master loop that drives the logic for performing the work
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status operator()() override;
 
   // Op name getter
@@ -83,13 +67,34 @@ class ConcatOp : public PipelineOp {
   // @return - Status
   Status ComputeColMap() override;
 
- private:
-  Status Verify(int32_t id, const std::unique_ptr<DataBuffer> &buf);
+  /// \brief Gets the number of classes
+  /// \param[out] num_classes the number of classes
+  /// \return Status - The status code return
+  Status GetNumClasses(int64_t *num_classes) override;
 
-  int32_t children_num_;                                     // The num of child of parent node.
+  Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
+  int32_t num_consumers() const override;
+  int32_t num_producers() const override;
+
+  /// Check if the current sample will be taken or dropped
+  /// \return bool
+  bool IgnoreSample();
+
+ private:
+  Status Verify(int32_t id, const TensorRow &tensor_row);
+
   std::unordered_map<std::string, int32_t> column_name_id_;  // Mapping between col index and col name
   std::vector<DataType> data_type_;
   std::vector<dsize_t> data_rank_;
+  std::vector<std::pair<int, int>> children_flag_and_nums_;
+  std::vector<std::pair<int, int>> children_start_end_index_;
+
+  int32_t cur_child_;
+  bool verified_;
+  int64_t sample_number_;
+
+  int32_t num_shard_;
+  int32_t shard_index_;
 };
 }  // namespace dataset
 }  // namespace mindspore

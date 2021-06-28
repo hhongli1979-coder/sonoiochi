@@ -14,34 +14,42 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_lrn_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_lrn_parser.h"
+#include "ops/lrn.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  unique_ptr<schema::LrnT> attr(new schema::LrnT());
+ops::PrimitiveC *OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::LRN>();
+
+  int64_t size = 0;
+  float alpha = 0;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto& attribute_name = onnx_node_attr.name();
-    if (attribute_name == "size") {
-      attr->size = static_cast<int32_t>(onnx_node_attr.i());
-    } else if (attribute_name == "alpha") {
-      attr->alpha = onnx_node_attr.f();
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "alpha") {
+      alpha = onnx_node_attr.f();
     } else if (attribute_name == "beta") {
-      attr->beta = onnx_node_attr.f();
+      prim->set_beta(onnx_node_attr.f());
     } else if (attribute_name == "bias") {
-      attr->bias = onnx_node_attr.f();
+      prim->set_bias(onnx_node_attr.f());
+    } else if (attribute_name == "size") {
+      size = onnx_node_attr.i();
+      prim->set_depth_radius(size / 2);
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Lrn;
-    op->primitive->value.value = attr.release();
+
+  if (size == 0) {
+    MS_LOG(ERROR) << "Divide-by-zero error.";
+    return nullptr;
   }
-  return RET_OK;
+  alpha /= size;
+  prim->set_alpha(alpha);
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxLrnxParser("Lrn", new OnnxLrnParser());
+OnnxNodeRegistrar g_onnxLRNxParser("LRN", new OnnxLrnParser());
 }  // namespace lite
 }  // namespace mindspore
-

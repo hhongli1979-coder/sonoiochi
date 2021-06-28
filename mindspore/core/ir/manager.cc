@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -188,7 +188,7 @@ bool FuncGraphManager::func_graph_j_total(const FuncGraphPtr &fg) const {
   return j_total_->j_total_analysis()[fg];
 }
 
-// add a func graph to this manager, optionally as a root func graph.
+// Add a func graph to this manager, optionally as a root func graph.
 void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (is_root) {
@@ -197,15 +197,29 @@ void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   if (func_graphs_.contains(func_graph)) {
     return;
   }
+
+  // Add func_graph as a managed graph.
   AddIntoManaged(func_graph);
-  std::vector<AnfNodePtr> para = func_graph->parameters();
-  AcquireNodes(para);
-  std::vector<AnfNodePtr> return_vec({func_graph->get_return()});
-  AcquireNodes(return_vec);
+
+  // New nodes to be acquired.
+  std::vector<AnfNodePtr> new_nodes = func_graph->parameters();
+  new_nodes.emplace_back(func_graph->get_return());
+
+  // Acquire all nodes from func_graph.
+  AcquireNodes(new_nodes);
 }
 
-// clear the all information in manager
+// Clear the all information in manager
 void FuncGraphManager::Clear() {
+  for (auto graph : func_graphs_) {
+    graph->DecAttachedMngCnt();
+    if (graph->attached_mng_cnt() == 0) {
+      graph->ClearAllManagerInfo();
+    } else if (graph->attached_mng_cnt() < 0) {
+      MS_LOG(EXCEPTION) << "graph:" << graph->ToString() << " attached cnt not right:" << graph->attached_mng_cnt();
+    }
+  }
+
   func_graphs_.clear();
   all_nodes_.clear();
   node_users_.clear();
@@ -268,19 +282,18 @@ void FuncGraphManager::RemoveRoots() {
 void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(fg);
   if (is_manage_) {
-    if (fg->manager() != nullptr && (&(*fg->manager()) != this)) {
-      MS_LOG(WARNING) << "A func graph can only have one manager.";
+    if (fg->manager() != nullptr && fg->manager().get() != this) {
+      MS_LOG(INFO) << "A func graph can only have one manager.";
     }
-    FuncGraphManagerPtr this_manager = shared_from_this();
-    fg->set_manager(this_manager);
+    fg->set_manager(shared_from_this());
   }
   func_graphs_.add(fg);
+  fg->IncAttachedMngCnt();
 }
 
 void FuncGraphManager::MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users) {
   FuncGraphSet todo(func_graphs);
   std::set<FuncGraphPtr> dropped;
-  // int count = 0;
   while (!todo.empty()) {
     FuncGraphPtr func_graph = todo.pop();
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -305,7 +318,7 @@ void FuncGraphManager::MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool
   for (auto &fg : dropped) {
     MS_EXCEPTION_IF_NULL(fg);
     all_nodes_.difference_update(fg->parameters());
-    (void)func_graphs_.erase(fg);
+    EraseOneGraph(fg.get());
     if (fg->manager().get() == this) {
       fg->set_manager(nullptr);
     }
@@ -379,7 +392,11 @@ FuncGraphSetPtr FuncGraphManager::MaybeDropNodes(const std::vector<AnfNodePtr> &
   FuncGraphSetPtr func_graphs_to_check = std::make_shared<FuncGraphSet>();
   while (!nodes_ordered.empty()) {
     AnfNodePtr node = nodes_ordered.pop();
-    MS_EXCEPTION_IF_NULL(node);
+    if (node == nullptr) {
+      // Here can not call 'MS_EXCEPTION_IF_NULL' to throw exception, this method may be triggered by desctuctor
+      MS_LOG(WARNING) << "Node to be dropped is nullptr";
+      continue;
+    }
     if (!all_nodes_.contains(node)) {
       continue;
     }
@@ -429,10 +446,14 @@ void FuncGraphManager::AddParameter(const FuncGraphPtr &fg, const AnfNodePtr &pa
 }
 
 bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  auto func_graph = old_node->func_graph();
   auto tr = Transact();
   bool success = tr.Replace(old_node, new_node);
   if (success) {
     tr.Commit();
+    if (func_graph != nullptr) {
+      func_graph->ReplaceInOrder(old_node, new_node);
+    }
   }
   return success;
 }
@@ -440,6 +461,12 @@ bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
 void FuncGraphManager::SetEdge(const AnfNodePtr &node, int index, const AnfNodePtr &value) {
   auto tr = Transact();
   tr.SetEdge(node, index, value);
+  tr.Commit();
+}
+
+void FuncGraphManager::AddEdge(const AnfNodePtr &node, const AnfNodePtr &value) {
+  auto tr = Transact();
+  tr.AddEdge(node, value);
   tr.Commit();
 }
 
@@ -466,7 +493,8 @@ void FuncGraphManager::MoveAllCNodeDropGraph(FuncGraphPtr source, FuncGraphPtr t
 
   MoveAllNodes(source, target);
   all_nodes_.difference_update(source->parameters());
-  (void)func_graphs_.erase(source);
+  EraseOneGraph(source.get());
+  source->set_dropped(true);
   if (source->manager().get() == this) {
     source->set_manager(nullptr);
   }
@@ -482,9 +510,9 @@ void FuncGraphManager::AddEdge(AnfNodePtr node, int index, AnfNodePtr input) {
       if (fg->AddFuncGraphUsed(used)) {
         signals_->InvalidateComputer();
       }
-      if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-        fg->AddJFuncGraph(used);
-      }
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
+      fg->AddJValueNode(input);
     }
   } else if (fg != nullptr && fg != input->func_graph()) {
     if (fg->AddFreeVariable(input)) {
@@ -495,7 +523,7 @@ void FuncGraphManager::AddEdge(AnfNodePtr node, int index, AnfNodePtr input) {
 
 void FuncGraphManager::DropEdge(AnfNodePtr node, int index, AnfNodePtr input) {
   auto fg = node->func_graph();
-  if (input->isa<ValueNode>()) {
+  if (fg != nullptr && input->isa<ValueNode>()) {
     fg->DropValueNode(input);
     if (IsValueNode<FuncGraph>(input)) {
       auto used = GetValueNode<FuncGraphPtr>(input);
@@ -503,9 +531,9 @@ void FuncGraphManager::DropEdge(AnfNodePtr node, int index, AnfNodePtr input) {
       if (fg->DropFuncGraphUsed(used)) {
         signals_->InvalidateComputer();
       }
-      if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-        fg->DropJFuncGraph(used);
-      }
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
+      fg->DropJValueNode(input);
     }
   } else if (fg != nullptr && fg != input->func_graph()) {
     if (fg->DropFreeVariable(input)) {
@@ -520,9 +548,9 @@ void FuncGraphManager::MoveAllNodes(FuncGraphPtr source, FuncGraphPtr target) {
   target->CopyFuncGraphCNodesIndex(source);
   target->CopyFreeVariables(source);
   target->CopyFuncGraphsUsed(source);
-  target->CopyJFuncGraphs(source);
-  signals_->InvalidateComputer();
+  target->CopyJValueNodes(source);
   source->ClearAllManagerInfo();
+  signals_->InvalidateComputer();
 }
 
 FuncGraphTransaction FuncGraphManager::Transact() {
@@ -544,6 +572,13 @@ void FuncGraphManager::ParseChanges(const std::vector<Change> &changes, EdgeTupl
         (*rms)[old_node] += 1;
         (*adds)[edge.new_node] += 1;
         edge.root_node->set_input(edge.index, edge.new_node);
+      } break;
+      case Change::kTxAddEdge: {
+        auto edge = args.cast<ArgsOfAddEdge>();
+        auto index = edge.root_node->inputs().size();
+        (*add_edges)[std::make_pair(edge.root_node, std::make_pair(index, edge.new_node))] += 1;
+        (*adds)[edge.new_node] += 1;
+        edge.root_node->add_input(edge.new_node);
       } break;
       case Change::kTxSetParams: {
         auto param = args.cast<ArgsOfSetParams>();
@@ -610,6 +645,18 @@ void FuncGraphManager::CommitChanges(const std::vector<Change> &changes) {
   MaybeDropFuncGraphs(*drop_func_graphs);
 }
 
+void FuncGraphManager::EraseOneGraph(FuncGraph *fg) {
+  MS_EXCEPTION_IF_NULL(fg);
+  size_t erase_cnt = func_graphs_.erase(fg->shared_from_base<FuncGraph>());
+  if (!erase_cnt) {
+    return;
+  }
+  fg->DecAttachedMngCnt();
+  if (fg->attached_mng_cnt() == 0) {
+    fg->ClearAllManagerInfo();
+  }
+}
+
 void FuncGraphTransaction::SetParameters(FuncGraphPtr fg, const std::vector<AnfNodePtr> &params) {
   changes_.emplace_back(Change::kTxSetParams, ArgsOfSetParams{fg, params});
 }
@@ -644,6 +691,15 @@ void FuncGraphTransaction::SetEdge(const AnfNodePtr &src_node, int k, const AnfN
     MS_LOG(EXCEPTION) << "src_node should be a cnode, but cast failed.";
   }
   changes_.emplace_back(Change::kTxSetEdge, ArgsOfSetEdge{cnode, v, IntToSize(k)});
+}
+
+void FuncGraphTransaction::AddEdge(const AnfNodePtr &src_node, const AnfNodePtr &v) {
+  MS_EXCEPTION_IF_NULL(src_node);
+  auto cnode = src_node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    MS_LOG(EXCEPTION) << "src_node should be a cnode, but cast failed.";
+  }
+  changes_.emplace_back(Change::kTxAddEdge, ArgsOfAddEdge{cnode, v});
 }
 
 void FuncGraphTransaction::Commit() {
@@ -789,7 +845,7 @@ void FVTotalComputer::RealRecompute() {
         continue;
       }
       auto curr = fg;
-      while (curr != p) {
+      while (curr != nullptr && curr != p) {
         fv_total_analysis_[curr][iter.first] = iter.second;
         curr = manager->parent(curr);
       }
@@ -876,32 +932,44 @@ void RecursiveComputer::CheckRecursiveGraphs(const FuncGraphPtr &fg, std::list<F
 }
 
 bool FuncGraphJTotalComputer::SeekJ(const FuncGraphPtr &fg, size_t seen_num) {
+  MS_EXCEPTION_IF_NULL(fg);
   if (fg->seen_ == seen_num) {
     MS_LOG(DEBUG) << fg->ToString() << " had been checked";
     return false;
   }
-  auto &j_fgs = fg->j_func_graphs();
-  if (!j_fgs.empty()) {
-    // check g1->J(fg)->g2->g cycle;
-    auto contains_j = std::find_if(j_fgs.begin(), j_fgs.end(), [seen_num](const std::pair<FuncGraphPtr, int> iter) {
-      return iter.first->seen_ != seen_num;
-    });
-    if (contains_j != j_fgs.end()) {
-      MS_LOG(DEBUG) << fg->ToString() << " contains J(" << contains_j->first->ToString() << ")";
+  const auto &j_values = fg->j_value_nodes();
+  if (!j_values.empty()) {
+    auto contains_j =
+      std::find_if(j_values.begin(), j_values.end(), [seen_num](const std::pair<AnfNodePtr, int> &iter) {
+        // check g1->J(fg)->g2->g cycle.
+        if (IsValueNode<FuncGraph>(iter.first)) {
+          auto func_graph = GetValueNode<FuncGraphPtr>(iter.first);
+          return func_graph->seen_ != seen_num;
+        }
+        if (IsValueNode<Primitive>(iter.first)) {
+          // exclude the primitive of J itself.
+          auto prim = GetValueNode<PrimitivePtr>(iter.first);
+          return prim->name() != prim::kPrimJ->name();
+        }
+        return false;
+      });
+    if (contains_j != j_values.end()) {
+      MS_LOG(DEBUG) << fg->ToString() << " contains J(" << contains_j->first->DebugString() << ")";
       return true;
     }
   }
   fg->seen_ = seen_num;
 
-  // check if func graphs used contains J(func_graph);
+  // check if func graphs used contains J(func_graph) or J(Primitive)
   for (auto &item : fg->func_graphs_used()) {
     auto used_g = item.first;
     if (SeekJ(used_g, seen_num)) {
-      MS_LOG(DEBUG) << fg->ToString() << " users func graph " << used_g->ToString() << " which contains J(func_graph)";
+      MS_LOG(DEBUG) << fg->ToString() << " users func graph " << used_g->ToString()
+                    << " which contains J(func_graph) or J(Primitive)";
       return true;
     }
   }
-  MS_LOG(DEBUG) << fg->ToString() << " doesn't contain J(func_graph)";
+  MS_LOG(DEBUG) << fg->ToString() << " doesn't contain J(func_graph) or J(Primitive)";
   return false;
 }
 

@@ -18,22 +18,23 @@ Built-in validators.
 """
 import inspect as ins
 import os
+import re
 from functools import wraps
 
 import numpy as np
 from mindspore._c_expression import typing
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
-    validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_num_parallel_workers, \
-    check_columns, check_pos_int32
+    validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_gnn_list_of_pair_or_ndarray, \
+    check_num_parallel_workers, check_columns, check_pos_int32, check_valid_str
 
 from . import datasets
 from . import samplers
 from . import cache_client
 
 
-def check_imagefolderdatasetv2(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(ImageFolderDatasetV2)."""
+def check_imagefolderdataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(ImageFolderDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -53,13 +54,16 @@ def check_imagefolderdatasetv2(method):
         validate_dataset_param_value(nreq_param_dict, param_dict, dict)
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_mnist_cifar_dataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(ManifestDataset, Cifar10/100Dataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset, Cifar10/100Dataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -71,10 +75,17 @@ def check_mnist_cifar_dataset(method):
         dataset_dir = param_dict.get('dataset_dir')
         check_dir(dataset_dir)
 
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
         check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
@@ -82,7 +93,7 @@ def check_mnist_cifar_dataset(method):
 
 
 def check_manifestdataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(ManifestDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -103,13 +114,16 @@ def check_manifestdataset(method):
 
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_tfrecorddataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(TFRecordDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(TFRecordDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -121,7 +135,7 @@ def check_tfrecorddataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         if not isinstance(dataset_files, (str, list)):
-            raise TypeError("dataset_files should be of type str or a list of strings.")
+            raise TypeError("dataset_files should be type str or a list of strings.")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -129,13 +143,16 @@ def check_tfrecorddataset(method):
 
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_vocdataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(VOCDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(VOCDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -151,17 +168,17 @@ def check_vocdataset(method):
         task = param_dict.get('task')
         type_check(task, (str,), "task")
 
-        mode = param_dict.get('mode')
-        type_check(mode, (str,), "mode")
+        usage = param_dict.get('usage')
+        type_check(usage, (str,), "usage")
 
         if task == "Segmentation":
-            imagesets_file = os.path.join(dataset_dir, "ImageSets", "Segmentation", mode + ".txt")
+            imagesets_file = os.path.join(dataset_dir, "ImageSets", "Segmentation", usage + ".txt")
             if param_dict.get('class_indexing') is not None:
-                raise ValueError("class_indexing is invalid in Segmentation task")
+                raise ValueError("class_indexing is not supported in Segmentation task.")
         elif task == "Detection":
-            imagesets_file = os.path.join(dataset_dir, "ImageSets", "Main", mode + ".txt")
+            imagesets_file = os.path.join(dataset_dir, "ImageSets", "Main", usage + ".txt")
         else:
-            raise ValueError("Invalid task : " + task)
+            raise ValueError("Invalid task : " + task + ".")
 
         check_file(imagesets_file)
 
@@ -170,13 +187,16 @@ def check_vocdataset(method):
         validate_dataset_param_value(nreq_param_dict, param_dict, dict)
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_cocodataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(CocoDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CocoDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -195,7 +215,7 @@ def check_cocodataset(method):
         type_check(task, (str,), "task")
 
         if task not in {'Detection', 'Stuff', 'Panoptic', 'Keypoint'}:
-            raise ValueError("Invalid task type")
+            raise ValueError("Invalid task type: " + task + ".")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
 
@@ -203,8 +223,11 @@ def check_cocodataset(method):
 
         sampler = param_dict.get('sampler')
         if sampler is not None and isinstance(sampler, samplers.PKSampler):
-            raise ValueError("CocoDataset doesn't support PKSampler")
+            raise ValueError("CocoDataset doesn't support PKSampler.")
         check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
@@ -212,7 +235,7 @@ def check_cocodataset(method):
 
 
 def check_celebadataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(CelebADataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CelebADataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -232,22 +255,26 @@ def check_celebadataset(method):
         validate_dataset_param_value(nreq_param_list, param_dict, list)
         validate_dataset_param_value(nreq_param_str, param_dict, str)
 
-        dataset_type = param_dict.get('dataset_type')
-        if dataset_type is not None and dataset_type not in ('all', 'train', 'valid', 'test'):
-            raise ValueError("dataset_type should be one of 'all', 'train', 'valid' or 'test'.")
+        usage = param_dict.get('usage')
+        if usage is not None and usage not in ('all', 'train', 'valid', 'test'):
+            raise ValueError("usage should be 'all', 'train', 'valid' or 'test'.")
 
         check_sampler_shuffle_shard_options(param_dict)
 
         sampler = param_dict.get('sampler')
         if sampler is not None and isinstance(sampler, samplers.PKSampler):
-            raise ValueError("CelebADataset does not support PKSampler.")
+            raise ValueError("CelebADataset doesn't support PKSampler.")
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
     return new_method
 
+
 def check_save(method):
-    """A wrapper that wrap a parameter checker to the save op."""
+    """A wrapper that wraps a parameter checker around the saved operator."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -256,7 +283,7 @@ def check_save(method):
         nreq_param_int = ['num_files']
         nreq_param_str = ['file_name', 'file_type']
         validate_dataset_param_value(nreq_param_int, param_dict, int)
-        if(param_dict.get('num_files') <= 0 or param_dict.get('num_files') > 1000):
+        if (param_dict.get('num_files') <= 0 or param_dict.get('num_files') > 1000):
             raise ValueError("num_files should between {} and {}.".format(1, 1000))
         validate_dataset_param_value(nreq_param_str, param_dict, str)
         if param_dict.get('file_type') != 'mindrecord':
@@ -264,8 +291,47 @@ def check_save(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_tuple_iterator(method):
+    """A wrapper that wraps a parameter checker around the original create_tuple_iterator and create_dict_iterator."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [columns, num_epochs, _, _], param_dict = parse_user_args(method, *args, **kwargs)
+        nreq_param_bool = ['output_numpy']
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        if num_epochs is not None:
+            type_check(num_epochs, (int,), "num_epochs")
+            check_value(num_epochs, [-1, INT32_MAX], "num_epochs")
+
+        if columns is not None:
+            check_columns(columns, "column_names")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_dict_iterator(method):
+    """A wrapper that wraps a parameter checker around the original create_tuple_iterator and create_dict_iterator."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_epochs, _], param_dict = parse_user_args(method, *args, **kwargs)
+        nreq_param_bool = ['output_numpy']
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        if num_epochs is not None:
+            type_check(num_epochs, (int,), "num_epochs")
+            check_value(num_epochs, [-1, INT32_MAX], "num_epochs")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_minddataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(MindDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(MindDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -297,7 +363,7 @@ def check_minddataset(method):
 
 
 def check_generatordataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(GeneratorDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(GeneratorDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -309,21 +375,23 @@ def check_generatordataset(method):
             try:
                 iter(source)
             except TypeError:
-                raise TypeError("source should be callable, iterable or random accessible")
+                raise TypeError("Input `source` function of GeneratorDataset should be callable, iterable or random"
+                                " accessible, commonly it should implement one of the method like yield, __getitem__ or"
+                                " __next__(__iter__).")
 
         column_names = param_dict.get('column_names')
         if column_names is not None:
             check_columns(column_names, "column_names")
         schema = param_dict.get('schema')
         if column_names is None and schema is None:
-            raise ValueError("Neither columns_names not schema are provided.")
+            raise ValueError("Neither columns_names nor schema are provided.")
 
         if schema is not None:
             if not isinstance(schema, datasets.Schema) and not isinstance(schema, str):
                 raise ValueError("schema should be a path to schema file or a schema object.")
 
         # check optional argument
-        nreq_param_int = ["num_samples", "num_parallel_workers", "num_shards", "shard_id"]
+        nreq_param_int = ["max_rowsize", "num_samples", "num_parallel_workers", "num_shards", "shard_id"]
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         nreq_param_list = ["column_types"]
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -334,7 +402,7 @@ def check_generatordataset(method):
         shard_id = param_dict.get("shard_id")
         if (num_shards is None) != (shard_id is None):
             # These two parameters appear together.
-            raise ValueError("num_shards and shard_id need to be passed in together")
+            raise ValueError("num_shards and shard_id need to be passed in together.")
         if num_shards is not None:
             check_pos_int32(num_shards, "num_shards")
             if shard_id >= num_shards:
@@ -343,26 +411,25 @@ def check_generatordataset(method):
         sampler = param_dict.get("sampler")
         if sampler is not None:
             if isinstance(sampler, samplers.PKSampler):
-                raise ValueError("PKSampler is not supported by GeneratorDataset")
-            if not isinstance(sampler, (samplers.SequentialSampler, samplers.DistributedSampler,
-                                        samplers.RandomSampler, samplers.SubsetRandomSampler,
-                                        samplers.WeightedRandomSampler, samplers.Sampler)):
+                raise ValueError("GeneratorDataset doesn't support PKSampler.")
+            if not isinstance(sampler, samplers.BuiltinSampler):
                 try:
                     iter(sampler)
                 except TypeError:
-                    raise TypeError("sampler should be either iterable or from mindspore.dataset.samplers")
+                    raise TypeError("sampler should be either iterable or from mindspore.dataset.samplers.")
 
         if sampler is not None and not hasattr(source, "__getitem__"):
-            raise ValueError("sampler is not supported if source does not have attribute '__getitem__'")
+            raise ValueError("sampler is not supported if source does not have attribute '__getitem__'.")
         if num_shards is not None and not hasattr(source, "__getitem__"):
-            raise ValueError("num_shards is not supported if source does not have attribute '__getitem__'")
+            raise ValueError("num_shards is not supported if source does not have attribute '__getitem__'.")
 
         return method(self, *args, **kwargs)
 
     return new_method
 
+
 def check_random_dataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(RandomDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(RandomDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -378,6 +445,9 @@ def check_random_dataset(method):
 
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
@@ -388,16 +458,16 @@ def check_pad_info(key, val):
     type_check(key, (str,), "key in pad_info")
 
     if val is not None:
-        assert len(val) == 2, "value of pad_info should be a tuple of size 2"
+        if len(val) != 2:
+            raise ValueError("value of pad_info should be a tuple of size 2.")
         type_check(val, (tuple,), "value in pad_info")
 
         if val[0] is not None:
-            type_check(val[0], (list,), "pad_shape")
+            type_check(val[0], (list,), "shape in pad_info")
 
             for dim in val[0]:
                 if dim is not None:
-                    type_check(dim, (int,), "dim in pad_shape")
-                    assert dim > 0, "pad shape should be positive integers"
+                    check_pos_int32(dim, "dim of shape in pad_info")
         if val[1] is not None:
             type_check(val[1], (int, float, str, bytes), "pad_value")
 
@@ -467,8 +537,8 @@ def check_batch(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [batch_size, drop_remainder, num_parallel_workers, per_batch_map,
-         input_columns, pad_info], param_dict = parse_user_args(method, *args, **kwargs)
+        [batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns, output_columns,
+         column_order, pad_info, python_multiprocessing], param_dict = parse_user_args(method, *args, **kwargs)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
             raise TypeError("batch_size should either be an int or a callable.")
@@ -476,32 +546,39 @@ def check_batch(method):
         if callable(batch_size):
             sig = ins.signature(batch_size)
             if len(sig.parameters) != 1:
-                raise ValueError("batch_size callable should take one parameter (BatchInfo).")
+                raise ValueError("callable batch_size should take one parameter (BatchInfo).")
+        else:
+            check_pos_int32(int(batch_size), "batch_size")
 
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(drop_remainder, (bool,), "drop_remainder")
 
         if (pad_info is not None) and (per_batch_map is not None):
-            raise ValueError("pad_info and per_batch_map can't both be set")
+            raise ValueError("pad_info and per_batch_map can't both be set.")
 
         if pad_info is not None:
             type_check(param_dict["pad_info"], (dict,), "pad_info")
             for k, v in param_dict.get('pad_info').items():
                 check_pad_info(k, v)
 
-        if input_columns is not None:
-            check_columns(input_columns, "input_columns")
-
         if (per_batch_map is None) != (input_columns is None):
             # These two parameters appear together.
             raise ValueError("per_batch_map and input_columns need to be passed in together.")
 
         if input_columns is not None:
-            if not input_columns:  # Check whether input_columns is empty.
-                raise ValueError("input_columns can not be empty")
+            check_columns(input_columns, "input_columns")
             if len(input_columns) != (len(ins.signature(per_batch_map).parameters) - 1):
-                raise ValueError("the signature of per_batch_map should match with input columns")
+                raise ValueError("The signature of per_batch_map should match with input columns.")
+
+        if output_columns is not None:
+            check_columns(output_columns, "output_columns")
+
+        if column_order is not None:
+            check_columns(column_order, "column_order")
+
+        if python_multiprocessing is not None:
+            type_check(python_multiprocessing, (bool,), "python_multiprocessing")
 
         return method(self, *args, **kwargs)
 
@@ -544,22 +621,31 @@ def check_map(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [input_columns, _, output_columns, columns_order, num_parallel_workers, python_multiprocessing, cache], _ = \
+        from mindspore.dataset.callback import DSCallback
+        [_, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
+         callbacks], _ = \
             parse_user_args(method, *args, **kwargs)
 
-        nreq_param_columns = ['input_columns', 'output_columns']
+        nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
 
-        if columns_order is not None:
-            type_check(columns_order, (list,), "columns_order")
+        if column_order is not None:
+            type_check(column_order, (list,), "column_order")
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
-        if cache is not None:
-            type_check(cache, (cache_client.DatasetCache,), "cache")
+        check_cache_option(cache)
 
-        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns]):
+        if callbacks is not None:
+            if isinstance(callbacks, (list, tuple)):
+                type_check_list(callbacks, (DSCallback,), "callbacks")
+            else:
+                type_check(callbacks, (DSCallback,), "callbacks")
+
+        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns, column_order]):
             if param is not None:
                 check_columns(param, param_name)
+        if callbacks is not None:
+            type_check(callbacks, (list, DSCallback), "callbacks")
 
         return method(self, *args, **kwargs)
 
@@ -573,9 +659,7 @@ def check_filter(method):
     def new_method(self, *args, **kwargs):
         [predicate, input_columns, num_parallel_workers], _ = parse_user_args(method, *args, **kwargs)
         if not callable(predicate):
-            raise TypeError("Predicate should be a python function or a callable python object.")
-
-        check_num_parallel_workers(num_parallel_workers)
+            raise TypeError("Predicate should be a Python function or a callable Python object.")
 
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
@@ -597,7 +681,8 @@ def check_repeat(method):
 
         type_check(count, (int, type(None)), "repeat")
         if isinstance(count, int):
-            check_value(count, (-1, INT32_MAX), "count")
+            if (count <= 0 and count != -1) or count > INT32_MAX:
+                raise ValueError("count should be either -1 or positive integer.")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -749,6 +834,22 @@ def check_project(method):
     return new_method
 
 
+def check_schema(method):
+    """check the input arguments of Schema.__init__."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [schema_file], _ = parse_user_args(method, *args, **kwargs)
+
+        if schema_file is not None:
+            type_check(schema_file, (str,), "schema_file")
+            check_file(schema_file)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_add_column(method):
     """check the input arguments of add_column."""
 
@@ -759,13 +860,13 @@ def check_add_column(method):
         type_check(name, (str,), "name")
 
         if not name:
-            raise TypeError("Expected non-empty string.")
+            raise TypeError("Expected non-empty string for column name.")
 
         if de_type is not None:
             if not isinstance(de_type, typing.Type) and not check_valid_detype(de_type):
-                raise TypeError("Unknown column type.")
+                raise TypeError("Unknown column type: {}.".format(de_type))
         else:
-            raise TypeError("Expected non-empty string.")
+            raise TypeError("Expected non-empty string for de_type.")
 
         if shape is not None:
             type_check(shape, (list,), "shape")
@@ -777,7 +878,7 @@ def check_add_column(method):
 
 
 def check_cluedataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(CLUEDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CLUEDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -791,15 +892,18 @@ def check_cluedataset(method):
         # check task
         task_param = param_dict.get('task')
         if task_param not in ['AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC', 'CSL']:
-            raise ValueError("task should be AFQMC, TNEWS, IFLYTEK, CMNLI, WSC or CSL")
+            raise ValueError("task should be 'AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC' or 'CSL'.")
 
         # check usage
         usage_param = param_dict.get('usage')
         if usage_param not in ['train', 'test', 'eval']:
-            raise ValueError("usage should be train, test or eval")
+            raise ValueError("usage should be 'train', 'test' or 'eval'.")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
@@ -807,27 +911,24 @@ def check_cluedataset(method):
 
 
 def check_csvdataset(method):
-    """A wrapper that wrap a parameter checker to the original Dataset(CSVDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CSVDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
 
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
 
-        # check num_samples
-        num_samples = param_dict.get('num_samples')
-        check_value(num_samples, [-1, INT32_MAX], "num_samples")
-
         # check field_delim
         field_delim = param_dict.get('field_delim')
-        type_check(field_delim, (str,), 'field delim')
-        if field_delim in ['"', '\r', '\n'] or len(field_delim) > 1:
-            raise ValueError("field_delim is not legal.")
+        if field_delim is not None:
+            type_check(field_delim, (str,), 'field delim')
+            if field_delim in ['"', '\r', '\n'] or len(field_delim) > 1:
+                raise ValueError("field_delim is invalid.")
 
         # check column_defaults
         column_defaults = param_dict.get('column_defaults')
@@ -836,7 +937,7 @@ def check_csvdataset(method):
                 raise TypeError("column_defaults should be type of list.")
             for item in column_defaults:
                 if not isinstance(item, (str, int, float)):
-                    raise TypeError("column type is not legal.")
+                    raise TypeError("column type in column_defaults is invalid.")
 
         # check column_names: must be list of string.
         column_names = param_dict.get("column_names")
@@ -848,13 +949,16 @@ def check_csvdataset(method):
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_textfiledataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(TextFileDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(TextFileDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -866,6 +970,9 @@ def check_textfiledataset(method):
         type_check(dataset_files, (str, list), "dataset files")
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
@@ -911,23 +1018,43 @@ def check_split(method):
     return new_method
 
 
+def check_hostname(hostname):
+    if not hostname or len(hostname) > 255:
+        return False
+    if hostname[-1] == ".":
+        hostname = hostname[:-1]  # strip exactly one dot from the right, if present
+    allowed = re.compile("(?!-)[A-Z\\d-]{1,63}(?<!-)$", re.IGNORECASE)
+    return all(allowed.match(x) for x in hostname.split("."))
+
+
 def check_gnn_graphdata(method):
     """check the input arguments of graphdata."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [dataset_file, num_parallel_workers], _ = parse_user_args(method, *args, **kwargs)
+        [dataset_file, num_parallel_workers, working_mode, hostname,
+         port, num_client, auto_shutdown], _ = parse_user_args(method, *args, **kwargs)
         check_file(dataset_file)
-
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
+        type_check(hostname, (str,), "hostname")
+        if check_hostname(hostname) is False:
+            raise ValueError("The hostname is illegal")
+        type_check(working_mode, (str,), "working_mode")
+        if working_mode not in {'local', 'client', 'server'}:
+            raise ValueError("Invalid working mode, please enter 'local', 'client' or 'server'.")
+        type_check(port, (int,), "port")
+        check_value(port, (1024, 65535), "port")
+        type_check(num_client, (int,), "num_client")
+        check_value(num_client, (1, 255), "num_client")
+        type_check(auto_shutdown, (bool,), "auto_shutdown")
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_gnn_get_all_nodes(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_all_nodes` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_all_nodes` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -940,7 +1067,7 @@ def check_gnn_get_all_nodes(method):
 
 
 def check_gnn_get_all_edges(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_all_edges` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_all_edges` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -953,7 +1080,7 @@ def check_gnn_get_all_edges(method):
 
 
 def check_gnn_get_nodes_from_edges(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_nodes_from_edges` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_nodes_from_edges` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -965,12 +1092,25 @@ def check_gnn_get_nodes_from_edges(method):
     return new_method
 
 
-def check_gnn_get_all_neighbors(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_all_neighbors` function."""
+def check_gnn_get_edges_from_nodes(method):
+    """A wrapper that wraps a parameter checker around the GNN `get_edges_from_nodes` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, neighbour_type], _ = parse_user_args(method, *args, **kwargs)
+        [node_list], _ = parse_user_args(method, *args, **kwargs)
+        check_gnn_list_of_pair_or_ndarray(node_list, "node_list")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_gnn_get_all_neighbors(method):
+    """A wrapper that wraps a parameter checker around the GNN `get_all_neighbors` function."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [node_list, neighbour_type, _], _ = parse_user_args(method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
         type_check(neighbour_type, (int,), "neighbour_type")
@@ -981,27 +1121,27 @@ def check_gnn_get_all_neighbors(method):
 
 
 def check_gnn_get_sampled_neighbors(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_sampled_neighbors` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_sampled_neighbors` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_list, neighbor_nums, neighbor_types], _ = parse_user_args(method, *args, **kwargs)
+        [node_list, neighbor_nums, neighbor_types, _], _ = parse_user_args(method, *args, **kwargs)
 
         check_gnn_list_or_ndarray(node_list, 'node_list')
 
         check_gnn_list_or_ndarray(neighbor_nums, 'neighbor_nums')
         if not neighbor_nums or len(neighbor_nums) > 6:
-            raise ValueError("Wrong number of input members for {0}, should be between 1 and 6, got {1}".format(
+            raise ValueError("Wrong number of input members for {0}, should be between 1 and 6, got {1}.".format(
                 'neighbor_nums', len(neighbor_nums)))
 
         check_gnn_list_or_ndarray(neighbor_types, 'neighbor_types')
         if not neighbor_types or len(neighbor_types) > 6:
-            raise ValueError("Wrong number of input members for {0}, should be between 1 and 6, got {1}".format(
+            raise ValueError("Wrong number of input members for {0}, should be between 1 and 6, got {1}.".format(
                 'neighbor_types', len(neighbor_types)))
 
         if len(neighbor_nums) != len(neighbor_types):
             raise ValueError(
-                "The number of members of neighbor_nums and neighbor_types is inconsistent")
+                "The number of members of neighbor_nums and neighbor_types is inconsistent.")
 
         return method(self, *args, **kwargs)
 
@@ -1009,7 +1149,7 @@ def check_gnn_get_sampled_neighbors(method):
 
 
 def check_gnn_get_neg_sampled_neighbors(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_neg_sampled_neighbors` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_neg_sampled_neighbors` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1025,7 +1165,7 @@ def check_gnn_get_neg_sampled_neighbors(method):
 
 
 def check_gnn_random_walk(method):
-    """A wrapper that wraps a parameter checker to the GNN `random_walk` function."""
+    """A wrapper that wraps a parameter checker around the GNN `random_walk` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1057,23 +1197,23 @@ def check_aligned_list(param, param_name, member_type):
             check_aligned_list(member, param_name, member_type)
 
             if member_have_list not in (None, True):
-                raise TypeError("The type of each member of the parameter {0} is inconsistent".format(
+                raise TypeError("The type of each member of the parameter {0} is inconsistent.".format(
                     param_name))
             if list_len is not None and len(member) != list_len:
-                raise TypeError("The size of each member of parameter {0} is inconsistent".format(
+                raise TypeError("The size of each member of parameter {0} is inconsistent.".format(
                     param_name))
             member_have_list = True
             list_len = len(member)
         else:
             type_check(member, (member_type,), param_name)
             if member_have_list not in (None, False):
-                raise TypeError("The type of each member of the parameter {0} is inconsistent".format(
+                raise TypeError("The type of each member of the parameter {0} is inconsistent.".format(
                     param_name))
             member_have_list = False
 
 
 def check_gnn_get_node_feature(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_node_feature` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_node_feature` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1095,7 +1235,7 @@ def check_gnn_get_node_feature(method):
 
 
 def check_gnn_get_edge_feature(method):
-    """A wrapper that wrap a parameter checker to the GNN `get_edge_feature` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_edge_feature` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1117,7 +1257,7 @@ def check_gnn_get_edge_feature(method):
 
 
 def check_numpyslicesdataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(NumpySlicesDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(NumpySlicesDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1151,6 +1291,45 @@ def check_numpyslicesdataset(method):
                 if column_num != 1:
                     raise ValueError("Num of input column names is {0}, but required is {1} as data is list."
                                      .format(column_num, 1))
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_paddeddataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(PaddedDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        padded_samples = param_dict.get("padded_samples")
+        if not padded_samples:
+            raise ValueError("padded_samples cannot be empty.")
+        type_check(padded_samples, (list,), "padded_samples")
+        type_check(padded_samples[0], (dict,), "padded_element")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_cache_option(cache):
+    """Sanity check for cache parameter"""
+    if cache is not None:
+        type_check(cache, (cache_client.DatasetCache,), "cache")
+
+
+def check_to_device_send(method):
+    """Check the input arguments of send function for TransferDataset."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_epochs], _ = parse_user_args(method, *args, **kwargs)
+
+        if num_epochs is not None:
+            type_check(num_epochs, (int,), "num_epochs")
+            check_value(num_epochs, [-1, INT32_MAX], "num_epochs")
 
         return method(self, *args, **kwargs)
 

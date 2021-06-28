@@ -20,7 +20,9 @@
 #include <sentencepiece_processor.h>
 #include <fstream>
 
+#include "debug/common.h"
 #include "utils/ms_utils.h"
+#include "utils/utils.h"
 #include "minddata/dataset/util/path.h"
 
 namespace mindspore {
@@ -28,7 +30,7 @@ namespace dataset {
 
 SentencePieceVocab::SentencePieceVocab() : model_proto_("") {}
 
-Status SentencePieceVocab::BuildFromFile(const std::vector<std::string> &path_list, const int vocab_size,
+Status SentencePieceVocab::BuildFromFile(const std::vector<std::string> &path_list, const int32_t vocab_size,
                                          const float character_coverage, const SentencePieceModel model_type,
                                          const std::unordered_map<std::string, std::string> &params,
                                          std::shared_ptr<SentencePieceVocab> *vocab) {
@@ -73,7 +75,8 @@ Status SentencePieceVocab::BuildFromFile(const std::vector<std::string> &path_li
   std::string model_proto;
   sentencepiece::util::Status s_status = sentencepiece::SentencePieceTrainer::Train(unorder_map, nullptr, &model_proto);
   if (!s_status.ok()) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, s_status.message());
+    std::string err_msg = "SentencePieceVocab: " + std::string(s_status.message());
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
   }
   vocab->get()->set_model_proto(model_proto);
 
@@ -85,22 +88,35 @@ Status SentencePieceVocab::SaveModel(const std::shared_ptr<SentencePieceVocab> *
   char real_path[PATH_MAX] = {0};
 
   if (path.size() >= PATH_MAX) {
-    RETURN_STATUS_UNEXPECTED("sentence model path is invalid.");
+    RETURN_STATUS_UNEXPECTED(
+      "SentencePieceVocab: sentence model path is invalid for "
+      "path length longer than 4096.");
   }
 #if defined(_WIN32) || defined(_WIN64)
   if (_fullpath(real_path, common::SafeCStr(path), PATH_MAX) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("sentence model path is invalid.");
+    RETURN_STATUS_UNEXPECTED(
+      "SentencePieceVocab: sentence model path is invalid for "
+      "path length longer than 4096.");
   }
 #else
   if (realpath(common::SafeCStr(path), real_path) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("sentence model path is invalid.");
+    RETURN_STATUS_UNEXPECTED("SentencePieceVocab: sentence model path: " + path +
+                             " is not existed or permission denied.");
   }
 #endif
 
   std::string abs_real_path = (Path(real_path) / Path(filename)).toString();
-  std::ofstream os_file(abs_real_path, std::ios::out);
+  auto realpath = Common::GetRealPath(abs_real_path);
+  if (!realpath.has_value()) {
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + abs_real_path);
+  }
+
+  std::ofstream os_file(realpath.value(), std::ios::out);
   (void)os_file.write(vocab->get()->model_proto().data(), vocab->get()->model_proto().size());
   os_file.close();
+
+  ChangeFileMode(realpath.value(), S_IRUSR | S_IWUSR);
+
   return Status::OK();
 }
 

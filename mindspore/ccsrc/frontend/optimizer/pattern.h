@@ -23,8 +23,8 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
-#include "utils/primitive_py.h"
-#include "utils/tensor_py.h"
+#include "pybind_api/ir/primitive_py.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace opt {
@@ -36,12 +36,16 @@ class MatchResult;
 using MatchResultPtr = std::shared_ptr<MatchResult>;
 class Pattern;
 using PatternPtr = std::shared_ptr<Pattern>;
-class IsPrimTypeOf;
-using IsPrimTypeOfPtr = std::shared_ptr<IsPrimTypeOf>;
-class CallWith;
-using CallWithPtr = std::shared_ptr<CallWith>;
+class Prim;
+using PrimPtr = std::shared_ptr<Prim>;
+class Call;
+using CallPtr = std::shared_ptr<Call>;
 class NewTensor;
 using NewTensorPtr = std::shared_ptr<NewTensor>;
+class NewParameter;
+using NewParameterPtr = std::shared_ptr<NewParameter>;
+class Imm;
+using ImmPtr = std::shared_ptr<Imm>;
 struct PatternHasher;
 struct PatternEqual;
 using PatternNodeMap = std::unordered_map<PatternPtr, AnfNodePtr, PatternHasher, PatternEqual>;
@@ -49,19 +53,19 @@ using PatternNodeMap = std::unordered_map<PatternPtr, AnfNodePtr, PatternHasher,
 class Pattern : public Base {
  public:
   Pattern() : unique_name_(std::to_string(g_id_++)) {}
+  ~Pattern() = default;
   virtual MatchResultPtr match(const AnfNodePtr &node) { return nullptr; }
   virtual bool operator==(const Pattern &other) const { return unique_name_ == other.unique_name_; }
   string unique_name() const { return unique_name_; }
   vector<PatternPtr> inputs() { return inputs_; }
-  bool should_replace() { return should_replace_; }
   virtual void reset() {}
+  static void reset_gid() { g_id_ = 0; }
 
  protected:
-  static int g_id_;
+  static int64_t g_id_;
   // NOTE: To ensure uniqueness of the name, raise g_id_ by 1 every time a pattern got constructed
   string unique_name_;
   vector<PatternPtr> inputs_;
-  bool should_replace_ = true;
 };
 
 struct PatternEqual {
@@ -79,67 +83,65 @@ struct PatternHasher {
   }
 };
 
-class IsPrimTypeOf : public Pattern {
+class Prim : public Pattern {
  public:
-  IsPrimTypeOf() { unique_name_ = std::to_string(g_id_++); }
-  IsPrimTypeOf(vector<PrimitivePyPtr> prims, string name, bool should_replace)
-      : primitives_(prims), name_(name), matched_prim_(nullptr) {
-    unique_name_ = std::to_string(g_id_++) + "_" + name;
-    should_replace_ = should_replace;
-    if (!should_replace) {
-      matched_prim_ = prims[0];
+  Prim() { unique_name_ = std::to_string(g_id_++); }
+  ~Prim() = default;
+  Prim(vector<py::object> prim_objs, string name) : name_(name) {
+    unique_name_ = std::to_string(g_id_++) + "Prim_" + name;
+    for (auto &prim_obj : prim_objs) {
+      if (py::isinstance<PrimitivePyAdapter>(prim_obj)) {
+        auto prim_adapter = prim_obj.cast<PrimitivePyAdapterPtr>();
+        primitives_.push_back(std::make_shared<PrimitivePy>(prim_obj, prim_adapter));
+      } else if (py::isinstance<py::str>(prim_obj)) {
+        std::string prim_name = prim_obj.cast<py::str>();
+        primitives_.push_back(std::make_shared<PrimitivePy>(prim_name));
+      } else {
+        MS_LOG(EXCEPTION) << "Parameter of Prim::__init__ must be Primitive_ type or Prim name, please check input.";
+      }
     }
+    // Default using the first prim to build target
+    matched_prim_ = primitives_[0];
   }
-  IsPrimTypeOf(vector<string> types, string name, bool should_replace) : types_(types), name_(name) {
-    unique_name_ = std::to_string(g_id_++) + "_" + name;
-    // Make primitives_
-    for (auto &iter : types) {
-      primitives_.push_back(std::make_shared<PrimitivePy>(iter, py::cast(nullptr)));
-    }
-    should_replace_ = should_replace;
-    if (!should_replace) {
-      matched_prim_ = primitives_[0];
-    }
-  }
-  MS_DECLARE_PARENT(IsPrimTypeOf, Pattern);
+  MS_DECLARE_PARENT(Prim, Pattern);
   MatchResultPtr match(const AnfNodePtr &node) override;
   PrimitivePyPtr matched_primitive() { return matched_prim_; }
   void reset() override {
-    if (should_replace_) {
-      matched_prim_ = nullptr;
-    }
+    // Init before reset
+    MS_EXCEPTION_IF_NULL(matched_prim_);
+    matched_prim_ = primitives_[0];
   }
 
  private:
-  vector<string> types_;
   vector<PrimitivePyPtr> primitives_;
   string name_;
-  PrimitivePyPtr matched_prim_;
+  PrimitivePyPtr matched_prim_{nullptr};
 };
 
-class CallWith : public Pattern {
+class Call : public Pattern {
  public:
-  CallWith() { unique_name_ = std::to_string(g_id_++); }
-  CallWith(PatternPtr prim_pattern, vector<PatternPtr> inputs, bool should_replace) {
+  Call() { unique_name_ = std::to_string(g_id_++); }
+  ~Call() = default;
+  Call(PatternPtr prim_pattern, vector<PatternPtr> inputs) {
     // NOTE: should_replace is ignored in this case, since each sub-pattern has its own setting
     prim_pattern_ = prim_pattern;
-    unique_name_ = std::to_string(g_id_++) + prim_pattern->unique_name();
+    unique_name_ = std::to_string(g_id_++) + "Call_" + prim_pattern->unique_name();
     inputs_ = inputs;
-    should_replace_ = should_replace;
   }
-  CallWith(PrimitivePyPtr prim, vector<PatternPtr> inputs, bool should_replace) {
-    prim_ = prim;
-    unique_name_ = std::to_string(g_id_++) + prim_->ToString();
+  Call(py::object prim_obj, vector<PatternPtr> inputs) {
+    if (py::isinstance<PrimitivePyAdapter>(prim_obj)) {
+      auto prim_adapter = prim_obj.cast<PrimitivePyAdapterPtr>();
+      prim_ = std::make_shared<PrimitivePy>(prim_obj, prim_adapter);
+    } else if (py::isinstance<py::str>(prim_obj)) {
+      std::string prim_name = prim_obj.cast<py::str>();
+      prim_ = std::make_shared<PrimitivePy>(prim_name);
+    } else {
+      MS_LOG(EXCEPTION) << "Parameter of Call::__init__ must be Primitive_ type or Prim name, please check input.";
+    }
+    unique_name_ = std::to_string(g_id_++) + "Call_" + prim_->ToString();
     inputs_ = inputs;
-    should_replace_ = should_replace;
   }
-  CallWith(string prim_str, vector<PatternPtr> inputs, bool should_replace) {
-    prim_ = std::make_shared<PrimitivePy>(prim_str, py::cast(nullptr));
-    unique_name_ = std::to_string(g_id_++) + prim_->ToString();
-    inputs_ = inputs;
-    should_replace_ = should_replace;
-  }
-  MS_DECLARE_PARENT(CallWith, Pattern);
+  MS_DECLARE_PARENT(Call, Pattern);
   MatchResultPtr match(const AnfNodePtr &node) override;
   PrimitivePtr prim_value() { return prim_; }
   PatternPtr prim_pattern() { return prim_pattern_; }
@@ -151,49 +153,55 @@ class CallWith : public Pattern {
   string name_;
 };
 
-class IsIn : public Pattern {
+class OneOf : public Pattern {
  public:
-  IsIn() { unique_name_ = std::to_string(g_id_++); }
-  explicit IsIn(vector<PatternPtr> patterns) : patterns_(patterns) {
-    unique_name_ = std::to_string(g_id_++);
+  OneOf() { unique_name_ = std::to_string(g_id_++); }
+  ~OneOf() = default;
+  explicit OneOf(vector<PatternPtr> patterns) : patterns_(patterns) {
+    unique_name_ = std::to_string(g_id_++) + "OneOf";
     for (auto &iter : patterns) {
       unique_name_ = unique_name_ + "_" + iter->unique_name();
     }
   }
-  MS_DECLARE_PARENT(IsIn, Pattern);
+  MS_DECLARE_PARENT(OneOf, Pattern);
   MatchResultPtr match(const AnfNodePtr &node) override;
 
  private:
   vector<PatternPtr> patterns_;
 };
 
-class IsNot : public Pattern {
+class NoneOf : public Pattern {
  public:
-  IsNot() { unique_name_ = std::to_string(g_id_++); }
-  explicit IsNot(vector<PatternPtr> patterns) : patterns_(patterns) {
-    unique_name_ = std::to_string(g_id_++);
+  NoneOf() { unique_name_ = std::to_string(g_id_++); }
+  ~NoneOf() = default;
+  explicit NoneOf(vector<PatternPtr> patterns) : patterns_(patterns) {
+    unique_name_ = std::to_string(g_id_++) + "NoneOf";
     for (auto &iter : patterns) {
-      unique_name_ = "IsNot_" + unique_name_ + "_" + iter->unique_name();
+      unique_name_ = unique_name_ + "_" + iter->unique_name();
     }
   }
-  MS_DECLARE_PARENT(IsNot, Pattern);
+  MS_DECLARE_PARENT(NoneOf, Pattern);
   MatchResultPtr match(const AnfNodePtr &node) override;
 
  private:
   vector<PatternPtr> patterns_;
 };
 
-class AnyPattern : public Pattern {
+class Any : public Pattern {
  public:
-  AnyPattern() { unique_name_ = std::to_string(g_id_++) + "_AnyPattern"; }
-  MS_DECLARE_PARENT(AnyPattern, Pattern);
+  Any() { unique_name_ = std::to_string(g_id_++) + "_Any"; }
+  ~Any() = default;
+  MS_DECLARE_PARENT(Any, Pattern);
   MatchResultPtr match(const AnfNodePtr &node) override;
 };
 
 class NewTensor : public Pattern {
  public:
   NewTensor() { unique_name_ = std::to_string(g_id_++); }
-  explicit NewTensor(tensor::TensorPtr input_tensor) : input_tensor_(input_tensor) { should_replace_ = false; }
+  ~NewTensor() = default;
+  explicit NewTensor(tensor::TensorPtr input_tensor) : input_tensor_(input_tensor) {
+    unique_name_ = std::to_string(g_id_++) + "NewTensor";
+  }
   MS_DECLARE_PARENT(NewTensor, Pattern);
   MatchResultPtr match(const AnfNodePtr &node) override {
     MS_LOG(EXCEPTION) << "Find NewTensor in pattern, NewTensor should only appear in the target.\n";
@@ -204,11 +212,58 @@ class NewTensor : public Pattern {
   tensor::TensorPtr input_tensor_;
 };
 
+class NewParameter : public Pattern {
+ public:
+  NewParameter() { unique_name_ = std::to_string(g_id_++); }
+  explicit NewParameter(string para_name, tensor::TensorPtr default_tensor, bool requires_grad, bool layerwise_parallel)
+      : para_name_(para_name), requires_grad_(requires_grad), layerwise_parallel_(layerwise_parallel) {
+    unique_name_ = std::to_string(g_id_++) + "NewParameter_" + para_name;
+    default_tensor_ = std::make_shared<tensor::Tensor>(*default_tensor.get());
+    built_ = false;
+  }
+  ~NewParameter() = default;
+  MS_DECLARE_PARENT(NewParameter, Pattern);
+  MatchResultPtr match(const AnfNodePtr &node) override {
+    MS_LOG(EXCEPTION) << "Find NewParameter in pattern, NewParameter should only appear in the target.\n";
+  }
+  string para_name() { return para_name_; }
+  tensor::TensorPtr default_tensor() { return default_tensor_; }
+  bool requires_grad() { return requires_grad_; }
+  bool layerwise_parallel() { return layerwise_parallel_; }
+  bool built() { return built_; }
+  void set_built(bool built) { built_ = built; }
+  void reset() override { built_ = false; }
+  bool should_last() { return last_across_passes_; }
+  void set_last(bool last) { last_across_passes_ = last; }
+
+ private:
+  string para_name_;
+  bool requires_grad_;
+  bool layerwise_parallel_;
+  bool last_across_passes_{false};
+  bool built_;
+  tensor::TensorPtr default_tensor_;
+};
+
+class Imm : public Pattern {
+ public:
+  Imm() { unique_name_ = std::to_string(g_id_++); }
+  explicit Imm(int value) : value_(value) { unique_name_ = std::to_string(g_id_++) + "Imm_" + std::to_string(value); }
+  ~Imm() = default;
+  MS_DECLARE_PARENT(Imm, Pattern);
+  MatchResultPtr match(const AnfNodePtr &node) override;
+  int value() { return value_; }
+
+ private:
+  int64_t value_;
+};
+
 class MatchResult {
  public:
   MatchResult() {}
+  ~MatchResult() = default;
   void add_entry(PatternPtr pattern, AnfNodePtr node) { match_result_[pattern] = node; }
-  PatternNodeMap _result() { return match_result_; }
+  const PatternNodeMap &result() { return match_result_; }
   AnfNodePtr get_node(const PatternPtr &pattern);
   void merge(const MatchResultPtr &other_result);
   void clear() { match_result_.clear(); }

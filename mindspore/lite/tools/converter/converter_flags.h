@@ -14,29 +14,33 @@
  * limitations under the License.
  */
 
-#ifndef CONVERTER_FLAGS_H
-#define CONVERTER_FLAGS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
 
 #include <string>
+#include <vector>
+#include "include/registry/framework.h"
 #include "tools/common/flag_parser.h"
+#include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 using mindspore::schema::QuantType;
+using mindspore::schema::QuantType_AwareTraining;
 using mindspore::schema::QuantType_PostTraining;
 using mindspore::schema::QuantType_QUANT_NONE;
-using mindspore::schema::QuantType_AwareTrainning;
 using mindspore::schema::QuantType_WeightQuant;
-using mindspore::schema::QuantType_PostTraining;
-using mindspore::schema::QuantType_PostTraining;
 namespace converter {
-enum FmkType {
-  FmkType_TF = 0,
-  FmkType_CAFFE = 1,
-  FmkType_ONNX = 2,
-  FmkType_MS = 3,
-  FmkType_TFLITE = 4
+enum ParallelSplitType { SplitNo = 0, SplitByUserRatio = 1, SplitByUserAttr = 2 };
+constexpr auto kMaxSplitRatio = 10;
+constexpr auto kComputeRate = "computeRate";
+constexpr auto kSplitDevice0 = "device0";
+constexpr auto kSplitDevice1 = "device1";
+struct ParallelSplitConfig {
+  ParallelSplitType parallel_split_type_ = SplitNo;
+  std::vector<int64_t> parallel_compute_rates_;
+  std::vector<std::string> parallel_devices_;
 };
 
 class Flags : public virtual mindspore::lite::FlagParser {
@@ -45,14 +49,21 @@ class Flags : public virtual mindspore::lite::FlagParser {
 
   ~Flags() override = default;
 
+  int InitInputOutputDataType();
+
+  int InitFmk();
+
+  bool IsValidNum(const std::string &str, int *num);
+
+  int QuantParamInputCheck();
+
+  int InitQuantParam();
+
+  int InitTrainModel();
+
+  int InitConfigFile();
+
   int Init(int argc, const char **argv);
-
- private:
-  bool ValidateString(std::string pattern, std::string input);
-
-  //  int ValidateAwareQuantizerCLI();
-  //
-  //  int ValidateWeighQuantCLI();
 
  public:
   std::string modelFile;
@@ -60,29 +71,39 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string fmkIn;
   FmkType fmk;
   std::string weightFile;
-  std::string inputArrays;
-  std::string outputArrays;
-  std::string inputShapes;
+  TypeId inputDataType;
+  TypeId outputDataType;
+  std::string saveFP16Str = "off";
+  bool saveFP16 = false;
   // used for quantization
-  std::string quantTypeIn;
-  QuantType quantType;
-  std::string inferenceType;
-  // used for parse aware trainning
-  std::string inputInferenceTypeIn;
-  //  mindspore::predict::DataType inputInferenceType = DataType_DT_FLOAT;
-  int inputInferenceType = 0;
-  std::string stdDev;
-  std::string mean;
+  std::string quantTypeStr;
+  schema::QuantType quantType;
+  std::string inputDataTypeStr;
+  std::string outputDataTypeStr;
   // used for post-trainning-weight
-  std::string quantSize;
-  std::string bitNum;
+  std::string quantWeightSizeStr;
+  int quantWeightSize;
+  std::string bitNumIn;
+  int bitNum;
+  ParallelSplitConfig parallel_split_config_{};
   std::string configFile;
-  bool formatTrans = true;
-  std::string convWeightQuantChannelThreshold;
+  std::string quantWeightChannelStr;
+  int quantWeightChannel;
+  std::string trainModelIn;
+  bool trainModel = false;
+  std::vector<std::string> pluginsPath;
+  bool disableFusion = false;
+  std::string dec_key = "";
+  std::string dec_mode = "AES-GCM";
 };
+
+bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config);
+
+std::string GetStrFromConfigFile(const std::string &file, const std::string &target_key);
+
+std::vector<std::string> SplitStringToVector(const std::string &raw_str, const char &delimiter);
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore
 
 #endif
-

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_MODEL_PARSER_H
-#define MS_ONNX_MODEL_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_MODEL_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_MODEL_PARSER_H
 
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl.h>
@@ -26,55 +26,85 @@
 #include <vector>
 #include <memory>
 #include <set>
+#include <unordered_map>
 #include "securec/include/securec.h"
-#include "mindspore/lite/tools/converter/model_parser.h"
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
-#include "tools/common/tensor_util.h"
+#include "tools/converter/model_parser.h"
+#include "include/registry/model_parser_registry.h"
+#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include "proto/onnx.pb.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 class OnnxModelParser : public ModelParser {
  public:
-  OnnxModelParser();
-  virtual ~OnnxModelParser();
-  MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  OnnxModelParser() = default;
+
+  ~OnnxModelParser() override = default;
+
+  FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
+
+  static int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
+
+  static TypeId GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
+  static STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor,
+                                   const tensor::TensorPtr &param_value_lite);
+  STATUS InitOriginModel(const std::string &model_file);
 
  private:
-  TypeId GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
-  std::vector<int32_t> GetDimsFromOnnxValue(const onnx::ValueInfoProto &onnx_value);
-  STATUS ReadOnnxModelFromBinary(const std::string &modelFile, google::protobuf::Message *model_proto);
-  STATUS SetGraphConstTensor(const onnx::GraphProto &onnx_graph, TensorCache *tensor_cache);
-  STATUS SetGraphInputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
-  STATUS SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
-  STATUS AddTensorCache(const onnx::ValueInfoProto &proto, schema::TensorT *tensor);
-  STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
-                              const onnx::NodeProto &onnx_node,
-                              schema::CNodeT *dst_op,
-                              schema::TensorT *dst_tensor, TensorCache *tensor_cache);
-  void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph,
-                         const onnx::NodeProto &onnx_node,
-                         schema::MetaGraphT *graph,
-                         TensorCache *tensor_cache);
-  STATUS ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache);
-  STATUS ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                           const string &onnx_op_type, schema::CNodeT *dst_op);
-  void SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
-                        schema::TensorT *dst_tensor, TensorCache *tensor_cache);
-  STATUS SetOpInputIndex(const std::vector<string> &node_inputs,
-                         schema::CNodeT *dst_op,
-                         const onnx::NodeProto &onnx_node,
-                         TensorCache *tensor_cache);
-  STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, schema::CNodeT *dst_op, TensorCache *tensor_cache);
-  STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_init_value, schema::TensorT *tensor);
-  STATUS SetAllTensors(const TensorCache &tensor_cache, schema::MetaGraphT *graphDef);
-  void FindGraphInputAndConst(const onnx::GraphProto &onnx_graph);
-
- private:
-  std::vector<string> graphInputNames;
-  std::vector<string> graphConstNames;
+  STATUS ConvertNodes(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
+                      std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, std::vector<AnfNodePtr> *graph_inputs,
+                      const std::string &root_node_name);
+  STATUS ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
+                          std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
+                          std::vector<AnfNodePtr> *graph_inputs, const std::string &root_node_name);
+  static STATUS ConvertConstTensors(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
+                                    std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map);
+  static STATUS ConvertGraphInputs(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
+                                   std::unordered_map<std::string, AnfNodePtr> *nodes_map);
+  static STATUS ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
+                                    const std::unordered_map<std::string, AnfNodePtr> &anf_nodes_map);
+  static STATUS BuildReturnNode(const FuncGraphPtr &func_graph_ptr, const std::vector<AnfNodePtr> &return_inputs);
+  static STATUS BuildParameterNode(const ParameterPtr &parameter_node, const onnx::TensorProto &tensor);
+  STATUS BuildParameterNodeForQuantParam(const void *data, const std::string &name, TypeId type);
+  STATUS BuildCNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
+                    std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, std::vector<AnfNodePtr> *graph_inputs,
+                    ops::PrimitiveC *primitive_c, std::string loop_name);
+  static STATUS BuildOpOutputs(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
+                               std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, const CNodePtr &cnode);
+  STATUS ConvertOpQuantParams(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c);
+  STATUS ParseQuantParam(const onnx::NodeProto &onnx_node);
+  STATUS SetTensorQuantParam(const std::string &tensor_name, std::vector<schema::QuantParamT> *quant_params);
+  STATUS SetTensorQuantParamFromNode(const std::string &tensor_name, std::vector<schema::QuantParamT> *quant_params);
+  STATUS CopyTensorQuantParam(const std::string &tensor_name, schema::QuantParamT *quant_param, bool scale_or_not);
+  STATUS ConvertLoopOnnxNode(const onnx::NodeProto &onnx_node,
+                             std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
+                             const std::string &root_node_name);
+  STATUS ConvertIfOnnxNode(const onnx::NodeProto &onnx_node, std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
+                           const std::string &root_node_name);
+  STATUS AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::vector<AnfNodePtr> *return_new_inputs,
+                            const std::string &loop_node_name, std::vector<AnfNodePtr> *body_graph_inputs,
+                            int act_output_num);
+  STATUS AddTensorListStackNode(const AnfNodePtr &root_while_node, const onnx::NodeProto &onnx_node, int act_output_num,
+                                int body_output_size);
+  static STATUS BuildCondGraph(const FuncGraphPtr &cond_graph, const AnfNodePtr &root_while_node, int inputs_num,
+                               const std::string &cond_graph_name);
+  STATUS ConvertIfSubgraph(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &anf_graph,
+                           const std::string &subgrah_name, const std::string &if_node_name,
+                           const std::string &root_node_name);
+  STATUS WeightFormatTransform(const std::set<FuncGraphPtr> &all_func_graphs);
+  STATUS HardCodeONNX(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info, const FuncGraphPtr &graph);
+  int DoWeightFormatTransform(const CNodePtr &conv_node, const AnfNodePtr &weight_node, const FuncGraphPtr &graph,
+                              schema::Format weight_src_format, schema::Format weight_dst_format);
+  onnx::ModelProto onnx_model_;
+  onnx::GraphProto onnx_root_graph_;
+  std::vector<FuncGraphPtr> all_subgraphs_;
+  std::unordered_map<std::string, AnfNodePtr> anf_nodes_map_;
+  std::unordered_map<std::string, std::unordered_map<std::string, AnfNodePtr> *> control_nodes_map_;
+  std::unordered_map<std::string, std::string> child_root_map_;  // for nest control flow node
+  QuantType quant_type_ = schema::QuantType_QUANT_NONE;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MS_ONNX_MODEL_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_MODEL_PARSER_H

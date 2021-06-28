@@ -17,26 +17,16 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_BAIS_ADD_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/unique.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_common.h"
+#include "src/runtime/kernel/arm/int8/add_int8.h"
 
 namespace mindspore::kernel {
-class BiasAddInt8CPUKernel : public LiteKernel {
+class BiasAddInt8CPUKernel : public QuantizedAddCPUKernel {
  public:
-  BiasAddInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                       const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx) {}
-  ~BiasAddInt8CPUKernel() = default;
-
-  int Init() override;
-  int ReSize() override;
-  int Run() override;
-
- private:
-  const lite::Context *ctx_;
+  BiasAddInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                       const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : QuantizedAddCPUKernel(parameter, inputs, outputs, ctx) {}
+  ~BiasAddInt8CPUKernel() override = default;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_BAIS_ADD_INT8_H_
-

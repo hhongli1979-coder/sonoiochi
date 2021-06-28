@@ -13,24 +13,29 @@
 # limitations under the License.
 # ============================================================================
 """
-##############export checkpoint file into geir and onnx models#################
+##############export checkpoint file into air, mindir models#################
 python export.py
 """
 import numpy as np
 
 import mindspore as ms
-from mindspore import Tensor
-from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
+from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 
-from src.config import cifar_cfg as cfg
 from src.googlenet import GoogleNet
 
+from model_utils.config import config
+from model_utils.device_adapter import get_device_id
+
+context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
+if config.device_target == "Ascend":
+    context.set_context(device_id=get_device_id())
 
 if __name__ == '__main__':
-    net = GoogleNet(num_classes=cfg.num_classes)
-    param_dict = load_checkpoint(cfg.checkpoint_path)
+    net = GoogleNet(num_classes=config.num_classes)
+
+    assert config.ckpt_file is not None, "config.ckpt_file is None."
+    param_dict = load_checkpoint(config.ckpt_file)
     load_param_into_net(net, param_dict)
 
-    input_arr = Tensor(np.random.uniform(0.0, 1.0, size=[1, 3, 224, 224]), ms.float32)
-    export(net, input_arr, file_name=cfg.onnx_filename, file_format="ONNX")
-    export(net, input_arr, file_name=cfg.geir_filename, file_format="GEIR")
+    input_arr = Tensor(np.ones([config.batch_size, 3, config.image_height, config.image_width]), ms.float32)
+    export(net, input_arr, file_name=config.file_name, file_format=config.file_format)

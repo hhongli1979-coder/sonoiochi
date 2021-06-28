@@ -15,12 +15,12 @@
  */
 #include "backend/session/session_factory.h"
 #include <memory>
-#include <iostream>
 #include <string>
+
 namespace mindspore {
 namespace session {
 SessionFactory &SessionFactory::Get() {
-  static SessionFactory instance;
+  static SessionFactory instance{};
   return instance;
 }
 

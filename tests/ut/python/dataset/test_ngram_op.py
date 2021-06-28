@@ -20,6 +20,24 @@ import mindspore.dataset as ds
 import mindspore.dataset.text as text
 
 
+def test_ngram_callable():
+    """
+    Test ngram op is callable
+    """
+    op = text.Ngram(2, separator="-")
+
+    input1 = " WildRose Country"
+    input1 = np.array(input1.split(" "), dtype='S')
+    expect1 = ['-WildRose', 'WildRose-Country']
+    result1 = op(input1)
+    assert np.array_equal(result1, expect1)
+
+    input2 = ["WildRose Country", "Canada's Ocean Playground", "Land of Living Skies"]
+    expect2 = ["WildRose Country-Canada's Ocean Playground", "Canada's Ocean Playground-Land of Living Skies"]
+    result2 = op(input2)
+    assert np.array_equal(result2, expect2)
+
+
 def test_multiple_ngrams():
     """ test n-gram where n is a list of integers"""
     plates_mottos = ["WildRose Country", "Canada's Ocean Playground", "Land of Living Skies"]
@@ -39,10 +57,10 @@ def test_multiple_ngrams():
             yield (np.array(line.split(" "), dtype='S'),)
 
     dataset = ds.GeneratorDataset(gen(plates_mottos), column_names=["text"])
-    dataset = dataset.map(input_columns=["text"], operations=text.Ngram([1, 2, 3], ("_", 2), ("_", 2), " "))
+    dataset = dataset.map(operations=text.Ngram([1, 2, 3], ("_", 2), ("_", 2), " "), input_columns="text")
 
     i = 0
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert [d.decode("utf8") for d in data["text"]] == n_gram_mottos[i]
         i += 1
 
@@ -61,10 +79,10 @@ def test_simple_ngram():
             yield (np.array(line.split(" "), dtype='S'),)
 
     dataset = ds.GeneratorDataset(gen(plates_mottos), column_names=["text"])
-    dataset = dataset.map(input_columns=["text"], operations=text.Ngram(3, separator=" "))
+    dataset = dataset.map(operations=text.Ngram(3, separator=" "), input_columns="text")
 
     i = 0
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert [d.decode("utf8") for d in data["text"]] == n_gram_mottos[i], i
         i += 1
 
@@ -78,8 +96,8 @@ def test_corner_cases():
 
         try:
             dataset = ds.GeneratorDataset(gen(input_line), column_names=["text"])
-            dataset = dataset.map(input_columns=["text"], operations=text.Ngram(n, l_pad, r_pad, separator=sep))
-            for data in dataset.create_dict_iterator():
+            dataset = dataset.map(operations=text.Ngram(n, l_pad, r_pad, separator=sep), input_columns=["text"])
+            for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
                 return [d.decode("utf8") for d in data["text"]]
         except (ValueError, TypeError) as e:
             return str(e)
@@ -93,7 +111,7 @@ def test_corner_cases():
     # test left pad != right pad
     assert test_config("Lone Star", 4, ("The", 1), ("State", 1)) == ['The Lone Star State']
     # test invalid n
-    assert "gram[1] with value [1] is not of type (<class 'int'>,)" in test_config("Yours to Discover", [1, [1]])
+    assert "gram[1] with value [1] is not of type [<class 'int'>]" in test_config("Yours to Discover", [1, [1]])
     assert "n needs to be a non-empty list" in test_config("Yours to Discover", [])
     # test invalid pad
     assert "padding width need to be positive numbers" in test_config("Yours to Discover", [1], ("str", -1))
@@ -105,6 +123,7 @@ def test_corner_cases():
 
 
 if __name__ == '__main__':
+    test_ngram_callable()
     test_multiple_ngrams()
     test_simple_ngram()
     test_corner_cases()

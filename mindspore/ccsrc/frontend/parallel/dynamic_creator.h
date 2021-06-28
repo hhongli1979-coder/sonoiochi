@@ -40,16 +40,16 @@ class DynCreator {
  public:
   ~DynCreator() = default;
 
-  // creat static singleton dyn_creator instance
+  // create static singleton dyn_creator instance
   static DynCreator &Instance() {
     static DynCreator fac = DynCreator();
     return fac;
   }
   // register
-  void Regist(std::string name, CreatFn func) { (void)Function_map_.insert(std::make_pair(name, func)); }
+  void Register(std::string name, CreatFn func) { (void)Function_map_.insert(std::make_pair(name, func)); }
   // creator
-  OperatorInfoPtr Creat(const std::string &name, const Shapes &shape_in, const Shapes &shape_out,
-                        const PrimitiveAttrs &attrs, size_t count) {
+  OperatorInfoPtr Create(const std::string &name, const Shapes &shape_in, const Shapes &shape_out,
+                         const PrimitiveAttrs &attrs, size_t count) {
     std::string op_name = name + std::to_string(count);
     auto iter = Function_map_.find(name);
     if (iter == Function_map_.end()) {
@@ -67,7 +67,7 @@ class DynCreator {
 class RegisterAction {
  public:
   RegisterAction(const std::string &name, CreatFn creatfn) : name_(name) {
-    DynCreator::Instance().Regist(name, creatfn);
+    DynCreator::Instance().Register(name, creatfn);
   }
   ~RegisterAction() = default;
 
@@ -77,7 +77,7 @@ class RegisterAction {
 
 // operator register
 REGISTER(MatMulInfo);
-REGISTER(GeluInfo);
+REGISTER(GeLUInfo);
 REGISTER(VirtualDatasetInfo);
 REGISTER(BatchParallelInfo);
 REGISTER(TanhInfo);
@@ -86,10 +86,11 @@ REGISTER(LogSoftmaxInfo);
 REGISTER(ActivationInfo);
 REGISTER(SoftmaxCrossEntropyWithLogitsInfo);
 REGISTER(SubInfo);
-REGISTER(TensorAddInfo);
+REGISTER(AddInfo);
 REGISTER(BiasAddInfo);
 REGISTER(MulInfo);
 REGISTER(DivInfo);
+REGISTER(ModInfo);
 REGISTER(RealDivInfo);
 REGISTER(PowInfo);
 REGISTER(ExpInfo);
@@ -117,25 +118,90 @@ REGISTER(MaximumInfo);
 REGISTER(MinimumInfo);
 REGISTER(CastInfo);
 REGISTER(GreaterInfo);
+REGISTER(GreaterEqualInfo);
+REGISTER(LessEqualInfo);
+REGISTER(LessInfo);
+REGISTER(ApproximateEqualInfo);
 REGISTER(SparseSoftmaxCrossEntropyWithLogitsInfo);
 REGISTER(AssignSubInfo);
+REGISTER(FloorModInfo);
+REGISTER(AssignInfo);
+REGISTER(AssignAddInfo);
+REGISTER(Atan2Info);
+REGISTER(DivNoNanInfo);
+REGISTER(LogicalAndInfo);
+REGISTER(LogicalOrInfo);
+REGISTER(EluInfo);
 REGISTER(ReLUInfo);
-REGISTER(GatherV2Info);
+REGISTER(RepeatElementsInfo);
+REGISTER(TensorDotInfo);
+REGISTER(RangeInfo);
+REGISTER(ReLU6Info);
+REGISTER(ReLUV2Info);
+REGISTER(SoftplusInfo);
+REGISTER(SoftsignInfo);
+REGISTER(GatherInfo);
 REGISTER(SparseGatherV2Info);
 REGISTER(SqrtInfo);
 REGISTER(SigmoidInfo);
 REGISTER(GetNextInfo);
 REGISTER(NegInfo);
+REGISTER(AbsInfo);
+REGISTER(AcoshInfo);
+REGISTER(AsinInfo);
+REGISTER(AsinhInfo);
+REGISTER(AtanInfo);
+REGISTER(AtanhInfo);
+REGISTER(CeilInfo);
+REGISTER(CoshInfo);
+REGISTER(Expm1Info);
+REGISTER(Log1pInfo);
+REGISTER(SinInfo);
+REGISTER(SinhInfo);
+REGISTER(TanInfo);
+REGISTER(RsqrtInfo);
+REGISTER(InvInfo);
+REGISTER(ReciprocalInfo);
+REGISTER(RoundInfo);
+REGISTER(FloorInfo);
+REGISTER(SignInfo);
+REGISTER(ErfInfo);
+REGISTER(ErfcInfo);
+REGISTER(ZerosLikeInfo);
+REGISTER(OnesLikeInfo);
+REGISTER(BesselI0eInfo);
+REGISTER(BesselI1eInfo);
 REGISTER(BatchMatMulInfo);
 REGISTER(ExpandDimsInfo);
 REGISTER(SqueezeInfo);
 REGISTER(SigmoidCrossEntropyWithLogitsInfo);
 REGISTER(SquareInfo);
-REGISTER(GatherV2PInfo);
+REGISTER(UniformCandidateSamplerInfo);
+REGISTER(UnsortedSegmentSumInfo);
+REGISTER(UnsortedSegmentMinInfo);
+REGISTER(UnsortedSegmentMaxInfo);
+REGISTER(GatherPInfo);
 REGISTER(EmbeddingLookupInfo);
 REGISTER(TileInfo);
+REGISTER(BroadcastToInfo);
 REGISTER(StridedSliceInfo);
+REGISTER(SliceInfo);
 REGISTER(DropoutInfo);
+REGISTER(StackInfo);
+REGISTER(ConcatInfo);
+REGISTER(SplitInfo);
+REGISTER(UniqueInfo);
+REGISTER(SelectInfo);
+REGISTER(GatherNdInfo);
+REGISTER(TopKInfo);
+REGISTER(ScatterUpdateInfo);
+REGISTER(VirtualOutputInfo);
+REGISTER(Conv2DInfo);
+REGISTER(Conv2DBackpropInputInfo);
+REGISTER(Conv2DTransposeInfo);
+REGISTER(BatchNormInfo);
+REGISTER(MaxPoolInfo);
+REGISTER(AvgPoolInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

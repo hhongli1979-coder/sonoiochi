@@ -25,6 +25,7 @@ trans_data_op_info = TBERegOp("TransData") \
     .partial_flag(True) \
     .attr("src_format", "required", "str", "DefaultFormat, NC1HWC0, FracZ, FRACTAL_NZ, HWCN, C1HWNCoC0, NDHWC, NHWC") \
     .attr("dst_format", "required", "str", "DefaultFormat, NC1HWC0, FracZ, FRACTAL_NZ, HWCN, C1HWNCoC0, NDHWC, NHWC") \
+    .attr("groups", "optional", "int", "all", "1") \
     .input(0, "src", False, "required", "all") \
     .output(0, "dst", False, "required", "all") \
     .dtype_format(DataType.F32_NHWC, DataType.F32_5HD) \
@@ -133,6 +134,28 @@ trans_data_op_info = TBERegOp("TransData") \
     .dtype_format(DataType.F32_HWCN, DataType.F32_FracZNLSTM) \
     .dtype_format(DataType.F16_FracZNLSTM, DataType.F16_HWCN) \
     .dtype_format(DataType.F32_FracZNLSTM, DataType.F32_HWCN) \
+    .dtype_format(DataType.F16_NDHWC, DataType.F16_NDC1HWC0) \
+    .dtype_format(DataType.F16_NDC1HWC0, DataType.F16_NDHWC) \
+    .dtype_format(DataType.F16_DHWCN, DataType.F16_FRACTAL_Z_3D) \
+    .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F16_DHWCN) \
+    .dtype_format(DataType.F16_NCDHW, DataType.F16_NDC1HWC0) \
+    .dtype_format(DataType.F16_NDC1HWC0, DataType.F16_NCDHW) \
+    .dtype_format(DataType.F16_NCDHW, DataType.F16_FRACTAL_Z_3D) \
+    .dtype_format(DataType.F32_NCDHW, DataType.F32_FRACTAL_Z_3D) \
+    .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F16_NCDHW) \
+    .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_NCDHW) \
+    .dtype_format(DataType.F16_NDHWC, DataType.F16_FRACTAL_Z_3D) \
+    .dtype_format(DataType.F32_NDHWC, DataType.F32_FRACTAL_Z_3D) \
+    .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F16_NDHWC) \
+    .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_NDHWC) \
+    .dtype_format(DataType.F32_DHWCN, DataType.F32_FRACTAL_Z_3D) \
+    .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_DHWCN) \
+    .dtype_format(DataType.F32_NDC1HWC0, DataType.F32_NDHWC) \
+    .dtype_format(DataType.F32_NDHWC, DataType.F32_NDC1HWC0) \
+    .dtype_format(DataType.F32_NDC1HWC0, DataType.F32_NCDHW) \
+    .dtype_format(DataType.F32_NCDHW, DataType.F32_NDC1HWC0) \
+    .dtype_format(DataType.F32_NDC1HWC0, DataType.F32_NCDHW) \
+    .dtype_format(DataType.F32_NCDHW, DataType.F32_NDC1HWC0) \
     .get_op_info()
 
 

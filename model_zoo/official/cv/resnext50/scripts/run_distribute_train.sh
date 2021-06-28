@@ -17,10 +17,12 @@
 DATA_DIR=$2
 export RANK_TABLE_FILE=$1
 export RANK_SIZE=8
+export HCCL_CONNECT_TIMEOUT=600
+echo "hccl connect time out has changed to 600 second" 
 PATH_CHECKPOINT=""
 if [ $# == 3 ]
 then
-	PATH_CHECKPOINT=$3
+    PATH_CHECKPOINT=$3
 fi
 
 cores=`cat /proc/cpuinfo|grep "processor" |wc -l`
@@ -42,14 +44,17 @@ do
     rm -rf LOG$i
     mkdir ./LOG$i
     cp  *.py ./LOG$i
+    cp  *.yaml ./LOG$i
+    cp -r ./src ./LOG$i
     cd ./LOG$i || exit
     echo "start training for rank $i, device $DEVICE_ID"
 
     env > env.log
     taskset -c $cmdopt python ../train.py  \
-    --is_distribute=1 \
+    --run_distribute=1 \
     --device_id=$DEVICE_ID \
-    --pretrained=$PATH_CHECKPOINT \
-    --data_dir=$DATA_DIR > log.txt 2>&1 &
+    --checkpoint_file_path=$PATH_CHECKPOINT \
+    --data_path=$DATA_DIR \
+    --output_path './output' > log.txt 2>&1 &
     cd ../
 done

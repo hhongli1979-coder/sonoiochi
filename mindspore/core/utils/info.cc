@@ -25,11 +25,11 @@
 namespace mindspore {
 std::string HighLightLine(const std::string &line, int col_begin, int col_end, SourceLineTip tip) {
   std::string temp_line = line;
-  if (col_begin < col_end && col_begin != -1 && col_end <= SizeToInt(temp_line.length()) &&
+  if (col_begin < col_end && col_begin != -1 && col_end <= SizeToLong(temp_line.length()) &&
       tip != kSourceLineTipDiscard) {
-    std::string start = temp_line.substr(0, IntToSize(col_begin));
-    std::string trimmed = temp_line.substr(IntToSize(col_begin), IntToSize(col_end - col_begin));
-    std::string end = temp_line.substr(IntToSize(col_end), IntToSize(SizeToInt(temp_line.length()) - col_end));
+    std::string start = temp_line.substr(0, LongToSize(col_begin));
+    std::string trimmed = temp_line.substr(LongToSize(col_begin), LongToSize(col_end - col_begin));
+    std::string end = temp_line.substr(LongToSize(col_end), LongToSize(SizeToLong(temp_line.length()) - col_end));
     std::stringstream oss;
     std::stringstream tip_ss;
     std::string start_spaces(start.length(), ' ');
@@ -47,18 +47,18 @@ std::string HighLightLine(const std::string &line, int col_begin, int col_end, S
 // print the file name, line no and column no, and part of the content
 std::string Location::ToString(SourceLineTip tip) {
   std::stringstream debug_info_ss;
-  debug_info_ss << " In file " << file_name_ << "(" << line_ << ")" << std::endl;
+  debug_info_ss << "In file " << file_name_ << "(" << line_ << ")" << std::endl;
   if (line_ <= 0) {
     return debug_info_ss.str();
   }
 
-  char path[PATH_MAX + 1] = {0x00};
+  char path[PATH_MAX] = {0x00};
 #if defined(_WIN32) || defined(_WIN64)
-  if (file_name_.size() > PATH_MAX || _fullpath(path, file_name_.c_str(), PATH_MAX) == nullptr) {
+  if (file_name_.size() >= PATH_MAX || _fullpath(path, file_name_.c_str(), PATH_MAX) == nullptr) {
     return debug_info_ss.str();
   }
 #else
-  if (file_name_.size() > PATH_MAX || realpath(file_name_.c_str(), path) == nullptr) {
+  if (file_name_.size() >= PATH_MAX || realpath(file_name_.c_str(), path) == nullptr) {
     return debug_info_ss.str();
   }
 #endif
@@ -165,7 +165,7 @@ std::string GraphDebugInfo::debug_name() {
 
 LocationPtr GraphDebugInfo::location() {
   // function may have decorator which is included in its location
-  if (deco_loc_ != nullptr) {
+  if (deco_loc_ != nullptr && DebugInfo::location() != nullptr) {
     LocationPtr loc = std::make_shared<Location>(*DebugInfo::location());
     loc->set_line(loc->line() + (deco_loc_->line_end() - deco_loc_->line() + 1));
     return loc;
@@ -182,14 +182,21 @@ TraceContextPtr TraceManager::CurrentContextInfo() {
 }
 
 void TraceManager::DebugTrace(const std::string &func_name, const LocationPtr &location) {
+  if (location == nullptr) {
+    MS_LOG(EXCEPTION) << "DebugTrace wrong location is null";
+  }
   TraceContextPtr context = std::make_shared<TraceContext>(location);
   context->set_func_name(func_name);
   TraceManager::trace_context_stack_.push(context);
 }
 
 void TraceManager::DebugTrace(const LocationPtr &location) {
+  if (location == nullptr) {
+    MS_LOG(EXCEPTION) << "DebugTrace wrong location is null";
+  }
   TraceContextPtr context = std::make_shared<TraceContext>(location);
   TraceManager::trace_context_stack_.push(context);
+  TraceManager::parse_or_resolve_debug_info_ = std::make_shared<DebugInfo>(location);
 }
 
 void TraceManager::DebugTrace(const TraceInfoPtr &trace_info) {
@@ -201,6 +208,7 @@ void TraceManager::DebugTrace(const TraceInfoPtr &trace_info) {
     MS_LOG(EXCEPTION) << "Trace debug info is null";
   }
   TraceManager::trace_context_stack_.push(context);
+  TraceManager::parse_or_resolve_debug_info_ = trace_info->debug_info();
 }
 
 void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
@@ -218,5 +226,11 @@ void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceInfoPtr
 
 void TraceManager::EndTrace() { TraceManager::trace_context_stack_.pop(); }
 
-std::stack<TraceContextPtr> TraceManager::trace_context_stack_;
+DebugInfoPtr TraceManager::GetParseOrResolveDebugInfo() { return TraceManager::parse_or_resolve_debug_info_; }
+
+void TraceManager::ClearParseOrResolveDebugInfo() { TraceManager::parse_or_resolve_debug_info_ = nullptr; }
+
+thread_local std::stack<TraceContextPtr> TraceManager::trace_context_stack_;
+
+thread_local DebugInfoPtr TraceManager::parse_or_resolve_debug_info_ = nullptr;
 }  // namespace mindspore

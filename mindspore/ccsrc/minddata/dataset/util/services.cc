@@ -15,24 +15,31 @@
  */
 #include "minddata/dataset/util/services.h"
 
-#include <limits.h>
-#if !defined(_WIN32) && !defined(_WIN64)
+#include <climits>
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 #include <sys/syscall.h>
 #else
 #include <stdlib.h>
 #endif
 #include <unistd.h>
-#include "minddata/dataset/engine/cache/cache_server.h"
+#include "./securec.h"
 #include "minddata/dataset/util/circular_pool.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/task_manager.h"
+
+#if defined(__APPLE__)
+#define LOGIN_NAME_MAX 256
+#endif
 
 namespace mindspore {
 namespace dataset {
 std::unique_ptr<Services> Services::instance_ = nullptr;
 std::once_flag Services::init_instance_flag_;
+std::map<std::string, uint64_t> Services::unique_id_list_ = {};
+uint64_t Services::unique_id_count_ = 0;
+std::mutex Services::unique_id_mutex_;
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 std::string Services::GetUserName() {
   char user[LOGIN_NAME_MAX];
   (void)getlogin_r(user, sizeof(user));
@@ -53,41 +60,51 @@ std::string Services::GetUniqueID() {
   std::mt19937 gen = GetRandomDevice();
   std::uniform_int_distribution<uint32_t> dist(0, kStr.size() - 1);
   char buffer[UNIQUEID_LEN];
-  for (int i = 0; i < UNIQUEID_LEN; i++) {
-    buffer[i] = kStr[dist(gen)];
+  {
+    std::unique_lock<std::mutex> lock(unique_id_mutex_);
+    while (true) {
+      auto ret = memset_s(buffer, UNIQUEID_LEN, 0, UNIQUEID_LEN);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+        return std::string("");
+      }
+      for (int i = 0; i < UNIQUEID_LEN; i++) {
+        buffer[i] = kStr[dist(gen)];
+      }
+      if (unique_id_list_.find(std::string(buffer, UNIQUEID_LEN)) != unique_id_list_.end()) {
+        continue;
+      }
+      unique_id_list_[std::string(buffer, UNIQUEID_LEN)] = unique_id_count_;
+      unique_id_count_++;
+      // Temporary solution to solve a long stability memory increasing problem that
+      // we limit the size of unique_id_list_ not to greater than UNIQUEID_LIST_LIMITS(1024).
+      if (unique_id_list_.size() >= UNIQUEID_LIST_LIMITS) {
+        for (auto iter = unique_id_list_.begin(); iter != unique_id_list_.end();) {
+          if (iter->second < UNIQUEID_HALF_INDEX) {
+            iter = unique_id_list_.erase(iter);
+            unique_id_count_--;
+          } else {
+            iter->second -= UNIQUEID_HALF_INDEX;
+            iter++;
+          }
+        }
+      }
+      MS_LOG(DEBUG) << "unique_id_list_ size is " << unique_id_list_.size() << ", count is " << unique_id_count_;
+      break;
+    }
   }
   return std::string(buffer, UNIQUEID_LEN);
 }
 
-TaskManager &Services::getTaskMgrInstance() {
-  Services &sm = GetInstance();
-  return *(static_cast<TaskManager *>(sm.sa_[kSlotTaskMgr_]));
-}
-
-CacheServer &Services::getCacheServer() {
-  Services &sm = GetInstance();
-  return *(static_cast<CacheServer *>(sm.sa_[kSlotCacheMgr_]));
-}
-
 Status Services::CreateAllInstances() {
-  // In order, TaskMgr, BufferMgr
-  Status rc;
-  sa_[kSlotTaskMgr_] = new (&rc, pool_) TaskManager();
-  RETURN_IF_NOT_OK(rc);
-  rc = sa_[kSlotTaskMgr_]->ServiceStart();
-  RETURN_IF_NOT_OK(rc);
-  // TODO(jesse) : Get the parameters from config file. Right now spill to /tmp and spawn 3 workers
-#if !defined(_WIN32) && !defined(_WIN64)
-  sa_[kSlotCacheMgr_] = new (&rc, pool_) CacheServer("/tmp", 3);
-  RETURN_IF_NOT_OK(rc);
-  rc = sa_[kSlotCacheMgr_]->ServiceStart();
-#else
-  sa_[kSlotCacheMgr_] = nullptr;
-#endif
-  return rc;
+  // First one is always the TaskManager
+  RETURN_IF_NOT_OK(TaskManager::CreateInstance());
+  TaskManager &tm = TaskManager::GetInstance();
+  RETURN_IF_NOT_OK(tm.ServiceStart());
+  return Status::OK();
 }
 
-Services::Services() : pool_(nullptr), sa_{nullptr} {
+Services::Services() : pool_(nullptr) {
   Status rc = CircularPool::CreateCircularPool(&pool_, -1, 16, true);  // each arena 16M
   if (rc.IsError()) {
     std::terminate();
@@ -95,22 +112,11 @@ Services::Services() : pool_(nullptr), sa_{nullptr} {
 }
 
 Services::~Services() noexcept {
-  try {
-    // In reverse order
-    CacheServer *cs = static_cast<CacheServer *>(sa_[kSlotCacheMgr_]);
-    if (cs != nullptr) {
-      (void)cs->ServiceStop();
-      cs->~CacheServer();
-      pool_->Deallocate(cs);
-    }
-    TaskManager *tm = static_cast<TaskManager *>(sa_[kSlotTaskMgr_]);
-    if (tm != nullptr) {
-      (void)tm->ServiceStop();
-      tm->~TaskManager();
-      pool_->Deallocate(tm);
-    }
-  } catch (const std::exception &e) {
-    // Do nothing.
+  // Shutdown in reverse order.
+  auto n = hook_.size();
+  while (n > 0) {
+    hook_.pop_back();
+    n = hook_.size();
   }
 }
 }  // namespace dataset

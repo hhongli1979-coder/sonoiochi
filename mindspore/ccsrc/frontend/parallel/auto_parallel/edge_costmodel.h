@@ -22,11 +22,11 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "utils/ms_utils.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -86,7 +86,7 @@ class Edge {
   // and the input tensor layout of v, return the redistribution cost,
   // and the op_list to carry out the redistribution.
   Status GetRedistributionCost(const TensorLayout &prev_op_output_layout, const TensorLayout &next_op_input_layout,
-                               size_t, TypePtr type, CostPtr *cost);
+                               size_t, const TypePtr &type, CostPtr *cost);
 
   void set_pre_op_output(const std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> &output_set) {
     pre_op_output_ = output_set;
@@ -132,7 +132,7 @@ class Edge {
 
   void set_selected_cost(const CostPtr &cost) { selected_cost_ = cost; }
   const CostPtr &selected_cost() const { return selected_cost_; }
-  void set_parameter_involve(int para_invol) { is_output_parameter_involve_ = para_invol; }
+  void set_parameter_involve(int64_t para_invol) { is_output_parameter_involve_ = para_invol; }
   // In the training phase, when the input of a operator contains WEIGHT or a output from other operators involving
   // WEIGHT, then these input should stay in memory until it is used in the backward phase, which is kept in memory
   // at the end of forward phase.
@@ -140,6 +140,8 @@ class Edge {
   // In the inference phase,
   Status CalculateMemoryCostForInference();
   void mark_output_critical() { is_output_critical_ = 1; }
+  // Whether there exists any available strategy in 'cost_map_'
+  bool CheckStrategyCostPossibility() const;
 
  private:
   std::string edge_name_;
@@ -151,7 +153,7 @@ class Edge {
   // the index of outputs of prev_op, and the index of inputs of next_op
   size_t prev_op_output_index_, next_op_input_index_;
 
-  // pre_op_output_indexs_ and next_op_input_indexs_ store the indexs of inputs and outputs if is_combined = true
+  // 'pre_op_output_indexs_' and 'next_op_input_indexs_' store the indexes of inputs and outputs if is_combined = true
   std::vector<size_t> pre_op_output_indexs_;
   std::vector<size_t> next_op_input_indexs_;
   // is this edge constructed by combining multiple edges? If is is, then is_combined = true, else is_combined = false
@@ -164,9 +166,9 @@ class Edge {
   CostPtr selected_cost_;
   // In the training phase, 'is_output_parameter_involve_' is used to mark whether the output of the previous operator
   // is parameter-involved
-  int is_output_parameter_involve_ = -1;  // -1: unset; 0: not parameter_involved; 1: parameter_involved
+  int64_t is_output_parameter_involve_ = -1;  // -1: unset; 0: not parameter_involved; 1: parameter_involved
   // In the inference phase, this is used to mark whether the output of the previous operator is critical.
-  int is_output_critical_ = 0;
+  int64_t is_output_critical_ = 0;
 };
 }  // namespace parallel
 }  // namespace mindspore

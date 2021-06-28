@@ -16,10 +16,12 @@
 import hashlib
 import json
 import os
+import itertools
 from enum import Enum
+import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-import numpy as np
+import PIL
 # import jsbeautifier
 import mindspore.dataset as ds
 from mindspore import log as logger
@@ -59,13 +61,18 @@ def _compare_to_golden(golden_ref_dir, result_dict):
     np.testing.assert_array_equal(test_array, golden_array)
 
 
-def _compare_to_golden_dict(golden_ref_dir, result_dict):
+def _compare_to_golden_dict(golden_ref_dir, result_dict, check_pillow_version=False):
     """
     Compare as dictionaries the test result to the golden result
     """
     golden_array = np.load(golden_ref_dir, allow_pickle=True)['arr_0']
-    np.testing.assert_equal(result_dict, dict(golden_array))
-
+    # Note: The version of PILLOW that is used in Jenkins CI is compared with below
+    if (not check_pillow_version or PIL.__version__ == '7.1.2'):
+        np.testing.assert_equal(result_dict, dict(golden_array))
+    else:
+        # Beware: If error, PILLOW version of golden results may be incompatible with current PILLOW version
+        np.testing.assert_equal(result_dict, dict(golden_array),
+                                'Items are not equal and problem may be due to PILLOW version incompatibility')
 
 def _save_json(filename, parameters, result_dict):
     """
@@ -87,7 +94,7 @@ def save_and_check_dict(data, filename, generate_golden=False):
     num_iter = 0
     result_dict = {}
 
-    for item in data.create_dict_iterator():  # each data is a dictionary
+    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         for data_key in list(item.keys()):
             if data_key not in result_dict:
                 result_dict[data_key] = []
@@ -102,7 +109,7 @@ def save_and_check_dict(data, filename, generate_golden=False):
         # Save as the golden result
         _save_golden_dict(cur_dir, golden_ref_dir, result_dict)
 
-    _compare_to_golden_dict(golden_ref_dir, result_dict)
+    _compare_to_golden_dict(golden_ref_dir, result_dict, False)
 
     if SAVE_JSON:
         # Save result to a json file for inspection
@@ -118,7 +125,7 @@ def save_and_check_md5(data, filename, generate_golden=False):
     num_iter = 0
     result_dict = {}
 
-    for item in data.create_dict_iterator():  # each data is a dictionary
+    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         for data_key in list(item.keys()):
             if data_key not in result_dict:
                 result_dict[data_key] = []
@@ -134,7 +141,7 @@ def save_and_check_md5(data, filename, generate_golden=False):
         # Save as the golden result
         _save_golden_dict(cur_dir, golden_ref_dir, result_dict)
 
-    _compare_to_golden_dict(golden_ref_dir, result_dict)
+    _compare_to_golden_dict(golden_ref_dir, result_dict, True)
 
 
 def save_and_check_tuple(data, parameters, filename, generate_golden=False):
@@ -145,7 +152,7 @@ def save_and_check_tuple(data, parameters, filename, generate_golden=False):
     num_iter = 0
     result_dict = {}
 
-    for item in data.create_tuple_iterator():  # each data is a dictionary
+    for item in data.create_tuple_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         for data_key, _ in enumerate(item):
             if data_key not in result_dict:
                 result_dict[data_key] = []
@@ -198,6 +205,23 @@ def diff_mse(in1, in2):
 def diff_me(in1, in2):
     mse = (np.abs(in1.astype(float) - in2.astype(float))).mean()
     return mse / 255 * 100
+
+
+def visualize_one_channel_dataset(images_original, images_transformed, labels):
+    """
+    Helper function to visualize one channel grayscale images
+    """
+    num_samples = len(images_original)
+    for i in range(num_samples):
+        plt.subplot(2, num_samples, i + 1)
+        # Note: Use squeeze() to convert (H, W, 1) images to (H, W)
+        plt.imshow(images_original[i].squeeze(), cmap=plt.cm.gray)
+        plt.title(PLOT_TITLE_DICT[1][0] + ":" + str(labels[i]))
+
+        plt.subplot(2, num_samples, i + num_samples + 1)
+        plt.imshow(images_transformed[i].squeeze(), cmap=plt.cm.gray)
+        plt.title(PLOT_TITLE_DICT[1][1] + ":" + str(labels[i]))
+    plt.show()
 
 
 def visualize_list(image_list_1, image_list_2, visualize_mode=1):
@@ -266,7 +290,7 @@ def visualize_with_bounding_boxes(orig, aug, annot_name="bbox", plot_rows=3):
     def add_bounding_boxes(ax, bboxes):
         for bbox in bboxes:
             rect = patches.Rectangle((bbox[0], bbox[1]),
-                                     bbox[2]*0.997, bbox[3]*0.997,
+                                     bbox[2] * 0.997, bbox[3] * 0.997,
                                      linewidth=1.80, edgecolor='r', facecolor='none')
             # Add the patch to the Axes
             # Params to Rectangle slightly modified to prevent drawing overflow
@@ -306,14 +330,14 @@ def visualize_with_bounding_boxes(orig, aug, annot_name="bbox", plot_rows=3):
 
             axA.imshow(dataA["image"])
             add_bounding_boxes(axA, dataA[annot_name])
-            axA.title.set_text("Original" + str(cur_ix+1))
+            axA.title.set_text("Original" + str(cur_ix + 1))
 
             axB.imshow(dataB["image"])
             add_bounding_boxes(axB, dataB[annot_name])
-            axB.title.set_text("Augmented" + str(cur_ix+1))
+            axB.title.set_text("Augmented" + str(cur_ix + 1))
 
-            logger.info("Original **\n{} : {}".format(str(cur_ix+1), dataA[annot_name]))
-            logger.info("Augmented **\n{} : {}\n".format(str(cur_ix+1), dataB[annot_name]))
+            logger.info("Original **\n{} : {}".format(str(cur_ix + 1), dataA[annot_name]))
+            logger.info("Augmented **\n{} : {}\n".format(str(cur_ix + 1), dataB[annot_name]))
 
         plt.show()
 
@@ -366,17 +390,55 @@ def check_bad_bbox(data, test_op, invalid_bbox_type, expected_error):
 
     try:
         # map to use selected invalid bounding box type
-        data = data.map(input_columns=["image", "bbox"],
+        data = data.map(operations=lambda img, bboxes: add_bad_bbox(img, bboxes, invalid_bbox_type),
+                        input_columns=["image", "bbox"],
                         output_columns=["image", "bbox"],
-                        columns_order=["image", "bbox"],
-                        operations=lambda img, bboxes: add_bad_bbox(img, bboxes, invalid_bbox_type))
+                        column_order=["image", "bbox"])
         # map to apply ops
-        data = data.map(input_columns=["image", "bbox"],
+        data = data.map(operations=[test_op], input_columns=["image", "bbox"],
                         output_columns=["image", "bbox"],
-                        columns_order=["image", "bbox"],
-                        operations=[test_op])  # Add column for "bbox"
-        for _, _ in enumerate(data.create_dict_iterator()):
+                        column_order=["image", "bbox"])  # Add column for "bbox"
+        for _, _ in enumerate(data.create_dict_iterator(num_epochs=1, output_numpy=True)):
             break
     except RuntimeError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
         assert expected_error in str(error)
+
+
+# return true if datasets are equal
+def dataset_equal(data1, data2, mse_threshold):
+    if data1.get_dataset_size() != data2.get_dataset_size():
+        return False
+    equal = True
+    for item1, item2 in itertools.zip_longest(data1, data2):
+        for column1, column2 in itertools.zip_longest(item1, item2):
+            mse = diff_mse(column1.asnumpy(), column2.asnumpy())
+            if mse > mse_threshold:
+                equal = False
+                break
+        if not equal:
+            break
+    return equal
+
+
+# return true if datasets are equal after modification to target
+# params: data_unchanged - dataset kept unchanged
+#         data_target    - dataset to be modified by foo
+#         mse_threshold  - maximum allowable value of mse
+#         foo            - function applied to data_target columns BEFORE compare
+#         foo_args       - arguments passed into foo
+def dataset_equal_with_function(data_unchanged, data_target, mse_threshold, foo, *foo_args):
+    if data_unchanged.get_dataset_size() != data_target.get_dataset_size():
+        return False
+    equal = True
+    for item1, item2 in itertools.zip_longest(data_unchanged, data_target):
+        for column1, column2 in itertools.zip_longest(item1, item2):
+            # note the function is to be applied to the second dataset
+            column2 = foo(column2.asnumpy(), *foo_args)
+            mse = diff_mse(column1.asnumpy(), column2)
+            if mse > mse_threshold:
+                equal = False
+                break
+        if not equal:
+            break
+    return equal

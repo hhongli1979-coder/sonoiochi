@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,19 +25,36 @@
 
 #include "common/duplex_pipe.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace kernel {
 void ReplaceStr(std::string *dest, const std::string &replace, char new_char);
 
 constexpr inline static int kBufferSize = 4096;
+constexpr inline static auto kEnv = "python";
 // The TAG as prefix of real command from remote.
 constexpr inline static auto kTag = "[~]";
+static std::string GetPyExe() {
+  // get real python executable path
+  auto ms_context = MsContext::GetInstance();
+  if (ms_context == nullptr) {
+    return kEnv;
+  }
+  auto env = ms_context->get_param<std::string>(MS_CTX_PYTHON_EXE_PATH);
+  if (env.empty()) {
+    return kEnv;
+  }
+  return env;
+}
 
 class KernelBuildClient {
  public:
   // Send Finish request to server
   constexpr inline static auto kFinish = "FINISH";
+  constexpr inline static auto kAkgStart = "AKG/START";
+  constexpr inline static auto kAkgData = "AKG/DATA";
+  constexpr inline static auto kAkgWait = "AKG/WAIT";
   // Receive the response from server
   constexpr inline static auto kAck = "ACK";
   constexpr inline static auto kErr = "ERR";
@@ -58,8 +75,7 @@ class KernelBuildClient {
     if (!init_) {
       // Exception's thrown if open failed
       if (dp_->Open({GetEnv(), GetScript()}, true) != -1) {
-        dp_->SetTimeOutSeconds(kTimeOutSeconds);
-        dp_->SetTimeOutCallback([this]() { SendRequest(kFinish); });
+        dp_->SetFinalizeCallback(std::make_shared<std::function<void()>>([this]() { Close(); }));
         init_ = true;
       }
     }
@@ -90,11 +106,18 @@ class KernelBuildClient {
     std::string res;
     *dp_ >> res;
     // Filter out the interference
+    if (res.empty()) {
+      MS_LOG(EXCEPTION) << "Response is empty";
+    }
     auto start = res.find(kTag);
     if (start == std::string::npos) {
       MS_LOG(EXCEPTION) << "Response seems incorrect, res: " << res;
     }
-    res = res.substr(start + std::strlen(kTag), res.size() - start);
+    auto pos = start + std::strlen(kTag);
+    if (pos > res.size()) {  // Safe check for codedex
+      MS_LOG(EXCEPTION) << "Response seems incorrect, res(" << res.size() << "): {" << res << "}, start: " << start;
+    }
+    res = res.substr(pos);
     // Revert the line feed and space
     if (res != kSuccess && res != kAck && res != kErr && res != kTrue) {
       ReplaceStr(&res, kLF, '\n');
@@ -103,6 +126,11 @@ class KernelBuildClient {
     MS_LOG(DEBUG) << "\t[" << res << "]";
     return res;
   }
+
+  // Run AKG building.
+  bool AkgStart(int process_num, int wait_time);
+  bool AkgSendData(const std::vector<std::string> &jsons);
+  bool AkgWait();
 
  protected:
   KernelBuildClient() : init_(false), dp_(std::make_shared<DuplexPipe>()) {}
@@ -113,25 +141,30 @@ class KernelBuildClient {
   std::shared_ptr<DuplexPipe> dp_;
 };
 
-static inline std::string GetScriptFilePath(const std::string cmd_env, const std::string &cmd_script) {
+static std::string GetScriptFilePath(const std::string cmd_env, const std::string &cmd_script) {
   std::string cmd = cmd_env;
   (void)cmd.append(1, ' ').append(cmd_script);
   FILE *fpipe = popen(cmd.c_str(), "r");
   if (fpipe == nullptr) {
-    MS_LOG(EXCEPTION) << "popen failed, " << strerror(errno) << "(" << errno << ")";
+    MS_LOG(EXCEPTION) << "popen failed, errno: " << errno;
   }
   bool start = false;
   std::string result;
   char buf[kBufferSize];
   while (std::fgets(buf, sizeof(buf), fpipe) != nullptr) {
+    auto len = std::strlen(buf);
+    if (len == 0 || len >= kBufferSize) {
+      // Safe check for codedex
+      // Should never reach here
+      MS_LOG(EXCEPTION) << "fgets() failed, len: " << len << ", errno: " << errno;
+    }
     if (std::strncmp(buf, kTag, std::strlen(kTag)) == 0) {
       start = true;
     }
     // Filter with 'kTAG' and '\n'
     if (start) {
-      auto size = std::strlen(buf);
-      bool line_end = buf[size - 1] == '\n';
-      result.append(buf, line_end ? size - 1 : size);
+      bool line_end = buf[len - 1] == '\n';
+      result.append(buf, line_end ? len - 1 : len);
       if (line_end) {
         break;
       }
@@ -142,6 +175,9 @@ static inline std::string GetScriptFilePath(const std::string cmd_env, const std
   if (result.empty() || result.rfind(py_suffix) != (result.length() - py_suffix.length())) {
     MS_LOG(EXCEPTION) << "py file seems incorrect, result: {" << result << "}";
   }
+  if (strlen(kTag) > result.size()) {  // Safe check for codedex
+    MS_LOG(EXCEPTION) << "result size seems incorrect, result(" << result.size() << "): {" << result << "}";
+  }
   result = result.substr(strlen(kTag));
   MS_LOG(DEBUG) << "result: " << result;
   return result;
@@ -150,7 +186,6 @@ static inline std::string GetScriptFilePath(const std::string cmd_env, const std
 class AscendKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
-  constexpr inline static auto kEnv = "python";
   constexpr inline static auto kGetPathScript =
     "-c "
     "\""
@@ -166,12 +201,11 @@ class AscendKernelBuildClient : public KernelBuildClient {
 
   // Send building request to server
   constexpr inline static auto kContinue = "CONTINUE";  // More transactions to be continued
+  constexpr inline static auto kTbePre = "TBE/PRE";
   constexpr inline static auto kTbeStart = "TBE/START";
   constexpr inline static auto kTbeWait = "TBE/WAIT";
   constexpr inline static auto kTbeReset = "TBE/RESET";
-  constexpr inline static auto kAkgStart = "AKG/START";
-  constexpr inline static auto kAkgData = "AKG/DATA";
-  constexpr inline static auto kAkgWait = "AKG/WAIT";
+  constexpr inline static auto kTbeTune = "TBE/TUNE";
 
   // Send server info. query to server
   constexpr inline static auto kFormat = "FORMAT";
@@ -182,24 +216,21 @@ class AscendKernelBuildClient : public KernelBuildClient {
     return instance;
   }
 
-  std::string GetEnv() override { return kEnv; }
+  std::string GetEnv() override { return GetPyExe(); }
 
-  std::string GetScript() override { return GetScriptFilePath(kEnv, kGetPathScript); }
+  std::string GetScript() override {
+    auto env = GetPyExe();
+    return GetScriptFilePath(env, kGetPathScript);
+  }
 
   // Before building.
   std::string SelectFormat(const std::string &json);
   bool CheckSupported(const std::string &json);
 
   // Run TBE building.
-  int TbeStart(const std::string &json);
+  int TbeStart(const std::string &json, const std::string &mode);
   bool TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result);
   void TbeReset();
-
-  // Run AKG building.
-  bool AkgStart(int process_num, int wait_time);
-  bool AkgSendData(const std::vector<std::string> &jsons);
-  bool AkgWait();
-  bool AkgCompileSingle(const std::string json);
 
   AscendKernelBuildClient(const AscendKernelBuildClient &) = delete;
   AscendKernelBuildClient &operator=(const AscendKernelBuildClient &) = delete;
@@ -208,6 +239,7 @@ class AscendKernelBuildClient : public KernelBuildClient {
   AscendKernelBuildClient &operator=(AscendKernelBuildClient &&) = delete;
 
  private:
+  void TbePre(const std::string &mode);
   AscendKernelBuildClient() { Open(); }
   ~AscendKernelBuildClient() override { Close(); }
 };
@@ -215,7 +247,6 @@ class AscendKernelBuildClient : public KernelBuildClient {
 class GpuKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
-  constexpr inline static auto kEnv = "python";
   constexpr inline static auto kGetPathScript =
     "-c "
     "\""
@@ -235,9 +266,12 @@ class GpuKernelBuildClient : public KernelBuildClient {
     return instance;
   }
 
-  std::string GetEnv() override { return kEnv; }
+  std::string GetEnv() override { return GetPyExe(); }
 
-  std::string GetScript() override { return GetScriptFilePath(kEnv, kGetPathScript); }
+  std::string GetScript() override {
+    auto env = GetPyExe();
+    return GetScriptFilePath(env, kGetPathScript);
+  }
 
   // Fetch pid(pid_t) from remote.
   int AkgGetPid();

@@ -23,10 +23,22 @@ import mindspore.dataset.text as text
 
 def compare(in1, in2, length, out1, out2):
     data = ds.NumpySlicesDataset({"s1": [in1], "s2": [in2]})
+    data = data.map(operations=text.TruncateSequencePair(length), input_columns=["s1", "s2"])
     data = data.map(input_columns=["s1", "s2"], operations=text.TruncateSequencePair(length))
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(out1, d["s1"])
         np.testing.assert_array_equal(out2, d["s2"])
+
+
+def test_callable():
+    op = text.TruncateSequencePair(3)
+    data = [["1", "2", "3"], ["4", "5"]]
+    result_text = op(*data)
+    column1, column2 = op(["1", "2", "3"], ["4", "5"])
+    assert np.array_equal(result_text[0], ['1', '2'])
+    assert np.array_equal(result_text[1], ['4'])
+    assert np.array_equal(column1, ['1', '2'])
+    assert np.array_equal(column2, ['4'])
 
 
 def test_basics():
@@ -58,6 +70,7 @@ def test_exceptions():
 
 
 if __name__ == "__main__":
+    test_callable()
     test_basics()
     test_basics_odd()
     test_basics_str()

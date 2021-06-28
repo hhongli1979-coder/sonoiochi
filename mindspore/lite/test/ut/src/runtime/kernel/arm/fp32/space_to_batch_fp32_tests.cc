@@ -15,151 +15,79 @@
  */
 #include <iostream>
 #include <memory>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/space_to_batch.h"
+#include "nnacl/fp32/space_to_batch_fp32.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
 
-class SpaceToBatchTestFp32 : public mindspore::Common {
+class SpaceToBatchTestFp32 : public mindspore::CommonTest {
  public:
   SpaceToBatchTestFp32() {}
 };
 
-void InitSpaceToBatchParameter(SpaceToBatchParameter *param) {
-  param->n_dims_ = 4;
-  param->n_space_dims_ = 2;
-
-  param->block_sizes_[0] = 2;
-  param->block_sizes_[1] = 2;
-
-  param->paddings_[0] = 2;
-  param->paddings_[1] = 0;
-  param->paddings_[2] = 2;
-  param->paddings_[3] = 2;
-
-  param->in_shape_[0] = 1;
-  param->in_shape_[1] = 4;
-  param->in_shape_[2] = 4;
-  param->in_shape_[3] = 1;
-
-  param->padded_in_shape_[0] = 1;
-  param->padded_in_shape_[1] = 6;
-  param->padded_in_shape_[2] = 8;
-  param->padded_in_shape_[3] = 1;
-
-  param->num_elements_ = 16;
-  param->num_elements_padded_ = 48;
-
-  param->need_paddings_ = true;
-}
-
-void InitSpaceToBatchParameter2(SpaceToBatchParameter *param) {
-  param->block_sizes_[0] = 2;
-  param->block_sizes_[1] = 2;
-
-  param->paddings_[0] = 2;
-  param->paddings_[1] = 0;
-  param->paddings_[2] = 2;
-  param->paddings_[3] = 2;
-
-  param->in_shape_[0] = 1;
-  param->in_shape_[1] = 4;
-  param->in_shape_[2] = 4;
-  param->in_shape_[3] = 1;
-
-  param->padded_in_shape_[0] = 1;
-  param->padded_in_shape_[1] = 6;
-  param->padded_in_shape_[2] = 8;
-  param->padded_in_shape_[3] = 1;
-}
-
-TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest1) {
-  float input[16] = {1, 2, 5, 6, 10, 20, 3, 8, 18, 10, 3, 4, 11, 55, 15, 25};
-  const int out_size = 16;
-  float expect_out[16] = {1, 5, 18, 3, 2, 6, 10, 4, 10, 3, 11, 15, 20, 8, 55, 25};
-
-  float output[16];
-  int in_shape[4] = {1, 4, 4, 1};
-  int out_shape[4] = {4, 2, 2, 1};
-  int block_sizes[2] = {2, 2};
-  SpaceToBatchForNHWC((const float *)input, output, in_shape, 4, block_sizes);
-  for (int i = 0; i < out_size; ++i) {
-    std::cout << output[i] << " ";
-  }
-  std::cout << "\n";
-  CompareOutputData(output, expect_out, out_size, 0.000001);
-}
-
-TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest2) {
-  SpaceToBatchParameter param;
-  InitSpaceToBatchParameter(&param);
-  float input[16] = {1, 2, 5, 6, 10, 20, 3, 8, 18, 10, 3, 4, 11, 55, 15, 25};
-  const int out_size = 48;
-  float expect_out[48] = {0, 0, 0, 0, 0, 1,  5, 0, 0, 18, 3,  0, 0, 0, 0, 0, 0, 2,  6, 0, 0, 10, 4,  0,
-                          0, 0, 0, 0, 0, 10, 3, 0, 0, 11, 15, 0, 0, 0, 0, 0, 0, 20, 8, 0, 0, 55, 25, 0};
-  float output[48];
-  int in_shape[4] = {1, 4, 4, 1};
-  int out_shape[4] = {4, 3, 4, 1};
-  int block_sizes[2] = {2, 2};
-
-  float padded_input[48]{}, tmp[48]{}, tmp_zero[48]{};
-  float *tmp_space[3] = {padded_input, tmp, tmp_zero};
-  auto ret = SpaceToBatch((const float *)input, output, param, tmp_space);
-  std::cout << "return " << ret << std::endl;
-  for (int i = 0; i < out_size; ++i) {
-    std::cout << output[i] << " ";
-  }
-  std::cout << "\n";
-  CompareOutputData(output, expect_out, out_size, 0.000001);
-}
-
-TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest3) {
-  SpaceToBatchParameter param;
-  InitSpaceToBatchParameter2(&param);
-  param.op_parameter_.type_ = schema::PrimitiveType_SpaceToBatch;
-
-  std::vector<float> input = {1, 2, 5, 6, 10, 20, 3, 8, 18, 10, 3, 4, 11, 55, 15, 25};
+TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest4) {
+  std::vector<float> input = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  const size_t kOutSize = 16;
+  std::vector<float> expect_out = {1, 2, 3, 4, 9, 10, 11, 12, 5, 6, 7, 8, 13, 14, 15, 16};
+  float out[kOutSize];
   std::vector<int> in_shape = {1, 4, 4, 1};
-  lite::tensor::Tensor input_tensor;
-  input_tensor.SetData(input.data());
-  input_tensor.set_shape(in_shape);
-  input_tensor.SetFormat(schema::Format_NHWC);
-  input_tensor.set_data_type(kNumberTypeFloat32);
-  std::vector<lite::tensor::Tensor *> inputs_tensor;
-  inputs_tensor.emplace_back(&input_tensor);
+  std::vector<int> out_shape = {2, 2, 4, 1};
 
-  const int out_size = 48;
-  float expect_out[48] = {0, 0, 0, 0, 0, 1,  5, 0, 0, 18, 3,  0, 0, 0, 0, 0, 0, 2,  6, 0, 0, 10, 4,  0,
-                          0, 0, 0, 0, 0, 10, 3, 0, 0, 11, 15, 0, 0, 0, 0, 0, 0, 20, 8, 0, 0, 55, 25, 0};
-  std::vector<float> output(48);
-  std::vector<int> out_shape = {4, 3, 4, 1};
-  lite::tensor::Tensor output_tensor;
-  output_tensor.SetData(output.data());
-  output_tensor.set_shape(out_shape);
-  output_tensor.SetFormat(schema::Format_NHWC);
-  output_tensor.set_data_type(kNumberTypeFloat32);
-  std::vector<lite::tensor::Tensor *> outputs_tensor;
-  outputs_tensor.emplace_back(&output_tensor);
+  int in_stride[] = {16, 4, 1, 1};
+  int out_stride[] = {8, 4, 1, 1};
+  int blocks[] = {2, 1};
+  int paddings[] = {0, 0, 0, 0};
 
-  lite::Context ctx;
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_SpaceToBatch};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc);
-  ASSERT_NE(kernel, nullptr);
-  kernel->Run();
-
-  for (int i = 0; i < out_size; ++i) {
-    std::cout << output[i] << " ";
+  DoSpaceToBatch(input.data(), out, in_shape.data(), out_shape.data(), in_stride, out_stride, blocks, paddings, 1, 0);
+  for (float i : out) {
+    std::cout << i << " ";
   }
   std::cout << "\n";
-  CompareOutputData(output.data(), expect_out, out_size, 0.000001);
-  input_tensor.SetData(nullptr);
-  output_tensor.SetData(nullptr);
+  ASSERT_EQ(0, CompareOutputData(out, expect_out.data(), kOutSize, 0.000001));
 }
 
+TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest5) {
+  std::vector<float> input = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  size_t kOutSize = 16;
+  std::vector<float> expect_out = {1, 3, 5, 7, 9, 11, 13, 15, 2, 4, 6, 8, 10, 12, 14, 16};
+  float out[kOutSize];
+  std::vector<int> in_shape = {1, 4, 4, 1};
+  std::vector<int> out_shape = {2, 4, 2, 1};
+
+  int in_stride[] = {16, 4, 1, 1};
+  int out_stride[] = {8, 2, 1, 1};
+  int blocks[] = {1, 2};
+  int paddings[] = {0, 0, 0, 0};
+
+  DoSpaceToBatch(input.data(), out, in_shape.data(), out_shape.data(), in_stride, out_stride, blocks, paddings, 1, 0);
+  for (unsigned int i = 0; i < kOutSize; ++i) {
+    std::cout << out[i] << " ";
+  }
+  std::cout << "\n";
+  ASSERT_EQ(0, CompareOutputData(out, expect_out.data(), kOutSize, 0.000001));
+}
+
+TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest6) {
+  std::vector<float> input = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  size_t kOutSize = 16;
+  std::vector<float> expect_out = {1, 3, 9, 11, 2, 4, 10, 12, 5, 7, 13, 15, 6, 8, 14, 16};
+  float out[kOutSize];
+  std::vector<int> in_shape = {1, 4, 4, 1};
+  std::vector<int> out_shape = {4, 2, 2, 1};
+
+  int in_stride[] = {16, 4, 1, 1};
+  int out_stride[] = {4, 2, 1, 1};
+  int blocks[] = {2, 2};
+  int paddings[] = {0, 0, 0, 0};
+
+  DoSpaceToBatch(input.data(), out, in_shape.data(), out_shape.data(), in_stride, out_stride, blocks, paddings, 1, 0);
+  for (unsigned int i = 0; i < kOutSize; ++i) {
+    std::cout << out[i] << " ";
+  }
+  std::cout << "\n";
+  ASSERT_EQ(0, CompareOutputData(out, expect_out.data(), kOutSize, 0.000001));
+}
 }  // namespace mindspore

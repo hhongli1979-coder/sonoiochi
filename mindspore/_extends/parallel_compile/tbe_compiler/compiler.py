@@ -17,23 +17,20 @@ import json
 import os
 import sys
 from te.platform.cce_conf import te_set_version
-from te.platform.fusion_manager import op_build_cfg_dis, op_build_cfg_en, set_current_op_name, \
-    init_op_pattern, set_op_params, set_op_build_type, get_op_pattern, set_current_op_func_name
 from te.platform.fusion_util import fusion_op
-from common import check_kernel_info, get_args, get_build_in_impl_path, get_ddk_version
+import tbe.common.context.op_info as operator_info
+sys.path.append(os.path.abspath(os.path.dirname(__file__)))
+# pylint: disable=wrong-import-position
+from tbe_common import check_kernel_info, get_args, get_built_in_impl_path
 
-ddk_version = get_ddk_version()
-build_in_impl_path = get_build_in_impl_path()
+build_in_impl_path = get_built_in_impl_path()
 
 # op function list
 op_build = "compile"
-op_pre_build = "pre_build"
-fusion_pattern_start_flag = "fusion_pattern_start"
-fusion_pattern_end_flag = "fusion_pattern_end"
+
 
 def _initialize(impl_path):
     """Initialize"""
-    te_set_version(ddk_version)
     if impl_path == "":
         op_module_name = build_in_impl_path
     else:
@@ -43,22 +40,35 @@ def _initialize(impl_path):
 
     sys.path.insert(0, op_module_name)
 
-def build_op(build_type, json_str):
+
+def _replace_range(args):
+    for arg in args:
+        if not arg.__contains__('range'):
+            continue
+        shape_range = arg["range"]
+        for range_item in shape_range:
+            for index, value in enumerate(range_item):
+                if value < 0:
+                    range_item[index] = None
+
+
+def build_op(build_type, json_str, tune_mode=None):
     """
     call op functions with function name and input args json_str
 
     Args:
         build_type : op function name
         json_str (str): op function input args
+        tune_mode (str): if use auto_tune
 
     Raises:
         Exception: If specific keyword is not found.
     """
     kernel_info = json.loads(json_str)
     check_kernel_info(kernel_info)
-
-    # import module
+    te_set_version(kernel_info["op_info"]["socVersion"])
     op_name = kernel_info['op_info']['name']
+    op_type = kernel_info['op_info']['Type']
 
     try:
         custom_flag = False
@@ -77,52 +87,67 @@ def build_op(build_type, json_str):
         outputs_args = get_args(kernel_info['op_info'], 'outputs')
         attrs_args = get_args(kernel_info['op_info'], 'attrs')
         kernel_name = kernel_info['op_info']['kernel_name']
+        is_dynamic_shape = kernel_info['op_info']['is_dynamic_shape']
+        if is_dynamic_shape:
+            _replace_range(inputs_args)
+            _replace_range(outputs_args)
 
         if custom_flag:
-            op_module = __import__(op_name)
+            # op_module = __import__(op_name)
+            op_module_name = op_name
         else:
-            op_module = __import__("impl."+op_name, globals(), locals(), [op_name], 0)
-        # get function
-        if build_type == op_pre_build:
-            # set op parameter
-            op_build_cfg_dis()
-            set_current_op_func_name(op_name)
-            set_current_op_name(kernel_name)
-            init_op_pattern()
-            set_op_params(*outputs_args, *attrs_args, kernel_name=kernel_name)
-            set_op_build_type('prebuild')
-            if custom_flag:
-                py_fn_name = kernel_info['op_info']['name']
+            if is_dynamic_shape:
+                op_module = __import__("impl.dynamic." + op_name, globals(), locals(), [op_name], 0)
+                op_module_name = "impl.dynamic." + op_name
             else:
-                py_fn_name = op_name
-        elif build_type == op_build:
+                # op_module = __import__("impl." + op_name, globals(), locals(), [op_name], 0)
+                op_module_name = "impl." + op_name
+        # get function
+        if build_type == op_build:
             if custom_flag:
                 py_fn_name = kernel_info['op_info']['name']
             else:
                 py_fn_name = op_name
         else:
             raise ValueError("function {} is not supported by Tbe op {}.".format(build_type, op_name))
-        op_func = getattr(op_module, py_fn_name, None)
-        if op_func is None:
-            raise ValueError("Op:{} function {} is not supported by Tbe.".format(op_name, build_type))
-
-        # pre build
-        if build_type == op_pre_build:
-            op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
-            # disable only pattern configuration
-            op_build_cfg_en()
-            return get_op_pattern()
 
         # call function
-        if kernel_name[0:19] == "bounding_box_encode":
-            return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name_val=kernel_name)
-
-        return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+        if is_dynamic_shape:
+            op_func = getattr(op_module, py_fn_name, None)
+            if op_func is None:
+                raise ValueError("Op:{} function {} is not supported by Tbe.".format(op_name, build_type))
+            import tbe.common.context.op_context as op_context
+            with op_context.OpContext("dynamic"):
+                op_info = operator_info.OpInfo(op_type, op_type)
+                op_context.get_context().add_op_info(op_info)
+                op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+                compile_info = op_context.get_context().get_compile_info()
+                if tune_mode is not None:
+                    return compile_info, (inputs_args, outputs_args, attrs_args), op_module_name
+                return compile_info
+        else:
+            attrs_args.append(kernel_name)
+            import te_fusion.fusion_manager as fusion_manager
+            res = fusion_manager.build_single_op(op_module_name, py_fn_name, op_type, "build",
+                                                 inputs=inputs_args,
+                                                 outputs=outputs_args,
+                                                 attrs=attrs_args,
+                                                 unknown_shape=False,
+                                                 int64_mode=False,
+                                                 dynamic_compile_static=False,
+                                                 op_pattern=None,
+                                                 auto_tiling_mode=None,
+                                                 device_id=None,
+                                                 fuzz_build_info=None,
+                                                 reset_op_info=None)
+            if tune_mode is not None:
+                return None, (inputs_args, outputs_args, attrs_args), op_module_name
+            return res
 
     except Exception as e:
-        if build_type == op_pre_build:
-            op_build_cfg_en()
         raise RuntimeError(e)
+    finally:
+        pass
 
 
 def compile_fusion_op(json_str):
@@ -136,14 +161,10 @@ def compile_fusion_op(json_str):
         Exception: If specific keyword is not found.
     """
     args = json.loads(json_str)
+    te_set_version(args['fusion_op']["socVersion"])
     if 'fusion_op' not in args or not args['fusion_op']:
         raise ValueError("Json string Errors, key:fusion_op not found.")
-    if 'prebuild_ops' not in args or not args['prebuild_ops']:
-        raise ValueError("Json string Errors, key:prebuild_ops not found.")
-
-    pre_build_op_list = args['prebuild_ops']
-    for op in pre_build_op_list:
-        build_op(op_pre_build, json.dumps(op))
+    args['fusion_op']['SocInfo'] = args['SocInfo']
     fusion_op_arg = args['fusion_op']
     return fusion_op(json.dumps(fusion_op_arg))
 
@@ -159,14 +180,14 @@ def compile_with_json(json_str):
     json_info = json.loads(json_str)
     if "fusion_op" in json_info:
         ret = compile_fusion_op(json_str)
-    elif "compile_type" in json_info:
-        ret = build_op(op_pre_build, json_str)
     else:
-        ret = build_op(op_build, json_str)
+        ret = build_op(op_build, json_str, None)
     return ret
+
 
 if __name__ == "__main__":
     in_args = sys.stdin.readline()
     result = compile_with_json(in_args)
-    sys.stdout.write(fusion_pattern_start_flag + str(result) + fusion_pattern_end_flag)
-    sys.stdout.flush()
+    if isinstance(result, dict):
+        sys.stderr.write(json.dumps(result))
+        sys.stderr.flush()

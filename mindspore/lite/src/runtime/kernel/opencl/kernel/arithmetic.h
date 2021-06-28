@@ -14,38 +14,40 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_ARITHMETIC_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_ARITHMETIC_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/fp32/arithmetic.h"
-#include "src/runtime/opencl/opencl_runtime.h"
+#include <set>
+#include <string>
+#include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
 namespace mindspore::kernel {
+extern std::set<schema::PrimitiveType> SupportedOpenCLArithmetics;
 
-class ArithmeticOpenCLKernel : public ArithmeticCPUKernel {
+class ArithmeticOpenCLKernel : public OpenCLKernel {
  public:
-  explicit ArithmeticOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ArithmeticOpenCLKernel() override{};
+  using OpenCLKernel::OpenCLKernel;
+  ~ArithmeticOpenCLKernel() override = default;
 
-  int Init() override;
   int Run() override;
+  int Prepare() override;
+  int CheckSpecs() override;
+  int InitWeights() override;
+  void SetConstArgs() override;
+  void SetGlobalLocal() override;
 
  private:
-  std::vector<size_t> InitGlobalSize() const;
-  void Image2dGetWorkGroupSize();
-  void BufferGetWorkGroupSize();
-
-  cl::Kernel kernel_;
-  lite::opencl::OpenCLRuntime *runtime_;
   bool element_flag_{true};
-
-  std::vector<size_t> local_size_;
-  std::vector<size_t> global_size_;
+  float activation_min_{-FLT_MAX};
+  float activation_max_{FLT_MAX};
+  GpuTensorInfo in0_shape_;
+  GpuTensorInfo in1_shape_;
+  GpuTensorInfo out_shape_;
+  std::vector<void *> weight_ptrs_;
+  std::string kernel_name_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_ARITHMETIC_H_

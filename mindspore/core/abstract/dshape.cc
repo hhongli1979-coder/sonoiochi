@@ -25,6 +25,23 @@
 
 namespace mindspore {
 namespace abstract {
+namespace {
+std::string ShapeVectorToStr(const std::vector<int64_t> &shp) {
+  std::ostringstream buffer;
+  bool f_begin = true;
+  buffer << "(";
+  for (auto &x : shp) {
+    if (!f_begin) {
+      buffer << ", ";
+    } else {
+      f_begin = false;
+    }
+    buffer << x;
+  }
+  buffer << ")";
+  return buffer.str();
+}
+}  // namespace
 // used for print BaseShape content
 std::ostream &operator<<(std::ostream &os, const BaseShape &bs) {
   os << bs.ToString();
@@ -48,17 +65,18 @@ bool BaseShape::operator!=(const BaseShape &other) const { return !(*this == oth
 
 std::string Shape::ToString() const {
   std::ostringstream buffer;
-  bool f_begin = true;
-  buffer << "(";
-  for (auto &x : shape_) {
-    if (!f_begin) {
-      buffer << ", ";
-    } else {
-      f_begin = false;
-    }
-    buffer << x;
+  bool has_dyn_shape = IsDynamic();
+  if (has_dyn_shape) {
+    buffer << "{ shape : ";
   }
-  buffer << ")";
+  buffer << ShapeVectorToStr(shape_);
+  if (has_dyn_shape) {
+    buffer << " | min shape: ";
+    buffer << ShapeVectorToStr(min_shape_);
+    buffer << " | max shape: ";
+    buffer << ShapeVectorToStr(max_shape_);
+    buffer << " }";
+  }
   return buffer.str();
 }
 
@@ -82,7 +100,7 @@ bool Shape::operator==(const BaseShape &other) const {
   return shape_ == static_cast<const Shape &>(other).shape_;
 }
 
-const int Shape::SHP_ANY;
+const int64_t Shape::SHP_ANY;
 void Shape::Broaden() {
   for (size_t i = 0; i < shape_.size(); i++) {
     shape_[i] = SHP_ANY;
@@ -92,7 +110,7 @@ void Shape::Broaden() {
 std::string SequeueShape::ToString() const {
   std::ostringstream buffer;
   bool f_begin = true;
-  for (auto p_shp : p_shapes_) {
+  for (const auto &p_shp : p_shapes_) {
     if (!f_begin) {
       buffer << ", ";
     } else {
@@ -122,7 +140,9 @@ bool SequeueShape::SequeueEqual(const BaseShape &other) const {
   if (other_shapes.size() != p_shapes_.size()) {
     return false;
   }
-  for (unsigned int i = 0; i < p_shapes_.size(); ++i) {
+  for (uint64_t i = 0; i < p_shapes_.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(p_shapes_[i]);
+    MS_EXCEPTION_IF_NULL(other_shapes[i]);
     if (!(*p_shapes_[i] == *other_shapes[i])) {
       return false;
     }

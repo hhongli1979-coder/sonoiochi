@@ -22,6 +22,7 @@
 #include <string>
 #include <unordered_map>
 #include <memory>
+#include <unordered_set>
 
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
@@ -29,9 +30,10 @@
 #include "utils/any.h"
 #include "utils/profile.h"
 #include "ir/manager.h"
+
+#include "pipeline/jit/resource_base.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
-#include "./common.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -41,45 +43,15 @@ namespace py = pybind11;
 const char kBackend[] = "backend";
 const char kStepParallelGraph[] = "step_parallel";
 const char kOutput[] = "output";
+const char kPynativeGraphId[] = "graph_id";
 
 class InferenceResource;
 
-using BuiltInTypeMap = std::unordered_map<int, std::unordered_map<std::string, Any>>;
+using BuiltInTypeMap = std::unordered_map<int64_t, std::unordered_map<std::string, Any>>;
 
 BuiltInTypeMap &GetMethodMap();
 
 BuiltInTypeMap &GetAttrMap();
-
-class ResourceBase {
- public:
-  ResourceBase() { manager_ = MakeManager(); }
-
-  virtual ~ResourceBase() = default;
-
-  FuncGraphManagerPtr manager() { return manager_; }
-  // set a manager defined outside which will not manage the graphs.
-  void set_manager(const FuncGraphManagerPtr &manager) { manager_ = manager; }
-
-  std::unordered_map<std::string, Any> &results() { return results_; }
-
-  void SetResult(const std::string &key, const Any &value) { results_[key] = value; }
-
-  Any GetResult(const std::string &key) {
-    if (results_.count(key) == 0) {
-      MS_LOG(EXCEPTION) << "this key is not in resource list:" << key;
-    }
-    return results_[key];
-  }
-
-  bool HasResult(const std::string &key) const { return results_.count(key) != 0; }
-
-  std::unordered_map<std::string, Any> results_;
-
- protected:
-  FuncGraphManagerPtr manager_;
-};
-
-using ResourceBasePtr = std::shared_ptr<pipeline::ResourceBase>;
 
 class Resource : public ResourceBase {
  public:
@@ -103,6 +75,12 @@ class Resource : public ResourceBase {
   const abstract::AbstractBasePtrList &args_spec() const { return args_spec_; }
   void set_args_spec(const abstract::AbstractBasePtrList &args_spec) { args_spec_ = args_spec; }
 
+  void set_gpu_loopsink(const bool &flag, const int64_t size) {
+    gpu_loopsink_flag_ = flag;
+    gpu_loopsink_size_ = size;
+  }
+  bool gpu_loopsink_flag() { return gpu_loopsink_flag_; }
+  int64_t gpu_loopsink_size() { return gpu_loopsink_size_; }
   // Reclaim resource and clear the cache.
   // ExecutorPy::Compile() can be called multiple times, so cache
   // should be cleared.
@@ -114,6 +92,8 @@ class Resource : public ResourceBase {
   abstract::AbstractBasePtrList args_spec_;
   py::object input_;
   bool is_cleaned_;
+  bool gpu_loopsink_flag_{false};
+  int64_t gpu_loopsink_size_{1};
 };
 
 using ResourcePtr = std::shared_ptr<pipeline::Resource>;

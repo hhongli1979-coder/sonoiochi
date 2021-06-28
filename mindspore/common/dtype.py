@@ -34,9 +34,11 @@ __dtype__ = [
     "float64", "double",
     "bool_", "float_",
     "list_", "tuple_",
+    "int_", "uint",
+    "number", "tensor",
     "string", "type_none",
     "tensor_type",
-    "Type"
+    "Type", "Int"
 ]
 
 __method__ = [
@@ -76,32 +78,41 @@ single = float32
 float64 = typing.Float(64)
 double = float64
 
+number = typing.Number()
 int_ = typing.Int()
 uint = typing.UInt()
 float_ = typing.Float()
-number = typing.Number()
-
+string = typing.String()
 list_ = typing.List()
 tuple_ = typing.Tuple()
-tensor = typing.TensorType()
-function = typing.Function()
-function_type = typing.Function
-symbolic_key = typing.SymbolicKeyType()
-env_type = typing.EnvType()
-env_type_type = typing.EnvType
-type_type = typing.TypeType()
 type_none = typing.TypeNone()
-string = typing.String()
-type_refkey = typing.RefKeyType()
-tensor_type = typing.TensorType
-anything_type = typing.TypeAnything
-slice_type = typing.Slice
-ellipsis_type = typing.TypeEllipsis
-list_type = typing.List
-tuple_type = typing.Tuple
+
+tensor = typing.TensorType()
 index_slices = typing.RowTensorType()
 sparse_tensor = typing.SparseTensorType()
 undetermined = typing.UndeterminedType()
+
+function = typing.Function()
+symbolic_key = typing.SymbolicKeyType()
+env_type = typing.EnvType()
+type_type = typing.TypeType()
+type_refkey = typing.RefKeyType()
+
+Int = typing.Int
+Float = typing.Float
+Bool = typing.Bool
+String = typing.String
+List = typing.List
+Tuple = typing.Tuple
+Dict = typing.Dict
+Slice = typing.Slice
+function_type = typing.Function
+Ellipsis_ = typing.TypeEllipsis
+none_type = typing.TypeNone
+env_type_type = typing.EnvType
+tensor_type = typing.TensorType
+anything_type = typing.TypeAnything
+ref_type = typing.RefType
 
 number_type = (int8,
                int16,
@@ -116,8 +127,11 @@ number_type = (int8,
                float64,)
 
 int_type = (int8, int16, int32, int64,)
-uint_type = (uint8, uint16, uint32, uint64)
+uint_type = (uint8, uint16, uint32, uint64,)
 float_type = (float16, float32, float64,)
+
+implicit_conversion_seq = {t: idx for idx, t in enumerate((
+    bool_, int8, uint8, int16, int32, int64, float16, float32, float64))}
 
 _simple_types = {
     list: list_,
@@ -169,18 +183,24 @@ def get_py_obj_dtype(obj):
     Get the MindSpore data type which corresponds to python type or variable.
 
     Args:
-        obj: An object of python type, or a variable in python type.
+        obj (type): An object of python type, or a variable in python type.
 
     Returns:
         Type of MindSpore type.
     """
     # Tensor
-    if hasattr(obj, 'dtype') and isinstance(obj.dtype, typing.Type):
+    if hasattr(obj, 'shape') and hasattr(obj, 'dtype') and isinstance(obj.dtype, typing.Type):
         return tensor_type(obj.dtype)
+    # Primitive or Cell
     if hasattr(obj, '__primitive_flag__') or hasattr(obj, 'construct'):
         return function
-    if isinstance(obj, (typing.Type, type)):
+    # mindspore type
+    if isinstance(obj, typing.Type):
+        return type_type
+    # python type
+    if isinstance(obj, type):
         return pytype_to_dtype(obj)
+    # others
     return pytype_to_dtype(type(obj))
 
 
@@ -224,6 +244,7 @@ def dtype_to_pytype(type_):
 
     return {
         bool_: bool,
+        int_: int,
         int8: int,
         int16: int,
         int32: int,
@@ -232,6 +253,7 @@ def dtype_to_pytype(type_):
         uint16: int,
         uint32: int,
         uint64: int,
+        float_: float,
         float16: float,
         float32: float,
         float64: float,

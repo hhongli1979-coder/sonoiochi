@@ -29,22 +29,14 @@
 namespace mindspore {
 namespace parallel {
 Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Invalid strategy.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Invalid strategy.";
-    }
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Invalid strategy.";
     return FAILED;
   }
 
   Strategys stra = strategy->GetInputDim();
   if (stra.size() < 1) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Strategy size must be larger than 1.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1.";
-    }
+    MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1.";
     return FAILED;
   }
   if (stra.size() == 1) {
@@ -57,21 +49,13 @@ Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
       MS_LOG(ERROR) << name_ << ": iter_strategy size is zero.";
     }
     if (strategy_first.at(0) != *(iter_strategy->begin())) {
-      if (is_auto_parallel_) {
-        MS_LOG(DEBUG) << name_ << ": The first dimension of each strategy must be the same.";
-      } else {
-        MS_LOG(ERROR) << name_ << ": The first dimension of each strategy must be the same.";
-      }
+      MS_LOG(ERROR) << name_ << ": The first dimension of each strategy must be the same.";
       return FAILED;
     }
 
     for (auto iter_element = iter_strategy->begin() + 1; iter_element != iter_strategy->end(); ++iter_element) {
       if (*iter_element != 1) {
-        if (is_auto_parallel_) {
-          MS_LOG(DEBUG) << name_ << ": All dimension except the first dimension of each strategy must be 1.";
-        } else {
-          MS_LOG(ERROR) << name_ << ": All dimension except the first dimension of each strategy must be 1.";
-        }
+        MS_LOG(ERROR) << name_ << ": All dimension except the first dimension of each strategy must be 1.";
         return FAILED;
       }
     }
@@ -82,14 +66,14 @@ Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
 Status VirtualDatasetInfo::InferDevMatrixShape() {
   Strategys stra = strategy_->GetInputDim();
   Dimensions strategy_first = stra.at(0);
-  int32_t stage = strategy_->GetInputStage();
-  CheckGlobalDeviceManager();
-  int32_t dev_num = SizeToInt(g_device_manager->GetDeviceListByStageId(stage).size());
-  int32_t batch_split_num = ((int32_t)(strategy_first.at(0)));
+  int64_t batch_split_num = ((int64_t)(strategy_first.at(0)));
   dev_matrix_shape_.push_back(batch_split_num);
-  if (dev_num > batch_split_num) {
-    dev_matrix_shape_.push_back(dev_num / batch_split_num);
+  if (stage_device_size_ > batch_split_num) {
+    dev_matrix_shape_.push_back(stage_device_size_ / batch_split_num);
   }
+  // Because 'VirtualDataSet' uses 'InitWithManualRepeatCalc' which does not calculates 'used_devices_',
+  // we calculate it here.
+  used_devices_ = batch_split_num;
 
   return SUCCESS;
 }
@@ -118,20 +102,6 @@ Status VirtualDatasetInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status VirtualDatasetInfo::InferTensorInfo() {
-  for (size_t i = 0; i < strategy_->GetInputNumber(); i++) {
-    MS_LOG(INFO) << name_ << ": InferTensorInfo " << i << ",  size " << strategy_->GetInputNumber();
-    TensorLayout tensor_layout_in;
-    if (tensor_layout_in.InitFromVector(dev_matrix_shape_, inputs_tensor_map_.at(i), inputs_shape_.at(i)) != SUCCESS) {
-      return FAILED;
-    }
-    TensorInfo tensor_info_in(tensor_layout_in);
-    inputs_tensor_info_.push_back(tensor_info_in);
-    outputs_tensor_info_.push_back(tensor_info_in);
-  }
-  return SUCCESS;
-}
-
 Status VirtualDatasetInfo::GetAttrs() { return SUCCESS; }
 
 Status VirtualDatasetInfo::Init(const StrategyPtr &strategy) {
@@ -144,11 +114,7 @@ Status VirtualDatasetInfo::Init(const StrategyPtr &strategy) {
 
 Status VirtualDatasetInfo::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithManualRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
-    }
+    MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
     return FAILED;
   }
 
@@ -163,19 +129,10 @@ void VirtualDatasetInfo::ReComputeBatchSplitFlagList() {
 }
 
 Status VirtualDatasetInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Set cost under strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
+  return SetCostUnderStrategyBase(strategy);
 }
 
-Status VirtualDatasetInfo::GenerateStrategies(int32_t stage_id) {
+Status VirtualDatasetInfo::GenerateStrategies(int64_t stage_id) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool full_batch = ParallelContext::GetInstance()->full_batch();
   size_t total_dev_num;
@@ -185,18 +142,16 @@ Status VirtualDatasetInfo::GenerateStrategies(int32_t stage_id) {
     return FAILED;
   }
 
-  CheckGlobalDeviceManager();
-  is_auto_parallel_ = true;
   if (full_batch) {
     total_dev_num = 1;
   } else {
-    total_dev_num = g_device_manager->GetDeviceListByStageId(stage_id).size();
+    total_dev_num = stage_device_size_;
   }
   StrategyPtr sp;
   Strategys strategy;
   for (auto &shape : inputs_shape_) {
     Shape temp;
-    temp.emplace_back(SizeToInt(total_dev_num));
+    temp.emplace_back(SizeToLong(total_dev_num));
     (void)temp.insert(temp.end(), shape.size() - 1, 1);
     strategy.push_back(temp);
   }
@@ -218,6 +173,11 @@ Status VirtualDatasetInfo::GenerateStrategies(int32_t stage_id) {
     return FAILED;
   }
   return SUCCESS;
+}
+
+std::vector<StrategyPtr> VirtualDatasetInfo::GenerateOpStrategies(int64_t) {
+  std::vector<StrategyPtr> sp_vector;
+  return sp_vector;
 }
 
 Status VirtualDatasetInfo::InferAsLossDivisor() {

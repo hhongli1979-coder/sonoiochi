@@ -17,190 +17,278 @@
 #include "src/runtime/kernel/opencl/kernel/depthwise_conv2d.h"
 #include <string>
 #include <set>
+#include <map>
+#include <algorithm>
 #include <utility>
 #include "src/kernel_registry.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-#include "src/runtime/kernel/arm/fp32/convolution_depthwise.h"
+#include "src/runtime/kernel/opencl/utils.h"
+#include "nnacl/fp32/common_func_fp32.h"
+#include "nnacl/op_base.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/nnacl/pack.h"
-
-#ifndef PROGRAM_WITH_IL
-
-#include "src/runtime/kernel/opencl/cl/fp16/depthwise_conv2d.cl.inc"
-#include "src/runtime/kernel/opencl/cl/fp32/depthwise_conv2d.cl.inc"
-
-#endif
+#include "src/runtime/kernel/opencl/cl/depthwise_conv2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_DepthwiseConv2D;
+using mindspore::lite::opencl::ImageSize;
+using mindspore::lite::opencl::MemType;
 
 namespace mindspore::kernel {
-
-int DepthwiseConv2dOpenCLKernel::Init() {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  std::string kernel_name = "DepthwiseConv2d";
-  auto in_format = inputs_[0]->GetFormat();
-  outputs_[0]->SetFormat(in_format);
-  if (in_format != schema::Format_NHWC4 && in_format != schema::Format_NC4HW4) {
-    MS_LOG(ERROR) << "input format(" << in_format << ") "
-                  << "format not support!";
+int DepthwiseConv2dOpenCLKernel::CheckSpecs() {
+  if ((in_tensors_.size() != INPUT_TENSOR_SIZE_2 && in_tensors_.size() != INPUT_TENSOR_SIZE_3) ||
+      out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
+    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    return RET_ERROR;
   }
-  if (mem_type_ == MEM_TYPE::BUF) {
+  if (in_tensors_[0]->data_type() != kNumberTypeFloat32 && in_tensors_[0]->data_type() != kNumberTypeFloat16) {
+    MS_LOG(ERROR) << "Unsupported data type " << in_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
+  if (!in_tensors_.at(kWeightIndex)->IsConst()) {
+    MS_LOG(ERROR) << "DepthwiseConv2d don't support non-constant weight yet.";
+    return RET_ERROR;
+  }
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && !in_tensors_.at(kBiasIndex)->IsConst()) {
+    MS_LOG(ERROR) << "DepthwiseConv2d don't support non-constant bias yet.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int DepthwiseConv2dOpenCLKernel::Prepare() {
+  std::string kernel_name = "DepthwiseConv2d";
+  if (out_mem_type_ == MemType::BUF) {
     kernel_name += "_BUF";
   } else {
     kernel_name += "_IMG";
   }
-  if (in_format == schema::Format_NC4HW4) {
-    kernel_name += "_NC4HW4";
-  } else if (in_format == schema::Format_NHWC4) {
-    kernel_name += "_NHWC4";
-  }
-  auto parameter = reinterpret_cast<ConvParameter *>(opParameter);
-  if (parameter->kernel_h_ == 1) {
+  kernel_name += "_NHWC4";
+  auto parameter = reinterpret_cast<ConvParameter *>(op_parameter_);
+  if (parameter->kernel_h_ == 1 && parameter->kernel_w_ == 1) {
     kernel_name += "_1x1";
   }
-#ifdef PROGRAM_WITH_IL
-  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
-#else
+  if (filter_type_ == lite::opencl::MemType::BUF) {
+    kernel_name += "_b" + std::to_string(block_size_.H) + std::to_string(block_size_.W) + std::to_string(block_size_.C);
+  } else {
+    block_size_.C = block_size_.H = block_size_.W = 1;
+  }
   std::string program_name = "DepthwiseConv2d";
-  std::set<std::string> build_options;
-#ifdef ENABLE_FP16
-  std::string source = depthwise_conv2d_source_fp16;
-#else
-  std::string source = depthwise_conv2d_source_fp32;
-#endif
-  ocl_runtime->LoadSource(program_name, source);
-  ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-#endif
-  this->InitBuffer();
-  MS_LOG(DEBUG) << kernel_name << " Init Done! mem type=" << static_cast<int>(mem_type_);
+  std::string source = depthwise_conv2d_source;
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  ret = InitWeights();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  ret = InitBias();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  SetGlobalLocal();
+  SetConstArgs();
+  MS_LOG(DEBUG) << kernel_name << " Init Done! mem type=" << static_cast<int>(out_mem_type_);
   return RET_OK;
 }
 
-int DepthwiseConv2dOpenCLKernel::InitBuffer() {
-  auto parameter = reinterpret_cast<ConvParameter *>(opParameter);
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto allocator = ocl_runtime->GetAllocator();
+int DepthwiseConv2dOpenCLKernel::InitWeights() {
+  auto parameter = reinterpret_cast<ConvParameter *>(op_parameter_);
+  auto allocator = ocl_runtime_->GetAllocator();
+  bool is_fp16 = ocl_runtime_->GetFp16Enable();
 
+  size_t dtype_size = is_fp16 ? sizeof(int16_t) : sizeof(float);
+  auto out_info = GpuTensorInfo(out_tensors_[0]);
   // weight: o, h, w, i; o == group, i == 1
-  auto origin_weight = reinterpret_cast<FLOAT_t *>(inputs_.at(kWeightIndex)->Data());
-  int CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
+  void *origin_weight = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data_c() : stored_weight_;
+  int CO4 = UP_DIV(out_info.C, C4NUM);
   int pack_weight_size = C4NUM * CO4 * parameter->kernel_h_ * parameter->kernel_w_;
 
-  packed_weight_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(pack_weight_size * sizeof(FLOAT_t)));
-  packed_weight_ = reinterpret_cast<FLOAT_t *>(allocator->MapBuffer(packed_weight_, CL_MAP_WRITE, nullptr, true));
-  int plane = parameter->kernel_h_ * parameter->kernel_w_;
-#ifdef ENABLE_FP16
-  PackNCHWToNC4HW4Fp16(origin_weight, packed_weight_, 1, plane, outputs_[0]->Channel());
-#else
-  PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, plane, outputs_[0]->Channel());
-#endif
-
-  allocator->UnmapBuffer(packed_weight_);
-
-  // init bias
-  if (inputs_.size() == kInputSize2) {
-    bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(C4NUM * CO4 * sizeof(FLOAT_t)));
-    bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->MapBuffer(bias_data_, CL_MAP_WRITE, nullptr, true));
-    size_t up_co_size = C4NUM * CO4 * sizeof(FLOAT_t);
-    memset(bias_data_, 0, up_co_size);
-    auto ori_bias = reinterpret_cast<FLOAT_t *>(inputs_.at(kBiasIndex)->Data());
-    memcpy(bias_data_, ori_bias, outputs_[0]->Channel() * sizeof(FLOAT_t));
-    allocator->UnmapBuffer(bias_data_);
-  } else {
-    MS_ASSERT(inputs_.size() == kInputSize1);
+  int plane_in = parameter->kernel_h_ * parameter->kernel_w_;
+  int plane_out = plane_in * C4NUM;
+  if (filter_type_ == MemType::IMG) {
+    int alignment = ocl_runtime_->GetImagePitchAlignment();
+    plane_out = UP_ROUND(plane_out, alignment) * C4NUM;
+    pack_weight_size = plane_out * CO4;
   }
-  return RET_OK;
-}
-
-int DepthwiseConv2dOpenCLKernel::ReSize() { return RET_OK; }
-
-int DepthwiseConv2dOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
-  size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
-  size_t im_dst_x, im_dst_y;
-  if (inputs_[0]->GetFormat() == schema::Format_NHWC4) {
-    im_dst_x = outputs_[0]->Width() * CO4;
-    im_dst_y = outputs_[0]->Height();
+  pack_weight_size = pack_weight_size * dtype_size;
+  auto ConvertFilter = [](void *src, void *dst, TypeId src_type, TypeId dst_type, size_t plane_in, size_t plane_out,
+                          size_t channel) {
+    if (dst_type == kNumberTypeFloat16) {
+      if (src_type == kNumberTypeFloat16) {
+        std::function<int16_t(int16_t)> to_dtype = [](int16_t x) -> int16_t { return x; };
+        PackNCHWToNC4HW4<int16_t, int16_t>(src, dst, 1, plane_in, plane_out, channel, to_dtype);
+      } else if (src_type == kNumberTypeFloat32) {
+        std::function<float16_t(float)> to_dtype = [](float x) -> float16_t { return static_cast<float16_t>(x); };
+        PackNCHWToNC4HW4<float, float16_t>(src, dst, 1, plane_in, plane_out, channel, to_dtype);
+      } else {  // int8 or int16
+        std::function<int16_t(int16_t)> to_dtype = [](int16_t x) -> int16_t { return x; };
+        PackNCHWToNC4HW4<int16_t, int16_t>(src, dst, 1, plane_in, plane_out, channel, to_dtype);
+      }
+    } else {
+      if (src_type == kNumberTypeFloat32) {
+        std::function<float(float)> to_dtype = [](float x) -> float { return x; };
+        PackNCHWToNC4HW4<float, float>(src, dst, 1, plane_in, plane_out, channel, to_dtype);
+      } else if (src_type == kNumberTypeFloat16) {
+        std::function<float(float16_t)> to_dtype = [](float16_t x) -> float { return static_cast<float>(x); };
+        PackNCHWToNC4HW4<float16_t, float>(src, dst, 1, plane_in, plane_out, channel, to_dtype);
+      } else {  // int8 or int16
+        std::function<float(float)> to_dtype = [](float x) -> float { return x; };
+        PackNCHWToNC4HW4<float, float>(src, dst, 1, plane_in, plane_out, channel, to_dtype);
+      }
+    }
+  };
+  std::vector<char> temp_filter(pack_weight_size);
+  auto src_type = in_tensors_.at(kWeightIndex)->data_type();
+  auto dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
+  ConvertFilter(origin_weight, temp_filter.data(), src_type, dst_type, plane_in, plane_out, out_info.C);
+  if (filter_type_ == MemType::IMG) {
+    size_t img_dtype = ocl_runtime_->GetFp16Enable() ? CL_HALF_FLOAT : CL_FLOAT;
+    ImageSize img_size{(size_t)plane_out / C4NUM, (size_t)out_info.N * CO4, img_dtype};
+    packed_weight_ = allocator->Malloc(img_size, temp_filter.data());
   } else {
-    im_dst_y = outputs_[0]->Height() * CO4;
-    im_dst_x = outputs_[0]->Width();
+    packed_weight_ = allocator->Malloc(pack_weight_size, temp_filter.data());
   }
-#ifdef ENABLE_FP16
-  size_t img_dtype = CL_HALF_FLOAT;
-#else
-  size_t img_dtype = CL_FLOAT;
-#endif
-  img_size->clear();
-  std::vector<size_t> vec{im_dst_x, im_dst_y, img_dtype};
-  *img_size = vec;
+  if (packed_weight_ == nullptr) {
+    return RET_ERROR;
+  }
+  FreeStoredData(stored_weight_);
   return RET_OK;
 }
 
-int DepthwiseConv2dOpenCLKernel::GetGlobalSize(size_t idx, std::vector<size_t> *global_size) {
-  size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
-  std::vector<size_t> global = {(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(), CO4};
-  *global_size = std::move(global);
+int DepthwiseConv2dOpenCLKernel::InitBias() {
+  auto allocator = ocl_runtime_->GetAllocator();
+  bool is_fp16 = ocl_runtime_->GetFp16Enable();
+
+  size_t dtype_size = is_fp16 ? sizeof(int16_t) : sizeof(float);
+  auto out_info = GpuTensorInfo(out_tensors_[0]);
+  int CO4 = UP_DIV(out_info.C, C4NUM);
+  auto src_type = in_tensors_.at(kWeightIndex)->data_type();
+  auto dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
+
+  auto ConvertBias = [](void *src, void *dst, size_t size, size_t dtype_size, TypeId src_type, TypeId dst_type) {
+    if (dst_type == kNumberTypeFloat16 && src_type == kNumberTypeFloat32) {
+      float16_t *bias_ptr = static_cast<float16_t *>(dst);
+      for (size_t i = 0; i < size; ++i) {
+        bias_ptr[i] = static_cast<float16_t>(static_cast<float *>(src)[i]);
+      }
+    } else if (dst_type == kNumberTypeFloat32 && src_type == kNumberTypeFloat16) {
+      float32_t *bias_ptr = static_cast<float32_t *>(dst);
+      for (size_t i = 0; i < size; ++i) {
+        bias_ptr[i] = static_cast<float32_t>(static_cast<float16_t *>(src)[i]);
+      }
+    } else {
+      memcpy(dst, src, size * dtype_size);
+    }
+  };
+  size_t bias_size = C4NUM * CO4 * dtype_size;
+  std::vector<char> temp_bias(bias_size, 0);
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
+    src_type = in_tensors_.at(kBiasIndex)->data_type();
+    dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
+    auto element_size = in_tensors_.at(kBiasIndex)->ElementsNum();
+    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data_c() : stored_bias_;
+    ConvertBias(src_data, temp_bias.data(), element_size, dtype_size, src_type, dst_type);
+  }
+  bias_data_ = allocator->Malloc(bias_size, temp_bias.data());
+  if (bias_data_ == nullptr) {
+    return RET_ERROR;
+  }
+  FreeStoredData(stored_bias_);
   return RET_OK;
 }
 
-int DepthwiseConv2dOpenCLKernel::GetLocalSize(size_t idx, const std::vector<size_t> &global_size,
-                                              std::vector<size_t> *local_size) {
-  size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
-  std::vector<size_t> local = {1, 1, CO4};
-  *local_size = std::move(local);
+void DepthwiseConv2dOpenCLKernel::SetConstArgs() {
+  auto parameter = reinterpret_cast<ConvParameter *>(op_parameter_);
+  auto in_info = GpuTensorInfo(in_tensors_[0]);
+  auto out_info = GpuTensorInfo(out_tensors_[0]);
+  size_t CO4 = UP_DIV(out_info.C, C4NUM);
+  size_t CI4 = UP_DIV(in_info.C, C4NUM);
+
+  std::map<ActType, std::pair<float, float>> relu_clips{
+    {ActType_No, {-FLT_MAX, FLT_MAX}}, {ActType_Relu, {0.0, FLT_MAX}}, {ActType_Relu6, {0, 6.0}}};
+  cl_int2 kernel_size = {parameter->kernel_w_, parameter->kernel_h_};
+  cl_int2 stride = {parameter->stride_w_, parameter->stride_h_};
+  cl_int2 padding = {-parameter->pad_l_, -parameter->pad_u_};
+  cl_int2 dilation = {parameter->dilation_w_, parameter->dilation_h_};
+  cl_int4 src_size = {(cl_int)in_info.W, (cl_int)in_info.H, (cl_int)CI4, (cl_int)in_info.N};
+  cl_int4 dst_size = {(cl_int)out_info.W, (cl_int)out_info.H, (cl_int)CO4, (cl_int)out_info.N};
+
+  int arg_cnt = 2;
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, packed_weight_, filter_type_);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, bias_data_, lite::opencl::MemType::BUF);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, kernel_size);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, stride);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, padding);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, dilation);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, src_size);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, dst_size);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, relu_clips[parameter->act_type_].first);
+  ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, relu_clips[parameter->act_type_].second);
+}
+
+void DepthwiseConv2dOpenCLKernel::SetGlobalLocal() {
+  auto out_info = GpuTensorInfo(out_tensors_[0]);
+  // set global
+  size_t CO4 = UP_DIV(out_info.C, C4NUM * block_size_.C);
+  global_size_ = {CO4, (size_t)UP_DIV(out_info.W, block_size_.W),
+                  (size_t)UP_DIV(out_info.H, block_size_.H) * out_info.N};
+  // set local
+  int local_max = filter_type_ == MemType::IMG ? 64 : 128;
+  if (ocl_runtime_->DeviceComputeUnits() > 16) {
+    local_max = 256;
+  }
+  const int local_c_max = 16;
+  const int OH_threshold = 100;
+  const int OW_threshold = 100;
+  const int OC_threshold = 64;
+  size_t local_c = GetMaxDivisor(global_size_[0], local_c_max);
+  local_c = std::max<size_t>(local_c, 1);
+  size_t local_hw = local_max / local_c;
+  size_t local_h;
+  size_t local_w;
+  if (out_info.H >= OH_threshold && out_info.W >= OW_threshold && out_info.C <= OC_threshold) {  // c -> w -> h
+    local_w = std::min(global_size_[1], local_hw);
+    local_h = std::min(local_hw / local_w, global_size_[2]);
+  } else {  // c -> h -> w
+    local_h = std::min(global_size_[2], local_hw);
+    local_w = std::min(local_hw / local_h, global_size_[1]);
+  }
+
+  local_size_ = {local_c, local_w, local_h};
+  AlignGlobalLocal(global_size_, local_size_);
+}
+
+int DepthwiseConv2dOpenCLKernel::StoreConstData() {
+  if (!InferShapeDone()) {
+    stored_weight_ = StoreTensorData(in_tensors_.at(kWeightIndex));
+    if (stored_weight_ == nullptr) {
+      MS_LOG(ERROR) << "Store weight failed.";
+      return RET_ERROR;
+    }
+    if (in_tensors_.size() > kBiasIndex) {
+      stored_bias_ = StoreTensorData(in_tensors_.at(kBiasIndex));
+      if (stored_bias_ == nullptr) {
+        MS_LOG(ERROR) << "Store bias failed.";
+        return RET_ERROR;
+      }
+    }
+  }
   return RET_OK;
 }
 
 int DepthwiseConv2dOpenCLKernel::Run() {
-  MS_LOG(DEBUG) << this->Name() << " Running!";
-  auto parameter = reinterpret_cast<ConvParameter *>(opParameter);
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
-  size_t CI4 = UP_DIV(inputs_[0]->Channel(), C4NUM);
-  std::vector<size_t> global = {(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(), CO4};
-  std::vector<size_t> local;
-  GetLocalSize(0, global, &local);
-
-  float relu_clip1 = 6.0;
-  cl_int2 kernel_size = {parameter->kernel_h_, parameter->kernel_w_};
-  cl_int2 stride = {parameter->stride_h_, parameter->stride_w_};
-  cl_int2 padding = {-parameter->pad_h_, -parameter->pad_w_};
-  cl_int2 dilation = {parameter->dilation_h_, parameter->dilation_w_};
-  cl_int4 src_size = {inputs_[0]->Width(), inputs_[0]->Height(), (cl_int)CI4, inputs_[0]->Batch()};
-  cl_int4 dst_size = {(cl_int)outputs_[0]->Width(), (cl_int)outputs_[0]->Height(), (cl_int)CO4,
-                      (cl_int)outputs_[0]->Batch()};
-
-  ocl_runtime->SetKernelArg(kernel_, 1, packed_weight_);
-  ocl_runtime->SetKernelArg(kernel_, 2, bias_data_);
-  ocl_runtime->SetKernelArg(kernel_, 3, relu_clip1);
-  ocl_runtime->SetKernelArg(kernel_, 5, kernel_size);
-  ocl_runtime->SetKernelArg(kernel_, 6, stride);
-  ocl_runtime->SetKernelArg(kernel_, 7, padding);
-  ocl_runtime->SetKernelArg(kernel_, 8, dilation);
-  ocl_runtime->SetKernelArg(kernel_, 9, src_size);
-  ocl_runtime->SetKernelArg(kernel_, 10, dst_size);
-  ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 4, outputs_[0]->Data());
-  ocl_runtime->RunKernel(kernel_, global, local, nullptr);
+  MS_LOG(DEBUG) << this->name() << " Running!";
+  ocl_runtime_->SetKernelArg(kernel_, 0, out_tensors_[0]->data_c());
+  ocl_runtime_->SetKernelArg(kernel_, 1, in_tensors_[0]->data_c());
+  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
   return RET_OK;
 }
-
-kernel::LiteKernel *OpenCLDepthwiseConv2dKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                       const std::vector<lite::tensor::Tensor *> &outputs,
-                                                       OpParameter *opParameter, const lite::Context *ctx,
-                                                       const kernel::KernelKey &desc) {
-  auto *kernel = new DepthwiseConv2dOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
-  auto ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init DepthwiseConv2dOpenCLKernel failed!";
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_DepthwiseConv2D, OpenCLDepthwiseConv2dKernelCreator)
 }  // namespace mindspore::kernel

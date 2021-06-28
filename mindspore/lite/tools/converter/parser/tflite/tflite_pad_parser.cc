@@ -14,40 +14,82 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_pad_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_pad_parser.h"
+#include <string>
+#include "ops/fusion/pad_fusion.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TflitePadParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TflitePadParser";
-  std::unique_ptr<schema::PadT> attr(new schema::PadT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsPadOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
-  }
+ops::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::PadFusion>();
 
-  attr->paddingMode = schema::PaddingMode_CONSTANT;
-  if (tfliteOp->inputs.size() > 1) {
-    if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->paddings)) {
-      return RET_ERROR;
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  auto tflite_op_type = opcode->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_PAD) {
+    prim->set_padding_mode(mindspore::PaddingMode::CONSTANT);
+    prim->set_constant_value(0.0);
+
+    std::vector<std::vector<int64_t>> paddings;
+    if (TransTfliteDataToVec2D(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
+      MS_LOG(ERROR) << "get Pad -> paddings failed";
+      return nullptr;
     }
-  }
-  // attr->constantValue = 0.0f;
+    prim->set_paddings(paddings);
+  } else if (tflite_op_type == tflite::BuiltinOperator_PADV2) {
+    prim->set_padding_mode(mindspore::PaddingMode::CONSTANT);
+    if (tflite_op->inputs.size() < 3) {
+      MS_LOG(ERROR) << "tflite padv2 input size less than 3, which is " << tflite_op->inputs.size();
+      return nullptr;
+    }
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Pad;
-    op->primitive->value.value = attr.release();
+    std::vector<float> constant_value;
+    auto ret = GetTfliteData(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, constant_value);
+    if (ret != RET_OK || constant_value.size() != 1) {
+      MS_LOG(ERROR) << "get Pad -> constant_value failed";
+      return nullptr;
+    }
+    prim->set_constant_value(constant_value.at(0));
+  } else if (tflite_op_type == tflite::BuiltinOperator_MIRROR_PAD) {
+    const auto &tflite_attr = tflite_op->builtin_options.AsMirrorPadOptions();
+    if (tflite_attr == nullptr) {
+      MS_LOG(ERROR) << "get MirrorPad attr failed";
+      return nullptr;
+    }
+    switch (tflite_attr->mode) {
+      case tflite::MirrorPadMode_REFLECT:
+        prim->set_padding_mode(mindspore::PaddingMode::REFLECT);
+        break;
+      case tflite::MirrorPadMode_SYMMETRIC:
+        prim->set_padding_mode(mindspore::PaddingMode::SYMMETRIC);
+        break;
+      default:
+        MS_LOG(ERROR) << "paddingMode:" << tflite_attr->mode << " is not supported";
+        return nullptr;
+    }
+  } else {
+    MS_LOG(ERROR) << "this pad:" << tflite_op_type << " hasn't been supported";
+    return nullptr;
   }
-  return RET_OK;
+
+  return prim.release();
 }
 
-TfliteNodeRegister g_tflitePadParser("Pad", new TflitePadParser());
+TfliteNodeRegister g_tflitePadParser(tflite::BuiltinOperator_PAD, new TflitePadParser());
+TfliteNodeRegister g_tflitePadV2Parser(tflite::BuiltinOperator_PADV2, new TflitePadParser());
+TfliteNodeRegister g_tfliteMirorPadParser(tflite::BuiltinOperator_MIRROR_PAD, new TflitePadParser());
 }  // namespace lite
 }  // namespace mindspore

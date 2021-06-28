@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_COMMON_COMMON_H_
-#define MINDSPORE_LITE_COMMON_COMMON_H_
+#ifndef MINDSPORE_LITE_SRC_COMMON_COMMON_H_
+#define MINDSPORE_LITE_SRC_COMMON_COMMON_H_
 
 #include <string>
-#include "schema/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,11 +36,6 @@ static constexpr int kNHWCDimNumber = 4;
 
 static constexpr int TENSOR_MAX_REFCOUNT = 999;
 
-static const char *DELIM_COLON = ":";
-static const char *DELIM_COMMA = ",";
-static const char *DELIM_SLASH = "/";
-static const char *DELIM_DOUBLE_BACKSLASH = "\\";
-
 // quantization relative
 static const char QUANTIZED_UINT8[] = "QUANTIZED_UINT8";
 static const char QUANTIZED_INT8[] = "QUANTIZED_INT8";
@@ -55,10 +49,7 @@ static const char CALIB_NORM[] = "NORM";
 
 // dims
 static const int32_t DIM_DEFAULT_SIZE = 4;
-
-static const schema::Format DEFAULT_FORMAT = schema::Format_NCHW;
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_COMMON_COMMON_H_
-
+#endif  // MINDSPORE_LITE_SRC_COMMON_COMMON_H_

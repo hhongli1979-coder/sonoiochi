@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-"""equal_impl"""
+"""Implementation for internal polymorphism `greater` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 
 # greater is a metafuncgraph object which will determine if two objects are greater according to input type
 # using ".register" decorator
-greater = base.MultitypeFuncGraph("greater")
+greater = base.MultitypeFuncGraph("greater", True)
 
 
 @greater.register("Number", "Number")
@@ -35,6 +35,7 @@ def _greater_scalar(x, y):
        bool, if x > y return true, x <= y return false.
    """
     return F.scalar_gt(x, y)
+
 
 @greater.register("Tensor", "Number")
 @greater.register("Number", "Tensor")

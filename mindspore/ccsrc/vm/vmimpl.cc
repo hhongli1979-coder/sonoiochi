@@ -20,20 +20,14 @@
 
 #include <algorithm>
 #include <exception>
-#include <utility>
-#include <string>
 #include <vector>
 #include <memory>
-#include <set>
 
-#include "ir/tensor.h"
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
 #include "ir/func_graph_cloner.h"
-#include "utils/primitive_py.h"
 #include "utils/convert_utils.h"
 #include "utils/primitive_utils.h"
-#include "debug/draw.h"
 
 namespace mindspore {
 namespace compile {
@@ -443,6 +437,9 @@ BaseRef RunOperation(const PrimitivePtr &prim, const VectorRef &args) {
   MS_LOG(DEBUG) << "operation start " << prim->name();
   MS_EXCEPTION_IF_NULL(prim);
   auto result = prim->RunComputeFunction(args);
+  if (result.is_null()) {
+    result = RunComputeFunctionWithoutPyObj(prim, args);
+  }
   if (result.is_null()) {
     return RunComputeFunction(prim, args);
   }

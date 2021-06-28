@@ -18,30 +18,27 @@ Operators can be used in the construct function of Cell.
 
 Examples:
 
-    >>> from mindspore.ops import operations as P
-    >>> from mindspore.ops import composite as C
-    >>> from mindspore.ops import functional as F
-
-Note:
-    - The Primitive operators in operations need to be used after instantiation.
-    - The composite operators are the pre-defined combination of operators.
-    - The functional operators are the pre-instantiated Primitive operators, which can be used directly as a function.
-    - For functional operators usage, please refer to
-      https://gitee.com/mindspore/mindspore/blob/master/mindspore/ops/functional.py
+    >>> import mindspore.ops as ops
 """
 
-from .primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+from .primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register
 from .vm_impl_registry import get_vm_impl_fn, vm_impl_registry
-from .op_info_register import op_info_register, AkgGpuRegOp, AkgAscendRegOp, AiCPURegOp, TBERegOp, DataType
+from .op_info_register import op_info_register, AkgGpuRegOp, AkgAscendRegOp, AiCPURegOp, TBERegOp, CpuRegOp, DataType
 from .primitive import constexpr
-from .._c_expression import signature_rw, signature_kind
+from . import composite, operations, functional
+from . import signature
+from .composite import *
+from .operations import *
+from .functional import *
 
 __primitive__ = [
-    "prim_attr_register", "Primitive", "PrimitiveWithInfer",
-    "signature_rw", "signature_kind"
+    "prim_attr_register", "Primitive", "PrimitiveWithInfer", "PrimitiveWithCheck", "signature"
 ]
 
 __all__ = ["get_vm_impl_fn", "vm_impl_registry",
-           "op_info_register", "AkgGpuRegOp", "AkgAscendRegOp", "AiCPURegOp", "TBERegOp", "DataType",
+           "op_info_register", "AkgGpuRegOp", "AkgAscendRegOp", "AiCPURegOp", "TBERegOp", "CpuRegOp", "DataType",
            "constexpr"]
 __all__.extend(__primitive__)
+__all__.extend(composite.__all__)
+__all__.extend(operations.__all__)
+__all__.extend(functional.__all__)

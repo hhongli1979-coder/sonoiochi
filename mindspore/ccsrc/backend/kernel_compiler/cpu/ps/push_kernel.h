@@ -19,8 +19,8 @@
 
 #include <vector>
 #include <algorithm>
-#include "frontend/parallel/ps/worker.h"
-#include "frontend/parallel/ps/util.h"
+#include "ps/worker.h"
+#include "ps/util.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 
@@ -34,35 +34,40 @@ class PushKernel : public CPUKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) {
+    if (outputs.size() != 1) {
+      MS_LOG(EXCEPTION) << "Outputs size is " << outputs.size() << ", but PushKernel needs 1.";
+    }
     std::vector<size_t> keys;
     std::vector<uintptr_t> addrs;
-    std::vector<int> sizes;
+    std::vector<int64_t> sizes;
     for (auto input : inputs) {
       keys.push_back(key_);
       addrs.push_back(reinterpret_cast<uintptr_t>(input->addr));
-      sizes.push_back(SizeToInt(input->size) / sizeof(T));
+      sizes.push_back(SizeToLong(input->size) / sizeof(T));
     }
-    parallel::ps::Worker<T>::GetInstance().Push(keys, addrs, sizes);
-    auto ret = memcpy_s(outputs[0]->addr, sizeof(size_t), &key_, sizeof(size_t));
+    mindspore::ps::Worker::GetInstance().Push(keys, addrs, sizes);
+    auto ret = memcpy_s(outputs[0]->addr, outputs[0]->size, &key_, sizeof(size_t));
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "Lookup id memcpy failed.";
+      return false;
     }
     return true;
   }
 
   void Init(const CNodePtr &kernel_node) {
     key_ = AnfAlgo::GetNodeAttr<size_t>(kernel_node, kAttrPsKey);
-    auto optim_input_shapes = AnfAlgo::GetNodeAttr<std::vector<std::vector<int>>>(kernel_node, "optim_input_shapes");
-    std::vector<int> only_shape_indices = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, "only_shape_indices");
+    auto optim_input_shapes =
+      AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, "optim_input_shapes");
+    auto only_shape_indices = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "only_shape_indices");
     MS_LOG(INFO) << "Key " << key_ << " optimizer input shapes are:" << optim_input_shapes;
     MS_LOG(INFO) << "Only init shape indices are " << only_shape_indices;
     for (size_t i = 0; i < optim_input_shapes.size(); i++) {
       auto shape = optim_input_shapes[i];
-      mindspore::parallel::ps::Worker<float>::GetInstance().SetOptimInputShapes(key_, shape);
+      mindspore::ps::Worker::GetInstance().SetOptimInputShapes(key_, shape);
       if (std::count(only_shape_indices.begin(), only_shape_indices.end(), i) == 0) {
         size_t size = sizeof(T);
         for (size_t j = 0; j < shape.size(); j++) {
-          size *= shape[j];
+          size *= LongToSize(shape[j]);
         }
         input_size_list_.push_back(size);
       }

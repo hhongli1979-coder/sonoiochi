@@ -14,47 +14,48 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_
 
 #include <vector>
-
-
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-
-#ifdef ENABLE_FP16
-using FLOAT_T = float16_t;
-#else
-using FLOAT_T = float;
-#endif
+#include "src/common/utils.h"
+#include "nnacl/matmul_parameter.h"
 
 namespace mindspore::kernel {
-
-class MatMulOpenCLKernel : public LiteKernel {
+class MatMulOpenCLKernel : public OpenCLKernel {
  public:
-  explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, bool hasBias)
-      : LiteKernel(parameter, inputs, outputs) {
-    hasBias_ = hasBias;
-  }
-  ~MatMulOpenCLKernel() override{};
+  using OpenCLKernel::OpenCLKernel;
+  ~MatMulOpenCLKernel() override = default;
 
-  int Init() override;
-  int ReSize() override;
   int Run() override;
-  void PadWeight();
+  int Prepare() override;
+  int CheckSpecs() override;
+  int InitWeights() override;
+  void SetConstArgs() override;
+  void SetGlobalLocal() override;
+  int Tune() override { return lite::RET_OK; }
+  int InitBias();
+  int StoreConstData() override;
+
+ protected:
+  void *padWeight_{nullptr};
+  bool enable_fp16_{false};
+  bool transposeA{false};
+  bool transposeB{true};
+  int dims{};
+  void *bias_{nullptr};
+  int CO_{1};
+  void *stored_weight_{nullptr};
+  void *stored_bias_{nullptr};
+  static constexpr int MAX_DIMS{4};  // max supported matmul dims
+  bool act_weight_{false};
+  std::vector<int> inShape{std::vector<int>(MAX_DIMS, 1)};
+  std::vector<int> outShape{std::vector<int>(MAX_DIMS, 1)};
 
  private:
-  cl::Kernel kernel_;
-  FLOAT_T *padWeight_;
-  FLOAT_T *bias_;
-  bool hasBias_ = false;
-  cl_int2 sizeCI;
-  cl_int2 sizeCO;
+  void PadWeight(std::vector<int> weight_shape_4d, int ci, int co);
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
-
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_

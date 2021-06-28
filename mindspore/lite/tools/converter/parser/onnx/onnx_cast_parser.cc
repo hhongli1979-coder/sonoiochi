@@ -14,28 +14,30 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_cast_parser.h"
+#include "tools/converter/parser/onnx/onnx_model_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_cast_parser.h"
+#include "ops/cast.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  unique_ptr<schema::CastT> attr(new schema::CastT());
+ops::PrimitiveC *OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Cast>();
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "to") {
-      attr->dstT = static_cast<int32_t>(onnx_node_attr.i());
+      auto dst_type = OnnxModelParser::GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(onnx_node_attr.i()));
+      if (dst_type == kNumberTypeInt64) {
+        dst_type = kNumberTypeInt32;
+      }
+      prim->AddAttr("to", MakeValue(static_cast<int32_t>(dst_type)));
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Cast;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxCastParser("Cast", new OnnxCastParser());
 }  // namespace lite
 }  // namespace mindspore
-

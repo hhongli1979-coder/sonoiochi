@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MS_GRAPHDEF_TRANSFORM_H
-#define MS_GRAPHDEF_TRANSFORM_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_GRAPHDEF_TRANSFORM_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_GRAPHDEF_TRANSFORM_H
 
+#include <memory>
+#include <vector>
 #include "tools/converter/optimizer.h"
-// #include "quantizer/quantizer.h"
+#include "tools/converter/quantizer/quantizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/storage.h"
 #include "tools/converter/converter_flags.h"
@@ -34,18 +36,15 @@ class GraphDefTransform {
   GraphDefTransform();
   virtual ~GraphDefTransform();
   virtual int Transform(const converter::Flags &ctx);
-  void SetGraphDef(schema::MetaGraphT *dstDef);
-  inline schema::MetaGraphT *GetOutput() { return graphDefT; }
-  void CreateQuantizer(const converter::Flags *flags);
+  void SetGraphDef(schema::MetaGraphT *dst_def);
+  inline schema::MetaGraphT *GetOutput() const { return graph_defT_; }
 
  protected:
-  schema::MetaGraphT *graphDefT = nullptr;
+  std::vector<schema::CNodeT *> GetGraphNodes();
+  schema::MetaGraphT *graph_defT_ = nullptr;
   Optimizer *optimizer = nullptr;
-
-  //  std::unique_ptr<Quantizer> mQuantizer;
 };
 }  // namespace lite
 }  // namespace mindspore
 
 #endif
-

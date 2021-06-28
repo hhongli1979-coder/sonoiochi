@@ -129,7 +129,8 @@ def test_shuffle_06():
     data2 = ds.TFRecordDataset(DATA_DIR, shuffle=ds.Shuffle.FILES)
     data2 = data2.shuffle(buffer_size=buffer_size)
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_equal(item1, item2)
 
 
@@ -148,7 +149,7 @@ def test_shuffle_exception_01():
 
     except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert "Input buffer_size is not within the required interval of (2 to 2147483647)" in str(e)
+        assert "Input buffer_size is not within the required interval of [2, 2147483647]" in str(e)
 
 
 def test_shuffle_exception_02():
@@ -166,7 +167,7 @@ def test_shuffle_exception_02():
 
     except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert "Input buffer_size is not within the required interval of (2 to 2147483647)" in str(e)
+        assert "Input buffer_size is not within the required interval of [2, 2147483647]" in str(e)
 
 
 def test_shuffle_exception_03():
@@ -184,7 +185,7 @@ def test_shuffle_exception_03():
 
     except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert "Input buffer_size is not within the required interval of (2 to 2147483647)" in str(e)
+        assert "Input buffer_size is not within the required interval of [2, 2147483647]" in str(e)
 
 
 def test_shuffle_exception_05():

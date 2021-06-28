@@ -15,42 +15,72 @@
 @echo off
 @title mindspore_build
 
-SET BASEPATH=%CD%
-IF NOT EXIST %BASEPATH%/build (
-         md "build"
-         )
+SET BASE_PATH=%CD%
+SET BUILD_PATH=%BASE_PATH%/build
 
-cd %BASEPATH%/build
-SET BUILD_PATH=%CD%
+SET threads=6
+SET ENABLE_GITEE=OFF
 
-IF NOT EXIST %BUILD_PATH%/mindspore (
-         md "mindspore"
-         )
+set VERSION_MAJOR=''
+set VERSION_MINOR=''
+set ERSION_REVISION=''
 
-cd %CD%/mindspore
+for /f "delims=\= tokens=2" %%a in ('findstr /C:"const int ms_version_major = " mindspore\lite\include\version.h') do (set x=%%a)
+set VERSION_MAJOR=%x:~1,1%
+for /f "delims=\= tokens=2" %%b in ('findstr /C:"const int ms_version_minor = " mindspore\lite\include\version.h') do (set y=%%b)
+set VERSION_MINOR=%y:~1,1%
+for /f "delims=\= tokens=2" %%c in ('findstr /C:"const int ms_version_revision = " mindspore\lite\include\version.h') do (set z=%%c)
+set VERSION_REVISION=%z:~1,1%
 
-cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -G "CodeBlocks - MinGW Makefiles" ../..
+ECHO %2%|FINDSTR "^[0-9][0-9]*$"
+IF %errorlevel% == 0 (
+    SET threads=%2%
+)
+
+IF "%FROM_GITEE%" == "1" (
+    echo "DownLoad from gitee"
+    SET ENABLE_GITEE=ON
+)
+
+IF NOT EXIST "%BUILD_PATH%" (
+    md "build"
+)
+cd %BUILD_PATH%
+IF NOT EXIST "%BUILD_PATH%/mindspore" (
+    md "mindspore"
+)
+
+cd %BUILD_PATH%/mindspore
+IF "%1%" == "lite" (
+    echo "======Start building MindSpore Lite %VERSION_MAJOR%.%VERSION_MINOR%.%VERSION_REVISION%======"
+    rd /s /q "%BASE_PATH%\output"
+    (git log -1 | findstr "^commit") > %BUILD_PATH%\.commit_id
+    cmake -DPLATFORM_X86_64=on -DBUILD_MINDDATA=off  -DMSLITE_ENABLE_TRAIN=off ^
+          -DMS_VERSION_MAJOR=%VERSION_MAJOR% -DMS_VERSION_MINOR=%VERSION_MINOR% -DMS_VERSION_REVISION=%VERSION_REVISION% ^
+          -DCMAKE_BUILD_TYPE=Release -G "CodeBlocks - MinGW Makefiles" "%BASE_PATH%/mindspore/lite"
+) ELSE (
+    cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
+          -G "CodeBlocks - MinGW Makefiles" ../..
+)
 IF NOT %errorlevel% == 0 (
     echo "cmake fail."
-    goto run_fail
-    )
+    call :clean
+    EXIT /b 1
+)
 
-IF "%1%" == "" (
-    cmake --build . --target package -- -j6
-    ) ELSE (
-        cmake --build . --target package -- -j%1%
-    )
+cmake --build . --target package -- -j%threads%
 IF NOT %errorlevel% == 0 (
     echo "build fail."
-    goto run_fail
+    call :clean
+    EXIT /b 1
+)
+
+call :clean
+EXIT /b 0
+
+:clean
+    IF EXIST "%BASE_PATH%/output" (
+        cd %BASE_PATH%/output
+        rd /s /q _CPack_Packages
     )
-
-cd %BASEPATH%
-
-goto run_eof
-
-:run_fail
-    cd %BASEPATH%
-    set errorlevel=1
-
-:run_eof
+    cd %BASE_PATH%

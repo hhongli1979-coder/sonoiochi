@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@ namespace dataset {
 /// \brief provides a memory/disk cache that acts as a save-point within a mappable dataset.
 /// \note For non-mappable dataset, please see CacheOp
 /// \see CacheOp
-class CacheLookupOp : public CacheBase, public Sampler {
+class CacheLookupOp : public CacheBase, public SamplerRT {
  public:
   class Builder {
    public:
@@ -62,7 +62,7 @@ class CacheLookupOp : public CacheBase, public Sampler {
 
     /// \brief Setter method.
     /// \return Builder setter method returns reference to the builder.
-    Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
       build_sampler_ = std::move(sampler);
       return *this;
     }
@@ -74,21 +74,20 @@ class CacheLookupOp : public CacheBase, public Sampler {
 
    private:
     int32_t build_num_workers_;
-    int32_t rows_per_buffer_;
     int32_t build_op_connector_size_;
     std::shared_ptr<CacheClient> build_cache_client_;
-    std::shared_ptr<Sampler> build_sampler_;
+    std::shared_ptr<SamplerRT> build_sampler_;
 
     // Check if the required parameters are set by the builder.
-    // \return Status The error code return
+    // \return Status The status code returned
     Status SanityCheck() const;
   };
   /// \brief Constructor
   /// \note It takes the same argument as the base class.
   /// \see CacheBase
-  CacheLookupOp(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
-                std::shared_ptr<CacheClient> cache_client, std::shared_ptr<Sampler> sampler)
-      : CacheBase(num_workers, op_connector_size, rows_per_buf, cache_client, sampler), Sampler(*(sampler.get())) {}
+  CacheLookupOp(int32_t num_workers, int32_t op_connector_size, std::shared_ptr<CacheClient> cache_client,
+                std::shared_ptr<SamplerRT> sampler)
+      : CacheBase(num_workers, op_connector_size, cache_client, sampler), SamplerRT(*(sampler.get())) {}
   ~CacheLookupOp() = default;
   // As a parallel op, we override these two functions
   Status operator()() override;
@@ -97,16 +96,11 @@ class CacheLookupOp : public CacheBase, public Sampler {
   Status ResetSampler() override;
   Status HandshakeRandomAccessOp(const RandomAccessOp *op) override;
   Status InitSampler() override;
-  Status GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) override;
+  Status GetNextSample(TensorRow *out) override;
   void Print(std::ostream &out, bool show_all) const override;
+  void SamplerPrint(std::ostream &out, bool show_all) const override;
   bool AllowCacheMiss() override { return true; }
   std::string Name() const override { return kCacheLookupOp; }
-
-  /// \brief Base-class override for NodePass visitor acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status Accept(NodePass *p, bool *modified) override;
 
  protected:
   Status ComputeColMap() override;

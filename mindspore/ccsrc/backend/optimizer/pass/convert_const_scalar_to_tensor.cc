@@ -14,18 +14,12 @@
  * limitations under the License.
  */
 #include "backend/optimizer/pass/convert_const_scalar_to_tensor.h"
-
-#include <vector>
 #include <memory>
 #include <utility>
-
-#include "ir/graph_utils.h"
 #include "utils/convert_utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
-#include "backend/kernel_compiler/common_utils.h"
-#include "runtime/device/kernel_info.h"
 
 namespace mindspore {
 namespace opt {
@@ -66,10 +60,15 @@ const AnfNodePtr ConvertConstScalarToTensor::Process(const FuncGraphPtr &func_gr
   if (node == nullptr || func_graph == nullptr || AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
     return nullptr;
   }
+  // input is scalar, and link to graph return
+  if (node->isa<ValueNode>() && node == func_graph->output()) {
+    return CreateTensorInput(func_graph->cast<KernelGraphPtr>(), node);
+  }
   if (!node->isa<CNode>()) {
     return nullptr;
   }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   bool input_changed = false;
   for (size_t i = 0; i < cnode->inputs().size(); ++i) {
     auto new_input = CreateTensorInput(func_graph->cast<KernelGraphPtr>(), cnode->inputs()[i]);

@@ -14,39 +14,57 @@
  * limitations under the License.
  */
 
-#include <stdlib.h>
-#include <fcntl.h>
-#include <climits>
-#include <cmath>
 #include "src/common/file_utils.h"
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <dirent.h>
+#endif
+
+#include <cstdlib>
+#include <climits>
 #include "securec/include/securec.h"
+
+#ifdef _WIN32
+#define ACCESS(file_path, access_mode) _access(file_path, access_mode)
+#define MKDIR(file_path) _mkdir(file_path)
+#else
+#define ACCESS(file_path, accessMode) access(file_path, accessMode)
+#define MKDIR(file_path) mkdir(file_path, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH)
+#endif
 
 namespace mindspore {
 namespace lite {
-#define MAX_FILENAME_LEN 1024
+namespace {
+const int MAXIMUM_NUMBERS_OF_FOLDER = 1000;
+}
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
     MS_LOG(ERROR) << "file is nullptr";
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
-  std::string realPath = RealPath(file);
-  std::ifstream ifs(realPath);
+  std::string real_path = RealPath(file);
+  std::ifstream ifs(real_path, std::ifstream::in | std::ifstream::binary);
   if (!ifs.good()) {
-    MS_LOG(ERROR) << "file: " << realPath << " is not exist";
+    MS_LOG(ERROR) << "file: " << real_path << " is not exist";
     return nullptr;
   }
 
   if (!ifs.is_open()) {
-    MS_LOG(ERROR) << "file: " << realPath << " open failed";
+    MS_LOG(ERROR) << "file: " << real_path << " open failed";
     return nullptr;
   }
 
   ifs.seekg(0, std::ios::end);
   *size = ifs.tellg();
-  std::unique_ptr<char[]> buf(new (std::nothrow) char[*size]);
+  auto buf = std::make_unique<char[]>(*size);
   if (buf == nullptr) {
-    MS_LOG(ERROR) << "malloc buf failed, file: " << realPath;
+    MS_LOG(ERROR) << "malloc buf failed, file: " << real_path;
     ifs.close();
     return nullptr;
   }
@@ -67,101 +85,71 @@ std::string RealPath(const char *path) {
     MS_LOG(ERROR) << "path is too long";
     return "";
   }
-  std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
-  if (resolvedPath == nullptr) {
-    MS_LOG(ERROR) << "new resolvedPath failed";
+  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
+  if (resolved_path == nullptr) {
+    MS_LOG(ERROR) << "new resolved_path failed";
     return "";
   }
-  std::string realPath = realpath(path, resolvedPath.get());
-  if (realPath.empty()) {
-    MS_LOG(ERROR) << "Proto file path is  not valid";
+#ifdef _WIN32
+  char *real_path = _fullpath(resolved_path.get(), path, 1024);
+#else
+  char *real_path = realpath(path, resolved_path.get());
+#endif
+  if (real_path == nullptr || strlen(real_path) == 0) {
+    MS_LOG(ERROR) << "file path is not valid : " << path;
     return "";
   }
-  std::string res = resolvedPath.get();
-
+  std::string res = resolved_path.get();
   return res;
 }
 
-int WriteToBin(const std::string &file_path, void *data, size_t size) {
-  std::ofstream out_file;
-
-  out_file.open(file_path.c_str(), std::ios::binary);
-  if (!out_file.good()) {
-    return -1;
+int CreateOutputDir(std::string *file_path) {
+  if (file_path->empty()) {
+    MS_LOG(ERROR) << "input file path is empty.";
+    return RET_ERROR;
+  } else if (file_path->size() >= PATH_MAX) {
+    MS_LOG(ERROR) << "input file path is too long";
+    return RET_ERROR;
   }
 
-  if (!out_file.is_open()) {
-    out_file.close();
-    return -1;
-  }
-  out_file.write(reinterpret_cast<char *>(data), size);
-  return 0;
-}
-
-int CompareOutputData(float *output_data, float *correct_data, int data_size) {
-  float error = 0;
-  for (size_t i = 0; i < data_size; i++) {
-    float abs = fabs(output_data[i] - correct_data[i]);
-    if (abs > 0.00001) {
-      error += abs;
+  for (size_t i = 0; i < file_path->size(); i++) {
+    if ((*file_path).at(i) == '\\' || (*file_path).at(i) == '/') {
+      if (ACCESS(file_path->substr(0, i + 1).c_str(), F_OK) != 0) {
+        int ret = MKDIR(file_path->substr(0, i + 1).c_str());
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "mkdir failed. " << file_path->substr(0, i + 1);
+          return RET_ERROR;
+        }
+      }
     }
   }
-  error /= data_size;
-  if (error > 0.0001) {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-    return 1;
+
+  if (file_path->back() != '\\' && file_path->back() != '/') {
+    if (ACCESS(file_path->c_str(), F_OK) != 0) {
+      int ret = MKDIR(file_path->c_str());
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "mkdir failed. " << file_path;
+        return RET_ERROR;
+      }
+    }
   }
-  return 0;
+
+  int count = 1;
+  while (ACCESS((*file_path + "/" + std::to_string(count)).c_str(), F_OK) == 0) {
+    MS_LOG(DEBUG) << "current file_path has existed, file_path cnt plus 1.";  // such as: /xxx/1 ==> /xxx/2
+    count++;
+    if (count > MAXIMUM_NUMBERS_OF_FOLDER) {
+      MS_LOG(ERROR) << "the number of file folders exceeds the upper limit.";
+      return RET_ERROR;
+    }
+  }
+  *file_path += "/" + std::to_string(count);
+  int ret = MKDIR(file_path->c_str());
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "mkdir failed. " << file_path->c_str();
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
-
-void CompareOutput(float *output_data, std::string file_path) {
-  size_t output_size;
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-  CompareOutputData(output_data, ground_truth, output_num);
-}
-
-// std::string GetAndroidPackageName() {
-//  static std::string packageName;
-//
-//  if (!packageName.empty()) {
-//    return packageName;
-//  }
-//
-//  char cmdline[MAX_FILENAME_LEN] = {0};
-//  int fd = open("/proc/self/cmdline", O_RDONLY);
-//
-//  if (fd >= 0) {
-//    char ch;
-//    int i = 0;
-//    while (read(fd, &ch, sizeof(ch)) > 0 && !isspace(ch)) {
-//      if (':' == ch) {
-//        break;
-//      }
-//
-//      if (('/' == ch) || ('\\' == ch)) {
-//        (void)memset(cmdline, 0, sizeof(cmdline));
-//        i = 0;
-//      } else {
-//        cmdline[i] = ch;
-//        i++;
-//      }
-//    }
-//    close(fd);
-//  }
-//  packageName = std::string(cmdline);
-//  return packageName;
-//}
-
-// std::string GetAndroidPackagePath() {
-//  std::string packageName = GetAndroidPackageName();
-//  if (packageName.empty()) {
-//    return "./";
-//  }
-//  return "/data/data/" + packageName + '/';
-//}
-
 }  // namespace lite
 }  // namespace mindspore

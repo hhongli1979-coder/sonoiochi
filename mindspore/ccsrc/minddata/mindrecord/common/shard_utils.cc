@@ -164,7 +164,7 @@ bool IsLegalFile(const std::string &path) {
 }
 
 std::pair<MSRStatus, uint64_t> GetDiskSize(const std::string &str_dir, const DiskSizeType &disk_type) {
-#if defined(_WIN32) || defined(_WIN64)
+#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
   return {SUCCESS, 100};
 #else
   uint64_t ll_count = 0;
@@ -199,6 +199,19 @@ uint32_t GetMaxThreadNum() {
     thread_num = kMaxConsumerCount;
   }
   return thread_num;
+}
+
+std::pair<MSRStatus, std::vector<std::string>> GetDatasetFiles(const std::string &path, const json &addresses) {
+  auto ret = GetParentDir(path);
+  if (SUCCESS != ret.first) {
+    return {FAILED, {}};
+  }
+  std::vector<std::string> abs_addresses;
+  for (const auto &p : addresses) {
+    std::string abs_path = ret.second + std::string(p);
+    abs_addresses.emplace_back(abs_path);
+  }
+  return {SUCCESS, abs_addresses};
 }
 }  // namespace mindrecord
 }  // namespace mindspore

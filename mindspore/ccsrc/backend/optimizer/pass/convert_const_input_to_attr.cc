@@ -15,16 +15,14 @@
  */
 #include "backend/optimizer/pass/convert_const_input_to_attr.h"
 
-#include <vector>
 #include <string>
-#include <unordered_map>
 #include <memory>
 
-#include "backend/optimizer/pass/const_input_to_attr_registry.h"
+#include "backend/optimizer/common/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
 #include "utils/utils.h"
 #include "utils/ms_context.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/common_utils.h"
 
@@ -35,23 +33,33 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   if (node == nullptr || !AnfAlgo::IsRealCNodeKernel(node)) {
     return nullptr;
   }
-  std::vector<AnfNodePtr> todos;
-  if (AnfAlgo::IsGraphKernel(node)) {
-    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-    MS_EXCEPTION_IF_NULL(sub_graph);
-    kernel::GetValidKernelNodes(sub_graph, &todos);
-  } else {
-    todos.push_back(node);
-  }
 
-  for (auto &t : todos) {
-    CNodePtr cnode = t->cast<CNodePtr>();
-    ConstInputToAttrInfoRegister reg;
-    if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(cnode), &reg)) {
-      continue;
-    }
-    ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  ConstInputToAttrInfoRegister reg;
+  if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(cnode), &reg)) {
+    return nullptr;
   }
+  if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimEmbeddingLookup->name() ||
+      AnfAlgo::GetCNodeName(cnode) == prim::kPrimEmbeddingLookupCommGrad->name()) {
+    if (!AnfAlgo::HasNodeAttr(kAttrPrimitiveTarget, cnode)) {
+      return nullptr;
+    }
+  }
+  if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimGatherD->name()) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
+      return nullptr;
+    }
+  }
+  if (AnfAlgo::IsDynamicShape(cnode) &&
+      DynamicShapeConstInputToAttr.find(AnfAlgo::GetCNodeName(cnode)) == DynamicShapeConstInputToAttr.end()) {
+    MS_LOG(INFO) << "current node is dynamic shape " << cnode->fullname_with_scope();
+    return nullptr;
+  }
+  ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
+
   return node;
 }
 }  // namespace opt

@@ -14,37 +14,38 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/caffe/caffe_power_parser.h"
+#include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_power_parser.h"
-
-static const float CAFFE_POWER_DEFAULT_POWER = 1.0;
-static const float CAFFE_POWER_DEFAULT_SCALE = 1.0;
-static const float CAFFE_POWER_DEFAULT_SHIFT = 0.0;
+#include "ops/fusion/pow_fusion.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto,
-                               const caffe::LayerParameter &weight,
-                               schema::CNodeT *op,
-                               std::vector<schema::TensorT *> *weightVec) {
-  std::unique_ptr<schema::PowerT> attr(new schema::PowerT());
-  const caffe::PowerParameter powerParam = proto.power_param();
+ops::PrimitiveC *CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto prim = std::make_unique<ops::PowFusion>();
+
+  const caffe::PowerParameter &powerParam = proto.power_param();
+  float power = 1.0;
+  float scale = 1.0;
+  float shift = 0.0;
   if (proto.has_power_param()) {
-    attr->power = powerParam.has_power() ? powerParam.power() : CAFFE_POWER_DEFAULT_POWER;
-    attr->scale = powerParam.has_scale() ? powerParam.scale() : CAFFE_POWER_DEFAULT_SCALE;
-    attr->shift = powerParam.has_shift() ? powerParam.shift() : CAFFE_POWER_DEFAULT_SHIFT;
-  } else {
-    attr->power = CAFFE_POWER_DEFAULT_POWER;
-    attr->scale = CAFFE_POWER_DEFAULT_SCALE;
-    attr->shift = CAFFE_POWER_DEFAULT_SHIFT;
+    if (powerParam.has_power()) {
+      power = powerParam.power();
+    }
+    if (powerParam.has_scale()) {
+      scale = powerParam.scale();
+    }
+    if (powerParam.has_shift()) {
+      shift = powerParam.shift();
+    }
   }
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.type = schema::PrimitiveType_Power;
-  op->primitive->value.value = attr.release();
-  return RET_OK;
+  prim->AddAttr("power", MakeValue(power));
+  prim->set_scale(scale);
+  prim->set_shift(shift);
+
+  return prim.release();
 }
 
 CaffeNodeRegistrar g_caffePowerParser("Power", new CaffePowerParser());
 }  // namespace lite
 }  // namespace mindspore
-

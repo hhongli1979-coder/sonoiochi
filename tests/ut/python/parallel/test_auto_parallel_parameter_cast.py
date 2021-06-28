@@ -68,8 +68,9 @@ def test_common_parameter():
     net.set_auto_parallel()
     reset_op_id()
 
+    net.set_train()
     _executor.compile(net, x, y, phase='train')
-    strategies = _executor._get_strategy(net)
+    strategies = _executor._get_shard_strategy(net)
     for (k, v) in strategies.items():
         if re.search('MatMul-op', k) is not None:
             assert v == [[8, 1], [1, 1]]

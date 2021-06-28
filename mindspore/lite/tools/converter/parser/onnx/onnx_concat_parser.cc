@@ -14,30 +14,25 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_concat_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_concat_parser.h"
+#include "ops/concat.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph,
-                               const onnx::NodeProto &onnx_node,
-                               schema::CNodeT *op) {
-  unique_ptr<schema::ConcatT> attr(new schema::ConcatT());
+ops::PrimitiveC *OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Concat>();
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      attr->axis = static_cast<int32_t>(onnx_node_attr.i());
+      prim->set_axis(onnx_node_attr.i());
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Concat;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxConcatParser("Concat", new OnnxConcatParser());
 }  // namespace lite
 }  // namespace mindspore
-

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,20 +14,17 @@
  * limitations under the License.
  */
 #include "backend/optimizer/common/pass_manager.h"
-
 #include <sys/time.h>
-#include <unordered_set>
 #include <deque>
 #include <string>
 #include <algorithm>
-
 #include "ir/anf.h"
-#include "ir/func_graph.h"
-#include "ir/manager.h"
-#include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {
+constexpr size_t kMaxRepassTimes = 12;
+constexpr uint64_t kUSecondInSecond = 1000000;
+
 const std::vector<PassPtr> &PassManager::Passes() const { return passes_; }
 
 void PassManager::AddPass(const PassPtr &pass) {
@@ -35,6 +32,15 @@ void PassManager::AddPass(const PassPtr &pass) {
     passes_.push_back(pass);
   }
 }
+
+// not implement for lite, just for api compatible
+bool PassManager::RunPass(const FuncGraphPtr &func_graph, size_t pass_id, const PassPtr &pass) const { return false; }
+
+// not implement for lite, just for api compatible
+std::string PassManager::GetPassFullname(size_t pass_id, const PassPtr &pass) const { return ""; }
+
+// not implement for lite, just for api compatible
+void PassManager::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &pass_fullname) const {}
 
 bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) const {
   if (func_graph == nullptr) {
@@ -57,11 +63,10 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
       }
 #if defined(_WIN32) || defined(_WIN64)
       auto end_time = std::chrono::steady_clock::now();
-      std::chrono::duration<double, std::ratio<1, 1000000>> cost = end_time - start_time;
+      std::chrono::duration<double, std::ratio<1, kUSecondInSecond>> cost = end_time - start_time;
       MS_LOG(INFO) << "Run pass hwopt_" + name() + "_" << num << "_" + pass->name() + " in " << cost.count() << " us";
 #else
       (void)gettimeofday(&end_time, nullptr);
-      const uint64_t kUSecondInSecond = 1000000;
       uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
       cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
       MS_LOG(INFO) << "Run pass hwopt_" + name() + "_" << num << "_" + pass->name() + " in " << cost << " us";
@@ -73,15 +78,21 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
 }
 
 bool PassManager::Run(const FuncGraphPtr &func_graph) const {
+  if (func_graph == nullptr) {
+    return false;
+  }
   bool changed = false;
+  size_t count = 0;
   // run all passes
   bool change = true;
   while (change) {
     change = Run(func_graph, passes_);
     changed = change || changed;
-    if (run_only_once_) {
+    if (run_only_once_ || count > kMaxRepassTimes) {
       break;
     }
+    count++;
+    MS_LOG(INFO) << "Run pass counts:" << count;
   }
   return changed;
 }

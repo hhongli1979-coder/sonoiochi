@@ -14,30 +14,25 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_dropout_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_dropout_parser.h"
+#include "ops/dropout.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
-                                schema::CNodeT *op) {
-  unique_ptr<schema::DropoutT> attr(new schema::DropoutT());
+ops::PrimitiveC *OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Dropout>();
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "ratio") {
-      attr->ratio = static_cast<int32_t>(onnx_node_attr.i());
+      prim->set_keep_prob(onnx_node_attr.f());
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Dropout;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxDropoutParser("Dropout", new OnnxDropoutParser());
 }  // namespace lite
 }  // namespace mindspore
-

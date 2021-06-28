@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_EXECUTOR_H_
 
 #include <vector>
-#include "src/runtime/allocator.h"
+#include "src/runtime/inner_allocator.h"
 #include "src/lite_kernel.h"
 #include "include/lite_session.h"
 
@@ -26,23 +26,25 @@ namespace mindspore::lite {
 class Executor {
  public:
   Executor() = default;
+  virtual ~Executor() = default;
 
-  int Prepare(std::vector<kernel::LiteKernel *> &kernels) { return 0; }
+  virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
+                      const std::vector<Tensor *> &outputs, const lite::InnerContext *ctx) {
+    ctx_ = ctx;
+    return RET_OK;
+  }
 
-  int Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
-          std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
-          const session::KernelCallBack &before = nullptr, const session::KernelCallBack &after = nullptr);
+  virtual int Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                  const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator = nullptr,
+                  const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr);
+
+  virtual int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                     const std::vector<std::vector<int>> &dims) {
+    return RET_OK;
+  }
 
  protected:
-  int TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
-
-  int TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
-
-  int TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
-
- protected:
-  Context *context = nullptr;
+  const lite::InnerContext *ctx_ = nullptr;
 };
-
 }  // namespace mindspore::lite
 #endif

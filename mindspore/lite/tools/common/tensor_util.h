@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,30 +14,52 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_PREDICT_TENSOR_UTIL_H
-#define MINDSPORE_PREDICT_TENSOR_UTIL_H
+#ifndef MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H
+#define MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H
 
 #include <cmath>
 #include <unordered_map>
 #include <memory>
+#include <algorithm>
 #include <utility>
 #include <string>
 #include <vector>
 #include "schema/inner/model_generated.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "ir/dtype/type_id.h"
+#include "ir/tensor.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {
-using schema::TensorT;
-using schema::MetaGraphT;
 using schema::CNodeT;
-using schema::QuantParamT;
 using schema::Format;
 using schema::FusedBatchNormT;
-using schema::Format_NCHW;
-using schema::Format_NHWC;
-using STATUS = int;
+using schema::MetaGraphT;
+using schema::QuantParamT;
+using schema::TensorT;
+using schema::Format::Format_NCHW;
+using schema::Format::Format_NHWC;
+
+std::unique_ptr<QuantParamT> GetTensorQuantParam(const std::unique_ptr<TensorT> &tensor);
+
+tensor::TensorPtr CreateTensorInfo(const void *data, size_t data_size, const std::vector<int64_t> &shape,
+                                   TypeId data_type);
+
+AbstractBasePtr CreateTensorAbstract(const std::vector<int64_t> &shape, TypeId data_type);
+
+int SetParameterAbstractAndParam(const ParameterPtr &parameter, const void *data, size_t data_size,
+                                 const std::vector<int64_t> &shape, TypeId data_type);
+
+int SetTensorData(const tensor::TensorPtr &tensor_info, const void *data, size_t data_size);
+
+std::unique_ptr<schema::TensorT> CreateTensorTFromTensorInfo(const tensor::TensorPtr &tensor_info,
+                                                             const std::string &tensor_name = "");
+
+int UpdateTensorTFromTensorInfo(const tensor::TensorPtr &src_tensor, std::unique_ptr<schema::TensorT> *dst_tensor);
+
+int InitParameterFromTensorInfo(const ParameterPtr &param_node, const tensor::TensorPtr &tensor_info);
+
 size_t GetElementSize(const TensorT &tensor);
 
 size_t GetElementSize(const TypeId &dataType);
@@ -50,38 +72,35 @@ std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &);
 
 size_t GetRefCount(schema::MetaGraphT *graphT, uint32_t tensorIdx);
 
-std::unique_ptr<schema::QuantParamT> \
-    CopyQuantParamArrayT(const std::unique_ptr<schema::QuantParamT> &srcQuantParamArray);
+std::unique_ptr<schema::QuantParamT> CopyQuantParamT(const std::unique_ptr<schema::QuantParamT> &srcQuantParam);
 
-std::unique_ptr<schema::QuantParamT> GetInTensorQuantParamArray(const schema::MetaGraphT &graphT, size_t tensorIdx);
+std::unique_ptr<schema::QuantParamT> CopyQuantParamArrayT(
+  const std::unique_ptr<schema::QuantParamT> &srcQuantParamArray);
 
-std::unique_ptr<schema::QuantParamT> GetOutTensorQuantParamArray(const schema::MetaGraphT &graphT, size_t tensorIdx);
-
-using MSGraphDefTPtr = std::shared_ptr<schema::MetaGraphT>;
-
-enum TensorType { CONST = 0, GRAPH_INPUT = 1, OP_OUTPUT = 2, TF_CONST = 3 };
+enum Category { CONST = 0, GRAPH_INPUT = 1, OP_OUTPUT = 2, TF_CONST = 3 };
 
 class TensorCache {
  public:
-  TensorCache() {}
+  TensorCache() = default;
 
   ~TensorCache() { tensors.clear(); }
 
-  int AddTensor(const std::string &name, TensorT *tensor, int TensorType) {
+  int AddTensor(const std::string &name, TensorT *tensor, int Category) {
     index++;
-    if (TensorType == CONST || TensorType == TF_CONST || TensorType == GRAPH_INPUT) {
+    if (Category == CONST || Category == TF_CONST || Category == GRAPH_INPUT) {
       tensor->refCount = 1;
-      tensor->nodeType = schema::NodeType_ValueNode;
+      tensor->nodeType = NodeType_ValueNode;
     } else {
-      tensor->nodeType = schema::NodeType_Parameter;
+      tensor->nodeType = NodeType_Parameter;
     }
+    tensor->name = name;
     tensors.push_back(tensor);
 
-    if (TensorType == GRAPH_INPUT) {
+    if (Category == GRAPH_INPUT) {
       graphInputs.push_back(index);
     }
 
-    if (TensorType == GRAPH_INPUT || TensorType == OP_OUTPUT || TensorType == TF_CONST) {
+    if (Category == GRAPH_INPUT || Category == OP_OUTPUT || Category == TF_CONST) {
       UpdateTensorIndex(name, index);
     }
     return index;
@@ -96,12 +115,12 @@ class TensorCache {
     return -1;
   }
 
-  void UpdateTensorIndex(const std::string &name, int index) {
+  void UpdateTensorIndex(const std::string &name, int idx) {
     auto iter = tensorIndex.find(name);
     if (iter != tensorIndex.end()) {
-      tensorIndex[name] = index;
+      tensorIndex[name] = idx;
     } else {
-      tensorIndex.insert(make_pair(name, index));
+      tensorIndex.insert(make_pair(name, idx));
     }
   }
 
@@ -119,5 +138,4 @@ class TensorCache {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_PREDICT_TENSOR_UTIL_H
-
+#endif  // MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,21 +17,21 @@
  */
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
-
 #include <algorithm>
 #include <set>
-
+#include "abstract/abstract_value.h"
 #include "abstract/utils.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
+#include "utils/ms_exception.h"
 #include "ir/tensor.h"
 #include "ir/func_graph_cloner.h"
-#include "./common.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "debug/draw.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "debug/trace.h"
+#include "debug/anf_ir_dump.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 
 namespace mindspore {
 namespace abstract {
@@ -40,12 +40,9 @@ bool IsIntermediateAbstract(const AbstractBasePtr &arg_spec) {
     auto v = arg_spec->GetValueTrack();
     if (v->isa<SymbolicKeyInstance>()) {
       return true;
-    } else {
-      return false;
     }
-  } else {
-    return false;
   }
+  return false;
 }
 
 AbstractBasePtr IntermediateJoin(const AbstractBasePtr &arg1, const AbstractBasePtr &arg2) {
@@ -55,11 +52,67 @@ AbstractBasePtr IntermediateJoin(const AbstractBasePtr &arg1, const AbstractBase
   return nullptr;
 }
 
-void AnalysisCache::set_value(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) {
-  MS_LOG(DEBUG) << "AnalysisCache set for NodeConfig: " << conf->node()->DebugString()
-                << ", Context: " << conf->context()->ToString() << ", Value: " << result->abstract()->ToString()
-                << ", Pointer: " << result->abstract().get();
-  cache_[conf] = result;
+std::size_t AnfNodeConfigHasher::operator()(const AnfNodeConfigPtr conf) const {
+  MS_EXCEPTION_IF_NULL(conf);
+  MS_EXCEPTION_IF_NULL(conf->node());
+  std::size_t hash_value = conf->node()->hash();
+  if (!conf->context()->IsDummyContext()) {
+    hash_value = hash_combine(hash_value, std::hash<AnalysisContext *>{}(conf->context().get()));
+  }
+  return hash_value;
+}
+
+bool AnfNodeConfigEqual::operator()(const AnfNodeConfigPtr lhs, const AnfNodeConfigPtr rhs) const {
+  if (lhs == nullptr || rhs == nullptr) {
+    return false;
+  }
+  if (lhs == rhs) {
+    return true;
+  }
+  return (*lhs == *rhs);
+}
+
+AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
+  StaticAnalysisException::Instance().ClearException();
+  ConfigPtrList args_conf_list;
+  (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(args_conf_list),
+                       [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
+  MS_EXCEPTION_IF_NULL(func_graph_manager_);
+  func_graph_manager_->AddFuncGraph(func_graph);
+
+  AnalysisContextPtr empty_context = AnalysisContext::DummyContext();
+
+  // Running the analyzer.
+  ResetFunctionCallDepth();
+  ResetStackFrameDepth();
+  AnalysisContextPtr root_context = Run(func_graph, empty_context, args_conf_list);
+  MS_EXCEPTION_IF_NULL(root_context);
+  MS_EXCEPTION_IF_NULL(root_context->func_graph());
+  AnfNodeConfigPtr output_conf = MakeConfig(root_context->func_graph()->get_return(), root_context);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(INFO) << func_graph->ToString() << ": Run finished.";
+
+  AnalysisResult result;
+  MS_EXCEPTION_IF_NULL(output_conf);
+  result.inferred = output_conf->ObtainEvalResult();
+  result.context = root_context;
+
+  AnalysisResultCacheMgr::GetInstance().Wait();
+  return result;
+}
+
+AnalysisContextPtr AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
+                                       const ConfigPtrList &args_conf_list) {
+  std::shared_ptr<FuncGraphEvaluator> eval = std::make_shared<FuncGraphEvaluator>(func_graph, context);
+  (void)eval->Run(shared_from_this(), args_conf_list, nullptr);
+  return eval->context();
+}
+
+void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) {
+  MS_EXCEPTION_IF_NULL(conf);
+  MS_EXCEPTION_IF_NULL(result);
+  static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
+  cache_mgr.SetValue(conf, result);
 
   // Set intermediate abstract value.
   if (IsIntermediateAbstract(result->abstract())) {
@@ -77,87 +130,22 @@ void AnalysisCache::set_value(const AnfNodeConfigPtr &conf, const EvalResultPtr 
   }
 }
 
-EvalResultPtr AnalysisCache::GetValue(const AnfNodeConfigPtr &conf) {
-  auto value = cache_.find(conf);
-  if (value == cache_.end()) {
-    return nullptr;
-  }
-  return value->second;
-}
-
-std::size_t AnfNodeConfigHasher::operator()(const AnfNodeConfigPtr conf) const {
+EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
-  MS_EXCEPTION_IF_NULL(conf->node());
-  std::size_t hash_value = conf->node()->hash();
-  if (!conf->context()->IsDummyContext()) {
-    hash_value = hash_combine(hash_value, std::hash<AnalysisContext *>{}(conf->context().get()));
+  static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
+  auto result = cache_mgr.GetValue(conf);
+  if (result != nullptr) {
+    return result;
   }
-  if (conf->context() != nullptr && conf->context()->func_graph() != nullptr) {
-    MS_LOG(DEBUG) << "NodeConfigHasher Node: " << conf->node()->DebugString()
-                  << ", Graph: " << conf->context()->func_graph()->ToString() << " ### , hash value: " << hash_value;
-  } else {
-    MS_LOG(DEBUG) << "NodeConfigHasher Node: " << conf->node()->DebugString() << " ### , hash value: " << hash_value;
-  }
-  return hash_value;
-}
-
-bool AnfNodeConfigEqual::operator()(const AnfNodeConfigPtr lhs, const AnfNodeConfigPtr rhs) const {
-  if (lhs == nullptr || rhs == nullptr) {
-    return false;
-  }
-  if (lhs == rhs) {
-    return true;
-  }
-  return (*lhs == *rhs);
-}
-
-AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
-  ConfigPtrList args_conf_list;
-  (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(args_conf_list),
-                       [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
-  MS_EXCEPTION_IF_NULL(func_graph_manager_);
-  func_graph_manager_->AddFuncGraph(func_graph);
-
-  AnalysisContextPtr empty_context = AnalysisContext::DummyContext();
-
-  // Running the analyzer.
-  AnalysisContextPtr root_context = Run(func_graph, empty_context, args_conf_list);
-  MS_EXCEPTION_IF_NULL(root_context);
-  MS_EXCEPTION_IF_NULL(root_context->func_graph());
-  AnfNodeConfigPtr output_conf = MakeConfig(root_context->func_graph()->get_return(), root_context);
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_LOG(INFO) << func_graph->ToString() << ": Run finished.";
-
-  AnalysisResult result;
-  MS_EXCEPTION_IF_NULL(output_conf);
-  result.inferred = output_conf->GetEvaluatedValue();
-  result.context = root_context;
-  return result;
-}
-
-AnalysisContextPtr AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
-                                       const ConfigPtrList &args_conf_list) {
-  std::shared_ptr<FuncGraphEvaluator> eval = std::make_shared<FuncGraphEvaluator>(func_graph, context);
-  (void)eval->Run(shared_from_this(), args_conf_list, nullptr);
-  return eval->graph_context();
-}
-
-EvalResultPtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
-  MS_EXCEPTION_IF_NULL(conf);
-  auto value = cache_.GetValue(conf);
-  if (value != nullptr) {
-    MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value->abstract().get()
-                  << ", " << value->abstract()->ToString();
-    return value;
-  }
-
   MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
-  value = Eval(conf);
-  if (value == nullptr) {
+  result = Eval(conf);
+  if (result == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
-  cache_.set_value(conf, value);
-  return value;
+  MS_LOG(DEBUG) << "Evaluate node on demond for NodeConfig: " << conf->ToString()
+                << ", result: " << result->abstract().get() << ", " << result->abstract()->ToString();
+  SaveEvalResultInCache(conf, result);
+  return result;
 }
 
 EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
@@ -180,15 +168,17 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = std::make_shared<EvalResult>(node->abstract(), std::make_shared<AttrValueMap>());
   } else if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
-    eval_result = std::make_shared<EvalResult>(EvalValueNode(value_node, conf), nullptr);
+    auto abstract = EvalValueNode(value_node, conf);
+    eval_result = std::make_shared<EvalResult>(abstract, std::make_shared<AttrValueMap>());
   } else if (node->isa<CNode>()) {
+    // CheckNoStackInSameFuncGraph(conf);
     auto cnode = node->cast<CNodePtr>();
     trace::TraceEvalCNodeEnter(conf);
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();
   } else {
-    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, " << node->DebugString()
-                      << ". NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString() << "(" << node->type_name()
+                      << "), fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph");
   }
 
 #ifdef DEBUG
@@ -202,63 +192,109 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   return eval_result;
 }
 
+void AnalysisEngine::CheckNoStackInSameFuncGraph(const AnfNodeConfigPtr &conf) {
+  auto &list = trace::GetCNodeDebugStack();
+  if (list.empty()) {
+    return;
+  }
+  auto &previous_stack = list.back();
+  MS_EXCEPTION_IF_NULL(previous_stack->node());
+  MS_EXCEPTION_IF_NULL(conf->node());
+  auto previous_cnode_fg = previous_stack->node()->func_graph();
+  auto current_cnode_fg = conf->node()->func_graph();
+  if (previous_cnode_fg != current_cnode_fg) {  // Normal.
+    return;
+  }
+  if (forward_count_ != 0) {  // Ignore Forward Config.
+    return;
+  }
+  auto &infer_stack = trace::GetCurrenGraphEvalStack();
+  if (infer_stack.empty()) {
+    return;
+  }
+  auto top_evaluator = infer_stack.top().first;
+  if (!top_evaluator->isa<BaseFuncGraphEvaluator>()) {
+    MS_LOG(EXCEPTION) << "Top evaluator is " << top_evaluator->ToString();
+  }
+  auto top_fg_evaluator = dyn_cast<BaseFuncGraphEvaluator>(top_evaluator);
+  auto top_context_fg = top_fg_evaluator->context()->func_graph();
+  if (current_cnode_fg != top_context_fg) {  // Ignore FV call.
+    return;
+  }
+  MS_LOG(ERROR) << "Should not use call stack in the same function: " << top_context_fg->ToString() << ", for "
+                << conf->node()->DebugString(2);
+  for (size_t i = 0; i < list.size(); ++i) {
+    auto old_conf = list[i];
+    MS_LOG(ERROR) << "  #" << i << ": " << old_conf->node()->DebugString(2) << ", in "
+                  << old_conf->context()->func_graph()->ToString();
+  }
+  DumpIR("use_stack_error.ir", conf->node()->func_graph());
+  MS_LOG(EXCEPTION) << "To check above CNode stack and dumped use_stack_error.ir";
+}
+
 AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(value_node);
   auto out = ToAbstract(value_node->value(), conf->context(), conf);
-  if (value_node->has_new_value()) {
+  if (value_node->has_new_value() && out->isa<AbstractTensor>()) {
     out = out->Broaden();
   }
   return out;
 }
 
-EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
-  MS_EXCEPTION_IF_NULL(conf);
+AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto &inputs = cnode->inputs();
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "CNode->inputs() is empty, CNode: " << cnode->DebugString();
   }
-
   AnfNodePtr func_node = inputs[0];
   MS_EXCEPTION_IF_NULL(func_node);
   MS_LOG(DEBUG) << "Current CNode function: " << func_node->DebugString();
-  AnalysisContextPtr context = conf->context();
   AnfNodeConfigPtr func_conf = MakeConfig(func_node, context);
   MS_EXCEPTION_IF_NULL(func_conf);
   // Keep it in a local variable, otherwise smart pointer will free it.
-  AbstractBasePtr maybe_func = func_conf->GetEvaluatedValue()->abstract();
+  auto maybe_func_eval_result = func_conf->ObtainEvalResult();
+  AbstractBasePtr maybe_func = maybe_func_eval_result->abstract();
   if (maybe_func == nullptr) {
-    MS_LOG(EXCEPTION) << "func_conf.GetEvaluatedValue() return null, func_conf: " << func_conf->ToString()
-                      << " NodeInfo: " << trace::GetDebugInfo(cnode->debug_info());
+    MS_LOG(EXCEPTION) << "No abstract, func_conf: " << func_conf->ToString();
   }
+  return maybe_func;
+}
+
+EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(conf);
+  MS_EXCEPTION_IF_NULL(cnode);
+  AbstractBasePtr maybe_func = GetCNodeOperatorAbstract(cnode, conf->context());
   if (maybe_func->BuildType()->type_id() == kObjectTypeUndeterminedType) {
     MS_LOG(DEBUG) << "EvalCNode eval Undetermined";
     return std::make_shared<EvalResult>(maybe_func->Clone(), std::make_shared<AttrValueMap>());
   }
+
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(maybe_func);
   if (func == nullptr) {
-    MS_LOG(EXCEPTION) << "func_conf.GetEvaluatedValue() return not AbstractFunction: " << maybe_func->ToString()
-                      << ", func_conf: " << func_conf->ToString()
-                      << " NodeInfo: " << trace::GetDebugInfo(cnode->debug_info());
+    MS_LOG(ERROR) << "Can not cast to a AbstractFunction: " << maybe_func->ToString() << ".";
+    MS_EXCEPTION(ValueError) << "This may be not defined, and it can't be a operator. Please check code.";
   }
 
   ConfigPtrList args_conf_list;
-  // ignore the first node which is function name
+  // Ignore the first node which is function name
+  auto &inputs = cnode->inputs();
   for (std::size_t i = 1; i < inputs.size(); i++) {
     const AnfNodePtr &node = inputs[i];
-    args_conf_list.push_back(MakeConfig(node, context));
+    args_conf_list.push_back(MakeConfig(node, conf->context()));
   }
-  std::vector<EvaluatorPtr> infs;
+  std::vector<EvaluatorPtr> evaluators;
 
-  auto build_evaluator = [this, &infs, &cnode](const AbstractFuncAtomPtr &poss) {
+  auto build_evaluator = [this, &evaluators, &cnode](const AbstractFuncAtomPtr &poss) {
     auto evaluator = this->GetEvaluatorFor(poss);
     evaluator->set_bound_node(cnode);
-    infs.push_back(evaluator);
+    evaluators.push_back(evaluator);
   };
   func->Visit(build_evaluator);
 
-  return ExecuteEvaluators(infs, conf, args_conf_list);
+  auto eval_result = ExecuteEvaluators(evaluators, conf, args_conf_list);
+  return eval_result;
 }
 
 EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_spec_list) {
@@ -276,50 +312,57 @@ EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const Abs
 }
 
 void AnalysisEngine::ClearEvaluatorCache() {
-  for (std::pair<AbstractFunctionPtr, EvaluatorPtr> element : constructors_) {
+  for (auto &element : evaluators_) {
     EvaluatorPtr evaluator = element.second;
     MS_EXCEPTION_IF_NULL(evaluator);
-    MS_EXCEPTION_IF_NULL(evaluator->cache());
-    evaluator->cache()->clear();
+    MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
+    evaluator->evaluator_cache_mgr()->Clear();
   }
   for (auto &element : prim_constructors_) {
     EvaluatorPtr evaluator = element.second;
     MS_EXCEPTION_IF_NULL(evaluator);
-    MS_EXCEPTION_IF_NULL(evaluator->cache());
-    evaluator->cache()->clear();
+    MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
+    evaluator->evaluator_cache_mgr()->Clear();
   }
   for (auto &element : prim_py_evaluators_) {
     EvaluatorPtr evaluator = element.second;
     MS_EXCEPTION_IF_NULL(evaluator);
-    MS_EXCEPTION_IF_NULL(evaluator->cache());
-    evaluator->cache()->clear();
+    MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
+    evaluator->evaluator_cache_mgr()->Clear();
   }
 }
 
 void AnalysisEngine::Clear() {
-  cache_.Clear();
+  AnalysisResultCacheMgr::GetInstance().Clear();
   anfnode_config_map_.clear();
   eval_trace_.clear();
-  constructors_.clear();
+  evaluators_.clear();
+  constructors_app_.clear();
+  continued_evals_.clear();
 }
 
 namespace {
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
   // Custom Primitive with python infer_shape, infer_type
-  EvaluatorPtr evaluator = nullptr;
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->isa<prim::DoSignaturePrimitive>()) {
-    evaluator = std::make_shared<DoSignatureEvaluator>(prim);
-    return evaluator;
+    return std::make_shared<DoSignatureEvaluator>(prim);
   }
   if (prim->isa<prim::UnpackGraphPrimitive>()) {
-    evaluator = std::make_shared<UnpackGraphEvaluator>(prim);
-    return evaluator;
+    return std::make_shared<UnpackGraphEvaluator>(prim);
   }
   if (prim->Hash() == prim::kPrimMixedPrecisionCast->Hash() && prim->name() == prim::kPrimMixedPrecisionCast->name()) {
-    evaluator = std::make_shared<MixedPrecisionCastEvaluator>(prim);
-    return evaluator;
+    return std::make_shared<MixedPrecisionCastEvaluator>(prim);
   }
+
+  // find prim infer function in the prim function map return a standard evaluator
+  auto eval_impl = GetPrimitiveInferImpl(prim);
+  if (eval_impl.infer_shape_impl_ != nullptr) {
+    return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
+  }
+
+  // use python infer function if the infer function not founded in the map return a python evaluator
+  EvaluatorPtr evaluator = nullptr;
   if (prim->HasPyEvaluator()) {
     auto prim_py = dyn_cast<PrimitivePy>(prim);
     if (prim_py != nullptr) {
@@ -338,17 +381,7 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
     MS_LOG(EXCEPTION) << "The primitive with python evaluator should be a python primitive.";
   }
 
-  if (prim->isa<PrimitivePy>() || prim->HasAttr()) {
-    if (engine == nullptr) {
-      (void)GetPrimEvaluatorConstructors();
-    }
-    // If a primitive may have attr, try to create a new evaluator.
-    StandardPrimitiveEvalImpl eval_impl = GetPrimitiveInferImpl(prim);
-    if (eval_impl != nullptr) {
-      return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
-    }
-  }
-
+  // return a default evaluator
   if (engine == nullptr) {
     // If engine is nullptr, get constructor from default.
     const PrimEvaluatorMap &prim_evaluator_map = GetPrimEvaluatorConstructors();
@@ -372,38 +405,38 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
 }  // namespace
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbstractClosure> &func) {
-  auto inf_pair = constructors_.find(func);
-  if (inf_pair != constructors_.end()) {
+  auto inf_pair = evaluators_.find(func);
+  if (inf_pair != evaluators_.end()) {
     return inf_pair->second;
   }
   MS_EXCEPTION_IF_NULL(func);
   auto primitive = func->prim();
   auto evaluator = GetPrimEvaluator(primitive, shared_from_this());
-  constructors_[func] = evaluator;
+  evaluators_[func] = evaluator;
   return evaluator;
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func) {
-  auto inf_pair = constructors_.find(func);
-  if (inf_pair != constructors_.end()) {
+  auto inf_pair = evaluators_.find(func);
+  if (inf_pair != evaluators_.end()) {
     return inf_pair->second;
   }
   MS_EXCEPTION_IF_NULL(func);
   std::shared_ptr<FuncGraphEvaluator> func_graph_evaluator =
     std::make_shared<FuncGraphEvaluator>(func->func_graph(), func->context());
-  constructors_[func] = func_graph_evaluator;
+  evaluators_[func] = func_graph_evaluator;
   return func_graph_evaluator;
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &func) {
-  auto inf_pair = constructors_.find(func);
-  if (inf_pair != constructors_.end()) {
+  auto inf_pair = evaluators_.find(func);
+  if (inf_pair != evaluators_.end()) {
     return inf_pair->second;
   }
   MS_EXCEPTION_IF_NULL(func);
   std::shared_ptr<MetaFuncGraphEvaluator> evaluator =
-    std::make_shared<MetaFuncGraphEvaluator>(func->meta_func_graph(), func->context(), func->GetScope());
-  constructors_[func] = evaluator;
+    std::make_shared<MetaFuncGraphEvaluator>(func->meta_func_graph(), func->GetScope());
+  evaluators_[func] = evaluator;
   return evaluator;
 }
 
@@ -426,8 +459,14 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstr
   MS_EXCEPTION_IF_NULL(func);
   AbstractFunctionPtr func_orig = func->fn();
   EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
+  auto part_pair = std::make_pair(func_orig, func->args());
+  auto itr = constructors_app_.find(part_pair);
+  if (itr != constructors_app_.end()) {
+    return itr->second;
+  }
   std::shared_ptr<PartialAppEvaluator> partial_evaluator =
     std::make_shared<PartialAppEvaluator>(evaluator_orig, func->args());
+  constructors_app_[part_pair] = partial_evaluator;
   return partial_evaluator;
 }
 
@@ -461,22 +500,26 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
   } else {
     MS_LOG(EXCEPTION) << "Cannot GetEvaluator from AbstractFunction";
   }
-  return nullptr;
 }
 
 EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
+  MS_EXCEPTION_IF_NULL(func);
   MS_LOG(DEBUG) << "The func value: " << func->ToString();
   if (func->tracking_id() != nullptr) {
     MS_LOG(DEBUG) << "The tracking_id: " << func->tracking_id()->DebugString();
   }
   MS_EXCEPTION_IF_NULL(func);
+
+  // protect the constructors
+  static std::recursive_mutex constructors_mutex;
+  // std::lock_guard<std::recursive_mutex> lock(constructors_mutex);
   if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
       func->isa<abstract::FuncGraphAbstractClosure>()) {
     EvaluatorPtr evaluator = _GetEvaluatorFor(func);
     return evaluator;
   }
-  auto inf_pair = constructors_.find(func);
-  if (inf_pair != constructors_.end()) {
+  auto inf_pair = evaluators_.find(func);
+  if (inf_pair != evaluators_.end()) {
     return inf_pair->second;
   }
 
@@ -484,9 +527,36 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   func_generic->set_tracking_id(nullptr);
   EvaluatorPtr eval = _GetEvaluatorFor(func_generic);
   auto tracked_eval = std::make_shared<TrackedEvaluator>(eval);
-  constructors_[func] = tracked_eval;
+  evaluators_[func] = tracked_eval;
 
   return tracked_eval;
+}
+
+EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf) {
+  // Use anfnode_config_map_[orig_conf] = new_conf will require AnfNodeConfig provide copy constructor.
+  (void)anfnode_config_map_.emplace(orig_conf, new_conf);
+  MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->node()->DebugString()
+                << ", to new_conf: " << new_conf->node()->DebugString();
+  if (orig_conf->node()->isa<CNode>()) {
+    auto old_cnode = orig_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(old_cnode);
+    if (new_conf->node()->isa<CNode>()) {
+      auto new_cnode = new_conf->node()->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(new_cnode);
+      if (old_cnode->func_graph() == new_cnode->func_graph()) {
+        MS_LOG(DEBUG) << "Try to remove forward node from order list, forward node: " << new_cnode->ToString()
+                      << ", as origin node should be in order list, origin_node: " << old_cnode->ToString();
+        old_cnode->func_graph()->EraseUnusedNodeInOrder(new_cnode);
+      } else {
+        MS_LOG(EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
+                          << ", new_node: " << new_cnode->DebugString();
+      }
+    }
+  }
+  forward_count_++;
+  auto res = ObtainEvalResultWithCache(new_conf);
+  forward_count_--;
+  return res;
 }
 
 EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> &evaluators,
@@ -496,17 +566,29 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
     MS_EXCEPTION_IF_NULL(eval);
     return eval->Run(shared_from_this(), args_conf_list, out_conf);
   }
+#if !(defined _WIN32 || defined _WIN64)
+  static bool enable_singleThread = (common::GetEnv("ENV_SINGLE_EVAL") == "1");
+  if (enable_singleThread) {
+    return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
+  } else {
+    return ExecuteMultipleEvaluatorsMultiThread(evaluators, out_conf, args_conf_list);
+  }
+#else
   return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
+#endif
 }
 
 void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator) {
+  static std::mutex fg_lock;
+  std::lock_guard<std::mutex> infer_lock(fg_lock);
   auto fg_eval = evaluator->cast<FuncGraphEvaluatorPtr>();
   if (fg_eval == nullptr) {
     return;
   }
+
   auto fg = fg_eval->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  auto undetermined_fgs = fg->recursive_graphs();
+  auto undetermined_fgs = fg->recursive();
   if (undetermined_fgs) {
     auto fg_parent = fg->parent();
     MS_EXCEPTION_IF_NULL(fg_parent);
@@ -523,7 +605,7 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   EvaluatorPtr latest_entry = eval;
   auto latest_entry_iter = eval_trace_.rbegin();
   for (auto r_it = eval_trace_.rbegin(); *r_it != *it;) {
-    auto it_temp = std::find(evaluators.begin(), evaluators.end(), r_it->first);
+    auto it_temp = std::find(evaluators.begin(), evaluators.end(), r_it->evaluator_);
     if (it_temp != evaluators.end()) {
       latest_entry = *it_temp;
       latest_entry_iter = r_it;
@@ -539,22 +621,27 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
 
   bool has_undetermined = false;
   // Check whether sub loop has untraced undetermined evaluator.
-  std::set<std::pair<EvaluatorPtr, AbstractBasePtrList>> undetermined_evals;
+  std::unordered_set<EvaluatorArgs, EvaluatorArgsHasher, EvaluatorArgsEqual> undetermined_evals;
   for (auto r_it = eval_trace_.rbegin(); r_it != latest_entry_iter; r_it++) {
     undetermined_evals.insert(*r_it);
   }
   MS_LOG(DEBUG) << "undetermined_evals size(): " << undetermined_evals.size();
 
   for (auto u_eval : undetermined_evals) {
-    MS_LOG(DEBUG) << u_eval.first->ToString() << " check undetermined.";
-    if (!undetermined_evals.count(std::make_pair(multi_poss_[u_eval.first], args_spec_list))) {
-      MS_LOG(DEBUG) << u_eval.first->ToString() << " has undetermined.";
+    MS_LOG(DEBUG) << u_eval.evaluator_->ToString() << "check undetermined.";
+    auto &alternate_evaluator = multi_poss_[u_eval.evaluator_];
+    auto eval_cache = alternate_evaluator->evaluator_cache_mgr();
+    const auto &alt_eval_args = EvaluatorArgs(alternate_evaluator, args_spec_list);
+    if ((!undetermined_evals.count(alt_eval_args)) &&
+        (((!continued_evals_.count(u_eval)) && (eval_cache->GetValue(args_spec_list) != nullptr)) ||
+         (eval_cache->GetValue(args_spec_list) == nullptr))) {
+      MS_LOG(DEBUG) << u_eval.evaluator_->ToString() << "has undetermined.";
       has_undetermined = true;
       break;
     }
   }
-  if (has_undetermined == false) {
-    MS_LOG(DEBUG) << eval->ToString() << " has no undetermined.";
+  if (!has_undetermined) {
+    MS_LOG(DEBUG) << eval->ToString() << "has no undetermined.";
     *continue_flag = true;
     return latest_entry;
   }
@@ -562,8 +649,40 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   return latest_entry;
 }
 
-EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_specs) {
-  if (out_specs.size() == 0) {
+std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBasePtr &last_spec,
+                                   const AnfNodePtr &node, const std::string &error_info) {
+  std::ostringstream buffer;
+  buffer << "The return values of different branches do not match. " << error_info
+         << " The abstract type of the return value of the current branch is " << spec->ToString()
+         << ", and that of the previous branch is " << last_spec->ToString() << ". Please check the node "
+         << node->DebugString();
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>()->input(0);
+    if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+      // {prim::kPrimSwitch, cond, true_branch, false_branch}
+      constexpr int true_index = 2;
+      constexpr int false_index = 3;
+      auto inputs = cnode->cast<CNodePtr>()->inputs();
+      buffer << ", true branch: " << inputs.at(true_index)->ToString()
+             << ", false branch: " << inputs.at(false_index)->ToString();
+    } else if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
+      // {prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, branch1, branch2, ...}}
+      constexpr int branch_index = 2;
+      auto tuple_node = cnode->cast<CNodePtr>()->input(branch_index);
+      if (IsPrimitiveCNode(tuple_node, prim::kPrimMakeTuple)) {
+        auto tuple_inputs = tuple_node->cast<CNodePtr>()->inputs();
+        for (size_t i = 1; i < tuple_inputs.size(); i++) {
+          buffer << ", branch" << i << ": " << tuple_inputs.at(i);
+        }
+      }
+    }
+  }
+  buffer << ". trace: " << trace::DumpSourceLines(node);
+  return buffer.str();
+}
+
+EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node) {
+  if (out_specs.empty()) {
     MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
   }
 
@@ -572,71 +691,238 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
     // If only one result derived, then broaden it to avoid wrong constant propagation.
     return std::make_shared<EvalResult>(out_specs[0]->Broaden(), std::make_shared<AttrValueMap>());
   }
-  auto joined_spec = AbstractJoin(out_specs);
-  MS_EXCEPTION_IF_NULL(joined_spec);
+  MS_EXCEPTION_IF_NULL(node);
+
+  AbstractBasePtr last_spec = out_specs[0];
+  AbstractBasePtr joined_spec = out_specs[0];
+  for (const auto &spec : out_specs) {
+    MS_EXCEPTION_IF_NULL(spec);
+    try {
+      joined_spec = joined_spec->Join(spec);
+    } catch (const py::type_error &ex) {
+      auto error_info = ExtractLoggingInfo(ex.what());
+      MS_EXCEPTION(TypeError) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
+    } catch (const py::value_error &ex) {
+      auto error_info = ExtractLoggingInfo(ex.what());
+      MS_EXCEPTION(ValueError) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
+    } catch (const std::exception &ex) {
+      auto error_info = ExtractLoggingInfo(ex.what());
+      MS_LOG(EXCEPTION) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
+    }
+    MS_EXCEPTION_IF_NULL(joined_spec);
+    last_spec = spec;
+  }
+
   MS_LOG(DEBUG) << "Multiple evaluators joined: " << joined_spec->ToString();
   return std::make_shared<EvalResult>(joined_spec, std::make_shared<AttrValueMap>());
+}
+
+bool NeedWaitForTwoBranches(const AbstractBasePtr &abstract) {
+  if (abstract->isa<AbstractFunction>()) {
+    return true;
+  }
+  if (abstract->isa<AbstractSequeue>()) {
+    auto elements = abstract->cast<AbstractSequeuePtr>()->elements();
+    if (std::any_of(elements.begin(), elements.end(),
+                    [](const AbstractBasePtr &item) { return item->isa<AbstractFunction>(); })) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list, AnfNodeConfigPtr out_conf,
+                   std::string caller, AsyncAbstractResultPtr async_result_branch,
+                   AsyncAbstractResultPtr async_result_main) {
+  AnalysisResultCacheMgr::UpdateCaller(caller);
+  try {
+    // Acquire GIL
+    py::gil_scoped_acquire pyGuard;
+    auto result = eval->Run(engine, args_conf_list, out_conf);
+    MS_EXCEPTION_IF_NULL(result);
+    MS_EXCEPTION_IF_NULL(result->abstract());
+
+    // Broaden the result of switch(c,t,f)()
+    auto broadAbstract = result->abstract()->Broaden();
+    // Let main thread to continue.
+    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf,
+                                                         std::make_shared<EvalResult>(broadAbstract, nullptr));
+    async_result_branch->JoinResult(broadAbstract);
+    async_result_main->JoinResult(broadAbstract);
+    MS_LOG(DEBUG) << GetInferThread() << "async :" << eval->ToString()
+                  << " asyncResult address = " << async_result_branch.get()
+                  << " value = " << async_result_branch->TryGetResult()->ToString();
+  } catch (const std::exception &e) {
+    std::ostringstream oss;
+    trace::GetEvalStackInfo(oss);
+    if (!oss.str().empty()) {
+      MS_LOG(ERROR) << oss.str();
+    }
+    auto abstractErrPtr = std::make_shared<AbstractError>(std::make_shared<StringImm>(oss.str()), out_conf->node());
+    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf,
+                                                         std::make_shared<EvalResult>(abstractErrPtr, nullptr));
+    async_result_main->JoinResult(abstractErrPtr);
+    StaticAnalysisException::Instance().SetException();
+  }
+  // Decrease infer thread.
+  HealthPointMgr::GetInstance().DropPoint();
+}
+
+EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
+                                                                   const AnfNodeConfigPtr &out_conf,
+                                                                   const ConfigPtrList &args_conf_list) {
+  // Release GIL;
+  pybind11::gil_scoped_release infer_gil_release;
+
+  // Wait for the switch node to finish.
+  MS_LOG(DEBUG) << GetInferThread() << "async : entry switch  " << out_conf->ToString();
+  auto eval_result = AnalysisResultCacheMgr::GetInstance().GetSwitchValue(out_conf);
+  if (eval_result == nullptr) {
+    MS_LOG(INFO) << GetInferThread() << "async : Init switch  " << out_conf->node()->ToString();
+    AnalysisResultCacheMgr::GetInstance().InitSwitchValue(out_conf);
+  } else {
+    if (eval_result->abstract()->isa<AbstractTimeOut>()) {
+      MS_LOG(EXCEPTION) << "Eval " << out_conf->node()->ToString() << " time out."
+                        << " Please check the code if there are recursive functions.";
+    }
+    if (eval_result->abstract()->isa<AbstractError>()) {
+      MS_LOG(ERROR) << "Eval " << out_conf->node()->ToString() << " threw exception.";
+      StaticAnalysisException::Instance().CheckException();
+    }
+    return eval_result;
+  }
+
+  // Eval result of the branches and main.
+  AsyncAbstractResultPtr asyncResult_main = std::make_shared<AsyncAbstractResult>();
+  AsyncAbstractResultPtr asyncResult0 = std::make_shared<AsyncAbstractResult>();
+  AsyncAbstractResultPtr asyncResult1 = std::make_shared<AsyncAbstractResult>();
+
+  SetUndeterminedFlag(evaluators[0]);
+  SetUndeterminedFlag(evaluators[1]);
+  std::string threadId = AnalysisResultCacheMgr::GetThreadid();
+
+  MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluators[0]->ToString();
+  // Add point to infer thread
+  HealthPointMgr::GetInstance().AddPoint();
+  auto future0 = std::async(std::launch::async, ExecEvaluator, evaluators[0], shared_from_this(), args_conf_list,
+                            out_conf, threadId, asyncResult0, asyncResult_main);
+
+  MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluators[1]->ToString();
+  // Add point to infer thread
+  HealthPointMgr::GetInstance().AddPoint();
+  auto future1 = std::async(std::launch::async, ExecEvaluator, evaluators[1], shared_from_this(), args_conf_list,
+                            out_conf, threadId, asyncResult1, asyncResult_main);
+
+  // Wait for async threads to finish.
+  AnalysisResultCacheMgr::GetInstance().PushTowait(std::move(future0), std::move(future1));
+
+  MS_LOG(DEBUG) << GetInferThread() << "async : wait for one of async to finish.  " << evaluators[0]->ToString()
+                << " or  " << evaluators[1]->ToString();
+  auto branchResult = asyncResult_main->GetResult();
+  if (branchResult == nullptr || branchResult->isa<AbstractTimeOut>()) {
+    MS_LOG(EXCEPTION) << "Can't finish " << evaluators[0]->ToString() << " or " << evaluators[1]->ToString()
+                      << " Please check the code if there are recursive functions.";
+  }
+  if (branchResult->isa<AbstractError>()) {
+    MS_LOG(ERROR) << "async " << out_conf->node()->ToString() << " threw exception.";
+    StaticAnalysisException::Instance().CheckException();
+  }
+  MS_LOG(DEBUG) << GetInferThread() << "async main thread result of " << out_conf->node()->ToString() << " = "
+                << branchResult->ToString();
+
+  AbstractBasePtrList out_specs;
+  if (NeedWaitForTwoBranches(branchResult)) {
+    MS_LOG(DEBUG) << GetInferThread() << "async waiting for " << evaluators[0]->ToString();
+    auto result0 = asyncResult0->GetResult();
+    if (result0 == nullptr || result0->isa<AbstractTimeOut>()) {
+      MS_LOG(EXCEPTION) << "Eval " << evaluators[0]->ToString() << " is time out."
+                        << " Please check the code if there is recursive function.";
+    }
+    out_specs.push_back(result0);
+
+    MS_LOG(DEBUG) << GetInferThread() << "async waiting for " << evaluators[1]->ToString();
+    auto result1 = asyncResult1->GetResult();
+    if (result1 == nullptr || result1->isa<AbstractTimeOut>()) {
+      MS_LOG(EXCEPTION) << "Eval " << evaluators[1]->ToString() << " is time out."
+                        << " Please check the code if there is recursive function.";
+    }
+    out_specs.push_back(result1);
+  } else {
+    if (asyncResult0->TryGetResult()) {
+      MS_LOG(DEBUG) << GetInferThread() << "async waiting for " << evaluators[0]->ToString()
+                    << " value0=" << asyncResult0->GetResult()->ToString();
+      out_specs.push_back(asyncResult0->GetResult());
+    }
+    if (asyncResult1->TryGetResult()) {
+      MS_LOG(DEBUG) << GetInferThread() << "async waiting for " << evaluators[1]->ToString()
+                    << " value1=" << asyncResult1->GetResult()->ToString();
+      out_specs.push_back(asyncResult1->GetResult());
+    }
+  }
+  return ProcessEvalResults(out_specs, out_conf->node());
 }
 
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators,
                                                         const AnfNodeConfigPtr &out_conf,
                                                         const ConfigPtrList &args_conf_list) {
   AbstractBasePtrList out_specs;
-  if (!multi_poss_.count(evaluators[0])) {
-    multi_poss_[evaluators[0]] = evaluators[1];
-    multi_poss_[evaluators[1]] = evaluators[0];
+  const size_t evaluators_size = 2;
+  if (evaluators.size() < evaluators_size) {
+    MS_LOG(ERROR) << "evaluators size is less than 2";
   }
+  multi_poss_[evaluators[0]] = evaluators[1];
+  multi_poss_[evaluators[1]] = evaluators[0];
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &conf) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(conf);
-                         return conf->GetEvaluatedValue()->abstract();
+                         return conf->ObtainEvalResult()->abstract();
                        });
-  for (auto eval : evaluators) {
+  for (const auto &eval : evaluators) {
     SetUndeterminedFlag(eval);
-
-    auto current_inf = std::make_pair(eval, args_spec_list);
+    const auto current_inf = EvaluatorArgs(eval, args_spec_list);
     MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
-
     // If current evaluator is under tracing, then skip current evaluator to avoid recursively evaluating.
     auto it = std::find(eval_trace_.rbegin(), eval_trace_.rend(), current_inf);
     if (it == eval_trace_.rend()) {
       eval_trace_.push_back(current_inf);
-      MS_LOG(DEBUG) << "Trace Evaluator " << eval->ToString() << " ptr: " << eval.get();
       MS_EXCEPTION_IF_NULL(eval);
       auto eval_result = eval->Run(shared_from_this(), args_conf_list, out_conf);
-      MS_EXCEPTION_IF_NULL(eval_result->abstract());
-      MS_LOG(DEBUG) << "Evaluator " << eval->ToString() << " return out_spec: " << eval_result->abstract()->ToString();
-      out_specs.push_back(eval_result->abstract());
+      auto eval_abstract = eval_result->abstract();
+      MS_EXCEPTION_IF_NULL(eval_abstract);
+
+      out_specs.push_back(eval_abstract);
       eval_trace_.pop_back();
       if (eval_trace_.empty()) {
         multi_poss_.clear();
       }
-    } else if (it != eval_trace_.rbegin()) {
+    } else {
       bool continue_flag = false;
       auto latest_entry = HandleNestedRecursion(evaluators, eval, args_spec_list, it, &continue_flag);
       if (continue_flag) {
+        MS_LOG(DEBUG) << "continued_evals_ add " << current_inf.evaluator_.get() << current_inf.evaluator_->ToString();
+        continued_evals_.insert(current_inf);
         continue;
       }
 
       // Try to travel the latest undetermined.
-      if (latest_entry != eval_trace_.rbegin()->first) {
-        MS_LOG(DEBUG) << "Direct Run Evaluator " << eval->ToString();
+      if (latest_entry != eval_trace_.rbegin()->evaluator_) {
+        MS_LOG(DEBUG) << "Direct Run Evaluator " << eval.get() << "----" << eval->ToString();
         auto eval_result = latest_entry->Run(shared_from_this(), args_conf_list, out_conf);
         MS_EXCEPTION_IF_NULL(eval_result->abstract());
-        MS_LOG(DEBUG) << "Evaluator " << latest_entry->ToString()
+        MS_LOG(DEBUG) << "end Direct Evaluator " << latest_entry->ToString()
                       << " return out_spec: " << eval_result->abstract()->ToString();
         return eval_result;
       }
     }
   }
 
-  return ProcessEvalResults(out_specs);
+  return ProcessEvalResults(out_specs, out_conf->node());
 }
 
-EvalResultPtr AnfNodeConfig::GetEvaluatedValue() {
+EvalResultPtr AnfNodeConfig::ObtainEvalResult() {
   AnfNodeConfigPtr self = shared_from_base<AnfNodeConfig>();
-  return engine_.lock()->GetEvaluatedValue(self);
+  return engine_.lock()->ObtainEvalResultWithCache(self);
 }
 
 abstract::AbstractBasePtr MakeAbstractClosure(const FuncGraphPtr &func_graph,
@@ -680,8 +966,9 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
   if (value->isa<Primitive>()) {
     auto prim = value->cast<PrimitivePtr>();
     return MakeAbstractClosure(prim, anf_node);
+  } else {
+    return value->ToAbstract();
   }
-  return value->ToAbstract();
 }
 
 AbstractBasePtr FromValueInside(const ValuePtr &value, bool broaden) {

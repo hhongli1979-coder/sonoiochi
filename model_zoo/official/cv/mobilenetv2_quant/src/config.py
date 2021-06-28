@@ -16,57 +16,16 @@
 network config setting, will be used in train.py and eval.py
 """
 from easydict import EasyDict as ed
-
-config_ascend = ed({
-    "num_classes": 1000,
-    "image_height": 224,
-    "image_width": 224,
-    "batch_size": 256,
-    "data_load_mode": "mindrecord",
-    "epoch_size": 200,
-    "start_epoch": 0,
-    "warmup_epochs": 4,
-    "lr": 0.4,
-    "momentum": 0.9,
-    "weight_decay": 4e-5,
-    "label_smooth": 0.1,
-    "loss_scale": 1024,
-    "save_checkpoint": True,
-    "save_checkpoint_epochs": 1,
-    "keep_checkpoint_max": 300,
-    "save_checkpoint_path": "./checkpoint",
-    "quantization_aware": False,
-})
-
 config_ascend_quant = ed({
     "num_classes": 1000,
     "image_height": 224,
     "image_width": 224,
     "batch_size": 192,
-    "data_load_mode": "mindrecord",
+    "data_load_mode": "mindata",
     "epoch_size": 60,
     "start_epoch": 200,
-    "warmup_epochs": 1,
+    "warmup_epochs": 0,
     "lr": 0.3,
-    "momentum": 0.9,
-    "weight_decay": 4e-5,
-    "label_smooth": 0.1,
-    "loss_scale": 1024,
-    "save_checkpoint": True,
-    "save_checkpoint_epochs": 1,
-    "keep_checkpoint_max": 300,
-    "save_checkpoint_path": "./checkpoint",
-    "quantization_aware": True,
-})
-
-config_gpu = ed({
-    "num_classes": 1000,
-    "image_height": 224,
-    "image_width": 224,
-    "batch_size": 150,
-    "epoch_size": 200,
-    "warmup_epochs": 4,
-    "lr": 0.8,
     "momentum": 0.9,
     "weight_decay": 4e-5,
     "label_smooth": 0.1,
@@ -81,11 +40,30 @@ config_gpu_quant = ed({
     "num_classes": 1000,
     "image_height": 224,
     "image_width": 224,
-    "batch_size": 134,
+    "batch_size": 300,
     "epoch_size": 60,
     "start_epoch": 200,
-    "warmup_epochs": 1,
-    "lr": 0.3,
+    "warmup_epochs": 0,
+    "lr": 0.05,
+    "momentum": 0.997,
+    "weight_decay": 4e-5,
+    "label_smooth": 0.1,
+    "loss_scale": 1024,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 1,
+    "keep_checkpoint_max": 300,
+    "save_checkpoint_path": "./checkpoint",
+})
+
+config_lsq_gpu_quant = ed({
+    "num_classes": 1000,
+    "image_height": 224,
+    "image_width": 224,
+    "batch_size": 128,
+    "epoch_size": 60,
+    "start_epoch": 200,
+    "warmup_epochs": 0,
+    "lr": 0.05,
     "momentum": 0.9,
     "weight_decay": 4e-5,
     "label_smooth": 0.1,
@@ -94,5 +72,35 @@ config_gpu_quant = ed({
     "save_checkpoint_epochs": 1,
     "keep_checkpoint_max": 300,
     "save_checkpoint_path": "./checkpoint",
-    "quantization_aware": True,
 })
+
+config_lsq_ascend_quant = ed({
+    "num_classes": 1000,
+    "image_height": 224,
+    "image_width": 224,
+    "batch_size": 192,
+    "data_load_mode": "mindata",
+    "epoch_size": 40,
+    "start_epoch": 200,
+    "warmup_epochs": 0,
+    "lr": 0.05,
+    "momentum": 0.9,
+    "weight_decay": 4e-5,
+    "label_smooth": 0.1,
+    "loss_scale": 1024,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 1,
+    "keep_checkpoint_max": 300,
+    "save_checkpoint_path": "./checkpoint",
+})
+
+def config_quant(device_target):
+    if device_target not in ["Ascend", "GPU"]:
+        raise ValueError("Unsupported device target: {}.".format(device_target))
+    configs = ed({
+        "Ascend": config_ascend_quant,
+        "GPU": config_gpu_quant
+    })
+    config = configs.Ascend if device_target == "Ascend" else configs.GPU
+    config["device_target"] = device_target
+    return config

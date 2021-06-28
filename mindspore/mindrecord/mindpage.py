@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,46 +13,32 @@
 # limitations under the License.
 # ==============================================================================
 """
-This module is to support reading page from mindrecord.
+This module is to support reading page from MindRecord.
 """
 
 from mindspore import log as logger
 from .shardsegment import ShardSegment
-from .shardutils import MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT, check_filename
+from .shardutils import check_parameter
 from .common.exceptions import ParamValueError, ParamTypeError, MRMDefineCategoryError
 
 __all__ = ['MindPage']
 
+
 class MindPage:
     """
-    Class to read MindRecord File series in pagination.
+    Class to read MindRecord files in pagination.
 
     Args:
-        file_name (str): One of MindRecord File or file list.
-        num_consumer(int, optional): Number of consumer threads which load data to memory (default=4).
-            It should not be smaller than 1 or larger than the number of CPU.
+        file_name (str): One of MindRecord files or a file list.
+        num_consumer(int, optional): The number of reader workers which load data. Default: 4.
+            It should not be smaller than 1 or larger than the number of processor cores.
 
     Raises:
-        ParamValueError: If file_name, num_consumer or columns is invalid.
+        ParamValueError: If `file_name`, `num_consumer` or columns is invalid.
         MRMInitSegmentError: If failed to initialize ShardSegment.
     """
+    @check_parameter
     def __init__(self, file_name, num_consumer=4):
-        if isinstance(file_name, list):
-            for f in file_name:
-                check_filename(f)
-        else:
-            check_filename(file_name)
-
-        if num_consumer is not None:
-            if isinstance(num_consumer, int):
-                if num_consumer < MIN_CONSUMER_COUNT or num_consumer > MAX_CONSUMER_COUNT():
-                    raise ParamValueError("Consumer number should between {} and {}."
-                                          .format(MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT()))
-            else:
-                raise ParamValueError("Consumer number is illegal.")
-        else:
-            raise ParamValueError("Consumer number is illegal.")
-
         self._segment = ShardSegment()
         self._segment.open(file_name, num_consumer)
         self._category_field = None
@@ -69,7 +55,12 @@ class MindPage:
         return self._candidate_fields
 
     def get_category_fields(self):
-        """Return candidate category fields."""
+        """
+        Return candidate category fields.
+
+        Returns:
+            list[str], by which data could be grouped.
+        """
         logger.warning("WARN_DEPRECATED: The usage of get_category_fields is deprecated."
                        " Please use candidate_fields")
         return self.candidate_fields
@@ -97,12 +88,22 @@ class MindPage:
 
     @property
     def category_field(self):
-        """Getter function for category field"""
+        """
+        Getter function for category fields.
+
+        Returns:
+            list[str], by which data could be grouped.
+        """
         return self._category_field
 
     @category_field.setter
     def category_field(self, category_field):
-        """Setter function for category field"""
+        """
+        Setter function for category field.
+
+        Returns:
+            MSRStatus, SUCCESS or FAILED.
+        """
         if not category_field or not isinstance(category_field, str):
             raise ParamTypeError('category_fields', 'str')
         if category_field not in self._candidate_fields:
@@ -127,12 +128,12 @@ class MindPage:
         Query by category id in pagination.
 
         Args:
-             category_id (int): Category id, referred to the return of read_category_info.
+             category_id (int): Category id, referred to the return of `read_category_info`.
              page (int): Index of page.
              num_row (int): Number of rows in a page.
 
         Returns:
-            List, list[dict].
+            list[dict], data queried by category id.
 
         Raises:
             ParamValueError: If any parameter is invalid.
@@ -153,12 +154,12 @@ class MindPage:
 
         Args:
             category_name (str): String of category field's value,
-                referred to the return of read_category_info.
+                referred to the return of `read_category_info`.
             page (int): Index of page.
             num_row (int): Number of row in a page.
 
         Returns:
-            str, read at page.
+            list[dict], data queried by category name.
         """
         if not isinstance(category_name, str):
             raise ParamValueError("Category name should be str.")

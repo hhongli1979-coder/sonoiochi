@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,12 +17,28 @@
 #include <algorithm>
 #include "loss_with_reduction_impl.cuh"
 #include "runtime/device/gpu/cuda_common.h"
+#include "util.cuh"
+
+inline __device__ float logT(float x) { return logf(x); }
+inline __device__ half logT(half x) { return hlog(x); }
+inline __device__ float castT(float ref, int x) { return __int2float_rd(x); }
+inline __device__ half castT(half ref, int x) { return __int2half_rd(x); }
+inline __device__ float maxT(float a, float b) { return fmaxf(a, b); }
+inline __device__ half maxT(half a, half b) { return a > b ? a : b; }
 
 template <typename T>
 __global__ void Copy(T *loss, T *tmp_loss, int reduction, int input_size) {
   loss[0] += tmp_loss[0];
   if (reduction == 1) {
-    loss[0] /= input_size;
+    loss[0] /= castT(loss[0], input_size);
+  }
+}
+
+// copy array of equal size
+template <typename T>
+__global__ void CopyEqual(const T *src, T *dest, const int size) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += blockDim.x * gridDim.x) {
+    dest[i] = src[i];
   }
 }
 
@@ -37,9 +53,84 @@ __global__ void PartialSum(T *tmp_loss, int stride) {
   }
 }
 
+template <typename T, typename S>
+__device__ void MultiplyDevice(const S a, const T b, T *out) {
+  *out = a * b;
+}
+
+template <>
+__device__ void MultiplyDevice(const half a, const float b, float *out) {
+  // cast a to float for calculation
+  float a_float = __half2float(a);
+  *out = a_float * b;
+}
+
+template <>
+__device__ void MultiplyDevice(const float a, const half b, half *out) {
+  // cast b to float for calculation
+  float b_float = __half2float(b);
+  float out_float = a * b_float;
+  *out = __float2half(out_float);
+}
+
+template <typename T, typename S>
+__global__ void Divide(const T *numerator, const S *denominator, T *result) {
+  result[0] = numerator[0] / denominator[0];
+}
+
+template <>
+__global__ void Divide(const float *numerator, const half *denominator, float *result) {
+  float denom_float = __half2float(denominator[0]);
+
+  result[0] = numerator[0] / denom_float;
+}
+
+template <>
+__global__ void Divide(const half *numerator, const float *denominator, half *result) {
+  float numer_float = __half2float(numerator[0]);
+
+  float result_float = numer_float / denominator[0];
+
+  result[0] = __float2half(result_float);
+}
+
+template <typename T>
+void Sum(T *array, const int &size, cudaStream_t stream) {
+  if (size % 2 == 1) {
+    AddTile<<<1, 1, 0, stream>>>(array, size - 1);
+  }
+  for (int stride = size / 2; stride > 0; stride >>= 1) {
+    PartialSum<<<GET_BLOCKS(stride), GET_THREADS, 0, stream>>>(array, stride);
+    if (stride > 2 && stride % 2 == 1) {
+      AddTile<<<1, 1, 0, stream>>>(array, stride - 1);
+    }
+  }
+}
+
+template <typename T, typename S>
+void Reduce(T *tmp_loss, const int &size, S *denom, const int &reduction, T *output, cudaStream_t stream) {
+  // sum losses together
+  Sum(tmp_loss, size, stream);
+
+  if (reduction == 1) {
+    // mean reduction, divide sum by denominator, store result in output
+    Divide<<<1, 1, 0, stream>>>(tmp_loss, denom, output);
+  } else if (reduction == 2) {
+    // sum reduction, copy sum to output
+    CopyEqual<<<GET_BLOCKS(size), GET_THREADS, 0, stream>>>(tmp_loss, output, size);
+  }
+}
+
 template <typename T>
 __global__ void LossInitKernel(T *loss) {
   loss[0] = static_cast<T>(0.);
+}
+
+template <typename T>
+__global__ void InitZero(T *array, int size) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += blockDim.x * gridDim.x) {
+    array[i] = static_cast<T>(0.);
+  }
 }
 
 template <typename T>
@@ -48,27 +139,23 @@ __global__ void KLDivLossKernel(const int input_size, const int reduction, const
   T epsilon = 1e-6;
   if (reduction == 0) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T denominator = max(input_y[i], epsilon);
-      T value = input_y[i] * (logf(denominator) - input_x[i]);
+      T denominator = maxT(input_y[i], epsilon);
+      T value = input_y[i] * (logT(denominator) - input_x[i]);
       loss[i] = value;
     }
   } else {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T denominator = max(input_y[i], epsilon);
-      T value = input_y[i] * (logf(denominator) - input_x[i]);
+      T denominator = maxT(input_y[i], epsilon);
+      T value = input_y[i] * (logT(denominator) - input_x[i]);
       tmp_loss[i] = value;
     }
   }
 }
 
 template <typename T>
-void KLDivLoss(const int &input_size, const int &reduction, const T *input_x, const T *input_y, T *loss,
+void KLDivLoss(const int &input_size, const int &reduction, const T *input_x, const T *input_y, T *loss, T *tmp_loss,
                cudaStream_t stream) {
   LossInitKernel<<<1, 1, 0, stream>>>(loss);
-  T *tmp_loss;
-  if (reduction != 0) {
-    cudaMalloc(reinterpret_cast<void **>(&tmp_loss), input_size * sizeof(T));
-  }
   KLDivLossKernel<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, reduction, input_x, input_y, loss,
                                                                       tmp_loss);
   if (reduction != 0) {
@@ -83,24 +170,28 @@ void KLDivLoss(const int &input_size, const int &reduction, const T *input_x, co
     }
     Copy<<<1, 1, 0, stream>>>(loss, tmp_loss, reduction, input_size);
   }
-  cudaFree(tmp_loss);
 }
 
 template <typename T>
 __global__ void KLDivLossGradKernel(const int input_size, const int reduction, const T *input_x, const T *input_y,
                                     const T *dloss, T *dx, T *dy) {
   T epsilon = 1e-6;
+  T one = static_cast<T>(1);
   if (reduction == 0) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T denominator = max(input_y[i], epsilon);
+      T denominator = maxT(input_y[i], epsilon);
       dx[i] = -input_y[i] * dloss[i];
-      dy[i] = (logf(denominator) + 1 - input_x[i]) * dloss[i];
+      dy[i] = (logT(denominator) + one - input_x[i]) * dloss[i];
     }
   } else {
+    T dloss1 = dloss[0];
+    if (reduction == 1) {
+      dloss1 = dloss[0] / castT(dloss[0], input_size);
+    }
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T denominator = max(input_y[i], epsilon);
-      dx[i] = -input_y[i] * dloss[0];
-      dy[i] = (logf(denominator) + 1 - input_x[i]) * dloss[0];
+      T denominator = maxT(input_y[i], epsilon);
+      dx[i] = -input_y[i] * dloss1;
+      dy[i] = (logT(denominator) + one - input_x[i]) * dloss1;
     }
   }
 }
@@ -115,19 +206,28 @@ void KLDivLossGrad(const int &input_size, const int &reduction, const T *input_x
 template <typename T>
 __global__ void BinaryCrossEntropyLossKernel(const int input_size, const int reduction, const T *input_x,
                                              const T *input_y, const T *weight, T *loss, T *tmp_loss) {
-  T epsilon = 1e-6;
-  if (reduction == 0) {
+  T epsilon = 1e-12;
+  T one = static_cast<T>(1);
+  if (reduction == 0 && weight != nullptr) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T antilogarithm = max(input_x[i], epsilon);
-      T antilogarithm2 = min(1 - input_x[i], 1 - epsilon);
-      T value = -weight[i] * (input_y[i] * logf(antilogarithm) + (1 - input_y[i]) * logf(antilogarithm2));
+      T value =
+        -weight[i] * (input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
       loss[i] = value;
+    }
+  } else if (reduction == 0 && weight == nullptr) {
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
+      T value = -(input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
+      loss[i] = value;
+    }
+  } else if (reduction != 0 && weight != nullptr) {
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
+      T value =
+        -weight[i] * (input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
+      tmp_loss[i] = value;
     }
   } else {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T antilogarithm = max(input_x[i], epsilon);
-      T antilogarithm2 = min(1 - input_x[i], 1 - epsilon);
-      T value = -weight[i] * (input_y[i] * logf(antilogarithm) + (1 - input_y[i]) * logf(antilogarithm2));
+      T value = -(input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
       tmp_loss[i] = value;
     }
   }
@@ -135,12 +235,8 @@ __global__ void BinaryCrossEntropyLossKernel(const int input_size, const int red
 
 template <typename T>
 void BinaryCrossEntropyLoss(const int &input_size, const int &reduction, const T *input_x, const T *input_y,
-                            const T *weight, T *loss, cudaStream_t stream) {
+                            const T *weight, T *loss, T *tmp_loss, cudaStream_t stream) {
   LossInitKernel<<<1, 1, 0, stream>>>(loss);
-  T *tmp_loss;
-  if (reduction != 0) {
-    cudaMalloc(reinterpret_cast<void **>(&tmp_loss), input_size * sizeof(T));
-  }
   BinaryCrossEntropyLossKernel<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, reduction, input_x,
                                                                                    input_y, weight, loss, tmp_loss);
   if (reduction != 0) {
@@ -155,24 +251,44 @@ void BinaryCrossEntropyLoss(const int &input_size, const int &reduction, const T
     }
     Copy<<<1, 1, 0, stream>>>(loss, tmp_loss, reduction, input_size);
   }
-  cudaFree(tmp_loss);
 }
 
 template <typename T>
 __global__ void BinaryCrossEntropyLossGradKernel(const int input_size, const int reduction, const T *input_x,
                                                  const T *input_y, const T *weight, const T *dloss, T *dx) {
-  T epsilon = 1e-6;
+  T epsilon = 1e-12;
+  T one = static_cast<T>(1);
   if (reduction == 0) {
-    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T denominator = max(input_x[i] * (1 - input_x[i]), epsilon);
-      T value = weight[i] * (input_x[i] - input_y[i]) / denominator;
-      dx[i] = value * dloss[i];
+    if (weight != nullptr) {
+      for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
+        T denominator = maxT(input_x[i] * (one - input_x[i]), epsilon);
+        T value = weight[i] * (input_x[i] - input_y[i]) / denominator;
+        dx[i] = value * dloss[i];
+      }
+    } else {
+      for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
+        T denominator = maxT(input_x[i] * (one - input_x[i]), epsilon);
+        T value = (input_x[i] - input_y[i]) / denominator;
+        dx[i] = value * dloss[i];
+      }
     }
   } else {
-    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
-      T denominator = max(input_x[i] * (1 - input_x[i]), epsilon);
-      T value = weight[i] * (input_x[i] - input_y[i]) / denominator;
-      dx[i] = value * dloss[0];
+    T dloss1 = dloss[0];
+    if (reduction == 1) {
+      dloss1 = dloss[0] / castT(dloss[0], input_size);
+    }
+    if (weight != nullptr) {
+      for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
+        T denominator = maxT(input_x[i] * (one - input_x[i]), epsilon);
+        T value = weight[i] * (input_x[i] - input_y[i]) / denominator;
+        dx[i] = value * dloss1;
+      }
+    } else {
+      for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
+        T denominator = maxT(input_x[i] * (one - input_x[i]), epsilon);
+        T value = (input_x[i] - input_y[i]) / denominator;
+        dx[i] = value * dloss1;
+      }
     }
   }
 }
@@ -184,15 +300,145 @@ void BinaryCrossEntropyLossGrad(const int &input_size, const int &reduction, con
                                                                                        input_y, weight, dloss, dx);
 }
 
-template void KLDivLoss(const int &input_size, const int &reduction, const float *input_x, const float *input_y,
-                        float *loss, cudaStream_t stream);
+// helper function to calculate single negative log likelihood
+template <typename T, typename S>
+__global__ void NLLLossKernel(const int n, const int c, const T *input, const int32_t *target, const S *weight,
+                              S *tmp_target_weight, T *output) {
+  int target_class;
+  int input_idx;
 
-template void KLDivLossGrad(const int &input_size, const int &reduction, const float *input_x, const float *input_y,
-                            const float *dloss, float *dx, float *dy, cudaStream_t stream);
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    target_class = static_cast<int>(target[i]);
 
-template void BinaryCrossEntropyLoss(const int &input_size, const int &reduction, const float *input_x,
-                                     const float *input_y, const float *weight, float *loss, cudaStream_t stream);
+    tmp_target_weight[i] = weight[target_class];  // fill tmp_target_weight for later summation
 
-template void BinaryCrossEntropyLossGrad(const int &input_size, const int &reduction, const float *input_x,
-                                         const float *input_y, const float *weight, const float *dloss, float *dx,
-                                         cudaStream_t stream);
+    input_idx = c * i + target_class;
+
+    MultiplyDevice(-weight[target_class], input[input_idx], output + i);
+  }
+}
+
+template <typename T, typename S>
+void NLLLoss(const int n, const int c, const int reduction, const T *input, const int32_t *target, const S *weight,
+             T *loss, S *total_weight, T *tmp_loss, S *tmp_target_weight, cudaStream_t stream) {
+  // if reduction != "none"
+  if (reduction != 0) {
+    NLLLossKernel<<<GET_BLOCKS(n), GET_THREADS, 0, stream>>>(n, c, input, target, weight, tmp_target_weight, tmp_loss);
+    // sum target weights after populating them
+    Sum(tmp_target_weight, n, stream);
+    // reduce tmp_loss
+    Reduce(tmp_loss, n, tmp_target_weight, reduction, loss, stream);
+  } else {
+    // no reduction, output directly to loss
+    NLLLossKernel<<<GET_BLOCKS(n), GET_THREADS, 0, stream>>>(n, c, input, target, weight, tmp_target_weight, loss);
+    // sum target weights after populatin them
+    Sum(tmp_target_weight, n, stream);
+  }
+
+  // copy sum of weight (tmp_target_weight[0]) to total_weight
+  CopyEqual<<<1, 1, 0, stream>>>(tmp_target_weight, total_weight, 1);
+}
+
+template <typename T, typename S>
+__global__ void NLLLossGradKernel(const int n, const int c, const int reduction, const T *input, const int32_t *target,
+                                  const S *weight, const S *total_weight, const T *dloss, T *dinput) {
+  int input_idx;
+  int target_class;
+  S tmp_quot;
+  if (reduction == 0) {
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+      target_class = static_cast<int>(target[i]);
+
+      input_idx = (i * c) + target_class;
+
+      MultiplyDevice(-weight[target_class], dloss[i], dinput + input_idx);
+    }
+  } else if (reduction == 1) {
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+      target_class = static_cast<int>(target[i]);
+
+      input_idx = (i * c) + target_class;
+
+      tmp_quot = (-weight[target_class]) / *total_weight;
+      MultiplyDevice(tmp_quot, dloss[0], dinput + input_idx);
+    }
+  } else if (reduction == 2) {
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+      target_class = static_cast<int>(target[i]);
+
+      input_idx = (i * c) + target_class;
+
+      MultiplyDevice(-weight[target_class], dloss[0], dinput + input_idx);
+    }
+  }
+}
+
+template <typename T, typename S>
+void NLLLossGrad(const int n, const int c, const int reduction, const T *input, const int32_t *target, const S *weight,
+                 const S *total_weight, const T *dloss, T *dinput, cudaStream_t stream) {
+  int input_size = n * c;
+  InitZero<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(dinput, input_size);
+
+  NLLLossGradKernel<<<GET_BLOCKS(n), GET_THREADS, 0, stream>>>(n, c, reduction, input, target, weight, total_weight,
+                                                               dloss, dinput);
+}
+
+template void KLDivLoss<float>(const int &input_size, const int &reduction, const float *input_x, const float *input_y,
+                               float *loss, float *tmp_loss, cudaStream_t stream);
+
+template void KLDivLossGrad<float>(const int &input_size, const int &reduction, const float *input_x,
+                                   const float *input_y, const float *dloss, float *dx, float *dy, cudaStream_t stream);
+
+template void BinaryCrossEntropyLoss<float>(const int &input_size, const int &reduction, const float *input_x,
+                                            const float *input_y, const float *weight, float *loss, float *tmp_loss,
+                                            cudaStream_t stream);
+
+template void BinaryCrossEntropyLossGrad<float>(const int &input_size, const int &reduction, const float *input_x,
+                                                const float *input_y, const float *weight, const float *dloss,
+                                                float *dx, cudaStream_t stream);
+
+template void NLLLoss<float, float>(const int n, const int c, const int reduction, const float *input,
+                                    const int32_t *target, const float *weight, float *loss, float *total_weight,
+                                    float *tmp_loss, float *tmp_target_weight, cudaStream_t stream);
+
+template void NLLLoss<float, half>(const int n, const int c, const int reduction, const float *input,
+                                   const int32_t *target, const half *weight, float *loss, half *total_weight,
+                                   float *tmp_loss, half *tmp_target_weight, cudaStream_t stream);
+
+template void NLLLossGrad<float, float>(const int n, const int c, const int reduction, const float *input,
+                                        const int32_t *target, const float *weight, const float *total_weight,
+                                        const float *dloss, float *dinput, cudaStream_t stream);
+
+template void NLLLossGrad<float, half>(const int n, const int c, const int reduction, const float *input,
+                                       const int32_t *target, const half *weight, const half *total_weight,
+                                       const float *dloss, float *dinput, cudaStream_t stream);
+
+template void KLDivLoss<half>(const int &input_size, const int &reduction, const half *input_x, const half *input_y,
+                              half *loss, half *tmp_loss, cudaStream_t stream);
+
+template void KLDivLossGrad<half>(const int &input_size, const int &reduction, const half *input_x, const half *input_y,
+                                  const half *dloss, half *dx, half *dy, cudaStream_t stream);
+
+template void BinaryCrossEntropyLoss<half>(const int &input_size, const int &reduction, const half *input_x,
+                                           const half *input_y, const half *weight, half *loss, half *tmp_loss,
+                                           cudaStream_t stream);
+
+template void BinaryCrossEntropyLossGrad<half>(const int &input_size, const int &reduction, const half *input_x,
+                                               const half *input_y, const half *weight, const half *dloss, half *dx,
+                                               cudaStream_t stream);
+
+template void NLLLoss<half, half>(const int n, const int c, const int reduction, const half *input,
+                                  const int32_t *target, const half *weight, half *loss, half *total_weight,
+                                  half *tmp_loss, half *tmp_target_weight, cudaStream_t stream);
+
+template void NLLLoss<half, float>(const int n, const int c, const int reduction, const half *input,
+                                   const int32_t *target, const float *weight, half *loss, float *total_weight,
+                                   half *tmp_loss, float *tmp_target_weight, cudaStream_t stream);
+
+template void NLLLossGrad<half, half>(const int n, const int c, const int reduction, const half *input,
+                                      const int32_t *target, const half *weight, const half *total_weight,
+                                      const half *dloss, half *dinput, cudaStream_t stream);
+
+template void NLLLossGrad<half, float>(const int n, const int c, const int reduction, const half *input,
+                                       const int32_t *target, const float *weight, const float *total_weight,
+                                       const half *dloss, half *dinput, cudaStream_t stream);

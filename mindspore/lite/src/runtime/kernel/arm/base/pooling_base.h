@@ -18,32 +18,32 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_POOLING_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/pooling.h"
+#include "src/inner_kernel.h"
+#include "nnacl/fp32/pooling_fp32.h"
 #include "include/errorcode.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 namespace mindspore::kernel {
-class PoolingBaseCPUKernel : public LiteKernel {
+class PoolingBaseCPUKernel : public InnerKernel {
  public:
-  PoolingBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    pooling_param_ = reinterpret_cast<PoolingParameter *>(opParameter);
+  PoolingBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                       const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
+    pooling_param_ = reinterpret_cast<PoolingParameter *>(op_parameter_);
   }
   ~PoolingBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return RET_OK; }
+  int ReSize() override;
   int Run() override { return RET_OK; }
   int SetQuantParam();
   void FreeQuantParam();
 
  protected:
+  const InnerContext *ctx_;
   int thread_count_;
-  const Context *ctx_;
   PoolingParameter *pooling_param_;
   QuantArg **pooling_quant_arg_ = nullptr;
 };

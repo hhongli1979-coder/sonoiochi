@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@
 """Resources for ast tree parse."""
 import ast
 import math
+
 from mindspore import RowTensor, SparseTensor
-from mindspore.ops.composite import multitype_ops
 from mindspore.ops import functional as F, composite as C
+from mindspore.ops.composite import multitype_ops
 from . import standard_method as M
 from . import trope as T
 from .namespace import CellNamespace
-
 
 # namespace define
 functional_ns = CellNamespace('mindspore.ops.functional')
@@ -33,7 +33,6 @@ trope_ns = CellNamespace('mindspore._extends.parse.trope')
 NO_IMPLEMENT = None         # not implemented
 SYMBOL_UNDEFINE = 0xFF      # Undefined var and function
 
-# ops map: {op.type:(Namespace, symbol)}
 # Some space set aside for readability of code
 parse_object_map = {
     # ast grammar
@@ -75,7 +74,6 @@ parse_object_map = {
     SYMBOL_UNDEFINE: (None, 'undefine'),
 }
 
-# convert map: {obj:(Namespace, symbol)}
 # Escape an object to another object, eg: system function(len,xxx)
 # Some space set aside for readability of code
 convert_object_map = {
@@ -88,7 +86,6 @@ convert_object_map = {
     T.floordiv:     multitype_ops.floordiv,
     T.mod:          multitype_ops.mod,
     T.pow:          multitype_ops.pow_,
-    T.matmul:       F.dot,
     T.lshift:       NO_IMPLEMENT,
     T.rshift:       NO_IMPLEMENT,
     T.and_:         multitype_ops.logical_and,
@@ -96,7 +93,7 @@ convert_object_map = {
     T.xor:          NO_IMPLEMENT,
     T.pos:          multitype_ops.uadd,
     T.neg:          multitype_ops.negative,
-    T.invert:       NO_IMPLEMENT,
+    T.invert:       F.logical_not,
     T.not_:         multitype_ops.logical_not,
     T.eq:           multitype_ops.equal,
     T.ne:           multitype_ops.not_equal,
@@ -107,11 +104,11 @@ convert_object_map = {
     T.is_:          F.is_,
     T.is_not:       F.is_not,
     T.contains:     multitype_ops.in_,
-    T.not_contains: F.not_in_dict,
+    T.not_contains: multitype_ops.not_in_,
 
     # system function
     T.len:          M.ms_len,
-    T.bool:         M.bool_,
+    T.bool_:        M.bool_,
     T.map:          C.Map(),
     T.partial:      F.partial,
     T.zip:          C.zip_operation,
@@ -123,13 +120,13 @@ convert_object_map = {
     T.iter:         M.ms_iter,
     T.next:         M.ms_next,
     T.hasnext:      M.hasnext,
-
-    T.make_tuple:   F.make_tuple,
+    T.MakeTuple:    F.make_tuple,
     T.make_dict:    F.make_dict,
     T.make_list:    F.make_list,
     T.make_slice:   F.make_slice,
     T.range:        F.make_range,
     T.while_cond:   M.while_cond,
+
     # lib function
     math.floor:     NO_IMPLEMENT,
     math.trunc:     NO_IMPLEMENT,
@@ -140,6 +137,6 @@ convert_object_map = {
     math.tan:       NO_IMPLEMENT,
 
     # user defined
-    RowTensor:  F.make_row_tensor,
+    RowTensor:      F.make_row_tensor,
     SparseTensor:   F.make_sparse_tensor,
 }

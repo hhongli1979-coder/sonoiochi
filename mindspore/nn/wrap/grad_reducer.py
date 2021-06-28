@@ -17,10 +17,11 @@ from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.communication.management import GlobalComm, get_group_size
 from mindspore.common.tensor import RowTensor
-from mindspore.ops import functional as F, composite as C, operations as P
+from mindspore.ops import functional as F, composite as C
 from mindspore.ops.operations.comm_ops import AllReduce, AllGather
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 import mindspore.common.dtype as mstype
+from mindspore.common.tensor import Tensor
 
 reduce_opt = C.MultitypeFuncGraph("reduce_opt")
 
@@ -45,7 +46,19 @@ def _init_allreduce_operators(length, split_indices):
     return op_list
 
 
-@reduce_opt.register("Number", "Bool", "Function", "Function", "Bool", "Tensor")
+def _init_allreduce_operators_by_parameters(parameters):
+    """ initialize allreduce communication operators by parameters"""
+    op_list = ()
+    for parameter in parameters:
+        comm_fusion = parameter.comm_fusion
+        op = AllReduce('sum', GlobalComm.WORLD_COMM_GROUP)
+        op.add_prim_attr('fusion', comm_fusion)
+        op.add_prim_attr('index', comm_fusion)
+        op_list = op_list + (op,)
+    return op_list
+
+
+@reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "Tensor")
 def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, grad):
     """
     Apply allreduce on gradient.
@@ -64,15 +77,37 @@ def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, gra
     if allreduce_filter:
         grad = allreduce(grad)
         if mean:
-            degree = F.scalar_cast(degree, F.dtype(grad))
-            cast_op = P.Cast()
-            mul_op = P.Mul()
-            grad = mul_op(grad, cast_op(F.scalar_to_array(1.0 / degree), F.dtype(grad)))
+            grad = F.tensor_mul(grad, F.cast(degree, F.dtype(grad)))
         return grad
     return grad
 
 
-@reduce_opt.register("Number", "Bool", "Function", "Function", "Bool", "Tensor", "Bool")
+@reduce_opt.register("Tensor", "Bool", "Bool", "Tensor")
+
+def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
+    """
+    Apply allreduce on gradient in PyNative mode.
+
+    Args:
+        degree (int): The mean coefficient.
+        mean (bool): When mean is true, the mean coefficient (degree) would apply on gradients.
+        allgather (Primitive): The communication operator for sparse gradients.
+        allreduce (Primitive): The communication operator for gradients.
+        allreduce_filter (bool): When it is true, allreduce would apply.
+        grad (Tensor): The gradient tensor before operation.
+
+    Returns:
+        Tensor, the gradient tensor after operation.
+    """
+    if allreduce_filter:
+        if mean:
+            grad = F.tensor_mul(grad, F.cast(degree, F.dtype(grad)))
+        return grad
+    return grad
+
+
+@reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "Tensor", "Bool")
+
 def _tensors_allreduce_ps(degree, mean, allgather, allreduce, allreduce_filter, grad, ps_parameter):
     """
     Apply allreduce on gradient.
@@ -95,15 +130,13 @@ def _tensors_allreduce_ps(degree, mean, allgather, allreduce, allreduce_filter, 
     if allreduce_filter:
         grad = allreduce(grad)
         if mean:
-            degree = F.scalar_cast(degree, F.dtype(grad))
-            cast_op = P.Cast()
-            mul_op = P.Mul()
-            grad = mul_op(grad, cast_op(F.scalar_to_array(1.0/degree), F.dtype(grad)))
+            grad = F.tensor_mul(grad, F.cast(degree, F.dtype(grad)))
         return grad
     return grad
 
 
-@reduce_opt.register("Number", "Bool", "Function", "Function", "Bool", "RowTensor")
+@reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "RowTensor")
+
 def _tensors_allreduce_with_sparse(degree, mean, allgather, allreduce, allreduce_filter, grad):
     """
     Apply allgather on gradient instead of allreduce for sparse feature.
@@ -124,15 +157,13 @@ def _tensors_allreduce_with_sparse(degree, mean, allgather, allreduce, allreduce
         indices = allgather(grad.indices)
         dout = allgather(grad.values)
         if mean:
-            degree = F.scalar_cast(degree, F.dtype(grad.values))
-            cast_op = P.Cast()
-            mul_op = P.Mul()
-            dout = mul_op(dout, cast_op(F.scalar_to_array(1.0 / degree), F.dtype(dout)))
+            dout = F.tensor_mul(dout, F.cast(degree, F.dtype(dout)))
         grad = RowTensor(indices, dout, grad.dense_shape)
     return grad
 
 
-@reduce_opt.register("Number", "Bool", "Function", "Function", "Bool", "RowTensor", "Bool")
+@reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "RowTensor", "Bool")
+
 def _tensors_allreduce_with_sparse_ps(degree, mean, allgather, allreduce, allreduce_filter, grad, ps_parameter):
     """
     Apply allgather on gradient instead of allreduce for sparse feature.
@@ -157,10 +188,7 @@ def _tensors_allreduce_with_sparse_ps(degree, mean, allgather, allreduce, allred
         indices = allgather(grad.indices)
         dout = allgather(grad.values)
         if mean:
-            degree = F.scalar_cast(degree, F.dtype(grad.values))
-            cast_op = P.Cast()
-            mul_op = P.Mul()
-            dout = mul_op(dout, cast_op(F.scalar_to_array(1.0 / degree), F.dtype(dout)))
+            dout = F.tensor_mul(dout, F.cast(degree, F.dtype(dout)))
         grad = RowTensor(indices, dout, grad.dense_shape)
     return grad
 
@@ -169,6 +197,7 @@ _get_datatype = C.MultitypeFuncGraph("_get_datatype")
 
 
 @_get_datatype.register("Tensor")
+
 def _tensors_get_datatype(grad):
     """
     Acquire gradient datatype.
@@ -183,6 +212,7 @@ def _tensors_get_datatype(grad):
 
 
 @_get_datatype.register("RowTensor")
+
 def _tensors_get_datatype_with_sparse(grad):
     """
     Acquire gradient datatype.
@@ -200,6 +230,7 @@ _cast_datatype = C.MultitypeFuncGraph("_cast_datatype")
 
 
 @_cast_datatype.register("TypeType", "Tensor")
+
 def _tensors_cast_datatype(datatype, grad):
     """
     Cast gradient to datatype.
@@ -215,6 +246,7 @@ def _tensors_cast_datatype(datatype, grad):
 
 
 @_cast_datatype.register("TypeType", "RowTensor")
+
 def _tensors_cast_datatype_with_sparse(datatype, grad):
     """
     Cast gradient to datatype.
@@ -241,69 +273,88 @@ class DistributedGradReducer(Cell):
         parameters (list): the parameters to be updated.
         mean (bool): When mean is true, the mean coefficient (degree) would apply on gradients. Default: False.
         degree (int): The mean coefficient. Usually it equals to device number. Default: None.
+        fusion_type (int): The type of all reduce fusion. Default: 1.
 
     Raises:
         ValueError: If degree is not a int or less than 0.
 
+    Supported Platforms:
+        ``Ascend``, ``GPU``
+
     Examples:
-        >>> from mindspore.communication import init, get_group_size
+        >>> # This example should be run with multiple processes.
+        >>> # Please refer to the tutorial > Distributed Training on mindspore.cn.
+        >>> import numpy as np
+        >>> from mindspore.communication import init
         >>> from mindspore.ops import composite as C
         >>> from mindspore.ops import operations as P
         >>> from mindspore.ops import functional as F
         >>> from mindspore import context
+        >>> from mindspore.context import ParallelMode
+        >>> from mindspore import Parameter, Tensor
         >>> from mindspore import nn
-        >>> from mindspore import ParallelMode, ParameterTuple
+        >>> from mindspore.nn.wrap.cell_wrapper import WithLossCell
+        >>> from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean)
         >>>
-        >>> device_id = int(os.environ["DEVICE_ID"])
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True,
-        >>>                     device_id=int(device_id))
+        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         >>> context.reset_auto_parallel_context()
         >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
         >>>
-        >>>
         >>> class TrainingWrapper(nn.Cell):
-        >>>     def __init__(self, network, optimizer, sens=1.0):
-        >>>         super(TrainingWrapper, self).__init__(auto_prefix=False)
-        >>>         self.network = network
-        >>>         self.network.add_flags(defer_inline=True)
-        >>>         self.weights = optimizer.parameters
-        >>>         self.optimizer = optimizer
-        >>>         self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
-        >>>         self.sens = sens
-        >>>         self.reducer_flag = False
-        >>>         self.grad_reducer = None
-        >>>         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        >>>         if self.parallel_mode in [ParallelMode.DATA_PARALLEL,
-        >>>                                            ParallelMode.HYBRID_PARALLEL]:
-        >>>             self.reducer_flag = True
-        >>>         if self.reducer_flag:
-        >>>             mean = context.get_auto_parallel_context("mirror_mean")
-        >>>             if mean.get_device_num_is_set():
-        >>>                 degree = context.get_auto_parallel_context("device_num")
-        >>>             else:
-        >>>                 degree = get_group_size()
-        >>>             self.grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean, degree)
+        ...     def __init__(self, network, optimizer, sens=1.0):
+        ...         super(TrainingWrapper, self).__init__(auto_prefix=False)
+        ...         self.network = network
+        ...         self.network.add_flags(defer_inline=True)
+        ...         self.weights = optimizer.parameters
+        ...         self.optimizer = optimizer
+        ...         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        ...         self.sens = sens
+        ...         self.reducer_flag = False
+        ...         self.grad_reducer = None
+        ...         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        ...         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
+        ...             self.reducer_flag = True
+        ...         if self.reducer_flag:
+        ...             mean = _get_gradients_mean()
+        ...             degree = _get_device_num()
+        ...             self.grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean, degree)
+        ...
+        ...     def construct(self, *args):
+        ...         weights = self.weights
+        ...         loss = self.network(*args)
+        ...         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
+        ...         grads = self.grad(self.network, weights)(*args, sens)
+        ...         if self.reducer_flag:
+        ...             # apply grad reducer on grads
+        ...             grads = self.grad_reducer(grads)
+        ...         return F.depend(loss, self.optimizer(grads))
         >>>
-        >>>     def construct(self, *args):
-        >>>         weights = self.weights
-        >>>         loss = self.network(*args)
-        >>>         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
-        >>>         grads = self.grad(self.network, weights)(*args, sens)
-        >>>         if self.reducer_flag:
-        >>>             # apply grad reducer on grads
-        >>>             grads = self.grad_reducer(grads)
-        >>>         return F.depend(loss, self.optimizer(grads))
+        >>> class Net(nn.Cell):
+        ...     def __init__(self, in_features, out_features):
+        ...         super(Net, self).__init__()
+        ...         self.weight = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),
+        ...                                 name='weight')
+        ...         self.matmul = P.MatMul()
+        ...
+        ...     def construct(self, x):
+        ...         output = self.matmul(x, self.weight)
+        ...         return output
         >>>
-        >>> network = Net()
-        >>> optimizer = nn.Momentum(network.trainable_params(), learning_rate=0.1, momentum=0.9)
-        >>> train_cell = TrainingWrapper(network, optimizer)
-        >>> inputs = Tensor(np.ones([16, 16]).astype(np.float32))
-        >>> label = Tensor(np.zeros([16, 16]).astype(np.float32))
+        >>> size, in_features, out_features = 16, 16, 10
+        >>> network = Net(in_features, out_features)
+        >>> loss = nn.MSELoss()
+        >>> net_with_loss = WithLossCell(network, loss)
+        >>> optimizer = nn.Momentum(net_with_loss.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> train_cell = TrainingWrapper(net_with_loss, optimizer)
+        >>> inputs = Tensor(np.ones([size, in_features]).astype(np.float32))
+        >>> label = Tensor(np.zeros([size, out_features]).astype(np.float32))
         >>> grads = train_cell(inputs, label)
+        >>> print(grads)
+        256.0
     """
 
-    def __init__(self, parameters, mean=True, degree=None):
+    def __init__(self, parameters, mean=True, degree=None, fusion_type=1, param_fusion=False):
         super(DistributedGradReducer, self).__init__(auto_prefix=False)
         self.map_ = C.Map()
         if degree is None:
@@ -312,6 +363,7 @@ class DistributedGradReducer(Cell):
             if not isinstance(degree, int) or degree <= 0:
                 raise ValueError("Parameter 'degree' in DistributedGradReducer should large than 0 and be int")
             self.degree = degree
+        self.degree = Tensor(1.0 / self.degree, mstype.float32)
         self.mean = mean
         self.allreduce_filter = tuple(x.layerwise_parallel is False for x in parameters)
         is_parallel_optimizer = context.get_auto_parallel_context("enable_parallel_optimizer")
@@ -319,18 +371,22 @@ class DistributedGradReducer(Cell):
         if is_parallel_optimizer and split_indices:
             self.split_fusion = True
             self.op_list = _init_allreduce_operators(len(parameters), split_indices)
+        elif param_fusion:
+            self.split_fusion = True
+            self.op_list = _init_allreduce_operators_by_parameters(parameters)
         else:
             self.split_fusion = False
-            self.allreduce = AllReduce().add_prim_attr('fusion', 1)
+            self.allreduce = AllReduce().add_prim_attr('fusion', fusion_type)
         self.allgather = AllGather(GlobalComm.WORLD_COMM_GROUP)
         ps_filter = lambda x: x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in parameters)
         self.enable_parameter_server = any(self.ps_parameters)
+        self.mode = context.get_context("mode")
 
     def construct(self, grads):
         """
-        In some circumstances, the data precision of grads could be mixed with float16 and float32. Thus, the
-        result of AllReduce is unreliable. To solve the problem, grads should be cast to float32 before AllReduce,
+        Under certain circumstances, the data precision of grads could be mixed with float16 and float32. Thus, the
+        result of AllReduce is unreliable. To solve the problem, grads must be cast to float32 before AllReduce,
         and cast back after the operation.
 
         Args:
@@ -341,7 +397,9 @@ class DistributedGradReducer(Cell):
         """
         datatypes = self.map_(F.partial(_get_datatype), grads)
         grads = self.map_(F.partial(_cast_datatype, mstype.float32), grads)
-        if self.split_fusion:
+        if self.mode == context.PYNATIVE_MODE:
+            new_grad = grads
+        elif self.split_fusion:
             if self.enable_parameter_server:
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),
                                      self.op_list, self.allreduce_filter, grads, self.ps_parameters)

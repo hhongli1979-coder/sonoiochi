@@ -16,6 +16,25 @@
 
 run_ascend()
 {
+    if [ $# = 5 ] ; then
+        PRETRAINED_CKPT=""
+        FREEZE_LAYER="none"
+        FILTER_HEAD="False"
+    elif [ $# = 7 ] ; then
+        PRETRAINED_CKPT=$6
+        FREEZE_LAYER=$7
+        FILTER_HEAD="False"
+    elif [ $# = 8 ] ; then
+        PRETRAINED_CKPT=$6
+        FREEZE_LAYER=$7
+        FILTER_HEAD=$8
+    else
+        echo "Usage:
+              Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH](optional) [FREEZE_LAYER](optional) [FILTER_HEAD](optional)
+              Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH]"
+        exit 1
+    fi;
+
     if [ $2 -lt 1 ] && [ $2 -gt 8 ]
     then
         echo "error: DEVICE_NUM=$2 is not in (1-8)"
@@ -29,25 +48,74 @@ run_ascend()
     fi
 
     BASEPATH=$(cd "`dirname $0`" || exit; pwd)
+    CONFIG_FILE="${BASEPATH}/../default_config.yaml"
+
+    VISIABLE_DEVICES=$3
+    IFS="," read -r -a CANDIDATE_DEVICE <<< "$VISIABLE_DEVICES"
+    if [ ${#CANDIDATE_DEVICE[@]} -ne $2 ]
+    then
+        echo "error: DEVICE_NUM=$2 is not equal to the length of VISIABLE_DEVICES=$3"
+    exit 1
+    fi
     export PYTHONPATH=${BASEPATH}:$PYTHONPATH
     export RANK_TABLE_FILE=$4
+    export RANK_SIZE=$2
     if [ -d "../train" ];
     then
         rm -rf ../train
     fi
     mkdir ../train
     cd ../train || exit
-    python ${BASEPATH}/../src/launch.py \
-            --nproc_per_node=$2 \
-            --visible_devices=$3 \
-            --training_script=${BASEPATH}/../train.py \
+    cpus=`cat /proc/cpuinfo| grep "processor"| wc -l`
+    avg=`expr $cpus \/ $RANK_SIZE`
+    gap=`expr $avg \- 1`
+    for((i=0; i<${RANK_SIZE}; i++))
+    do
+        start=`expr $i \* $avg`
+        end=`expr $start \+ $gap`
+        cmdopt=$start"-"$end
+        export DEVICE_ID=${CANDIDATE_DEVICE[i]}
+        export RANK_ID=$i
+        rm -rf ./rank$i
+        mkdir ./rank$i
+        cp ../*.py ./rank$i
+        cp ../*.yaml ./rank$i
+        cp -r ../src ./rank$i
+        cd ./rank$i || exit
+        echo "start training for rank $RANK_ID, device $DEVICE_ID"
+        env > env.log
+        taskset -c $cmdopt python train.py \
+            --config_path=$CONFIG_FILE \
+            --platform=$1 \
             --dataset_path=$5 \
-            --pre_trained=$6 \
-            --platform=$1 &> ../train.log &  # dataset train folder
+            --pretrain_ckpt=$PRETRAINED_CKPT \
+            --freeze_layer=$FREEZE_LAYER \
+            --filter_head=$FILTER_HEAD \
+            &> log$i.log & 
+        cd ..
+    done
 }
 
 run_gpu()
 {
+    if [ $# = 4 ] ; then
+        PRETRAINED_CKPT=""
+        FREEZE_LAYER="none"
+        FILTER_HEAD="False"
+    elif [ $# = 6 ] ; then
+        PRETRAINED_CKPT=$5
+        FREEZE_LAYER=$6
+        FILTER_HEAD="False"
+    elif [ $# = 7 ] ; then
+        PRETRAINED_CKPT=$5
+        FREEZE_LAYER=$6
+        FILTER_HEAD=$7
+    else
+        echo "Usage:
+              GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH](optional) [FREEZE_LAYER](optional) [FILTER_HEAD](optional)
+              GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]"
+        exit 1
+    fi;
     if [ $2 -lt 1 ] && [ $2 -gt 8 ]
     then
         echo "error: DEVICE_NUM=$2 is not in (1-8)"
@@ -61,6 +129,8 @@ run_gpu()
     fi
 
     BASEPATH=$(cd "`dirname $0`" || exit; pwd)
+    CONFIG_FILE="${BASEPATH}/../default_config_gpu.yaml"
+
     export PYTHONPATH=${BASEPATH}:$PYTHONPATH
     if [ -d "../train" ];
     then
@@ -70,27 +140,70 @@ run_gpu()
     cd ../train || exit
 
     export CUDA_VISIBLE_DEVICES="$3"
-    mpirun -n $2 --allow-run-as-root \
+    mpirun -n $2 --allow-run-as-root --output-filename log_output --merge-stderr-to-stdout \
     python ${BASEPATH}/../train.py \
-        --dataset_path=$4 \
+        --config_path=$CONFIG_FILE \
         --platform=$1 \
+        --dataset_path=$4 \
+        --pretrain_ckpt=$PRETRAINED_CKPT \
+        --freeze_layer=$FREEZE_LAYER \
+        --filter_head=$FILTER_HEAD \
         &> ../train.log &  # dataset train folder
 }
 
-if [ $# -gt 6 ] || [ $# -lt 4 ]
-then
-    echo "Usage:\n \
-          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH]\n \
-          GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]\n \
-          "
-exit 1
-fi
+run_cpu()
+{
+    if [ $# = 2 ] ; then
+        PRETRAINED_CKPT=""
+        FREEZE_LAYER="none"
+        FILTER_HEAD="False"
+    elif [ $# = 4 ] ; then
+        PRETRAINED_CKPT=$3
+        FREEZE_LAYER=$4
+        FILTER_HEAD="False"
+    elif [ $# = 5 ] ; then
+        PRETRAINED_CKPT=$3
+        FREEZE_LAYER=$4
+        FILTER_HEAD=$5
+    else
+        echo "Usage:
+              CPU: sh run_train.sh CPU [DATASET_PATH]
+              CPU: sh run_train.sh CPU [DATASET_PATH] [CKPT_PATH](optional) [FREEZE_LAYER](optional) [FILTER_HEAD](optional)"
+        exit 1
+    fi;
+    if [ ! -d $2 ]
+    then
+        echo "error: DATASET_PATH=$2 is not a directory"
+    exit 1
+    fi
+
+    BASEPATH=$(cd "`dirname $0`" || exit; pwd)
+    CONFIG_FILE="${BASEPATH}/../default_config_cpu.yaml"
+
+    export PYTHONPATH=${BASEPATH}:$PYTHONPATH
+    if [ -d "../train" ];
+    then
+        rm -rf ../train
+    fi
+    mkdir ../train
+    cd ../train || exit
+
+    python ${BASEPATH}/../train.py \
+        --config_path=$CONFIG_FILE \
+        --platform=$1 \
+        --dataset_path=$2 \
+        --pretrain_ckpt=$PRETRAINED_CKPT \
+        --freeze_layer=$FREEZE_LAYER \
+        --filter_head=$FILTER_HEAD \
+        &> ../train.log &  # dataset train folder
+}
 
 if [ $1 = "Ascend" ] ; then
     run_ascend "$@"
 elif [ $1 = "GPU" ] ; then
     run_gpu "$@"
+elif [ $1 = "CPU" ] ; then
+    run_cpu "$@"
 else
     echo "Unsupported platform."
 fi;
-

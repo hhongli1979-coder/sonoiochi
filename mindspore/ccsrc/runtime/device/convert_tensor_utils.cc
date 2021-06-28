@@ -18,19 +18,19 @@
 namespace mindspore {
 namespace device {
 void HalfToFloat(void *dst, const void *src, size_t elem_num) {
-  auto half_data = static_cast<const Eigen::half *>(src);
+  auto half_data = static_cast<const float16 *>(src);
   auto float_data = static_cast<float *>(dst);
   for (size_t i = 0; i < elem_num; ++i) {
-    float tmp = Eigen::half_impl::half_to_float(half_data[i]);
+    float tmp = half_to_float(half_data[i]);
     float_data[i] = tmp;
   }
 }
 
 void FloatToHalf(void *dst, const void *src, size_t elem_num) {
   auto float_data = static_cast<const float *>(src);
-  auto half_data = static_cast<Eigen::half *>(dst);
+  auto half_data = static_cast<float16 *>(dst);
   for (size_t i = 0; i < elem_num; ++i) {
-    half_data[i] = Eigen::half(float_data[i]);
+    half_data[i] = float16(float_data[i]);
   }
 }
 
@@ -47,6 +47,38 @@ void FloatToDouble(void *dst, const void *src, size_t elem_num) {
   auto double_data = static_cast<double *>(dst);
   for (size_t i = 0; i < elem_num; ++i) {
     double_data[i] = static_cast<double>(float_data[i]);
+  }
+}
+
+void ShortToInt(void *dst, const void *src, size_t elem_num) {
+  auto half_data = static_cast<const int16_t *>(src);
+  auto int_data = static_cast<int *>(dst);
+  for (size_t i = 0; i < elem_num; ++i) {
+    int_data[i] = static_cast<int>(half_data[i]);
+  }
+}
+
+void IntToShort(void *dst, const void *src, size_t elem_num) {
+  auto int_data = static_cast<const int *>(src);
+  auto half_data = static_cast<int16_t *>(dst);
+  for (size_t i = 0; i < elem_num; ++i) {
+    half_data[i] = static_cast<int16_t>(int_data[i]);
+  }
+}
+
+void LongToInt(void *dst, const void *src, size_t elem_num) {
+  auto long_data = static_cast<const int64_t *>(src);
+  auto int_data = static_cast<int *>(dst);
+  for (size_t i = 0; i < elem_num; ++i) {
+    int_data[i] = static_cast<int>(long_data[i]);
+  }
+}
+
+void IntToLong(void *dst, const void *src, size_t elem_num) {
+  auto int_data = static_cast<const int *>(src);
+  auto long_data = static_cast<int64_t *>(dst);
+  for (size_t i = 0; i < elem_num; ++i) {
+    long_data[i] = static_cast<int64_t>(int_data[i]);
   }
 }
 }  // namespace device

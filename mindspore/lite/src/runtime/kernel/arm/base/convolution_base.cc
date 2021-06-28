@@ -15,30 +15,45 @@
  */
 
 #include "src/runtime/kernel/arm/base/convolution_base.h"
+#include <cfloat>
 #include "schema/model_generated.h"
-#include "src/kernel_factory.h"
+#include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 using mindspore::schema::ActivationType;
-using mindspore::schema::PadMode;
 
 namespace mindspore::kernel {
+void *ConvolutionBaseCPUKernel::MallocAlignedData(size_t alignment, size_t size) {
+  auto ptr = malloc(size + alignment);
+  if (ptr == nullptr) {
+    MS_LOG(ERROR) << "MallocAlignedData failed!";
+    return nullptr;
+  }
+  auto aligned_ptr = (reinterpret_cast<uintptr_t>(ptr) + alignment - 1) & (~(alignment - 1));
+  addr_map[aligned_ptr] = ptr;
+  return reinterpret_cast<void *>(aligned_ptr);
+}
+
+void ConvolutionBaseCPUKernel::FreeAlignedData(void **ptr) {
+  if (*ptr != nullptr && addr_map[reinterpret_cast<uintptr_t>(*ptr)] != nullptr) {
+    free(addr_map[reinterpret_cast<uintptr_t>(*ptr)]);
+    addr_map[reinterpret_cast<uintptr_t>(*ptr)] = nullptr;
+    *ptr = nullptr;
+  }
+}
+
 ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (bias_data_ != nullptr) {
     free(bias_data_);
     bias_data_ = nullptr;
   }
-  if (nhwc4_input_ != nullptr) {
-    free(nhwc4_input_);
-    nhwc4_input_ = nullptr;
-  }
 }
 
 void ConvolutionBaseCPUKernel::FreeQuantParam() {
-  ConvQuantArg *conv_quant_arg_ = &conv_param_->conv_quant_arg_;
   if (conv_quant_arg_ == nullptr) {
     return;
   }
@@ -66,19 +81,23 @@ void ConvolutionBaseCPUKernel::FreeQuantParam() {
     free(conv_quant_arg_->out_act_max_);
     conv_quant_arg_->out_act_max_ = nullptr;
   }
-
-  if (conv_quant_arg_->quant_args_ != nullptr) {
-    for (int i = 0; i < 3; ++i) {
-      if (*(conv_quant_arg_->quant_args_ + i) != nullptr) {
-        free(*(conv_quant_arg_->quant_args_ + i));
-      }
-    }
+  if (conv_quant_arg_->input_quant_args_ != nullptr) {
+    free(conv_quant_arg_->input_quant_args_);
+    conv_quant_arg_->input_quant_args_ = nullptr;
+  }
+  if (conv_quant_arg_->filter_quant_args_ != nullptr) {
+    free(conv_quant_arg_->filter_quant_args_);
+    conv_quant_arg_->filter_quant_args_ = nullptr;
+  }
+  if (conv_quant_arg_->output_quant_args_ != nullptr) {
+    free(conv_quant_arg_->output_quant_args_);
+    conv_quant_arg_->output_quant_args_ = nullptr;
   }
 }
 
 int ConvolutionBaseCPUKernel::Init() {
-  auto input = this->inputs_.front();
-  auto output = this->outputs_.front();
+  auto input = this->in_tensors_.front();
+  auto output = this->out_tensors_.front();
   conv_param_->input_batch_ = input->Batch();
   conv_param_->input_h_ = input->Height();
   conv_param_->input_w_ = input->Width();
@@ -87,69 +106,248 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_h_ = output->Height();
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
-  conv_param_->thread_num_ = ctx_->thread_num_;
+  conv_param_->thread_num_ = op_parameter_->thread_num_;
   return RET_OK;
 }
 
-int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
-  auto data_type = input_tensor->data_type();
-  auto input_format = input_tensor->GetFormat();
-  schema::Format execute_format = schema::Format_NHWC4;
-  convert_func_ = LayoutTransform(data_type, input_format, execute_format);
-  if (convert_func_ == nullptr) {
-    MS_LOG(ERROR) << "layout convert func is nullptr.";
+int ConvolutionBaseCPUKernel::CheckResizeValid() {
+  // ===============check in channel================= //
+  auto filter_tensor = in_tensors_.at(kWeightIndex);
+  auto filter_in_channel = filter_tensor->Channel();
+  int resize_in_channel = in_tensors_.at(kInputIndex)->Channel();
+  if (filter_in_channel != resize_in_channel) {
+    MS_LOG(ERROR) << "Channel of resized input should be equal to in channel of filter.";
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::SetIfPerChannel() {
+  auto filter_tensor = in_tensors_.at(kWeightIndex);
+  auto input_channel = filter_tensor->Channel();
+  auto output_channel = filter_tensor->Batch();
+
+  uint8_t per_channel = 0b0;
+  if (conv_quant_arg_->input_arg_num_ != kPerTensor) {
+    if (static_cast<int>(conv_quant_arg_->input_arg_num_) != input_channel) {
+      MS_LOG(ERROR) << "input per channel quant param length is not equal to input channel.";
+      return RET_ERROR;
+    }
+    per_channel = per_channel | INPUT_PER_CHANNEL;
+  }
+
+  if (conv_quant_arg_->filter_arg_num_ != kPerTensor) {
+    if (static_cast<int>(conv_quant_arg_->filter_arg_num_) != output_channel) {
+      MS_LOG(ERROR) << "weight per channel quant param length is not equal to filter num.";
+      return RET_ERROR;
+    }
+    per_channel = per_channel | FILTER_PER_CHANNEL;
+  }
+
+  if (conv_quant_arg_->output_arg_num_ != kPerTensor) {
+    if (static_cast<int>(conv_quant_arg_->output_arg_num_) != output_channel) {
+      MS_LOG(ERROR) << "output per channel quant param length is not equal to output channel.";
+      return RET_ERROR;
+    }
+    per_channel = per_channel | OUTPUT_PER_CHANNEL;
+  }
+  conv_quant_arg_->per_channel_ = per_channel;
+  return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::MallocQuantParam() {
+  conv_quant_arg_ = &conv_param_->conv_quant_arg_;
+  auto input_tensor = in_tensors_.at(kInputIndex);
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  auto output_tensor = out_tensors_.at(kOutputIndex);
+  size_t input_arg_num = input_tensor->quant_params().size();
+  size_t filter_arg_num = weight_tensor->quant_params().size();
+  size_t output_arg_num = output_tensor->quant_params().size();
+  conv_quant_arg_->input_arg_num_ = input_arg_num;
+  conv_quant_arg_->filter_arg_num_ = filter_arg_num;
+  conv_quant_arg_->output_arg_num_ = output_arg_num;
+
+  conv_quant_arg_->input_quant_args_ = reinterpret_cast<QuantArg *>(malloc(input_arg_num * sizeof(QuantArg)));
+  if (conv_quant_arg_->input_quant_args_ == nullptr) {
+    MS_LOG(ERROR) << "malloc input_quant_args_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->filter_quant_args_ = reinterpret_cast<QuantArg *>(malloc(filter_arg_num * sizeof(QuantArg)));
+  if (conv_quant_arg_->filter_quant_args_ == nullptr) {
+    MS_LOG(ERROR) << "malloc filter_quant_args_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->output_quant_args_ = reinterpret_cast<QuantArg *>(malloc(output_arg_num * sizeof(QuantArg)));
+  if (conv_quant_arg_->output_quant_args_ == nullptr) {
+    MS_LOG(ERROR) << "malloc output_quant_args_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::SetInputTensorQuantParam() {
+  auto input_tensor = in_tensors_.at(kInputIndex);
+  auto in_arg_num = conv_quant_arg_->input_arg_num_;
+  if (in_arg_num == kPerTensor) {
+    auto input_quant_arg = input_tensor->quant_params().front();
+    conv_quant_arg_->input_quant_args_[0].zp_ = input_quant_arg.zeroPoint;
+    conv_quant_arg_->input_quant_args_[0].scale_ = input_quant_arg.scale;
+  } else {
+    // per channel
+    MS_LOG(ERROR) << "Not Support Per Channel for input now.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::SetFilterTensorQuantParam() {
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  auto weight_arg_num = conv_quant_arg_->filter_arg_num_;
+  if (weight_arg_num == kPerTensor) {
+    auto weight_quant_arg = weight_tensor->quant_params().front();
+    conv_quant_arg_->filter_quant_args_[0].zp_ = weight_quant_arg.zeroPoint;
+    conv_quant_arg_->filter_quant_args_[0].scale_ = weight_quant_arg.scale;
+  } else {
+    auto weight_quant_arg = weight_tensor->quant_params();
+    for (size_t i = 0; i < weight_arg_num; ++i) {
+      conv_quant_arg_->filter_quant_args_[i].zp_ = weight_quant_arg[i].zeroPoint;
+      conv_quant_arg_->filter_quant_args_[i].scale_ = weight_quant_arg[i].scale;
+    }
+  }
+  return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::SetOutputTensorQuantParam() {
+  auto output_tensor = out_tensors_.at(kOutputIndex);
+  auto out_arg_num = conv_quant_arg_->output_arg_num_;
+  if (out_arg_num == kPerTensor) {
+    auto output_quant_arg = output_tensor->quant_params().front();
+    conv_quant_arg_->output_quant_args_[0].zp_ = output_quant_arg.zeroPoint;
+    conv_quant_arg_->output_quant_args_[0].scale_ = output_quant_arg.scale;
+  } else {
+    MS_LOG(ERROR) << "Not Support Per Channel for input now.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::SetQuantMultiplier() {
+  // now only support weight tensor is per channel, others are per tensor.
+  int weight_arg_num = kPerTensor;
+  if (conv_quant_arg_->per_channel_ & FILTER_PER_CHANNEL) {
+    weight_arg_num = conv_quant_arg_->filter_arg_num_;
+  }
+  conv_quant_arg_->real_multiplier_ = reinterpret_cast<double *>(malloc(weight_arg_num * sizeof(double)));
+  if (conv_quant_arg_->real_multiplier_ == nullptr) {
+    MS_LOG(ERROR) << "malloc conv_quant_arg_->real_multiplier_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->left_shift_ = reinterpret_cast<int32_t *>(malloc(weight_arg_num * sizeof(int32_t)));
+  if (conv_quant_arg_->left_shift_ == nullptr) {
+    MS_LOG(ERROR) << "malloc conv_quant_arg_->left_shift_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->right_shift_ = reinterpret_cast<int32_t *>(malloc(weight_arg_num * sizeof(int32_t)));
+  if (conv_quant_arg_->right_shift_ == nullptr) {
+    MS_LOG(ERROR) << "malloc conv_quant_arg_->right_shift_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->quant_multiplier_ = reinterpret_cast<int32_t *>(malloc(weight_arg_num * sizeof(int32_t)));
+  if (conv_quant_arg_->quant_multiplier_ == nullptr) {
+    MS_LOG(ERROR) << "malloc conv_quant_arg_->quant_multiplier_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->out_act_min_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  if (conv_quant_arg_->out_act_min_ == nullptr) {
+    MS_LOG(ERROR) << "malloc conv_quant_arg_->out_act_min_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+  conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  if (conv_quant_arg_->out_act_max_ == nullptr) {
+    MS_LOG(ERROR) << "malloc conv_quant_arg_->out_act_max_ failed.";
+    return RET_MEMORY_FAILED;
+  }
+
+  for (int i = 0; i < weight_arg_num; ++i) {
+    const double in_scale =
+      static_cast<double>(conv_quant_arg_->input_quant_args_[0].scale_ * conv_quant_arg_->filter_quant_args_[i].scale_);
+    double real_multiplier = in_scale / static_cast<double>(conv_quant_arg_->output_quant_args_[0].scale_);
+    conv_quant_arg_->real_multiplier_[i] = real_multiplier;
+    if (conv_quant_arg_->quant_multiplier_mode_ == Method_SinglePrecision) {
+      QuantizeRoundParameterWithSinglePrecision(real_multiplier, &conv_quant_arg_->quant_multiplier_[i],
+                                                &conv_quant_arg_->left_shift_[i], &conv_quant_arg_->right_shift_[i]);
+    } else if (conv_quant_arg_->quant_multiplier_mode_ == Method_DoublePrecision) {
+      QuantizeRoundParameterWithDoublePrecision(real_multiplier, &conv_quant_arg_->quant_multiplier_[i],
+                                                &conv_quant_arg_->left_shift_[i], &conv_quant_arg_->right_shift_[i]);
+    }
+  }
+  return RET_OK;
+}
+
+void ConvolutionBaseCPUKernel::SetRoundingAndMultipilerMode() {
+  auto input_quant_arg = in_tensors_.at(kInputIndex)->quant_params().front();
+  int round_type = input_quant_arg.roundType;
+  switch (round_type) {
+    case 1:
+      conv_quant_arg_->round_mode_ = Rounding_Away_from_zero;
+      break;
+    case 2:
+      conv_quant_arg_->round_mode_ = Rounding_Up;
+      break;
+    default:
+      conv_quant_arg_->round_mode_ = Rounding_No;
+  }
+  int cal_multiplier_type = input_quant_arg.multiplier;
+  switch (cal_multiplier_type) {
+    case 0:
+      conv_quant_arg_->quant_multiplier_mode_ = Method_SinglePrecision;
+      break;
+    case 1:
+      conv_quant_arg_->quant_multiplier_mode_ = Method_DoublePrecision;
+      break;
+    default:
+      conv_quant_arg_->quant_multiplier_mode_ = Method_No;
+  }
 }
 
 int ConvolutionBaseCPUKernel::SetQuantParam() {
-  ConvQuantArg *conv_quant_arg_ = &conv_param_->conv_quant_arg_;
-  conv_quant_arg_->quant_args_ = reinterpret_cast<QuantArg **>(malloc(3 * sizeof(QuantArg *)));
-  if (conv_quant_arg_->quant_args_ == nullptr) {
-    MS_LOG(ERROR) << "malloc quant_args_ failed.";
-    return RET_ERROR;
+  auto ret = MallocQuantParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Malloc quant param failed.";
+    return ret;
   }
-  // per-tensor init
-  for (int j = 0; j < 3; ++j) {
-    conv_quant_arg_->quant_args_[j] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
-    if (conv_quant_arg_->quant_args_[j] == nullptr) {
-      MS_LOG(ERROR) << "malloc quant_args_ failed.";
-      return RET_ERROR;
-    }
+  ret = SetInputTensorQuantParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set Input Tensor Quant Param Failed.";
+    return ret;
   }
-  auto input_tensor = inputs_.at(kInputIndex);
-  auto weight_tensor = inputs_.at(kWeightIndex);
-  auto output_tensor = outputs_.at(kOutputIndex);
-  auto input_quant_arg = input_tensor->GetQuantParams().front();
-  auto weight_quant_arg = weight_tensor->GetQuantParams().front();
-  auto output_quant_arg = output_tensor->GetQuantParams().front();
-  // input
-  conv_quant_arg_->quant_args_[0][0].zp_ = input_quant_arg.zeroPoint;
-  conv_quant_arg_->quant_args_[0][0].scale_ = input_quant_arg.scale;
-  // weight
-  conv_quant_arg_->quant_args_[1][0].zp_ = weight_quant_arg.zeroPoint;
-  conv_quant_arg_->quant_args_[1][0].scale_ = weight_quant_arg.scale;
-  // output
-  conv_quant_arg_->quant_args_[2][0].zp_ = output_quant_arg.zeroPoint;
-  conv_quant_arg_->quant_args_[2][0].scale_ = output_quant_arg.scale;
-
-  conv_quant_arg_->real_multiplier_ = reinterpret_cast<double *>(malloc(sizeof(double)));
-  conv_quant_arg_->left_shift_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-  conv_quant_arg_->right_shift_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-  conv_quant_arg_->quant_multiplier_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-  conv_quant_arg_->out_act_min_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-  conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-
-  double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
-  conv_quant_arg_->real_multiplier_[0] = real_multiplier;
-  QuantizeRoundParameter(real_multiplier, &conv_quant_arg_->quant_multiplier_[0], &conv_quant_arg_->left_shift_[0],
-                         &conv_quant_arg_->right_shift_[0]);
-
-  CalculateActivationRangeQuantized(
-    conv_param_->is_relu_, conv_param_->is_relu6_, conv_param_->conv_quant_arg_.quant_args_[2][0].zp_,
-    conv_param_->conv_quant_arg_.quant_args_[2][0].scale_, &conv_param_->conv_quant_arg_.out_act_min_[0],
-    &conv_param_->conv_quant_arg_.out_act_max_[0]);
+  ret = SetFilterTensorQuantParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set Filter Tensor Quant Param Failed.";
+    return ret;
+  }
+  ret = SetOutputTensorQuantParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set Output Tensor Quant Param Failed.";
+    return ret;
+  }
+  ret = SetIfPerChannel();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set if per tensor channel failed.";
+    return ret;
+  }
+  SetRoundingAndMultipilerMode();
+  ret = SetQuantMultiplier();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set Quant Multiplier Failed.";
+    return ret;
+  }
+  bool relu = conv_param_->act_type_ == ActType_Relu;
+  bool relu6 = conv_param_->act_type_ == ActType_Relu6;
+  CalculateActivationRangeQuantized(relu, relu6, conv_param_->conv_quant_arg_.output_quant_args_[0].zp_,
+                                    conv_param_->conv_quant_arg_.output_quant_args_[0].scale_,
+                                    &conv_param_->conv_quant_arg_.out_act_min_[0],
+                                    &conv_param_->conv_quant_arg_.out_act_max_[0]);
   return RET_OK;
 }
 }  // namespace mindspore::kernel

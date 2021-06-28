@@ -15,18 +15,18 @@
  */
 
 #include "tools/converter/optimizer.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
 Optimizer::~Optimizer() {
-  for (auto pass : graphPasses) {
+  for (auto pass : graph_passes_) {
     if (pass != nullptr) {
       delete (pass);
     }
   }
 
-  for (auto pass : nodePasses) {
+  for (auto pass : node_passes_) {
     if (pass != nullptr) {
       delete (pass);
     }
@@ -35,24 +35,25 @@ Optimizer::~Optimizer() {
 
 void Optimizer::AddPass(GraphPass *graphPass) {
   if (graphPass != nullptr) {
-    this->graphPasses.emplace_back(graphPass);
+    this->graph_passes_.emplace_back(graphPass);
   }
 }
 
 void Optimizer::AddPass(NodePass *nodePass) {
   if (nodePass != nullptr) {
-    this->nodePasses.emplace_back(nodePass);
+    this->node_passes_.emplace_back(nodePass);
   }
 }
 
 STATUS Optimizer::Run(schema::MetaGraphT *graphDefT) {
+  MS_ASSERT(graphDefT != nullptr);
   STATUS status;
   bool ifNotChanged = true;
   // each node should go through all node pass not each node pass go through all node
   for (auto &opDef : graphDefT->nodes) {
-    for (auto pass : this->nodePasses) {
-      status = pass->Run(new GraphNode(graphDefT, opDef.get()));
-      if (status != RET_OK && status != RET_NO_CHANGE) {
+    for (auto pass : this->node_passes_) {
+      status = pass->Run(new (std::nothrow) GraphNode(graphDefT, opDef.get()));
+      if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
         MS_LOG(ERROR) << "Run NodePass failed";
         return status;
       } else {
@@ -63,9 +64,9 @@ STATUS Optimizer::Run(schema::MetaGraphT *graphDefT) {
     }
   }
 
-  for (auto pass : this->graphPasses) {
+  for (auto pass : this->graph_passes_) {
     status = pass->Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
+    if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
       MS_LOG(ERROR) << "Run GraphPass failed";
       return status;
     } else {
@@ -78,4 +79,3 @@ STATUS Optimizer::Run(schema::MetaGraphT *graphDefT) {
 }
 }  // namespace lite
 }  // namespace mindspore
-

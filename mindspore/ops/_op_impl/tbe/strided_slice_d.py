@@ -25,7 +25,7 @@ strided_slice_d_op_info = TBERegOp("StridedSlice") \
     .partial_flag(True) \
     .attr("begin", "optional", "listInt", "all") \
     .attr("end", "optional", "listInt", "all") \
-    .attr("strides", "optional", "listInt", "all") \
+    .attr("strides", "optional", "listInt", "all", "None") \
     .attr("begin_mask", "required", "int", "all") \
     .attr("end_mask", "required", "int", "all") \
     .attr("ellipsis_mask", "required", "int", "all") \
@@ -33,12 +33,8 @@ strided_slice_d_op_info = TBERegOp("StridedSlice") \
     .attr("shrink_axis_mask", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
-    .dtype_format(DataType.I8_Default, DataType.I8_Default) \
-    .dtype_format(DataType.U8_Default, DataType.U8_Default) \
-    .dtype_format(DataType.I32_Default, DataType.I32_Default) \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default) \
+    .is_dynamic_format(True) \
+    .dtype_format(DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 

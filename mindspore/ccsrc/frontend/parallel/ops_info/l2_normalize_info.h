@@ -33,17 +33,16 @@ class L2NormalizeInfo : public Activation {
  public:
   L2NormalizeInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                   const PrimitiveAttrs &attrs)
-      : Activation(name, inputs_shape, outputs_shape, attrs) {}
+      : Activation(name, inputs_shape, outputs_shape, attrs, std::make_shared<L2NormalizeCost>()) {}
   ~L2NormalizeInfo() override = default;
-  Status GenerateStrategies(int32_t stage_id) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
 
  protected:
   Status GetAttrs() override;
-  Status InferMirrorOps() override;
   Status CheckStrategy(const StrategyPtr &strategy) override;
 
  private:
-  int32_t axis_ = 0;  // Default value = 0
+  int64_t axis_ = 0;  // Default value = 0
 };
 }  // namespace parallel
 }  // namespace mindspore

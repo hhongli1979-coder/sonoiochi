@@ -21,9 +21,11 @@ import glob
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore import log as logger
+from util import dataset_equal
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -41,21 +43,18 @@ def test_basic():
 
     ds.config.load('../data/dataset/declient.cfg')
 
-    # assert ds.config.get_rows_per_buffer() == 32
-    assert ds.config.get_num_parallel_workers() == 4
+    assert ds.config.get_num_parallel_workers() == 8
     # assert ds.config.get_worker_connector_size() == 16
     assert ds.config.get_prefetch_size() == 16
     assert ds.config.get_seed() == 5489
     assert ds.config.get_monitor_sampling_interval() == 15
 
-    # ds.config.set_rows_per_buffer(1)
     ds.config.set_num_parallel_workers(2)
     # ds.config.set_worker_connector_size(3)
     ds.config.set_prefetch_size(4)
     ds.config.set_seed(5)
     ds.config.set_monitor_sampling_interval(45)
 
-    # assert ds.config.get_rows_per_buffer() == 1
     assert ds.config.get_num_parallel_workers() == 2
     # assert ds.config.get_worker_connector_size() == 3
     assert ds.config.get_prefetch_size() == 4
@@ -84,12 +83,12 @@ def test_pipeline():
     num_parallel_workers_original = ds.config.get_num_parallel_workers()
 
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=[c_vision.Decode(True)])
+    data1 = data1.map(operations=[c_vision.Decode(True)], input_columns=["image"])
     ds.serialize(data1, "testpipeline.json")
 
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, num_parallel_workers=num_parallel_workers_original,
                                shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=[c_vision.Decode(True)])
+    data2 = data2.map(operations=[c_vision.Decode(True)], input_columns=["image"])
     ds.serialize(data2, "testpipeline2.json")
 
     # check that the generated output is different
@@ -129,18 +128,17 @@ def test_deterministic_run_fail():
     # outputs a deterministic series of numbers, e,g "a" = [1, 2, 3, 4, 5, 6] <- pretend these are random
     random_crop_op = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
     decode_op = c_vision.Decode()
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=random_crop_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=random_crop_op, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=decode_op)
+    data2 = data2.map(operations=decode_op, input_columns=["image"])
     # If seed is set up on constructor
-    data2 = data2.map(input_columns=["image"], operations=random_crop_op)
+    data2 = data2.map(operations=random_crop_op, input_columns=["image"])
 
     try:
-        for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
-            np.testing.assert_equal(item1["image"], item2["image"])
+        dataset_equal(data1, data2, 0)
 
     except Exception as e:
         # two datasets split the number out of the sequence a
@@ -170,19 +168,18 @@ def test_seed_undeterministic():
     # We get the seed when constructor is called
     random_crop_op = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
     decode_op = c_vision.Decode()
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=random_crop_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=random_crop_op, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=decode_op)
+    data2 = data2.map(operations=decode_op, input_columns=["image"])
     # Since seed is set up on constructor, so the two ops output deterministic sequence.
     # Assume the generated random sequence "a" = [1, 2, 3, 4, 5, 6] <- pretend these are random
     random_crop_op2 = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
-    data2 = data2.map(input_columns=["image"], operations=random_crop_op2)
+    data2 = data2.map(operations=random_crop_op2, input_columns=["image"])
     try:
-        for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
-            np.testing.assert_equal(item1["image"], item2["image"])
+        dataset_equal(data1, data2, 0)
     except Exception as e:
         # two datasets both use numbers from the generated sequence "a"
         logger.info("Got an exception in DE: {}".format(str(e)))
@@ -211,18 +208,17 @@ def test_seed_deterministic():
     # seed will be read in during constructor call
     random_crop_op = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
     decode_op = c_vision.Decode()
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=random_crop_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=random_crop_op, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=decode_op)
+    data2 = data2.map(operations=decode_op, input_columns=["image"])
     # If seed is set up on constructor, so the two ops output deterministic sequence
     random_crop_op2 = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
-    data2 = data2.map(input_columns=["image"], operations=random_crop_op2)
+    data2 = data2.map(operations=random_crop_op2, input_columns=["image"])
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
-        np.testing.assert_equal(item1["image"], item2["image"])
+    dataset_equal(data1, data2, 0)
 
     # Restore original configuration values
     ds.config.set_num_parallel_workers(num_parallel_workers_original)
@@ -247,18 +243,17 @@ def test_deterministic_run_distribution():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     random_horizontal_flip_op = c_vision.RandomHorizontalFlip(0.1)
     decode_op = c_vision.Decode()
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=random_horizontal_flip_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=random_horizontal_flip_op, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=decode_op)
+    data2 = data2.map(operations=decode_op, input_columns=["image"])
     # If seed is set up on constructor, so the two ops output deterministic sequence
     random_horizontal_flip_op2 = c_vision.RandomHorizontalFlip(0.1)
-    data2 = data2.map(input_columns=["image"], operations=random_horizontal_flip_op2)
+    data2 = data2.map(operations=random_horizontal_flip_op2, input_columns=["image"])
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
-        np.testing.assert_equal(item1["image"], item2["image"])
+    dataset_equal(data1, data2, 0)
 
     # Restore original configuration values
     ds.config.set_num_parallel_workers(num_parallel_workers_original)
@@ -286,21 +281,21 @@ def test_deterministic_python_seed():
         py_vision.RandomCrop([512, 512], [200, 200, 200, 200]),
         py_vision.ToTensor(),
     ]
-    transform = py_vision.ComposeOp(transforms)
-    data1 = data1.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data1 = data1.map(operations=transform, input_columns=["image"])
     data1_output = []
     # config.set_seed() calls random.seed()
-    for data_one in data1.create_dict_iterator():
+    for data_one in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         data1_output.append(data_one["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform())
+    data2 = data2.map(operations=transform, input_columns=["image"])
     # config.set_seed() calls random.seed(), resets seed for next dataset iterator
     ds.config.set_seed(0)
 
     data2_output = []
-    for data_two in data2.create_dict_iterator():
+    for data_two in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
         data2_output.append(data_two["image"])
 
     np.testing.assert_equal(data1_output, data2_output)
@@ -329,34 +324,63 @@ def test_deterministic_python_seed_multi_thread():
         py_vision.RandomCrop([512, 512], [200, 200, 200, 200]),
         py_vision.ToTensor(),
     ]
-    transform = py_vision.ComposeOp(transforms)
-    data1 = data1.map(input_columns=["image"], operations=transform(), python_multiprocessing=True)
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data1 = data1.map(operations=transform, input_columns=["image"], python_multiprocessing=True)
     data1_output = []
     # config.set_seed() calls random.seed()
-    for data_one in data1.create_dict_iterator():
+    for data_one in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         data1_output.append(data_one["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     # If seed is set up on constructor
-    data2 = data2.map(input_columns=["image"], operations=transform(), python_multiprocessing=True)
+    data2 = data2.map(operations=transform, input_columns=["image"], python_multiprocessing=True)
     # config.set_seed() calls random.seed()
     ds.config.set_seed(0)
 
     data2_output = []
-    for data_two in data2.create_dict_iterator():
+    for data_two in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
         data2_output.append(data_two["image"])
 
     try:
         np.testing.assert_equal(data1_output, data2_output)
     except Exception as e:
-        # expect output to not match during multi-threaded excution
+        # expect output to not match during multi-threaded execution
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "Array" in str(e)
 
     # Restore original configuration values
     ds.config.set_num_parallel_workers(num_parallel_workers_original)
     ds.config.set_seed(seed_original)
+
+
+def test_auto_num_workers_error():
+    """
+    Test auto_num_workers error
+    """
+    err_msg = ""
+    try:
+        ds.config.set_auto_num_workers([1, 2])
+    except TypeError as e:
+        err_msg = str(e)
+
+    assert "must be of type bool" in err_msg
+
+
+def test_auto_num_workers():
+    """
+    Test auto_num_workers can be set.
+    """
+
+    saved_config = ds.config.get_auto_num_workers()
+    assert isinstance(saved_config, bool)
+    # change to a different config
+    flipped_config = not saved_config
+    ds.config.set_auto_num_workers(flipped_config)
+    assert flipped_config == ds.config.get_auto_num_workers()
+    # now flip this back
+    ds.config.set_auto_num_workers(saved_config)
+    assert saved_config == ds.config.get_auto_num_workers()
 
 
 if __name__ == '__main__':
@@ -369,3 +393,5 @@ if __name__ == '__main__':
     test_deterministic_run_distribution()
     test_deterministic_python_seed()
     test_deterministic_python_seed_multi_thread()
+    test_auto_num_workers_error()
+    test_auto_num_workers()

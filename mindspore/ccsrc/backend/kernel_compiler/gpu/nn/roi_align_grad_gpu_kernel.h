@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_GPU_ROI_ALIGN_GRAD_GPU_KERNEL_H
 
 #include <vector>
+#include <algorithm>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/roi_align_impl.cuh"
@@ -40,8 +41,9 @@ class ROIAlignGradGpuFwdKernel : public GpuKernel {
 
     T *dx = GetDeviceAddress<T>(outputs, 0);
 
-    ROIAlignGrad(dy, rois, roi_rows_, roi_cols_, dx, spatial_scale_, sample_num_, roi_end_mode_, channels_, height_,
-                 width_, pooled_height_, pooled_width_, reinterpret_cast<cudaStream_t>(stream_ptr));
+    ROIAlignGrad(dy, rois, batch_size_, roi_rows_, roi_cols_, dx, spatial_scale_, sample_num_, roi_end_mode_, channels_,
+                 height_, width_, pooled_height_, pooled_width_, reinterpret_cast<cudaStream_t>(stream_ptr));
+
     return true;
   }
 
@@ -82,21 +84,24 @@ class ROIAlignGradGpuFwdKernel : public GpuKernel {
     rois_size_ = roi_rows_ * roi_cols_ * sizeof(T);
 
     // Get primitive args
-    xdiff_shape_ = GetAttr<std::vector<int>>(kernel_node, "xdiff_shape");
-    pooled_height_ = GetAttr<int>(kernel_node, "pooled_height");
-    pooled_width_ = GetAttr<int>(kernel_node, "pooled_width");
+    std::vector<int64_t> xdiff_shape_me = GetAttr<std::vector<int64_t>>(kernel_node, "xdiff_shape");
+    (void)std::transform(xdiff_shape_me.begin(), xdiff_shape_me.end(), std::back_inserter(xdiff_shape_),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    pooled_height_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_height"));
+    pooled_width_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_width"));
     spatial_scale_ = static_cast<T>(GetAttr<float>(kernel_node, "spatial_scale"));
-    sample_num_ = GetAttr<int>(kernel_node, "sample_num");
+    sample_num_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "sample_num"));
     roi_end_mode_ = 1;
 
     // Get channels, height & width
+    batch_size_ = xdiff_shape_[0];
     channels_ = xdiff_shape_[1];
     height_ = xdiff_shape_[2];
     width_ = xdiff_shape_[3];
 
     // Get output_shape
-    output_shape_ = {roi_rows_, channels_, height_, width_};
-    output_size_ = roi_rows_ * channels_ * height_ * width_ * sizeof(T);
+    output_shape_ = {batch_size_, channels_, height_, width_};
+    output_size_ = batch_size_ * channels_ * height_ * width_ * sizeof(T);
 
     InitSizeLists();
     return true;
@@ -119,6 +124,7 @@ class ROIAlignGradGpuFwdKernel : public GpuKernel {
 
   int roi_rows_;
   int roi_cols_;
+  int batch_size_;
   int channels_;
   int height_;
   int width_;

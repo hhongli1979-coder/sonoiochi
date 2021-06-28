@@ -19,6 +19,7 @@ from mindspore.ops import functional as F
 from mindspore._checkparam import Validator as validator
 from mindspore.common import Tensor, Parameter, dtype as mstype
 from .optimizer import _grad_scale, Optimizer
+from .optimizer import opt_init_args_register
 
 _lars_opt = C.MultitypeFuncGraph("lars_opt")
 
@@ -47,26 +48,50 @@ def _check_param_value(optimizer, epsilon, coefficient, use_clip, prim_name):
 
 
 class LARS(Optimizer):
-    """
+    r"""
     Implements the LARS algorithm with LARSUpdate Operator.
 
     LARS is an optimization algorithm employing a large batch optimization technique. Refer to paper `LARGE BATCH
     TRAINING OF CONVOLUTIONAL NETWORKS <https://arxiv.org/abs/1708.03888>`_.
+
+    The updating formulas are as follows,
+
+    .. math::
+
+        \begin{array}{ll} \\
+            \lambda  = \frac{\theta  \text{ * } || \omega  ||  } \\
+                            {|| g_{t} || \text{ + } \delta \text{ * } || \omega  || }  \\
+            \lambda  =
+            \begin{cases}
+                \min(\frac{\lambda}{\alpha }, 1)
+                    & \text{ if } clip = True \\
+                \lambda
+                    & \text{ otherwise }
+            \end{cases}\\
+            g_{t+1} = \lambda * (g_{t} + \delta * \omega)
+        \end{array}
+
+    :math:`\theta` represents `coefficient`, :math:`\omega` represents `parameters`, :math:`g` represents `gradients`,
+    :math:`t` represents updating step, :math:`\delta` represents `weight_decay`,
+    :math:`\alpha` represents `learning_rate`, :math:`clip` represents `use_clip`.
 
     Args:
         optimizer (Optimizer): MindSpore optimizer for which to wrap and modify gradients.
         epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.
         coefficient (float): Trust coefficient for calculating the local learning rate. Default: 0.001.
         use_clip (bool): Whether to use clip operation for calculating the local learning rate. Default: False.
-        lars_filter (Function): A function to determine whether apply lars algorithm. Default:
+        lars_filter (Function): A function to determine whether apply the LARS algorithm. Default:
                                 lambda x: 'LayerNorm' not in x.name and 'bias' not in x.name.
 
     Inputs:
-        - **gradients** (tuple[Tensor]) - The gradients of `params` in optimizer, the shape is
-          as same as the `params` in optimizer.
+        - **gradients** (tuple[Tensor]) - The gradients of `params` in the optimizer, the shape is the
+          as same as the `params` in the optimizer.
 
     Outputs:
         Union[Tensor[bool], tuple[Parameter]], it depends on the output of `optimizer`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> net = Net()
@@ -76,6 +101,7 @@ class LARS(Optimizer):
         >>> model = Model(net, loss_fn=loss, optimizer=opt_lars, metrics=None)
     """
 
+    @opt_init_args_register
     def __init__(self, optimizer, epsilon=1e-05, coefficient=0.001, use_clip=False,
                  lars_filter=lambda x: 'LayerNorm' not in x.name and 'bias' not in x.name):
         super(LARS, self).__init__(0.0, [Parameter(Tensor(0.0), name="fake_param")])
@@ -88,7 +114,7 @@ class LARS(Optimizer):
         self.learning_rate = Parameter(Tensor(0.0, dtype=mstype.float32), name="fake_lr")
         self.decay_flags = optimizer.decay_flags
         self.reciprocal_scale = optimizer.reciprocal_scale
-        self.hyper_map = C.HyperMap()
+        self.need_scale = optimizer.need_scale
         self.lars = P.LARSUpdate(epsilon, coefficient, use_clip)
         self.cast = P.Cast()
 
@@ -133,7 +159,7 @@ class LARS(Optimizer):
         else:
             lr = self.learning_rate
 
-        if self.reciprocal_scale != 1.0:
+        if self.need_scale:
             gradients = self.hyper_map(F.partial(_grad_scale, self.reciprocal_scale), gradients)
 
         if self.is_group:

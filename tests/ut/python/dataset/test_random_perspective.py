@@ -17,12 +17,12 @@ Testing RandomPerspective op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
-from mindspore.dataset.transforms.vision.utils import Inter
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.py_transforms as py_vision
+from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
-
 
 GENERATE_GOLDEN = False
 
@@ -41,24 +41,25 @@ def test_random_perspective_op(plot=False):
         py_vision.RandomPerspective(),
         py_vision.ToTensor()
     ]
-    transform1 = py_vision.ComposeOp(transforms1)
+    transform1 = mindspore.dataset.transforms.py_transforms.Compose(transforms1)
 
     transforms2 = [
         py_vision.Decode(),
         py_vision.ToTensor()
     ]
-    transform2 = py_vision.ComposeOp(transforms2)
+    transform2 = mindspore.dataset.transforms.py_transforms.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform1())
+    data1 = data1.map(operations=transform1, input_columns=["image"])
     #  Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform2())
+    data2 = data2.map(operations=transform2, input_columns=["image"])
 
     image_perspective = []
     image_original = []
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image2 = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_perspective.append(image1)
@@ -80,14 +81,14 @@ def skip_test_random_perspective_md5():
         py_vision.Decode(),
         py_vision.RandomPerspective(distortion_scale=0.3, prob=0.7,
                                     interpolation=Inter.BILINEAR),
-        py_vision.Resize(1450), # resize to a smaller size to prevent round-off error
+        py_vision.Resize(1450),  # resize to a smaller size to prevent round-off error
         py_vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
 
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data = data.map(input_columns=["image"], operations=transform())
+    data = data.map(operations=transform, input_columns=["image"])
 
     # check results with md5 comparison
     filename = "random_perspective_01_result.npz"
@@ -107,7 +108,7 @@ def test_random_perspective_exception_distortion_scale_range():
         _ = py_vision.RandomPerspective(distortion_scale=1.5)
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert str(e) == "Input distortion_scale is not within the required interval of (0.0 to 1.0)."
+        assert str(e) == "Input distortion_scale is not within the required interval of [0.0, 1.0]."
 
 
 def test_random_perspective_exception_prob_range():
@@ -119,7 +120,7 @@ def test_random_perspective_exception_prob_range():
         _ = py_vision.RandomPerspective(prob=1.2)
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert str(e) == "Input prob is not within the required interval of (0.0 to 1.0)."
+        assert str(e) == "Input prob is not within the required interval of [0.0, 1.0]."
 
 
 if __name__ == "__main__":

@@ -19,15 +19,18 @@ import mindspore as ms
 import mindspore.ops.operations as P
 from mindspore import Tensor, context
 from mindspore.common.api import ms_function
-from mindspore.common.dtype import get_py_obj_dtype
 from mindspore.ops import composite as C
-from mindspore.ops import functional as F
-from mindspore.ops.composite import grad_all_with_sens
 from ...ut_filter import non_graph_engine
+
 
 # pylint: disable=unused-argument
 def setup_module(module):
     context.set_context(mode=context.PYNATIVE_MODE)
+
+
+grad = C.GradOperation()
+grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
+
 
 def mul(x, y):
     return x * y
@@ -35,7 +38,7 @@ def mul(x, y):
 
 @ms_function
 def mainf(x, y):
-    return C.grad(mul)(x, y)
+    return grad(mul)(x, y)
 
 
 @non_graph_engine
@@ -81,24 +84,6 @@ def test_cast_grad():
     gout = gfn(*args)
     expect = np.ones((2, 3), dtype=np.float32)
     assert np.all(gout[0].asnumpy() == expect)
-
-
-def test_scalar_cast_grad():
-    """ test_scalar_cast_grad """
-    input_x = 255.5
-    input_t = get_py_obj_dtype(ms.int8)
-
-    def fx_cast(x):
-        output = F.scalar_cast(x, input_t)
-        return output
-
-    @ms_function
-    def grad_fx_cast(input_x):
-        return C.grad(fx_cast)(input_x)
-
-    gfn = grad_fx_cast(input_x)
-    expect_dx = 1
-    assert gfn == expect_dx
 
 
 @non_graph_engine

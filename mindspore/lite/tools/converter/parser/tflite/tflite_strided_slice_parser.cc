@@ -14,55 +14,32 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_strided_slice_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_strided_slice_parser.h"
+#include "ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteStridedSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                       const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
-                                       const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tflite_opset,
-                                       schema::CNodeT *op,
-                                       TensorCache *tensor_cache, bool quantized_model) {
-  MS_LOG(DEBUG) << "parse TfliteStridedSliceParser";
-  std::unique_ptr<schema::StridedSliceT> attr(new schema::StridedSliceT());
+ops::PrimitiveC *TfliteStridedSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::StridedSlice>();
+
+  MS_ASSERT(tflite_op != nullptr);
   const auto &tflite_attr = tflite_op->builtin_options.AsStridedSliceOptions();
   if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: %s attr failed", op->name.c_str();
-    return RET_NULL_PTR;
+    MS_LOG(ERROR) << "get strideslice attr failed";
+    return nullptr;
   }
+  prim->set_begin_mask(tflite_attr->begin_mask);
+  prim->set_end_mask(tflite_attr->end_mask);
+  prim->set_ellipsis_mask(tflite_attr->ellipsis_mask);
+  prim->set_new_axis_mask(tflite_attr->new_axis_mask);
+  prim->set_shrink_axis_mask(tflite_attr->shrink_axis_mask);
 
-  attr->beginMask = tflite_attr->begin_mask;
-  attr->endMask = tflite_attr->end_mask;
-  attr->ellipsisMask = tflite_attr->ellipsis_mask;
-  attr->newAxisMask = tflite_attr->new_axis_mask;
-  attr->shrinkAxisMask = tflite_attr->shrink_axis_mask;
-
-  if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, attr->begin)) {
-    MS_LOG(ERROR) << "stridedSlice -> begin get failed";
-    return RET_ERROR;
-  }
-  if (GetTfliteData(tflite_op->inputs[2], tflite_tensors, tflite_model_buffer, attr->end)) {
-    MS_LOG(ERROR) << "stridedSlice -> end get failed";
-    return RET_ERROR;
-  }
-  if (GetTfliteData(tflite_op->inputs[3], tflite_tensors, tflite_model_buffer, attr->stride)) {
-    MS_LOG(ERROR) << "stridedSlice -> stride get failed";
-    return RET_ERROR;
-  }
-  attr->isScale.assign(tflite_tensors[tflite_op->inputs[0]]->shape.begin(),
-                       tflite_tensors[tflite_op->inputs[0]]->shape.end());
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_StridedSlice;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteStridedSliceParser("StridedSlice", new TfliteStridedSliceParser());
+TfliteNodeRegister g_tfliteStridedSliceParser(tflite::BuiltinOperator_STRIDED_SLICE, new TfliteStridedSliceParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -14,23 +14,17 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_shape_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_shape_parser.h"
+#include "ops/shape.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph,
-                              const onnx::NodeProto &onnx_node,
-                              schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Shape;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Shape>();
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxShapeParser("Shape", new OnnxShapeParser());
 }  // namespace lite
 }  // namespace mindspore
-

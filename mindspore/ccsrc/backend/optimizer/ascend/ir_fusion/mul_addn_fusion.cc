@@ -16,8 +16,6 @@
 #include "backend/optimizer/ascend/ir_fusion/mul_addn_fusion.h"
 #include <vector>
 #include <memory>
-#include <string>
-#include <tuple>
 #include <utility>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
@@ -33,8 +31,8 @@ CNodePtr CreateFusionNode(const FuncGraphPtr &graph, const CNodePtr &mul, const 
   MS_EXCEPTION_IF_NULL(addn);
   auto prim = std::make_shared<Primitive>(kFusedMulAddNOpName);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim)};
-  inputs.push_back(mul->input(kMulInputNum - lossscale_input_index));
-  inputs.push_back(addn->input(2));
+  inputs.push_back(mul->input(kMulInputTensorNum + 1 - lossscale_input_index));
+  inputs.push_back(addn->input(kIndex2));
   // scalar input should be 3rd input
   inputs.push_back(mul->input(lossscale_input_index));
   auto fusion_node = graph->NewCNode(inputs);
@@ -62,15 +60,15 @@ const AnfNodePtr MulAddNFusion::Process(const FuncGraphPtr &graph, const AnfNode
   }
 
   auto addn = node->cast<CNodePtr>();
-  if (addn == nullptr || addn->inputs().size() != kAddNInputNum) {
+  if (addn == nullptr) {
     return nullptr;
   }
-  auto mul_anf = addn->input(1);
+  auto mul_anf = addn->input(kIndex1);
   if (mul_anf == nullptr) {
     return nullptr;
   }
   auto mul = mul_anf->cast<CNodePtr>();
-  if (mul == nullptr || mul->inputs().size() != kMulInputNum) {
+  if (mul == nullptr || AnfAlgo::GetInputTensorNum(mul) != kMulInputTensorNum) {
     return nullptr;
   }
   if (IsUsedByOthers(graph, mul)) {
@@ -86,6 +84,9 @@ const AnfNodePtr MulAddNFusion::Process(const FuncGraphPtr &graph, const AnfNode
       lossscale_input_index = index;
       break;
     }
+  }
+  if (AnfAlgo::IsDynamicShape(mul->input(lossscale_input_index))) {
+    return nullptr;
   }
   auto constant_shape = AnfAlgo::GetOutputInferShape(mul->input(lossscale_input_index), 0);
   if (!(constant_shape.size() == 0 || (constant_shape.size() == 1 && constant_shape[0] == 1))) {

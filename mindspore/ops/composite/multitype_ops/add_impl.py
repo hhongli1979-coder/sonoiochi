@@ -13,13 +13,14 @@
 # limitations under the License.
 # ============================================================================
 
-"""add_impl"""
+"""Implementation for internal polymorphism `add` operations."""
 
+from . import _compile_utils as utils
 from ...composite import base
 from ... import functional as F
 
 
-add = base.MultitypeFuncGraph('add')
+add = base.MultitypeFuncGraph('add', True)
 """`add` is a metafuncgraph object which will add two objects according to input type using ".register" decorator."""
 
 
@@ -43,6 +44,7 @@ class _TupleAdd(base.TupleAdd_):
     """
 
     def __init__(self, name):
+        """Initialize _TupleAdd."""
         base.TupleAdd_.__init__(self, name)
 
     def __call__(self, *args):
@@ -96,7 +98,7 @@ def _scalar_add_tensor(x, y):
     Returns:
         Tensor, has the same dtype as x.
     """
-    return F.tensor_add(x, y)
+    return F.add(x, y)
 
 
 @add.register("Tensor", "Number")
@@ -111,7 +113,88 @@ def _tensor_add_scalar(x, y):
     Returns:
         Tensor, has the same dtype as x.
     """
+    return F.add(x, y)
+
+
+@add.register("Tuple", "Tensor")
+def _tuple_add_tensor(x, y):
+    """
+    Tuple is added to tensor.
+
+    Args:
+        x (Tuple): x
+        y (Tensor): The dtype is same as x.
+
+    Returns:
+        Tensor, has the same dtype as x.
+    """
+    x = utils.sequence_to_tensor(x, y.dtype)
     return F.tensor_add(x, y)
+
+
+@add.register("Tensor", "Tuple")
+def _tensor_add_tuple(x, y):
+    """
+    Tensor is added to number.
+
+    Args:
+        x (Tensor): x
+        y (Tuple): The dtype is same as x.
+
+    Returns:
+        Tensor, has the same dtype as x.
+    """
+    y = utils.sequence_to_tensor(y, x.dtype)
+    return F.tensor_add(x, y)
+
+
+@add.register("List", "Tensor")
+def _list_add_tensor(x, y):
+    """
+    Tuple is added to tensor.
+
+    Args:
+        x (List): x
+        y (Tensor): The dtype is same as x.
+
+    Returns:
+        Tensor, has the same dtype as x.
+    """
+    x = utils.sequence_to_tensor(x, y.dtype)
+    return F.tensor_add(x, y)
+
+
+@add.register("Tensor", "List")
+def _tensor_add_list(x, y):
+    """
+    Tensor is added to number.
+
+    Args:
+        x (Tensor): x
+        y (List): The dtype is same as x.
+
+    Returns:
+        Tensor, has the same dtype as x.
+    """
+    y = utils.sequence_to_tensor(y, x.dtype)
+    return F.tensor_add(x, y)
+
+
+@add.register("List", "List")
+def _list_add_list(x, y):
+    """
+        list is added to list.
+
+        Args:
+            x (list): x
+            y (list): y.
+
+        Returns:
+            list, has the same dtype as x.
+    """
+    for i in y:
+        x.append(i)
+    return x
 
 
 @add.register("Tensor", "Tensor")
@@ -126,7 +209,22 @@ def _tensor_add_tensor(x, y):
     Returns:
         Tensor, has the same dtype as x.
     """
-    return F.tensor_add(x, y)
+    return F.add(x, y)
+
+
+@add.register("RowTensor", "Tensor")
+def add_rowtensor_tensor(x, y):
+    """
+   Adds RowTensor and Tensor.
+
+   Args:
+       x (RowTensor): x
+       y (Tensor): y
+
+   Returns:
+       RowTensor, the dtype is same as x.
+   """
+    return F.row_tensor_add(x, y)
 
 
 @_add_backward.register("EnvType", "EnvType")
@@ -173,5 +271,63 @@ def _add_addn(x, y):
    """
     return F.addn((x, y))
 
+
+@_add_backward.register("UMonad", "UMonad")
+def _add_umonad_umonad(x, y):
+    """
+   Adds two monad.
+
+   Args:
+       x (UMonad): x
+       y (UMonad): y
+
+   Returns:
+       Monad, the dtype is same as x.
+   """
+    return x
+
+
+@_add_backward.register("IOMonad", "IOMonad")
+def _add_iomonad_iomonad(x, y):
+    """
+   Adds two monad.
+
+   Args:
+       x (IOMonad): x
+       y (IOMonad): y
+
+   Returns:
+       Monad, the dtype is same as x.
+   """
+    return x
+
+
+@_add_backward.register("RowTensor", "Tensor")
+def _add_rowtensor_tensor(x, y):
+    """
+   Adds RowTensor and Tensor.
+
+   Args:
+       x (RowTensor): x
+       y (Tensor): y
+
+   Returns:
+       RowTensor, the dtype is same as x.
+   """
+    return x + y
+
+@_add_backward.register("None", "None")
+def _add_nonetensor_tensor(x, y):
+    """
+   Adds None and None.
+
+   Args:
+       x (None): x
+       y (None): y
+
+   Returns:
+       None.
+   """
+    return x + y
 
 hyper_add = base.HyperMap(_add_backward)

@@ -26,6 +26,7 @@
 #include "backend/kernel_compiler/ascend_kernel_mod.h"
 #include "backend/kernel_compiler/hccl/hcom_util.h"
 #include "hccl/hcom.h"
+#include "hccl/hccl_types.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -40,19 +41,20 @@ class HcclKernel : public AscendKernelMod {
   const std::vector<size_t> &GetWorkspaceSizeList() const override;
   std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
+  device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
 
  protected:
   std::vector<std::vector<size_t>> hccl_kernel_input_shape_list_;
   std::vector<std::vector<size_t>> hccl_kernel_output_shape_list_;
-  std::vector<hcclDataType_t> hccl_data_type_list_;
+  std::vector<HcclDataType> hccl_data_type_list_;
   std::vector<std::string> hccl_format_list_;
   uint64_t hccl_count_;
-  hcclRedOp_t op_type_;
+  HcclReduceOp op_type_;
   uint32_t root_id_;
   mutable std::vector<size_t> input_size_list_;
   mutable std::vector<size_t> output_size_list_;
   mutable std::vector<size_t> workspace_size_list_;
-  AnfNodePtr anf_node_;
+  AnfNodeWeakPtr anf_node_;
   std::string op_name_;
   std::string group_;
 };
@@ -65,7 +67,7 @@ class HcclKernelFactory {
 
  public:
   static HcclKernelFactory &Get();
-  void Registe(const string &name, HcclKernelCreater &&fun);
+  void Register(const string &name, HcclKernelCreater &&fun);
   static std::shared_ptr<HcclKernel> Get(const string &name);
 
  private:
@@ -75,7 +77,7 @@ class HcclKernelFactory {
 class _HcclKernelRegister {
  public:
   _HcclKernelRegister(const string &name, HcclKernelCreater &&fun) {
-    HcclKernelFactory::Get().Registe(name, std::move(fun));
+    HcclKernelFactory::Get().Register(name, std::move(fun));
   }
   ~_HcclKernelRegister() = default;
 };

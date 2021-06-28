@@ -17,21 +17,24 @@
 #include "common/common_test.h"
 #include "gtest/gtest.h"
 #include "./securec.h"
-#include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/execute.h"
+#include "minddata/dataset/include/dataset/tensor.h"
+#include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/include/dataset/vision.h"
+#include "minddata/dataset/include/dataset/execute.h"
 #include "minddata/dataset/util/path.h"
+#include "mindspore/lite/src/common/log_adapter.h"
+#include "include/api/types.h"
 
 using MSTensor = mindspore::tensor::MSTensor;
 using DETensor = mindspore::tensor::DETensor;
-using mindspore::dataset::api::vision::Decode;
-using mindspore::dataset::api::vision::Normalize;
-using mindspore::dataset::api::vision::Resize;
-using Execute = mindspore::dataset::api::Execute;
+using mindspore::dataset::vision::Decode;
+using mindspore::dataset::vision::Normalize;
+using mindspore::dataset::vision::Resize;
+using Execute = mindspore::dataset::Execute;
 using Path = mindspore::dataset::Path;
 
-class MindDataTestEager : public mindspore::Common {
+class MindDataTestEager : public mindspore::CommonTest {
  public:
   MindDataTestEager() {}
 };
@@ -45,7 +48,8 @@ TEST_F(MindDataTestEager, Test1) {
   Path base_dir = Path(in_dir);
   MS_LOG(WARNING) << base_dir.toString() << ".";
   if (!base_dir.IsDirectory() || !base_dir.Exists()) {
-    MS_LOG(INFO) << "Input dir is not a directory or doesn't exist" << ".";
+    MS_LOG(INFO) << "Input dir is not a directory or doesn't exist"
+                 << ".";
   }
   auto t_start = std::chrono::high_resolution_clock::now();
   // check if output_dir exists and create it if it does not exist
@@ -54,19 +58,21 @@ TEST_F(MindDataTestEager, Test1) {
   auto dir_it = Path::DirIterator::OpenDirectory(&base_dir);
   while (dir_it->hasNext()) {
     Path v = dir_it->next();
-    MS_LOG(WARNING) << v.toString() << ".";
-    std::shared_ptr<MSTensor> image = std::shared_ptr<MSTensor>(DETensor::CreateTensor(v.toString()));
+    // MS_LOG(WARNING) << v.toString() << ".";
+    std::shared_ptr<mindspore::dataset::Tensor> de_tensor;
+    mindspore::dataset::Tensor::CreateFromFile(v.toString(), &de_tensor);
+    auto image = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
 
-    image = Execute(Decode())(image);
+    (void)Execute(Decode())(image, &image);
     EXPECT_TRUE(image != nullptr);
-    image = Execute(Normalize({121.0, 115.0, 100.0}, {70.0, 68.0, 71.0}))(image);
+    (void)Execute(Normalize({121.0, 115.0, 100.0}, {70.0, 68.0, 71.0}))(image, &image);
     EXPECT_TRUE(image != nullptr);
-    image = Execute(Resize({224, 224}))(image);
+    (void)Execute(Resize({224, 224}))(image, &image);
     EXPECT_TRUE(image != nullptr);
-    EXPECT_EQ(image->DimensionSize(0), 224);
-    EXPECT_EQ(image->DimensionSize(1), 224);
+    EXPECT_EQ(image.Shape()[0], 224);
+    EXPECT_EQ(image.Shape()[1], 224);
   }
   auto t_end = std::chrono::high_resolution_clock::now();
-  double elapsed_time_ms = std::chrono::duration<double, std::milli>(t_end-t_start).count();
+  double elapsed_time_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
   MS_LOG(INFO) << "duration: " << elapsed_time_ms << " ms\n";
 }

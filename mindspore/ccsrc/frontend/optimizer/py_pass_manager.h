@@ -23,11 +23,11 @@
 
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "utils/primitive_py.h"
+#include "pybind_api/ir/primitive_py.h"
 #include "ir/graph_utils.h"
 #include "utils/ms_utils.h"
 
-#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/resource.h"
 #include "frontend/optimizer/pattern.h"
 #include "frontend/optimizer/py_pass.h"
 #include "frontend/optimizer/pass_group.h"
@@ -38,7 +38,7 @@ namespace python_pass {
 class PyPassManager;
 using PyPassManagerPtr = std::shared_ptr<PyPassManager>;
 
-enum Phase { RESOLVE, OPT };
+enum Phase { PREAD, OPT };
 
 class PyPassManager {
  protected:
@@ -52,13 +52,29 @@ class PyPassManager {
   // Access the only global instance
   static PyPassManagerPtr GetInstance();
   virtual ~PyPassManager() = default;
-  void Registe(const std::string &pass_name, const PatternPtr &pattern, const PatternPtr &target,
-               Phase phase = Phase::RESOLVE, bool run_only_once = false, bool multigraph = true);
-  void Unregiste(const std::string &pass_name, Phase phase);
+  void Register(const std::string &pass_name, const PatternPtr &pattern, const PatternPtr &target, bool requires_grad,
+                bool run_only_once);
+  void Unregister(const std::string &pass_name);
+  void GenNewParameter(const PatternPtr &parameter);
   PassGroupPtr GetPassGroup(Phase phase);
+  MatchResultPtr GetMatchResult() { return res_; }
+  void SetRenorm(bool should_renorm) { should_renorm_ = should_renorm; }
+  bool ShouldRenorm() { return should_renorm_; }
+  void SetReOpt(bool should_reopt) { should_reopt_ = should_reopt; }
+  bool ShouldReOpt() { return should_reopt_; }
+  void SetResource(pipeline::ResourcePtr resource) { resource_ = resource; }
+  pipeline::ResourcePtr GetResource() { return resource_; }
   void ClearRes();
+  void ClearPipelineRes() {
+    resource_ = nullptr;
+    Pattern::reset_gid();
+  }
 
  private:
+  bool should_renorm_ = true;
+  bool should_reopt_ = true;
+  MatchResultPtr res_;
+  pipeline::ResourcePtr resource_;
   static std::unordered_map<Phase, PassGroupPtr> phase_to_group_;
 };
 }  // namespace python_pass

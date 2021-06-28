@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,6 @@
 #include <unordered_map>
 
 #include "ir/func_graph.h"
-#include "ir/func_graph_cloner.h"
 #include "frontend/operator/ops.h"
 
 namespace mindspore {
@@ -29,7 +28,7 @@ namespace opt {
 namespace irpass {
 namespace internal {
 AnfNodePtr GenerateSwitchNode(const FuncGraphPtr &graph, const AnfNodePtr &cond, const AnfNodePtr &data,
-                              int switch_idx) {
+                              int64_t switch_idx) {
   auto switch_node = prim::GetPythonOps("geswitch", "mindspore.ops.functional")->cast<PrimitivePtr>();
   std::vector<AnfNodePtr> switch_nodes{NewValueNode(switch_node), data, cond};
   auto switch_apply = graph->NewCNode(switch_nodes);
@@ -63,7 +62,7 @@ bool InConvertWhiteList(const AnfNodePtr &node, size_t index) {
                                                                         {prim::kPrimCast, {2}},
                                                                         {prim::kPrimTranspose, {2}},
                                                                         {prim::kPrimOneHot, {2}},
-                                                                        {prim::kPrimGatherV2, {3}},
+                                                                        {prim::kPrimGather, {3}},
                                                                         {prim::kPrimReshape, {2}},
                                                                         {prim::kPrimAssign, {1}},
                                                                         {prim::kPrimAssignAdd, {1}},
@@ -85,7 +84,7 @@ bool InConvertWhiteList(const AnfNodePtr &node, size_t index) {
     }
   }
 
-  std::vector<PrimitivePtr> adapter_convert_ops = {prim::kPrimDepend, prim::kPrimControlDepend};
+  std::vector<PrimitivePtr> adapter_convert_ops = {prim::kPrimDepend, prim::kPrimLoad};
   for (auto &item : adapter_convert_ops) {
     if (IsPrimitiveCNode(node, item)) {
       return true;
@@ -151,6 +150,10 @@ FuncGraphPtr TransformGraphCondBranchNodes(
     for (size_t index = 0; index < inputs.size(); index++) {
       auto input_node = inputs[index];
       MS_EXCEPTION_IF_NULL(input_node);
+      if (HasAbstractMonad(input_node)) {
+        // Do not guard with switch for monad inputs.
+        continue;
+      }
       // for some ops input should not guard it with switch
       if (InConvertWhiteList(node, index)) {
         continue;
@@ -158,9 +161,9 @@ FuncGraphPtr TransformGraphCondBranchNodes(
 
       // If the input for node is not the graph belonged, or it is an ValueNode.
       // Bypass the Primitive node which is inputs[0].
-      if ((index >= 1 && inputs[index]->func_graph() != nullptr && inputs[index]->func_graph() != graph) ||
-          ((index >= 1 && inputs[index]->isa<ValueNode>()))) {
-        input_node = generate_func(graph, cond, inputs[index]);
+      if ((index >= 1 && input_node->func_graph() != nullptr && input_node->func_graph() != graph) ||
+          ((index >= 1 && input_node->isa<ValueNode>()))) {
+        input_node = generate_func(graph, cond, input_node);
         repl_node_inputs[std::pair<AnfNodePtr, size_t>(node, index)] = input_node;
         should_replace = true;
       }
@@ -187,11 +190,11 @@ struct SharedOp {
 inline tensor::TensorPtr GetConstData() { return MergeNetOutput.const_data; }
 inline void SetConstData(const tensor::TensorPtr &const_value) { MergeNetOutput.const_data = const_value; }
 
-inline CNodePtr GetSquareOp(int switch_idx) { return MergeNetOutput.square_ops[switch_idx]; }
-inline void SetSquareOp(int switch_idx, const CNodePtr &op) { MergeNetOutput.square_ops[switch_idx] = op; }
+inline CNodePtr GetSquareOp(int64_t switch_idx) { return MergeNetOutput.square_ops[switch_idx]; }
+inline void SetSquareOp(int64_t switch_idx, const CNodePtr &op) { MergeNetOutput.square_ops[switch_idx] = op; }
 
-inline CNodePtr GetMergeOp(int switch_idx) { return MergeNetOutput.merge_ops[switch_idx]; }
-inline void SetMergeOp(int switch_idx, const CNodePtr &op) { MergeNetOutput.merge_ops[switch_idx] = op; }
+inline CNodePtr GetMergeOp(int64_t switch_idx) { return MergeNetOutput.merge_ops[switch_idx]; }
+inline void SetMergeOp(int64_t switch_idx, const CNodePtr &op) { MergeNetOutput.merge_ops[switch_idx] = op; }
 
 inline void ResetSharedOp() {
   SetConstData(nullptr);
@@ -202,14 +205,14 @@ inline void ResetSharedOp() {
 }
 
 tensor::TensorPtr ConstData() {
-  std::vector<int> shp = {1};
-  tensor::TensorPtr const_data = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
-  auto *val = static_cast<int32_t *>(const_data->data_c());
+  std::vector<int64_t> shp = {1};
+  tensor::TensorPtr const_data = std::make_shared<tensor::Tensor>(kInt64->type_id(), shp);
+  auto *val = static_cast<int64_t *>(const_data->data_c());
   *val = 0;
   return const_data;
 }
 
-CNodePtr SquareOp(const FuncGraphPtr &graph, const AnfNodePtr &cond, int switch_idx,
+CNodePtr SquareOp(const FuncGraphPtr &graph, const AnfNodePtr &cond, int64_t switch_idx,
                   const tensor::TensorPtr &const_data) {
   auto PrimSquare = prim::GetPythonOps("square", "mindspore.ops.functional")->cast<PrimitivePtr>();
   // for the depended node , add two const data to merge the flow ,one for depended node with same switch,
@@ -223,7 +226,7 @@ CNodePtr SquareOp(const FuncGraphPtr &graph, const AnfNodePtr &cond, int switch_
   return square_op;
 }
 
-CNodePtr MergeNode(const FuncGraphPtr &graph, const AnfNodePtr &cond, int switch_idx,
+CNodePtr MergeNode(const FuncGraphPtr &graph, const AnfNodePtr &cond, int64_t switch_idx,
                    const tensor::TensorPtr &const_data, const CNodePtr &square_op) {
   // for the depended node , add two const data to merge the flow ,one for depended node with same switch,
   // the other use the opposite
@@ -240,10 +243,9 @@ CNodePtr MergeNode(const FuncGraphPtr &graph, const AnfNodePtr &cond, int switch
   return merge_op;
 }
 
-// construct a depend node with merge output node, merge(square_op(switch(ctrl_data)), switch(opposite_ctrl_data))
-// control_depend(output_node, square_op)
+// merge(square_op(switch(ctrl_data)), switch(opposite_ctrl_data))
 AnfNodePtr GenerateSwitchDependNode(const FuncGraphPtr &graph, const AnfNodePtr &cond, const AnfNodePtr &output_node,
-                                    int switch_idx) {
+                                    int64_t switch_idx) {
   tensor::TensorPtr const_data = GetConstData();
   if (const_data == nullptr) {
     const_data = ConstData();
@@ -256,54 +258,21 @@ AnfNodePtr GenerateSwitchDependNode(const FuncGraphPtr &graph, const AnfNodePtr 
     SetSquareOp(switch_idx, square_op);
   }
 
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  AnfNodePtrList inputs = {NewValueNode(prim::kPrimDepend), square_op, output_node};
+  auto depend_cnode = graph->NewCNode(inputs);
+  if (!manager->Replace(square_op, depend_cnode)) {
+    MS_LOG(EXCEPTION) << square_op->DebugString() << ", replace node failed.";
+  }
+
   CNodePtr merge_op = GetMergeOp(switch_idx);
   if (merge_op == nullptr) {
     merge_op = MergeNode(graph, cond, switch_idx, const_data, square_op);
     SetMergeOp(switch_idx, merge_op);
   }
 
-  std::vector<AnfNodePtr> control_depend_nodes{NewValueNode(prim::kPrimControlDepend), output_node, square_op};
-  auto control_depend_op = graph->NewCNode(control_depend_nodes);
-
-  std::vector<AnfNodePtr> depend_nodes{NewValueNode(prim::kPrimDepend), merge_op, control_depend_op};
-  auto depend_op = graph->NewCNode(depend_nodes);
-
-  return depend_op;
-}
-
-// construct a merge output and add dependency with the netoutput node from control_depend
-// we need to reserve the control_depend node, besides the generated merge node and control_depend node
-CNodePtr GenerateSwitchControlDependNode(const FuncGraphPtr &graph, const AnfNodePtr &cond,
-                                         const AnfNodePtr &ctrl_dep_node, const AnfNodePtr &ctrl_depend_dst,
-                                         int switch_idx) {
-  auto PrimMerge = prim::GetPythonOps("merge", "mindspore.ops.functional")->cast<PrimitivePtr>();
-  auto PrimSquare = prim::GetPythonOps("square", "mindspore.ops.functional")->cast<PrimitivePtr>();
-  std::vector<int> shp = {1};
-  tensor::TensorPtr const_data = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
-  auto *val = static_cast<int32_t *>(const_data->data_c());
-  *val = 0;
-  // for the control_depend netoutput node , add two const data to merge the flow ,one for depended node with same
-  // switch the other use the opposite
-  auto ctrl_data = NewValueNode(const_data);
-  auto oppsite_ctrl_data = NewValueNode(const_data);
-  auto ctrl_node = GenerateSwitchNode(graph, cond, ctrl_data, switch_idx);
-  auto opposite_ctrl_node = GenerateSwitchNode(graph, cond, oppsite_ctrl_data, 1 - switch_idx);
-
-  std::vector<AnfNodePtr> square_nodes{NewValueNode(PrimSquare), ctrl_node};
-  auto square_op = graph->NewCNode(square_nodes);
-
-  std::vector<AnfNodePtr> merge_nodes;
-  merge_nodes.push_back(NewValueNode(PrimMerge));
-  std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), square_op, opposite_ctrl_node};
-  merge_nodes.push_back(graph->NewCNode(make_tuple_nodes));
-  auto merge_output = graph->NewCNode(merge_nodes);
-
-  std::vector<AnfNodePtr> control_depend_nodes{NewValueNode(prim::kPrimControlDepend), ctrl_depend_dst, square_op};
-  auto cond_dep_output = graph->NewCNode(control_depend_nodes);
-
-  std::vector<AnfNodePtr> depended_make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), ctrl_dep_node, merge_output,
-                                                    cond_dep_output};
-  return graph->NewCNode(depended_make_tuple_nodes);
+  return merge_op;
 }
 
 // generate switch nodes for true graph node inputs
@@ -318,26 +287,12 @@ AnfNodePtr GenerateSwitchDependFalseNode(const FuncGraphPtr &graph, const AnfNod
   return GenerateSwitchDependNode(graph, cond, data, 0);
 }
 
-// generate switch nodes for true graph node inputs
-CNodePtr GenerateSwitchControlDependTrueNode(const FuncGraphPtr &graph, const AnfNodePtr &cond,
-                                             const AnfNodePtr &con_input, const AnfNodePtr &output) {
-  // for switch op ,the output is a tuple ,0-th is false_branch, 1-th is true branch
-  return GenerateSwitchControlDependNode(graph, cond, con_input, output, 1);
-}
-
-// generate switch nodes for false graph node inputs
-CNodePtr GenerateSwitchControlDependFalseNode(const FuncGraphPtr &graph, const AnfNodePtr &cond,
-                                              const AnfNodePtr &con_input, const AnfNodePtr &output) {
-  // for switch op ,the output is a tuple ,0-th is false_branch, 1-th is true branch
-  return GenerateSwitchControlDependNode(graph, cond, con_input, output, 0);
-}
-
-// to judge if the node used in ControlDepend is a net output node
+// to judge if the node used in Depend is a net output node
 bool IsNetOutputNode(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
   auto uses = manager->node_users()[node];
   bool is_output_node = true;
   for (auto &item : uses) {
-    if (IsPrimitiveCNode(item.first, prim::kPrimControlDepend) || IsPrimitiveCNode(item.first, prim::kPrimDepend)) {
+    if (IsPrimitiveCNode(item.first, prim::kPrimDepend)) {
       continue;
     }
     is_output_node = false;
@@ -350,8 +305,7 @@ bool IsNetOutputNode(const FuncGraphManagerPtr &manager, const AnfNodePtr &node)
 void GenerateReplNodeForDependMakeTuple(
   const AnfNodePtr &depended_node, const FuncGraphPtr &graph, const AnfNodePtr &cond,
   const std::shared_ptr<std::unordered_map<AnfNodePtr, AnfNodePtr>> &repl_node,
-  const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &generate_func,
-  const std::function<CNodePtr(FuncGraphPtr, AnfNodePtr, AnfNodePtr, AnfNodePtr)> &gen_ctl_depd_func) {
+  const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &generate_func) {
   MS_EXCEPTION_IF_NULL(graph->manager());
 
   auto make_tuple_inputs = depended_node->cast<CNodePtr>()->inputs();
@@ -363,26 +317,6 @@ void GenerateReplNodeForDependMakeTuple(
     auto depended_tuple_input_node = make_tuple_inputs[idx];
     if (IsPrimitiveCNode(depended_tuple_input_node->cast<CNodePtr>(), prim::kPrimDepend)) {
       new_make_tuple_nodes.push_back(depended_tuple_input_node);
-      continue;
-    }
-    if (IsPrimitiveCNode(depended_tuple_input_node->cast<CNodePtr>(), prim::kPrimControlDepend)) {
-      // only when the control depend input is not square op (the op to use as merge output)
-      auto control_inputs = depended_tuple_input_node->cast<CNodePtr>()->inputs();
-      if (control_inputs.size() != 3) {
-        MS_LOG(EXCEPTION) << "controldepend input size != 3, got " << control_inputs.size();
-      }
-      // control inputs: primitive, src, dst
-      auto dst_node = control_inputs[2];
-      if (!IsPrimitiveCNode(dst_node, prim::kPrimSquare) && IsNetOutputNode(graph->manager(), dst_node)) {
-        auto gen_node = gen_ctl_depd_func(graph, cond, make_tuple_inputs[idx], dst_node);
-        MS_EXCEPTION_IF_NULL(gen_node);
-        auto tuple_inputs = gen_node->inputs();
-        // add depended tuple inputs to new_make_tuple directly
-        for (size_t i = 1; i < tuple_inputs.size(); i++) {
-          new_make_tuple_nodes.push_back(tuple_inputs[i]);
-        }
-      }
-      replace_make_tuple = true;
       continue;
     }
 
@@ -405,33 +339,20 @@ void GenerateReplNodeForDependMakeTuple(
 void GenerateRepDepend(
   const CNodePtr &node, const FuncGraphPtr &graph, const AnfNodePtr &cond,
   const std::shared_ptr<std::unordered_map<AnfNodePtr, AnfNodePtr>> &repl_node,
-  const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &generate_func,
-  const std::function<CNodePtr(FuncGraphPtr, AnfNodePtr, AnfNodePtr, AnfNodePtr)> &gen_ctl_depd_func) {
+  const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &generate_func) {
   auto inputs = node->inputs();
-  if (inputs.size() != 3) {
+  if (inputs.size() != kDependInputSize) {
     MS_LOG(EXCEPTION) << "Inputs should be [depend, actual_value, depended_node].";
   }
 
   std::vector<AnfNodePtr> new_depened_inputs;
   // Inputs should be [depend, actual_value, depended_node]
-  auto depended_node = inputs[2];
+  auto depended_node = inputs[kDependAttachNodeIndex];
   new_depened_inputs.push_back(inputs[0]);
   new_depened_inputs.push_back(inputs[1]);
   // depended node should be make_tuple or a single depended node
   if (IsPrimitiveCNode(depended_node, prim::kPrimMakeTuple)) {
-    GenerateReplNodeForDependMakeTuple(depended_node, graph, cond, repl_node, generate_func, gen_ctl_depd_func);
-  } else if (IsPrimitiveCNode(depended_node, prim::kPrimControlDepend)) {
-    // only when the control depend input is not square op (the op to use as merge output)
-    auto control_inputs = depended_node->cast<CNodePtr>()->inputs();
-    // control inputs: primitive, src, dst
-    if (control_inputs.size() != 3) {
-      MS_LOG(EXCEPTION) << "controldepend input size != 3, got " << control_inputs.size();
-    }
-    auto dst_node = control_inputs[2];
-    if (!IsPrimitiveCNode(dst_node, prim::kPrimSquare) && IsNetOutputNode(graph->manager(), dst_node)) {
-      auto gen_node = gen_ctl_depd_func(graph, cond, depended_node, dst_node);
-      (*repl_node)[depended_node] = gen_node;
-    }
+    GenerateReplNodeForDependMakeTuple(depended_node, graph, cond, repl_node, generate_func);
   } else {
     // Check if there is only single user for depend_node.
     if (graph->manager()->node_users()[depended_node].size() == 1) {
@@ -445,11 +366,9 @@ void GenerateRepDepend(
 
 // generate depend node for netoutput node, to resolve the stream synchronize problem of ge
 // traverse all nodes of depend node, find the graph output node , generaete a merge node of (square, const)
-// and add control_depend of graph output node and square node.
 FuncGraphPtr TransformGraphDependNode(
   const FuncGraphPtr &graph, const AnfNodePtr &cond,
-  const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &gen_depend_func,
-  const std::function<CNodePtr(FuncGraphPtr, AnfNodePtr, AnfNodePtr, AnfNodePtr)> &gen_ctl_depd_func) {
+  const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &gen_depend_func) {
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
@@ -464,10 +383,10 @@ FuncGraphPtr TransformGraphDependNode(
     }
     if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
       auto cnode = node->cast<CNodePtr>();
-      if (cnode->size() != 3) {
-        MS_LOG(EXCEPTION) << "Dependnode input size != 3";
+      if (cnode->size() != kDependInputSize) {
+        MS_LOG(EXCEPTION) << "Dependnode input size != " << kDependInputSize;
       }
-      auto depended_node = cnode->input(2);
+      auto depended_node = cnode->input(kDependAttachNodeIndex);
       MS_EXCEPTION_IF_NULL(depended_node);
       if (!depended_node->isa<CNode>()) {
         continue;
@@ -475,7 +394,7 @@ FuncGraphPtr TransformGraphDependNode(
       if (IsPrimitiveCNode(depended_node, prim::kPrimDepend)) {
         continue;
       }
-      GenerateRepDepend(cnode, graph, cond, repl_node, gen_depend_func, gen_ctl_depd_func);
+      GenerateRepDepend(cnode, graph, cond, repl_node, gen_depend_func);
     }
   }
   ResetSharedOp();
@@ -491,12 +410,12 @@ FuncGraphPtr TransformGraphDependNode(
 
 FuncGraphPtr TransformGraphCondTrueBranchNodes(const FuncGraphPtr &graph, const AnfNodePtr &cond) {
   (void)TransformGraphCondBranchNodes(graph, cond, GenerateSwitchTrueNode);
-  return TransformGraphDependNode(graph, cond, GenerateSwitchDependTrueNode, GenerateSwitchControlDependTrueNode);
+  return TransformGraphDependNode(graph, cond, GenerateSwitchDependTrueNode);
 }
 
 FuncGraphPtr TransformGraphCondFalseBranchNodes(const FuncGraphPtr &graph, const AnfNodePtr &cond) {
   (void)TransformGraphCondBranchNodes(graph, cond, GenerateSwitchFalseNode);
-  return TransformGraphDependNode(graph, cond, GenerateSwitchDependFalseNode, GenerateSwitchControlDependFalseNode);
+  return TransformGraphDependNode(graph, cond, GenerateSwitchDependFalseNode);
 }
 
 // judge if the true and false graph output is compatible(they shall have same tuple size)
@@ -509,7 +428,7 @@ bool GraphOutputCompatible(const AbstractBasePtr &true_branch_abs, const Abstrac
     abstract::AbstractTuplePtr false_branch_tuple = false_branch_abs->cast<abstract::AbstractTuplePtr>();
     if (true_branch_tuple->elements().size() != false_branch_tuple->elements().size()) {
       MS_LOG(ERROR) << "true branch size:" << true_branch_tuple->elements().size()
-                    << ", not equal to false banch size:" << false_branch_tuple->elements().size() << " ";
+                    << ", not equal to false branch size:" << false_branch_tuple->elements().size() << " ";
       return false;
     }
     bool all_compatible = true;
@@ -526,57 +445,64 @@ bool GraphOutputCompatible(const AbstractBasePtr &true_branch_abs, const Abstrac
   return (*true_branch_type == *false_branch_type);
 }
 
-AnfNodePtr GenerateMergeNodes(const AnfNodePtr &true_output_node, const AnfNodePtr &false_output_node,
-                              const AbstractBasePtr &true_graph_output_abs,
-                              const AbstractBasePtr &false_graph_output_abs, const FuncGraphPtr &switch_graph,
-                              const AnfNodePtr &cond) {
-  MS_EXCEPTION_IF_NULL(true_graph_output_abs);
-  MS_EXCEPTION_IF_NULL(false_graph_output_abs);
-  MS_EXCEPTION_IF_NULL(cond);
+// block_nodes[0]: condition node
+// block_nodes[1]: true branch node
+// block_nodes[2]: false branch node
+// branch_output_abs[0]: true branch abstract
+// branch_output_abs[1]: false branch abstract
+AnfNodePtr GenerateMergeNodes(const std::vector<AnfNodePtr> &block_nodes,
+                              const std::vector<AbstractBasePtr> &branch_output_abs, const FuncGraphPtr &switch_graph) {
+  MS_EXCEPTION_IF_NULL(branch_output_abs[0]);
+  MS_EXCEPTION_IF_NULL(branch_output_abs[1]);
+  MS_EXCEPTION_IF_NULL(block_nodes[0]);
   MS_EXCEPTION_IF_NULL(switch_graph);
   auto PrimMerge = prim::GetPythonOps("merge", "mindspore.ops.functional")->cast<PrimitivePtr>();
   MS_EXCEPTION_IF_NULL(PrimMerge);
 
-  if (!true_graph_output_abs->isa<abstract::AbstractTuple>()) {
+  if (!branch_output_abs[0]->isa<abstract::AbstractTuple>()) {
     std::vector<AnfNodePtr> merge_nodes;
     merge_nodes.push_back(NewValueNode(PrimMerge));
-    std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), true_output_node, false_output_node};
+    std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), block_nodes[1], block_nodes[2]};
     merge_nodes.push_back(switch_graph->NewCNode(make_tuple_nodes));
     std::vector<AnfNodePtr> tuple_getitem_nodes{NewValueNode(prim::kPrimTupleGetItem),
-                                                switch_graph->NewCNode(merge_nodes), NewValueNode(MakeValue(0))};
+                                                switch_graph->NewCNode(merge_nodes),
+                                                NewValueNode(MakeValue(static_cast<int64_t>(0)))};
     return switch_graph->NewCNode(tuple_getitem_nodes);
   } else {
-    abstract::AbstractTuplePtr true_branch_tuple = true_graph_output_abs->cast<abstract::AbstractTuplePtr>();
-    abstract::AbstractTuplePtr false_branch_tuple = false_graph_output_abs->cast<abstract::AbstractTuplePtr>();
+    auto true_branch_tuple = branch_output_abs[0]->cast<abstract::AbstractTuplePtr>();
+    auto false_branch_tuple = branch_output_abs[1]->cast<abstract::AbstractTuplePtr>();
 
     std::vector<AnfNodePtr> make_tuple_nodes;
     make_tuple_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
     for (size_t i = 0; i < true_branch_tuple->elements().size(); i++) {
-      std::vector<AnfNodePtr> true_getitem_nodes{NewValueNode(prim::kPrimTupleGetItem), true_output_node,
-                                                 NewValueNode(MakeValue(SizeToInt(i)))};
+      std::vector<AnfNodePtr> true_getitem_nodes{NewValueNode(prim::kPrimTupleGetItem), block_nodes[1],
+                                                 NewValueNode(MakeValue(SizeToLong(i)))};
       auto true_node = switch_graph->NewCNode(true_getitem_nodes);
-      std::vector<AnfNodePtr> false_getitem_nodes{NewValueNode(prim::kPrimTupleGetItem), false_output_node,
-                                                  NewValueNode(MakeValue(SizeToInt(i)))};
+      std::vector<AnfNodePtr> false_getitem_nodes{NewValueNode(prim::kPrimTupleGetItem), block_nodes[2],
+                                                  NewValueNode(MakeValue(SizeToLong(i)))};
       auto false_node = switch_graph->NewCNode(false_getitem_nodes);
 
-      auto merge_node = GenerateMergeNodes(true_node, false_node, true_branch_tuple->elements()[i],
-                                           false_branch_tuple->elements()[i], switch_graph, cond);
+      auto merge_node = GenerateMergeNodes(
+        {
+          block_nodes[0],
+          true_node,
+          false_node,
+        },
+        {true_branch_tuple->elements()[i], false_branch_tuple->elements()[i]}, switch_graph);
       make_tuple_nodes.push_back(merge_node);
     }
     return switch_graph->NewCNode(make_tuple_nodes);
   }
 }
 
-AnfNodePtr TransformMergeBranches(const AnfNodePtr &true_output_node, const AnfNodePtr &false_output_node,
-                                  const AbstractBasePtr &true_graph_output_abs,
-                                  const AbstractBasePtr &false_graph_output_abs, const AnfNodePtr &cond,
-                                  const FuncGraphPtr &switch_graph) {
-  if (!GraphOutputCompatible(true_graph_output_abs, false_graph_output_abs)) {
-    MS_LOG(EXCEPTION) << "Switch output branch not compatible, true:" << true_graph_output_abs->ToString()
-                      << "， false:" << false_graph_output_abs->ToString();
+AnfNodePtr TransformMergeBranches(const std::vector<AnfNodePtr> &block_nodes,
+                                  const std::vector<AbstractBasePtr> &branch_output_abs,
+                                  const FuncGraphPtr &func_graph) {
+  if (!GraphOutputCompatible(branch_output_abs[0], branch_output_abs[1])) {
+    MS_LOG(EXCEPTION) << "Switch output branch not compatible, true:" << branch_output_abs[0]->ToString()
+                      << "， false:" << branch_output_abs[1]->ToString();
   }
-  return GenerateMergeNodes(true_output_node, false_output_node, true_graph_output_abs, false_graph_output_abs,
-                            switch_graph, cond);
+  return GenerateMergeNodes(block_nodes, branch_output_abs, func_graph);
 }
 }  // namespace internal
 }  // namespace irpass

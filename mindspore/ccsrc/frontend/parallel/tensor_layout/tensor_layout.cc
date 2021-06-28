@@ -21,7 +21,7 @@
 #include "ir/value.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/status.h"
-#include "frontend/parallel/tensor_layout/array.h"
+#include "frontend/parallel/context.h"
 #include "frontend/parallel/tensor_layout/shape_util.h"
 #include "utils/log_adapter.h"
 
@@ -59,7 +59,11 @@ Status TensorLayout::Init(const Arrangement &device_arrangement, const Map &tens
     MS_LOG(DEBUG) << "standard tensor layout " << this->StandardToString();
     return Status::SUCCESS;
   } else {
-    MS_LOG(ERROR) << "invalid origin tensor layout " << this->OriginToString();
+    if (layout_transfer_) {
+      MS_LOG(DEBUG) << "invalid origin tensor layout " << this->OriginToString();
+    } else {
+      MS_LOG(ERROR) << "invalid origin tensor layout " << this->OriginToString();
+    }
     return Status::FAILED;
   }
 }
@@ -91,16 +95,20 @@ bool TensorLayout::IsValidTensorLayout() const {
     return false;
   }
   if (!TensorShapeDimensionIsDividedBySplitDeviceDimension()) {
-    MS_LOG(ERROR) << "TensorShapeDimensionIsDividedBySplitDeviceDimension failed!";
+    if (layout_transfer_) {
+      MS_LOG(DEBUG) << "TensorShapeDimensionIsDividedBySplitDeviceDimension failed!";
+    } else {
+      MS_LOG(ERROR) << "TensorShapeDimensionIsDividedBySplitDeviceDimension failed!";
+    }
     return false;
   }
   return true;
 }
 
 bool TensorLayout::TensorShapeDimensionIsDividedBySplitDeviceDimension() const {
-  for (uint32_t i = 0; i < tensor_map_.GetDimSize(); i++) {
+  for (uint64_t i = 0; i < tensor_map_.GetDimSize(); i++) {
     if (tensor_map_.GetDimByIdx(i) != -1) {
-      int32_t divisor = GetSliceNumByTensorDimensionIndex(i);
+      int64_t divisor = GetSliceNumByTensorDimensionIndex(i);
       if (divisor == 0) {
         MS_LOG(ERROR) << "GetSliceNumByTensorDimensionIndex is 0";
         return false;
@@ -120,9 +128,9 @@ void TensorLayout::RemoveElementEqualToOneInDeviceArrangement() {
   size_t dev_num_left = device_arrangement_origin_.GetDimSize();
   for (size_t i = 0; i < dev_num; i++) {
     if (device_arrangement_origin_.GetDimByIdx(i) == 1) {
-      int32_t idx = GetTensorDimensionIndexByDeviceDimensionIndex(static_cast<int64_t>(dev_num - 1 - i));
+      int64_t idx = GetTensorDimensionIndexByDeviceDimensionIndex(static_cast<int64_t>(dev_num - 1 - i));
       if (idx != -1) {
-        tensor_map_shape[static_cast<uint32_t>(idx)] = -1;
+        tensor_map_shape[static_cast<uint64_t>(idx)] = -1;
       }
       for (auto &value : tensor_map_shape) {
         if (value >= SizeToLong(dev_num_left) - 1 - static_cast<int64_t>(i)) {
@@ -139,18 +147,18 @@ void TensorLayout::RemoveElementEqualToOneInDeviceArrangement() {
 }
 
 // if idx is not in tensor_map, return -1
-int32_t TensorLayout::GetTensorDimensionIndexByDeviceDimensionIndex(int64_t idx) const {
+int64_t TensorLayout::GetTensorDimensionIndexByDeviceDimensionIndex(int64_t idx) const {
   return tensor_map_.GetIndexByValue(idx);
 }
 
 // tensor_map_.GetDimByIdx(idx) should not be -1
-int32_t TensorLayout::GetSliceDeviceDimensionByTensorDimensionIndex(uint32_t idx) const {
-  return static_cast<int32_t>(device_arrangement_.GetDimSize()) - 1 - tensor_map_.GetDimByIdx(idx);
+int64_t TensorLayout::GetSliceDeviceDimensionByTensorDimensionIndex(uint64_t idx) const {
+  return static_cast<int64_t>(device_arrangement_.GetDimSize()) - 1 - tensor_map_.GetDimByIdx(idx);
 }
 
 // tensor_map_.GetDimByIdx(idx) should not be -1
-int32_t TensorLayout::GetSliceNumByTensorDimensionIndex(uint32_t idx) const {
-  return device_arrangement_.GetDimByIdx(static_cast<uint32_t>(GetSliceDeviceDimensionByTensorDimensionIndex(idx)));
+int64_t TensorLayout::GetSliceNumByTensorDimensionIndex(uint64_t idx) const {
+  return device_arrangement_.GetDimByIdx(static_cast<uint64_t>(GetSliceDeviceDimensionByTensorDimensionIndex(idx)));
 }
 
 std::shared_ptr<TensorLayout> TensorLayout::ExpandTensorShape(const Arrangement &expanded_shape) const {
@@ -181,11 +189,11 @@ std::shared_ptr<Arrangement> TensorLayout::ComputeArrangementByExpandedShape(con
   }
   std::vector<Arrangement> re_map_expand_list;
   Arrangement empty_arrangement;
-  for (int32_t i = static_cast<int32_t>(device_arrangement_.GetDimSize()) - 1; i >= 0; i--) {
+  for (int64_t i = static_cast<int64_t>(device_arrangement_.GetDimSize()) - 1; i >= 0; i--) {
     if (tensor_map_.GetIndexByValue(i) < 0) {
       re_map_expand_list.push_back(empty_arrangement);
     } else {
-      re_map_expand_list.push_back((*expand_list_ptr)[IntToUint(tensor_map_.GetIndexByValue(i))]);
+      re_map_expand_list.push_back((*expand_list_ptr)[LongToUlong(tensor_map_.GetIndexByValue(i))]);
     }
   }
   std::shared_ptr<Arrangement> new_arrangement_ptr =
@@ -215,6 +223,7 @@ std::shared_ptr<TensorLayout> TensorLayout::ExpandTensorShapeWithoutExtendDevice
     return nullptr;
   }
   TensorLayout tensor_layout_new;
+  tensor_layout_new.set_layout_transfer(true);
   Status status = tensor_layout_new.Init(device_arrangement_, *tensor_map_new_ptr, expanded_shape);
   if (status != Status::SUCCESS) {
     return nullptr;
@@ -318,7 +327,7 @@ Arrangement TensorLayout::slice_shape() const {
     if (dim == -1) {
       shape.push_back(num);
     } else {
-      int64_t divisor = device_arrangement_.GetDimByReverseIdx(IntToUint(dim));
+      int64_t divisor = device_arrangement_.GetDimByReverseIdx(LongToUlong(dim));
       shape.push_back(num / divisor);
     }
   }
@@ -349,26 +358,31 @@ bool TensorLayout::operator==(const TensorLayout &t1) const {
   return (IsSameDeviceArrangement(t1) && IsSameTensorMap(t1) && IsSameTensorShape(t1));
 }
 
+bool TensorLayout::operator!=(const TensorLayout &t1) const {
+  return !(IsSameDeviceArrangement(t1) && IsSameTensorMap(t1) && IsSameTensorShape(t1));
+}
+
 /*
  * remove elements equal to 1 in tensor_shape, if all elements are 1, squeeze the tensor_shape to [ 1 ]
  * example 1:
- * original tensor layout:
- * device arrangement = [ 8 ]
- * tensor map = [ 0 -1 -1 -1 ]
- * tensor shape = [ 128 64 1 1 ]
- * return tensor layout:
- * device arrangement = [ 8 ]
- * tensor map = [ 0 -1 ]
- * tensor shape = [ 128 64 ]
+ *  original tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ 0 -1 -1 -1 ]
+ *    tensor shape = [ 128 64 1 1 ]
+ *  return tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ 0 -1 ]
+ *    tensor shape = [ 128 64 ]
  *
  * example 2:
- * device arrangement = [ 8 ]
- * tensor map = [ -1 -1 -1 -1 ]
- * tensor shape = [ 1 1 1 1 ]
- * return tensor layout:
- * device arrangement = [ 8 ]
- * tensor map = [ -1 ]
- * tensor shape = [ 1 ]
+ *  original tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ -1 -1 -1 -1 ]
+ *    tensor shape = [ 1 1 1 1 ]
+ *  return tensor layout:
+ *    device arrangement = [ 8 ]
+ *    tensor map = [ -1 ]
+ *    tensor shape = [ 1 ]
  */
 TensorLayout TensorLayout::SqueezeShape() const {
   TensorLayout out;
@@ -389,6 +403,53 @@ TensorLayout TensorLayout::SqueezeShape() const {
   out_map = tensor_map_.SqueezeMapByIdxList(squeeze_list);
   (void)out.Init(device_arrangement_, out_map, out_shape);
   return out;
+}
+
+TensorLayout TensorLayout::TransferRepeatLayout() const {
+  Shape dev_mat(device_arrangement_origin_.array());
+  Shape tensor_map(tensor_map_origin_.GetDimSize(), -1);
+  Shape tensor_shape(tensor_shape_origin_.array());
+  TensorLayout repeat;
+  repeat.InitFromVector(dev_mat, tensor_map, tensor_shape);
+  return repeat;
+}
+
+// Generate a totally shard tensor slice shape for parallel optimizer
+Status TensorLayout::GenerateOptShardSliceShape() {
+  MS_LOG(INFO) << "layout for GetOptShardSliceShape is " << StandardToString();
+  Shape dev_max = device_arrangement_.array();
+  Shape tensor_map = tensor_map_.array();
+  Shape repeated_dev;
+  for (size_t i = 0; i < dev_max.size(); i++) {
+    if (tensor_map_.GetIndexByValue(static_cast<int64_t>(i)) == MAP_NONE) {
+      repeated_dev.push_back(dev_max[dev_max.size() - 1 - i]);
+      dev_max[dev_max.size() - 1 - i] = 1;
+    }
+  }
+  if (repeated_dev.empty()) {
+    MS_LOG(INFO) << "Tensor is totally shard already.";
+    return Status::FAILED;
+  }
+  int64_t repeated_num =
+    std::accumulate(repeated_dev.begin(), repeated_dev.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
+  int64_t split_num;
+  int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
+  if (optimizer_weight_shard_size != -1) {
+    repeated_num = optimizer_weight_shard_size;
+  }
+  if (tensor_map[0] == MAP_NONE) {
+    split_num = repeated_num;
+  } else {
+    split_num = dev_max[dev_max.size() - 1 - static_cast<size_t>(tensor_map[0])] * repeated_num;
+  }
+  if (tensor_shape_.array()[0] % split_num != 0) {
+    MS_LOG(INFO) << "Tensor could not be shard on the first dimension.";
+    return Status::FAILED;
+  }
+  Shape origin_slice_shape = slice_shape().array();
+  origin_slice_shape[0] = tensor_shape_.array()[0] / split_num;
+  opt_shard_slice_shape_ = origin_slice_shape;
+  return Status::SUCCESS;
 }
 }  // namespace parallel
 }  // namespace mindspore

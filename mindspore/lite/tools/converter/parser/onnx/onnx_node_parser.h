@@ -14,30 +14,51 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_NODE_PARSER_H
-#define MS_ONNX_NODE_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
 
 #include <string>
+#include <utility>
+#include <vector>
 #include "google/protobuf/message.h"
-#include "mindspore/lite/tools/converter/proto/onnx.pb.h"
-#include "tools/common/node_util.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
-
-// using namespace std;
+#include "proto/onnx.pb.h"
+#include "include/errorcode.h"
+#include "src/common/log_adapter.h"
+#include "schema/inner/model_generated.h"
+#include "ir/dtype/type_id.h"
+#include "ops/primitive_c.h"
+#include "mindspore/core/utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace lite {
 class OnnxNodeParser {
  public:
-  explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName) {}
+  explicit OnnxNodeParser(std::string nodeName) : name(std::move(nodeName)) {}
+
   virtual ~OnnxNodeParser() = default;
-  virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) = 0;
+
+  virtual ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+    return nullptr;
+  }
+
+  static STATUS set_opset_version(int version) {
+    opset_version_ = version;
+    return RET_OK;
+  }
+  static int opset_version() { return opset_version_; }
 
  protected:
-  schema::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
-  const std::string &name;
+  static mindspore::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
+
+  static STATUS GetPadMode(const onnx::AttributeProto &onnx_node_attr, std::string *mode);
+
+  STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
+
+  const std::string name;
+
+ private:
+  static int opset_version_;
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MS_ONNX_NODE_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H

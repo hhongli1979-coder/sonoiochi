@@ -18,56 +18,69 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONVOLUTION_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/int8/conv_int8.h"
+#include "src/common/utils.h"
+#include "nnacl/int8/conv_int8.h"
 
 namespace mindspore::kernel {
 class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  ConvolutionInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+  ConvolutionInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                           const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionInt8CPUKernel() override {
+    FreeQuantParam();
     if (packed_weight_ != nullptr) {
       free(packed_weight_);
-    }
-    if (packed_input_ != nullptr) {
-      free(packed_input_);
+      packed_weight_ = nullptr;
     }
     if (input_sum_ != nullptr) {
       free(input_sum_);
+      input_sum_ = nullptr;
     }
-    if (tmp_dst_ != nullptr) {
-      free(tmp_dst_);
+    if (filter_zp_ptr_ != nullptr) {
+      free(filter_zp_ptr_);
+      filter_zp_ptr_ = nullptr;
     }
-    if (tmp_out_ != nullptr) {
-      free(tmp_out_);
-    }
-    FreeQuantParam();
-  };
+  }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
   int RunImpl(int task_id);
   void CheckSupportOptimize();
-  int InitOpt();
-  int InitWeightBiasOpt();
-  int InitTmpBufferOpt();
   int InitWeightBias();
   int InitTmpBuffer();
-  void ConfigInputOutput();
 
  private:
+  void FreeTmpBuffer() {
+    if (packed_input_ != nullptr) {
+      ctx_->allocator->Free(packed_input_);
+      packed_input_ = nullptr;
+    }
+    if (matmul_packed_input_ != nullptr) {
+      ctx_->allocator->Free(matmul_packed_input_);
+      matmul_packed_input_ = nullptr;
+    }
+    if (tmp_dst_ != nullptr) {
+      ctx_->allocator->Free(tmp_dst_);
+      tmp_dst_ = nullptr;
+    }
+    if (tmp_out_ != nullptr) {
+      ctx_->allocator->Free(tmp_out_);
+      tmp_out_ = nullptr;
+    }
+  }
   bool support_optimize_ = true;
   int8_t *packed_weight_ = nullptr;
   int8_t *packed_input_ = nullptr;
+  int8_t *matmul_packed_input_ = nullptr;
+  int32_t *filter_zp_ptr_ = nullptr; /* per-oc */
   int32_t *input_sum_ = nullptr;
   int32_t *tmp_dst_ = nullptr;
   int8_t *tmp_out_ = nullptr;
-  GEMM_FUNC gemm_func_ = nullptr;
+  MATMUL_OPT_R_FUNC matmul_func_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

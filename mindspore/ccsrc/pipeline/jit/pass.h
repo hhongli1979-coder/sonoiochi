@@ -24,19 +24,31 @@
 #include "pipeline/jit/resource.h"
 
 namespace mindspore {
+namespace opt {
+namespace irpass {
+class OptimizeIRPassLib;
+}  // namespace irpass
+}  // namespace opt
+
 namespace pipeline {
 using PassItem = std::pair<std::string, std::function<bool(ResourcePtr)>>;
 
 extern std::vector<PassItem> kGePasses;
 extern std::vector<PassItem> kVmPasses;
+extern std::vector<PassItem> kInlinePasses;
 extern std::vector<PassItem> kPynativePasses;
 
 bool CconvPass(const ResourcePtr &res);
+bool PipelineSplitPass(const ResourcePtr &res);
 bool ValidatePass(const ResourcePtr &res);
 bool ConvertPrepareAdapt(const ResourcePtr &res);
-bool AddControlDependPass(const ResourcePtr &res);
+bool AddCacheEmbeddingPass(const ResourcePtr &res);
 bool InferenceOptPreparePass(const ResourcePtr &res);
 void ReclaimOptimizer();
+bool PynativeOptPass(const ResourcePtr &res);
+FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &res);
+FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &res);
+FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res);
 }  // namespace pipeline
 }  // namespace mindspore
 

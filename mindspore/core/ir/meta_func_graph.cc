@@ -23,7 +23,6 @@
 
 // namespace to support intermediate representation definition
 namespace mindspore {
-
 abstract::AbstractBasePtr MetaFuncGraph::ToAbstract() {
   return std::make_shared<abstract::MetaFuncGraphAbstractClosure>(shared_from_base<MetaFuncGraph>());
 }
@@ -31,7 +30,7 @@ abstract::AbstractBasePtr MetaFuncGraph::ToAbstract() {
 FuncGraphPtr MetaFuncGraph::GenerateStubFunc(const TypePtrList &types) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool enable_sparse = context->enable_sparse();
+  bool enable_sparse = context->get_param<bool>(MS_CTX_ENABLE_SPARSE);
   if (!enable_sparse) {
     return nullptr;
   }

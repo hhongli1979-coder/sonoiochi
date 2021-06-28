@@ -18,11 +18,12 @@
 #include <algorithm>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/helper.h"
+#include "runtime/device/kernel_runtime_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace memswap {
-bool MemSwapManager::Init(const mindspore::session::KernelGraph *kernel_graph, size_t swap_mem_size) {
+bool MemSwapManager::Init(const mindspore::session::KernelGraph *kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   execution_order_ = kernel_graph->execution_order();
   kernel_graph_ = kernel_graph;
@@ -36,7 +37,8 @@ bool MemSwapManager::Init(const mindspore::session::KernelGraph *kernel_graph, s
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto output_sizes = kernel_mod->GetOutputSizeList();
 
-    for (size_t output_idx = 0; output_idx < AnfAlgo::GetOutputTensorNum(kernel); ++output_idx) {
+    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+    for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
       TensorInfo tensor_info = {output_sizes[output_idx], kernel, output_idx};
       ordered_tensors_.push_back(tensor_info);
     }
@@ -106,7 +108,8 @@ void MemSwapManager::RetreatSwapThreshold() {
     if (update_one_decay_step) {
       distance_threshold_ -= distance_decay_step_;
     } else if (distance_threshold_ >= kDistanceLowerBound) {
-      size_t new_distance_decay_step = (distance_threshold_ - kDistanceLowerBound) / 4;
+      static constexpr size_t kDistanceDecayStepFactor = 4;
+      size_t new_distance_decay_step = (distance_threshold_ - kDistanceLowerBound) / kDistanceDecayStepFactor;
       if (new_distance_decay_step < 1) {
         new_distance_decay_step = 1;
       }
@@ -191,6 +194,33 @@ bool MemSwapManager::IsCommunicationRelevantOp(const AnfNodePtr &kernel) const {
   return adjacent_with_communication_op;
 }
 
+bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor.kernel_);
+  if (AnfAlgo::IsInplaceNode(tensor.kernel_, "inplace_algo") || AnfAlgo::IsInplaceNode(tensor.kernel_, "skip")) {
+    return true;
+  }
+
+  MS_EXCEPTION_IF_NULL(kernel_graph_);
+  const auto &graph_manager = kernel_graph_->manager();
+  MS_EXCEPTION_IF_NULL(graph_manager);
+  NodeUsersMap &user_map = graph_manager->node_users();
+
+  auto users = user_map.find(tensor.kernel_);
+  for (const auto &user : users->second) {
+    if (!AnfAlgo::IsInplaceNode(user.first, "aggregate")) {
+      continue;
+    }
+
+    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user.first, IntToSize(user.second));
+    if (tensor.output_idx_ == kernel_with_index.second) {
+      MS_LOG(INFO) << " [inplace optimizer] tensor: " << tensor.kernel_->DebugString()
+                   << "output idx: " << tensor.output_idx_ << " used by aggregate node: " << user.first->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
 void MemSwapManager::SaveUserKernelTopoOrder() {
   MS_EXCEPTION_IF_NULL(kernel_graph_);
   const auto &graph_manager = kernel_graph_->manager();
@@ -209,8 +239,12 @@ void MemSwapManager::SaveUserKernelTopoOrder() {
         continue;
       }
 
+      if (opt::IsNopNode(user_kernel)) {
+        continue;
+      }
+
       size_t user_kernel_topo_sort = SearchKernelExecutionInfo(user_kernel).topo_order_;
-      auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user_kernel, node_pair.second - 1);
+      auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user_kernel, IntToSize(node_pair.second - 1));
       auto &output_idx = kernel_with_index.second;
       if (kernel_with_index.first.get() != kernel.get()) {
         MS_LOG(EXCEPTION) << "Save user kernel topo order failed for op[" << AnfAlgo::GetCNodeName(kernel) << "]";
@@ -231,7 +265,10 @@ void MemSwapManager::AddSwapInfo() {
     }
 
     const AnfNodePtr &kernel = tensor.kernel_;
-    if (IsCommunicationRelevantOp(kernel)) {
+    bool filter = IsCommunicationRelevantOp(kernel) || IsInplaceRelevantOp(tensor);
+    if (filter) {
+      MS_LOG(INFO) << " [inplace optimizer] ignore swap tensor: " << kernel->DebugString() << ", index"
+                   << tensor.output_idx_;
       continue;
     }
 
@@ -307,11 +344,16 @@ bool MemSwapManager::RetreatSwapInfo() {
   if (!trigger_swap_) {
     trigger_swap_ = true;
   }
+  if (retreat_count_ > kRetreatCountMax) {
+    MS_LOG(ERROR) << "RetreatSwapInfo exceed upper bound of count";
+    return false;
+  }
+  retreat_count_++;
+
   if (swap_info_already_set_) {
     ResetSwapInfo();
     RetreatSwapThreshold();
     if (tensor_size_threshold_idx_ == ordered_tensors_.size() - 1 && distance_threshold_ < kDistanceLowerBound) {
-      MS_LOG(ERROR) << "Retreat swap info failed";
       return false;
     }
   } else {
@@ -360,7 +402,7 @@ void MemSwapManager::CacheCurSwapInfoSet(const AnfNodePtr &kernel) {
   size_t swap_in_task_cnt = 0;
   for (auto &mem_swap_info : mem_swap_info_set) {
     if (mem_swap_info.swap_kind_ == SwapKind::kHostToDevice) {
-      (void)mem_swap_info_cache_list_.push_back(mem_swap_info);
+      mem_swap_info_cache_list_.push_back(mem_swap_info);
       kernel_first_move_cache_map_[kernel.get()].push_back(true);
       swap_in_task_cnt++;
     }
@@ -419,13 +461,13 @@ size_t MemSwapManager::BestSwapInPerformPos(const AnfNodePtr &trigger_kernel, co
   return pos;
 }
 
-void MemSwapManager::MoveSwapInfoPos(size_t des_pos, size_t src_pos, const MemSwapInfo &mem_swap_info) {
-  if (des_pos == src_pos) {
+void MemSwapManager::MoveSwapInfoPos(size_t dest_pos, size_t src_pos, const MemSwapInfo &mem_swap_info) {
+  if (dest_pos == src_pos) {
     MS_LOG(EXCEPTION) << "destination pos can not equal source pos";
   }
-  auto des_kernel = QueryKernelByTopoOrder(des_pos);
+  auto dest_kernel = QueryKernelByTopoOrder(dest_pos);
   auto src_kernel = QueryKernelByTopoOrder(src_pos);
-  AddKernelMemSwapInfo(des_kernel, mem_swap_info);
+  AddKernelMemSwapInfo(dest_kernel, mem_swap_info);
   RemoveKernelMemSwapInfo(src_kernel, mem_swap_info);
 }
 

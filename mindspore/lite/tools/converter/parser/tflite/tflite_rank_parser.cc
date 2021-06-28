@@ -17,33 +17,16 @@
 #include "tools/converter/parser/tflite/tflite_rank_parser.h"
 #include <vector>
 #include <memory>
+#include "ops/rank.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteRankParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                              const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                              const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                              schema::CNodeT *op,
-                              TensorCache *tensor_cache,
-                              bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteRankParser";
-  std::unique_ptr<schema::RankT> attr(new schema::RankT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsRankOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
-  }
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Rank;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+ops::PrimitiveC *TfliteRankParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Rank>();
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteRankParser("Rank", new TfliteRankParser());
+TfliteNodeRegister g_tfliteRankParser(tflite::BuiltinOperator_RANK, new TfliteRankParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

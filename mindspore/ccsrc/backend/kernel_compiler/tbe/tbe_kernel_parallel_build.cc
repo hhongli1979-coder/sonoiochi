@@ -15,69 +15,44 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
-
 #include <memory>
-#include <map>
 #include <set>
 #include <algorithm>
 #include <vector>
 #include <string>
-
 #include "utils/ms_context.h"
 #include "backend/kernel_compiler/tbe/tbe_adapter.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_mod.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "./common.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace kernel {
 using mindspore::kernel::tbe::TbeUtils;
-
-bool TbeOpParallelPreBuild(const std::vector<AnfNodePtr> &anf_nodes) {
-  auto build_manger = std::make_shared<ParallelBuildManager>();
-  MS_EXCEPTION_IF_NULL(build_manger);
-  for (const auto &anf_node : anf_nodes) {
-    // gen kernel json
-    MS_EXCEPTION_IF_NULL(anf_node);
-    nlohmann::json kernel_json;
-    TbeKernelJsonCreator creator(OP_PRE_COMPILE);
-    if (!creator.GenTbeSingleKernelJson(anf_node, &kernel_json)) {
-      MS_LOG(ERROR) << "GenTbeSingleKernelJson failed";
-      return false;
-    }
-    kernel_json["compile_type"] = "pre_build";
-    // op build
-    auto task_id = build_manger->StartCompileOp(kernel_json);
-    build_manger->SavePreTaskInfo(task_id, anf_node);
-  }
-  while (!build_manger->IsAllPreTaskFinish()) {
-    int task_id = -1;
-    std::string task_result;
-    std::string pre_build_result;
-    auto ret = build_manger->WaitOne(&task_id, &task_result, &pre_build_result);
-    if (!ret) {
-      MS_EXCEPTION(ArgumentError) << "Pre Build Failed. wait one ret:" << ret << ", task id:" << task_id;
-    }
-
-    if (task_result != "Success") {
-      MS_EXCEPTION(ArgumentError) << "task pre compile Failed, task id:" << task_id << ", cause:" << task_result;
-    }
-
-    build_manger->PreTaskFinishProcess(task_id, pre_build_result);
-  }
-  return true;
-}
-
 bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
   auto build_manger = std::make_shared<ParallelBuildManager>();
   MS_EXCEPTION_IF_NULL(build_manger);
-  set<std::string> processed_kernel;
+  static std::set<std::string> processed_kernel = {};
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto tune_mode = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
+  std::string offline_tune = common::GetEnv("ENABLE_TUNE_DUMP");
+  if (!offline_tune.empty()) {
+    for (size_t j = 0; j < offline_tune.length(); j++) {
+      offline_tune[j] = tolower(offline_tune[j]);
+    }
+    if (!(offline_tune == "true" || offline_tune == "false")) {
+      MS_LOG(ERROR) << "The value of ENABLE_TUNE_DUMP must be 'true' or 'false'";
+      return false;
+    }
+  }
+
   for (const auto &anf_node : anf_nodes) {
     // gen kernel json
-    tbe::TbeAdapter::SetTbeAttrsForTransDataOp(anf_node);
     if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
       continue;
     }
@@ -86,16 +61,17 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     TbeKernelJsonCreator creator(SINGLE_BUILD);
     if (!creator.GenTbeSingleKernelJson(anf_node, &kernel_json)) {
       MS_LOG(ERROR) << "GenTbeSingleKernelJson failed";
+      TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump());
       return false;
     }
     // get size
     std::vector<size_t> input_size_list;
     std::vector<size_t> output_size_list;
-    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list);
+    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list, anf_node);
     // search cache
     const std::string &json_name = creator.json_name();
-    if (build_manger->SearchInCache(json_name, processor, input_size_list, output_size_list, anf_node.get())) {
-      MS_LOG(INFO) << "Use cached kernel, kernel json name:." << json_name;
+    if (build_manger->SearchInCache(json_name, processor, input_size_list, output_size_list, anf_node.get()) &&
+        ((!offline_tune.empty() && offline_tune != "true") || tune_mode == "NO_TUNE")) {
       continue;
     }
     // same op not need build, but need wait build finish to set kernel mode
@@ -105,41 +81,37 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     }
     (void)processed_kernel.insert(json_name);
     // op build
-    auto task_id = build_manger->StartCompileOp(kernel_json);
+    TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump());
+    auto task_id = ParallelBuildManager::StartCompileOp(kernel_json);
     build_manger->SaveTaskInfo(task_id, anf_node, json_name, input_size_list, output_size_list);
   }
   while (!build_manger->IsAllTaskFinish()) {
     int task_id = -1;
     std::string task_result;
-    std::string pre_build_result;
-    auto ret = build_manger->WaitOne(&task_id, &task_result, &pre_build_result);
+    std::string build_result;
+    auto ret = ParallelBuildManager::WaitOne(&task_id, &task_result, &build_result);
     if (!ret) {
-      MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id;
+      MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id
+                                  << " trace: " << trace::DumpSourceLines(build_manger->GetAnfNodeByTaskID(task_id));
     }
 
     if (task_result != "Success") {
-      MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result;
+      MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result
+                                  << " trace: " << trace::DumpSourceLines(build_manger->GetAnfNodeByTaskID(task_id));
     }
-    (void)build_manger->TaskFinishProcess(task_id);
+    (void)build_manger->TaskFinishProcess(task_id, build_result);
   }
   return build_manger->GenSameOpKernelMod();
 }
 
-ParallelBuildManager::ParallelBuildManager() {}
-
 ParallelBuildManager::~ParallelBuildManager() { ResetTaskInfo(); }
-
-void ParallelBuildManager::SavePreTaskInfo(int32_t task_id, const mindspore::AnfNodePtr &anf_node) {
-  MS_LOG(INFO) << "SavePreTaskInfo, task id: " << task_id;
-  pre_task_map_[task_id] = anf_node;
-}
 
 void ParallelBuildManager::SaveTaskInfo(int32_t task_id, const mindspore::AnfNodePtr &anf_node,
                                         const std::string &json_name, const std::vector<size_t> &input_size_list,
-                                        const std::vector<size_t> &output_size_list, int32_t scope_id) {
+                                        const std::vector<size_t> &output_size_list, int64_t scope_id) {
   MS_LOG(INFO) << "SaveTaskInfo, task id: " << task_id;
   struct KernelBuildTaskInfo task_info;
-  task_info.node = anf_node.get();
+  task_info.node = anf_node;
   task_info.json_name = json_name;
   if (anf_node == nullptr) {
     task_info.processor = tbe::kProcessorAiCore;
@@ -150,11 +122,6 @@ void ParallelBuildManager::SaveTaskInfo(int32_t task_id, const mindspore::AnfNod
   task_info.output_size_list.assign(output_size_list.begin(), output_size_list.end());
   task_info.scope_id = scope_id;
   task_map_[task_id] = task_info;
-}
-
-bool ParallelBuildManager::IsAllPreTaskFinish() const {
-  MS_LOG(INFO) << "wait pre build process task_num: " << pre_task_map_.size();
-  return pre_task_map_.empty();
 }
 
 bool ParallelBuildManager::IsAllTaskFinish() const {
@@ -172,15 +139,16 @@ void ParallelBuildManager::PreTaskFinishProcess(int32_t task_id, const std::stri
     std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
   std::string start_flag = "fusion_pattern_start";
   std::string end_flag = "fusion_pattern_end";
-  int start = pre_build_result.find(start_flag);
-  int end = pre_build_result.find(end_flag);
-  if (start != -1 && end != -1 && end >= start) {
+  auto start = pre_build_result.find(start_flag);
+  auto end = pre_build_result.find(end_flag);
+  if (start != std::string::npos && end != std::string::npos && end >= start) {
     std::string result = pre_build_result.substr(start + start_flag.size(), end - start - start_flag.size());
-    if (result == "") {
+    if (result.empty()) {
       (void)pre_task_map_.erase(task_iter);
       return;
     }
     transform(result.begin(), result.end(), result.begin(), ::toupper);
+    AnfAlgo::SetNodeAttr(kAttrFusionType, MakeValue(result), node);
     FusionType fusion_type = tbe::GetFusionType(result);
     builder->SetFusionType(fusion_type);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
@@ -188,7 +156,8 @@ void ParallelBuildManager::PreTaskFinishProcess(int32_t task_id, const std::stri
   (void)pre_task_map_.erase(task_iter);
 }
 
-std::pair<int32_t, KernelModPtr> ParallelBuildManager::TaskFinishProcess(int32_t task_id, bool set_kernel_mod) {
+std::pair<int32_t, KernelModPtr> ParallelBuildManager::TaskFinishProcess(int32_t task_id, const std::string &build_ret,
+                                                                         bool set_kernel_mod) {
   auto task_iter = task_map_.find(task_id);
   if (task_iter == task_map_.end()) {
     MS_EXCEPTION(ArgumentError) << "can find task_id:" << task_id;
@@ -201,16 +170,17 @@ std::pair<int32_t, KernelModPtr> ParallelBuildManager::TaskFinishProcess(int32_t
       MS_EXCEPTION(ArgumentError) << "build kernel name:" << task_iter->second.json_name << " failed.";
     } else {
       MS_LOG(INFO) << "fusion build kernel name:" << task_iter->second.json_name << "failed.";
-      auto ret = std::make_pair(task_iter->second.scope_id, nullptr);
+      auto fusion_kernel_mod = std::make_pair(task_iter->second.scope_id, nullptr);
       (void)task_map_.erase(task_iter);
-      return ret;
+      return fusion_kernel_mod;
     }
   }
-  auto kernel_mod = GenKernelMod(json_name, processor, task_iter->second.input_size_list,
-                                 task_iter->second.output_size_list, kernel_pack);
+  auto kernel_mod = GenKernelMod(task_iter->second.input_size_list, task_iter->second.output_size_list, kernel_pack);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   if (set_kernel_mod) {
-    AnfAlgo::SetKernelMod(kernel_mod, task_iter->second.node);
+    AnfAlgo::SetKernelMod(kernel_mod, task_iter->second.node.get());
+    AnfAlgo::SetNodeAttr(kAttrCompileInfo, MakeValue(build_ret), task_iter->second.node);
+    MS_LOG(INFO) << "Set Node Attr compile_info:" << build_ret;
   }
   auto ret = std::make_pair(task_iter->second.scope_id, kernel_mod);
   (void)task_map_.erase(task_iter);
@@ -222,9 +192,22 @@ void ParallelBuildManager::SaveSameOpInfo(const mindspore::AnfNodePtr &anf_node,
                                           const std::vector<size_t> &input_size_list,
                                           const std::vector<size_t> &output_size_list) {
   struct KernelBuildTaskInfo task_info;
-  task_info.node = anf_node.get();
+  task_info.node = anf_node;
   task_info.json_name = json_name;
   task_info.processor = tbe::GetProcessor(anf_node);
+  task_info.input_size_list.assign(input_size_list.begin(), input_size_list.end());
+  task_info.output_size_list.assign(output_size_list.begin(), output_size_list.end());
+  same_op_list_.push_back(task_info);
+}
+
+void ParallelBuildManager::SaveSameFusionOpInfo(const int64_t scope_id, const std::string &json_name,
+                                                const std::string &processor,
+                                                const std::vector<size_t> &input_size_list,
+                                                const std::vector<size_t> &output_size_list) {
+  struct KernelBuildTaskInfo task_info;
+  task_info.scope_id = scope_id;
+  task_info.json_name = json_name;
+  task_info.processor = processor;
   task_info.input_size_list.assign(input_size_list.begin(), input_size_list.end());
   task_info.output_size_list.assign(output_size_list.begin(), output_size_list.end());
   same_op_list_.push_back(task_info);
@@ -233,7 +216,7 @@ void ParallelBuildManager::SaveSameOpInfo(const mindspore::AnfNodePtr &anf_node,
 bool ParallelBuildManager::GenSameOpKernelMod() const {
   for (const auto &task_info : same_op_list_) {
     bool ret = SearchInCache(task_info.json_name, task_info.processor, task_info.input_size_list,
-                             task_info.output_size_list, task_info.node);
+                             task_info.output_size_list, task_info.node.get());
     if (!ret) {
       MS_LOG(INFO) << "can't find " << task_info.json_name << " in cache.";
       return false;
@@ -242,13 +225,29 @@ bool ParallelBuildManager::GenSameOpKernelMod() const {
   return true;
 }
 
+bool ParallelBuildManager::GenSameFusionOpKernelMod(std::map<int64_t, KernelModPtr> *kernel_mode_ret) const {
+  bool ret = true;
+  for (const auto &task_info : same_op_list_) {
+    auto kernel_pack = TbeUtils::SearchCache(task_info.json_name, tbe::kProcessorAiCore);
+    if (kernel_pack != nullptr) {
+      auto kernel_mode = GenKernelMod(task_info.input_size_list, task_info.output_size_list, kernel_pack);
+      if (kernel_mode != nullptr) {
+        (*kernel_mode_ret)[task_info.scope_id] = kernel_mode;
+        continue;
+      }
+    }
+    MS_LOG(INFO) << "can't find " << task_info.json_name << " in cache.";
+    ret = false;
+  }
+  return ret;
+}
+
 bool ParallelBuildManager::SearchInCache(const std::string &json_name, const std::string &processor,
                                          const std::vector<size_t> &input_size_list,
                                          const std::vector<size_t> &output_size_list, mindspore::AnfNode *node) const {
   auto cached_kernel_pack = TbeUtils::SearchCache(json_name, processor);
   if (cached_kernel_pack != nullptr) {
-    MS_LOG(INFO) << "Find cached kernel, kernel json name" << json_name;
-    auto kernel_mod_ptr = GenKernelMod(json_name, processor, input_size_list, output_size_list, cached_kernel_pack);
+    auto kernel_mod_ptr = GenKernelMod(input_size_list, output_size_list, cached_kernel_pack);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node);
     return true;
@@ -257,9 +256,8 @@ bool ParallelBuildManager::SearchInCache(const std::string &json_name, const std
   }
 }
 
-KernelModPtr ParallelBuildManager::GenKernelMod(const string &json_name, const string &processor,
-                                                const vector<size_t> &input_size_list,
-                                                const vector<size_t> &output_size_list,
+KernelModPtr ParallelBuildManager::GenKernelMod(const std::vector<size_t> &input_size_list,
+                                                const std::vector<size_t> &output_size_list,
                                                 const mindspore::kernel::KernelPackPtr &kernel_pack) const {
   MS_EXCEPTION_IF_NULL(kernel_pack);
   auto kernel_json_info = kernel_pack->kernel_json_info();
@@ -272,7 +270,8 @@ KernelModPtr ParallelBuildManager::GenKernelMod(const string &json_name, const s
 }
 
 int ParallelBuildManager::StartCompileOp(const nlohmann::json &kernel_json) {
-  return AscendKernelBuildClient::Instance().TbeStart(kernel_json.dump());
+  auto tune_mode = kernel_json["SocInfo"]["autoTilingMode"];
+  return AscendKernelBuildClient::Instance().TbeStart(kernel_json.dump(), tune_mode);
 }
 
 bool ParallelBuildManager::WaitOne(int *task_id, std::string *task_result, std::string *pre_build_result) {
@@ -280,14 +279,21 @@ bool ParallelBuildManager::WaitOne(int *task_id, std::string *task_result, std::
   return AscendKernelBuildClient::Instance().TbeWait(task_id, task_result, pre_build_result);
 }
 
-void ParallelBuildManager::ResetTaskInfo() {
+void ParallelBuildManager::ResetTaskInfo() noexcept {
   if (task_map_.empty()) {
     MS_LOG(INFO) << "All tasks are compiled success.";
     return;
   }
   task_map_.clear();
   same_op_list_.clear();
-  AscendKernelBuildClient::Instance().TbeReset();
+}
+
+AnfNodePtr ParallelBuildManager::GetAnfNodeByTaskID(int32_t task_id) {
+  auto find_iter = task_map_.find(task_id);
+  if (find_iter != task_map_.end()) {
+    return find_iter->second.node;
+  }
+  return nullptr;
 }
 }  // namespace kernel
 }  // namespace mindspore

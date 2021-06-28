@@ -21,27 +21,21 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "ir/anf.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/parallel/status.h"
+#include "ir/anf.h"
 #include "pipeline/jit/pipeline.h"
 
 namespace mindspore {
 namespace parallel {
+// main step of Auto-parallel
+bool StepAutoParallel(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer);
+
 bool IsSplittableOperator(const std::string &);
 
 bool IsAutoParallelCareNode(const CNodePtr &);
 
-// main step of Auto-parallel
-bool StepAutoParallel(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer);
-
-size_t GetLengthOfDataType(const TypePtr &type);
-
-std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node);
-
-std::vector<size_t> ExtractInputTypeLengthByNode(const CNodePtr &node);
-
-std::vector<TypePtr> ExtractOutputTypeByNode(const CNodePtr &node);
+void InitCostGraph();
 
 Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root);
 
@@ -59,6 +53,8 @@ std::vector<std::vector<std::string>> RecInputTensorNames(const std::map<std::st
                                                           std::vector<std::vector<std::string>> input_tensor_names);
 
 CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim_anf_node);
+
+void ModifyInputsTensorNameListIfOperatorInfoCreated(const std::string &name, const std::string &uniqueid);
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_STEP_AUTO_PARALLEL_H_

@@ -31,10 +31,11 @@ def _make_layer(base, args, batch_norm):
         if v == 'M':
             layers += [nn.MaxPool2d(kernel_size=2, stride=2)]
         else:
-            weight_shape = (v, in_channels, 3, 3)
-            weight = initializer('XavierUniform', shape=weight_shape, dtype=mstype.float32).to_tensor()
-            if args.initialize_mode == "KaimingNormal":
-                weight = 'normal'
+            weight = 'ones'
+            if args.initialize_mode == "XavierUniform":
+                weight_shape = (v, in_channels, 3, 3)
+                weight = initializer('XavierUniform', shape=weight_shape, dtype=mstype.float32)
+
             conv2d = nn.Conv2d(in_channels=in_channels,
                                out_channels=v,
                                kernel_size=3,
@@ -59,6 +60,7 @@ class Vgg(nn.Cell):
         num_classes (int): Class numbers. Default: 1000.
         batch_norm (bool): Whether to do the batchnorm. Default: False.
         batch_size (int): Batch size. Default: 1.
+        include_top(bool): Whether to include the 3 fully-connected layers at the top of the network. Default: True.
 
     Returns:
         Tensor, infer output tensor.
@@ -68,10 +70,12 @@ class Vgg(nn.Cell):
         >>>     num_classes=1000, batch_norm=False, batch_size=1)
     """
 
-    def __init__(self, base, num_classes=1000, batch_norm=False, batch_size=1, args=None, phase="train"):
+    def __init__(self, base, num_classes=1000, batch_norm=False, batch_size=1, args=None, phase="train",
+                 include_top=True):
         super(Vgg, self).__init__()
         _ = batch_size
         self.layers = _make_layer(base, args, batch_norm=batch_norm)
+        self.include_top = include_top
         self.flatten = nn.Flatten()
         dropout_ratio = 0.5
         if not args.has_dropout or phase == "test":
@@ -90,8 +94,9 @@ class Vgg(nn.Cell):
 
     def construct(self, x):
         x = self.layers(x)
-        x = self.flatten(x)
-        x = self.classifier(x)
+        if self.include_top:
+            x = self.flatten(x)
+            x = self.classifier(x)
         return x
 
     def custom_init_weight(self):
@@ -100,18 +105,18 @@ class Vgg(nn.Cell):
         """
         for _, cell in self.cells_and_names():
             if isinstance(cell, nn.Conv2d):
-                cell.weight.default_input = init.initializer(
+                cell.weight.set_data(init.initializer(
                     KaimingNormal(a=math.sqrt(5), mode='fan_out', nonlinearity='relu'),
-                    cell.weight.shape, cell.weight.dtype)
+                    cell.weight.shape, cell.weight.dtype))
                 if cell.bias is not None:
-                    cell.bias.default_input = init.initializer(
-                        'zeros', cell.bias.shape, cell.bias.dtype)
+                    cell.bias.set_data(init.initializer(
+                        'zeros', cell.bias.shape, cell.bias.dtype))
             elif isinstance(cell, nn.Dense):
-                cell.weight.default_input = init.initializer(
-                    init.Normal(0.01), cell.weight.shape, cell.weight.dtype)
+                cell.weight.set_data(init.initializer(
+                    init.Normal(0.01), cell.weight.shape, cell.weight.dtype))
                 if cell.bias is not None:
-                    cell.bias.default_input = init.initializer(
-                        'zeros', cell.bias.shape, cell.bias.dtype)
+                    cell.bias.set_data(init.initializer(
+                        'zeros', cell.bias.shape, cell.bias.dtype))
 
 
 cfg = {
@@ -122,9 +127,9 @@ cfg = {
 }
 
 
-def vgg16(num_classes=1000, args=None, phase="train"):
+def vgg16(num_classes=1000, args=None, phase="train", **kwargs):
     """
-    Get Vgg16 neural network with batch normalization.
+    Get Vgg16 neural network with Batch Normalization.
 
     Args:
         num_classes (int): Class numbers. Default: 1000.
@@ -132,11 +137,10 @@ def vgg16(num_classes=1000, args=None, phase="train"):
         phase(str): train or test mode.
 
     Returns:
-        Cell, cell instance of Vgg16 neural network with batch normalization.
+        Cell, cell instance of Vgg16 neural network with Batch Normalization.
 
     Examples:
-        >>> vgg16(num_classes=1000, args=args)
+        >>> vgg16(num_classes=1000, args=args, **kwargs)
     """
-
-    net = Vgg(cfg['16'], num_classes=num_classes, args=args, batch_norm=args.batch_norm, phase=phase)
+    net = Vgg(cfg['16'], num_classes=num_classes, args=args, batch_norm=args.batch_norm, phase=phase, **kwargs)
     return net

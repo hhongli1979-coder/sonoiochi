@@ -13,19 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "debug/dump_proto.h"
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <memory>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
-#include <algorithm>
+#include <vector>
 
-#include "debug/anf_ir_utils.h"
+#include "debug/common.h"
 #include "proto/anf_ir.pb.h"
 #include "ir/graph_utils.h"
+#include "utils/ms_context.h"
 #include "utils/symbolic.h"
+#include "utils/utils.h"
+#include "pipeline/jit/base.h"
 
 namespace mindspore {
 class ProtoExporter {
@@ -101,11 +104,26 @@ static irpb::DataType GetNumberDataType(const TypePtr &type) {
   }
 }
 
+void CheckIfValidType(const TypePtr &type) {
+  if (type->isa<Problem>()) {
+    MS_LOG(WARNING) << "The type: " << type->type_name();
+  }
+  if (!(type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
+        type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
+        type->isa<Function>() || type->isa<TypeNone>() || type->isa<Problem>() || type->isa<String>() ||
+        type->isa<RowTensorType>() || type->isa<UndeterminedType>() || type->isa<SparseTensorType>() ||
+        type->isa<SymbolicKeyType>() || type->isa<MonadType>())) {
+    MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
+  }
+}
+
 void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &shape, irpb::TypeProto *type_proto) {
   if (type_proto == nullptr) {
     return;
   }
-
+  if (type != nullptr) {
+    CheckIfValidType(type);
+  }
   if (type == nullptr) {
     type_proto->set_data_type(irpb::DT_UNDEFINED);
   } else if (type->isa<Number>()) {
@@ -120,12 +138,6 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
         type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
       }
     }
-  } else if (type->isa<RowTensorType>()) {
-    // Do Nothing
-  } else if (type->isa<UndeterminedType>()) {
-    // Do Nothing
-  } else if (type->isa<SparseTensorType>()) {
-    // Do Nothing
   } else if (type->isa<Tuple>()) {
     TuplePtr tuple_type = dyn_cast<Tuple>(type);
     type_proto->set_data_type(irpb::DT_TUPLE);
@@ -152,10 +164,6 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
     type_proto->set_data_type(irpb::DT_NONE);
   } else if (type->isa<String>()) {
     type_proto->set_data_type(irpb::DT_STRING);
-  } else if (type->isa<SymbolicKeyType>()) {
-    // Do Nothing.
-  } else {
-    MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
 }
 
@@ -183,6 +191,9 @@ void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value
   } else if (val->isa<Int>()) {
     value_proto->set_dtype(irpb::DT_TYPE);
     value_proto->mutable_type_val()->set_data_type(irpb::DT_BASE_INT);
+  } else if (val->isa<UInt>()) {
+    value_proto->set_dtype(irpb::DT_TYPE);
+    value_proto->mutable_type_val()->set_data_type(irpb::DT_BASE_UINT);
   } else if (val->isa<Float>()) {
     value_proto->set_dtype(irpb::DT_TYPE);
     value_proto->mutable_type_val()->set_data_type(irpb::DT_BASE_FLOAT);
@@ -213,6 +224,8 @@ void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value
     type_proto->set_data_type(irpb::DT_TENSOR);
     TypePtr elem_type = dyn_cast<TensorType>(val)->element();
     type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
+  } else if (val->isa<Monad>() || val->isa<MonadType>()) {
+    value_proto->set_str_val(val->ToString());
   } else {
     MS_LOG(WARNING) << "Unsupported type " << val->type_name();
   }
@@ -476,6 +489,11 @@ void ProtoExporter::ExportFuncGraphOutput(const FuncGraphPtr &func_graph, const 
   if (ret_node == nullptr || !ret_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Graph return node is illegal";
   }
+  // ret node has two input 1 ret op + 1 value
+  const size_t ret_input_size = 2;
+  if (ret_node->inputs().size() != ret_input_size) {
+    return;
+  }
   AnfNodePtr arg = ret_node->input(1);
   if (graph_proto == nullptr) {
     MS_LOG(EXCEPTION) << "graph_proto is nullptr";
@@ -517,4 +535,41 @@ std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) {
   ProtoExporter exporter;
   return exporter.GetFuncGraphProtoString(func_graph);
 }
+
+#ifdef ENABLE_DUMP_IR
+void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Func graph is nullptr";
+    return;
+  }
+  std::string file_path = pipeline::GetSaveGraphsPathName("ms_output_" + suffix + ".pb");
+  auto realpath = Common::GetRealPath(file_path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
+    return;
+  }
+
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  // write to pb file
+  std::ofstream ofs(file_path);
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << file_path << "' failed!";
+    return;
+  }
+  ofs << GetFuncGraphProtoString(func_graph);
+  ofs.close();
+  // set file mode to read only by user
+  ChangeFileMode(file_path, S_IRUSR);
+}
+#else
+void DumpIRProto(const FuncGraphPtr &, const std::string &) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping function graph IR in protobuf format is disabled, "
+                  << "please recompile source to enable it. See help of building script.";
+}
+#endif
 }  // namespace mindspore

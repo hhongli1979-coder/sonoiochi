@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,9 +15,10 @@
  */
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include <memory>
-#include "src/param_value_lite.h"
-#include "schema/inner/model_generated.h"
-#include "src/ir/primitive_t_value.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
+#include "tools/common/tensor_util.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
@@ -31,17 +32,18 @@ constexpr size_t kConvBiasIndex = 3;
 constexpr size_t kConvNoBiasLen = 3;
 constexpr size_t kConvWithBiasLen = 4;
 bool IsConvExtendNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Conv2D || type == schema::PrimitiveType_DepthwiseConv2D
-        || type == schema::PrimitiveType_DeConv2D;
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) ||
+           CheckPrimitiveType(anf_node, prim::kPrimConv2dTransposeFusion);
   }
   return false;
 }
+
 bool IsAddNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Add || type == schema::PrimitiveType_BiasAdd;
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, prim::kPrimAddFusion) || CheckPrimitiveType(anf_node, prim::kPrimBiasAdd);
   }
   return false;
 }
@@ -53,22 +55,136 @@ int Get_Kenrnel_nums(const CNodePtr &conv_node) {
   MS_ASSERT(value_node != nullptr);
   auto value = value_node->value();
   MS_ASSERT(value != nullptr);
-  auto primitive = value->cast<PrimitiveTValuePtr>();
+  auto primitive = value->cast<PrimitiveCPtr>();
   MS_ASSERT(primitive != nullptr);
-  auto type = primitive->GetPrimitiveT()->value.type;
-  if (type == schema::PrimitiveType_Conv2D) {
-    return primitive->GetPrimitiveT()->value.AsConv2D()->channelOut;
-  } else if (type == schema::PrimitiveType_DepthwiseConv2D) {
-    return primitive->GetPrimitiveT()->value.AsDepthwiseConv2D()->channelMultiplier
-        * primitive->GetPrimitiveT()->value.AsDepthwiseConv2D()->channelIn;
-  } else if (type == schema::PrimitiveType_DeConv2D) {
-    return primitive->GetPrimitiveT()->value.AsDeConv2D()->channelOut;
+  if (primitive->isa<mindspore::ops::Conv2DFusion>()) {
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::Conv2DFusion>>(primitive));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::Conv2DFusion>>(primitive);
+    MS_ASSERT(primc != nullptr);
+    return primc->get_out_channel();
+  } else if (primitive->isa<mindspore::ops::Conv2dTransposeFusion>()) {
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::Conv2dTransposeFusion>>(primitive));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::Conv2dTransposeFusion>>(primitive);
+    MS_ASSERT(primc != nullptr);
+    return primc->get_out_channel();
   } else {
-    MS_LOG(ERROR) << "Unsupported opType, " << type;
+    MS_LOG(ERROR) << "Unsupported opType, " << primitive->name();
     return 0;
   }
 }
-void GenConvNewBias(const FuncGraphPtr &func_graph, const CNodePtr &conv_node, const CNodePtr &bias_node) {
+
+int GetAddBiasData(const AnfNodePtr &bias_add_weight_node, const int &kernel_nums, float **add_bias_data) {
+  MS_ASSERT(bias_add_weight_node != nullptr);
+  MS_ASSERT(add_bias_data != nullptr);
+  MS_ASSERT(*add_bias_data != nullptr);
+  float *add_weight_data = nullptr;
+  ShapeVector add_weight_shape;
+  if (utils::isa<Parameter>(bias_add_weight_node)) {
+    auto add_weight_param_node = bias_add_weight_node->cast<ParameterPtr>();
+    if (!add_weight_param_node->has_default() || add_weight_param_node->default_param() == nullptr) {
+      MS_LOG(ERROR) << "The bias parameter of " << bias_add_weight_node->fullname_with_scope() << " is nullptr.";
+      return lite::RET_ERROR;
+    }
+    auto add_weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(add_weight_param_node->default_param());
+    if (add_weight_tensor == nullptr) {
+      MS_LOG(ERROR) << "The bias data of parameter node " << bias_add_weight_node->fullname_with_scope()
+                    << " is not tensorPtr.";
+      return lite::RET_ERROR;
+    }
+    add_weight_data = reinterpret_cast<float *>(add_weight_tensor->data_c());
+    MS_ASSERT(add_weight_data != nullptr);
+    add_weight_shape = add_weight_tensor->shape();
+  } else {
+    MS_ASSERT(utils::isa<ValueNode>(bias_add_weight_node));
+    auto add_weight_value_node = bias_add_weight_node->cast<ValueNodePtr>();
+    auto add_weight_value = add_weight_value_node->value();
+    MS_ASSERT(add_weight_value != nullptr);
+    auto add_weight_tensor = add_weight_value->cast<tensor::TensorPtr>();
+    if (add_weight_tensor == nullptr) {
+      MS_LOG(ERROR) << "The bias data of value node " << bias_add_weight_node->fullname_with_scope()
+                    << " is not tensorPtr.";
+      return lite::RET_ERROR;
+    }
+    add_weight_data = reinterpret_cast<float *>(add_weight_tensor->data_c());
+    MS_ASSERT(add_weight_data != nullptr);
+    auto value_abstract = add_weight_value_node->abstract();
+    auto value_abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(value_abstract);
+    add_weight_shape = utils::cast<abstract::ShapePtr>(value_abstract_tensor->BuildShape())->shape();
+  }
+  if (add_weight_shape.empty() || (add_weight_shape.size() == 1 && add_weight_shape[0] == 1)) {
+    for (int i = 0; i < kernel_nums; i++) {
+      (*add_bias_data)[i] = *add_weight_data;
+    }
+  } else {
+    if (EOK != memcpy_s(*add_bias_data, kernel_nums * sizeof(float), add_weight_data, kernel_nums * sizeof(float))) {
+      MS_LOG(ERROR) << "memcpy_s conv_bias_data failed";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
+}
+
+int GetNewConvBiasData(const AnfNodePtr &conv_bias_node, const int &kernel_nums, const float *add_bias_data) {
+  MS_ASSERT(add_bias_data != nullptr);
+  MS_ASSERT(conv_bias_node != nullptr);
+  if (utils::isa<Parameter>(conv_bias_node)) {
+    auto conv_bias_param_node = conv_bias_node->cast<ParameterPtr>();
+    if (!conv_bias_param_node->has_default() || conv_bias_param_node->default_param() == nullptr) {
+      MS_LOG(ERROR) << "The bias parameter of " << conv_bias_node->fullname_with_scope() << " is nullptr.";
+      return lite::RET_ERROR;
+    }
+    auto conv_bias_tensor = std::dynamic_pointer_cast<tensor::Tensor>(conv_bias_param_node->default_param());
+    if (conv_bias_tensor == nullptr || conv_bias_tensor->shape().empty() ||
+        conv_bias_tensor->shape()[0] != kernel_nums) {
+      MS_LOG(ERROR) << "conv_bias_node shape error";
+      return lite::RET_ERROR;
+    }
+    auto conv_bias_data = reinterpret_cast<float *>(conv_bias_tensor->data_c());
+    MS_ASSERT(conv_bias_data != nullptr);
+    for (int i = 0; i < kernel_nums; i++) {
+      conv_bias_data[i] += add_bias_data[i];
+    }
+  } else {
+    MS_ASSERT(utils::isa<ValueNode>(conv_bias_node));
+    auto conv_bias_value_node = conv_bias_node->cast<ValueNodePtr>();
+    auto conv_bias_value = conv_bias_value_node->value();
+    MS_ASSERT(conv_bias_value != nullptr);
+    auto conv_bias_tensor = conv_bias_value->cast<tensor::TensorPtr>();
+    if (conv_bias_tensor == nullptr) {
+      MS_LOG(ERROR) << "The bias data of value node " << conv_bias_node->fullname_with_scope() << "is not tensorPtr.";
+      return lite::RET_ERROR;
+    }
+    auto conv_bias_data = reinterpret_cast<float *>(conv_bias_tensor->data_c());
+    MS_ASSERT(conv_bias_data != nullptr);
+    for (int i = 0; i < kernel_nums; i++) {
+      conv_bias_data[i] += add_bias_data[i];
+    }
+  }
+  return lite::RET_OK;
+}
+
+tensor::TensorPtr GetConvWeightTensor(const AnfNodePtr &conv_weight_node) {
+  tensor::TensorPtr conv_weight_tensor;
+  if (utils::isa<ValueNode>(conv_weight_node)) {
+    auto conv_weight_value_node = conv_weight_node->cast<ValueNodePtr>();
+    auto conv_weight_value = conv_weight_value_node->value();
+    MS_ASSERT(conv_weight_value != nullptr);
+    conv_weight_tensor = conv_weight_value->cast<tensor::TensorPtr>();
+    MS_ASSERT(conv_weight_tensor != nullptr);
+  } else {
+    MS_ASSERT(utils::isa<Parameter>(conv_weight_node));
+    auto conv_weight_param = conv_weight_node->cast<ParameterPtr>()->default_param();
+    MS_ASSERT(conv_weight_param != nullptr);
+    conv_weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(conv_weight_param);
+    MS_ASSERT(conv_weight_tensor != nullptr);
+  }
+  return conv_weight_tensor;
+}
+
+int GenConvNewBias(const FuncGraphPtr &func_graph, const CNodePtr &conv_node, const CNodePtr &bias_node) {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(conv_node != nullptr);
+  MS_ASSERT(bias_node != nullptr);
   AnfNodePtr conv_bias_node = nullptr;
   AnfNodePtr conv_weight_node = nullptr;
   if (conv_node->inputs().size() == kConvNoBiasLen) {
@@ -77,83 +193,93 @@ void GenConvNewBias(const FuncGraphPtr &func_graph, const CNodePtr &conv_node, c
     conv_weight_node = conv_node->input(kConvWeightIndex);
     conv_bias_node = conv_node->input(kConvBiasIndex);
   } else {
-    MS_LOG(EXCEPTION) << "conv node:" << conv_node->DebugString() << "inputs size must 3 or 4";
+    MS_LOG(ERROR) << "conv node:" << conv_node->DebugString() << "inputs size must 3 or 4";
+    return lite::RET_INPUT_TENSOR_ERROR;
   }
   auto kernel_nums = Get_Kenrnel_nums(conv_node);
   if (kernel_nums <= 0) {
-    MS_LOG(EXCEPTION) << "kernel num less than 0";
+    MS_LOG(ERROR) << "kernel num less than 0";
+    return lite::RET_INVALID_OP_ATTR;
   }
-  auto add_bias_data = new(std::nothrow) float[kernel_nums];
+  auto add_bias_data = new (std::nothrow) float[kernel_nums];
+  if (add_bias_data == nullptr) {
+    MS_LOG(ERROR) << "tensor_data is nullptr";
+    return lite::RET_MEMORY_FAILED;
+  }
   auto bias_add_weight = bias_node->input(kAddWEIGHTINDEX);
-  CheckIfNodeIsParam(bias_add_weight);
-  auto add_weight_param = bias_add_weight->cast<ParameterPtr>()->default_param();
-  auto add_weight_tensor = std::dynamic_pointer_cast<ParamValueLite>(add_weight_param);
-  auto add_weight_data = reinterpret_cast<float *>(add_weight_tensor->tensor_addr());
-
-  if (add_weight_tensor->tensor_shape().empty()) {
-    if (EOK != memset_s(add_bias_data, kernel_nums * sizeof(float), *add_weight_data, kernel_nums * sizeof(float))) {
-      MS_LOG(EXCEPTION) << "memset_s conv_bias_data failed";
-    }
-  } else {
-    if (EOK != memcpy_s(add_bias_data, kernel_nums * sizeof(float), add_weight_data, kernel_nums * sizeof(float))) {
-      MS_LOG(EXCEPTION) << "memset_s conv_bias_data failed";
-    }
+  if (CheckIfNodeIsParamOrValue(bias_add_weight) != lite::RET_OK) {
+    delete[] add_bias_data;
+    return lite::RET_INVALID_OP_ATTR;
+  }
+  if (GetAddBiasData(bias_add_weight, kernel_nums, &add_bias_data) != lite::RET_OK) {
+    delete[] add_bias_data;
+    return lite::RET_INVALID_OP_ATTR;
   }
   if (conv_bias_node != nullptr) {
-    CheckIfNodeIsParam(conv_bias_node);
-    auto conv_bias_param = conv_bias_node->cast<ParameterPtr>()->default_param();
-    auto conv_bias_tensor = std::dynamic_pointer_cast<ParamValueLite>(conv_bias_param);
-    if (conv_bias_tensor->tensor_shape().empty() || conv_bias_tensor->tensor_shape()[0] != kernel_nums) {
-      MS_LOG(EXCEPTION) << "conv_bias_node shape error";
+    if (CheckIfNodeIsParamOrValue(conv_bias_node) != lite::RET_OK) {
+      delete[] add_bias_data;
+      return lite::RET_INVALID_OP_ATTR;
     }
-    auto conv_bias_data = reinterpret_cast<float *>(conv_bias_tensor->tensor_addr());
-    for (size_t i = 0; i < kernel_nums; i++) {
-      conv_bias_data[i] += add_bias_data[i];
+    if (GetNewConvBiasData(conv_bias_node, kernel_nums, add_bias_data) != lite::RET_OK) {
+      delete[] add_bias_data;
+      return lite::RET_INVALID_OP_ATTR;
     }
     delete[] add_bias_data;
   } else {
-    auto conv_weight_param = conv_weight_node->cast<ParameterPtr>()->default_param();
-    auto conv_weight_tensor = std::dynamic_pointer_cast<ParamValueLite>(conv_weight_param);
+    if (CheckIfNodeIsParamOrValue(conv_weight_node) != lite::RET_OK) {
+      delete[] add_bias_data;
+      return lite::RET_INVALID_OP_ATTR;
+    }
+    tensor::TensorPtr conv_weight_tensor = GetConvWeightTensor(conv_weight_node);
     auto conv_new_bias = AddNewBiasNode(add_bias_data, func_graph, kernel_nums, conv_weight_tensor);
+    conv_new_bias->set_name(conv_node->fullname_with_scope() + "_bias");
     conv_node->add_input(conv_new_bias);
   }
+  return lite::RET_OK;
 }
 }  // namespace
 const BaseRef ConvBiasaddFusion::DefinePattern() const {
   auto conv_var = std::make_shared<CondVar>(IsConvExtendNode);
   auto add_var = std::make_shared<CondVar>(IsAddNode);
-  auto weight_var = std::make_shared<CondVar>(IsParamNode);
+  auto weight_var = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
   return VectorRef({add_var, conv_var, weight_var});
 }
 
 const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                             const EquivPtr &) const {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(node != nullptr);
   MS_LOG(DEBUG) << "Enter pass process";
-  CheckIfFuncGraphIsNull(func_graph);
-
-  CheckIfAnfNodeIsNull(node);
+  if (CheckIfFuncGraphIsNull(func_graph) != lite::RET_OK || CheckIfAnfNodeIsNull(node) != lite::RET_OK) {
+    return nullptr;
+  }
   auto add_node = node->cast<CNodePtr>();
-  CheckIfCNodeIsNull(add_node);
-  CheckInputSize(add_node, kAddInputsLength);
+  if (CheckIfCNodeIsNull(add_node) != lite::RET_OK || CheckInputSize(add_node, kAddInputsLength) != lite::RET_OK) {
+    return nullptr;
+  }
+  if (CheckPrimitiveType(add_node, prim::kPrimAddFusion)) {
+    auto primitive_c = GetValueNode<PrimitiveCPtr>(add_node->input(0));
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::AddFusion>>(primitive_c));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::AddFusion>>(primitive_c);
+    MS_ASSERT(primc != nullptr);
+    if (primc->GetAttr(ops::kActivationType) != nullptr && primc->get_activation_type() != mindspore::NO_ACTIVATION) {
+      return add_node;
+    }
+  }
 
   AnfNodePtr conv_node_anf = add_node->input(1);
-  CheckIfAnfNodeIsNull(conv_node_anf);
+  if (CheckIfAnfNodeIsNull(conv_node_anf) != lite::RET_OK || IsMultiOutputTensors(func_graph, conv_node_anf)) {
+    return nullptr;
+  }
   auto conv_node = conv_node_anf->cast<CNodePtr>();
-  CheckIfCNodeIsNull(conv_node);
-  GenConvNewBias(func_graph, conv_node, add_node);
-  auto primitiveT_value = GetValueNode<std::shared_ptr<lite::PrimitiveTValue>>(conv_node->input(0));
-  MS_ASSERT(primitiveT_value != nullptr);
-  auto type = primitiveT_value->GetPrimitiveT()->value.type;
-  if (type == schema::PrimitiveType_Conv2D) {
-    primitiveT_value->GetPrimitiveT()->value.AsConv2D()->hasBias = true;
-  } else if (type == schema::PrimitiveType_DepthwiseConv2D) {
-    primitiveT_value->GetPrimitiveT()->value.AsDepthwiseConv2D()->hasBias = true;
-  } else if (type == schema::PrimitiveType_DeConv2D) {
-    primitiveT_value->GetPrimitiveT()->value.AsDeConv2D()->hasBias = true;
-  } else {
-    MS_LOG(EXCEPTION) << "Unsupported opType, " << type;
+  if (CheckIfCNodeIsNull(conv_node) != lite::RET_OK) {
+    return nullptr;
+  }
+  int ret = GenConvNewBias(func_graph, conv_node, add_node);
+  if (ret != lite::RET_OK) {
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
+    return nullptr;
   }
   return conv_node;
 }
 }  // namespace mindspore::opt
-

@@ -14,30 +14,25 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_depth_to_space_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_depth_to_space_parser.h"
+#include "ops/depth_to_space.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onnx_graph,
-                                     const onnx::NodeProto &onnx_node,
-                                     schema::CNodeT *op) {
-  unique_ptr<schema::DepthToSpaceT> attr(new schema::DepthToSpaceT());
+ops::PrimitiveC *OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::DepthToSpace>();
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto& attribute_name = onnx_node_attr.name();
+    const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "blocksize") {
-      attr->blockSize = static_cast<int32_t>(onnx_node_attr.i());
+      prim->set_block_size(onnx_node_attr.i());
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_DepthToSpace;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxDepthToSpaceParser("DepthToSpace", new OnnxDepthToSpaceParser());
 }  // namespace lite
 }  // namespace mindspore
-

@@ -21,17 +21,19 @@
 
 namespace mindspore {
 namespace dataset {
+TaskManager *TaskManager::instance_ = nullptr;
+std::once_flag TaskManager::init_instance_flag_;
 // This takes the same parameter as Task constructor.
 Status TaskManager::CreateAsyncTask(const std::string &my_name, const std::function<Status()> &f, TaskGroup *vg,
-                                    Task **task) {
+                                    Task **task, int32_t operator_id) {
   // We need to block destructor coming otherwise we will deadlock. We will grab the
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
   SharedLock stateLck(&state_lock_);
   // Now double check the state
   if (ServiceState() == STATE::kStopInProg || ServiceState() == STATE::kStopped) {
-    return Status(StatusCode::kInterrupted, __LINE__, __FILE__, "TaskManager is shutting down");
+    return Status(StatusCode::kMDInterrupted, __LINE__, __FILE__, "TaskManager is shutting down");
   }
-  RETURN_IF_NOT_OK(GetFreeTask(my_name, f, task));
+  RETURN_IF_NOT_OK(GetFreeTask(my_name, f, task, operator_id));
   if (vg == nullptr) {
     RETURN_STATUS_UNEXPECTED("TaskGroup is null");
   }
@@ -80,7 +82,8 @@ void TaskManager::interrupt_all() noexcept {
     auto svc = vg->GetIntrpService();
     if (svc) {
       // Stop the interrupt service. No new request is accepted.
-      svc->ServiceStop();
+      Status rc = svc->ServiceStop();
+      if (rc.IsError()) MS_LOG(ERROR) << "Error while stopping the service. Message: " << rc;
       svc->InterruptAll();
     }
   }
@@ -122,12 +125,14 @@ TaskManager::TaskManager() try : global_interrupt_(0),
   master_->is_master_ = true;
 #if !defined(_WIN32) && !defined(_WIN64)
   gMyTask = master_.get();
+#if !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   // Initialize the semaphore for the watchdog
   errno_t rc = sem_init(&sem_, 0, 0);
   if (rc == -1) {
     MS_LOG(ERROR) << "Unable to initialize a semaphore. Errno = " << rc << ".";
     std::terminate();
   }
+#endif
 #endif
 } catch (const std::exception &e) {
   MS_LOG(ERROR) << "MindData initialization failed: " << e.what() << ".";
@@ -137,20 +142,20 @@ TaskManager::TaskManager() try : global_interrupt_(0),
 TaskManager::~TaskManager() {
   if (watchdog_) {
     WakeUpWatchDog();
-    watchdog_->Join();
+    (void)watchdog_->Join();
     // watchdog_grp_ and watchdog_ pointers come from Services::GetInstance().GetServiceMemPool() which we will free it
     // on shutdown. So no need to free these pointers one by one.
     watchdog_grp_ = nullptr;
     watchdog_ = nullptr;
   }
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   (void)sem_destroy(&sem_);
 #endif
 }
 
 Status TaskManager::DoServiceStart() {
   MS_LOG(INFO) << "Starting Task Manager.";
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   // Create a watchdog for control-c
   std::shared_ptr<MemoryPool> mp = Services::GetInstance().GetServiceMemPool();
   // A dummy group just for the watchdog. We aren't really using it. But most code assumes a thread must
@@ -179,7 +184,7 @@ Status TaskManager::DoServiceStop() {
 
 Status TaskManager::WatchDog() {
   TaskManager::FindMe()->Post();
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   errno_t err = sem_wait(&sem_);
   if (err == -1) {
     RETURN_STATUS_UNEXPECTED("Errno = " + std::to_string(errno));
@@ -218,6 +223,7 @@ Status TaskManager::GetMasterThreadRc() {
   if (rc.IsError()) {
     // Reset the state once we retrieve the value.
     std::lock_guard<std::mutex> lck(master->mux_);
+    MS_LOG(ERROR) << "Task is terminated with err msg(more detail in info level log):" << master->rc_;
     master->rc_ = Status::OK();
     master->caught_severe_exception_ = false;
     master->ResetIntrpState();
@@ -244,7 +250,8 @@ void TaskManager::ReturnFreeTask(Task *p) noexcept {
   }
 }
 
-Status TaskManager::GetFreeTask(const std::string &my_name, const std::function<Status()> &f, Task **p) {
+Status TaskManager::GetFreeTask(const std::string &my_name, const std::function<Status()> &f, Task **p,
+                                int32_t operator_id) {
   if (p == nullptr) {
     RETURN_STATUS_UNEXPECTED("p is null");
   }
@@ -258,25 +265,26 @@ Status TaskManager::GetFreeTask(const std::string &my_name, const std::function<
     }
   }
   if (q) {
-    new (q) Task(my_name, f);
+    new (q) Task(my_name, f, operator_id);
   } else {
     std::shared_ptr<MemoryPool> mp = Services::GetInstance().GetServiceMemPool();
     Status rc;
-    q = new (&rc, mp) Task(my_name, f);
+    q = new (&rc, mp) Task(my_name, f, operator_id);
     RETURN_IF_NOT_OK(rc);
   }
   *p = q;
   return Status::OK();
 }
 
-Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::function<Status()> &f, Task **ppTask) {
+Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::function<Status()> &f, Task **ppTask,
+                                  int32_t operator_id) {
   auto pMytask = TaskManager::FindMe();
   // We need to block ~TaskGroup coming otherwise we will deadlock. We will grab the
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
   SharedLock state_lck(&state_lock_);
   // Now double check the state
   if (ServiceState() != STATE::kRunning) {
-    return Status(StatusCode::kInterrupted, __LINE__, __FILE__, "Taskgroup is shutting down");
+    return Status(StatusCode::kMDInterrupted, __LINE__, __FILE__, "Taskgroup is shutting down");
   }
   TaskManager &dm = TaskManager::GetInstance();
   Task *pTask = nullptr;
@@ -286,10 +294,10 @@ Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::functio
   {
     std::unique_lock<std::mutex> rcLock(rc_mux_);
     if (rc_.IsError()) {
-      return pMytask->IsMasterThread() ? rc_ : Status(StatusCode::kInterrupted);
+      return pMytask->IsMasterThread() ? rc_ : Status(StatusCode::kMDInterrupted);
     }
   }
-  RETURN_IF_NOT_OK(dm.CreateAsyncTask(my_name, f, this, &pTask));
+  RETURN_IF_NOT_OK(dm.CreateAsyncTask(my_name, f, this, &pTask, operator_id));
   if (ppTask) {
     *ppTask = pTask;
   }

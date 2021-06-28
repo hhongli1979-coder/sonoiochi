@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <memory>
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
@@ -35,8 +35,8 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kQuantCastMatchPathLen2 && matchedPath.size() != kQuantCastMatchPathLen3) {
-    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " <<
-     kQuantCastMatchPathLen3 << " NodeIndex in matchedPair";
+    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " << kQuantCastMatchPathLen3
+                  << " NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
   }
 
@@ -49,7 +49,6 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
   auto dstNode = graph->nodes.at(dstPath->nodeIdx).get();
   MS_ASSERT(dstNode != nullptr);
 
-  // todo check
   if (srcNode->inputIndex.empty() && srcNode->outputIndex.empty()) {
     MS_LOG(DEBUG) << "srcNode " << srcNode->name.c_str() << " has been removed";
     return RET_NO_CHANGE;
@@ -63,7 +62,7 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
   auto dstAttr = dstNode->primitive->value.AsQuantDTypeCast();
   MS_ASSERT(srcAttr != nullptr);
   MS_ASSERT(dstAttr != nullptr);
-  if (srcAttr->dstT != dstAttr->srcT || srcAttr->srcT != dstAttr->dstT) {
+  if (srcAttr->dst_t != dstAttr->src_t) {
     MS_LOG(ERROR) << "srcNode and dstNode can not been fused";
     return RET_ERROR;
   }
@@ -74,10 +73,14 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
     return status;
   }
 
-  status = IsolateOneWayNode(graph, dstPath->nodeIdx);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed, node: " << dstNode->name.c_str() << ", error: " << status;
-    return status;
+  if (srcAttr->src_t == dstAttr->dst_t) {
+    status = IsolateOneWayNode(graph, dstPath->nodeIdx);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "IsolateOneWayNode failed, node: " << dstNode->name.c_str() << ", error: " << status;
+      return status;
+    }
+  } else {
+    dstAttr->src_t = srcAttr->src_t;
   }
 
   return RET_OK;
@@ -94,7 +97,7 @@ STATUS QuantCastFusionPass::DefinePattern() {
     dstOp->types = {schema::PrimitiveType_QuantDTypeCast};
     dstOp->left = srcOp;
 
-    std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern(kQuantCastFusionPattern));
+    auto fusionPattern = std::make_unique<FusionPattern>(kQuantCastFusionPattern);
     if (fusionPattern == nullptr) {
       MS_LOG(ERROR) << "new fusionPattern failde";
       return RET_ERROR;
@@ -112,14 +115,14 @@ STATUS QuantCastFusionPass::DefinePattern() {
     srcOp->types = {schema::PrimitiveType_QuantDTypeCast};
     auto formatOp = std::make_shared<PatternOp>();
     formatOp->id = kFormatTransOp;
-    formatOp->types = {schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Nchw2Nhwc};
+    formatOp->types = {PrimitiveType_Transpose};
     formatOp->left = srcOp;
     auto dstOp = std::make_shared<PatternOp>();
     dstOp->id = kQuantCastDstOp;
     dstOp->types = {schema::PrimitiveType_QuantDTypeCast};
     dstOp->left = formatOp;
 
-    std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern(kQuantCastPassFusionPattern));
+    auto fusionPattern = std::make_unique<FusionPattern>(kQuantCastPassFusionPattern);
     if (fusionPattern == nullptr) {
       MS_LOG(ERROR) << "new fusionPattern failde";
       return RET_ERROR;
@@ -135,5 +138,3 @@ STATUS QuantCastFusionPass::DefinePattern() {
 }
 }  // namespace lite
 }  // namespace mindspore
-
-

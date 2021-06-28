@@ -33,8 +33,6 @@ class ConcatOutputsForAllGather : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
-  AnfNodePtr InsertConcatForOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                   const std::vector<AnfNodePtr> &new_tuple_getitems, int rank_size) const;
   KernelSelectPtr kernel_select_;
 };
 }  // namespace opt

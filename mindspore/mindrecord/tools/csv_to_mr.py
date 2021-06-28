@@ -20,7 +20,7 @@ import os
 
 from mindspore import log as logger
 from ..filewriter import FileWriter
-from ..shardutils import check_filename
+from ..shardutils import check_filename, ExceptionThread
 
 try:
     pd = import_module("pandas")
@@ -29,19 +29,20 @@ except ModuleNotFoundError:
 
 __all__ = ['CsvToMR']
 
+
 class CsvToMR:
     """
-    Class is for transformation from csv to MindRecord.
+    A class to transform from csv to MindRecord.
 
     Args:
         source (str): the file path of csv.
         destination (str): the MindRecord file path to transform into.
-        columns_list(list[str], optional): List of columns to be read(default=None).
-        partition_number (int, optional): partition size (default=1).
+        columns_list(list[str], optional): A list of columns to be read. Default: None.
+        partition_number (int, optional): partition size, Default: 1.
 
     Raises:
-        ValueError: If source, destination, partition_number is invalid.
-        RuntimeError: If columns_list is invalid.
+        ValueError: If `source`, `destination`, `partition_number` is invalid.
+        RuntimeError: If `columns_list` is invalid.
     """
 
     def __init__(self, source, destination, columns_list=None, partition_number=1):
@@ -53,7 +54,7 @@ class CsvToMR:
         else:
             raise ValueError("The parameter source must be str.")
 
-        self._check_columns(columns_list, "columns_list")
+        self.check_columns(columns_list, "columns_list")
         self.columns_list = columns_list
 
         if isinstance(destination, str):
@@ -71,14 +72,19 @@ class CsvToMR:
 
         self.writer = FileWriter(self.destination, self.partition_number)
 
-    def _check_columns(self, columns, columns_name):
-        if columns:
-            if isinstance(columns, list):
-                for col in columns:
-                    if not isinstance(col, str):
-                        raise ValueError("The parameter {} must be list of str.".format(columns_name))
-            else:
-                raise ValueError("The parameter {} must be list of str.".format(columns_name))
+    @staticmethod
+    def check_columns(columns, columns_name):
+        """
+        Validate the columns of csv
+        """
+        if not columns:
+            return
+        if isinstance(columns, list):
+            for col in columns:
+                if not isinstance(col, str):
+                    raise ValueError("The parameter {} must be list of str.".format(columns_name))
+        else:
+            raise ValueError("The parameter {} must be list of str.".format(columns_name))
 
     def _get_schema(self, df):
         """
@@ -105,23 +111,24 @@ class CsvToMR:
             raise RuntimeError("Failed to generate schema from csv file.")
         return schema
 
-    def _get_row_of_csv(self, df):
+    @staticmethod
+    def get_row_of_csv(df, columns_list):
         """Get row data from csv file."""
         for _, r in df.iterrows():
             row = {}
-            for col in self.columns_list:
+            for col in columns_list:
                 if str(df[col].dtype) == 'bool':
                     row[col] = int(r[col])
                 else:
                     row[col] = r[col]
             yield row
 
-    def transform(self):
+    def run(self):
         """
-        Executes transformation from csv to MindRecord.
+        Execute transformation from csv to MindRecord.
 
         Returns:
-            SUCCESS/FAILED, whether successfully written into MindRecord.
+            MSRStatus, whether csv is successfully transformed to MindRecord.
         """
         if not os.path.exists(self.source):
             raise IOError("Csv file {} do not exist.".format(self.source))
@@ -145,7 +152,7 @@ class CsvToMR:
         # add the index
         self.writer.add_index(list(self.columns_list))
 
-        csv_iter = self._get_row_of_csv(df)
+        csv_iter = self.get_row_of_csv(df, self.columns_list)
         batch_size = 256
         transform_count = 0
         while True:
@@ -166,3 +173,16 @@ class CsvToMR:
         ret = self.writer.commit()
 
         return ret
+
+    def transform(self):
+        """
+        Encapsulate the run function to exit normally
+        """
+
+        t = ExceptionThread(target=self.run)
+        t.daemon = True
+        t.start()
+        t.join()
+        if t.exitcode != 0:
+            raise t.exception
+        return t.res

@@ -22,6 +22,9 @@ from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
+grad_all = C.GradOperation(get_all=True)
+grad_all_with_sens = C.GradOperation(sens_param=True)
+
 
 def test_parser_three_default_mixed_args_subnet():
     class SubNetDefaultMixedArgs(Cell):
@@ -127,7 +130,7 @@ def test_prim_vararg_kwonlyarg():
             super(SecondNet, self).__init__()
             self.addN = P.AddN()
             self.max = P.Maximum()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
 
         def construct(self, x, y, *args, z=0, r=1):
             c = self.max(args[0], args[1])
@@ -192,7 +195,7 @@ def test_net_variable_and_weights():
             super(SecondNet, self).__init__()
             self.addN = P.AddN()
             self.max = P.Maximum()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.weight = Parameter(Tensor(np.ones((2, 3, 4), np.float32)), "w2", requires_grad=True)
 
         def construct(self, a, b, *args):
@@ -216,7 +219,7 @@ def test_net_vargs_expand():
             super(InputBackward, self).__init__()
             self.network = network
             self.network.set_train()
-            self.grad = C.grad_all_with_sens
+            self.grad = grad_all_with_sens
             self.c1 = c1
             self.c2 = c2
 
@@ -281,3 +284,31 @@ def test_mixed_precision_const_parameter():
     y = Tensor(np.ones((1, 3, 14, 14), np.float32))
     z = Tensor(np.ones((1, 3, 28, 28), np.float32))
     _ = net(x, y, z)
+
+
+def test_pass_args_by_key_ward_way():
+    class KeyWardNet(Cell):
+        def __init__(self):
+            super(KeyWardNet, self).__init__()
+
+        def construct(self, x, y, z):
+            return x + y - z
+
+    class GradNet(Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.grad = C.GradOperation(get_all=True, sens_param=True)
+            self.net = net
+            self.sens = Tensor(np.ones((3, 3, 4), np.float32))
+
+        def construct(self, x, y, z, sens):
+            return self.grad(self.net)(x, y, z, sens)
+
+    x = Tensor(np.ones((1, 3, 4), np.float32))
+    y = Tensor(np.ones((1, 3, 4), np.float32))
+    z = Tensor(np.ones((3, 3, 4), np.float32))
+    net = KeyWardNet()
+    net(x, z=z, y=y)
+    grad_net = GradNet(net)
+    sens = Tensor(np.ones((3, 3, 4), np.float32))
+    grad_net(x, y=y, z=z, sens=sens)

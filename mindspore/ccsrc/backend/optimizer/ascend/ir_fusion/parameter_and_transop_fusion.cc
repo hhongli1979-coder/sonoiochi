@@ -18,11 +18,9 @@
 #include <memory>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/optimizer/common/helper.h"
-#include "backend/optimizer/common/optimizer.h"
-#include "backend/optimizer/ascend/ascend_helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -30,7 +28,7 @@ namespace {
 const AnfNodePtr ParamTransRoad(const FuncGraphPtr &func_graph, const AnfNodePtr &node, bool first_flag,
                                 std::vector<CNodePtr> *trans_road) {
   if (node == nullptr) {
-    MS_LOG(ERROR) << "nullptr";
+    MS_LOG(ERROR) << "node is nullptr";
     return nullptr;
   }
   if (node->isa<CNode>()) {
@@ -89,6 +87,7 @@ bool ParameterTransOpFusion::Run(const FuncGraphPtr &func_graph) {
   }
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   bool changed = false;
+  constexpr size_t kTransRoadSize = 3;
   for (auto node : node_list) {
     if (node == nullptr || !node->isa<CNode>()) {
       continue;
@@ -100,23 +99,25 @@ bool ParameterTransOpFusion::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "Skip trans op";
       continue;
     }
-    for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(cnode); input_index++) {
+    size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+    for (size_t input_index = 0; input_index < input_num; input_index++) {
       std::vector<CNodePtr> trans_road;
       bool first_flag = true;
       auto final_node = ParamTransRoad(func_graph, AnfAlgo::GetInputNode(cnode, input_index), first_flag, &trans_road);
-      if (final_node != nullptr && trans_road.size() == 3 && AnfAlgo::GetCNodeName(trans_road[0]) == kTransDataOpName &&
-          AnfAlgo::GetCNodeName(trans_road[1]) == prim::kPrimCast->name() &&
-          AnfAlgo::GetCNodeName(trans_road[2]) == kTransDataOpName) {
-        auto cur_transop = trans_road[0];
+      if (final_node != nullptr && trans_road.size() == kTransRoadSize &&
+          AnfAlgo::GetCNodeName(trans_road[kIndex0]) == kTransDataOpName &&
+          AnfAlgo::GetCNodeName(trans_road[kIndex1]) == prim::kPrimCast->name() &&
+          AnfAlgo::GetCNodeName(trans_road[kIndex2]) == kTransDataOpName) {
+        auto cur_transop = trans_road[kIndex0];
         auto format = AnfAlgo::GetOutputFormat(cur_transop, 0);
         auto dtype = AnfAlgo::GetOutputDeviceDataType(cur_transop, 0);
         auto param_format = AnfAlgo::GetOutputFormat(final_node, 0);
         auto param_dtype = AnfAlgo::GetOutputDeviceDataType(final_node, 0);
 
-        auto cast = trans_road[1];
+        auto cast = trans_road[kIndex1];
         if (param_format == format && param_dtype != dtype) {
           AnfAlgo::SetSelectKernelBuildInfo(GetKernelBuildInfo(cast, format, param_dtype, dtype), cast.get());
-          manager->Replace(trans_road[2], final_node);
+          manager->Replace(trans_road[kIndex2], final_node);
           manager->Replace(cur_transop, cast);
         }
         changed = true;

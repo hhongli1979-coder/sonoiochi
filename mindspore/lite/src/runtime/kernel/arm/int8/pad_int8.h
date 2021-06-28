@@ -16,27 +16,31 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_PAD_INT8_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_PAD_INT8_H_
 
+#include <string>
 #include <vector>
 #include "include/errorcode.h"
-#include "src/lite_kernel.h"
-#include "src/runtime/runtime_api.h"
-#include "src/runtime/kernel/arm/nnacl/pad_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/int8/pad.h"
+#include "src/inner_kernel.h"
+#include "nnacl/errorcode.h"
+#include "nnacl/pad_parameter.h"
+#include "nnacl/int8/pad_int8.h"
+#include "nnacl/int8/quantize.h"
 
 namespace mindspore::kernel {
-class PadInt8CPUKernel : public LiteKernel {
+class PadInt8CPUKernel : public InnerKernel {
  public:
-  explicit PadInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs) {
-    opParameter->thread_num_ = ctx->thread_num_;
-    pad_param_ = reinterpret_cast<PadParameter *>(opParameter);
+  explicit PadInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    op_parameter_->thread_num_ = ctx->thread_num_;
+    pad_param_ = reinterpret_cast<PadParameter *>(op_parameter_);
   }
   ~PadInt8CPUKernel() override { FreeQuantParam(); };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int RunImpl(int task_id);
+  int RunMirrorPadImpl(int task_id);
 
  private:
   int SetQuantParam();
@@ -44,9 +48,17 @@ class PadInt8CPUKernel : public LiteKernel {
   void FreeQuantParam();
 
  private:
-  PadParameter *pad_param_;
-  int in_dims_[DEFAULT_PAD_NDIMS];
-  int out_dims_[DEFAULT_PAD_NDIMS];
+  int HandleMirrorPad();
+  int CheckPaddings(const int *paddings, int length, const int *input_shape, int mode);
+  int CopyPaddingFromInput();
+  void CalculateStrides();
+  int ExtendPaddings(int *paddings, int length, const int *ori_paddings, int ori_length);
+
+  PadParameter *pad_param_ = nullptr;
+  int8_t *in_data_ = nullptr;
+  int8_t *out_data_ = nullptr;
+  int in_dims_[COMM_SHAPE_SIZE] = {0};
+  int out_dims_[COMM_SHAPE_SIZE] = {0};
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_PAD_INT8_H_

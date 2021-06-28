@@ -25,19 +25,21 @@
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
 #include "utils/log_adapter.h"
+#include "runtime/device/executor/dynamic_kernel.h"
 
 namespace mindspore {
-enum KernelType : int { UNKNOWN_KERNEL_TYPE = 0, AKG_KERNEL, AICPU_KERNEL, RT_KERNEL, HCCL_KERNEL, TBE_KERNEL };
-
-namespace kernel {
-
-enum Axis : int {
-  N = 0,
-  C,
-  H,
-  W,
+enum KernelType : int {
+  UNKNOWN_KERNEL_TYPE = 0,
+  AKG_KERNEL,
+  AICPU_KERNEL,
+  RT_KERNEL,
+  HCCL_KERNEL,
+  TBE_KERNEL,
+  HOST_KERNEL,
+  CPU_KERNEL,
 };
 
+namespace kernel {
 // Supported fusion type
 enum FusionType {
   CONVLUTION = 0,
@@ -45,7 +47,6 @@ enum FusionType {
   COMMREDUCE,
   SEGMENT,
   OPAQUE,
-  DYNAMIC,
   UNKNOWN_FUSION_TYPE = -1,
 };
 enum OpPattern {
@@ -53,11 +54,11 @@ enum OpPattern {
   kFormatAgnosticPattern = 1,
   kBroadcastPattern = 2,
   kReducePattern = 3,
-  kDynamicFormatPattern = 4,
 };
 
 // Backend processor
 enum Processor {
+  UNKNOWN = -1,
   AICORE = 0,
   AICPU,
   CUDA,
@@ -77,7 +78,8 @@ struct KernelJsonInfo {
   std::vector<size_t> parameters;
   std::string sha256;
   std::vector<size_t> workspaces;
-  KernelJsonInfo() : block_dim(0) {}
+  uint32_t op_para_size;
+  KernelJsonInfo() : block_dim(0), op_para_size(0) {}
 };
 
 class KernelPack {
@@ -88,8 +90,8 @@ class KernelPack {
   bool LoadKernelMeta(const std::string &json_f, const std::string &processor);
   bool ReadFromJsonFile(const std::string &json_f, const std::string &processor);
   const std::string Serialize() const;
-  const FlexArray *const GetJson() const { return json_; }
-  const FlexArray *const GetKernel() const { return kernel_; }
+  const FlexArray *GetJson() const { return json_; }
+  const FlexArray *GetKernel() const { return kernel_; }
   ~KernelPack() {
     if (json_) {
       delete[] json_;
@@ -114,10 +116,19 @@ using KernelPackPtr = std::shared_ptr<KernelPack>;
  * @brief base class for autotensor kernel and cce kernel.
  */
 struct Address {
+  Address() : addr(nullptr), size(0) {}
+  Address(void *address_addr, size_t address_size) : addr(address_addr), size(address_size) {}
   void *addr;
   size_t size;
 };
 using AddressPtr = std::shared_ptr<Address>;
+
+// The memory info of kernel launch.
+struct KernelLaunchInfo {
+  std::vector<AddressPtr> inputs_;
+  std::vector<AddressPtr> outputs_;
+  std::vector<AddressPtr> workspaces_;
+};
 
 class KernelMod {
  public:
@@ -126,7 +137,9 @@ class KernelMod {
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const = 0;
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
+  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) { return nullptr; }
   virtual std::vector<size_t> GenParameters() { return {}; }
+  virtual void ReleaseResource() {}
 
   virtual ~KernelMod() = default;
   void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }

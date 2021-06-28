@@ -16,154 +16,118 @@
 
 #include "src/runtime/kernel/opencl/kernel/pooling2d.h"
 #include <string>
-#include <set>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
-#include "src/runtime/opencl/opencl_wrapper.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-#include "src/runtime/kernel/opencl/image_format.h"
-#ifndef PROGRAM_WITH_IL
-#include "src/runtime/kernel/opencl/cl/fp32/max_pool2d.cl.inc"
-#include "src/runtime/kernel/opencl/cl/fp32/avg_pool2d.cl.inc"
-#endif
+#include "src/runtime/kernel/opencl/cl/pooling2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INVALID_OP_NAME;
 using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_Pooling;
+using mindspore::lite::opencl::MemType;
+using mindspore::schema::PrimitiveType_AvgPoolFusion;
+using mindspore::schema::PrimitiveType_MaxPoolFusion;
 
 namespace mindspore {
 namespace kernel {
-int PoolingOpenCLKernel::Init() {
-  std::string kernel_name;
-#ifndef PROGRAM_WITH_IL
-  std::string source;
-  std::string program_name;
-#endif
-  if (parameter_->max_pooling_) {
-    kernel_name = "MaxPooling2d";
-#ifndef PROGRAM_WITH_IL
-    source = max_pool2d_source_fp32;
-    program_name = "MaxPooling2d";
-#endif
-  } else if (parameter_->avg_pooling_) {
-    kernel_name = "AvgPooling2d";
-#ifndef PROGRAM_WITH_IL
-    source = avg_pool2d_source_fp32;
-    program_name = "AvgPooling2d";
-#endif
-  } else {
-    MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
-    return RET_INVALID_OP_NAME;
+int PoolingOpenCLKernel::CheckSpecs() {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
+    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    return RET_ERROR;
   }
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  if (in_tensors_[0]->shape().size() != DIMENSION_4D) {
+    MS_LOG(ERROR) << "Only support 4d tensor.";
+    return RET_ERROR;
+  }
+  if (parameter_->pool_mode_ != PoolMode_MaxPool && parameter_->pool_mode_ != PoolMode_AvgPool) {
+    MS_LOG(ERROR) << "Init `Pooling2d` kernel failed, unsupported pool mode!";
+    return RET_ERROR;
+  }
+  if (parameter_->act_type_ != ActType_No && parameter_->act_type_ != ActType_Relu) {
+    MS_LOG(ERROR) << "Unsupported activation type " << parameter_->act_type_;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 
-#ifdef PROGRAM_WITH_IL
-  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
-#else
-  if (mem_type_ == MEM_TYPE::BUF) {
-    kernel_name += "_BUF";
-  } else {
-    kernel_name += "_IMG";
+int PoolingOpenCLKernel::Prepare() {
+  std::string kernel_name;
+  if (parameter_->pool_mode_ == PoolMode_MaxPool) {
+    kernel_name = "MaxPooling2d";
+  } else if (parameter_->pool_mode_ == PoolMode_AvgPool) {
+    kernel_name = "AvgPooling2d";
   }
-  std::set<std::string> build_options;
-  ocl_runtime->LoadSource(program_name, source);
-  ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-#endif
-  outputs_[0]->SetFormat(schema::Format_NHWC4);
+  switch (parameter_->act_type_) {
+    case ActType_No:
+      break;
+    case ActType_Relu:
+      kernel_name += "_ReLU";
+      break;
+    default:
+      MS_LOG(ERROR) << "Unsupported activation type " << parameter_->act_type_;
+      break;
+  }
+  kernel_name += "_NHWC4";
+  kernel_name += "_IMG";
+  std::string source = pooling2d_source;
+  std::string program_name = "Pooling2d";
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  SetConstArgs();
+  SetGlobalLocal();
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
 
   return RET_OK;
 }
 
-std::vector<size_t> PoolingOpenCLKernel::InitGlobalSize() const {
-  const size_t global_x = outputs_[0]->Height();
-  const size_t global_y = outputs_[0]->Width();
-  const size_t global_z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
-  std::vector<size_t> global = {global_x, global_y, global_z};
-  return global;
+void PoolingOpenCLKernel::SetGlobalLocal() {
+  const size_t global_x = out_tensors_[0]->shape()[1] * out_tensors_[0]->shape()[0];
+  const size_t global_y = out_tensors_[0]->shape()[2];
+  const size_t global_z = UP_DIV(out_tensors_[0]->shape()[3], C4NUM);
+  global_size_ = {global_z, global_y, global_x};
+  local_size_ = {};
+  AlignGlobalLocal(global_size_, local_size_);
 }
 
-int PoolingOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
-  size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
-  size_t im_dst_x, im_dst_y;
-  if (inputs_[0]->GetFormat() == schema::Format_NHWC4) {
-    im_dst_x = outputs_[0]->Height();
-    im_dst_y = outputs_[0]->Width() * CO4;
-  } else {
-    im_dst_y = outputs_[0]->Width();
-    im_dst_x = outputs_[0]->Height() * CO4;
-  }
-#ifdef ENABLE_FP16
-  size_t img_dtype = CL_HALF_FLOAT;
-#else
-  size_t img_dtype = CL_FLOAT;
-#endif
-  img_size->clear();
-  std::vector<size_t> vec{im_dst_x, im_dst_y, img_dtype};
-  *img_size = vec;
-  return RET_OK;
-}
-
-int PoolingOpenCLKernel::InitBuffer() { return RET_OK; }
-
-int PoolingOpenCLKernel::ReSize() { return RET_OK; }
-
-int PoolingOpenCLKernel::Run() {
-  MS_LOG(DEBUG) << this->Name() << " Running!";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-
-  // attribute
-  int slices = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
-  cl_int4 input_shape = {inputs_[0]->Height(), inputs_[0]->Width(), inputs_[0]->Channel(), slices};
-  cl_int4 output_shape = {outputs_[0]->Height(), outputs_[0]->Width(), outputs_[0]->Channel(), slices};
+void PoolingOpenCLKernel::SetConstArgs() {
+  int slices = UP_DIV(out_tensors_[0]->shape()[3], C4NUM);
+  cl_int4 input_shape = {in_tensors_[0]->shape()[0], in_tensors_[0]->shape()[1], in_tensors_[0]->shape()[2], slices};
+  cl_int4 output_shape = {out_tensors_[0]->shape()[0], out_tensors_[0]->shape()[1], out_tensors_[0]->shape()[2],
+                          slices};
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
   cl_int2 kernel_size = {parameter_->window_h_, parameter_->window_w_};
   cl_int2 padding = {parameter_->pad_u_, parameter_->pad_l_};
+  int arg_idx = 2;
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, input_shape);
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, output_shape);
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, stride);
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, kernel_size);
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, padding);
+}
 
-  // binding parameters
+int PoolingOpenCLKernel::Run() {
+  MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_idx = 0;
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, inputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, outputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, input_shape);
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, output_shape);
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, stride);
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, kernel_size);
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, padding);
-
-  // set work group size
-  std::vector<size_t> local_size;
-  std::vector<size_t> global_size = InitGlobalSize();
-  int max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_(), (*ocl_runtime->Device())());
-  local_size = GetCommonLocalSize(global_size, max_work_group_size);
-  global_size = GetCommonGlobalSize(local_size, global_size);
-
-  // run opengl kernel
-  ocl_runtime->RunKernel(kernel_, global_size, local_size, nullptr);
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
+  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
   return RET_OK;
 }
 
-kernel::LiteKernel *OpenCLPooling2dKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                 const std::vector<lite::tensor::Tensor *> &outputs,
-                                                 OpParameter *opParameter, const lite::Context *ctx,
-                                                 const kernel::KernelKey &desc) {
-  auto *kernel = new PoolingOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "Create OpenCL Pooling kernel failed!";
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (RET_OK != ret) {
-    MS_LOG(ERROR) << "Init OpenCL Pooling kernel failed!";
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Pooling, OpenCLPooling2dKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_AvgPoolFusion, OpenCLKernelCreator<PoolingOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_MaxPoolFusion, OpenCLKernelCreator<PoolingOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_AvgPoolFusion, OpenCLKernelCreator<PoolingOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_MaxPoolFusion, OpenCLKernelCreator<PoolingOpenCLKernel>)
 }  // namespace kernel
 }  // namespace mindspore

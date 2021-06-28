@@ -14,26 +14,27 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_OP_REGISTRY_H
-#define MS_ONNX_OP_REGISTRY_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_REGISTRY_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_REGISTRY_H
 
 #include <string>
 #include <unordered_map>
-#include "mindspore/lite/tools/converter/proto/onnx.pb.h"
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser.h"
+#include "tools/converter/parser/onnx/onnx_node_parser.h"
 
 namespace mindspore {
 namespace lite {
 class OnnxNodeParserRegistry {
  public:
-  OnnxNodeParserRegistry();
-
-  virtual ~OnnxNodeParserRegistry();
-
   static OnnxNodeParserRegistry *GetInstance();
+
   OnnxNodeParser *GetNodeParser(const std::string &name);
 
   std::unordered_map<std::string, OnnxNodeParser *> parsers;
+
+ private:
+  OnnxNodeParserRegistry();
+
+  virtual ~OnnxNodeParserRegistry();
 };
 
 class OnnxNodeRegistrar {
@@ -41,9 +42,9 @@ class OnnxNodeRegistrar {
   OnnxNodeRegistrar(const std::string &name, OnnxNodeParser *parser) {
     OnnxNodeParserRegistry::GetInstance()->parsers[name] = parser;
   }
+  ~OnnxNodeRegistrar() = default;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MS_ONNX_OP_REGISTRY_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_REGISTRY_H

@@ -13,9 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Automatic differentiation with grad clip."""
-from mindspore.parallel._utils import (_get_device_num, _get_mirror_mean,
-                                       _get_parallel_mode)
-from mindspore.train.parallel_utils import ParallelMode
+import numpy as np
 from mindspore.common import dtype as mstype
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -24,7 +22,7 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
-import numpy as np
+from src.model_utils.device_adapter import get_device_num
 
 compute_norm = C.MultitypeFuncGraph("compute_norm")
 
@@ -77,7 +75,7 @@ class TrainOneStepCellWithGradClip(Cell):
         self.network.add_flags(defer_inline=True)
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.reducer_flag = False
         self.grad_reducer = None
@@ -89,13 +87,10 @@ class TrainOneStepCellWithGradClip(Cell):
         self.cast = P.Cast()
         self.concat = P.Concat(axis=0)
         self.ten = Tensor(np.array([10.0]).astype(np.float32))
-        parallel_mode = _get_parallel_mode()
-        if parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL):
+        if get_device_num() > 1:
             self.reducer_flag = True
         if self.reducer_flag:
-            mean = _get_mirror_mean()
-            degree = _get_device_num()
-            self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
+            self.grad_reducer = DistributedGradReducer(optimizer.parameters)
 
     def construct(self, data, label):
         weights = self.weights

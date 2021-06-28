@@ -184,7 +184,7 @@ class ValueDictionary : public Value {
     buffer << ") values:(";
     for (const auto &value : values) {
       MS_EXCEPTION_IF_NULL(value);
-      buffer << value->DumpText() << ", ";
+      buffer << value->ToString() << ", ";
     }
     buffer << ")";
     return buffer.str();
@@ -224,28 +224,21 @@ using StringImmPtr = std::shared_ptr<StringImm>;
 IMM_TRAITS(StringImmPtr, std::string)
 IMM_TRAITS(StringImmPtr, const char *)
 
-class RefKey : public Value {
+class RefKey : public Named {
  public:
-  explicit RefKey(const std::string &tag) : Value(kRefKeyType), tag_(tag), hash_(std::hash<std::string>{}(tag)) {}
+  explicit RefKey(const std::string &tag) : Named(tag) {}
 
   ~RefKey() override = default;
-  MS_DECLARE_PARENT(RefKey, Value)
-  std::size_t hash() const override { return hash_; }
-  const std::string &tag() const { return tag_; }
-  bool operator==(const Value &other) const override;
-  bool operator==(const RefKey &other) const;
+  MS_DECLARE_PARENT(RefKey, Named)
+  const std::string &tag() const { return name(); }
   abstract::AbstractBasePtr ToAbstract() override;
-  std::string ToString() const override { return "RefKey[" + tag_ + "]"; }
+  std::string ToString() const override { return "RefKey[" + name() + "]"; }
 
   std::string DumpText() const override {
     std::ostringstream oss;
-    oss << "RefKey[\"" << tag_ << "\"]";
+    oss << "RefKey[\"" << name() << "\"]";
     return oss.str();
   }
-
- private:
-  std::string tag_;
-  std::size_t hash_ = 0;
 };
 using RefKeyPtr = std::shared_ptr<RefKey>;
 
@@ -259,6 +252,42 @@ class AnyValue : public Value {
   abstract::AbstractBasePtr ToAbstract() override;
 };
 extern const ValuePtr kAnyValue;
+
+class Monad : public Value {
+ public:
+  ~Monad() override = default;
+  MS_DECLARE_PARENT(Monad, Value)
+  abstract::AbstractBasePtr ToAbstract() override = 0;
+
+ protected:
+  explicit Monad(TypePtr type) : Value(type) {}
+};
+
+class UMonad : public Monad {
+ public:
+  UMonad() : Monad(kUMonadType) {}
+  ~UMonad() override = default;
+  MS_DECLARE_PARENT(UMonad, Monad)
+  std::size_t hash() const override { return tid(); }
+  bool operator==(const Value &other) const override;
+  abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "U"; }
+};
+using UMonadPtr = std::shared_ptr<UMonad>;
+extern const ValuePtr kUMonad;
+
+class IOMonad : public Monad {
+ public:
+  IOMonad() : Monad(kIOMonadType) {}
+  ~IOMonad() override = default;
+  MS_DECLARE_PARENT(IOMonad, Monad)
+  std::size_t hash() const override { return tid(); }
+  bool operator==(const Value &other) const override;
+  abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "IO"; }
+};
+using IOMonadPtr = std::shared_ptr<IOMonad>;
+extern const ValuePtr kIOMonad;
 
 template <>
 inline const char *GetValue(const ValuePtr &value) {

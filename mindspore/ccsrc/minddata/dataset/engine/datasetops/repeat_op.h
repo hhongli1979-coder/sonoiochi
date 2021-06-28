@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,30 +26,6 @@ namespace mindspore {
 namespace dataset {
 class RepeatOp : public PipelineOp {
  public:
-  // The nested builder class inside of the RepeatOp is used to help manage all of the arguments
-  // for constructing it.  This repeat op is very simple though, so this builder is really just
-  // provided for a consistent look and feel for creators of Dataset operators overall.
-  class Builder {
-   public:
-    // Builder constructor.  Creates the builder object.
-    // @note No default args
-    // @param count - The number of repeats to do
-    // @return This is a constructor.
-    explicit Builder(int32_t count);
-
-    // Default destructor
-    ~Builder() = default;
-
-    // The builder "build" method creates the final object.
-    // @return shared_ptr to the new RepeatOp object
-    Status Build(std::shared_ptr<RepeatOp> *);
-
-   protected:
-    int32_t build_num_repeats_;
-
-    Status SanityCheck() const;
-  };
-
   // Constructor of the RepeatOp.
   // @note The builder class should be used to call it
   // @param count - The number of repeats to do
@@ -78,20 +54,20 @@ class RepeatOp : public PipelineOp {
   // However, the RepeatOp is defined as a inlined operator, so it is invalid to launch the
   // functor since this op runs inlined inside another operator.  The function is overloaded to
   // ensure that it is not called by mistake (it will generate an error).
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status operator()() override;
 
-  // This function returns the buffer that is at the top of our output connector. The caller is
-  // typically our parent node, when the parent is asking us to provide the next buffer of data.
-  // Since RepeatOp is an inlined op, getting a buffer from us will simply bounce you to get
-  // a buffer from our child.
+  // This function returns the row that is at the top of our output connector. The caller is
+  // typically our parent node, when the parent is asking us to provide the next row of data.
+  // Since RepeatOp is an inlined op, getting a row from us will simply bounce you to get
+  // a row from our child.
   // @note This function sets the `retryIfEoe` flag when popping from the child connector. This way,
-  // this function will retry to pop the connector again and will get the non-EOE buffer if any.
-  // @param p_buffer - output pointer to the buffer that it will fetch.
+  // this function will retry to pop the connector again and will get the non-EOE row if any.
+  // @param row - output pointer to the buffer that it will fetch.
   // @param worker_id - The worker id
   // @param retry_if_eoe Set this flag to true to allow calling pop() again after the first pop() returns EOE.
-  // @return Status - The error code return
-  Status GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) override;
+  // @return Status The status code returned
+  Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
 
   // Base-class override for handling cases when an eoe is received.
   // @param worker_id - The worker id
@@ -101,10 +77,6 @@ class RepeatOp : public PipelineOp {
   // @param worker_id - The worker id
   Status EofReceived(int32_t worker_id) override;
 
-  /// \brief reset Op
-  /// \@return Status - The error code return
-  Status Reset() override;
-
   // Base-class override. Return the number of workers in the first parent.
   // @param workerId - The worker id
   int32_t num_consumers() const override;
@@ -112,18 +84,6 @@ class RepeatOp : public PipelineOp {
   // Base-class override. Return the number of producers in the first child.
   // @param workerId - The worker id
   int32_t num_producers() const override;
-
-  /// \brief Base-class override for NodePass pre-visit acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status PreAccept(NodePass *p, bool *modified) override;
-
-  /// \brief Base-class override for NodePass visitor acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status Accept(NodePass *p, bool *modified) override;
 
   // Op name getter
   // @return Name of the current Op
@@ -133,9 +93,17 @@ class RepeatOp : public PipelineOp {
   /// \return The number of repeats that the user requested
   int32_t num_repeats() { return num_repeats_; }
 
+  /// \brief reset Op
+  /// \@return Status The status code returned
+  Status Reset() override;
+
+  int64_t GetTreeRepeatCount() override;
+
   // \brief Adds an operator to the repeat ops list of tracked leaf/eoe nodes
   // \param[in] eoe_op The input leaf/eoe operator to add to the list
   void AddToEoeList(std::shared_ptr<DatasetOp> eoe_op) { eoe_ops_.push_back(std::move(eoe_op)); }
+
+  std::vector<std::shared_ptr<DatasetOp>> eoe_ops_;  // List of operators that can generate EOE underneath this repeat.
 
  protected:
   // The number of repeats that the user requested.
@@ -147,7 +115,6 @@ class RepeatOp : public PipelineOp {
   // Note that repeat_count_ is different with op_current_repeats_ in the base DatasetOp class
   // because it counts the repeats in the current epoch, whereas op_current_repeats_ counts the global total repeats.
   int32_t repeat_count_;
-  std::vector<std::shared_ptr<DatasetOp>> eoe_ops_;  // List of operators that can generate EOE underneath this repeat.
 };
 }  // namespace dataset
 }  // namespace mindspore

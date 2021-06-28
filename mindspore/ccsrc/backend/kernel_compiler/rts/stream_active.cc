@@ -15,14 +15,12 @@
  */
 
 #include "backend/kernel_compiler/rts/stream_active.h"
-#include <asm-generic/param.h>
 #include <memory>
 #include "runtime/stream.h"
 #include "framework/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "utils/ms_utils.h"
 
-using ge::model_runner::StreamActiveTaskInfo;
+using mindspore::ge::model_runner::StreamActiveTaskInfo;
 using StreamActiveTaskInfoPtr = std::shared_ptr<StreamActiveTaskInfo>;
 
 namespace mindspore {
@@ -43,8 +41,8 @@ bool StreamActiveKernel::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool StreamActiveKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool StreamActiveKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                                const std::vector<AddressPtr> &, void *stream_ptr) {
   MS_LOG(INFO) << "Stream active op launch start";
 
   if (active_streams_index_.empty()) {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,21 +26,25 @@
 
 namespace mindspore {
 namespace mindrecord {
-class ShardSample : public ShardOperator {
+class __attribute__((visibility("default"))) ShardSample : public ShardOperator {
  public:
   explicit ShardSample(int n);
 
   ShardSample(int num, int den);
 
-  ShardSample(int num, int den, int par, int no_of_samples = 0);
+  ShardSample(int num, int den, int par, int no_of_samples = 0, int offset = -1);
+
+  ShardSample(const std::vector<int64_t> &indices);
 
   ShardSample(const std::vector<int64_t> &indices, uint32_t seed);
 
   ~ShardSample() override{};
 
-  MSRStatus Execute(ShardTask &tasks) override;
+  MSRStatus Execute(ShardTaskList &tasks) override;
 
-  MSRStatus SufExecute(ShardTask &tasks) override;
+  MSRStatus UpdateTasks(ShardTaskList &tasks, int taking);
+
+  MSRStatus SufExecute(ShardTaskList &tasks) override;
 
   int64_t GetNumSamples(int64_t dataset_size, int64_t num_classes) override;
 
@@ -50,10 +54,12 @@ class ShardSample : public ShardOperator {
   int partition_id_;
   int no_of_samples_;
   std::shared_ptr<ShardShuffle> shuffle_op_;
+  std::vector<int64_t> nums_per_shard_;
 
  private:
   std::vector<int64_t> indices_;
   SamplerType sampler_type_;
+  int offset_;
 };
 }  // namespace mindrecord
 }  // namespace mindspore

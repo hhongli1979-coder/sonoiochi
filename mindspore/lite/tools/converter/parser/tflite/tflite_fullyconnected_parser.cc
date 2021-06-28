@@ -14,48 +14,34 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_fullyconnected_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_fullyconnected_parser.h"
+#include "ops/fusion/full_connection.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                         const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                         const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                         const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                         schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteFullyConnectedParser";
-  std::unique_ptr<schema::FullConnectionT> attr(new schema::FullConnectionT());
+ops::PrimitiveC *TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::FullConnection>();
 
-  auto weight_index = tfliteOp->inputs[1];
-  const auto &weight_tensor = tfliteTensors[weight_index];
+  prim->set_axis(1);
+  prim->set_use_axis(false);
+  prim->set_has_bias(tflite_op->inputs.size() > 2 && tflite_op->inputs.at(2) != -1);
 
-  std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_NHWC)) {
-    MS_LOG(ERROR) << "parse weight failed";
-    return RET_ERROR;
+  MS_ASSERT(tflite_op != nullptr);
+  const auto &tflite_attr = tflite_op->builtin_options.AsFullyConnectedOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get FullConnection attr failed";
+    return nullptr;
   }
-  if (tfliteOp->inputs.size() == 3) {
-    attr->hasBias = true;
-    auto bias_index = tfliteOp->inputs[2];
-    const auto &bias_tensor = tfliteTensors[bias_index];
-    std::vector<tflite::TensorT *> bias_tensors{bias_tensor.get()};
-    if (RET_OK != ParseBias(bias_tensors, tfliteModelBuffer, tensor_cache)) {
-      MS_LOG(ERROR) << "parse bias failed";
-      return RET_ERROR;
-    }
-  }
-  attr->axis = 1;
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_FullConnection;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  prim->set_activation_type(GetActivationFunctionType(tflite_attr->fused_activation_function));
+
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteFullyConnectedParser("FullyConnected", new TfliteFullyConnectedParser());
+TfliteNodeRegister g_tfliteFullyConnectedParser(tflite::BuiltinOperator_FULLY_CONNECTED,
+                                                new TfliteFullyConnectedParser());
+TfliteNodeRegister g_tfliteFakeQuantParser(tflite::BuiltinOperator_FAKE_QUANT, new TfliteFullyConnectedParser());
 }  // namespace lite
 }  // namespace mindspore
-

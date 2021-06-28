@@ -17,35 +17,16 @@
 #include "tools/converter/parser/tflite/tflite_gather_nd_parser.h"
 #include <vector>
 #include <memory>
+#include "ops/gather_nd.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteGatherNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                 schema::CNodeT *op,
-                                 TensorCache *tensor_cache,
-                                 bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteGatherNdParser";
-  std::unique_ptr<schema::GatherNdT> attr(new schema::GatherNdT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsGatherNdOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
-  }
-
-  attr->batchDims = 0;    // default
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_GatherNd;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+ops::PrimitiveC *TfliteGatherNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::GatherNd>();
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteGatherNdParser("GatherNd", new TfliteGatherNdParser());
+TfliteNodeRegister g_tfliteGatherNdParser(tflite::BuiltinOperator_GATHER_ND, new TfliteGatherNdParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

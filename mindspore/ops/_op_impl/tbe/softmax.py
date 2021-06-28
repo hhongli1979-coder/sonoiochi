@@ -21,16 +21,13 @@ softmax_op_info = TBERegOp("Softmax") \
     .async_flag(False) \
     .binfile_name("softmax.so") \
     .compute_cost(10) \
-    .kernel_name("softmax") \
+    .kernel_name("softmax_v2") \
     .partial_flag(True) \
     .attr("axis", "optional", "listInt", "all") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F16_FracNZ, DataType.F16_FracNZ) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F32_FracNZ, DataType.F32_FracNZ) \
+    .is_dynamic_format(True) \
+    .dtype_format(DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 

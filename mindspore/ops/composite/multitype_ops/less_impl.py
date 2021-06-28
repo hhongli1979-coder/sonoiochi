@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-"""equal_impl"""
+"""Implementation for internal polymorphism `less` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 
 # less is a metafuncgraph object which will determine if two objects are less according to input type
 # using ".register" decorator
-less = base.MultitypeFuncGraph("less")
+less = base.MultitypeFuncGraph("less", True)
 
 
 @less.register("Number", "Number")
@@ -35,6 +35,7 @@ def _less_scala(x, y):
        bool, if x < y return true, x >= y return false.
    """
     return F.scalar_lt(x, y)
+
 
 @less.register("Tensor", "Number")
 @less.register("Number", "Tensor")

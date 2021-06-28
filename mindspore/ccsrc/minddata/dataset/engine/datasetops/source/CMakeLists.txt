@@ -13,6 +13,9 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     text_file_op.cc
     clue_op.cc
     csv_op.cc
+    album_op.cc
+    mappable_leaf_op.cc
+    nonmappable_leaf_op.cc
     )
 
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
@@ -21,7 +24,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     tf_reader_op.cc
     )
 
-if (ENABLE_PYTHON)
+if(ENABLE_PYTHON)
     set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
         ${DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES}
         generator_op.cc

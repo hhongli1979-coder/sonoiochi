@@ -27,8 +27,9 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, PrimitiveWithInfer, prim_attr_register
 from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops._utils.utils import generate_shape_index
 from mindspore import Tensor, RowTensor, context
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common import dtype as mstype
@@ -40,7 +41,11 @@ from mindspore.nn.optim import Momentum
 from mindspore.train import Model
 from ....dataset_mock import MindData
 
-context.set_context(mode=context.GRAPH_MODE, enable_sparse=True)
+@pytest.fixture(scope="module", autouse=True)
+def setup_teardown():
+    context.set_context(mode=context.GRAPH_MODE, enable_sparse=True)
+    yield
+    context.set_context(enable_sparse=False)
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -86,17 +91,6 @@ class MindDataSet(MindData):
 
 
 @constexpr
-def _generate_shape_index(out_shape, indices_shape, axis):
-    out_rank = len(out_shape)
-    ind_rank = len(indices_shape)
-    if axis < 0:
-        axis += out_rank - ind_rank + 1
-    perm_part1 = tuple(range(axis, axis + ind_rank))
-    index = tuple(range(out_rank))
-    perm = perm_part1 + index[:axis] + index[axis + ind_rank:]
-    return perm
-
-@constexpr
 def _generate_inverse_index(x_shape, axis):
     x_rank = len(x_shape)
     index = tuple(range(x_rank))
@@ -105,10 +99,31 @@ def _generate_inverse_index(x_shape, axis):
     perm = index[1:1 + axis] + (0,) + index[1 + axis:]
     return perm
 
-class MySparseGatherV2(P.GatherV2):
+# pylint: disable=W0231
+class MySparseGatherV2(PrimitiveWithInfer):
     """
     For test
     """
+    @prim_attr_register
+    def __init__(self):
+        """init index_select"""
+        self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
+
+    def __infer__(self, params, indices, axis):
+        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
+        validator.check_subclass("axis", axis['dtype'], mstype.int_, self.name)
+        axis_v = axis['value']
+        params_shp = params['shape']
+        rank = len(params_shp)
+        validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
+        if axis_v < 0:
+            axis_v += rank
+        out_shape = params_shp[:axis_v] + indices['shape'] + params_shp[axis_v + 1:]
+        out = {'shape': out_shape,
+               'dtype': params['dtype'],
+               'value': None}
+        return out
 
 @bprop_getters.register(MySparseGatherV2)
 def get_bprop_sparse_gather_v2(self):
@@ -130,7 +145,7 @@ def get_bprop_sparse_gather_v2(self):
         out_shp = shape_op(dout)
         ind_shp = shape_op(indices)
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
-        perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
+        perm_1 = generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
         params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
@@ -187,10 +202,10 @@ def _check_param_value(beta1, beta2, eps, weight_decay, prim_name):
     validator.check_value_type("beta2", beta2, [float], prim_name)
     validator.check_value_type("eps", eps, [float], prim_name)
     validator.check_value_type("weight_dacay", weight_decay, [float], prim_name)
-    validator.check_number_range("beta1", beta1, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
-    validator.check_number_range("beta2", beta2, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
-    validator.check_number_range("eps", eps, 0.0, float("inf"), Rel.INC_NEITHER, prim_name)
-    validator.check_number_range("weight_decay", weight_decay, 0.0, float("inf"), Rel.INC_LEFT, prim_name)
+    validator.check_float_range(beta1, 0.0, 1.0, Rel.INC_NEITHER, "beta1", prim_name)
+    validator.check_float_range(beta2, 0.0, 1.0, Rel.INC_NEITHER, "beta2", prim_name)
+    validator.check_positive_float(eps, "eps", prim_name)
+    validator.check_non_negative_float(weight_decay, "weight_decay", prim_name)
 
 
 class AdamWeightDecaySparse(Optimizer):
@@ -248,7 +263,7 @@ def test_row_tensor_attr():
 
 
 def test_row_tensor_sparse_gatherv2_grad_all():
-    grad_all = C.GradOperation('get_all', get_all=True)
+    grad_all = C.GradOperation(get_all=True)
     class GradWrap(nn.Cell):
         def __init__(self, network):
             super(GradWrap, self).__init__()
@@ -269,7 +284,7 @@ def test_row_tensor_sparse_gatherv2_grad_all():
 
 
 def test_row_tensor_sparse_gatherv2_grad_with_pram():
-    grad_by_list = C.GradOperation('get_by_list', get_by_list=True)
+    grad_by_list = C.GradOperation(get_by_list=True)
     class GradWrap(nn.Cell):
         def __init__(self, network):
             super(GradWrap, self).__init__()
@@ -326,7 +341,7 @@ def test_row_tensor_model_train():
         def __init__(self, in_features, out_features):
             super(Net, self).__init__()
             self.weight = Parameter(Tensor(np.ones([out_features, in_features]).astype(np.float32)), name="weight")
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.cast = P.Cast()
             self.flag = True
 
@@ -421,17 +436,16 @@ def test_row_tensor_with_control_flow_if():
 
 
 class EmbeddingLookUpBnNet(nn.Cell):
-    def __init__(self, param_np, target='CPU'):
+    def __init__(self, vocab_size, embedding_size, target='CPU'):
         super().__init__()
-        self.param = Parameter(Tensor(param_np), name="w1")
-        self.embedding_lookup = nn.EmbeddingLookup(target=target)
+        self.embedding_lookup = nn.EmbeddingLookup(vocab_size, embedding_size, param_init='ones', target=target)
         self.bn = nn.BatchNorm2d(num_features=3)
         self.mul = P.Mul()
         self.reshape = P.Reshape()
         self.relu = nn.PReLU()
 
     def construct(self, indices):
-        x = self.embedding_lookup(self.param, indices)
+        x = self.embedding_lookup(indices)
         x = self.reshape(x, (2, 3, 2, 2))
         x = self.relu(x)
         x = self.bn(x)
@@ -439,14 +453,13 @@ class EmbeddingLookUpBnNet(nn.Cell):
 
 
 def test_embedding_lookup_with_mix_precision():
-    param_np = np.ones([8, 8]).astype(np.float32)
     data = Tensor(np.array([0, 1, 2]).astype(np.int32))
     label = Tensor(np.random.randn(*(2, 3, 2, 2)).astype(np.float32))
-    net = EmbeddingLookUpBnNet(param_np, target='CPU')
+    net = EmbeddingLookUpBnNet(8, 8, target='CPU')
 
     criterion = nn.SoftmaxCrossEntropyWithLogits(reduction='mean')
     optimizer = nn.Adam(params=net.trainable_params(), learning_rate=0.1)
-    optimizer.sparse_opt.add_prim_attr("primitive_target", "CPU")
+    optimizer.target = 'CPU'
     train_network = ms.amp.build_train_network(net, optimizer, criterion, level="O2")
     train_network.set_train()
     for _ in range(2):

@@ -15,60 +15,71 @@
  */
 
 #include "src/runtime/kernel/arm/int8/reshape_int8.h"
-#include "src/runtime/kernel/arm/nnacl/int8/reshape_int8.h"
+#include <limits>
+#include "nnacl/int8/reshape_int8.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
+#include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Reshape;
+
 namespace mindspore::kernel {
-
 int ReshapeInt8CPUKernel::Init() {
-  ReshapeBaseCPUKernel::Init();
-  auto *input_tensor = inputs_.at(kInputIndex);
-  auto in_quant_args = input_tensor->GetQuantParams();
-  in_quant_arg_.scale_ = in_quant_args.front().scale;
-  in_quant_arg_.zp_ = in_quant_args.front().zeroPoint;
+  auto *input_tensor = in_tensors_.at(kInputIndex);
+  auto in_quant_args = input_tensor->quant_params();
+  reshape_param_->quant_para_.in_args_.scale_ = in_quant_args.front().scale;
+  reshape_param_->quant_para_.in_args_.zp_ = in_quant_args.front().zeroPoint;
 
-  auto *out_tensor = outputs_.at(kOutputIndex);
-  auto out_quant_args = out_tensor->GetQuantParams();
-  out_quant_arg_.scale_ = out_quant_args.front().scale;
-  out_quant_arg_.zp_ = out_quant_args.front().zeroPoint;
+  auto *out_tensor = out_tensors_.at(kOutputIndex);
+  auto out_quant_args = out_tensor->quant_params();
+  reshape_param_->quant_para_.out_args_.scale_ = out_quant_args.front().scale;
+  reshape_param_->quant_para_.out_args_.zp_ = out_quant_args.front().zeroPoint;
+
+  reshape_param_->quant_para_.output_activation_min_ = std::numeric_limits<int8_t>::min();
+  reshape_param_->quant_para_.output_activation_max_ = std::numeric_limits<int8_t>::max();
+
   return RET_OK;
 }
 
-int ReshapeInt8CPUKernel::ReSize() { return 0; }
+int ReshapeInt8CPUKernel::ReSize() { return RET_OK; }
 
 int ReshapeInt8CPUKernel::Run() {
-  MS_ASSERT(inputs_.size() == 1);
-  MS_ASSERT(outputs_.size() == 1);
-  auto input_type = inputs_[kInputIndex]->data_type();
-  auto input_num = inputs_[kInputIndex]->ElementsNum();
-  auto output_num = outputs_.at(kOutputIndex)->ElementsNum();
-  MS_ASSERT(input_num == output_num);
-  int8_t *input_ptr = reinterpret_cast<int8_t *>(inputs_.at(kInputIndex)->Data());
-  int8_t *output_ptr = reinterpret_cast<int8_t *>(outputs_.at(kOutputIndex)->Data());
-  if (input_type == kNumberTypeUInt8) {
-    auto *input_tmp = reinterpret_cast<uint8_t *>(inputs_.at(kInputIndex)->Data());
-    for (size_t i = 0; i < input_num; i++) {
-      input_ptr[i] = (int8_t)(input_tmp[i] - 128);
-    }
-    in_quant_arg_.zp_ -= 128;
-    out_quant_arg_.zp_ -= 128;
-  }
+  MS_ASSERT(in_tensors_.size() == 1 || in_tensors_.size() == 2);
+  MS_ASSERT(out_tensors_.size() == 1);
+  input_data_ = static_cast<int8_t *>(in_tensors_.at(kInputIndex)->MutableData());
+  output_data_ = static_cast<int8_t *>(out_tensors_.at(kOutputIndex)->MutableData());
 
-  size_t data_size = inputs_.at(kInputIndex)->Size();
-  Reshape(input_ptr, output_ptr, data_size, input_num, in_quant_arg_, out_quant_arg_);
+  elements_num_ = in_tensors_.at(kInputIndex)->ElementsNum();
+  count_unit_ = op_parameter_->thread_num_ > 1 ? UP_DIV(elements_num_, op_parameter_->thread_num_) : elements_num_;
 
-  auto output_type = outputs_[kOutputIndex]->data_type();
-  if (output_type == kNumberTypeUInt8) {
-    for (size_t i = 0; i < output_num; i++) {
-      output_ptr[i] = (uint8_t)(output_ptr[i] + 128);
-    }
-  }
-  return RET_OK;
+  auto ret = ParallelLaunch(this->context_, ReshapeInt8Run, this, op_parameter_->thread_num_);
+  return ret;
 }
-}  // namespace mindspore::kernel
 
+int ReshapeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  auto reshape = reinterpret_cast<ReshapeInt8CPUKernel *>(cdata);
+  reshape->DoExecute(task_id);
+  return lite::RET_OK;
+}
+
+int ReshapeInt8CPUKernel::DoExecute(int task_id) {
+  int64_t real_dst_count = MSMIN(elements_num_ - task_id * count_unit_, count_unit_);
+  if (real_dst_count <= 0) {
+    return lite::RET_OK;
+  }
+  MS_ASSERT(input_data_);
+  MS_ASSERT(output_data_);
+  int8_t *cur_input0_data = input_data_ + task_id * count_unit_;
+  int8_t *cur_output_data = output_data_ + task_id * count_unit_;
+
+  Int8Reshape(cur_input0_data, cur_output_data, real_dst_count, reshape_param_->quant_para_);
+  return lite::RET_OK;
+}
+
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Reshape, LiteKernelCreator<ReshapeInt8CPUKernel>)
+}  // namespace mindspore::kernel

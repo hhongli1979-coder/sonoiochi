@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Infer api."""
+import os
 import time
 
 import mindspore.nn as nn
@@ -22,19 +23,10 @@ from mindspore.common.tensor import Tensor
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-from mindspore import context
-
 from src.dataset import load_dataset
 from .transformer_for_infer import TransformerInferModel
 from .transformer_for_train import TransformerTraining
 from ..utils.load_weights import load_infer_weights
-
-context.set_context(
-    mode=context.GRAPH_MODE,
-    save_graphs=False,
-    device_target="Ascend",
-    reserve_class_name_in_scope=False)
-
 
 class TransformerInferCell(nn.Cell):
     """
@@ -81,7 +73,7 @@ def transformer_infer(config, dataset):
     weights = load_infer_weights(config)
 
     for param in params:
-        value = param.default_input
+        value = param.data
         name = param.name
         if name not in weights:
             raise ValueError(f"{name} is not found in weights.")
@@ -93,7 +85,7 @@ def transformer_infer(config, dataset):
                 print(name, value.asnumpy().shape)
                 if weights_name in weights:
                     assert weights_name in weights
-                    param.default_input = Tensor(weights[weights_name], mstype.float32)
+                    param.set_data(Tensor(weights[weights_name], mstype.float32))
                 else:
                     raise ValueError(f"{weights_name} is not found in checkpoint.")
             else:
@@ -107,7 +99,7 @@ def transformer_infer(config, dataset):
     probs = []
     source_sentences = []
     target_sentences = []
-    for batch in dataset.create_dict_iterator():
+    for batch in dataset.create_dict_iterator(output_numpy=True, num_epochs=1):
         source_sentences.append(batch["source_eos_ids"])
         target_sentences.append(batch["target_eos_ids"])
 
@@ -152,11 +144,16 @@ def infer(config):
     Returns:
         list, result with
     """
+    if config.enable_modelarts:
+        config.test_dataset = os.path.join(config.data_path, \
+            "tfrecords/gigaword_new_prob/gigaword_test_dataset.tfrecord-001-of-001")
+    else:
+        config.test_dataset = os.path.join(config.data_path, "gigaword_test_dataset.tfrecord-001-of-001")
     eval_dataset = load_dataset(data_files=config.test_dataset,
                                 batch_size=config.batch_size,
                                 epoch_count=1,
                                 sink_mode=config.dataset_sink_mode,
-                                shuffle=False) if config.test_dataset else None
+                                shuffle=False) if config.data_path else None
     prediction = transformer_infer(config, eval_dataset)
     return prediction
 
@@ -232,7 +229,7 @@ def transformer_infer_ppl(config, dataset):
     lengths = []
     source_sentences = []
     target_sentences = []
-    for batch in dataset.create_dict_iterator():
+    for batch in dataset.create_dict_iterator(output_numpy=True, num_epochs=1):
         source_sentences.append(batch["source_eos_ids"])
         target_sentences.append(batch["target_eos_ids"])
 
@@ -278,10 +275,15 @@ def infer_ppl(config):
     Returns:
         list, result with
     """
+    if config.enable_modelarts:
+        config.test_dataset = os.path.join(config.data_path, \
+            "tfrecords/gigaword_new_prob/gigaword_test_dataset.tfrecord-001-of-001")
+    else:
+        config.test_dataset = os.path.join(config.data_path, "gigaword_test_dataset.tfrecord-001-of-001")
     eval_dataset = load_dataset(data_files=config.test_dataset,
                                 batch_size=config.batch_size,
                                 epoch_count=1,
                                 sink_mode=config.dataset_sink_mode,
-                                shuffle=False) if config.test_dataset else None
+                                shuffle=False) if config.data_path else None
     prediction = transformer_infer_ppl(config, eval_dataset)
     return prediction

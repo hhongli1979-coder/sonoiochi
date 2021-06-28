@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-"""less_equal_impl"""
+"""Implementation for internal polymorphism `less_equal` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 
 # less_equal is a metagraph object which will determine if two objects are less_equal according to input type
 # using ".register" decorator
-less_equal = base.MultitypeFuncGraph("less_equal")
+less_equal = base.MultitypeFuncGraph("less_equal", True)
 
 
 @less_equal.register("Number", "Number")
@@ -36,6 +36,7 @@ def _less_equal_scala(x, y):
    """
     return F.scalar_le(x, y)
 
+
 @less_equal.register("Tensor", "Number")
 @less_equal.register("Number", "Tensor")
 @less_equal.register("Tensor", "Tensor")
@@ -50,4 +51,4 @@ def _less_equal_tensor(x, y):
     Returns:
        Tensor, return value by operator P.LessEqual.
    """
-    return  F.tensor_le(x, y)
+    return F.tensor_le(x, y)

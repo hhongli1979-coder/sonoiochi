@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -11,7 +11,7 @@
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF gNY KIND, either express or implied.
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
@@ -22,6 +22,7 @@
 #include <functional>
 #include <memory>
 #include <set>
+#include <unordered_set>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -34,53 +35,42 @@
 #include "frontend/operator/ops.h"
 
 namespace mindspore {
-const char kMsConvert[] = "ms";
-const char kMsVm[] = "vm";
-const char kGeVm[] = "ge";
-
 namespace compile {
-// cached conversion
-ConvertCache g_ConvertCache;
-void ClearConvertCache() { g_ConvertCache.clear(); }
 
+namespace {
 // Return the list of nodes whose values are required beyond this segment.
 // Arguments:
-//   lst: list of nodes (the segment)
+//   nodes: list of nodes in the segment
 //   users: dict mapping each node to its users (globally)
 //   seen: set of nodes that are part of the segment
-AnfNodePtrList GetOutput(const AnfNodePtrList &lst, const NodeUsersMap &users, const std::vector<AnfNodePtr> &seen) {
+AnfNodePtrList GetOutput(const AnfNodePtrList &nodes, const NodeUsersMap &users,
+                         const std::unordered_set<AnfNodePtr> &seen) {
   AnfNodePtrList output;
   if (users.size() == 0) {
     return output;
   }
-
-  (void)std::transform(
-    std::begin(lst), std::end(lst), std::back_inserter(output), [&users, &seen](AnfNodePtr n) -> AnfNodePtr {
-      auto usersn = users.find(n);
-      bool is_referred_out_of_segment = std::any_of(
-        std::begin(usersn->second), std::end(usersn->second), [&seen](const std::pair<AnfNodePtr, int> &u) -> bool {
-          return std::find(std::begin(seen), std::end(seen), u.first) == std::end(seen);
-        });
-      if (n->isa<CNode>() && is_referred_out_of_segment) {
-        return n;
-      }
-      return nullptr;
-    });
-
-  // remove nullptr
-  for (auto it = output.begin(); it != output.end();) {
-    if (*it == nullptr) {
-      it = output.erase(it);
-    } else {
-      ++it;
+  for (auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto iter = users.find(node);
+    if (iter == users.end()) {
+      continue;
+    }
+    auto &node_users = iter->second;
+    const bool has_outer_user = std::any_of(
+      std::begin(node_users), std::end(node_users), [&seen](const std::pair<AnfNodePtr, int64_t> &u) -> bool {
+        const bool is_outer_user = (seen.find(u.first) == seen.end());
+        return is_outer_user && !(IsPrimitiveCNode(u.first, prim::kPrimUpdateState) && u.second > 2);
+      });
+    if (has_outer_user) {
+      output.emplace_back(node);
     }
   }
-
   return output;
 }
 
-namespace {
-AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *inputs_ptr,
+AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *const inputs_ptr,
                            AnfNodePtrToAnfNodePtrMap *eqv_ptr) {
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(inputs_ptr);
@@ -91,22 +81,7 @@ AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNo
   if (node->isa<ValueNode>() && !IsValueNode<FuncGraph>(node)) {
     eqv[node] = node;
   } else if (eqv.find(node) == eqv.end()) {
-    bool ignore_make_tuple = false;
-    if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-      ignore_make_tuple = true;
-      auto cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      const auto &node_inputs = cnode->inputs();
-      for (size_t i = 1; i < node_inputs.size(); ++i) {
-        if (!IsPrimitiveCNode(node_inputs[i], prim::kPrimControlDepend)) {
-          ignore_make_tuple = false;
-          break;
-        }
-      }
-    }
-    if (!ignore_make_tuple) {
-      inputs.push_back(node);
-    }
+    inputs.push_back(node);
     eqv[node] = fg->add_parameter();
     eqv[node]->set_abstract(node->abstract());
     eqv[node]->set_kernel_info(node->kernel_info_ptr());
@@ -116,12 +91,17 @@ AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNo
 }  // namespace
 
 std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(const AnfNodePtrList &lst) {
-  auto fg = std::make_shared<FuncGraph>();
-  AnfNodePtrList inputs;
-  AnfNodePtrToAnfNodePtrMap eqv;
   if (lst.empty()) {
     MS_LOG(EXCEPTION) << "Input anf node list is empty";
   }
+  FuncGraphPtr fg = nullptr;
+  {
+    // limit the lifetime of guard.
+    TraceGuard guard(std::make_shared<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info()));
+    fg = std::make_shared<FuncGraph>();
+  }
+  AnfNodePtrList inputs;
+  AnfNodePtrToAnfNodePtrMap eqv;
   // Merge CNodes into a AnfGraph that represents a linear instruction segment
   for (auto n : lst) {
     if (!n->isa<CNode>()) {
@@ -134,32 +114,36 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
     if (!IsValueNode<Primitive>(inps[0]) &&
         !(IsValueNode<FuncGraph>(inps[0]) &&
           inps[0]->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
-      MS_LOG(EXCEPTION) << "Input[0] Must be a Primitive valuenode";
+      MS_LOG(EXCEPTION) << "Input[0] Must be a Primitive ValueNode";
     }
     auto fn = inps[0];
     std::vector<AnfNodePtr> args{fn};
-    if (IsPrimitive(fn, prim::kPrimDepend) && inps.size() == 3 && inps[kRealInputIndexInDepend]->isa<ValueNode>() &&
+    if (IsPrimitive(fn, prim::kPrimDepend) && inps.size() >= kDependInputSize &&
         eqv.find(inps[kDependAttachNodeIndex]) == eqv.end()) {
-      args.emplace_back(inps[kRealInputIndexInDepend]);
-      args.emplace_back(inps[kRealInputIndexInDepend]);
-    } else if (IsPrimitive(fn, prim::kPrimControlDepend) && inps.size() == 3) {
-      for (size_t i = 1; i < inps.size(); ++i) {
-        if (inps[i]->isa<CNode>() && std::find(lst.begin(), lst.end(), inps[i]) == lst.end()) {
-          args.emplace_back(NewValueNode(MakeValue(i)));
-        } else {
-          args.emplace_back(RefSubGraphNode(fg, inps[i], &inputs, &eqv));
+      args.emplace_back(RefSubGraphNode(fg, inps[kRealInputIndexInDepend], &inputs, &eqv));
+      for (size_t i = 2; i < inps.size(); ++i) {
+        args.emplace_back(NewValueNode(MakeValue(0)));
+      }
+    } else if (IsPrimitive(fn, prim::kPrimUpdateState)) {
+      args.emplace_back(RefSubGraphNode(fg, inps[1], &inputs, &eqv));
+      args.emplace_back(RefSubGraphNode(fg, inps[kUpdateStateRealInput], &inputs, &eqv));
+      for (size_t i = 3; i < inps.size(); ++i) {
+        auto &input = inps[i];
+        if (eqv.find(input) != eqv.end()) {
+          args.emplace_back(RefSubGraphNode(fg, input, &inputs, &eqv));
         }
       }
     } else {
       (void)std::transform(std::begin(inps) + 1, std::end(inps), std::back_inserter(args),
                            [&fg, &inputs, &eqv](const AnfNodePtr &a) { return RefSubGraphNode(fg, a, &inputs, &eqv); });
     }
+    TraceGuard tg(std::make_shared<TraceSegmentTransform>(n->debug_info()));
     eqv[n] = fg->NewCNode(args);
     eqv[n]->set_abstract(n->abstract());
     eqv[n]->set_kernel_info(n->kernel_info_ptr());
   }
-  std::vector<AnfNodePtr> eqv_keys;
-  (void)std::transform(std::begin(eqv), std::end(eqv), std::back_inserter(eqv_keys),
+  std::unordered_set<AnfNodePtr> eqv_keys;
+  (void)std::transform(std::begin(eqv), std::end(eqv), std::inserter(eqv_keys, eqv_keys.end()),
                        [](const std::pair<AnfNodePtr, AnfNodePtr> &elem) -> AnfNodePtr { return elem.first; });
   auto outputs = GetOutput(lst, lst[0]->func_graph()->manager()->node_users(), eqv_keys);
   AnfNodePtr fg_output;
@@ -190,19 +174,15 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
 //   This implementation will convert the nodes into a subgraph
 //   that will run using the MsVM.
 template <typename T>
-LinConvertResult Convert(const AnfNodePtrList &lst, const std::string &) {
-  auto cached = g_ConvertCache.find(lst);
-  if (cached != g_ConvertCache.end()) {
-    return cached->second;
-  }
-
+LinConvertResult Convert(const GraphSegmentPtr &segment, const std::string &) {
+  MS_EXCEPTION_IF_NULL(segment);
   LinConvertResult result;
 
   FuncGraphPtr fg = nullptr;
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
 
-  std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(lst);
+  std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
 
   // Clone in case g contains subgraphs that have a different manager
   fg = BasicClone(fg);
@@ -215,18 +195,14 @@ LinConvertResult Convert(const AnfNodePtrList &lst, const std::string &) {
   result.outputs = outputs;
   result.graph_id = UINT32_MAX;
 
-  (void)g_ConvertCache.emplace(lst, result);
   return result;
 }
 
 LinkFuncType MsVmConvert = Convert<VM>;
 
-std::unordered_map<std::string, LinkFuncType> backends = {{kMsVm, MsVmConvert}};
-
 std::set<std::string> backend_list = {
   kMsConvert,
   kMsVm,
 };
-
 }  // namespace compile
 }  // namespace mindspore

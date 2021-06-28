@@ -22,7 +22,7 @@
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
-
+#include "utils/trace_base.h"
 namespace mindspore {
 namespace opt {
 namespace {
@@ -30,30 +30,22 @@ std::tuple<AnfNodePtr, AnfNodePtr, AnfNodePtr, AnfNodePtr> GetSharedNodes(const 
   MS_EXCEPTION_IF_NULL(node);
   auto add3 = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(add3);
-  if (add3->inputs().size() < kAddInputNum) {
-    MS_LOG(EXCEPTION) << "The input size of Add3 is less than " << kAddInputNum;
-  }
-  auto real_div2_anf = add3->input(1);
+  CheckCNodeInputSize(add3, kAddInputTensorNum);
+  auto real_div2_anf = add3->input(kIndex1);
   MS_EXCEPTION_IF_NULL(real_div2_anf);
   auto real_div2 = real_div2_anf->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(real_div2);
-  if (real_div2->inputs().size() < kRealDivInputNum) {
-    MS_LOG(EXCEPTION) << "The input size of RealDiv2 is less than " << kRealDivInputNum;
-  }
-  auto sqrt0_anf = real_div2->input(2);
+  CheckCNodeInputSize(real_div2, kRealDivInputTensorNum);
+  auto sqrt0_anf = real_div2->input(kIndex2);
   MS_EXCEPTION_IF_NULL(sqrt0_anf);
   auto sqrt0 = sqrt0_anf->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(sqrt0);
-  if (sqrt0->inputs().size() < kRsqrtInputNum) {
-    MS_LOG(EXCEPTION) << "The input size of Sqrt0 is less than " << kSqrtInputNum;
-  }
-  auto add2_anf = sqrt0->input(1);
+  CheckCNodeInputSize(sqrt0, kSqrtInputTensorNum);
+  auto add2_anf = sqrt0->input(kIndex1);
   MS_EXCEPTION_IF_NULL(add2_anf);
   auto add2 = add2_anf->cast<CNodePtr>();
-  if (add2->inputs().size() < kAddInputNum) {
-    MS_LOG(EXCEPTION) << "The input size of Add2 is less than " << kAddInputNum;
-  }
-  return std::make_tuple(add3->input(2), real_div2->input(1), add2->input(1), add2->input(2));
+  CheckCNodeInputSize(add2, kAddInputTensorNum);
+  return std::make_tuple(add3->input(kIndex2), real_div2->input(kIndex1), add2->input(kIndex1), add2->input(kIndex2));
 }
 
 bool MatchAdd5Pattern(const AnfNodePtr &node, const AnfNodePtr &mul4, const AnfNodePtr &real_div0,
@@ -62,35 +54,37 @@ bool MatchAdd5Pattern(const AnfNodePtr &node, const AnfNodePtr &mul4, const AnfN
     return false;
   }
   auto add5 = node->cast<CNodePtr>();
-  if (AnfAlgo::GetCNodeName(add5) != prim::kPrimTensorAdd->name() || add5->inputs().size() != kAddInputNum) {
+  if (AnfAlgo::GetCNodeName(add5) != prim::kPrimAdd->name() || AnfAlgo::GetInputTensorNum(add5) != kAddInputTensorNum) {
     return false;
   }
-  auto real_div4_anf = add5->input(1);
+  auto real_div4_anf = add5->input(kIndex1);
   if (real_div4_anf == nullptr || !real_div4_anf->isa<CNode>()) {
     return false;
   }
   auto real_div4 = real_div4_anf->cast<CNodePtr>();
-  if (AnfAlgo::GetCNodeName(real_div4) != kRealDivOpName || real_div4->inputs().size() != kRealDivInputNum) {
+  if (AnfAlgo::GetCNodeName(real_div4) != kRealDivOpName ||
+      AnfAlgo::GetInputTensorNum(real_div4) != kRealDivInputTensorNum) {
     return false;
   }
-  auto add4_anf = real_div4->input(2);
+  auto add4_anf = real_div4->input(kIndex2);
   if (add4_anf == nullptr || !add4_anf->isa<CNode>()) {
     return false;
   }
   auto add4 = add4_anf->cast<CNodePtr>();
-  if (AnfAlgo::GetCNodeName(add4) != prim::kPrimTensorAdd->name() || add4->inputs().size() != kAddInputNum) {
+  if (AnfAlgo::GetCNodeName(add4) != prim::kPrimAdd->name() || AnfAlgo::GetInputTensorNum(add4) != kAddInputTensorNum) {
     return false;
   }
-  auto sqrt1_anf = add4->input(1);
+  auto sqrt1_anf = add4->input(kIndex1);
   if (sqrt1_anf == nullptr || !sqrt1_anf->isa<CNode>()) {
     return false;
   }
   auto sqrt1 = sqrt1_anf->cast<CNodePtr>();
-  if (AnfAlgo::GetCNodeName(sqrt1) != kSqrtOpName || sqrt1->inputs().size() != kSqrtInputNum) {
+  if (AnfAlgo::GetCNodeName(sqrt1) != kSqrtOpName || AnfAlgo::GetInputTensorNum(sqrt1) != kSqrtInputTensorNum) {
     return false;
   }
-  return add5->input(2) == mul4 && real_div4->input(1) == real_div0 && sqrt1->input(1) == real_div1 &&
-         *add4->input(2) == *add2_y;
+  MS_EXCEPTION_IF_NULL(add2_y);
+  return add5->input(kIndex2) == mul4 && real_div4->input(kIndex1) == real_div0 && sqrt1->input(kIndex1) == real_div1 &&
+         *add4->input(kIndex2) == *add2_y;
 }
 
 std::tuple<AnfNodePtr, AnfNodePtr> GetAdd0Add1Nodes(const AnfNodePtr &real_div0_anf, const AnfNodePtr &real_div1_anf) {
@@ -100,12 +94,8 @@ std::tuple<AnfNodePtr, AnfNodePtr> GetAdd0Add1Nodes(const AnfNodePtr &real_div0_
   auto real_div1 = real_div1_anf->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(real_div0);
   MS_EXCEPTION_IF_NULL(real_div1);
-  if (real_div0->inputs().size() != kRealDivInputNum) {
-    MS_LOG(EXCEPTION) << "RealDiv0 has wrong input size";
-  }
-  if (real_div1->inputs().size() != kRealDivInputNum) {
-    MS_LOG(EXCEPTION) << "RealDiv1 has wrong input size";
-  }
+  CheckCNodeInputSize(real_div0, kRealDivInputTensorNum);
+  CheckCNodeInputSize(real_div1, kRealDivInputTensorNum);
   return std::make_tuple(real_div0->input(1), real_div1->input(1));
 }
 }  // namespace
@@ -134,17 +124,17 @@ const BaseRef LambNextMVWithDecayV1Rule::DefinePattern() const {
   const auto prim_real_div = std::make_shared<Primitive>(kRealDivOpName);
   VectorRef mul3({prim::kPrimMul, mul3_sub1_, input0_});
   VectorRef mul2({prim::kPrimMul, mul2_x_, input1_});
-  VectorRef add1({prim::kPrimTensorAdd, mul2, mul3});
+  VectorRef add1({prim::kPrimAdd, mul2, mul3});
   VectorRef real_div1({prim_real_div, add1, input2_});
-  VectorRef add2({prim::kPrimTensorAdd, real_div1, add2_y_});
+  VectorRef add2({prim::kPrimAdd, real_div1, add2_y_});
   VectorRef mul0({prim::kPrimMul, mul0_x_, input4_});
   VectorRef mul1({prim::kPrimMul, mul1_sub_, input3_});
   VectorRef sqrt0({prim_rsqrt, add2});
-  VectorRef add0({prim::kPrimTensorAdd, mul0, mul1});
+  VectorRef add0({prim::kPrimAdd, mul0, mul1});
   VectorRef real_div0({prim_real_div, add0, input5_});
   VectorRef real_div2({prim::kPrimMul, real_div0, sqrt0});
   VectorRef mul4({prim::kPrimMul, mul4_x_, input6_});
-  VectorRef add3({prim::kPrimTensorAdd, real_div2, mul4});
+  VectorRef add3({prim::kPrimAdd, real_div2, mul4});
   return add3;
 }
 
@@ -165,7 +155,8 @@ const AnfNodePtr LambNextMVWithDecayV1Rule::Process(const FuncGraphPtr &func_gra
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (manager->node_users().find(mul4) == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "The Mul4 should be used by at least another node input";
+    MS_LOG(EXCEPTION) << "The Mul4 should be used by at least another node input."
+                      << " trace: " << trace::DumpSourceLines(node);
   }
   AnfNodeIndexSet mul4_output_node_index_set = manager->node_users()[mul4];
   auto iter = std::find_if(
@@ -195,14 +186,13 @@ const AnfNodePtr LambNextMVWithDecayV1Rule::Process(const FuncGraphPtr &func_gra
   std::vector<AnfNodePtr> fusion_node_outputs;
   CreateMultipleOutputsOfAnfNode(func_graph, fusion_node, kLambNextMVWithDecayV1OutputNum, &fusion_node_outputs);
   if (fusion_node_outputs.size() != kLambNextMVWithDecayV1OutputNum) {
-    MS_LOG(ERROR) << "create multiple outputs for fusion node fail!";
-    return nullptr;
+    MS_LOG(EXCEPTION) << "create multiple outputs for fusion node fail!"
+                      << " trace: " << trace::DumpSourceLines(node);
   }
-
-  (void)manager->Replace(add0, fusion_node_outputs[1]);
-  (void)manager->Replace(add1, fusion_node_outputs[2]);
-  (void)manager->Replace(add5, fusion_node_outputs[3]);
-  return fusion_node_outputs[0];
+  (void)manager->Replace(add0, fusion_node_outputs[kIndex1]);
+  (void)manager->Replace(add1, fusion_node_outputs[kIndex2]);
+  (void)manager->Replace(add5, fusion_node_outputs[kIndex3]);
+  return fusion_node_outputs[kIndex0];
 }
 }  // namespace opt
 }  // namespace mindspore

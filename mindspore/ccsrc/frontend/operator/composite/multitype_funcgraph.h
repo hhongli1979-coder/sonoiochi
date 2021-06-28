@@ -44,7 +44,6 @@ class MultitypeFuncGraph : public MetaFuncGraph {
   // Register a method which specialize based on types vectors;
   virtual void Register(const TypePtrList &types, specialize_fn s_fn);
   virtual void Register(const TypePtrList &types, const py::function &py_fn);
-  virtual void Register(const std::vector<std::string> &types_name, const py::function &py_fn);
   virtual void PyRegister(const py::tuple &tuple, const py::function &py_fn);
 
   FuncGraphPtr GenerateFromTypes(const TypePtrList &types) override;
@@ -54,7 +53,7 @@ class MultitypeFuncGraph : public MetaFuncGraph {
   }
 
  private:
-  const py::function SignMatch(const TypePtrList &types);
+  const std::pair<py::function, bool> SignMatch(const TypePtrList &types);
   std::unordered_map<TypePtrList, specialize_fn, TypeListHasher, TypeListEqual> fn_cache_;
   std::unordered_map<TypePtrList, py::function, TypeListHasher, TypeListEqual> fn_cache_py_;
 };

@@ -18,11 +18,10 @@ include "ops.fbs";
 
 namespace mindspore.schema;
 
-enum NodeType: int {
-    ValueNode,  // const
-    Parameter,  // var
-    CNode       // op
-}
+// This corresponds to the version.
+file_identifier "MSL2";
+// File extension of any written files.
+file_extension "ms";
 
 table QuantParam {
     scale: double;
@@ -32,10 +31,21 @@ table QuantParam {
     narrowRange: bool = true;
     numBits: int = 8;
     inited: bool = false;
+    varCorr: float = 1;
+    meanCorr: float = 0;
+    dstDtype: int = 32;
+    roundType: int = 1;
+    multiplier: int = 1; // calculate fixed point multiplier method
+}
+
+enum WeightQunatCompressType: int {
+    NONE,
+    INDEXING,
+    SPARSE
 }
 
 table Tensor {
-    nodeType: NodeType;
+    nodeType: int;
     // data type
     dataType: int;
     // shape
@@ -45,158 +55,19 @@ table Tensor {
     offset: int;
     data: [ubyte];
     quantParams: [QuantParam];
-}
-
-union PrimitiveType {
-    Concat,
-    SoftMax,
-    Activation,
-    Conv2D,
-    FusedBatchNorm,
-    BatchNorm,
-    BiasAdd,
-    Pooling,
-    DepthwiseConv2D,
-    DeDepthwiseConv2D,
-    Resize,
-    DetectionPostProcess,
-    FullConnection,
-    Mean,
-    DeConv2D,
-    Scale,
-    Reshape,
-    Eltwise,
-    NetOutput,
-    Add,
-    Sub,
-    MatMul,
-    StridedSlice,
-    Power,
-    Slice,
-    Stack,
-    Mul,
-    RealDiv,
-    Pad,
-    Maximum,
-    Minimum,
-    CaffePReLU,
-    LeakyReLU,
-    ArgMax,
-    ArgMin,
-    Exp,
-    Crop,
-    Range,
-    Rsqrt,
-    ExpandDims,
-    Tile,
-    Cast,
-    Shape,
-    Nchw2Nhwc,
-    Nhwc2Nchw,
-    QuantDTypeCast,
-    Split,
-    Permute,
-    FakeQuantWithMinMaxVars,
-    Equal,
-    Less,
-    Greater,
-    NotEqual,
-    LessEqual,
-    GreaterEqual,
-    Min,
-    Floor,
-    Abs,
-    Neg,
-    Cos,
-    Sin,
-    Sqrt,
-    Square,
-    Constant,
-    Log,
-    Tan,
-    Atan,
-    Asin,
-    Clip,
-    Transpose,
-    Squeeze,
-    Unsqueeze,
-    Upsample,
-    Dropout,
-    Broadcast,
-    BroadcastTo,
-    Lrn,
-    Prelu,
-    ZerosLike,
-    TopK,
-    SpaceToDepth,
-    SpaceToBatch,
-    SparseToDense,
-    ReverseSequence,
-    Rank,
-    Gather,
-    GatherNd,
-    Fill,
-    Elu,
-    DepthToSpace,
-    BatchToSpace,
-    AddN,
-    Ceil,
-    EmbeddingLookup,
-    EmbeddingLookupSparse,
-    FloorDiv,
-    FloorMod,
-    L2Norm,
-    LocalResponseNormalization,
-    MatrixDiag,
-    Reduce,
-    Reverse,
-    Round,
-    Select,
-    Scatter,
-    ScatterND,
-    Unique,
-    Unstack,
-    LogicalAnd,
-    LogicalOr,
-    LogicalXor,
-    LogicalNot,
-    OnnxInt8Quantize,
-    OnnxInt8Dequantize,
-    FakeQuantWithMinMax,
-    FakeQuantWithMinMaxPerChannel,
-    BatchNormFold,
-    MulFold,
-    AddFold,
-    SquaredDifference,
-    Flatten,
-    TupleGetItem,
-    Div,
-    Where,
-    OneHot,
-    Lstm,
-    Conv2DGradFilter,
-    Conv2DGradInput,
-    PoolingGrad,
-    BNGradInput,
-    OptMomentum,
-    BiasGrad,
-    SoftmaxCrossEntropy,
-    AddGrad,
-    SubGrad,
-    MulGrad,
-    DivGrad,
-    PowerGrad,
-    ActivationGrad,
-    PriorBox,
-    SpaceToBatchND,
-    TopKV2
+    quantClusters: [float];
+    name: string;
+    enableHuffmanCode: bool = false;
+    weightQunatCompressType: WeightQunatCompressType = NONE;
 }
 
 enum QuantType: int {
     QUANT_NONE,
-    AwareTrainning,
-    WeightQuant,
-    PostTraining
+    AwareTraining, // deprecated, use QUANT_ALL instead
+    WeightQuant,  // deprecated, use QUANT_WEIGHT instead
+    PostTraining, // deprecated, use QUANT_ALL instead
+    QUANT_WEIGHT,
+    QUANT_ALL
 }
 
 table Primitive {
@@ -205,21 +76,34 @@ table Primitive {
 
 table CNode {
     name: string;
-    nodeType: NodeType = CNode;
+    nodeType: int (deprecated);
     primitive: Primitive;
     inputIndex: [uint];
     outputIndex: [uint];
     quantType: QuantType = QUANT_NONE;
+    deviceType: int = -1; // 1 = CPU, 2 = GPU, 3 = NPU, -1 = UNKNOWN
+}
+
+table SubGraph {
+    name:string;
+    inputIndices: [uint];
+    outputIndices: [uint];
+    nodeIndices: [uint];
+    tensorIndices: [uint];
 }
 
 table MetaGraph {
     name: string;
+    version: string;
     fmkType: int; // 0:tf,1:caffe
     inputIndex: [uint];
     outputIndex: [uint];
     mempoolSize: uint;
     nodes: [CNode];
     allTensors: [Tensor]; // weight + input + output
+    subGraph : [SubGraph];
+    obfuscate: bool = false;
+    obfMetaData: [ubyte];
 }
 
 root_type MetaGraph;

@@ -14,21 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
-#define DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
 
 #include <string>
 #include <memory>
 #include <vector>
 #include <unordered_map>
 #include "minddata/dataset/util/status.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
-enum class SentencePieceModel { kUnigram = 0, kBpe = 1, kChar = 2, kWord = 3 };
+
 class SentencePieceVocab {
  public:
-  static Status BuildFromFile(const std::vector<std::string> &path_list, const int vocab_size,
+  static Status BuildFromFile(const std::vector<std::string> &path_list, const int32_t vocab_size,
                               const float character_coverage, const SentencePieceModel model_type,
                               const std::unordered_map<std::string, std::string> &params,
                               std::shared_ptr<SentencePieceVocab> *vocab);
@@ -46,4 +47,4 @@ class SentencePieceVocab {
 };
 }  // namespace dataset
 }  // namespace mindspore
-#endif  // DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_TEXT_SENTENCE_PIECE_VOCAB_H_

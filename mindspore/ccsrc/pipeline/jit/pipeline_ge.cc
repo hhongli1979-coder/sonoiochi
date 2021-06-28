@@ -30,6 +30,7 @@
 #include "transform/graph_ir/graph_runner.h"
 #include "debug/draw.h"
 #include "abstract/abstract_value.h"
+#include "utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -153,17 +154,17 @@ void ConvertObjectToTensors(const py::dict &dict, TensorOrderMap *const tensors)
     }
     std::shared_ptr<Tensor> tensor;
     std::string name = py::cast<std::string>(item.first);
-    if (py::isinstance<py::float_>(item.second.attr("default_input"))) {
+    if (py::isinstance<py::float_>(item.second.attr("data"))) {
       // convert float to tensor with shape([1])
-      tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int>({1}));
-      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("default_input"));
-    } else if (py::isinstance<py::int_>(item.second.attr("default_input"))) {
-      // convert int to tensor with shape([1])
-      tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int>({1}));
-      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("default_input"));
-    } else if (py::isinstance<Tensor>(item.second.attr("default_input"))) {
+      tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<py::int_>(item.second.attr("data"))) {
+      // convert int64_t to tensor with shape([1])
+      tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<Tensor>(item.second.attr("data"))) {
       // cast tensor
-      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("default_input"));
+      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("data"));
     }
 
     if (tensor == nullptr) {
@@ -176,59 +177,59 @@ void ConvertObjectToTensors(const py::dict &dict, TensorOrderMap *const tensors)
 bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::dict &init_params,
                 const std::string &phase, const py::object &broadcast_params) {
   FuncGraphPtr anf_graph = info.at(phase)->func_graph;
-  DfGraphConvertor convertor(anf_graph);
+  DfGraphConvertor converter(anf_graph);
 
   size_t pos = phase.find('.');
   std::string net_id = ((pos == std::string::npos || pos == phase.size() - 1) ? phase : phase.substr(pos + 1));
   std::string phase_prefix = phase.substr(0, pos);
   if (phase_prefix == "export") {
     MS_LOG(INFO) << "Set DfGraphConvertor training : false";
-    convertor.set_training(false);
+    converter.set_training(false);
   }
 
   TensorOrderMap init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors);
-  (void)convertor.ConvertAllNode().InitParam(init_tensors).BuildGraph();
+  (void)converter.ConvertAllNode().InitParam(init_tensors).BuildGraph();
 
-  if (broadcast_params != py::none()) {
+  if (!broadcast_params.is_none()) {
     if (!py::isinstance<py::dict>(broadcast_params)) {
       MS_LOG(ERROR) << "Invalid broadcast params, it must be py::dict type";
       return false;
     }
     py::dict broadcast = broadcast_params.cast<py::dict>();
     if (broadcast.empty()) {
-      (void)convertor.GenerateBroadcastGraph(init_tensors);
+      (void)converter.GenerateBroadcastGraph(init_tensors);
     } else {
       TensorOrderMap broadcast_tensors{};
       ConvertObjectToTensors(broadcast, &broadcast_tensors);
-      (void)convertor.GenerateBroadcastGraph(broadcast_tensors);
+      (void)converter.GenerateBroadcastGraph(broadcast_tensors);
     }
     MS_LOG(INFO) << "Generate broadcast graph with params and broadcast_empty is " << broadcast.empty();
   }
 
-  (void)convertor.GenerateCheckpointGraph();
-  if (convertor.ErrCode() != 0) {
+  (void)converter.GenerateCheckpointGraph();
+  if (converter.ErrCode() != 0) {
     DfGraphManager::GetInstance().ClearGraph();
-    MS_LOG(ERROR) << "Convert df graph failed, err:" << convertor.ErrCode();
+    MS_LOG(ERROR) << "Convert df graph failed, err:" << converter.ErrCode();
     return false;
   }
 
-  if (MsContext::GetInstance()->save_graphs_flag()) {
-    convertor.DrawComputeGraph(GetFilePathName("ge_graph.dot"));                      // for debug
-    convertor.DrawInitGraph(GetFilePathName("init_graph.dot"));                       // for debug
-    convertor.DrawSaveCheckpointGraph(GetFilePathName("save_checkpoint_graph.dot"));  // for debug
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    converter.DrawComputeGraph(GetSaveGraphsPathName("ge_graph.dot"));                      // for debug
+    converter.DrawInitGraph(GetSaveGraphsPathName("init_graph.dot"));                       // for debug
+    converter.DrawSaveCheckpointGraph(GetSaveGraphsPathName("save_checkpoint_graph.dot"));  // for debug
   }
   std::string init_graph = "init_subgraph." + net_id;
   std::string checkpoint_name = "save." + net_id;
   if (phase.find("train") != std::string::npos) {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, convertor.GetComputeGraph(), {{"ge.exec.variable_acc", "1"}});
+    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph(), {{"ge.exec.variable_acc", "1"}});
   } else {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, convertor.GetComputeGraph());
+    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph());
   }
-  (void)DfGraphManager::GetInstance().AddGraph(init_graph, convertor.GetInitGraph());
-  (void)DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, convertor.GetBroadcastGraph());
+  (void)DfGraphManager::GetInstance().AddGraph(init_graph, converter.GetInitGraph());
+  (void)DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, converter.GetBroadcastGraph());
 
-  Status ret = DfGraphManager::GetInstance().AddGraph(checkpoint_name, convertor.GetSaveCheckpointGraph());
+  Status ret = DfGraphManager::GetInstance().AddGraph(checkpoint_name, converter.GetSaveCheckpointGraph());
   if (ret == Status::SUCCESS) {
     DfGraphManager::GetInstance().SetAnfGraph(checkpoint_name, anf_graph);
   }
@@ -243,9 +244,9 @@ FuncGraphPtr BuildDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, co
   }
   FuncGraphPtr anf_graph = info.at(phase)->func_graph;
 
-  if (MsContext::GetInstance()->save_graphs_flag()) {
-    draw::Draw(GetFilePathName("anf_graph.dot"), anf_graph);  // for debug
-    DumpIR(GetFilePathName("anf_graph.ir"), anf_graph, true);
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    draw::Draw("anf_graph.dot", anf_graph);  // for debug
+    DumpIR("anf_graph.ir", anf_graph, true);
   }
 
   if (!AddDFGraph(info, init_params, phase, broadcast_params)) {
@@ -513,8 +514,9 @@ py::object ExecDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const
     MS_LOG(EXCEPTION) << "Exec graph failed";
   }
 }
+
 void ExportDFGraph(const std::string &file_name, const std::string &phase) {
-  MS_LOG(DEBUG) << "ExportGraph Begin";
+  MS_LOG(DEBUG) << "Export graph begin.";
   transform::DfGraphWrapperPtr wrap_ptr = DfGraphManager::GetInstance().GetGraphByName(phase);
   if (wrap_ptr == nullptr) {
     MS_LOG(ERROR) << "Get graph form DfGraphManager failed!";
@@ -522,14 +524,15 @@ void ExportDFGraph(const std::string &file_name, const std::string &phase) {
   }
 
   transform::DfGraphPtr ge_graph = wrap_ptr->graph_ptr_;
-  if (nullptr == ge_graph) {
-    MS_LOG(ERROR) << "The export graph is null";
+  if (ge_graph == nullptr) {
+    MS_LOG(ERROR) << "Graph is null!";
     return;
   }
 
-  (void)ge_graph->SaveToFile(file_name);
-
-  MS_LOG(DEBUG) << "ExportGraph End";
+  if (ge_graph->SaveToFile(file_name) != 0) {
+    MS_LOG(EXCEPTION) << "Export air model failed.";
+  }
+  MS_LOG(INFO) << "Export air model finish.";
 }
 }  // namespace pipeline
 }  // namespace mindspore

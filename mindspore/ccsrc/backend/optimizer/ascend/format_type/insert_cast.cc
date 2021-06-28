@@ -19,12 +19,9 @@
 #include <string>
 #include <vector>
 #include <utility>
-
-#include "runtime/device/kernel_info.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
-#include "backend/kernel_compiler/oplib/oplib.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 #include "utils/utils.h"
@@ -33,10 +30,16 @@
 namespace mindspore {
 namespace opt {
 namespace {
-AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                       const std::vector<bool> &need_insert_cast) {
+AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNodePtr &orig_cnode,
+                                       const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(cnode);
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto update_states = AnfAlgo::GetUpdateStateUsers(manager, orig_cnode);
+  for (auto &update_state : update_states) {
+    manager->SetEdge(update_state.first, update_state.second, cnode);
+  }
   std::vector<AnfNodePtr> make_tuple_inputs;
   AbstractBasePtrList abstract_list;
   make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
@@ -44,33 +47,28 @@ AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNo
   size_t out_num = AnfAlgo::GetOutputTensorNum(cnode);
   for (size_t output_idx = 0; output_idx < out_num; ++output_idx) {
     AnfNodePtr replace_node = nullptr;
-    const auto origin_shape = AnfAlgo::GetOutputInferShape(cnode, output_idx);
-    const auto infer_type = AnfAlgo::GetOutputInferDataType(cnode, output_idx);
-    auto idx = NewValueNode(SizeToInt(output_idx));
+    const auto origin_shape = AnfAlgo::GetOutputDetailShape(cnode, output_idx);
+    const auto origin_type = AnfAlgo::GetOutputInferDataType(cnode, output_idx);
+    auto idx = NewValueNode(SizeToLong(output_idx));
     MS_EXCEPTION_IF_NULL(idx);
-    auto imm = std::make_shared<Int32Imm>(output_idx);
+    auto imm = std::make_shared<Int64Imm>(output_idx);
     idx->set_abstract(std::make_shared<abstract::AbstractScalar>(imm));
     auto getitem = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx});
-    AnfAlgo::SetOutputInferTypeAndShape({infer_type}, {origin_shape}, getitem.get());
-    if (need_insert_cast[output_idx]) {
-      const auto dev_fmt = AnfAlgo::GetOutputFormat(cnode, output_idx);
-      TypeId origin_type(kTypeUnknown);
-      if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
-        origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode);
-      }
-      origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
-      const auto device_type = AnfAlgo::GetOutputDeviceDataType(cnode, output_idx);
-      if (origin_type != device_type) {
-        replace_node =
-          AddCastOpNodeToGraph(func_graph, getitem, dev_fmt, device_type, origin_type, origin_shape, infer_type);
-        MS_EXCEPTION_IF_NULL(replace_node);
-        replace_node->set_scope(cnode->scope());
-        AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), replace_node);
-        if (kernel_graph != nullptr && kernel_graph->IsInternalOutput(cnode, output_idx)) {
-          kernel_graph->ReplaceInternalOutput(cnode, replace_node, output_idx, 0);
-        }
-      } else {
-        replace_node = getitem;
+    auto abs = cnode->abstract()->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto abs_i = abs->elements()[output_idx];
+    MS_EXCEPTION_IF_NULL(abs_i);
+    getitem->set_abstract(abs_i);
+    const auto dev_fmt = AnfAlgo::GetOutputFormat(cnode, output_idx);
+    const auto device_type = AnfAlgo::GetOutputDeviceDataType(cnode, output_idx);
+    if (origin_type != device_type) {
+      replace_node = AddCastOpNodeToGraph(func_graph, getitem, dev_fmt, device_type, origin_type, origin_shape,
+                                          origin_type, AnfAlgo::GetOutputReshapeType(getitem, 0));
+      MS_EXCEPTION_IF_NULL(replace_node);
+      replace_node->set_scope(cnode->scope());
+      AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), replace_node);
+      if (kernel_graph != nullptr && kernel_graph->IsInternalOutput(cnode, output_idx)) {
+        kernel_graph->ReplaceInternalOutput(cnode, replace_node, output_idx, 0);
       }
     } else {
       replace_node = getitem;
@@ -82,10 +80,9 @@ AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNo
   MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
   return make_tuple;
-}  // namespace
+}
 
-AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                               const std::vector<bool> &need_insert_cast) {
+AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &orig_cnode, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(cnode);
   if (AnfAlgo::GetOutputTensorNum(cnode) == 0) {
@@ -95,23 +92,14 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   // Single output
   if (!cnode->Type()->isa<Tuple>()) {
-    if (!need_insert_cast[0]) {
-      return cnode;
-    }
-
     const std::string dev_fmt = AnfAlgo::GetOutputFormat(cnode, 0);
-    std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
-    const auto infer_type = AnfAlgo::GetOutputInferDataType(cnode, 0);
-    TypeId origin_type(kTypeUnknown);
-    if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
-      origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode);
-    }
-    origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
+    const abstract::BaseShapePtr origin_shape = AnfAlgo::GetOutputDetailShape(cnode, 0);
+    const TypeId origin_type = AnfAlgo::GetOutputInferDataType(cnode, 0);
     const TypeId device_type = AnfAlgo::GetOutputDeviceDataType(cnode, 0);
     AnfNodePtr replace_node = cnode;
     if (origin_type != device_type) {
-      replace_node =
-        AddCastOpNodeToGraph(func_graph, cnode, dev_fmt, device_type, origin_type, origin_shape, infer_type);
+      replace_node = AddCastOpNodeToGraph(func_graph, cnode, dev_fmt, device_type, origin_type, origin_shape,
+                                          origin_type, AnfAlgo::GetOutputReshapeType(cnode, 0));
       MS_EXCEPTION_IF_NULL(replace_node);
       replace_node->set_scope(cnode->scope());
       AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), replace_node);
@@ -122,57 +110,7 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
     return replace_node;
   }
   // Multiple output
-  return InsertCastForMultipleOutput(func_graph, cnode, need_insert_cast);
-}
-
-AnfNodePtr ProcessGraphKernelOp(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
-  // insert cast for ops in graph kernel.
-  auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-  MS_EXCEPTION_IF_NULL(sub_graph);
-  auto mng = sub_graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  std::vector<AnfNodePtr> todo;
-  std::vector<std::pair<AnfNodePtr, size_t>> graph_rets;
-  kernel::GetValidKernelNodes(sub_graph, &todo);
-  kernel::GetGraphRealOutput(sub_graph, &graph_rets);
-  for (auto &t : todo) {
-    AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), t);
-    // process input
-    CNodePtr t_cnode = t->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(t_cnode);
-    auto t_new_node = InsertCastForInput(sub_graph, t_cnode);
-    AnfNodePtr t_new_node_1 = nullptr;
-    std::vector<bool> need_insert_cast(AnfAlgo::GetOutputTensorNum(t), true);
-    // process output
-    auto iter = std::find_if(graph_rets.begin(), graph_rets.end(),
-                             [&t](const std::pair<AnfNodePtr, size_t> &ret) { return ret.first == t; });
-    if (iter != graph_rets.end()) {
-      auto t_fix_output_type = AnfAlgo::GetCNodeOutputPrecision(t);
-      auto t_output_type = AnfAlgo::GetOutputDeviceDataType(t, iter->second);
-      auto graph_output_type = AnfAlgo::GetOutputDeviceDataType(node, iter - graph_rets.begin());
-      if (t_fix_output_type == kTypeUnknown && t_output_type == graph_output_type) {
-        need_insert_cast[iter->second] = false;
-      } else if (t_fix_output_type == t_output_type && t_output_type == graph_output_type) {
-        need_insert_cast[iter->second] = false;
-      }
-      t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
-    } else {
-      t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
-    }
-
-    if (t_new_node_1 != nullptr && t_new_node_1 != t) {
-      (void)mng->Replace(t, t_new_node_1);
-    }
-  }
-
-  // insert cast for graph kernel.
-  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
-  // process input
-  CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto new_node = InsertCastForInput(func_graph, cnode);
-  // process output
-  return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
+  return InsertCastForMultipleOutput(func_graph, orig_cnode, cnode);
 }
 }  // namespace
 
@@ -187,11 +125,6 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
   if (!AnfAlgo::IsRealCNodeKernel(node) || func_graph == nullptr) {
     return nullptr;
   }
-
-  if (AnfAlgo::IsGraphKernel(node)) {
-    return ProcessGraphKernelOp(func_graph, node);
-  }
-  // insert cast for single op.
   AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
   // process input
   CNodePtr cnode = node->cast<CNodePtr>();
@@ -202,7 +135,7 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
     kernel_graph->ReplaceInternalOutput(node, new_node);
   }
   // process output
-  return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
+  return InsertCastForOutput(func_graph, cnode, new_node);
 }
 }  // namespace opt
 }  // namespace mindspore

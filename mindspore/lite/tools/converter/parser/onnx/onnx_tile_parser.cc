@@ -14,21 +14,18 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_tile_parser.h"
+#include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_tile_parser.h"
+#include "ops/fusion/tile_fusion.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Tile;
-    op->primitive->value.value = nullptr;
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::TileFusion>();
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxTileParser("Tile", new OnnxTileParser());
 }  // namespace lite
 }  // namespace mindspore
-

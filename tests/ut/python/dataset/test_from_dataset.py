@@ -26,9 +26,9 @@ def test_demo_basic_from_dataset():
     vocab = text.Vocab.from_dataset(data, "text", freq_range=None, top_k=None,
                                     special_tokens=["<pad>", "<unk>"],
                                     special_first=True)
-    data = data.map(input_columns=["text"], operations=text.Lookup(vocab, "<unk>"))
+    data = data.map(operations=text.Lookup(vocab, "<unk>"), input_columns=["text"])
     res = []
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         res.append(d["text"].item())
     assert res == [4, 5, 3, 6, 7, 2], res
 
@@ -36,12 +36,12 @@ def test_demo_basic_from_dataset():
 def test_demo_basic_from_dataset_with_tokenizer():
     """ this is a tutorial on how from_dataset should be used in a normal use case with tokenizer"""
     data = ds.TextFileDataset("../data/dataset/testTokenizerData/1.txt", shuffle=False)
-    data = data.map(input_columns=["text"], operations=text.UnicodeCharTokenizer())
+    data = data.map(operations=text.UnicodeCharTokenizer(), input_columns=["text"])
     vocab = text.Vocab.from_dataset(data, None, freq_range=None, top_k=None, special_tokens=["<pad>", "<unk>"],
                                     special_first=True)
-    data = data.map(input_columns=["text"], operations=text.Lookup(vocab, "<unk>"))
+    data = data.map(operations=text.Lookup(vocab, "<unk>"), input_columns=["text"])
     res = []
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         res.append(list(d["text"]))
     assert res == [[13, 3, 7, 14, 9, 17, 3, 2, 19, 9, 2, 11, 3, 4, 16, 4, 8, 6, 5], [21, 20, 10, 25, 23, 26],
                    [24, 22, 10, 12, 8, 6, 7, 4, 18, 15, 5], [2, 2]]
@@ -60,9 +60,9 @@ def test_from_dataset():
         corpus_dataset = ds.GeneratorDataset(gen_corpus, column_names=["text"])
         vocab = text.Vocab.from_dataset(corpus_dataset, None, freq_range, top_k, special_tokens=["<pad>", "<unk>"],
                                         special_first=True)
-        corpus_dataset = corpus_dataset.map(input_columns="text", operations=text.Lookup(vocab, "<unk>"))
+        corpus_dataset = corpus_dataset.map(operations=text.Lookup(vocab, "<unk>"), input_columns="text")
         res = []
-        for d in corpus_dataset.create_dict_iterator():
+        for d in corpus_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(list(d["text"]))
         return res
 
@@ -108,9 +108,9 @@ def test_from_dataset_special_token():
         corpus_dataset = ds.GeneratorDataset(gen_corpus, column_names=["text"])
         vocab = text.Vocab.from_dataset(corpus_dataset, None, None, top_k, special_tokens, special_first)
         data = ds.GeneratorDataset(gen_input(texts), column_names=["text"])
-        data = data.map(input_columns="text", operations=text.Lookup(vocab, "<unk>"))
+        data = data.map(operations=text.Lookup(vocab, "<unk>"), input_columns="text")
         res = []
-        for d in data.create_dict_iterator():
+        for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(d["text"].item())
         return res
 
@@ -133,8 +133,8 @@ def test_from_dataset_exceptions():
 
     test_config("text", (), 1, "freq_range needs to be a tuple of 2 integers or an int and a None.")
     test_config("text", (2, 3), 1.2345,
-                "Argument top_k with value 1.2345 is not of type (<class 'int'>, <class 'NoneType'>)")
-    test_config(23, (2, 3), 1.2345, "Argument col[0] with value 23 is not of type (<class 'str'>,)")
+                "Argument top_k with value 1.2345 is not of type [<class 'int'>, <class 'NoneType'>]")
+    test_config(23, (2, 3), 1.2345, "Argument col[0] with value 23 is not of type [<class 'str'>]")
     test_config("text", (100, 1), 12, "frequency range [a,b] should be 0 <= a <= b (a,b are inclusive)")
     test_config("text", (2, 3), 0, "top_k must be greater than 0")
     test_config([123], (2, 3), -1, "top_k must be greater than 0")

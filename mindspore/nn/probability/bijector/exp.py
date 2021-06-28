@@ -15,30 +15,50 @@
 """Power Bijector"""
 from .power_transform import PowerTransform
 
+
 class Exp(PowerTransform):
     r"""
     Exponential Bijector.
-    This Bijector performs the operation: Y = exp(x).
+    This Bijector performs the operation:
+
+    .. math::
+        Y = \exp(x).
+
+    Args:
+        name (str): The name of the Bijector. Default: 'Exp'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
-        >>> # To initialize a Exp bijector
-        >>> import mindspore.nn.probability.bijector as msb
-        >>> n = msb.Exp()
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
         >>>
-        >>> # To use Exp distribution in a network
-        >>> class net(Cell):
-        >>>     def __init__(self):
-        >>>         super(net, self).__init__():
-        >>>         self.e1 = msb.Exp()
-        >>>
-        >>>     def construct(self, value):
-        >>>
-        >>>         # Similar calls can be made to other probability functions
-        >>>         # by replacing 'forward' with the name of the function
-        >>>         ans1 = self.e1.forward(value)
-        >>>         ans2 = self.e1.backward(value)
+        >>> # To initialize an Exp bijector.
+        >>> exp_bijector = nn.probability.bijector.Exp()
+        >>> value = Tensor([1, 2, 3], dtype=mindspore.float32)
+        >>> ans1 = exp_bijector.forward(value)
+        >>> print(ans1.shape)
+        (3,)
+        >>> ans2 = exp_bijector.inverse(value)
+        >>> print(ans2.shape)
+        (3,)
+        >>> ans3 = exp_bijector.forward_log_jacobian(value)
+        >>> print(ans3.shape)
+        (3,)
+        >>> ans4 = exp_bijector.inverse_log_jacobian(value)
+        >>> print(ans4.shape)
+        (3,)
     """
+
     def __init__(self,
                  name='Exp'):
-        param = dict(locals())
-        super(Exp, self).__init__(name=name, param=param)
+        super(Exp, self).__init__(name=name)
+
+    def extend_repr(self):
+        if self.is_scalar_batch:
+            str_info = 'exp'
+        else:
+            str_info = f'batch_shape = {self.batch_shape}'
+        return str_info

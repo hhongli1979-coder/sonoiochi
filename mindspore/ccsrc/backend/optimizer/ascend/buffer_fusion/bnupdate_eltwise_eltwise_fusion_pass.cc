@@ -21,12 +21,27 @@
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "debug/anf_ir_dump.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/fusion_id_allocator.h"
+#include "backend/optimizer/common/helper.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr size_t kEltwiseInputSize = 2;
+constexpr size_t kEltwiseOutputSize = 2;
+bool CheckEltwiseInputAndOutputSize(const AnfNodePtr &node) {
+  if (AnfAlgo::GetInputTensorNum(node) == kEltwiseInputSize) {
+    return true;
+  }
+  if (AnfAlgo::GetOutputTensorNum(node) == kEltwiseOutputSize) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
 void BnupdateEltwiseEltwiseFusionPass::MatchBnupdateAddRelu(const CNodePtr &cnode, const AnfNodePtr &relu_input,
                                                             const session::KernelGraph &kernel_graph,
                                                             FusedNodeRecord *candidate_fusion) {
@@ -37,24 +52,14 @@ void BnupdateEltwiseEltwiseFusionPass::MatchBnupdateAddRelu(const CNodePtr &cnod
   MS_EXCEPTION_IF_NULL(relu_input);
   auto add = relu_input->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(add);
-  auto tuple_getitem = add->input(1);
+  auto tuple_getitem = add->input(kIndex1);
   MS_EXCEPTION_IF_NULL(tuple_getitem);
   if (tuple_getitem->isa<CNode>() && AnfAlgo::GetCNodeName(tuple_getitem) == prim::kPrimTupleGetItem->name()) {
     auto getitem = tuple_getitem->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(getitem);
-    auto bnupdate = getitem->input(1);
+    auto bnupdate = getitem->input(kRealInputNodeIndexInTupleGetItem);
     MS_EXCEPTION_IF_NULL(bnupdate);
     if (bnupdate->isa<CNode>() && AnfAlgo::GetCNodeName(bnupdate) == kBNTrainingUpdateOpName) {
-      std::vector<int> output_used_num(AnfAlgo::GetOutputTensorNum(bnupdate), 0);
-      for (auto out_getitem : manager->node_users()[bnupdate]) {
-        MS_EXCEPTION_IF_NULL(out_getitem.first);
-        auto out_getitem_ptr = out_getitem.first->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(out_getitem_ptr);
-        auto input2 = out_getitem_ptr->input(2);
-        auto output_idx = GetValue<int>(GetValueNode(input2));
-        output_used_num[output_idx] = SizeToInt(manager->node_users()[out_getitem.first].size());
-      }
-      AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), bnupdate);
       std::unordered_set<AnfNodePtr> record{cnode, relu_input, bnupdate};
       candidate_fusion->push_back(record);
       SetRecordFusionId(record);
@@ -74,9 +79,10 @@ void BnupdateEltwiseEltwiseFusionPass::MatchSingleFusionPattern(const session::K
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL &&
-        AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE) {
-      auto eltwise_input = cnode->input(1);
-      if (eltwise_input->isa<CNode>() && AnfAlgo::CheckPrimitiveType(eltwise_input, prim::kPrimTensorAdd)) {
+        AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE && CheckEltwiseInputAndOutputSize(cnode)) {
+      auto eltwise_input = cnode->input(kIndex1);
+      MS_EXCEPTION_IF_NULL(eltwise_input);
+      if (eltwise_input->isa<CNode>() && AnfAlgo::CheckPrimitiveType(eltwise_input, prim::kPrimAdd)) {
         MatchBnupdateAddRelu(cnode, eltwise_input, kernel_graph, candidate_fusion);
       }
     }

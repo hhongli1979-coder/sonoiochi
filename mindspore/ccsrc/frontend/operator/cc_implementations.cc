@@ -15,12 +15,10 @@
  */
 
 #include "frontend/operator/cc_implementations.h"
-#include <cassert>
 #include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cfloat>
-#include "utils/misc.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
 #include "utils/ms_utils.h"
@@ -28,7 +26,7 @@
 namespace mindspore {
 // namespace to support primitive operators definition
 namespace prim {
-enum class DataType { kInt, kFloat, kDouble, kUnknown };
+enum class DataType { kInt, kInt64, kFloat, kDouble, kUnknown };
 
 // Whether has a T type data in AnyPtrList.
 template <class T>
@@ -42,13 +40,36 @@ DataType InferType(const AnyPtrList &list) {
     return DataType::kDouble;
   } else if (HasType<float>(list)) {
     return DataType::kFloat;
+  } else if (HasType<int64_t>(list)) {
+    return DataType::kInt64;
   } else if (HasType<int>(list)) {
     return DataType::kInt;
   }
   return DataType::kUnknown;
 }
 
-enum OpType { ADD, SUB, MUL, DIV, MOD };
+template <typename T>
+bool IsAddOverflow(const T &x, const T &y, const T &max, const T &min) {
+  return (y > 0 && (max - y) < x) || (y < 0 && (min - y) > x);
+}
+
+template <typename T>
+bool IsSubOverflow(const T &x, const T &y, const T &max, const T &min) {
+  return (y < 0 && (max + y) < x) || (y > 0 && (min + y) > x);
+}
+
+template <typename T>
+bool IsMulOverflow(const T &x, const T &y, const T &max, const T &min) {
+  return (x > 0 && y > 0 && (max / y) < x) || (x < 0 && y < 0 && (max / y) > x) || (x > 0 && y < 0 && (min / y) < x) ||
+         (x < 0 && y > 0 && (min / y) > x);
+}
+
+template <typename T>
+bool IsDivOverflow(const T &x, const T &y, const T &max, const T &min) {
+  return (x == min && static_cast<int64_t>(y) == -1);
+}
+
+enum class OpType { ADD, SUB, MUL, DIV, MOD };
 
 template <typename T>
 bool IsSignedIntOverflow(T x, T y, OpType opType) {
@@ -56,20 +77,19 @@ bool IsSignedIntOverflow(T x, T y, OpType opType) {
   auto min = std::numeric_limits<T>::min();
 
   if (opType == OpType::ADD) {
-    return (y > 0 && (max - y) < x) || (y < 0 && (min - y) > x);
+    return IsAddOverflow<T>(x, y, max, min);
   }
 
   if (opType == OpType::SUB) {
-    return (y < 0 && (max + y) < x) || (y > 0 && (min + y) > x);
+    return IsSubOverflow<T>(x, y, max, min);
   }
 
   if (opType == OpType::MUL) {
-    return (x > 0 && y > 0 && (max / y) < x) || (x < 0 && y < 0 && (max / y) > x) ||
-           (x > 0 && y < 0 && (min / y) < x) || (x < 0 && y > 0 && (min / y) > x);
+    return IsMulOverflow<T>(x, y, max, min);
   }
 
   if (opType == OpType::DIV || opType == OpType::MOD) {
-    return x == min && static_cast<int64_t>(y) == -1;
+    return IsDivOverflow<T>(x, y, max, min);
   }
 
   MS_LOG(EXCEPTION) << "Unsupported operation type.";
@@ -118,7 +138,7 @@ template <typename T>
 T InnerScalarFloordiv(T x, T y) {
   auto ret = std::floor(InnerScalarDiv(x, y));
   if (std::is_integral<T>::value) {
-    return static_cast<int>(ret);
+    return static_cast<int64_t>(ret);
   }
   return ret;
 }
@@ -133,13 +153,9 @@ T InnerScalarMod(T x, T y) {
                       << ", y: " << std::to_string(y) << ".";
   }
   if (std::is_integral<T>::value) {
-    return static_cast<int>(x) % static_cast<int>(y);
+    return static_cast<int64_t>(x) % static_cast<int64_t>(y);
   }
-  int x_int = std::floor(x);
-  int y_int = std::ceil(y);
-  int max = x_int / y_int;
-  float ret = x - y * max;
-  return ret;
+  return x - y * std::floor(x / y);
 }
 
 template <typename T, typename U>
@@ -179,39 +195,67 @@ bool InnerScalarGe(T x, U y) {
   return x >= y;
 }
 
-#define SCALAR_OP(op_t)                                                                        \
-  ValuePtr Scalar##op_t(const ValuePtrList &list) {                                            \
-    do {                                                                                       \
-      if (list.size() < 2) {                                                                   \
-        MS_LOG(EXCEPTION) << "length of input list for Scalar" << #op_t << " is less than 2."; \
-      }                                                                                        \
-      ValuePtr x = list[0];                                                                    \
-      ValuePtr y = list[1];                                                                    \
-      MS_EXCEPTION_IF_NULL(x);                                                                 \
-      MS_EXCEPTION_IF_NULL(y);                                                                 \
-      if (x->isa<FP64Imm>() && y->isa<FP64Imm>()) {                                            \
-        double sum = InnerScalar##op_t(GetValue<double>(x), GetValue<double>(y));              \
-        return MakeValue(sum);                                                                 \
-      }                                                                                        \
-      if (x->isa<FP32Imm>() && y->isa<FP32Imm>()) {                                            \
-        float sum = InnerScalar##op_t(GetValue<float>(x), GetValue<float>(y));                 \
-        return MakeValue(sum);                                                                 \
-      }                                                                                        \
-      if (x->isa<Int32Imm>() && y->isa<Int32Imm>()) {                                          \
-        int sum = InnerScalar##op_t(GetValue<int>(x), GetValue<int>(y));                       \
-        return MakeValue(sum);                                                                 \
-      }                                                                                        \
-      if (x->isa<Int32Imm>() && y->isa<FP32Imm>()) {                                           \
-        float sum = InnerScalar##op_t(IntToFloat(GetValue<int>(x)), GetValue<float>(y));       \
-        return MakeValue(sum);                                                                 \
-      }                                                                                        \
-      if (x->isa<FP32Imm>() && y->isa<Int32Imm>()) {                                           \
-        float sum = InnerScalar##op_t(GetValue<float>(x), IntToFloat(GetValue<int>(y)));       \
-        return MakeValue(sum);                                                                 \
-      }                                                                                        \
-      MS_LOG(EXCEPTION) << "Unsupported Value for Scalar" << #op_t << ", x: " << x->ToString() \
-                        << ", y: " << y->ToString();                                           \
-    } while (0);                                                                               \
+#define SCALAR_OP(op_t)                                                                                        \
+  ValuePtr Scalar##op_t(const ValuePtrList &list) {                                                            \
+    do {                                                                                                       \
+      if (list.size() < 2) {                                                                                   \
+        MS_LOG(EXCEPTION) << "length of input list for Scalar" << #op_t << " is less than 2.";                 \
+      }                                                                                                        \
+      ValuePtr x = list[0];                                                                                    \
+      ValuePtr y = list[1];                                                                                    \
+      MS_EXCEPTION_IF_NULL(x);                                                                                 \
+      MS_EXCEPTION_IF_NULL(y);                                                                                 \
+      if (x->isa<FP64Imm>() && y->isa<FP64Imm>()) {                                                            \
+        double sum = InnerScalar##op_t(GetValue<double>(x), GetValue<double>(y));                              \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<FP32Imm>() && y->isa<FP32Imm>()) {                                                            \
+        float sum = InnerScalar##op_t(GetValue<float>(x), GetValue<float>(y));                                 \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int32Imm>() && y->isa<Int32Imm>()) {                                                          \
+        int sum = InnerScalar##op_t(GetValue<int>(x), GetValue<int>(y));                                       \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int32Imm>() && y->isa<FP32Imm>()) {                                                           \
+        float sum = InnerScalar##op_t(IntToFloat(GetValue<int>(x)), GetValue<float>(y));                       \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<FP32Imm>() && y->isa<Int32Imm>()) {                                                           \
+        float sum = InnerScalar##op_t(GetValue<float>(x), IntToFloat(GetValue<int>(y)));                       \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int64Imm>() && y->isa<Int64Imm>()) {                                                          \
+        int64_t sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<int64_t>(y));                           \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int64Imm>() && y->isa<FP64Imm>()) {                                                           \
+        double sum = InnerScalar##op_t(LongToDouble(GetValue<int64_t>(x)), GetValue<double>(y));               \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int64Imm>() && y->isa<FP32Imm>()) {                                                           \
+        double sum = InnerScalar##op_t(LongToDouble(GetValue<int64_t>(x)), FloatToDouble(GetValue<float>(y))); \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int64Imm>() && y->isa<Int32Imm>()) {                                                          \
+        int64_t sum = InnerScalar##op_t(GetValue<int64_t>(x), IntToLong(GetValue<int>(y)));                    \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<FP32Imm>() && y->isa<Int64Imm>()) {                                                           \
+        double sum = InnerScalar##op_t(FloatToDouble(GetValue<float>(x)), LongToDouble(GetValue<int64_t>(y))); \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<FP64Imm>() && y->isa<Int64Imm>()) {                                                           \
+        double sum = InnerScalar##op_t(GetValue<double>(x), LongToDouble(GetValue<int64_t>(y)));               \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      if (x->isa<Int32Imm>() && y->isa<Int64Imm>()) {                                                          \
+        int64_t sum = InnerScalar##op_t(IntToLong(GetValue<int>(x)), GetValue<int64_t>(y));                    \
+        return MakeValue(sum);                                                                                 \
+      }                                                                                                        \
+      MS_LOG(EXCEPTION) << "Unsupported Value for Scalar" << #op_t << ", x: " << x->ToString()                 \
+                        << ", y: " << y->ToString();                                                           \
+    } while (0);                                                                                               \
   }
 
 SCALAR_OP(Add)
@@ -255,12 +299,36 @@ SCALAR_OP(Floordiv)
       bool sum = InnerScalar##op_t(GetValue<float>(x), GetValue<int>(y));                    \
       return MakeValue(sum);                                                                 \
     }                                                                                        \
+    if (x->isa<FP32Imm>() && y->isa<Int64Imm>()) {                                           \
+      bool sum = InnerScalar##op_t(GetValue<float>(x), GetValue<int64_t>(y));                \
+      return MakeValue(sum);                                                                 \
+    }                                                                                        \
     if (x->isa<Int32Imm>() && y->isa<FP32Imm>()) {                                           \
       bool sum = InnerScalar##op_t(GetValue<int>(x), GetValue<float>(y));                    \
       return MakeValue(sum);                                                                 \
     }                                                                                        \
+    if (x->isa<Int64Imm>() && y->isa<FP32Imm>()) {                                           \
+      bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<float>(y));                \
+      return MakeValue(sum);                                                                 \
+    }                                                                                        \
+    if (x->isa<Int64Imm>() && y->isa<Int64Imm>()) {                                          \
+      bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<int64_t>(y));              \
+      return MakeValue(sum);                                                                 \
+    }                                                                                        \
+    if (x->isa<FP64Imm>() && y->isa<Int64Imm>()) {                                           \
+      bool sum = InnerScalar##op_t(GetValue<double>(x), GetValue<int64_t>(y));               \
+      return MakeValue(sum);                                                                 \
+    }                                                                                        \
+    if (x->isa<Int64Imm>() && y->isa<FP64Imm>()) {                                           \
+      bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<double>(y));               \
+      return MakeValue(sum);                                                                 \
+    }                                                                                        \
     if (x->isa<Int64Imm>() && y->isa<Int32Imm>()) {                                          \
       bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<int>(y));                  \
+      return MakeValue(sum);                                                                 \
+    }                                                                                        \
+    if (x->isa<Int32Imm>() && y->isa<Int64Imm>()) {                                          \
+      bool sum = InnerScalar##op_t(GetValue<int>(x), GetValue<int64_t>(y));                  \
       return MakeValue(sum);                                                                 \
     }                                                                                        \
     MS_LOG(EXCEPTION) << "Unsupported Value for Scalar" << #op_t << ", x: " << x->ToString() \
@@ -291,7 +359,11 @@ ValuePtr ScalarUSub(const ValuePtrList &list) {
   MS_EXCEPTION_IF_NULL(x);
 
   if (x->isa<Int32Imm>()) {
-    int32_t sum = -1 * GetValue<int>(x);
+    int32_t sum = -1 * GetValue<int32_t>(x);
+    return MakeValue(sum);
+  }
+  if (x->isa<Int64Imm>()) {
+    int64_t sum = -1 * GetValue<int64_t>(x);
     return MakeValue(sum);
   }
   if (x->isa<FP32Imm>()) {
@@ -392,41 +464,6 @@ ValuePtr BoolEq(const ValuePtrList &list) {
   }
 
   MS_LOG(EXCEPTION) << "Unsported Value for BoolEq, x: " << x->ToString() << ".";
-}
-
-std::vector<int> BroadcastShape_(std::vector<int> shpx, std::vector<int> shpy) {
-  int dlen = SizeToInt(shpx.size()) - SizeToInt(shpy.size());
-  if (dlen < 0) {
-    for (int i = 0; i < -dlen; ++i) {
-      (void)shpx.insert(shpx.begin(), 1);
-    }
-  } else if (dlen > 0) {
-    for (int i = 0; i < dlen; i++) {
-      (void)shpy.insert(shpy.begin(), 1);
-    }
-  }
-  if (shpx.size() != shpy.size()) {
-    MS_LOG(EXCEPTION) << "Failure: shpx.size() != shpy.size().";
-  }
-  std::vector<int> shp;
-  for (size_t i = 0; i < shpx.size(); i++) {
-    auto a = shpx[i];
-    auto b = shpy[i];
-    if (a == 1) {
-      shp.push_back(b);
-    } else if (b == 1) {
-      shp.push_back(a);
-    } else if (a == -1) {
-      shp.push_back(b);
-    } else if (b == -1) {
-      shp.push_back(a);
-    } else if (a == b) {
-      shp.push_back(a);
-    } else {
-      return std::vector<int>();
-    }
-  }
-  return shp;
 }
 }  // namespace prim
 }  // namespace mindspore

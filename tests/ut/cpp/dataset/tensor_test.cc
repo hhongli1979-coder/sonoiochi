@@ -156,9 +156,9 @@ TEST_F(MindDataTestTensorDE, InsertTensor) {
   Tensor::CreateFromVector(z, TensorShape({2, 3}), &t6);
 
   ASSERT_EQ(*t == *t6, true);
-  ASSERT_EQ(t->InsertTensor({2}, t5).get_code(), StatusCode::kUnexpectedError);
-  ASSERT_EQ(t->InsertTensor({1}, t5).get_code(), StatusCode::kUnexpectedError);
-  ASSERT_EQ(t->InsertTensor({1, 2}, t6).get_code(), StatusCode::kUnexpectedError);
+  ASSERT_EQ(t->InsertTensor({2}, t5).StatusCode(), StatusCode::kMDUnexpectedError);
+  ASSERT_EQ(t->InsertTensor({1}, t5).StatusCode(), StatusCode::kMDUnexpectedError);
+  ASSERT_EQ(t->InsertTensor({1, 2}, t6).StatusCode(), StatusCode::kMDUnexpectedError);
   t6->Fill<double>(-1);
   ASSERT_TRUE(t->InsertTensor({}, t6).OK());
   ASSERT_EQ(*t == *t6, true);
@@ -424,12 +424,11 @@ TEST_F(MindDataTestTensorDE, TensorSlice) {
   Tensor::CreateFromVector(std::vector<dsize_t>{0, 1, 2, 3, 4}, &t);
   std::shared_ptr<Tensor> t2;
   auto x = std::vector<dsize_t>{0, 3, 4};
+  std::vector<SliceOption> slice_options = {SliceOption(x)};
   std::shared_ptr<Tensor> expected;
   Tensor::CreateFromVector(x, &expected);
-  t->Slice(&t2, x);
+  t->Slice(&t2, slice_options);
   ASSERT_EQ(*t2, *expected);
-  t->Slice(&t2, std::vector<dsize_t>{0, 1, 2, 3, 4});
-  ASSERT_EQ(*t2, *t);
 }
 
 TEST_F(MindDataTestTensorDE, TensorPartialInsert) {
@@ -536,4 +535,45 @@ TEST_F(MindDataTestTensorDE, TensorEmpty) {
   ASSERT_TRUE(t2->HasData());
   t2->Invalidate();
   ASSERT_TRUE(!t2->HasData());
+}
+
+TEST_F(MindDataTestTensorDE, TestTensorJson) {
+  MS_LOG(INFO) << "Doing TestTensor.";
+  std::vector<uint64_t> labels = {1, 1, 2};
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromVector(labels, &input);
+  nlohmann::json out_json;
+  input->to_json(&out_json);
+
+  std::shared_ptr<Tensor> check;
+  std::stringstream ss;
+  ss << out_json["shape"];
+  std::string shape = ss.str();
+  ss.str("");
+  ss << out_json["type"];
+  std::string type = ss.str();
+  ss.str("");
+  ss << out_json["data"];
+  std::string data = ss.str();
+  ss.str("");
+
+  ASSERT_TRUE('"' + input->shape().ToString() + '"' == shape);
+  ASSERT_TRUE('"' + input->type().ToString() + '"' == type);
+
+  std::string input_data;
+  input_data.push_back('"');
+  input_data.push_back('[');
+  for (int i = 0; i < labels.size(); i++) {
+    input_data += std::to_string(labels[i]);
+    if (i < labels.size() - 1) {
+      input_data.push_back(',');
+    }
+  }
+  input_data.push_back(']');
+  input_data.push_back('"');
+
+  std::cout << input_data << std::endl;
+  std::cout << data << std::endl;
+
+  ASSERT_TRUE(input_data == data);
 }

@@ -18,35 +18,18 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_FULLCONNECTION_INT8_H_
 
 #include <vector>
-#include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
-#include "src/runtime/kernel/arm/base/fullconnection_base.h"
-
-using mindspore::lite::Context;
+#include "include/errorcode.h"
+#include "src/runtime/kernel/arm/int8/matmul_base_int8.h"
 
 namespace mindspore::kernel {
-class FullconnectionInt8CPUKernel : public FullconnectionBaseCPUKernel {
+class FullconnectionInt8CPUKernel : public MatmulBaseInt8CPUKernel {
  public:
-  FullconnectionInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : FullconnectionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~FullconnectionInt8CPUKernel() override {
-    ctx_->allocator->Free(a_c8_ptr_);
-    ctx_->allocator->Free(b_r8_ptr_);
-    ctx_->allocator->Free(c_r8x8_ptr_);
-  }
-
+  FullconnectionInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, const mindspore::lite::InnerContext *ctx)
+      : MatmulBaseInt8CPUKernel(parameter, inputs, outputs, ctx) {}
+  ~FullconnectionInt8CPUKernel() override = default;
   int Init() override;
   int ReSize() override;
-  int Run() override;
-  int RunImpl(int task_id);
-
- private:
-  MatmulQuantArg quant_params_;
-  int8_t *a_c8_ptr_;
-  int8_t *b_r8_ptr_;
-  int *c_r8x8_ptr_;
-  int *bias_ptr_;
 };
 }  // namespace mindspore::kernel
 

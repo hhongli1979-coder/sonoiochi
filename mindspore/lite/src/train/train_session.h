@@ -15,51 +15,147 @@
  */
 #ifndef MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
 #define MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
-#include <map>
-#include <string>
-#include <memory>
 #include <vector>
-#include "backend/session/session_basic.h"
-#include "backend/session/kernel_graph.h"
-#include "mindspore/lite/src/train/lite_kernel_runtime.h"
-#include "backend/session/session_factory.h"
-namespace mindspore {
-namespace lite::tensor {
-class Tensor;
-}
-namespace session {
-struct KernelRelation {
-    std::string node_full_name;
-    std::vector<tensor::Tensor *> input_tensor;
-    std::vector<tensor::Tensor *> output_tensor;
-    CNodePtr cnode;
-};
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <memory>
+#include <map>
+#include "include/train/train_cfg.h"
+#include "src/lite_session.h"
 
-class TrainSession : public SessionBasic {
+/*
+       Inheritance Diagram
+
+  +-------------------------------+
+  |     session::LiteSession      |
+  +--------------↑----------------+
+                 |
+  +--------------+----------------+
+  |        lite::LiteSession      |
+  +--------------↑----------------+
+                 |
+  +--------------+----------------+
+  |       lite::TrainSession      |
+  +-------------------------------+
+*/
+
+namespace mindspore {
+namespace lite {
+using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::KernelCreator>;
+class TrainSession : virtual public lite::LiteSession {
  public:
-  TrainSession() : SessionBasic() {}
-  ~TrainSession() override = default;
-  void Init(uint32_t device_id) override {
-    SessionBasic::Init(device_id);
-    context_ = std::make_shared<Context>(kCPUDevice, device_id);
+  TrainSession();
+  ~TrainSession();
+
+  int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
+
+  int CompileGraph(lite::Model *model) override;
+  virtual int CompileTrainGraph(lite::Model *model);
+
+  virtual int Init(const Context *context, const TrainCfg *train_cfg);
+
+  int Train() override;
+  int Eval() override;
+  bool IsTrain() override { return train_mode_; }
+  bool IsEval() override { return !train_mode_; }
+  int SetLearningRate(float learning_rate) override;
+  float GetLearningRate() override;
+  int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) override;
+
+  void BindThread(bool if_bind) override { return lite::LiteSession::BindThread(if_bind); }
+  std::vector<tensor::MSTensor *> GetInputs() const override { return lite::LiteSession::GetInputs(); }
+  mindspore::tensor::MSTensor *GetInputsByTensorName(const std::string &tensor_name) const override {
+    return lite::LiteSession::GetInputsByTensorName(tensor_name);
+  }
+  std::vector<tensor::MSTensor *> GetOutputsByNodeName(const std::string &node_name) const override {
+    return lite::LiteSession::GetOutputsByNodeName(node_name);
+  }
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetOutputs() const override {
+    return lite::LiteSession::GetOutputs();
   }
 
-  GraphId CompileGraph(NotNull<FuncGraphPtr> func_graph) override;
+  std::vector<std::string> GetOutputTensorNames() const override { return lite::LiteSession::GetOutputTensorNames(); }
+  mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override {
+    return lite::LiteSession::GetOutputByTensorName(tensor_name);
+  }
+  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override {
+    return lite::RET_ERROR;
+  }
 
-  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
+  std::vector<tensor::MSTensor *> GetPredictions() const override {
+    std::vector<tensor::MSTensor *> outputs;
+    for (auto it = eval_output_tensor_map_.begin(); it != eval_output_tensor_map_.end(); ++it) {
+      outputs.push_back(it->second);
+    }
+    return outputs;
+  }
+  int Export(const std::string &fb_name, ModelType model_type, QuantizationType quant_type, FormatType) override;
+
+  std::vector<tensor::MSTensor *> GetFeatureMaps() const override;
+
+  int UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features_map) override;
+
+ protected:
+  int AllocWorkSpace();
+  bool IsLossKernel(const kernel::LiteKernel *kernel) const;
+  bool IsGradKernel(const kernel::LiteKernel *kernel) const;
+  bool IsOptimizer(kernel::LiteKernel *kernel) const;
+  bool IsMaskOutput(kernel::LiteKernel *kernel) const;
+  bool IsBN(kernel::LiteKernel *kernel) const;
+
+  virtual std::vector<CreatorOp> ReplaceOps();
+  virtual void RestoreOps(const std::vector<CreatorOp> &restore);
+  virtual void CompileTrainKernels();
+  virtual void CompileInferenceKernels();
+  virtual void CompileOptimizedKernels();
+  virtual void CompileTrainOutputs();
+  virtual void CompileEvalOutputs();
+  virtual int InitCallBack();
+  Model *model_ = nullptr;
+  // TrainCfg train_cfg_;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
+  std::vector<std::string> orig_output_tensor_names_;
+
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> eval_output_node_map_;
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> eval_output_tensor_map_;
+  std::vector<std::string> eval_output_tensor_names_;
+
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> train_output_node_map_;
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> train_output_tensor_map_;
+  std::vector<std::string> train_output_tensor_names_;
+
+  std::vector<kernel::LiteKernel *> inference_kernels_;
+  std::vector<kernel::LiteKernel *> train_kernels_;
+  TrainCfg cfg_;
 
  private:
-  GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
-  GraphId CompileGraph(const char *model_buf, size_t size);
-  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph);
-  int BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &kernel_graph);
-  void SetKernelInfo(const KernelGraph *kernel_graph);
-  int BuildKernel(const KernelGraph *kernel_graph);
-  lite::LiteInferKernelRuntime runtime_;
-  std::map<std::string, KernelRelation> kernel_relation_infos_;
+  std::string get_loss_name() const { return cfg_.loss_name_; }
+  void BuildInferenceKernelsRecursive(kernel::LiteKernel *ker, std::vector<kernel::LiteKernel *> *req_kernels);
+  int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
+  int OptimizerStep();
+  int ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                  const std::vector<kernel::LiteKernel *> &run_kernel);
+  int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                              const std::vector<kernel::LiteKernel *> &run_kernel);
+  int MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale);
+  int MixPrecisionPostProcess(kernel::LiteKernel *kernel);
+  bool IsLossTensor(Tensor *tensor);
+  void RestoreTensorData();
+  void FreeRestoreTensors();
+  bool AllInputsNeedScale(kernel::LiteKernel *kernel);
+  void FreeWorkSpace();
+
+  std::map<Tensor *, Tensor *> restored_origin_tensors_;
+  int virtual_batch_idx_ = 0;
+  int virtual_batch_multiplier_ = 0;
+  uint32_t num_of_not_nan_iter_ = 0;
+  void *workspace_ = nullptr;
+  SchedCallBack sched_mix_precision_callback_;
+  bool train_mode_ = false;
 };
-MS_REG_SESSION(kCPUDevice, TrainSession);
-}  // namespace session
+
+}  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
-

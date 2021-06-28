@@ -14,7 +14,7 @@
 # ============================================================================
 """Topk."""
 import numpy as np
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class TopKCategoricalAccuracy(Metric):
@@ -33,13 +33,18 @@ class TopKCategoricalAccuracy(Metric):
         ValueError: If `k` is less than 1.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5, 0.3, 0.6, 0.2], [0.1, 0.35, 0.5, 0.2, 0.],
-        >>>         [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
+        ...         [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
         >>> y = Tensor(np.array([2, 0, 1]), mindspore.float32)
         >>> topk = nn.TopKCategoricalAccuracy(3)
         >>> topk.clear()
         >>> topk.update(x, y)
-        >>> result = topk.eval()
+        >>> output = topk.eval()
+        >>> print(output)
+        0.6666666666666666
     """
     def __init__(self, k):
         super(TopKCategoricalAccuracy, self).__init__()
@@ -55,6 +60,7 @@ class TopKCategoricalAccuracy(Metric):
         self._correct_num = 0
         self._samples_num = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result y_pred and y.
@@ -94,16 +100,18 @@ class TopKCategoricalAccuracy(Metric):
 class Top1CategoricalAccuracy(TopKCategoricalAccuracy):
     """
     Calculates the top-1 categorical accuracy. This class is a specialized class for TopKCategoricalAccuracy.
-    Refer to class 'TopKCategoricalAccuracy' for more details.
+    Refer to :class:`TopKCategoricalAccuracy` for more details.
 
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5, 0.3, 0.6, 0.2], [0.1, 0.35, 0.5, 0.2, 0.],
-        >>>         [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
+        ...         [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
         >>> y = Tensor(np.array([2, 0, 1]), mindspore.float32)
         >>> topk = nn.Top1CategoricalAccuracy()
         >>> topk.clear()
         >>> topk.update(x, y)
-        >>> result = topk.eval()
+        >>> output = topk.eval()
+        >>> print(output)
+        0.0
     """
     def __init__(self):
         super(Top1CategoricalAccuracy, self).__init__(1)
@@ -112,16 +120,18 @@ class Top1CategoricalAccuracy(TopKCategoricalAccuracy):
 class Top5CategoricalAccuracy(TopKCategoricalAccuracy):
     """
     Calculates the top-5 categorical accuracy. This class is a specialized class for TopKCategoricalAccuracy.
-    Refer to class 'TopKCategoricalAccuracy' for more details.
+    Refer to :class:`TopKCategoricalAccuracy` for more details.
 
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5, 0.3, 0.6, 0.2], [0.1, 0.35, 0.5, 0.2, 0.],
-        >>>            [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
+        ...            [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
         >>> y = Tensor(np.array([2, 0, 1]), mindspore.float32)
         >>> topk = nn.Top5CategoricalAccuracy()
         >>> topk.clear()
         >>> topk.update(x, y)
-        >>> result = topk.eval()
+        >>> output = topk.eval()
+        >>> print(output)
+        1.0
     """
     def __init__(self):
         super(Top5CategoricalAccuracy, self).__init__(5)

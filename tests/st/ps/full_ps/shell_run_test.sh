@@ -15,8 +15,7 @@
 # ============================================================================
 
 execute_path=$(pwd)
-self_path=$(dirname "${script_self}")
-export MS_COMM_TYPE=zmq
+self_path=$(dirname $0)
 export MS_SCHED_NUM=1
 DEVICE_TARGET=$1
 DATASET_PATH=$2
@@ -44,13 +43,25 @@ do
 done
 
 export MS_ROLE=MS_WORKER
+process_pid=()
 for((i=0;i<$MS_WORKER_NUM;i++));
 do
   rm -rf ${execute_path}/worker_$i/
   mkdir ${execute_path}/worker_$i/
   cd ${execute_path}/worker_$i/ || exit
   python ${self_path}/../test_full_ps_lenet.py --device_target=$DEVICE_TARGET --dataset_path=$DATASET_PATH &
+  process_pid[${i}]=`echo $!`
 done
 
-wait $!
-exit $?
+for((i=0; i<${MS_WORKER_NUM}; i++)); do
+    wait ${process_pid[i]}
+    status=`echo $?`
+    if [ "${status}" != "0" ]; then
+        echo "[ERROR] test_full_ps_lenet failed. status: ${status}"
+        exit 1
+    else
+        echo "[INFO] test_full_ps_lenet success."
+    fi
+done
+
+exit 0

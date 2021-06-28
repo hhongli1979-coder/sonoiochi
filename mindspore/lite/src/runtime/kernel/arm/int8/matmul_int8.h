@@ -19,28 +19,20 @@
 
 #include <vector>
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
-#include "src/runtime/kernel/arm/base/matmul_base.h"
-
-using mindspore::lite::Context;
+#include "nnacl/matmul_parameter.h"
+#include "nnacl/int8/quantize.h"
+#include "src/inner_kernel.h"
+#include "src/runtime/kernel/arm/int8/matmul_base_int8.h"
 
 namespace mindspore::kernel {
-class MatmulInt8CPUKernel : public MatmulBaseCPUKernel {
+class MatmulInt8CPUKernel : public MatmulBaseInt8CPUKernel {
  public:
-  MatmulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : MatmulBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~MatmulInt8CPUKernel() override;
+  MatmulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : MatmulBaseInt8CPUKernel(parameter, inputs, outputs, ctx) {}
+  ~MatmulInt8CPUKernel() override = default;
   int Init() override;
   int ReSize() override;
-  int Run() override;
-  int RunImpl(int task_id);
-
- private:
-  MatmulQuantArg quant_params_;
-  int8_t *a_c8_ptr_;
-  int8_t *b_r8_ptr_;
-  int *c_r8x8_ptr_;
 };
 }  // namespace mindspore::kernel
 

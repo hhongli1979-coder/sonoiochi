@@ -15,36 +15,33 @@
 """YoloV3 train."""
 import os
 import time
-import argparse
 import datetime
 
-from mindspore import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.nn.optim.momentum import Momentum
 from mindspore import Tensor
 import mindspore.nn as nn
 from mindspore import context
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import ModelCheckpoint, RunContext
-from mindspore.train.callback import _InternalCallbackParam, CheckpointConfig
-import mindspore as ms
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from mindspore.train.callback import CheckpointConfig
+from mindspore import amp
+from mindspore.train.loss_scale_manager import FixedLossScaleManager
+from mindspore.common import set_seed
 
 from src.yolo import YOLOV3DarkNet53, YoloWithLossCell, TrainingWrapper
 from src.logger import get_logger
-from src.util import AverageMeter, load_backbone, get_param_groups
-from src.lr_scheduler import warmup_step_lr, warmup_cosine_annealing_lr, \
-    warmup_cosine_annealing_lr_V2, warmup_cosine_annealing_lr_sample
+from src.util import AverageMeter, get_param_groups
+from src.lr_scheduler import get_lr
 from src.yolo_dataset import create_yolo_dataset
-from src.initializer import default_recurisive_init
-from src.config import ConfigYOLOV3DarkNet53
-from src.transforms import batch_preprocess_true_box, batch_preprocess_true_box_single
-from src.util import ShapeRecord
+from src.initializer import default_recurisive_init, load_yolov3_params
+from src.util import keep_loss_fp32
 
+from model_utils.config import config
+from model_utils.moxing_adapter import moxing_wrapper
+from model_utils.device_adapter import get_device_id, get_device_num
 
-devid = int(os.getenv('DEVICE_ID'))
-context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
-                    device_target="Ascend", save_graphs=True, device_id=devid)
-
+set_seed(1)
 
 class BuildTrainNetwork(nn.Cell):
     def __init__(self, network, criterion):
@@ -58,216 +55,194 @@ class BuildTrainNetwork(nn.Cell):
         return loss
 
 
-def parse_args():
-    """Parse train arguments."""
-    parser = argparse.ArgumentParser('mindspore coco training')
-
-    # dataset related
-    parser.add_argument('--data_dir', type=str, default='', help='train data dir')
-    parser.add_argument('--per_batch_size', default=32, type=int, help='batch size for per gpu')
-
-    # network related
-    parser.add_argument('--pretrained_backbone', default='', type=str, help='model_path, local pretrained backbone'
-                                                                            ' model to load')
-    parser.add_argument('--resume_yolov3', default='', type=str, help='path of pretrained yolov3')
-
-    # optimizer and lr related
-    parser.add_argument('--lr_scheduler', default='exponential', type=str,
-                        help='lr-scheduler, option type: exponential, cosine_annealing')
-    parser.add_argument('--lr', default=0.001, type=float, help='learning rate of the training')
-    parser.add_argument('--lr_epochs', type=str, default='220,250', help='epoch of lr changing')
-    parser.add_argument('--lr_gamma', type=float, default=0.1,
-                        help='decrease lr by a factor of exponential lr_scheduler')
-    parser.add_argument('--eta_min', type=float, default=0., help='eta_min in cosine_annealing scheduler')
-    parser.add_argument('--T_max', type=int, default=320, help='T-max in cosine_annealing scheduler')
-    parser.add_argument('--max_epoch', type=int, default=320, help='max epoch num to train the model')
-    parser.add_argument('--warmup_epochs', default=0, type=float, help='warmup epoch')
-    parser.add_argument('--weight_decay', type=float, default=0.0005, help='weight decay')
-    parser.add_argument('--momentum', type=float, default=0.9, help='momentum')
-
-    # loss related
-    parser.add_argument('--loss_scale', type=int, default=1024, help='static loss scale')
-    parser.add_argument('--label_smooth', type=int, default=0, help='whether to use label smooth in CE')
-    parser.add_argument('--label_smooth_factor', type=float, default=0.1, help='smooth strength of original one-hot')
-
-    # logging related
-    parser.add_argument('--log_interval', type=int, default=100, help='logging interval')
-    parser.add_argument('--ckpt_path', type=str, default='outputs/', help='checkpoint save location')
-    parser.add_argument('--ckpt_interval', type=int, default=None, help='ckpt_interval')
-
-    parser.add_argument('--is_save_on_master', type=int, default=1, help='save ckpt on master or all rank')
-
-    # distributed related
-    parser.add_argument('--is_distributed', type=int, default=1, help='if multi device')
-    parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
-    parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')
-
-    # roma obs
-    parser.add_argument('--train_url', type=str, default="", help='train url')
-
-    # profiler init
-    parser.add_argument('--need_profiler', type=int, default=0, help='whether use profiler')
-
-    # reset default config
-    parser.add_argument('--training_shape', type=str, default="", help='fix training shape')
-    parser.add_argument('--resize_rate', type=int, default=None, help='resize rate for multi-scale training')
-
-    args, _ = parser.parse_known_args()
-    if args.lr_scheduler == 'cosine_annealing' and args.max_epoch > args.T_max:
-        args.T_max = args.max_epoch
-
-    args.lr_epochs = list(map(int, args.lr_epochs.split(',')))
-    args.data_root = os.path.join(args.data_dir, 'train2014')
-    args.annFile = os.path.join(args.data_dir, 'annotations/instances_train2014.json')
-
-    return args
-
-
 def conver_training_shape(args):
     training_shape = [int(args.training_shape), int(args.training_shape)]
     return training_shape
 
+def set_graph_kernel_context():
+    if context.get_context("device_target") == "GPU":
+        context.set_context(enable_graph_kernel=True)
+        context.set_context(graph_kernel_flags="--enable_parallel_fusion "
+                                               "--disable_expand_ops=BatchNorm,BatchNormGrad "
+                                               "--disable_cluster_ops=ReduceMax,Reshape "
+                                               "--enable_expand_ops=Conv2D")
 
-def train():
-    """Train function."""
-    args = parse_args()
+def network_init(args):
+    devid = int(os.getenv('DEVICE_ID', '0'))
+    context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
+                        device_target=args.device_target, save_graphs=False, device_id=devid)
+    set_graph_kernel_context()
+
+    profiler = None
+    if args.need_profiler:
+        from mindspore.profiler import Profiler
+        profiling_dir = os.path.join("profiling",
+                                     datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
+        profiler = Profiler(output_path=profiling_dir, is_detail=True, is_show_op_path=True)
 
     # init distributed
     if args.is_distributed:
-        init()
+        if args.device_target == "Ascend":
+            init()
+        else:
+            init("nccl")
         args.rank = get_rank()
         args.group_size = get_group_size()
 
-    # select for master rank save ckpt or all rank save, compatiable for model parallel
+    # select for master rank save ckpt or all rank save, compatible for model parallel
     args.rank_save_ckpt_flag = 0
     if args.is_save_on_master:
         if args.rank == 0:
             args.rank_save_ckpt_flag = 1
     else:
         args.rank_save_ckpt_flag = 1
-
     # logger
     args.outputs_dir = os.path.join(args.ckpt_path,
                                     datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     args.logger = get_logger(args.outputs_dir, args.rank)
     args.logger.save_args(args)
+    return profiler
 
-    if args.need_profiler:
-        from mindinsight.profiler.profiling import Profiler
-        profiler = Profiler(output_path=args.outputs_dir, is_detail=True, is_show_op_path=True)
 
-    loss_meter = AverageMeter('loss')
-
+def parallel_init(args):
     context.reset_auto_parallel_context()
+    parallel_mode = ParallelMode.STAND_ALONE
+    degree = 1
     if args.is_distributed:
         parallel_mode = ParallelMode.DATA_PARALLEL
         degree = get_group_size()
-    else:
-        parallel_mode = ParallelMode.STAND_ALONE
-        degree = 1
-    context.set_auto_parallel_context(parallel_mode=parallel_mode, mirror_mean=True, device_num=degree)
+    context.set_auto_parallel_context(parallel_mode=parallel_mode, gradients_mean=True, device_num=degree)
+
+
+class InternalCallbackParam(dict):
+    """Internal callback object's parameters."""
+
+    def __getattr__(self, key):
+        return self[key]
+
+    def __setattr__(self, key, value):
+        self[key] = value
+
+
+def modelarts_pre_process():
+    '''modelarts pre process function.'''
+    def unzip(zip_file, save_dir):
+        import zipfile
+        s_time = time.time()
+        if not os.path.exists(os.path.join(save_dir, config.modelarts_dataset_unzip_name)):
+            zip_isexist = zipfile.is_zipfile(zip_file)
+            if zip_isexist:
+                fz = zipfile.ZipFile(zip_file, 'r')
+                data_num = len(fz.namelist())
+                print("Extract Start...")
+                print("unzip file num: {}".format(data_num))
+                data_print = int(data_num / 100) if data_num > 100 else 1
+                i = 0
+                for file in fz.namelist():
+                    if i % data_print == 0:
+                        print("unzip percent: {}%".format(int(i * 100 / data_num)), flush=True)
+                    i += 1
+                    fz.extract(file, save_dir)
+                print("cost time: {}min:{}s.".format(int((time.time() - s_time) / 60),
+                                                     int(int(time.time() - s_time) % 60)))
+                print("Extract Done.")
+            else:
+                print("This is not zip.")
+        else:
+            print("Zip has been extracted.")
+
+    if config.need_modelarts_dataset_unzip:
+        zip_file_1 = os.path.join(config.data_path, config.modelarts_dataset_unzip_name + ".zip")
+        save_dir_1 = os.path.join(config.data_path)
+
+        sync_lock = "/tmp/unzip_sync.lock"
+
+        # Each server contains 8 devices as most.
+        if get_device_id() % min(get_device_num(), 8) == 0 and not os.path.exists(sync_lock):
+            print("Zip file path: ", zip_file_1)
+            print("Unzip file save dir: ", save_dir_1)
+            unzip(zip_file_1, save_dir_1)
+            print("===Finish extract data synchronization===")
+            try:
+                os.mknod(sync_lock)
+            except IOError:
+                pass
+
+        while True:
+            if os.path.exists(sync_lock):
+                break
+            time.sleep(1)
+
+        print("Device: {}, Finish sync unzip data from {} to {}.".format(get_device_id(), zip_file_1, save_dir_1))
+
+    config.ckpt_path = os.path.join(config.output_path, config.ckpt_path)
+
+
+@moxing_wrapper(pre_process=modelarts_pre_process)
+def run_train():
+    """Train function."""
+    if config.lr_scheduler == 'cosine_annealing' and config.max_epoch > config.T_max:
+        config.T_max = config.max_epoch
+    config.lr_epochs = list(map(int, config.lr_epochs.split(',')))
+    config.data_root = os.path.join(config.data_dir, 'train2014')
+    config.annFile = os.path.join(config.data_dir, 'annotations/instances_train2014.json')
+
+    profiler = network_init(config)
+
+    loss_meter = AverageMeter('loss')
+    parallel_init(config)
 
     network = YOLOV3DarkNet53(is_training=True)
     # default is kaiming-normal
     default_recurisive_init(network)
-
-    if args.pretrained_backbone:
-        network = load_backbone(network, args.pretrained_backbone, args)
-        args.logger.info('load pre-trained backbone {} into network'.format(args.pretrained_backbone))
-    else:
-        args.logger.info('Not load pre-trained backbone, please be careful')
-
-    if args.resume_yolov3:
-        param_dict = load_checkpoint(args.resume_yolov3)
-        param_dict_new = {}
-        for key, values in param_dict.items():
-            if key.startswith('moments.'):
-                continue
-            elif key.startswith('yolo_network.'):
-                param_dict_new[key[13:]] = values
-                args.logger.info('in resume {}'.format(key))
-            else:
-                param_dict_new[key] = values
-                args.logger.info('in resume {}'.format(key))
-
-        args.logger.info('resume finished')
-        load_param_into_net(network, param_dict_new)
-        args.logger.info('load_model {} success'.format(args.resume_yolov3))
+    load_yolov3_params(config, network)
 
     network = YoloWithLossCell(network)
-    args.logger.info('finish get network')
+    config.logger.info('finish get network')
 
-    config = ConfigYOLOV3DarkNet53()
+    config.label_smooth = config.label_smooth
+    config.label_smooth_factor = config.label_smooth_factor
 
-    config.label_smooth = args.label_smooth
-    config.label_smooth_factor = args.label_smooth_factor
+    if config.training_shape:
+        config.multi_scale = [conver_training_shape(config)]
 
-    if args.training_shape:
-        config.multi_scale = [conver_training_shape(args)]
-    if args.resize_rate:
-        config.resize_rate = args.resize_rate
+    ds, data_size = create_yolo_dataset(image_dir=config.data_root, anno_path=config.annFile, is_training=True,
+                                        batch_size=config.per_batch_size, max_epoch=config.max_epoch,
+                                        device_num=config.group_size, rank=config.rank, config=config)
+    config.logger.info('Finish loading dataset')
 
-    ds, data_size = create_yolo_dataset(image_dir=args.data_root, anno_path=args.annFile, is_training=True,
-                                        batch_size=args.per_batch_size, max_epoch=args.max_epoch,
-                                        device_num=args.group_size, rank=args.rank, config=config)
-    args.logger.info('Finish loading dataset')
+    config.steps_per_epoch = int(data_size / config.per_batch_size / config.group_size)
 
-    args.steps_per_epoch = int(data_size / args.per_batch_size / args.group_size)
+    if config.ckpt_interval <= 0:
+        config.ckpt_interval = config.steps_per_epoch
 
-    if not args.ckpt_interval:
-        args.ckpt_interval = args.steps_per_epoch
-
-    # lr scheduler
-    if args.lr_scheduler == 'exponential':
-        lr = warmup_step_lr(args.lr,
-                            args.lr_epochs,
-                            args.steps_per_epoch,
-                            args.warmup_epochs,
-                            args.max_epoch,
-                            gamma=args.lr_gamma,
-                            )
-    elif args.lr_scheduler == 'cosine_annealing':
-        lr = warmup_cosine_annealing_lr(args.lr,
-                                        args.steps_per_epoch,
-                                        args.warmup_epochs,
-                                        args.max_epoch,
-                                        args.T_max,
-                                        args.eta_min)
-    elif args.lr_scheduler == 'cosine_annealing_V2':
-        lr = warmup_cosine_annealing_lr_V2(args.lr,
-                                           args.steps_per_epoch,
-                                           args.warmup_epochs,
-                                           args.max_epoch,
-                                           args.T_max,
-                                           args.eta_min)
-    elif args.lr_scheduler == 'cosine_annealing_sample':
-        lr = warmup_cosine_annealing_lr_sample(args.lr,
-                                               args.steps_per_epoch,
-                                               args.warmup_epochs,
-                                               args.max_epoch,
-                                               args.T_max,
-                                               args.eta_min)
-    else:
-        raise NotImplementedError(args.lr_scheduler)
-
+    lr = get_lr(config)
     opt = Momentum(params=get_param_groups(network),
                    learning_rate=Tensor(lr),
-                   momentum=args.momentum,
-                   weight_decay=args.weight_decay,
-                   loss_scale=args.loss_scale)
+                   momentum=config.momentum,
+                   weight_decay=config.weight_decay,
+                   loss_scale=config.loss_scale)
+    is_gpu = context.get_context("device_target") == "GPU"
+    if is_gpu:
+        loss_scale_value = 1.0
+        loss_scale = FixedLossScaleManager(loss_scale_value, drop_overflow_update=False)
+        network = amp.build_train_network(network, optimizer=opt, loss_scale_manager=loss_scale,
+                                          level="O2", keep_batchnorm_fp32=False)
+        keep_loss_fp32(network)
+    else:
+        network = TrainingWrapper(network, opt, sens=config.loss_scale)
+        network.set_train()
 
-    network = TrainingWrapper(network, opt)
-    network.set_train()
-
-    if args.rank_save_ckpt_flag:
+    if config.rank_save_ckpt_flag:
         # checkpoint save
-        ckpt_max_num = args.max_epoch * args.steps_per_epoch // args.ckpt_interval
-        ckpt_config = CheckpointConfig(save_checkpoint_steps=args.ckpt_interval,
+        ckpt_max_num = config.max_epoch * config.steps_per_epoch // config.ckpt_interval
+        ckpt_config = CheckpointConfig(save_checkpoint_steps=config.ckpt_interval,
                                        keep_checkpoint_max=ckpt_max_num)
+        save_ckpt_path = os.path.join(config.outputs_dir, 'ckpt_' + str(config.rank) + '/')
         ckpt_cb = ModelCheckpoint(config=ckpt_config,
-                                  directory=args.outputs_dir,
-                                  prefix='{}'.format(args.rank))
-        cb_params = _InternalCallbackParam()
+                                  directory=save_ckpt_path,
+                                  prefix='{}'.format(config.rank))
+        cb_params = InternalCallbackParam()
         cb_params.train_network = network
         cb_params.epoch_num = ckpt_max_num
         cb_params.cur_epoch_num = 1
@@ -276,63 +251,54 @@ def train():
 
     old_progress = -1
     t_end = time.time()
-    data_loader = ds.create_dict_iterator()
+    data_loader = ds.create_dict_iterator(output_numpy=True, num_epochs=1)
 
-    shape_record = ShapeRecord()
     for i, data in enumerate(data_loader):
         images = data["image"]
         input_shape = images.shape[2:4]
-        args.logger.info('iter[{}], shape{}'.format(i, input_shape[0]))
-        shape_record.set(input_shape)
+        config.logger.info('iter[{}], shape{}'.format(i, input_shape[0]))
 
-        images = Tensor(images)
-        annos = data["annotation"]
-        if args.group_size == 1:
-            batch_y_true_0, batch_y_true_1, batch_y_true_2, batch_gt_box0, batch_gt_box1, batch_gt_box2 = \
-                batch_preprocess_true_box(annos, config, input_shape)
-        else:
-            batch_y_true_0, batch_y_true_1, batch_y_true_2, batch_gt_box0, batch_gt_box1, batch_gt_box2 = \
-                batch_preprocess_true_box_single(annos, config, input_shape)
+        images = Tensor.from_numpy(images)
 
-        batch_y_true_0 = Tensor(batch_y_true_0)
-        batch_y_true_1 = Tensor(batch_y_true_1)
-        batch_y_true_2 = Tensor(batch_y_true_2)
-        batch_gt_box0 = Tensor(batch_gt_box0)
-        batch_gt_box1 = Tensor(batch_gt_box1)
-        batch_gt_box2 = Tensor(batch_gt_box2)
+        batch_y_true_0 = Tensor.from_numpy(data['bbox1'])
+        batch_y_true_1 = Tensor.from_numpy(data['bbox2'])
+        batch_y_true_2 = Tensor.from_numpy(data['bbox3'])
+        batch_gt_box0 = Tensor.from_numpy(data['gt_box1'])
+        batch_gt_box1 = Tensor.from_numpy(data['gt_box2'])
+        batch_gt_box2 = Tensor.from_numpy(data['gt_box3'])
 
-        input_shape = Tensor(tuple(input_shape[::-1]), ms.float32)
         loss = network(images, batch_y_true_0, batch_y_true_1, batch_y_true_2, batch_gt_box0, batch_gt_box1,
-                       batch_gt_box2, input_shape)
+                       batch_gt_box2)
         loss_meter.update(loss.asnumpy())
 
-        if args.rank_save_ckpt_flag:
+        if config.rank_save_ckpt_flag:
             # ckpt progress
             cb_params.cur_step_num = i + 1  # current step number
             cb_params.batch_num = i + 2
             ckpt_cb.step_end(run_context)
 
-        if i % args.log_interval == 0:
+        if i % config.log_interval == 0:
             time_used = time.time() - t_end
-            epoch = int(i / args.steps_per_epoch)
-            fps = args.per_batch_size * (i - old_progress) * args.group_size / time_used
-            if args.rank == 0:
-                args.logger.info(
-                    'epoch[{}], iter[{}], {}, {:.2f} imgs/sec, lr:{}'.format(epoch, i, loss_meter, fps, lr[i]))
+            epoch = int(i / config.steps_per_epoch)
+            per_step_time = time_used/config.log_interval
+            fps = config.per_batch_size * (i - old_progress) * config.group_size / time_used
+            if config.rank == 0:
+                config.logger.info(
+                    'epoch[{}], iter[{}], {}, {:.2f} imgs/sec, lr:{},'
+                    ' per_step_time:{}'.format(epoch, i, loss_meter, fps, lr[i], per_step_time))
             t_end = time.time()
             loss_meter.reset()
             old_progress = i
 
-        if (i + 1) % args.steps_per_epoch == 0 and args.rank_save_ckpt_flag:
+        if (i + 1) % config.steps_per_epoch == 0 and config.rank_save_ckpt_flag:
             cb_params.cur_epoch_num += 1
 
-        if args.need_profiler:
+        if config.need_profiler:
             if i == 10:
                 profiler.analyse()
                 break
-
-    args.logger.info('==========end training===============')
+    config.logger.info('==========end training===============')
 
 
 if __name__ == "__main__":
-    train()
+    run_train()

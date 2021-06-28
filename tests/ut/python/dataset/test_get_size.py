@@ -12,8 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import numpy as np
-
 import mindspore.dataset as ds
 from mindspore import log as logger
 
@@ -76,9 +74,11 @@ def test_case2():
 
 
 def test_case3():
-    data1 = ds.TFRecordDataset(FILES, SCHEMA_FILE).batch(2).repeat(10)
-    data2 = ds.TFRecordDataset(FILES, SCHEMA_FILE).batch(2).repeat(5)
-    data3 = ds.TFRecordDataset(FILES, SCHEMA_FILE).batch(2)
+    data1 = ds.TFRecordDataset(FILES, SCHEMA_FILE, columns_list=["col_sint64"]).batch(2).repeat(10).rename(
+        ["col_sint64"], ["a1"])
+    data2 = ds.TFRecordDataset(FILES, SCHEMA_FILE, columns_list=["col_sint64"]).batch(2).repeat(5).rename(
+        ["col_sint64"], ["a2"])
+    data3 = ds.TFRecordDataset(FILES, SCHEMA_FILE, columns_list=["col_sint64"]).batch(2).rename(["col_sint64"], ["a3"])
 
     data4 = ds.zip((data1, data2, data3))
 
@@ -86,8 +86,9 @@ def test_case3():
 
 
 def test_case4():
-    data1 = ds.TFRecordDataset(FILES, SCHEMA_FILE).batch(2).repeat(10)
-    data2 = ds.TFRecordDataset(FILES)
+    data1 = ds.TFRecordDataset(FILES, SCHEMA_FILE, columns_list=["col_sint64"]).batch(2).repeat(10).rename(
+        ["col_sint64"], ["a1"])
+    data2 = ds.TFRecordDataset(FILES, columns_list=["col_sint64"]).rename(["col_sint64"], ["a2"])
     assert data2.get_dataset_size() == 12
     data2 = data2.batch(2)
     assert data2.get_dataset_size() == 6
@@ -150,35 +151,33 @@ def test_manifest():
 
 
 def test_imagefolder():
-    data = ds.ImageFolderDatasetV2("../data/dataset/testPK/data/")
+    data = ds.ImageFolderDataset("../data/dataset/testPK/data/")
     assert data.get_dataset_size() == 44
     assert data.num_classes() == 4
     data = data.shuffle(100)
     assert data.num_classes() == 4
 
-    data = ds.ImageFolderDatasetV2("../data/dataset/testPK/data/", num_samples=10)
+    data = ds.ImageFolderDataset("../data/dataset/testPK/data/", num_samples=10)
     assert data.get_dataset_size() == 10
     assert data.num_classes() == 4
 
+    data = ds.ImageFolderDataset("../data/dataset/testPK/data/", class_indexing={"class1": 1, "class2": 22})
+    assert data.num_classes() == 2
 
-def test_generator():
-    def generator():
-        for i in range(64):
-            yield (np.array([i]),)
-
-    data1 = ds.GeneratorDataset(generator, ["data"])
-    data1.set_dataset_size(10)
-    assert data1.get_dataset_size() == 10
-    data1.output_shapes()
-    assert data1.get_dataset_size() == 10
+    data = ds.ImageFolderDataset("../data/dataset/testPK/data/", class_indexing={"class1": 1, "wrong name": 22})
+    err_msg = ""
+    try:
+        data.num_classes()
+    except RuntimeError as e:
+        err_msg = str(e)
+    assert "wrong name doesn't exist" in err_msg
 
 
 if __name__ == '__main__':
-    # test_compare_v1_and_2()
-    # test_imagefolder()
-    # test_manifest()
+    test_manifest()
     test_case1()
-    # test_case2()
-    # test_case3()
-    # test_case4()
-    # test_case5()
+    test_case2()
+    test_case3()
+    test_case4()
+    test_case5()
+    test_imagefolder()

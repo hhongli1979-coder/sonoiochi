@@ -18,14 +18,11 @@
 #include <algorithm>
 #include <utility>
 
-#include "./common.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
-#include "abstract/param_validator.h"
 #include "frontend/operator/cc_implementations.h"
 #include "ir/anf.h"
 #include "frontend/optimizer/opt.h"
-#include "utils/symbolic.h"
 #include "pybind_api/api_register.h"
 
 namespace mindspore {
@@ -37,6 +34,8 @@ using mindspore::abstract::AbstractDictionary;
 using mindspore::abstract::AbstractDictionaryPtr;
 using mindspore::abstract::AbstractFunction;
 using mindspore::abstract::AbstractKeywordArg;
+using mindspore::abstract::AbstractList;
+using mindspore::abstract::AbstractListPtr;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 
@@ -45,17 +44,19 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
   // args: tensor, slice or slice tuple
   const std::string op_name = std::string("UnpackCall");
   size_t arg_length = args_spec_list.size();
-  if (arg_length < 2) {
+  const size_t min_args_size = 2;
+  if (arg_length < min_args_size) {
     MS_LOG(EXCEPTION) << op_name << " requires at least two args, but got " << arg_length << ".";
   }
 
-  (void)abstract::CheckArg<AbstractFunction>(op_name, args_spec_list, 0);
+  // No need to check, check will be done in infer.
   auto ret_graph = std::make_shared<FuncGraph>();
   ret_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  ret_graph->debug_info()->set_name("UnpackCall");
 
-  AnfNodePtr fnNode = ret_graph->add_parameter();
+  AnfNodePtr fn_node = ret_graph->add_parameter();
   std::vector<AnfNodePtr> elems;
-  elems.push_back(fnNode);
+  elems.push_back(fn_node);
   for (size_t index = 1; index < arg_length; index++) {
     MS_EXCEPTION_IF_NULL(args_spec_list[index]);
     if (args_spec_list[index]->isa<AbstractTuple>()) {
@@ -63,7 +64,14 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
       AnfNodePtr para_tuple = ret_graph->add_parameter();
       for (size_t i = 0; i < arg_tuple->size(); ++i) {
         elems.push_back(
-          ret_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), para_tuple, NewValueNode(SizeToInt(i))}));
+          ret_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), para_tuple, NewValueNode(SizeToLong(i))}));
+      }
+    } else if (args_spec_list[index]->isa<AbstractList>()) {
+      auto arg_list = args_spec_list[index]->cast<AbstractListPtr>();
+      AnfNodePtr para_list = ret_graph->add_parameter();
+      for (size_t i = 0; i < arg_list->size(); ++i) {
+        elems.push_back(
+          ret_graph->NewCNode({NewValueNode(prim::kPrimListGetItem), para_list, NewValueNode(SizeToLong(i))}));
       }
     } else if (args_spec_list[index]->isa<AbstractDictionary>()) {
       AbstractDictionaryPtr arg_dict = args_spec_list[index]->cast<AbstractDictionaryPtr>();
@@ -81,7 +89,8 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
                         << args_spec_list[index]->ToString();
     }
   }
-  ret_graph->set_output(ret_graph->NewCNode(elems));
+  // Add to order list to trace if fn_node had side effect.
+  ret_graph->set_output(ret_graph->NewCNodeInOrder(elems));
   return ret_graph;
 }
 

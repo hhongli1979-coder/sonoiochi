@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,9 +19,7 @@
 #include <cassert>
 
 #include "tools/converter/legacy_optimizer/graph/isolated_node_remove_pass.h"
-#include "utils/log_adapter.h"
-#include "tools/common/converter_op_utils.h"
-#include "src/common/utils.h"
+#include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
@@ -43,4 +41,3 @@ STATUS IsolatedNodeRemovePass::Run(schema::MetaGraphT *graph) {
 }
 }  // namespace lite
 }  // namespace mindspore
-

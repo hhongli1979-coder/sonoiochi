@@ -20,13 +20,12 @@
 #include <iostream>
 #include <map>
 #include <memory>
-#include <sstream>
 #include <nlohmann/json.hpp>
 
 #include "utils/ms_utils.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/core/tensor_shape.h"
-#include "utils/log_adapter.h"
+#include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
@@ -140,7 +139,7 @@ Status ColDescriptor::MaterializeTensorShape(int32_t num_elements, TensorShape *
     // If we already had an unknown dimension, then we cannot have a second unknown dimension.
     // We only support the compute of a single unknown dim.
     if (requested_shape[i] == TensorShape::kDimUnknown && unknown_dim_position != TensorShape::kDimUnknown) {
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                     "Requested shape has more than one unknown dimension!");
     }
 
@@ -219,7 +218,7 @@ Status DataSchema::ColumnOrderLoad(nlohmann::json column_tree, const std::vector
       // Find the column in the json document
       auto column_info = column_tree.find(common::SafeCStr(curr_col_name));
       if (column_info == column_tree.end()) {
-        RETURN_STATUS_UNEXPECTED("Failed to find column " + curr_col_name);
+        RETURN_STATUS_UNEXPECTED("Invalid data, failed to find column name: " + curr_col_name);
       }
       // At this point, columnInfo.value() is the subtree in the json document that contains
       // all of the data for a given column.  This data will formulate our schema column.
@@ -246,7 +245,7 @@ Status DataSchema::ColumnOrderLoad(nlohmann::json column_tree, const std::vector
         i++;
       }
       if (index == -1) {
-        RETURN_STATUS_UNEXPECTED("Failed to find column " + curr_col_name);
+        RETURN_STATUS_UNEXPECTED("Invalid data, failed to find column name: " + curr_col_name);
       }
       nlohmann::json column_child_tree = column_tree[index];
       RETURN_IF_NOT_OK(ColumnLoad(column_child_tree, curr_col_name));
@@ -312,12 +311,12 @@ Status DataSchema::ColumnLoad(nlohmann::json column_child_tree, const std::strin
   }
   // data type is mandatory field
   if (type_str.empty())
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                   "json schema file for column " + col_name + " has invalid or missing column type.");
 
   // rank number is mandatory field
   if (rank_value <= -1)
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                   "json schema file for column " + col_name + " must define a positive rank value.");
 
   // Create the column descriptor for this column from the data we pulled from the json file
@@ -359,7 +358,7 @@ Status DataSchema::LoadSchemaFile(const std::string &schema_file_path,
     }
   } catch (const std::exception &err) {
     // Catch any exception and convert to Status return code
-    RETURN_STATUS_UNEXPECTED("Schema file failed to load");
+    RETURN_STATUS_UNEXPECTED("Schema file failed to load with JSON tools. File is: " + schema_file_path);
   }
   return Status::OK();
 }
@@ -425,7 +424,7 @@ Status DataSchema::AddColumn(const ColDescriptor &cd) {
 Status DataSchema::PreLoadExceptionCheck(const nlohmann::json &js) {
   // Check if columns node exists.  It is required for building schema from file.
   if (js.find("columns") == js.end())
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                   "\"columns\" node is required in the schema json file.");
   return Status::OK();
 }
@@ -434,12 +433,12 @@ Status DataSchema::PreLoadExceptionCheck(const nlohmann::json &js) {
 // name to column index number.
 Status DataSchema::GetColumnNameMap(std::unordered_map<std::string, int32_t> *out_column_name_map) {
   if (out_column_name_map == nullptr) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "unexpected null output column name map.");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "unexpected null output column name map.");
   }
 
-  for (int32_t i = 0; i < col_descs_.size(); ++i) {
+  for (size_t i = 0; i < col_descs_.size(); ++i) {
     if (col_descs_[i].name().empty()) {
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                     "Constructing column name map from schema, but found empty column name.");
     }
     (*out_column_name_map)[col_descs_[i].name()] = i;

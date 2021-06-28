@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,9 +15,11 @@
 
 """utils for operator"""
 
+from mindspore.common.tensor import Tensor
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
+from ..primitive import constexpr
 
 
 def get_broadcast_shape(x_shape, y_shape, prim_name):
@@ -33,7 +35,7 @@ def get_broadcast_shape(x_shape, y_shape, prim_name):
         List, the shape that broadcast between tensor x and tensor y.
 
     Raises:
-        ValueError: If tensor x and tensor y are not equal and could't broadcast.
+        ValueError: If tensor x and tensor y are not equal and couldn't broadcast.
 
     Examples:
         >>> x_shape = [1, 2, 3]
@@ -54,6 +56,8 @@ def get_broadcast_shape(x_shape, y_shape, prim_name):
             broadcast_shape_back.append(x_shape[i])
         elif x_shape[i] == y_shape[i]:
             broadcast_shape_back.append(x_shape[i])
+        elif x_shape[i] == -1 or y_shape[i] == -1:
+            broadcast_shape_back.append(-1)
         else:
             raise ValueError(f"For '{prim_name}', the x_shape {x_shape} and y_shape {y_shape} can not broadcast.")
 
@@ -64,12 +68,12 @@ def get_broadcast_shape(x_shape, y_shape, prim_name):
 
 def get_concat_offset(x_shp, x_type, axis, prim_name):
     """for concat and concatoffset check args and compute offset"""
-    validator.check_value_type("shape", x_shp, [tuple], prim_name)
-    validator.check_integer("input_x rank", len(x_shp), 0, Rel.GT, prim_name)
+    validator.check_value_type("shape", x_shp, [tuple, list], prim_name)
+    validator.check_positive_int(len(x_shp), "input_x rank", prim_name)
     validator.check_subclass("shape0", x_type[0], mstype.tensor, prim_name)
-    validator.check_integer("len of x_shp[0]", len(x_shp[0]), 0, Rel.GT, prim_name)
+    validator.check_positive_int(len(x_shp[0]), "len of x_shp[0]", prim_name)
     rank_base = len(x_shp[0])
-    validator.check_int_range('axis', axis, -rank_base - 1, rank_base, Rel.INC_BOTH, prim_name)
+    validator.check_int_range(axis, -rank_base - 1, rank_base, Rel.INC_BOTH, 'axis', prim_name)
     if axis < 0:
         axis = axis + rank_base
     all_shp = x_shp[0][axis]
@@ -80,10 +84,39 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
         validator.check('x_type[%d]' % i, x_type[i], 'x_type[0]', x_type[0], Rel.EQ, prim_name)
         for j in range(rank_base):
             if j != axis and v[j] != x_shp[0][j]:
-                raise ValueError(f"For \'{prim_name}\' element {i} shape in input can not concat with first element")
+                raise ValueError(f"The shape of the two input elements of the Concat operator do not match:"
+                                 f"shape[0] = {v} and shape[1] = {x_shp[0]}.")
         offset.append(all_shp)
         if all_shp == -1 or v[axis] == -1:
             all_shp = -1
         else:
             all_shp += v[axis]
     return offset, all_shp, axis
+
+
+@constexpr
+def range_op(start, limit, delta, dtype):
+    """helper function to get tensor in specified range."""
+    output_tensor = Tensor(list(range(start, limit, delta)), dtype)
+    return output_tensor
+
+
+@constexpr
+def get_1d_shape(in_shape):
+    """helper function to get 1d shape."""
+    out_shape = 1
+    for i in in_shape:
+        out_shape *= i
+    return (out_shape,)
+
+
+@constexpr
+def generate_shape_index(out_shape, indices_shape, axis):
+    out_rank = len(out_shape)
+    ind_rank = len(indices_shape)
+    if axis < 0:
+        axis += out_rank - ind_rank + 1
+    perm_part1 = tuple(range(axis, axis + ind_rank))
+    index = tuple(range(out_rank))
+    perm = perm_part1 + index[:axis] + index[axis + ind_rank:]
+    return perm

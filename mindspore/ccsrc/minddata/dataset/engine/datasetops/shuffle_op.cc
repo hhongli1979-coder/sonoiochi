@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,25 +16,20 @@
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
 #endif
-#include <securec.h>
-#include <algorithm>
 #include <chrono>
 #include <iomanip>
 #include <iostream>
-#include <limits>
 #include <random>
 #include <utility>
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/datasetops/shuffle_op.h"
 #include "minddata/dataset/engine/dataset_iterator.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/db_connector.h"
-#include "minddata/dataset/engine/opt/pass.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/status.h"
-
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
@@ -42,39 +37,13 @@ constexpr int32_t ShuffleOp::kShuffleStateInit;
 constexpr int32_t ShuffleOp::kShuffleStateActive;
 constexpr int32_t ShuffleOp::kShuffleStateDrain;
 
-// Builder constructor. Creates the builder object.
-ShuffleOp::Builder::Builder() : build_shuffle_size_(0), build_reshuffle_each_epoch_(true) {
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  build_op_connector_size_ = cfg->op_connector_size();
-  build_rows_per_buffer_ = cfg->rows_per_buffer();
-  build_shuffle_seed_ = GetSeed();
-}
-
-Status ShuffleOp::Builder::SanityCheck() const {
-  if (build_shuffle_size_ < 2) {
-    RETURN_STATUS_UNEXPECTED("Shuffle buffer size must be greater than 1.");
-  }
-  return Status::OK();
-}
-
-// The builder "build" method creates the final object.
-Status ShuffleOp::Builder::Build(std::shared_ptr<ShuffleOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  *ptr = std::make_shared<ShuffleOp>(build_shuffle_size_, build_shuffle_seed_, build_op_connector_size_,
-                                     build_reshuffle_each_epoch_, build_rows_per_buffer_);
-  return Status::OK();
-}
-
 // Constructor of the ShuffleOp
-ShuffleOp::ShuffleOp(int32_t shuffle_size, uint32_t shuffle_seed, int32_t op_connector_size, bool reset_every_epoch,
-                     int32_t rows_per_buffer)
+ShuffleOp::ShuffleOp(int32_t shuffle_size, uint32_t shuffle_seed, int32_t op_connector_size, bool reset_every_epoch)
     : PipelineOp(op_connector_size),
       shuffle_size_(shuffle_size),
       shuffle_seed_(shuffle_seed),
       reshuffle_each_epoch_(reset_every_epoch),
       rng_(shuffle_seed),
-      buffer_counter_(0),
-      rows_per_buffer_(rows_per_buffer),
       shuffle_buffer_(std::make_unique<TensorTable>()),
       shuffle_last_row_idx_(0),
       shuffle_buffer_state_(kShuffleStateInit) {}
@@ -92,7 +61,6 @@ Status ShuffleOp::SelfReset() {
   }
 
   shuffle_buffer_ = std::make_unique<TensorTable>();
-  buffer_counter_ = 0;
   shuffle_last_row_idx_ = 0;
   shuffle_buffer_state_ = kShuffleStateInit;
   return Status::OK();
@@ -109,8 +77,8 @@ void ShuffleOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     PipelineOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nShuffle size: " << shuffle_size_ << "\nRows per buffer: " << rows_per_buffer_
-        << "\nShuffle buffer state: " << shuffle_buffer_state_ << "\nShuffle seed: " << shuffle_seed_ << "\n\n";
+    out << "\nShuffle size: " << shuffle_size_ << "\nShuffle buffer state: " << shuffle_buffer_state_
+        << "\nShuffle seed: " << shuffle_seed_ << "\n\n";
   }
 }
 
@@ -127,8 +95,8 @@ Status ShuffleOp::AddRowToShuffleBuffer(TensorRow new_shuffle_row) {
     shuffle_last_row_idx_ = (shuffle_buffer_->size()) - 1;
   } else {
     if (!(*shuffle_buffer_)[shuffle_last_row_idx_].empty()) {
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
-                    "Last row of shuffle buffer should not be occupied!");
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                    "[Internal ERROR] Last row of shuffle buffer should not be occupied!");
     }
     (*shuffle_buffer_)[shuffle_last_row_idx_] = std::move(new_shuffle_row);
   }
@@ -157,6 +125,7 @@ Status ShuffleOp::operator()() {
 
     // This is our main loop exit condition, when the iterator has no more data completely.
     if (child_iterator_->eof_handled()) {
+      RETURN_IF_NOT_OK(out_connector_->SendEOF());
       break;
     }
 
@@ -175,21 +144,11 @@ Status ShuffleOp::operator()() {
       // tensor table. We remove the data from the shuffle buffer, leaving that slot
       // in the table as an empty vector
       int64_t random_slot = rng_() % (shuffle_last_row_idx_ + 1);
-      new_buffer_table->push_back(std::move((*shuffle_buffer_)[random_slot]));
+      TensorRow random_row = std::move((*shuffle_buffer_)[random_slot]);
+      MS_LOG(DEBUG) << "Shuffle operator sending a row to output.";
+      RETURN_IF_NOT_OK(out_connector_->Add(std::move(random_row)));
 
       // Step 3)
-      // If the output tensor table is at the requested size, then create a buffer for it
-      // and send this buffer on it's way up the pipeline. Special case is if this is the
-      // last row then we also send it.
-      if (new_buffer_table->size() == rows_per_buffer_ || shuffle_last_row_idx_ == 0) {
-        auto new_buffer = std::make_unique<DataBuffer>(buffer_counter_, DataBuffer::kDeBFlagNone);
-        new_buffer->set_tensor_table(std::move(new_buffer_table));
-        buffer_counter_++;
-        MS_LOG(DEBUG) << "Shuffle operator sending a buffer to output.";
-        RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(new_buffer)));
-      }
-
-      // Step 4)
       // Take the last row from shuffle buffer, and swap it into the row position that was
       // just vacated.  This makes the shuffle buffer contiguous, with an empty slot at the
       // tail of the shuffle buffer.
@@ -197,7 +156,7 @@ Status ShuffleOp::operator()() {
         (*shuffle_buffer_)[random_slot] = std::move((*shuffle_buffer_)[shuffle_last_row_idx_]);
       }
 
-      // Step 5)
+      // Step 4)
       // Refill the last slot of the shuffle buffer with the next row from input if we are in the
       // active state.
       // If we are in the draining state, we do not need to fetch another row to replace the one we
@@ -221,16 +180,16 @@ Status ShuffleOp::operator()() {
     }
 
     // Since we overloaded eoeReceived function, we are responsible to flow the EOE up the
-    // pipepline manually now that we are done draining the shuffle buffer
+    // pipeline manually now that we are done draining the shuffle buffer
     MS_LOG(DEBUG) << "Shuffle operator sending EOE.";
-    auto eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
-    RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(eoe_buffer)));
+    RETURN_IF_NOT_OK(out_connector_->SendEOE());
 
     // Do not wait for any reset to be flown down from operators above us.
     // Instead, manually update ourselves and then go reloop to start fetching from child operator
     // right away.  Any Reset() from the parent will still perform common reset actions.
     RETURN_IF_NOT_OK(this->SelfReset());
   }
+
   return Status::OK();
 }
 
@@ -246,8 +205,8 @@ Status ShuffleOp::InitShuffleBuffer() {
   // shuffle buffer to it's max size, or the dataset below us is not providing any more
   // rows.
   if (shuffle_buffer_state_ != kShuffleStateInit) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
-                  "Invalid shuffle buffer state (SHUFFLE_STATE_INIT expected)");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
+                  "Invalid shuffle buffer state, shuffle buffer should be init first or reset after each epoch.");
   }
 
   // Before we drop into the fetching loop, call the fetch once for the first time
@@ -257,11 +216,12 @@ Status ShuffleOp::InitShuffleBuffer() {
 
   if (child_iterator_->eof_handled()) {
     MS_LOG(DEBUG) << "Shuffle operator init picked up EOF. No more epochs.";
+    RETURN_IF_NOT_OK(out_connector_->SendEOF());
     return Status::OK();
   }
 
   if (new_row.empty()) {
-    RETURN_STATUS_UNEXPECTED("Unable to fetch a single row for shuffle buffer.");
+    RETURN_STATUS_UNEXPECTED("Invalid data, unable to fetch a single row for shuffle buffer.");
   }
 
   // Now fill the rest of the shuffle buffer until we are unable to get the next row or we reached
@@ -284,19 +244,13 @@ Status ShuffleOp::InitShuffleBuffer() {
     shuffle_buffer_state_ = kShuffleStateDrain;
   }
 
-  MS_LOG(DEBUG) << "Shuffle operator finished intializing the shuffle buffer.";
+  MS_LOG(DEBUG) << "Shuffle operator finished initializing the shuffle buffer.";
   return Status::OK();
 }
 
 Status ShuffleOp::EoeReceived(int32_t worker_id) {
   state_ = OpState::kDeOpIdle;
   return Status::OK();
-}
-
-// Visitor accept method for NodePass
-Status ShuffleOp::Accept(NodePass *p, bool *modified) {
-  // Downcast shared pointer then call visitor
-  return p->RunOnNode(shared_from_base<ShuffleOp>(), modified);
 }
 }  // namespace dataset
 }  // namespace mindspore

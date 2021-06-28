@@ -17,8 +17,9 @@ Testing Resize op in DE
 """
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as vision
-from mindspore.dataset.transforms.vision.utils import Inter
+import mindspore.dataset.vision.c_transforms as vision
+import mindspore.dataset.vision.py_transforms as py_vision
+from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -42,12 +43,13 @@ def test_resize_op(plot=False):
         resize_op = vision.Resize(size)
 
         # apply map operations on images
-        data1 = data1.map(input_columns=["image"], operations=decode_op)
+        data1 = data1.map(operations=decode_op, input_columns=["image"])
 
-        data2 = data1.map(input_columns=["image"], operations=resize_op)
+        data2 = data1.map(operations=resize_op, input_columns=["image"])
         image_original = []
         image_resized = []
-        for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
             image_1 = item1["image"]
             image_2 = item2["image"]
             image_original.append(image_1)
@@ -58,6 +60,24 @@ def test_resize_op(plot=False):
     test_resize_op_parameters("Test single int for size", 10, plot=False)
     test_resize_op_parameters("Test tuple for size", (10, 15), plot=False)
 
+def test_resize_op_ANTIALIAS():
+    """
+    Test resize_op
+    """
+    logger.info("Test resize for ANTIALIAS")
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+
+    # define map operations
+    decode_op = py_vision.Decode()
+    resize_op = py_vision.Resize(20, Inter.ANTIALIAS)
+
+    # apply map operations on images
+    data1 = data1.map(operations=[decode_op, resize_op, py_vision.ToTensor()], input_columns=["image"])
+
+    num_iter = 0
+    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        num_iter += 1
+    logger.info("use Resize by Inter.ANTIALIAS process {} images.".format(num_iter))
 
 def test_resize_md5(plot=False):
     def test_resize_md5_parameters(test_name, size, filename, seed, plot):
@@ -72,14 +92,15 @@ def test_resize_md5(plot=False):
         data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
         decode_op = vision.Decode()
         resize_op = vision.Resize(size)
-        data1 = data1.map(input_columns=["image"], operations=decode_op)
-        data2 = data1.map(input_columns=["image"], operations=resize_op)
+        data1 = data1.map(operations=decode_op, input_columns=["image"])
+        data2 = data1.map(operations=resize_op, input_columns=["image"])
         image_original = []
         image_resized = []
         # Compare with expected md5 from images
         save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
 
-        for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
             image_1 = item1["image"]
             image_2 = item2["image"]
             image_original.append(image_1)
@@ -107,11 +128,12 @@ def test_resize_op_invalid_input():
     test_invalid_input("invalid size parameter shape", (2, 3, 4), Inter.LINEAR, TypeError,
                        "Size should be a single integer or a list/tuple (h, w) of length 2.")
     test_invalid_input("invalid size parameter type in a tuple", (2.3, 3), Inter.LINEAR, TypeError,
-                       "incompatible constructor arguments.")
+                       "Argument size at dim 0 with value 2.3 is not of type [<class 'int'>]")
     test_invalid_input("invalid Interpolation value", (2.3, 3), None, KeyError, "None")
 
 
 if __name__ == "__main__":
     test_resize_op(plot=True)
+    test_resize_op_ANTIALIAS()
     test_resize_md5(plot=True)
     test_resize_op_invalid_input()

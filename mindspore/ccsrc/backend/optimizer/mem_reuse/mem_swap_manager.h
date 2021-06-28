@@ -36,7 +36,8 @@ class MemSwapManager {
         tensor_size_threshold_idx_(0),
         tensor_size_num_(1),
         distance_threshold_(1),
-        distance_decay_step_(1) {
+        distance_decay_step_(1),
+        retreat_count_(0) {
     mem_copy_manager_ = mem_copy_manager;
   }
 
@@ -46,7 +47,7 @@ class MemSwapManager {
 
   ~MemSwapManager() = default;
 
-  bool Init(const mindspore::session::KernelGraph *kernel_graph, size_t swap_mem_size = 0);
+  bool Init(const mindspore::session::KernelGraph *kernel_graph);
 
   void AddMemSwapTask(SwapKind swap_kind, const DeviceAddressPtr &device_address, const HostAddress &host_address,
                       bool mock, bool profiling = false, float *cost_time = nullptr) const;
@@ -136,6 +137,8 @@ class MemSwapManager {
 
   bool IsCommunicationRelevantOp(const AnfNodePtr &kernel) const;
 
+  bool IsInplaceRelevantOp(const TensorInfo &tensor);
+
   std::vector<CNodePtr> execution_order_;
   std::vector<TensorInfo> ordered_tensors_;
   std::unordered_map<void *, KernelExecutionInfo> kernel_execution_info_;
@@ -154,6 +157,7 @@ class MemSwapManager {
   size_t tensor_size_num_;
   size_t distance_threshold_;
   size_t distance_decay_step_;
+  size_t retreat_count_;
 
   MemCopyManagerPtr mem_copy_manager_{nullptr};
   const mindspore::session::KernelGraph *kernel_graph_{nullptr};
@@ -163,6 +167,8 @@ class MemSwapManager {
 
   static constexpr size_t kDistanceInitFactor = 3;
   static constexpr size_t kDistanceLowerBound = 3;
+  // The upper bound of count for searching memory swap scheme recurrently.
+  static constexpr size_t kRetreatCountMax = 50;
 };
 using MemSwapManagerPtr = std::shared_ptr<MemSwapManager>;
 }  // namespace memswap

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,14 +17,12 @@
 #include <set>
 #include <utility>
 #include "tools/converter/legacy_optimizer/fusion/fusion_pattern.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
-// using namespace std;
-
 FusionPattern::FusionPattern(std::string name) { this->name = std::move(name); }
 
 FusionPattern::~FusionPattern() = default;
@@ -41,18 +39,18 @@ FusionPattern &FusionPattern::AddPatternOp(const std::string &id,
 
 FusionPattern &FusionPattern::AddPatternOp(const std::string &id, const std::vector<schema::PrimitiveType> &types) {
   if (id.empty()) {
-    // MS_LOG(ERROR) << "Id cannot be empty");
+    MS_LOG(ERROR) << "Id cannot be empty";
     hasError = true;
   }
 
   if (GetPatternOp(id) != nullptr) {
-    // MS_LOG(ERROR) << "Id repeated. (id:%s)", id.c_str());
+    MS_LOG(ERROR) << "Id repeated. id: " << id;
     hasError = true;
   }
 
-  std::shared_ptr<PatternOp> op(new PatternOp());
+  auto op = std::make_shared<PatternOp>();
   if (op == nullptr) {
-    // MS_LOG(ERROR) << "new an object failed");
+    MS_LOG(ERROR) << "new an object failed";
     hasError = true;
   } else {
     op->id = id;
@@ -78,12 +76,12 @@ FusionPattern &FusionPattern::RemovePatternOp(const std::string &id) {
 
 bool FusionPattern::Check() {
   if (hasError) {
-    // MS_LOG(ERROR) << "Has Error in previous Func");
+    MS_LOG(ERROR) << "Has Error in previous Func";
     return false;
   }
 
   if (GetPatternOp(this->outputOpId) == nullptr) {
-    // MS_LOG(ERROR) << "Can not find the output of the pattern");
+    MS_LOG(ERROR) << "Can not find the output of the pattern";
     return false;
   }
 
@@ -132,7 +130,7 @@ FusionPattern &FusionPattern::Finish() {
   std::vector<std::string> inputNodeIds;
   for (auto patternOp : ops) {
     if (IsContain(ids, patternOp->id)) {
-      // MS_LOG(ERROR) << "Duplicate id find: %s", patternOp->id.c_str());
+      MS_LOG(ERROR) << "Duplicate id find: " << patternOp->id;
       hasError = true;
       return *this;
     }
@@ -155,24 +153,26 @@ FusionPattern &FusionPattern::Finish() {
     }
   }
   if (ids.size() > 1) {
-    // MS_LOG(ERROR) << "Multi-output node find, only support pattern with one output");
+    MS_LOG(ERROR) << "Multi-output node find, only support pattern with one output";
     hasError = true;
     return *this;
   }
   if (ids.empty()) {
-    // MS_LOG(ERROR) << "No output node find, only support pattern with one output");
+    MS_LOG(ERROR) << "No output node find, only support pattern with one output";
     hasError = true;
     return *this;
   }
   this->outputOpId = ids.front();
   auto outputNode = GetPatternOp(this->outputOpId);
-  MS_ASSERT(outputNode != nullptr);
-  outputNode->isTail = true;
+  if (outputNode != nullptr) {
+    outputNode->isTail = true;
+  }
 
   for (auto inputNodeId : inputNodeIds) {
     auto inputNode = GetPatternOp(inputNodeId);
-    MS_ASSERT(inputNode != nullptr);
-    inputNode->isHead = true;
+    if (inputNode != nullptr) {
+      inputNode->isHead = true;
+    }
   }
   return *this;
 }

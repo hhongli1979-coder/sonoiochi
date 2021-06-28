@@ -14,33 +14,26 @@
  * limitations under the License.
  */
 
+#include <unistd.h>
 #include <fstream>
-#include "backend/kernel_compiler/kernel.h"
-#include "backend/kernel_compiler/akg/akg_kernel_build.h"
+#include <thread>
 #include "nlohmann/json.hpp"
 #include "securec/include/securec.h"
-#include "pipeline/jit/parse/python_adapter.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
+#include "utils/system/sha256.h"
+#include "backend/kernel_compiler/common_utils.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kUtilsModule = "mindspore._extends.utils";
-constexpr auto kCalSha256Func = "cal_sha256";
-
 namespace {
 bool CheckHash(const std::string &json_file, const std::string &bin_file, const nlohmann::json &js) {
   if (js.find("sha256") == js.end()) {
     MS_LOG(ERROR) << "No sha256 found in " << json_file;
     return false;
   }
+  std::string sha256_cal = system::sha256::GetHashFromFile(bin_file);
   std::string sha256_str = js["sha256"];
-  py::object ret = parse::python_adapter::CallPyFn(kUtilsModule, kCalSha256Func, bin_file);
-  std::string sha256_cal = py::cast<std::string>(ret);
-  if (sha256_cal.empty()) {
-    MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
-    return false;
-  }
-  if (sha256_cal != sha256_str) {
+  if (sha256_cal.empty() || sha256_cal != sha256_str) {
     MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
     return false;
   }
@@ -82,7 +75,6 @@ bool KernelPack::ReadFromJsonFileHelper(std::ifstream &kernelbin) {
     return false;
   }
   kernel_->len = binsize;
-  MS_LOG(INFO) << "kernel len:" << kernel_->len;
   (void)kernelbin.seekg(0, std::ios::beg);
   (void)kernelbin.read(kernel_->contents, SizeToLong(kernel_->len));
   return true;
@@ -182,13 +174,15 @@ void KernelPack::ParseKernelJson(const nlohmann::json &js) {
   kernel_json_info_.block_dim = js["blockDim"];
   kernel_json_info_.kernel_name = js["kernelName"];
   kernel_json_info_.magic = js["magic"];
+  if (js.contains("opParaSize")) {
+    kernel_json_info_.op_para_size = js["opParaSize"];
+  }
   if (js.find("parameters") != js.end()) {
     if (!js.at("parameters").is_array()) {
       MS_LOG(DEBUG) << "Format error!,parameters should be array.";
     }
     std::vector<size_t> sizes = js.at("parameters");
     for (auto size : sizes) {
-      MS_LOG(INFO) << "parameter " << size;
       kernel_json_info_.parameters.push_back(size);
     }
   }
@@ -196,7 +190,6 @@ void KernelPack::ParseKernelJson(const nlohmann::json &js) {
     auto workspace = js.at("workspace");
     std::vector<size_t> sizes = workspace.at("size");
     for (auto size : sizes) {
-      MS_LOG(INFO) << "workspace_size_list " << size;
       kernel_json_info_.workspaces.push_back(size);
     }
   }
@@ -210,13 +203,26 @@ bool KernelPack::LoadKernelMeta(const std::string &json_f, const std::string &pr
   }
   std::ifstream kernel_json(json_f);
   if (!kernel_json.is_open()) {
-    MS_LOG(DEBUG) << "read json file error, please check kernelmeta.";
+    MS_LOG(INFO) << "Open json file: " << json_f << " error, please check kernel_meta.";
     return false;
   }
   nlohmann::json js;
-  kernel_json >> js;
+  try {
+    kernel_json >> js;
+    kernel_json.close();
+  } catch (std::exception &e) {
+    MS_LOG(WARNING) << "Parse json file error: " << json_f << ", sleep 500ms and retry again.";
+    kernel_json.close();
+    std::this_thread::sleep_for(std::chrono::microseconds(500000));
+    std::ifstream retry_tmp(json_f);
+    if (!retry_tmp.is_open()) {
+      MS_LOG(INFO) << "Open json file: " << json_f << " error, please check kernel_meta.";
+      return false;
+    }
+    retry_tmp >> js;
+    retry_tmp.close();
+  }
   ParseKernelJson(js);
-  kernel_json.close();
 
   std::string bin_f = json_f.substr(0, json_f.length() - 5) + kernel_json_info_.bin_file_suffix;
   if (kernel_json_info_.bin_file_suffix == ".so") {
@@ -235,7 +241,6 @@ bool KernelPack::LoadKernelMeta(const std::string &json_f, const std::string &pr
     return false;
   }
 
-  MS_LOG(INFO) << "kernelbin_name:" << bin_f;
   if (!ReadFromJsonFileHelper(kernelbin)) {
     return false;
   }

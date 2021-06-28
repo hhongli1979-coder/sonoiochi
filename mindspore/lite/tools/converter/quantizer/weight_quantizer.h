@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef WEIGHT_QUANTIZER_H
-#define WEIGHT_QUANTIZER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H_
 
+#include <future>
 #include <memory>
+#include <unordered_map>
+#include <map>
 #include <list>
 #include <string>
+#include <vector>
 #include "tools/converter/quantizer/quantizer.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "ir/func_graph.h"
@@ -27,27 +31,54 @@
 #include "include/model.h"
 #include "base/base.h"
 #include "abstract/dshape.h"
+#include "src/lite_session.h"
 
-namespace mindspore {
-namespace lite {
-namespace quant {
+namespace mindspore::lite::quant {
 class WeightQuantizer : public Quantizer {
  public:
-  WeightQuantizer(FuncGraphPtr graph, const std::string& weightSize,
-                  const std::string& covWeightChannelThreshold, const std::string& bitNum);
+  WeightQuantizer(FuncGraphPtr graph, const converter::Flags &config);
+  WeightQuantizer(FuncGraphPtr graph, const PostQuantConfig &config);
+  ~WeightQuantizer() override;
 
-  ~WeightQuantizer() = default;
+  STATUS DoQuantize(FuncGraphPtr func_graph) override;
+  STATUS DoConvQuantize(const CNodePtr &);
+  STATUS DoMulQuantize(const CNodePtr &);
+  STATUS DoOptimizerQuantize(const CNodePtr &);
+  STATUS DoLstmQuantize(const CNodePtr &cnode);
+  STATUS DoGatherQuantize(const CNodePtr &cnode);
 
-  STATUS DoQuantize(FuncGraphPtr funcGraph) override;
-  STATUS DoConvQuantize(const std::list<CNodePtr> &nodes);
-  STATUS DoMulQuantize(const std::list<CNodePtr> &nodes);
+  STATUS ProcessLstmWeightByIndex(const CNodePtr &cnode, const PrimitivePtr &primitive, const int &index);
+
+  int quant_max_{127};
+  int quant_min_{-128};
+  TypeId type_id_{kNumberTypeInt8};
+  std::map<std::string, int> opname_bit_;
 
  private:
-  std::unique_ptr<QuantStrategy> mStrategy;
-  size_t bitNum;
-};
-}  // namespace quant
-}  // namespace lite
-}  // namespace mindspore
-#endif
+  std::unique_ptr<QuantStrategy> quant_strategy_;
+  size_t bit_num_{8};
+  std::string config_file_;
+  std::map<tensor::TensorPtr, ParameterPtr> weight_quantized_tensors;
+  PostQuantConfig config_param_;
+  std::vector<std::vector<std::string>> images_;  // multi_input, [[mode_input_0], [model_input_1]...]
+  std::vector<std::unordered_map<std::string, mindspore::tensor::MSTensor *>> fp32_output_tensors_;
 
+  STATUS DoMixedQuant(const FuncGraphPtr &);
+  STATUS SetAbstract(const tensor::TensorPtr &tensor_info, const ParameterPtr &param_node,
+                     const PrimitivePtr &primitive);
+  STATUS DoFixedQuant(const FuncGraphPtr &);
+  STATUS MarkWeightQuantizationInNodes(const FuncGraphPtr &);
+  STATUS DoMarkWeightQuantizeIfQuantized(const CNodePtr &);
+  STATUS RunFp32Graph(const FuncGraphPtr &);
+
+  STATUS DoMixedQuantize(const FuncGraphPtr &func_graph);
+  STATUS CheckImageCnt();
+  static STATUS GetParamNodeAndValue(const std::shared_ptr<AnfNode> &input_node, const std::string &op_name,
+                                     ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
+  STATUS TryQuant(const int &bit_num_t, const ParameterPtr &param_node, const tensor::TensorPtr &tensor_info,
+                  const PrimitivePtr &primitive);
+  STATUS DoQuantSearch(const FuncGraphPtr &func_graph);
+  STATUS DoTensorQuantize(const CNodePtr &);
+};
+}  // namespace mindspore::lite::quant
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H_

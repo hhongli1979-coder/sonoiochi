@@ -42,19 +42,19 @@ class TestHWRemoveInternalOutput : public BackendCommon {
 
   KernelGraphPtr GetSingleOutputGraph(const std::string &func_name, const std::string &sub_func_name) {
     FuncGraphPtr g = getPyFun_.CallAndParseRet(func_name, sub_func_name);
-    std::vector<int> shp{2, 32, 224, 224};
+    std::vector<int64_t> shp{2, 32, 224, 224};
     auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
     AbstractBasePtrList args_spec_list{x_abstract, x_abstract};
     auto kg = GetKernelGraph(g, args_spec_list);
     auto make_tuple = GetMakeTuple(kg);
     auto add = make_tuple->cast<CNodePtr>()->input(1);
     MS_EXCEPTION_IF_NULL(add);
-    kg->AddInternalOutput(add, add);
+    kg->AddInternalOutput(add, add, 0, true);
     KernelBuildInfoBuilder builder;
     builder.SetInputsFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
     builder.SetInputsDeviceType({kFloat32->type_id(), kFloat32->type_id()});
-    builder.SetInputsReshapeType({{}, {}});
-    builder.SetOutputsReshapeType({{}});
+    builder.SetInputsReshapeType({"", ""});
+    builder.SetOutputsReshapeType({""});
     builder.SetOutputsFormat({kOpFormat_NC1HWC0});
     builder.SetOutputsDeviceType({kFloat16->type_id()});
     add->set_kernel_info(std::make_shared<device::KernelInfo>());
@@ -64,7 +64,7 @@ class TestHWRemoveInternalOutput : public BackendCommon {
 
   KernelGraphPtr GetMutilpleOutputGraph(const std::string &func_name, const std::string &sub_func_name) {
     FuncGraphPtr g = getPyFun_.CallAndParseRet(func_name, sub_func_name);
-    std::vector<int> shp{2, 32, 224, 224};
+    std::vector<int64_t> shp{2, 32, 224, 224};
     auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
     AbstractBasePtrList args_spec_list{x_abstract};
     auto kg = GetKernelGraph(g, args_spec_list);
@@ -77,11 +77,11 @@ class TestHWRemoveInternalOutput : public BackendCommon {
     MS_EXCEPTION_IF_NULL(tuple_getitem2);
     auto max_pool = tuple_getitem1->cast<CNodePtr>()->input(1);
     MS_EXCEPTION_IF_NULL(max_pool);
-    kg->AddInternalOutput(tuple_getitem1, max_pool);
-    kg->AddInternalOutput(tuple_getitem2, max_pool);
+    kg->AddInternalOutput(tuple_getitem1, max_pool, 0, true);
+    kg->AddInternalOutput(tuple_getitem2, max_pool, 1, true);
     KernelBuildInfoBuilder builder;
-    builder.SetInputsReshapeType({{}});
-    builder.SetOutputsReshapeType({{}, {}});
+    builder.SetInputsReshapeType({""});
+    builder.SetOutputsReshapeType({"", ""});
     builder.SetInputsFormat({kOpFormat_DEFAULT});
     builder.SetInputsDeviceType({kFloat32->type_id()});
     builder.SetOutputsFormat({kOpFormat_NC1HWC0, kOpFormat_NC1HWC0});
@@ -103,8 +103,8 @@ class MockRemoveInternalOutputTransOpKernelSelect : public KernelSelect {
     builder.SetInputsDeviceType({kFloat16->type_id()});
     builder.SetOutputsFormat({kOpFormat_DEFAULT});
     builder.SetOutputsDeviceType({kFloat32->type_id()});
-    builder.SetInputsReshapeType({{}});
-    builder.SetOutputsReshapeType({{}});
+    builder.SetInputsReshapeType({""});
+    builder.SetOutputsReshapeType({""});
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), cnode.get());
   }
 };
@@ -112,7 +112,7 @@ class MockRemoveInternalOutputTransOpKernelSelect : public KernelSelect {
 TEST_F(TestHWRemoveInternalOutput, test_remove_internal_output_trans_op_for_single_output) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  ms_context->set_execution_mode(kGraphMode);
+  ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   auto kg = GetSingleOutputGraph("test_remove_internal_output_trans_op_for_single_output", "before");
   // insert trans op for output
   auto graph_optimizer = std::make_shared<opt::GraphOptimizer>();

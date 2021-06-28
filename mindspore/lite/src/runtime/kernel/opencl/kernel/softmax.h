@@ -14,38 +14,36 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SOFTMAX_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SOFTMAX_H_
 
 #include <vector>
-
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/softmax.h"
-#include "src/runtime/opencl/opencl_runtime.h"
+#include "nnacl/fp32/softmax_fp32.h"
 
-namespace mindspore {
-namespace kernel {
-class SoftmaxOpenCLKernel : public LiteKernel {
+namespace mindspore::kernel {
+class SoftmaxOpenCLKernel : public OpenCLKernel {
  public:
-  explicit SoftmaxOpenCLKernel(OpParameter *parameter,
-                               const std::vector<lite::tensor::Tensor *> &inputs,
-                               const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = reinterpret_cast<SoftmaxParameter *>(parameter);
-  }
-  ~SoftmaxOpenCLKernel() override{};
+  using OpenCLKernel::OpenCLKernel;
+  ~SoftmaxOpenCLKernel() override = default;
 
-  int Init() override;
-  int ReSize() override;
   int Run() override;
-  int InitBuffer();
+  int Prepare() override;
+  int CheckSpecs() override;
+  void SetConstArgs() override;
+  void SetGlobalLocal() override;
+  int Tune() override;
 
  private:
-  SoftmaxParameter *parameter_;
-  cl::Kernel kernel_;
+  std::vector<float> GetMaskForLastChannel(int channels);
+
+  bool onexone_flag_{false};
+  std::vector<size_t> local_size_;
+  std::vector<size_t> global_size_;
+  int axis_{0};
+  GpuTensorInfo out_shape_;
 };
-}  // namespace kernel
-}  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
+}  // namespace mindspore::kernel
 
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SOFTMAX_H_

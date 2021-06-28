@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,9 +15,7 @@
  */
 #include "backend/optimizer/ascend/buffer_fusion/ub_pattern_fusion.h"
 #include <vector>
-#include <tuple>
 #include <utility>
-#include <unordered_set>
 #include <unordered_map>
 #include <deque>
 #include <memory>
@@ -26,9 +24,10 @@
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "debug/anf_ir_dump.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
+#include "backend/optimizer/common/helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -40,6 +39,7 @@ const int8_t ELTWISE_USE = 1;
 const int8_t MULTI_ELTWISE_USE = 2;
 const int8_t MAX_MULTI_ELTWISE_SIZE = 4;
 const int8_t MAX_PURE_BUFFER_SUCC_SIZE = 3;
+constexpr size_t kFusionNodeNumThreshold = 2;
 constexpr auto kOpAttrFusionId = "fusion_id";
 
 #ifdef DEBUG
@@ -99,6 +99,14 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
   ValuePtr output_names_v = MakeValue(output_names);
   fusion_op->set_attr("input_names", input_names_v);
   fusion_op->set_attr("output_names", output_names_v);
+  for (auto node : anf_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
+      auto fracz_group = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrFracZGroup);
+      fusion_op->set_attr(kAttrFracZGroup, MakeValue(fracz_group));
+      break;
+    }
+  }
   std::vector<AnfNodePtr> fusion_inputs_list = inputs_list;
   auto value_node = std::make_shared<ValueNode>(fusion_op);
   (void)fusion_inputs_list.insert(fusion_inputs_list.begin(), value_node);
@@ -131,9 +139,9 @@ kernel::KernelBuildInfoPtr CreateFusionOpKernelInfo(const std::vector<AnfNodePtr
       auto tuple_getitem = output->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(tuple_getitem);
       outputs_format.emplace_back(AnfAlgo::GetOutputFormat(
-        tuple_getitem->input(1), IntToSize(GetValue<int>(GetValueNode(tuple_getitem->input(2))))));
+        tuple_getitem->input(kIndex1), LongToSize(GetValue<int64_t>(GetValueNode(tuple_getitem->input(kIndex2))))));
       outputs_data_type.emplace_back(AnfAlgo::GetOutputDeviceDataType(
-        tuple_getitem->input(1), IntToSize(GetValue<int>(GetValueNode(tuple_getitem->input(2))))));
+        tuple_getitem->input(kIndex1), LongToSize(GetValue<int64_t>(GetValueNode(tuple_getitem->input(kIndex2))))));
     } else {
       outputs_format.emplace_back(AnfAlgo::GetOutputFormat(output, 0));
       outputs_data_type.emplace_back(AnfAlgo::GetOutputDeviceDataType(output, 0));
@@ -153,10 +161,10 @@ AnfNodePtr CreateTupleGetItem(const AnfNodePtr &buffer_fusion_kernel, session::K
   std::vector<AnfNodePtr> tuple_getitem_inputs_list;
   auto value = std::make_shared<ValueNode>(prim::kPrimTupleGetItem);
   MS_EXCEPTION_IF_NULL(value);
-  auto idx = NewValueNode(SizeToInt(output_index));
+  auto idx = NewValueNode(SizeToLong(output_index));
   MS_EXCEPTION_IF_NULL(idx);
-  int temp = SizeToInt(output_index);
-  auto imm = std::make_shared<Int32Imm>(temp);
+  int64_t temp = SizeToLong(output_index);
+  auto imm = std::make_shared<Int64Imm>(temp);
   auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
   idx->set_abstract(abstract_scalar);
   tuple_getitem_inputs_list.push_back(value);
@@ -170,10 +178,10 @@ AnfNodePtr CreateTupleGetItem(const AnfNodePtr &buffer_fusion_kernel, session::K
   return tuple_item;
 }
 
-void ReplaceInputNodeInOtherFusionScope(std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos,
-                                        int32_t fusion_id, const AnfNodePtr &output_item,
+void ReplaceInputNodeInOtherFusionScope(std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos,
+                                        int64_t fusion_id, const AnfNodePtr &output_item,
                                         const AnfNodePtr &replace_item) {
-  for (int32_t id = fusion_id + 1; id <= SizeToInt(buffer_fusion_infos->size()); ++id) {
+  for (int64_t id = fusion_id + 1; id <= SizeToLong(buffer_fusion_infos->size()); ++id) {
     auto itr = std::find((*buffer_fusion_infos)[id].inputs_list.begin(), (*buffer_fusion_infos)[id].inputs_list.end(),
                          output_item);
     if (itr != (*buffer_fusion_infos)[id].inputs_list.end()) {
@@ -183,19 +191,26 @@ void ReplaceInputNodeInOtherFusionScope(std::unordered_map<int32_t, BufferFusion
   }
 }
 
-void ReplaceOldNode(std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos, int32_t fusion_id,
+void ReplaceOldNode(std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos, int64_t fusion_id,
                     const AnfNodePtr &buffer_fusion_kernel, session::KernelGraph *kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   auto manager = kernel_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto buffer_fusion_info = (*buffer_fusion_infos)[fusion_id];
   if (buffer_fusion_info.outputs_list.size() == 1) {  // single output
+    if (kernel_graph != nullptr) {
+      kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
+    }
     (void)manager->Replace(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
     ReplaceInputNodeInOtherFusionScope(buffer_fusion_infos, fusion_id, buffer_fusion_info.outputs_list[0],
                                        buffer_fusion_kernel);
   } else {  // multiple output
     for (size_t index = 0; index < buffer_fusion_info.outputs_list.size(); ++index) {
       auto tuple_item = CreateTupleGetItem(buffer_fusion_kernel, kernel_graph, index);
+      if (kernel_graph != nullptr) {
+        kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[index], tuple_item);
+      }
       (void)manager->Replace(buffer_fusion_info.outputs_list[index], tuple_item);
       ReplaceInputNodeInOtherFusionScope(buffer_fusion_infos, fusion_id, buffer_fusion_info.outputs_list[index],
                                          tuple_item);
@@ -204,7 +219,7 @@ void ReplaceOldNode(std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusi
 }
 
 void GetFusionScopeComputeNodeList(session::KernelGraph *kernel_graph,
-                                   std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos) {
+                                   std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) {
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto nodes = TopoSort(kernel_graph->get_return());
@@ -215,14 +230,14 @@ void GetFusionScopeComputeNodeList(session::KernelGraph *kernel_graph,
     }
     auto cnode = node->cast<CNodePtr>();
     if (AnfAlgo::IsRealCNodeKernel(cnode) && AnfAlgo::HasNodeAttr(kOpAttrFusionId, cnode)) {
-      auto fusion_id = AnfAlgo::GetNodeAttr<int32_t>(cnode, kOpAttrFusionId);
+      auto fusion_id = AnfAlgo::GetNodeAttr<int64_t>(cnode, kOpAttrFusionId);
       (*buffer_fusion_infos)[fusion_id].anf_nodes.push_back(cnode);
     }
   }
 }
 
 void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
-                                 std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos) {
+                                 std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) {
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   auto manager = kernel_graph.manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -240,7 +255,9 @@ void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
           if (auto in = cnode->input(idx); std::find((*buffer_fusion_infos)[fusion_id].inputs_list.begin(),
                                                      (*buffer_fusion_infos)[fusion_id].inputs_list.end(),
                                                      in) == (*buffer_fusion_infos)[fusion_id].inputs_list.end()) {
-            (*buffer_fusion_infos)[fusion_id].inputs_list.push_back(in);
+            if (!HasAbstractMonad(in)) {
+              (*buffer_fusion_infos)[fusion_id].inputs_list.push_back(in);
+            }
           }
         }
       }
@@ -263,13 +280,13 @@ bool TupleGetitemNodeCompare(const AnfNodePtr &node1, const AnfNodePtr &node2) {
     MS_LOG(EXCEPTION) << "node's input size less than " << kTupleGetItemInputSize << ", getitem1["
                       << getitem2->DebugString() << "]";
   }
-  auto output_idx1 = GetValue<int>(GetValueNode(getitem1->input(2)));
-  auto output_idx2 = GetValue<int>(GetValueNode(getitem2->input(2)));
+  auto output_idx1 = GetValue<int64_t>(GetValueNode(getitem1->input(kIndex2)));
+  auto output_idx2 = GetValue<int64_t>(GetValueNode(getitem2->input(kIndex2)));
   return output_idx1 < output_idx2;
 }
 
 void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
-                                  std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos) {
+                                  std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   auto manager = kernel_graph->manager();
@@ -288,19 +305,22 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
           }
         }
       } else {
-        int prev_idx = 0;
+        int64_t prev_idx = 0;
         std::vector<AnfNodePtr> tuple_getitem_nodes;
-        std::transform(manager->node_users()[node].begin(), manager->node_users()[node].end(),
-                       std::back_inserter(tuple_getitem_nodes),
-                       [](const std::pair<AnfNodePtr, int> &use_node) { return use_node.first; });
+        for (auto &user : manager->node_users()[node]) {
+          if (AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimTupleGetItem)) {
+            tuple_getitem_nodes.emplace_back(user.first);
+          }
+        }
         std::sort(tuple_getitem_nodes.begin(), tuple_getitem_nodes.end(), TupleGetitemNodeCompare);
         for (auto &getitem : tuple_getitem_nodes) {
           MS_EXCEPTION_IF_NULL(getitem);
           auto getitem_ptr = getitem->cast<CNodePtr>();
-          auto input2 = getitem_ptr->input(2);
-          auto output_idx = GetValue<int>(GetValueNode(input2));
-          for (int stub_idx = prev_idx; stub_idx < output_idx; ++stub_idx) {
-            auto stub_node = CreateTupleGetItem(node, kernel_graph, IntToSize(stub_idx));
+          MS_EXCEPTION_IF_NULL(getitem_ptr);
+          auto input2 = getitem_ptr->input(kIndex2);
+          auto output_idx = GetValue<int64_t>(GetValueNode(input2));
+          for (int64_t stub_idx = prev_idx; stub_idx < output_idx; ++stub_idx) {
+            auto stub_node = CreateTupleGetItem(node, kernel_graph, LongToSize(stub_idx));
             (*buffer_fusion_infos)[fusion_id].outputs_list.push_back(stub_node);
           }
           prev_idx = output_idx + 1;
@@ -317,6 +337,36 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
   }
 }
 
+void SetOutputUsedNumAttr(const session::KernelGraph &kernel_graph,
+                          const std::unordered_map<int64_t, BufferFusionInfo_t> &buffer_fusion_infos) {
+  auto manager = kernel_graph.manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  for (auto &fusion_info : buffer_fusion_infos) {
+    auto &fusion_nodes = fusion_info.second.anf_nodes;
+    for (auto iter = fusion_nodes.begin(); iter != fusion_nodes.end() - 1; ++iter) {
+      auto node = *iter;
+      auto output_num = AnfAlgo::GetOutputTensorNum(node);
+      std::vector<int64_t> output_used_num(output_num, 0);
+      if (output_num == 1) {
+        output_used_num[0] = SizeToLong(manager->node_users()[node].size());
+      } else {
+        for (auto out_getitem : manager->node_users()[node]) {
+          MS_EXCEPTION_IF_NULL(out_getitem.first);
+          if (!AnfAlgo::CheckPrimitiveType(out_getitem.first, prim::kPrimTupleGetItem)) {
+            continue;
+          }
+          auto out_getitem_ptr = out_getitem.first->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(out_getitem_ptr);
+          auto getitem_input2 = out_getitem_ptr->input(kInputNodeOutputIndexInTupleGetItem);
+          auto output_idx = GetValue<int64_t>(GetValueNode(getitem_input2));
+          output_used_num[output_idx] = SizeToLong(manager->node_users()[out_getitem.first].size());
+        }
+      }
+      AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), node);
+    }
+  }
+}
+
 void SetFusionOpRefInfos(session::KernelGraph *kernel_graph, const std::vector<AnfNodePtr> &outputs_list,
                          const AnfNodePtr &fusion_kernel) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -329,8 +379,8 @@ void SetFusionOpRefInfos(session::KernelGraph *kernel_graph, const std::vector<A
       auto real_output = AnfAlgo::VisitKernel(output, 0);
       auto output_cnode = output->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(output_cnode);
-      auto input2 = output_cnode->input(2);
-      auto output_idx = GetValue<int>(GetValueNode(input2));
+      auto input2 = output_cnode->input(kIndex2);
+      auto output_idx = GetValue<int64_t>(GetValueNode(input2));
       session::AnfWithOutIndex out_pair(real_output.first, output_idx);
       if (kernel_graph->IsInRefOutputMap(out_pair)) {
         auto origin_pair = kernel_graph->GetRefCorrespondOutput(out_pair);
@@ -347,36 +397,78 @@ void SetFusionOpRefInfos(session::KernelGraph *kernel_graph, const std::vector<A
     }
   }
 }
+
+bool CheckCircle(const session::KernelGraph &kernel_graph, const BufferFusionInfo_t &fusion_info) {
+  bool has_circle = false;
+  for (auto &inp : fusion_info.inputs_list) {
+    MS_EXCEPTION_IF_NULL(inp);
+    if (!inp->isa<CNode>() || AnfAlgo::CheckPrimitiveType(inp, prim::kPrimLoad)) {
+      continue;
+    }
+
+    if (IsDepend(kernel_graph, inp, fusion_info.anf_nodes)) {
+      has_circle = true;
+      break;
+    }
+  }
+  return has_circle;
+}
+
+void RemoveCircle(const session::KernelGraph &kernel_graph,
+                  std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) {
+  MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
+  std::vector<int64_t> fusion_ids;
+  for (auto &[fusion_id, fusion_info] : *buffer_fusion_infos) {
+    bool has_circle = CheckCircle(kernel_graph, fusion_info);
+    if (has_circle) {
+      fusion_ids.emplace_back(fusion_id);
+    }
+  }
+
+  for (auto &fusion_id : fusion_ids) {
+    buffer_fusion_infos->erase(fusion_id);
+  }
+}
 }  // namespace
 
 void UbPatternFusion::GetBufferFusionInfo(session::KernelGraph *kernel_graph,
-                                          std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos) const {
+                                          std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) const {
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   GetFusionScopeComputeNodeList(kernel_graph, buffer_fusion_infos);
   GetFusionScopeInputNodeList(*kernel_graph, buffer_fusion_infos);
   GetFusionScopeOutputNodeList(kernel_graph, buffer_fusion_infos);
+  // Remove the fusion infos which will produce a circle if do fusion
+  RemoveCircle(*kernel_graph, buffer_fusion_infos);
+  SetOutputUsedNumAttr(*kernel_graph, *buffer_fusion_infos);
+
   for (auto &buffer_fusion_info : *buffer_fusion_infos) {
     buffer_fusion_info.second.kernel_build_info =
       CreateFusionOpKernelInfo(buffer_fusion_info.second.inputs_list, buffer_fusion_info.second.outputs_list);
+    // just for full_name_with_scope for every buffer_fusion_info.
+    auto fusion_node = CreateFusionOp(buffer_fusion_info.second.inputs_list, buffer_fusion_info.second.outputs_list,
+                                      buffer_fusion_info.second.anf_nodes, kernel_graph);
+    MS_EXCEPTION_IF_NULL(fusion_node);
+    buffer_fusion_info.second.full_name = fusion_node->fullname_with_scope();
   }
 }
 
 bool UbPatternFusion::FuseBufferFusionPattern(session::KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   bool change = false;
-  std::unordered_map<int32_t, BufferFusionInfo_t> buffer_fusion_infos;
+  std::unordered_map<int64_t, BufferFusionInfo_t> buffer_fusion_infos;
   GetBufferFusionInfo(kernel_graph, &buffer_fusion_infos);
 
   std::vector<mindspore::kernel::FusionScopeInfo> fusion_scope_infos;
   std::transform(
     buffer_fusion_infos.begin(), buffer_fusion_infos.end(), std::back_inserter(fusion_scope_infos),
-    [](const std::pair<int32_t, BufferFusionInfo_t> &buffer_fusion_info) -> mindspore::kernel::FusionScopeInfo {
-      return mindspore::kernel::FusionScopeInfo(buffer_fusion_info.first, buffer_fusion_info.second.inputs_list,
-                                                buffer_fusion_info.second.anf_nodes,
-                                                buffer_fusion_info.second.outputs_list);
+    [](const std::pair<int64_t, BufferFusionInfo_t> &buffer_fusion_info) -> mindspore::kernel::FusionScopeInfo {
+      return mindspore::kernel::FusionScopeInfo(
+        buffer_fusion_info.first, buffer_fusion_info.second.full_name, buffer_fusion_info.second.inputs_list,
+        buffer_fusion_info.second.anf_nodes, buffer_fusion_info.second.outputs_list);
     });
   auto kernel_mods = mindspore::kernel::KernelFusion(fusion_scope_infos);
-  std::set<int32_t> fusion_ids;
+  std::set<int64_t> fusion_ids;
   for (auto &buffer_fusion_info : buffer_fusion_infos) {
     MS_LOG(DEBUG) << "anf node size: " << buffer_fusion_info.second.anf_nodes.size()
                   << ", inputs_list size: " << buffer_fusion_info.second.inputs_list.size()
@@ -390,19 +482,27 @@ bool UbPatternFusion::FuseBufferFusionPattern(session::KernelGraph *kernel_graph
       MS_LOG(DEBUG) << "fusion id: " << fusion_id << ", fusion op compiling failed";
       continue;
     }
-    change = ReplaceFusionOp(&buffer_fusion_infos, fusion_id, kernel_mods[fusion_id], kernel_graph);
+    if (CheckCircle(*kernel_graph, buffer_fusion_infos[fusion_id])) {
+      MS_LOG(DEBUG) << "fusion id: " << fusion_id << " will cause graph circle, pass this fusion.";
+    } else {
+      change = ReplaceFusionOp(&buffer_fusion_infos, fusion_id, kernel_mods[fusion_id], kernel_graph);
+    }
   }
   MS_LOG(DEBUG) << "End Buffer Fusion";
   return change;
 }
 
-bool UbPatternFusion::ReplaceFusionOp(std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos,
-                                      int32_t fusion_id, const kernel::KernelModPtr &kernel_ptr,
+bool UbPatternFusion::ReplaceFusionOp(std::unordered_map<int64_t, BufferFusionInfo_t> *buffer_fusion_infos,
+                                      int64_t fusion_id, const kernel::KernelModPtr &kernel_ptr,
                                       session::KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   auto buffer_fusion_info = (*buffer_fusion_infos)[fusion_id];
+  if (buffer_fusion_info.anf_nodes.size() < kFusionNodeNumThreshold) {
+    return false;
+  }
   auto buffer_fusion = CreateFusionOp(buffer_fusion_info.inputs_list, buffer_fusion_info.outputs_list,
                                       buffer_fusion_info.anf_nodes, kernel_graph);
+  buffer_fusion->set_fullname_with_scope(buffer_fusion_info.full_name);
   AnfAlgo::SetSelectKernelBuildInfo(buffer_fusion_info.kernel_build_info, buffer_fusion.get());
   // Set abstract of fusion_op node
   std::vector<TypeId> types;

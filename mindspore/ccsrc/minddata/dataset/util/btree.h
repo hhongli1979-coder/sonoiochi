@@ -72,11 +72,11 @@ class BPlusTree {
 
   Status IndexRc2Status(IndexRc rc) {
     if (rc == IndexRc::kOk) {
-      return Status(StatusCode::kOK);
+      return Status(StatusCode::kSuccess);
     } else if (rc == IndexRc::kOutOfMemory) {
-      return Status(StatusCode::kOutOfMemory);
+      return Status(StatusCode::kMDOutOfMemory);
     } else if (rc == IndexRc::kDuplicateKey) {
-      return Status(StatusCode::kDuplicateKey);
+      return Status(StatusCode::kMDDuplicateKey);
     } else {
       RETURN_STATUS_UNEXPECTED(std::to_string(static_cast<int>(rc)));
     }
@@ -130,6 +130,29 @@ class BPlusTree {
 
     tree_stats() : size_(0), leaves_(0), inner_nodes_(0), level_(0) {}
   };
+
+  /// \brief Statistics functions
+  /// \return Return the height of the tree
+  auto GetHeight() const { return empty() ? 0 : stats_.level_ + 1; }
+  /// \return Order of the B+ tree
+  auto GetOrder() const { return traits::kLeafSlots; }
+  /// \return Number of leaves nodes
+  auto GetNumLeaves() const { return stats_.leaves_; }
+  /// \return Number of inner nodes
+  auto GetNumInnerNodes() const { return stats_.inner_nodes_; }
+
+  /// \brief Toggle locking
+  /// \note Once locking is off. It is user's responsibility to ensure concurrency
+  void SetLocking(bool on_off) {
+    UniqueLock lck(&rw_lock_);
+    acquire_lock_ = on_off;
+  }
+
+  void LockShared() { rw_lock_.LockShared(); }
+
+  void LockExclusive() { rw_lock_.LockExclusive(); }
+
+  void Unlock() { rw_lock_.Unlock(); }
 
  private:
   // Abstract class of a node (leaf or inner)
@@ -288,6 +311,17 @@ class BPlusTree {
   key_compare key_less_;
   // Stat
   tree_stats stats_;
+  // lock mode
+  bool acquire_lock_;
+
+  void Init() {
+    typename LeafNode::alloc_type alloc(alloc_);
+    auto *p = alloc.allocate(1);
+    root_ = new (p) LeafNode(alloc_);
+    all_.Prepend(p);
+    leaf_nodes_.Append(p);
+    stats_.leaves_++;
+  }
 
   bool LessThan(const key_type &a, const key_type &b) const { return key_less_(a, b); }
 
@@ -354,7 +388,7 @@ class BPlusTree {
 
     Iterator &operator=(const Iterator &lhs);
 
-    Iterator(Iterator &&);
+    explicit Iterator(Iterator &&) noexcept;
 
     Iterator &operator=(Iterator &&lhs);
 
@@ -381,6 +415,21 @@ class BPlusTree {
     bool operator==(const Iterator &x) const { return (x.cur_ == cur_) && (x.slot_ == slot_); }
     bool operator!=(const Iterator &x) const { return (x.cur_ != cur_) || (x.slot_ != slot_); }
 
+    void LockShared() {
+      cur_->rw_lock_.LockShared();
+      locked_ = true;
+    }
+
+    void LockExclusive() {
+      cur_->rw_lock_.LockExclusive();
+      locked_ = true;
+    }
+
+    void Unlock() {
+      cur_->rw_lock_.Unlock();
+      locked_ = false;
+    }
+
    private:
     typename BPlusTree::LeafNode *cur_;
     slot_type slot_;
@@ -403,7 +452,7 @@ class BPlusTree {
 
     ConstIterator &operator=(const ConstIterator &lhs);
 
-    ConstIterator(ConstIterator &&);
+    explicit ConstIterator(ConstIterator &&) noexcept;
 
     ConstIterator &operator=(ConstIterator &&lhs);
 
@@ -429,6 +478,21 @@ class BPlusTree {
 
     bool operator==(const ConstIterator &x) const { return (x.cur_ == cur_) && (x.slot_ == slot_); }
     bool operator!=(const ConstIterator &x) const { return (x.cur_ != cur_) || (x.slot_ != slot_); }
+
+    void LockShared() {
+      cur_->rw_lock_.LockShared();
+      locked_ = true;
+    }
+
+    void LockExclusive() {
+      cur_->rw_lock_.LockExclusive();
+      locked_ = true;
+    }
+
+    void Unlock() {
+      cur_->rw_lock_.Unlock();
+      locked_ = false;
+    }
 
    private:
     const typename BPlusTree::LeafNode *cur_;

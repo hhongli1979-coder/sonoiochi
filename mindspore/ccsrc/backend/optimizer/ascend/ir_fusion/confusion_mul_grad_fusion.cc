@@ -24,7 +24,7 @@
 #include "utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "backend/optimizer/common/helper.h"
-
+#include "utils/trace_base.h"
 namespace mindspore {
 namespace opt {
 namespace {
@@ -40,7 +40,7 @@ CNodePtr CreateFusionNode(const FuncGraphPtr &graph, const CNodePtr &reduce_sum,
   MS_EXCEPTION_IF_NULL(mul0);
 
   auto prim = std::make_shared<Primitive>(kConfusionMulGradOpName);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), mul0->input(1), mul0->input(2), input3};
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), mul0->input(kIndex1), mul0->input(kIndex2), input3};
   auto fusion_node = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(fusion_node);
   fusion_node->set_scope(reduce_sum->scope());
@@ -58,14 +58,16 @@ AnfNodePtr GetMul0(const FuncGraphPtr &graph, const AnfNodePtr &input2, const An
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (manager->node_users().find(input2) == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "node has no output in manager";
+    MS_LOG(EXCEPTION) << "node has no output in manager"
+                      << " trace: " << trace::DumpSourceLines(input2);
   }
 
   AnfNodePtr mul0 = nullptr;
   const AnfNodeIndexSet &outputs_set = manager->node_users()[input2];
   // input2 must be the 2rd input of mul0
   auto it = std::find_if(outputs_set.begin(), outputs_set.end(), [&mul1](const std::pair<AnfNodePtr, int> &node_index) {
-    return node_index.first != mul1 && node_index.second == 2;
+    constexpr int kMul0InputIndex2 = 2;
+    return node_index.first != mul1 && node_index.second == kMul0InputIndex2;
   });
   if (it != outputs_set.end() && AnfAlgo::GetCNodeName(it->first) == prim::kPrimMul->name()) {
     mul0 = it->first;
@@ -80,13 +82,19 @@ bool QuitFusion(const FuncGraphPtr &graph, const AnfNodePtr &mul0_anf, const Anf
   MS_EXCEPTION_IF_NULL(reduce_sum);
   MS_EXCEPTION_IF_NULL(input2);
   auto addn = input2->cast<CNodePtr>();
+  constexpr size_t kInferShapeIndex = 2;
+  constexpr size_t kShape2Dim1 = 1024;
+  constexpr size_t kShape2Dim2 = 768;
   if (addn == nullptr || AnfAlgo::GetCNodeName(addn) != prim::kPrimAddN->name()) {
-    MS_LOG(INFO) << "mul's second input is not addn";
+    MS_LOG(INFO) << "Mul's second input is not Addn, quit fusion";
+    return true;
+  }
+  if (AnfAlgo::IsDynamicShape(addn)) {
     return true;
   }
   std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(addn, 0);
-  if (shape.size() != 2 || !(shape[1] == 1024 || shape[1] == 768)) {
-    MS_LOG(INFO) << "Addn's infer shape is not equal [x,1024] or [x,768]";
+  if (shape.size() != kInferShapeIndex || !(shape[1] == kShape2Dim1 || shape[1] == kShape2Dim2)) {
+    MS_LOG(INFO) << "Addn's infer shape is not equal to [x,1024] or [x,768], quit fusion";
     return true;
   }
   if (!mul0_anf->isa<CNode>() || !mul1_anf->isa<CNode>()) {
@@ -97,11 +105,11 @@ bool QuitFusion(const FuncGraphPtr &graph, const AnfNodePtr &mul0_anf, const Anf
   auto mul0 = mul0_anf->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(mul0);
 
-  if (IsDepend(graph, mul0->input(1), reduce_sum)) {
+  if (IsDepend(*graph, mul0->input(1), {reduce_sum})) {
     MS_LOG(INFO) << "mul0->input(1) depends on reduce_sum, quit fusion";
     return true;
   }
-  if (IsDepend(graph, mul1->input(1), mul0)) {
+  if (IsDepend(*graph, mul1->input(1), {mul0})) {
     MS_LOG(INFO) << "mul1->input(1) depends on mul0, quit fusion";
     return true;
   }

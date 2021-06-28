@@ -23,14 +23,15 @@ top_k_op_info = TBERegOp("TopK") \
     .compute_cost(10) \
     .kernel_name("top_k_d") \
     .partial_flag(True) \
-    .attr("dim", "optional", "int", "all") \
-    .attr("k", "required", "int", "all") \
-    .attr("largest", "optional", "bool", "all") \
-    .attr("sorted", "optional", "bool", "true")\
+    .need_check_supported(True) \
     .input(0, "x", False, "required", "all") \
     .input(1, "assist_seq", False, "required", "all") \
     .output(0, "values", False, "required", "all") \
     .output(1, "indices", False, "required", "all") \
+    .attr("k", "required", "int", "all") \
+    .attr("sorted", "optional", "bool", "all", "true")\
+    .attr("dim", "optional", "int", "all", "-1") \
+    .attr("largest", "optional", "bool", "all", "true") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.I32_Default) \
     .get_op_info()
 

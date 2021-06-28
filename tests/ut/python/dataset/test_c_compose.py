@@ -25,9 +25,9 @@ def test_compose():
     def test_config(arr, op_list):
         try:
             data = ds.NumpySlicesDataset(arr, column_names="col", shuffle=False)
-            data = data.map(input_columns=["col"], operations=ops.Compose(op_list))
+            data = data.map(operations=ops.Compose(op_list), input_columns=["col"])
             res = []
-            for i in data.create_dict_iterator():
+            for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
                 res.append(i["col"].tolist())
             return res
         except (TypeError, ValueError) as e:
@@ -41,7 +41,7 @@ def test_compose():
     # test one python transform followed by a C transform. type after oneHot is float (mixed use-case)
     assert test_config([1, 0], [py_ops.OneHotOp(2), ops.TypeCast(mstype.int32)]) == [[[0, 1]], [[1, 0]]]
     # test exceptions. compose, randomApply randomChoice use the same validator
-    assert "op_list[0] is not a c_transform op" in test_config([1, 0], [1, ops.TypeCast(mstype.int32)])
+    assert "op_list[0] is neither a c_transform op" in test_config([1, 0], [1, ops.TypeCast(mstype.int32)])
     # test empty op list
     assert "op_list can not be empty." in test_config([1, 0], [])
 

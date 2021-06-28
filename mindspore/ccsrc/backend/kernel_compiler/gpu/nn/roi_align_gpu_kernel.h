@@ -71,12 +71,12 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
     }
 
     // Get channels, height & width
-    int batch_N = x_shape[0];
+    batch_N_ = x_shape[0];
     channels_ = x_shape[1];
     height_ = x_shape[2];
     width_ = x_shape[3];
-    x_shape_ = {batch_N, channels_, height_, width_};
-    x_size_ = batch_N * channels_ * height_ * width_ * sizeof(T);
+    x_shape_ = {batch_N_, channels_, height_, width_};
+    x_size_ = batch_N_ * channels_ * height_ * width_ * sizeof(T);
 
     // Get rois rows and cols
     roi_rows_ = rois_shape[0];
@@ -85,11 +85,11 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
     rois_shape_ = {roi_rows_, roi_cols_};
 
     // Get primitive args
-    pooled_height_ = GetAttr<int>(kernel_node, "pooled_height");
-    pooled_width_ = GetAttr<int>(kernel_node, "pooled_width");
+    pooled_height_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_height"));
+    pooled_width_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_width"));
     spatial_scale_ = static_cast<T>(GetAttr<float>(kernel_node, "spatial_scale"));
-    sample_num_ = GetAttr<int>(kernel_node, "sample_num");
-    roi_end_mode_ = GetAttr<int>(kernel_node, "roi_end_mode");
+    sample_num_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "sample_num"));
+    roi_end_mode_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "roi_end_mode"));
 
     // Get output_shape
     output_shape_ = {roi_rows_, channels_, pooled_height_, pooled_width_};
@@ -119,6 +119,7 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
 
   int roi_rows_;
   int roi_cols_;
+  int batch_N_;
   int channels_;
   int height_;
   int width_;

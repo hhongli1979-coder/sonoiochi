@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,10 +21,11 @@
 #include "minddata/dataset/engine/datasetops/cache_lookup_op.h"
 #include "minddata/dataset/engine/datasetops/cache_merge_op.h"
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
+#include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
+#include "minddata/dataset/engine/jagged_connector.h"
 #include "common/common.h"
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
-#include "minddata/dataset/util/storage_container.h"  // lint !e322
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
 #include "minddata/dataset/engine/data_schema.h"
 
@@ -35,6 +36,23 @@ using mindspore::dataset::TaskGroup;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::INFO;
 
+// Helper function to get the session id from SESSION_ID env variable
+Status GetSessionFromEnv(session_id_type *session_id) {
+  RETURN_UNEXPECTED_IF_NULL(session_id);
+  if (const char *session_env = std::getenv("SESSION_ID")) {
+    std::string session_id_str(session_env);
+    try {
+      *session_id = std::stoul(session_id_str);
+    } catch (const std::exception &e) {
+      std::string err_msg = "Invalid numeric value for session id in env var: " + session_id_str;
+      return Status(StatusCode::kMDSyntaxError, err_msg);
+    }
+  } else {
+    RETURN_STATUS_UNEXPECTED("Test case requires a session id to be provided via SESSION_ID environment variable.");
+  }
+  return Status::OK();
+}
+
 class MindDataTestCacheOp : public UT::DatasetOpTesting {
  public:
   void SetUp() override {
@@ -43,17 +61,26 @@ class MindDataTestCacheOp : public UT::DatasetOpTesting {
   }
 };
 
-TEST_F(MindDataTestCacheOp, TestCacheServer) {
+TEST_F(MindDataTestCacheOp, DISABLED_TestCacheServer) {
   Status rc;
-  CacheClient myClient(1, 0, true);  // use arbitrary session of 1, size of 0, spilling is true
+  CacheClient::Builder builder;
+  session_id_type env_session;
+  rc = GetSessionFromEnv(&env_session);
+  ASSERT_TRUE(rc.IsOk());
+
+  // use arbitrary session of 1, size of 0, spilling// is true
+  builder.SetSessionId(env_session).SetCacheMemSz(0).SetSpill(true);
+  std::shared_ptr<CacheClient> myClient;
+  rc = builder.Build(&myClient);
+  ASSERT_TRUE(rc.IsOk());
   // cksum value of 1 for CreateCache here...normally you do not directly create a cache and the cksum arg is generated.
-  rc = myClient.CreateCache(1, true);
-  EXPECT_TRUE(rc.IsOk());
-  std::cout << myClient << std::endl;
+  rc = myClient->CreateCache(1, true);
+  ASSERT_TRUE(rc.IsOk());
+  std::cout << *myClient << std::endl;
 
   // Create a schema using the C api's
   int32_t rank = 0;  // not used
-  std::unique_ptr<DataSchema> testSchema = std::make_unique<DataSchema>();
+  std::unique_ptr<DataSchema> test_schema = std::make_unique<DataSchema>();
   // 2 columns. First column is an "image" 640,480,3
   TensorShape c1Shape({640, 480, 3});
   ColDescriptor c1("image", DataType(DataType::DE_INT8), TensorImpl::kFlexible,
@@ -63,16 +90,16 @@ TEST_F(MindDataTestCacheOp, TestCacheServer) {
   TensorShape c2Shape({});  // empty shape is a 1-value scalar Tensor
   ColDescriptor c2("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, rank, &c2Shape);
 
-  testSchema->AddColumn(c1);
-  testSchema->AddColumn(c2);
+  test_schema->AddColumn(c1);
+  test_schema->AddColumn(c2);
 
   std::unordered_map<std::string, int32_t> map;
-  rc = testSchema->GetColumnNameMap(&map);
-  EXPECT_TRUE(rc.IsOk());
+  rc = test_schema->GetColumnNameMap(&map);
+  ASSERT_TRUE(rc.IsOk());
 
   // Test the CacheSchema api
-  rc = myClient.CacheSchema(map);
-  EXPECT_TRUE(rc.IsOk());
+  rc = myClient->CacheSchema(map);
+  ASSERT_TRUE(rc.IsOk());
 
   // Create a tensor, take a snapshot and restore it back, and compare.
   std::shared_ptr<Tensor> t;
@@ -88,48 +115,56 @@ TEST_F(MindDataTestCacheOp, TestCacheServer) {
   TensorRow row;
   row.push_back(t);
   int64_t row_id;
-  rc = myClient.WriteRow(row, &row_id);
-  EXPECT_TRUE(rc.IsOk());
+  rc = myClient->WriteRow(row, &row_id);
+  ASSERT_TRUE(rc.IsOk());
 
   // Switch off build phase.
-  rc = myClient.BuildPhaseDone();
-  EXPECT_TRUE(rc.IsOk());
+  rc = myClient->BuildPhaseDone();
+  ASSERT_TRUE(rc.IsOk());
 
   // Now restore from cache.
   row.clear();
-  rc = myClient.GetRows({row_id}, &tbl);
+  rc = myClient->GetRows({row_id}, &tbl);
   row = tbl.front();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   auto r = row.front();
   std::cout << *r << std::endl;
   // Compare
   bool cmp = (*t == *r);
-  EXPECT_TRUE(cmp);
+  ASSERT_TRUE(cmp);
 
   // Get back the schema and verify
   std::unordered_map<std::string, int32_t> map_out;
-  rc = myClient.FetchSchema(&map_out);
-  EXPECT_TRUE(rc.IsOk());
+  rc = myClient->FetchSchema(&map_out);
+  ASSERT_TRUE(rc.IsOk());
   cmp = (map_out == map);
-  EXPECT_TRUE(cmp);
+  ASSERT_TRUE(cmp);
 
-  // Test Purge and Destroy
-  rc = myClient.PurgeCache();
-  EXPECT_TRUE(rc.IsOk());
-  rc = myClient.DestroyCache();
-  EXPECT_TRUE(rc.IsOk());
+  rc = myClient->DestroyCache();
+  ASSERT_TRUE(rc.IsOk());
 }
 
-TEST_F(MindDataTestCacheOp, TestConcurrencyRequest) {
+TEST_F(MindDataTestCacheOp, DISABLED_TestConcurrencyRequest) {
   // Clear the rc of the master thread if any
   (void)TaskManager::GetMasterThreadRc();
   TaskGroup vg;
   Status rc;
-  CacheClient myClient(1, 1, true);  // use arbitrary session of 1, size 1, spilling is true
+
+  session_id_type env_session;
+  rc = GetSessionFromEnv(&env_session);
+  ASSERT_TRUE(rc.IsOk());
+
+  // use arbitrary session of 1, size 1, spilling is true
+  CacheClient::Builder builder;
+  // use arbitrary session of 1, size of 0, spilling// is true
+  builder.SetSessionId(env_session).SetCacheMemSz(1).SetSpill(true);
+  std::shared_ptr<CacheClient> myClient;
+  rc = builder.Build(&myClient);
+  ASSERT_TRUE(rc.IsOk());
   // cksum value of 1 for CreateCache here...normally you do not directly create a cache and the cksum arg is generated.
-  rc = myClient.CreateCache(1, true);
-  EXPECT_TRUE(rc.IsOk());
-  std::cout << myClient << std::endl;
+  rc = myClient->CreateCache(1, true);
+  ASSERT_TRUE(rc.IsOk());
+  std::cout << *myClient << std::endl;
   std::shared_ptr<Tensor> t;
   Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_UINT64), &t);
   t->SetItemAt<uint64_t>({0, 0}, 1);
@@ -146,19 +181,19 @@ TEST_F(MindDataTestCacheOp, TestConcurrencyRequest) {
     Status vg_rc = vg.CreateAsyncTask("Test agent", [&myClient, &row]() -> Status {
       TaskManager::FindMe()->Post();
       for (auto i = 0; i < 500; i++) {
-        RETURN_IF_NOT_OK(myClient.WriteRow(row));
+        RETURN_IF_NOT_OK(myClient->WriteRow(row));
       }
       return Status::OK();
     });
-    EXPECT_TRUE(vg_rc.IsOk());
+    ASSERT_TRUE(vg_rc.IsOk());
   }
   ASSERT_TRUE(vg.join_all().IsOk());
   ASSERT_TRUE(vg.GetTaskErrorIfAny().IsOk());
-  rc = myClient.BuildPhaseDone();
+  rc = myClient->BuildPhaseDone();
   ASSERT_TRUE(rc.IsOk());
   // Get statistics from the server.
-  CacheClient::ServiceStat stat{};
-  rc = myClient.GetStat(&stat);
+  CacheServiceStat stat{};
+  rc = myClient->GetStat(&stat);
   ASSERT_TRUE(rc.IsOk());
   std::cout << stat.min_row_id << ":" << stat.max_row_id << ":" << stat.num_mem_cached << ":" << stat.num_disk_cached
             << "\n";
@@ -168,15 +203,15 @@ TEST_F(MindDataTestCacheOp, TestConcurrencyRequest) {
   for (auto i = stat.min_row_id; i <= stat.max_row_id; ++i) {
     tbl.clear();
     row.clear();
-    rc = myClient.GetRows({i}, &tbl);
-    EXPECT_TRUE(rc.IsOk());
+    rc = myClient->GetRows({i}, &tbl);
+    ASSERT_TRUE(rc.IsOk());
     row = tbl.front();
     auto r = row.front();
     bool cmp = (*t == *r);
-    EXPECT_TRUE(cmp);
+    ASSERT_TRUE(cmp);
   }
-  rc = myClient.DestroyCache();
-  EXPECT_TRUE(rc.IsOk());
+  rc = myClient->DestroyCache();
+  ASSERT_TRUE(rc.IsOk());
 }
 
 // Simple test with a repeated cache op over random data producer
@@ -187,15 +222,22 @@ TEST_F(MindDataTestCacheOp, TestConcurrencyRequest) {
 //        |
 //   RandomDataOp
 //
-TEST_F(MindDataTestCacheOp, TestRandomDataCache1) {
+TEST_F(MindDataTestCacheOp, DISABLED_TestRandomDataCache1) {
+  // Clear the rc of the master thread if any
+  (void)TaskManager::GetMasterThreadRc();
   Status rc;
   int32_t rank = 0;  // not used
+
+  session_id_type env_session;
+  rc = GetSessionFromEnv(&env_session);
+  ASSERT_TRUE(rc.IsOk());
+
   MS_LOG(INFO) << "UT test TestRandomDataCache1";
   // Start with an empty execution tree
   auto myTree = std::make_shared<ExecutionTree>();
 
   // Create a schema using the C api's
-  std::unique_ptr<DataSchema> testSchema = std::make_unique<DataSchema>();
+  std::unique_ptr<DataSchema> test_schema = std::make_unique<DataSchema>();
 
   // 2 columns. First column is an "image" 640,480,3
   TensorShape c1Shape({640, 480, 3});
@@ -207,58 +249,62 @@ TEST_F(MindDataTestCacheOp, TestRandomDataCache1) {
   TensorShape c2Shape({});  // empty shape is a 1-value scalar Tensor
   ColDescriptor c2("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, rank, &c2Shape);
 
-  testSchema->AddColumn(c1);
-  testSchema->AddColumn(c2);
+  test_schema->AddColumn(c1);
+  test_schema->AddColumn(c2);
 
   // RandomDataOp
-  std::shared_ptr<RandomDataOp> myRandomDataOp;
-  rc = RandomDataOp::Builder()
-         .SetRowsPerBuffer(4)
-         .SetNumWorkers(4)
-         .SetDataSchema(std::move(testSchema))
-         .SetTotalRows(50)  // 50 samples for now
-         .Build(&myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
+  std::shared_ptr<ConfigManager> config_manager = GlobalContext::config_manager();
+  int32_t op_connector_size = config_manager->op_connector_size();
+  std::shared_ptr<RandomDataOp> myRandomDataOp =
+    std::make_shared<RandomDataOp>(4, op_connector_size, 50, std::move(test_schema));
+
   rc = myTree->AssociateNode(myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // CacheOp
   // size of 0, spilling is true
-  std::shared_ptr<CacheClient> myClient = std::make_shared<CacheClient>(1, 0, true);
+  CacheClient::Builder builder;
+  builder.SetSessionId(env_session).SetCacheMemSz(0).SetSpill(true);
+  std::shared_ptr<CacheClient> myClient;
+  rc = builder.Build(&myClient);
+  ASSERT_TRUE(rc.IsOk());
   std::shared_ptr<CacheOp> myCacheOp;
 
   int64_t num_samples = 0;
   int64_t start_index = 0;
-  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+  auto seq_sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
   rc = CacheOp::Builder()
          .SetNumWorkers(5)
          .SetClient(myClient)
-         .SetRowsPerBuffer(4)
+
          .SetSampler(std::move(seq_sampler))
          .Build(&myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   rc = myTree->AssociateNode(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // RepeatOp
-  uint32_t numRepeats = 4;
-  std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  uint32_t num_repeats = 4;
+  std::shared_ptr<RepeatOp> myRepeatOp = std::make_shared<RepeatOp>(num_repeats);
   rc = myTree->AssociateNode(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // Assign tree relations and root
+  myCacheOp->set_total_repeats(num_repeats);
+  myCacheOp->set_num_repeats_per_epoch(num_repeats);
   rc = myRepeatOp->AddChild(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
+  // Always set to 1 under a CacheOp because we read from it only once. The CacheOp is the one that repeats.
+  myRandomDataOp->set_total_repeats(1);
+  myRandomDataOp->set_num_repeats_per_epoch(1);
   rc = myCacheOp->AddChild(myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   rc = myTree->AssignRoot(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   MS_LOG(INFO) << "Launching tree and begin iteration";
   rc = myTree->Prepare();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // quick check to see what tree looks like
   std::ostringstream ss;
@@ -268,24 +314,24 @@ TEST_F(MindDataTestCacheOp, TestRandomDataCache1) {
   std::cout << *myClient << std::endl;
 
   rc = myTree->Launch();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // Start the loop of reading tensors from our pipeline
   DatasetIterator dI(myTree);
   TensorRow tensorList;
   rc = dI.FetchNextTensorRow(&tensorList);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   int rowCount = 0;
   while (!tensorList.empty()) {
     // Don't display these rows, just count them
     MS_LOG(INFO) << "Row fetched #: " << rowCount;
     rc = dI.FetchNextTensorRow(&tensorList);
-    EXPECT_TRUE(rc.IsOk());
+    ASSERT_TRUE(rc.IsOk());
     rowCount++;
   }
   ASSERT_EQ(rowCount, 200);
   rc = myClient->DestroyCache();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 }
 
 //// Simple test with a repeated cache op over random data producer.
@@ -297,15 +343,22 @@ TEST_F(MindDataTestCacheOp, TestRandomDataCache1) {
 ////        |
 ////   RandomDataOp
 ////
-TEST_F(MindDataTestCacheOp, TestRandomDataCacheSpill) {
+TEST_F(MindDataTestCacheOp, DISABLED_TestRandomDataCacheSpill) {
+  // Clear the rc of the master thread if any
+  (void)TaskManager::GetMasterThreadRc();
   Status rc;
   int32_t rank = 0;  // not used
   MS_LOG(INFO) << "UT test TestRandomDataCacheSpill";
+
+  session_id_type env_session;
+  rc = GetSessionFromEnv(&env_session);
+  ASSERT_TRUE(rc.IsOk());
+
   // Start with an empty execution tree
   auto myTree = std::make_shared<ExecutionTree>();
 
   // Create a schema using the C api's
-  std::unique_ptr<DataSchema> testSchema = std::make_unique<DataSchema>();
+  std::unique_ptr<DataSchema> test_schema = std::make_unique<DataSchema>();
 
   // 2 columns. First column is an "image" 640,480,3
   TensorShape c1Shape({640, 480, 3});
@@ -317,144 +370,162 @@ TEST_F(MindDataTestCacheOp, TestRandomDataCacheSpill) {
   TensorShape c2Shape({});  // empty shape is a 1-value scalar Tensor
   ColDescriptor c2("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, rank, &c2Shape);
 
-  testSchema->AddColumn(c1);
-  testSchema->AddColumn(c2);
+  test_schema->AddColumn(c1);
+  test_schema->AddColumn(c2);
 
   // RandomDataOp
-  std::shared_ptr<RandomDataOp> myRandomDataOp;
-  rc = RandomDataOp::Builder()
-         .SetRowsPerBuffer(2)
-         .SetNumWorkers(4)
-         .SetDataSchema(std::move(testSchema))
-         .SetTotalRows(10)
-         .Build(&myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
+  std::shared_ptr<ConfigManager> config_manager = GlobalContext::config_manager();
+  int32_t op_connector_size = config_manager->op_connector_size();
+  std::shared_ptr<RandomDataOp> myRandomDataOp =
+    std::make_shared<RandomDataOp>(4, op_connector_size, 10, std::move(test_schema));
   rc = myTree->AssociateNode(myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // CacheOp
   int64_t num_samples = 0;
   int64_t start_index = 0;
-  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
-  std::shared_ptr<CacheClient> myClient = std::make_shared<CacheClient>(1, 4, true);
+  auto seq_sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
+  CacheClient::Builder builder;
+  builder.SetSessionId(env_session).SetCacheMemSz(4).SetSpill(true);
+  std::shared_ptr<CacheClient> myClient;
+  rc = builder.Build(&myClient);
+  ASSERT_TRUE(rc.IsOk());
   std::shared_ptr<CacheOp> myCacheOp;
-  rc = CacheOp::Builder()
-         .SetNumWorkers(4)
-         .SetClient(myClient)
-         .SetRowsPerBuffer(3)
-         .SetSampler(std::move(seq_sampler))
-         .Build(&myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  rc = CacheOp::Builder().SetNumWorkers(4).SetClient(myClient).SetSampler(std::move(seq_sampler)).Build(&myCacheOp);
+  ASSERT_TRUE(rc.IsOk());
   rc = myTree->AssociateNode(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // RepeatOp
-  uint32_t numRepeats = 4;
-  std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  uint32_t num_repeats = 4;
+  std::shared_ptr<RepeatOp> myRepeatOp = std::make_shared<RepeatOp>(num_repeats);
   rc = myTree->AssociateNode(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // Assign tree relations and root
+  myCacheOp->set_total_repeats(num_repeats);
+  myCacheOp->set_num_repeats_per_epoch(num_repeats);
   rc = myRepeatOp->AddChild(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
+  // Always set to 1 under a CacheOp because we read from it only once. The CacheOp is the one that repeats.
+  myRandomDataOp->set_total_repeats(1);
+  myRandomDataOp->set_num_repeats_per_epoch(1);
   rc = myCacheOp->AddChild(myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   rc = myTree->AssignRoot(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   MS_LOG(INFO) << "Launching tree and begin iteration";
   rc = myTree->Prepare();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   std::cout << *myClient << std::endl;
 
   rc = myTree->Launch();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
   // Start the loop of reading tensors from our pipeline
   DatasetIterator dI(myTree);
   TensorRow tensorList;
   rc = dI.FetchNextTensorRow(&tensorList);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   int rowCount = 0;
   while (!tensorList.empty()) {
     // Don't display these rows, just count them
     MS_LOG(INFO) << "Row fetched #: " << rowCount;
     rc = dI.FetchNextTensorRow(&tensorList);
-    EXPECT_TRUE(rc.IsOk());
+    ASSERT_TRUE(rc.IsOk());
     rowCount++;
   }
   ASSERT_EQ(rowCount, 40);
   rc = myClient->DestroyCache();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 }
 
-TEST_F(MindDataTestCacheOp, TestImageFolderCacheMerge) {
+TEST_F(MindDataTestCacheOp, DISABLED_TestImageFolderCacheMerge) {
+  // Clear the rc of the master thread if any
+  (void)TaskManager::GetMasterThreadRc();
   Status rc;
   int64_t num_samples = 0;
   int64_t start_index = 0;
-  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
 
-  std::shared_ptr<CacheClient> myClient = std::make_shared<CacheClient>(1, 0, true);
+  session_id_type env_session;
+  rc = GetSessionFromEnv(&env_session);
+  ASSERT_TRUE(rc.IsOk());
 
-  // In a mappable dataset, it uses a complex interactions of cache lookup op and cache merge op.
-  // Rather than manually build this, the way to do it is to choose the position of the cache in the tree by
-  // adding a CacheOp.  Then, the tree prepare code will drive a transform that will remove the CacheOp and
-  // replace it with the required tree structures for cache lookup op and cache merge op.
+  auto seq_sampler = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
 
-  std::shared_ptr<CacheOp> myCacheOp;
-  rc = CacheOp::Builder().SetNumWorkers(4).SetClient(myClient).SetRowsPerBuffer(3).Build(&myCacheOp);
+  CacheClient::Builder ccbuilder;
+  ccbuilder.SetSessionId(env_session).SetCacheMemSz(0).SetSpill(true);
+  std::shared_ptr<CacheClient> myClient;
+  rc = ccbuilder.Build(&myClient);
+  ASSERT_TRUE(rc.IsOk());
 
-  std::shared_ptr<ImageFolderOp> so;
-  ImageFolderOp::Builder builder;
-  builder.SetSampler(std::move(seq_sampler))
-    .SetOpConnectorSize(3)
-    .SetNumWorkers(3)
-    .SetRowsPerBuffer(2)
-    .SetExtensions({".jpg", ".JPEG"})
-    .SetRecursive(true)
-    .SetImageFolderDir(datasets_root_path_ + "/testPK/data");
-  rc = builder.Build(&so);
-  EXPECT_TRUE(rc.IsOk());
+  std::shared_ptr<CacheLookupOp> myLookupOp;
+  rc = CacheLookupOp::Builder().SetNumWorkers(4).SetClient(myClient).SetSampler(seq_sampler).Build(&myLookupOp);
+  std::shared_ptr<CacheMergeOp> myMergeOp;
+  rc = CacheMergeOp::Builder().SetNumWorkers(4).SetClient(myClient).Build(&myMergeOp);
+
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  TensorShape scalar = TensorShape::CreateScalar();
+  rc = schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1));
+  ASSERT_TRUE(rc.IsOk());
+  rc = schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0, &scalar));
+  ASSERT_TRUE(rc.IsOk());
+  std::string dataset_path = datasets_root_path_ + "/testPK/data";
+  std::set<std::string> ext = {".jpg", ".JPEG"};
+  bool recursive = true;
+  bool decode = false;
+  std::map<std::string, int32_t> columns_to_load = {};
+  std::shared_ptr<ImageFolderOp> so = std::make_shared<ImageFolderOp>(
+    3, dataset_path, 3, recursive, decode, ext, columns_to_load, std::move(schema), std::move(seq_sampler));
+  so->SetSampler(myLookupOp);
+  ASSERT_TRUE(rc.IsOk());
 
   // RepeatOp
-  uint32_t numRepeats = 4;
-  std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  uint32_t num_repeats = 4;
+  std::shared_ptr<RepeatOp> myRepeatOp = std::make_shared<RepeatOp>(num_repeats);
 
   auto myTree = std::make_shared<ExecutionTree>();
   rc = myTree->AssociateNode(so);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
-  rc = myTree->AssociateNode(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
+  rc = myTree->AssociateNode(myLookupOp);
+  ASSERT_TRUE(rc.IsOk());
+  rc = myTree->AssociateNode(myMergeOp);
+  ASSERT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   rc = myTree->AssignRoot(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 
-  rc = myRepeatOp->AddChild(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
-  rc = myCacheOp->AddChild(so);
-  EXPECT_TRUE(rc.IsOk());
+  myMergeOp->set_total_repeats(num_repeats);
+  myMergeOp->set_num_repeats_per_epoch(num_repeats);
+  rc = myRepeatOp->AddChild(myMergeOp);
+  ASSERT_TRUE(rc.IsOk());
+  myLookupOp->set_total_repeats(num_repeats);
+  myLookupOp->set_num_repeats_per_epoch(num_repeats);
+  rc = myMergeOp->AddChild(myLookupOp);
+  ASSERT_TRUE(rc.IsOk());
+  so->set_total_repeats(num_repeats);
+  so->set_num_repeats_per_epoch(num_repeats);
+  rc = myMergeOp->AddChild(so);
+  ASSERT_TRUE(rc.IsOk());
 
   rc = myTree->Prepare();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   rc = myTree->Launch();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   // Start the loop of reading tensors from our pipeline
   DatasetIterator dI(myTree);
   TensorRow tensorList;
   rc = dI.FetchNextTensorRow(&tensorList);
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
   int rowCount = 0;
   while (!tensorList.empty()) {
     rc = dI.FetchNextTensorRow(&tensorList);
-    EXPECT_TRUE(rc.IsOk());
+    ASSERT_TRUE(rc.IsOk());
     if (rc.IsError()) {
       std::cout << rc << std::endl;
       break;
@@ -464,110 +535,5 @@ TEST_F(MindDataTestCacheOp, TestImageFolderCacheMerge) {
   ASSERT_EQ(rowCount, 176);
   std::cout << "Row count : " << rowCount << std::endl;
   rc = myClient->DestroyCache();
-  EXPECT_TRUE(rc.IsOk());
-}
-
-//// Simple test with a repeated cache op over random data producer.
-//// The difference in this one is that you do not add the sampler to the cache op directly.
-//// Instead, the sampler is added as part of the leaf op construction.  Then, the prepare
-//// phase will pull this up from the leaf and into the cache.
-//// It removes the sampler from the leaf op, which doesn't make sense there anyway for
-//// the RandomDataOp which doesn't support sampling without a cache.
-////
-////     RepeatOp
-////        |
-////     CacheOp
-////        |
-////   RandomDataOp
-////
-TEST_F(MindDataTestCacheOp, TestCacheInheritSampler) {
-  Status rc;
-  int32_t rank = 0;  // not used
-  MS_LOG(INFO) << "UT test TestCacheInheritSampler";
-
-  int64_t num_samples = 0;
-  int64_t start_index = 0;
-  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
-
-  // Start with an empty execution tree
-  auto myTree = std::make_shared<ExecutionTree>();
-
-  // Create a schema using the C api's
-  std::unique_ptr<DataSchema> testSchema = std::make_unique<DataSchema>();
-
-  // 2 columns. First column is an "image" 640,480,3
-  TensorShape c1Shape({640, 480, 3});
-  ColDescriptor c1("image", DataType(DataType::DE_INT8), TensorImpl::kFlexible,
-                   rank,  // not used
-                   &c1Shape);
-
-  // Column 2 will just be a scalar label number
-  TensorShape c2Shape({});  // empty shape is a 1-value scalar Tensor
-  ColDescriptor c2("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, rank, &c2Shape);
-
-  testSchema->AddColumn(c1);
-  testSchema->AddColumn(c2);
-
-  // RandomDataOp
-  std::shared_ptr<RandomDataOp> myRandomDataOp;
-  rc = RandomDataOp::Builder()
-         .SetRowsPerBuffer(2)
-         .SetNumWorkers(4)
-         .SetDataSchema(std::move(testSchema))
-         .SetTotalRows(10)
-         .SetSampler(std::move(seq_sampler))
-         .Build(&myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
-  rc = myTree->AssociateNode(myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
-
-  // CacheOp
-  std::shared_ptr<CacheClient> myClient = std::make_shared<CacheClient>(1, 4, true);
-  std::shared_ptr<CacheOp> myCacheOp;
-  rc = CacheOp::Builder().SetNumWorkers(4).SetClient(myClient).SetRowsPerBuffer(3).Build(&myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
-  rc = myTree->AssociateNode(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
-
-  // RepeatOp
-  uint32_t numRepeats = 4;
-  std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
-  rc = myTree->AssociateNode(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
-
-  // Assign tree relations and root
-  rc = myRepeatOp->AddChild(myCacheOp);
-  EXPECT_TRUE(rc.IsOk());
-  rc = myCacheOp->AddChild(myRandomDataOp);
-  EXPECT_TRUE(rc.IsOk());
-  rc = myTree->AssignRoot(myRepeatOp);
-  EXPECT_TRUE(rc.IsOk());
-
-  MS_LOG(INFO) << "Launching tree and begin iteration";
-  rc = myTree->Prepare();
-  EXPECT_TRUE(rc.IsOk());
-
-  std::cout << *myClient << std::endl;
-
-  rc = myTree->Launch();
-  EXPECT_TRUE(rc.IsOk());
-
-  // Start the loop of reading tensors from our pipeline
-  DatasetIterator dI(myTree);
-  TensorRow tensorList;
-  rc = dI.FetchNextTensorRow(&tensorList);
-  EXPECT_TRUE(rc.IsOk());
-  int rowCount = 0;
-  while (!tensorList.empty()) {
-    // Don't display these rows, just count them
-    MS_LOG(INFO) << "Row fetched #: " << rowCount;
-    rc = dI.FetchNextTensorRow(&tensorList);
-    EXPECT_TRUE(rc.IsOk());
-    rowCount++;
-  }
-  ASSERT_EQ(rowCount, 40);
-  rc = myClient->DestroyCache();
-  EXPECT_TRUE(rc.IsOk());
+  ASSERT_TRUE(rc.IsOk());
 }

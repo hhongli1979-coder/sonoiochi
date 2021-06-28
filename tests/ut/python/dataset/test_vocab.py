@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@ import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.text as text
+import mindspore.common.dtype as mstype
+from mindspore import log as logger
 
 # this file contains "home is behind the world head" each word is 1 line
 DATA_FILE = "../data/dataset/testVocab/words.txt"
@@ -24,14 +26,24 @@ VOCAB_FILE = "../data/dataset/testVocab/vocab_list.txt"
 SIMPLE_VOCAB_FILE = "../data/dataset/testVocab/simple_vocab_list.txt"
 
 
+def test_lookup_callable():
+    """
+    Test lookup is callable
+    """
+    logger.info("test_lookup_callable")
+    vocab = text.Vocab.from_list(['深', '圳', '欢', '迎', '您'])
+    lookup = text.Lookup(vocab)
+    word = "迎"
+    assert lookup(word) == 3
+
 def test_from_list_tutorial():
     vocab = text.Vocab.from_list("home IS behind the world ahead !".split(" "), ["<pad>", "<unk>"], True)
     lookup = text.Lookup(vocab, "<unk>")
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    data = data.map(input_columns=["text"], operations=lookup)
+    data = data.map(operations=lookup, input_columns=["text"])
     ind = 0
     res = [2, 1, 4, 5, 6, 7]
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert d["text"] == res[ind], ind
         ind += 1
 
@@ -40,10 +52,10 @@ def test_from_file_tutorial():
     vocab = text.Vocab.from_file(VOCAB_FILE, ",", None, ["<pad>", "<unk>"], True)
     lookup = text.Lookup(vocab)
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    data = data.map(input_columns=["text"], operations=lookup)
+    data = data.map(operations=lookup, input_columns=["text"])
     ind = 0
     res = [10, 11, 12, 15, 13, 14]
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert d["text"] == res[ind], ind
         ind += 1
 
@@ -52,10 +64,10 @@ def test_from_dict_tutorial():
     vocab = text.Vocab.from_dict({"home": 3, "behind": 2, "the": 4, "world": 5, "<unk>": 6})
     lookup = text.Lookup(vocab, "<unk>")  # any unknown token will be mapped to the id of <unk>
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    data = data.map(input_columns=["text"], operations=lookup)
+    data = data.map(operations=lookup, input_columns=["text"])
     res = [3, 6, 2, 4, 5, 6]
     ind = 0
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert d["text"] == res[ind], ind
         ind += 1
 
@@ -78,9 +90,9 @@ def test_from_list():
         try:
             vocab = text.Vocab.from_list(vocab_input, special_tokens, special_first)
             data = ds.GeneratorDataset(gen(lookup_str), column_names=["text"])
-            data = data.map(input_columns=["text"], operations=text.Lookup(vocab, unknown_token))
+            data = data.map(operations=text.Lookup(vocab, unknown_token), input_columns=["text"])
             res = []
-            for d in data.create_dict_iterator():
+            for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
                 res.append(d["text"].item())
             return res
         except (ValueError, RuntimeError, TypeError) as e:
@@ -107,6 +119,31 @@ def test_from_list():
     assert "is not of type" in test_config("w1", ["w1", "w2"], ["s1"], True, 123)
 
 
+def test_from_list_lookup_empty_string():
+    # "" is a valid word in vocab, which can be looked up by LookupOp
+    vocab = text.Vocab.from_list("home IS behind the world ahead !".split(" "), ["<pad>", ""], True)
+    lookup = text.Lookup(vocab, "")
+    data = ds.TextFileDataset(DATA_FILE, shuffle=False)
+    data = data.map(operations=lookup, input_columns=["text"])
+    ind = 0
+    res = [2, 1, 4, 5, 6, 7]
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert d["text"] == res[ind], ind
+        ind += 1
+
+    # unknown_token of LookUp is None, it will convert to std::nullopt in C++,
+    # so it has nothing to do with "" in vocab and C++ will skip looking up unknown_token
+    vocab = text.Vocab.from_list("home IS behind the world ahead !".split(" "), ["<pad>", ""], True)
+    lookup = text.Lookup(vocab)
+    data = ds.TextFileDataset(DATA_FILE, shuffle=False)
+    data = data.map(operations=lookup, input_columns=["text"])
+    try:
+        for _ in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+            pass
+    except RuntimeError as e:
+        assert "token: \"is\" doesn't exist in vocab and no unknown token is specified" in str(e)
+
+
 def test_from_file():
     def gen(texts):
         for word in texts.split(" "):
@@ -117,9 +154,9 @@ def test_from_file():
             vocab = text.Vocab.from_file(SIMPLE_VOCAB_FILE, vocab_size=vocab_size, special_tokens=special_tokens,
                                          special_first=special_first)
             data = ds.GeneratorDataset(gen(lookup_str), column_names=["text"])
-            data = data.map(input_columns=["text"], operations=text.Lookup(vocab, "s2"))
+            data = data.map(operations=text.Lookup(vocab, "s2"), input_columns=["text"])
             res = []
-            for d in data.create_dict_iterator():
+            for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
                 res.append(d["text"].item())
             return res
         except ValueError as e:
@@ -137,10 +174,44 @@ def test_from_file():
     assert "Input vocab_size must be greater than 0" in test_config("w1 w2", 0, [], True)
     assert "Input vocab_size must be greater than 0" in test_config("w1 w2", -1, [], True)
 
+
+def test_lookup_cast_type():
+    def gen(texts):
+        for word in texts.split(" "):
+            yield (np.array(word, dtype='S'),)
+
+    def test_config(lookup_str, data_type=None):
+        try:
+            vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
+            data = ds.GeneratorDataset(gen(lookup_str), column_names=["text"])
+            # if data_type is None, test the default value of data_type
+            op = text.Lookup(vocab, "<unk>") if data_type is None else text.Lookup(vocab, "<unk>", data_type)
+            data = data.map(operations=op, input_columns=["text"])
+            res = []
+            for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+                res.append(d["text"])
+            return res[0].dtype
+        except (ValueError, RuntimeError, TypeError) as e:
+            return str(e)
+
+    # test result is correct
+    assert test_config("w1", mstype.int8) == np.dtype("int8")
+    assert test_config("w2", mstype.int32) == np.dtype("int32")
+    assert test_config("w3", mstype.int64) == np.dtype("int64")
+    assert test_config("unk", mstype.float32) != np.dtype("int32")
+    assert test_config("unk") == np.dtype("int32")
+    # test exception, data_type isn't the correct type
+    assert "tldr is not of type [<class 'mindspore._c_expression.typing.Type'>]" in test_config("unk", "tldr")
+    assert "Lookup : The parameter data_type must be numeric including bool." in \
+           test_config("w1", mstype.string)
+
+
 if __name__ == '__main__':
+    test_lookup_callable()
     test_from_dict_exception()
     test_from_list_tutorial()
     test_from_file_tutorial()
     test_from_dict_tutorial()
     test_from_list()
     test_from_file()
+    test_lookup_cast_type()

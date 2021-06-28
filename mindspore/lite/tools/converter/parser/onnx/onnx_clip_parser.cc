@@ -14,30 +14,29 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_clip_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_clip_parser.h"
+#include "ops/clip.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  unique_ptr<schema::ClipT> attr(new schema::ClipT());
+ops::PrimitiveC *OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Clip>();
+
+  prim->set_min(-1);
+  prim->set_max(-1);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "max") {
-      attr->max = onnx_node_attr.f();
+      prim->set_max(onnx_node_attr.f());
     } else if (attribute_name == "min") {
-      attr->min = onnx_node_attr.f();
+      prim->set_min(onnx_node_attr.f());
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Clip;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxClipParser("Clip", new OnnxClipParser());
 }  // namespace lite
 }  // namespace mindspore
-

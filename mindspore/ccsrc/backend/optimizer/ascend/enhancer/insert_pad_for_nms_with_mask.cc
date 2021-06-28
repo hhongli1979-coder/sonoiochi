@@ -16,18 +16,19 @@
 
 #include "backend/optimizer/ascend/enhancer/insert_pad_for_nms_with_mask.h"
 #include <vector>
-#include <string>
 #include <memory>
-#include "backend/optimizer/ascend/ascend_helper.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/kernel_compiler//oplib/oplib.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr size_t kShapeSize = 2;
+constexpr size_t kShapeValue5 = 5;
+constexpr size_t kShapeValue8 = 8;
+}  // namespace
 const BaseRef InsertPadForNMSWithMask::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
   return VectorRef({prim::kPrimNMSWithMask, Xs});
@@ -50,6 +51,9 @@ const AnfNodePtr InsertPadForNMSWithMask::Process(const FuncGraphPtr &func_graph
                                                   const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
+  if (AnfAlgo::IsDynamicShape(node)) {
+    return nullptr;
+  }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
@@ -58,18 +62,18 @@ const AnfNodePtr InsertPadForNMSWithMask::Process(const FuncGraphPtr &func_graph
     return nullptr;
   }
   std::vector<AnfNodePtr> new_inputs = {AnfAlgo::GetCNodePrimitiveNode(cnode)};
-  for (size_t input_idx = 0; input_idx < AnfAlgo::GetInputTensorNum(cnode); input_idx++) {
+  for (size_t input_idx = 0; input_idx < input_num; input_idx++) {
     auto cur_input = AnfAlgo::GetInputNode(cnode, input_idx);
     auto origin_type = AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_idx);
     auto origin_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, input_idx);
-    if (!(origin_shape.size() == 2 && origin_shape[1] == 5)) {
+    if (!(origin_shape.size() == kShapeSize && origin_shape[1] == kShapeValue5)) {
       return nullptr;
     }
-    origin_shape[1] = 8;
+    origin_shape[1] = kShapeValue8;
     auto pad = InsertPadToGraph(func_graph, cur_input, origin_type, origin_shape);
     MS_EXCEPTION_IF_NULL(pad);
     pad->set_scope(cnode->scope());
-    AnfAlgo::SetNodeAttr("paddings", MakeValue(std::vector<std::vector<int>>{{0, 0}, {0, 3}}), pad);
+    AnfAlgo::SetNodeAttr("paddings", MakeValue(std::vector<std::vector<int64_t>>{{0, 0}, {0, 3}}), pad);
     new_inputs.push_back(pad);
   }
   auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();

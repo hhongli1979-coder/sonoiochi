@@ -18,12 +18,12 @@ import sys
 import numpy as np
 
 from mindspore._checkparam import Validator as validator
-from ._evaluation import EvaluationBase
+from .metric import EvaluationBase, rearrange_inputs
 
 
 class Recall(EvaluationBase):
     r"""
-    Calculate recall for classification and multilabel data.
+    Calculates recall for classification and multilabel data.
 
     The recall class creates two local variables, :math:`\text{true_positive}` and :math:`\text{false_negative}`,
     that are used to compute the recall. This value is ultimately returned as the recall, an idempotent operation
@@ -34,19 +34,24 @@ class Recall(EvaluationBase):
         \text{recall} = \frac{\text{true_positive}}{\text{true_positive} + \text{false_negative}}
 
     Note:
-        In the multi-label cases, the elements of :math:`y` and :math:`y_{pred}` should be 0 or 1.
+        In the multi-label cases, the elements of :math:`y` and :math:`y_{pred}` must be 0 or 1.
 
     Args:
         eval_type (str): Metric to calculate the recall over a dataset, for classification or
                          multilabel. Default: 'classification'.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([1, 0, 1]))
         >>> metric = nn.Recall('classification')
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> recall = metric.eval()
+        >>> print(recall)
+        [1. 0.5]
     """
     def __init__(self, eval_type='classification'):
         super(Recall, self).__init__(eval_type)
@@ -65,6 +70,7 @@ class Recall(EvaluationBase):
             self._true_positives = 0
             self._actual_positives = 0
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result with `y_pred` and `y`.

@@ -24,8 +24,8 @@ from mindspore.ops import operations as P
 class Net(Cell):
     def __init__(self, mul_weight, batch_matmul_weight, transpose_b=False, strategy1=None, strategy2=None):
         super().__init__()
-        self.mul = P.Mul().set_strategy(strategy1)
-        self.batch_matmul = P.BatchMatMul(transpose_b=transpose_b).set_strategy(strategy2)
+        self.mul = P.Mul().shard(strategy1)
+        self.batch_matmul = P.BatchMatMul(transpose_b=transpose_b).shard(strategy2)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.batch_matmul_weight = Parameter(batch_matmul_weight, "w2")
 
@@ -45,6 +45,7 @@ def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_auto_parallel()
+    train_net.set_train()
     _executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
 

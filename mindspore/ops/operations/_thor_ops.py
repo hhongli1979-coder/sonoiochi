@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ import math
 from ..primitive import prim_attr_register, PrimitiveWithInfer
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from ..operations.nn_ops import _check_positive_int_or_tuple
 
 __all__ = ["CusBatchMatMul",
            "CusCholeskyTrsm",
@@ -32,37 +32,6 @@ __all__ = ["CusBatchMatMul",
            "CusMatMulCubeDenseRight",
            "CusMatMulCubeFraczLeftCast",
            ]
-
-
-def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False, ret_four=False):
-    """
-    Checks whether an argument is a positive int or tuple with 2 or 4(when allow_four is True) positive int elements.
-    """
-
-    def _raise_message():
-        raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of two "
-                         f"{'or four ' if allow_four else ''}positive int numbers, but got {arg_value}")
-
-    def _get_return_value():
-        if isinstance(arg_value, int):
-            ret = (1, 1, arg_value, arg_value) if ret_four else (arg_value, arg_value)
-        elif len(arg_value) == 2:
-            ret = (1, 1, arg_value[0], arg_value[1]) if ret_four else arg_value
-        elif len(arg_value) == 4:
-            if not allow_four:
-                _raise_message()
-            ret = arg_value if ret_four else (arg_value[2], arg_value[3])
-        else:
-            _raise_message()
-        return ret
-
-    validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
-    ret_value = _get_return_value()
-    for item in ret_value:
-        if isinstance(item, int) and item > 0:
-            continue
-        _raise_message()
-    return ret_value
 
 
 class CusBatchMatMul(PrimitiveWithInfer):
@@ -82,15 +51,15 @@ class CusBatchMatMul(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.ones(shape=[2, 128, 128]), mindspore.float32)
         >>> input_y = Tensor(np.ones(shape=[2, 128, 128]), mindspore.float32)
-        >>> cus_batch_matmul = P.CusBatchMatMul()
+        >>> cus_batch_matmul = ops.CusBatchMatMul()
         >>> output = cus_batch_matmul(input_x, input_y)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusBatchMatMul"""
+        """Initialize CusBatchMatMul"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.batch_matmul_impl import CusBatchMatMul
+        from mindspore.ops._op_impl._custom_op.batch_matmul_impl import cus_batch_matmul
 
     def infer_shape(self, data1_shape, data2_shape):
         return data1_shape
@@ -115,15 +84,15 @@ class CusCholeskyTrsm(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[256, 256]), mindspore.float32)
-        >>> cus_choleskytrsm = P.CusCholeskyTrsm()
-        >>> output = matmul(input_x)
+        >>> cus_choleskytrsm = ops.CusCholeskyTrsm()
+        >>> output = cus_choleskytrsm(input_x)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusCholeskyTrsm"""
+        """Initialize CusCholeskyTrsm"""
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.cholesky_trsm_impl import CusCholeskyTrsm
+        from mindspore.ops._op_impl._custom_op.cholesky_trsm_impl import cus_cholesky_trsm
 
     def infer_shape(self, data1_shape):
         ll = []
@@ -140,7 +109,7 @@ class CusCholeskyTrsm(PrimitiveWithInfer):
 
 class CusFusedAbsMax1(PrimitiveWithInfer):
     """
-    Compute the abs max of Tensor input.
+    Computes the abs max of Tensor input.
 
     The rank of input tensors must be `4` or `2`.
     Inputs:
@@ -151,21 +120,21 @@ class CusFusedAbsMax1(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
-        >>> cus_fused_abs_max1 = P.CusFusedAbsMax1()
+        >>> cus_fused_abs_max1 = ops.CusFusedAbsMax1()
         >>> output = cus_fused_abs_max1(input_x)
     """
 
     @prim_attr_register
-    def __init__(self, origin_shape=[-1, -1]):
-        """init CusFusedAbsMax1"""
+    def __init__(self, origin_shape=(-1, -1)):
+        """Initialize CusFusedAbsMax1"""
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
         self.origin_shape = origin_shape
-        from mindspore.ops._op_impl._custom_op.fused_abs_max1_impl import CusFusedAbsMax1
+        from mindspore.ops._op_impl._custom_op.fused_abs_max1_impl import cus_fused_abs_max1
 
     def infer_shape(self, data1_shape):
         ll = []
         if len(data1_shape) == 2:
-            ll = [1,]
+            ll = [1]
         else:
             ll = [32, 64]
         return ll
@@ -176,7 +145,7 @@ class CusFusedAbsMax1(PrimitiveWithInfer):
 
 class CusImg2Col(PrimitiveWithInfer):
     """
-    Img2col the feature map and the result in reorganized in NC1HWC0.
+    Img2cols the feature map and the result in reorganized in NC1HWC0.
 
     Args:
         - **strides** (listInt) - the stride of the ops.
@@ -187,25 +156,24 @@ class CusImg2Col(PrimitiveWithInfer):
         Tensor, the shape of the output tensor is :math:`(N * H_O * W_O, C1 * K_W * K_H * C0)`.
     Examples:
         >>> input_x = Tensor(np.ones(shape=[32, 3, 224, 224]), mindspore.float16)
-        >>> cusimg2col = P.CusImg2Col()
+        >>> cusimg2col = ops.CusImg2Col()
         >>> output = cusimg2col(input_x)
     """
 
     @prim_attr_register
     def __init__(self, ksizes, strides, dilates=(1, 1, 1, 1), mode="NC1HWC0"):
-        """init CusImg2Col"""
+        """Initialize CusImg2Col"""
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
         self.ksizes = ksizes
         self.strides = strides
         self.dilates = dilates
         self.mode = mode
-        from mindspore.ops._op_impl._custom_op.img2col_impl import CusImg2Col
+        from mindspore.ops._op_impl._custom_op.img2col_impl import cus_img2col
 
     def infer_shape(self, data1_shape):
         bs, c, h, w = data1_shape
         _, stride_h, stride_w, _ = self.strides
         _, k_w, k_h, _ = self.ksizes
-        # assert m == n
         c0 = 16
         c1 = c // 16
         if c1 == 0:
@@ -233,15 +201,15 @@ class CusMatMulCubeDenseLeft(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.ones(shape=[16, 16, 16, 16]), mindspore.float16)
         >>> input_y = Tensor(np.ones(shape=[256, 256]), mindspore.float16)
-        >>> matmulcubedenseleft = P.CusMatMulCubeDenseLeft()
+        >>> matmulcubedenseleft = ops.CusMatMulCubeDenseLeft()
         >>> output = matmulcubedenseleft(input_x, input_y)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusMatMulCubeDenseLeft"""
+        """Initialize CusMatMulCubeDenseLeft"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.matmul_cube_dense_left_impl import CusMatMulCubeDenseLeft
+        from mindspore.ops._op_impl._custom_op.matmul_cube_dense_left_impl import cus_matmul_cube_dense_left
 
     def infer_shape(self, data1_shape, data2_shape):
         return data2_shape
@@ -268,15 +236,15 @@ class CusMatMulCubeFraczRightMul(PrimitiveWithInfer):
         >>> input_x1 = Tensor(np.ones(shape=[256, 256]), mindspore.float16)
         >>> input_x2 = Tensor(np.ones(shape=[16, 16, 16, 16]), mindspore.float16)
         >>> input_x3 = Tensor(np.ones(shape=[1, ]), mindspore.float16)
-        >>> cusmatmulfraczrightmul = P.CusMatMulCubeFraczRightMul()
+        >>> cusmatmulfraczrightmul = ops.CusMatMulCubeFraczRightMul()
         >>> output = cusmatmulfraczrightmul(input_x1, input_x2, input_x3)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusMatMulCubeFraczRightMul"""
+        """Initialize CusMatMulCubeFraczRightMul"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'x3'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.matmul_cube_fracz_right_mul_impl import CusMatMulCubeFraczRightMul
+        from mindspore.ops._op_impl._custom_op.matmul_cube_fracz_right_mul_impl import cus_matmul_cube_fraczrightmul
 
     def infer_shape(self, data1_shape, data2_shape, data3_shape):
         return data1_shape
@@ -292,14 +260,14 @@ class CusMatMulCube(PrimitiveWithInfer):
     The rank of input tensors must be `2`.
 
     Args:
-        transpose_a (bool): If True, `a` is transposed before multiplication. Default: False.
-        transpose_b (bool): If True, `b` is transposed before multiplication. Default: False.
+        transpose_a (bool): If true, `a` is transposed before multiplication. Default: False.
+        transpose_b (bool): If true, `b` is transposed before multiplication. Default: False.
 
     Inputs:
         - **input_x** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
-          `transpose_a` is True, its shape should be :math:`(N, C)` after transposing.
+          `transpose_a` is True, its shape must be :math:`(N, C)` after transposing.
         - **input_y** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
-          `transpose_b` is True, its shape should be :math:`(C, M)` after transpose.
+          `transpose_b` is True, its shape must be :math:`(C, M)` after transpose.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
@@ -307,30 +275,27 @@ class CusMatMulCube(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.ones(shape=[256, 256]), mindspore.float16)
         >>> input_y = Tensor(np.ones(shape=[256, 256]), mindspore.float16)
-        >>> cusmatmulcube = P.CusMatMulCube()
+        >>> cusmatmulcube = ops.CusMatMulCube()
         >>> output = matmul(input_x, input_y)
     """
 
     @prim_attr_register
     def __init__(self, transpose_a=False, transpose_b=False):
-        """init CusMatMulCube"""
+        """Initialize CusMatMulCube"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
         self.transpose_a = transpose_a
         self.transpose_b = transpose_b
-        from mindspore.ops._op_impl._custom_op.matmul_cube_impl import CusMatMulCube
+        from mindspore.ops._op_impl._custom_op.matmul_cube_impl import cus_matmul_cube
 
     def infer_shape(self, data1_shape, data2_shape):
-        # shape = [1, data1_shape[1], data2_shape[2], 16, 16]
-        # return shape
         if self.transpose_a:
-            k1, m = data1_shape
+            _, m = data1_shape
         else:
-            m, k1 = data1_shape
+            m, _ = data1_shape
         if self.transpose_b:
-            n, k2 = data2_shape
+            n, _ = data2_shape
         else:
-            k2, n = data2_shape
-        assert k1 == k2
+            _, n = data2_shape
         shape = [m, n]
         return shape
 
@@ -351,15 +316,15 @@ class CusMatrixCombine(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[2, 128, 128]), mindspore.float32)
-        >>> cusmatrixcombine = P.CusMatrixCombine()
+        >>> cusmatrixcombine = ops.CusMatrixCombine()
         >>> output = cusmatrixcombine(input_x)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusMatrixCombine"""
+        """Initialize CusMatrixCombine"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.matrix_combine_impl import CusMatrixCombine
+        from mindspore.ops._op_impl._custom_op.matrix_combine_impl import cus_matrix_combine
 
     def infer_shape(self, data_shape):
         a, b, c = data_shape
@@ -385,24 +350,24 @@ class CusTranspose02314(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[32, 1, 224, 224, 16]), mindspore.float16)
-        >>> custranspose02314 = P.CusTranspose02314()
+        >>> custranspose02314 = ops.CusTranspose02314()
         >>> output = custranspose02314(input_x)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusTranspose02314"""
+        """Initialize CusTranspose02314"""
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.transpose02314_impl import CusTranspose02314
+        from mindspore.ops._op_impl._custom_op.transpose02314_impl import cus_transpose02314
 
     def get_bprop(self):
+        """Get backprop for CusTranspose02314."""
         def bprop(x, out, dout):
             return (C.zeros_like(x),)
 
         return bprop
 
     def infer_shape(self, data1_shape):
-        assert len(data1_shape) == 4
         n, c, h, w = data1_shape
         c0 = 16
         c1 = c // 16
@@ -431,15 +396,15 @@ class CusMatMulCubeDenseRight(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.ones(shape=[256, 256]), mindspore.float16)
         >>> input_y = Tensor(np.ones(shape=[16, 16, 16, 16]), mindspore.float16)
-        >>> cusmatmulcubedenseright = P.CusMatMulCubeDenseRight()
+        >>> cusmatmulcubedenseright = ops.CusMatMulCubeDenseRight()
         >>> output = cusmatmulcubedenseright(input_x, input_y)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusMatMulCubeDenseRight"""
+        """Initialize CusMatMulCubeDenseRight"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'x3'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.matmul_cube_dense_right_impl import CusMatMulCubeDenseRight
+        from mindspore.ops._op_impl._custom_op.matmul_cube_dense_right_impl import cus_matmul_cube_dense_right
 
     def infer_shape(self, data1_shape, data2_shape, data3_shape):
         return data1_shape
@@ -466,15 +431,15 @@ class CusMatMulCubeFraczLeftCast(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.ones(shape=[16, 16, 16, 16]), mindspore.float16)
         >>> input_y = Tensor(np.ones(shape=[256, 256]), mindspore.float16)
-        >>> cusmatmulcubefraczleftcast = P.CusMatMulCubeFraczLeftCast()
+        >>> cusmatmulcubefraczleftcast = ops.CusMatMulCubeFraczLeftCast()
         >>> output = cusmatmulcubefraczleftcast(input_x, input_y)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init CusMatMulCubeFraczLeftCast"""
+        """Initialize CusMatMulCubeFraczLeftCast"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
-        from mindspore.ops._op_impl._custom_op.matmul_cube_fracz_left_cast_impl import CusMatMulCubeFraczLeftCast
+        from mindspore.ops._op_impl._custom_op.matmul_cube_fracz_left_cast_impl import cus_matmul_cube_fraczleftcast
 
     def infer_shape(self, data1_shape, data2_shape):
         return data2_shape
@@ -485,7 +450,7 @@ class CusMatMulCubeFraczLeftCast(PrimitiveWithInfer):
 
 class Im2Col(PrimitiveWithInfer):
     """
-    extract image pathes from image.
+    extracts image paths from image.
 
     The rank of input_x1 must be `4`, data_format is "NCHW".
 
@@ -496,9 +461,10 @@ class Im2Col(PrimitiveWithInfer):
         Tensor.
     Examples:
         >>> input_x = Tensor(np.random.rand(32, 3, 224, 224).astype(np.float16))
-        >>> img2col = P.CusMatMulCubeDenseLeft(kernel_size=7, pad=3, stride=2)
+        >>> img2col = ops.CusMatMulCubeDenseLeft(kernel_size=7, pad=3, stride=2)
         >>> output = img2col(input_x)
     """
+
     @prim_attr_register
     def __init__(self,
                  kernel_size,
@@ -506,7 +472,7 @@ class Im2Col(PrimitiveWithInfer):
                  pad=0,
                  stride=1,
                  dilation=1):
-        """init Im2Col"""
+        """Initialize Im2Col"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
@@ -515,14 +481,14 @@ class Im2Col(PrimitiveWithInfer):
         self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int,), self.name)
-        self.pad_mode = validator.check_string('pad_mode', pad_mode, ['valid', 'same', 'pad'], self.name)
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
         self.pad = validator.check_pad_value_by_mode(pad_mode, pad, self.name)
         if self.pad_mode == 'pad':
-            validator.check_integer('pad', self.pad, 0, Rel.GE, self.name)
+            validator.check_non_negative_int(self.pad, 'pad', self.name)
         self.add_prim_attr('data_format', "NCHW")
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
+        validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
         kernel_size_h = self.kernel_size[0]
         kernel_size_w = self.kernel_size[1]
         stride_h = self.stride[2]
@@ -558,15 +524,14 @@ class Im2Col(PrimitiveWithInfer):
         return out_shape
 
     def infer_dtype(self, x_dtype):
-        args = {'x': x_dtype}
-        valid_types = [mstype.float16, mstype.float32]
-        validator.check_tensor_type_same(args, valid_types, self.name)
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensor_dtype_valid('x', x_dtype, valid_dtypes, self.name)
         return x_dtype
 
 
 class UpdateThorGradient(PrimitiveWithInfer):
     """
-    Update Thor Gradient with Approximate Fisher info matrix(for GPU backend).
+    Updates Thor Gradient with Approximate Fisher info matrix(for GPU backend).
 
     The rank of input_x1 must be `3`, which indicates the A matrix.
     The rank of input_x2 must be `2`, which indicates the 1st-order gradient.
@@ -576,7 +541,8 @@ class UpdateThorGradient(PrimitiveWithInfer):
         - **input_x1** (Tensor) - The first input is the diag part of the cov matrix of feature map.
                                   Supported dtype [float32].
         - **input_x2** (Tensor) - The second input is the corresponding 1st-order grad. Supported dtype [float32].
-        - **input_x3** (Tensor) - The third input is the diag part of the cov matrix of dout. Supported dtype [float32].
+        - **input_x3** (Tensor) - The third input is the diag part of the cov matrix of dout.
+          Supported dtype [float32].
 
     Outputs:
         Tensor, the shape is the same as the shape of input_x2, it will be used to update the weights.
@@ -587,15 +553,15 @@ class UpdateThorGradient(PrimitiveWithInfer):
         >>> temp_x3 = np.random.rand(8, 128, 128).astype(np.float32)
         >>> input_x3 = np.zeros(16,8,128,128).astype(np.float32)
         >>> for i in range(16):
-        >>>     input_x3[i,:,:,:] = temp_x3
+        ...     input_x3[i,:,:,:] = temp_x3
         >>> input_x3 = Tensor(input_x3)
-        >>> update_thor_gradient = P.UpdateThorGradient(split_dim=128)
+        >>> update_thor_gradient = ops.UpdateThorGradient(split_dim=128)
         >>> output = update_thor_gradient(input_x1, input_x2, input_x3)
     """
 
     @prim_attr_register
-    def __init__(self, split_dim=0):
-        """init UpdateThorGradient"""
+    def __init__(self, split_dim=1):
+        """Initialize UpdateThorGradient"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'x3'], outputs=['y'])
         self.split_dim = split_dim
         self.add_prim_attr('split_dim', self.split_dim)
@@ -604,14 +570,17 @@ class UpdateThorGradient(PrimitiveWithInfer):
         return x2_shape
 
     def infer_dtype(self, x1_dtype, x2_dtype, x3_dtype):
-        validator.check_tensor_type_same({'x1_dtype': x1_dtype, 'x2_dtype': x2_dtype, 'x3_dtype': x3_dtype},
-                                         [mstype.float32], self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            {'x1_dtype': x1_dtype, 'x2_dtype': x2_dtype, 'x3_dtype': x3_dtype},
+            [mstype.float32], self.name)
         return x2_dtype
 
-class Cholesky(PrimitiveWithInfer):
+
+class _Cholesky(PrimitiveWithInfer):
     """
-    Inner API for resnet50 THOR GPU backend
+    Inner API for _Cholesky base class.
     """
+
     @prim_attr_register
     def __init__(self, split_dim=0):
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
@@ -620,10 +589,8 @@ class Cholesky(PrimitiveWithInfer):
 
     def infer_shape(self, x1_shape):
         if self.split_dim != 0:
-            assert len(x1_shape) == 2
             height = x1_shape[0]
             width = x1_shape[1]
-            assert height == width
             if height <= self.split_dim:
                 out_shape = [1, height, width]
             else:
@@ -636,5 +603,73 @@ class Cholesky(PrimitiveWithInfer):
         return out_shape
 
     def infer_dtype(self, x1_dtype):
-        validator.check_tensor_type_same({'x1_dtype': x1_dtype}, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('x1', x1_dtype, [mstype.float32], self.name)
+        return x1_dtype
+
+
+class Cholesky(_Cholesky):
+    """
+    Inner API for positive-definite matrix Cholesky decomposition GPU backend.
+    """
+
+
+class CholeskyTrsm(_Cholesky):
+    """
+    Inner API for resnet50 THOR GPU backend.
+    """
+
+
+class DetTriangle(PrimitiveWithInfer):
+    """
+    Calculate the determinant of triangle matrices.
+
+    Args:
+        fill_mode (tuple): The target shape to broadcast.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor.
+
+    Outputs:
+        Tensor, with the given `shape` and the same data type as `input_x`.
+
+    Examples:
+        >>> shape = (2, 3)
+        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> broadcast_to = P.BroadcastTo(shape)
+        >>> broadcast_to(input_x)
+        [[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]]
+    """
+
+    @prim_attr_register
+    def __init__(self, fill_mode=0):
+        self.init_prim_io_names(inputs=['x1'], outputs=['y'])
+        self.fill_mode = fill_mode
+        self.add_prim_attr('fill_mode', self.fill_mode)
+
+    def infer_shape(self, x1_shape):
+        out_shape = x1_shape
+        del out_shape[-2:]
+        return out_shape
+
+    def infer_dtype(self, x1_dtype):
+        validator.check_tensor_dtype_valid('x1', x1_dtype, [mstype.float32], self.name)
+        return x1_dtype
+
+
+class ProdForceSeA(PrimitiveWithInfer):
+    """
+    ProdForceSeA.
+    """
+
+    @prim_attr_register
+    def __init__(self, natoms=192):
+        self.init_prim_io_names(inputs=['net_deriv_tensor', "in_deriv_tensor", "nlist_tensor"], outputs=['y'])
+        self.natoms = natoms
+        self.add_prim_attr('natoms', self.natoms)
+
+    def infer_shape(self, x1_shape, x2_shape, x3_shape):
+        out_shape = [x3_shape[0], x3_shape[1], 3]
+        return out_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, x3_dtype):
         return x1_dtype

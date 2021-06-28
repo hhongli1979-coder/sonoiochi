@@ -13,12 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """optimizer"""
+import inspect
 from typing import Iterable
 
 import numpy as np
 
 import mindspore
 from mindspore.ops import functional as F, composite as C, operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.container import CellList
 from mindspore.common.parameter import Parameter, ParameterTuple
@@ -26,47 +28,65 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor, RowTensor
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 
-__all__ = ['Optimizer']
+__all__ = ['Optimizer', 'opt_init_args_register']
+
+def opt_init_args_register(fn):
+    """Register optimizer init args."""
+    def deco(self, *args, **kwargs):
+        bound_args = inspect.signature(fn).bind(self, *args, **kwargs)
+        bound_args.apply_defaults()
+        arguments = bound_args.arguments
+        arguments.pop('self')
+        if 'params' in arguments.keys():
+            setattr(self, 'init_params', dict({"params": arguments['params']}))
+            arguments.pop('params')
+        if 'optimizer' in arguments.keys():
+            setattr(self, 'init_params', dict({"params": arguments['optimizer'].init_params["params"]}))
+            arguments.pop('optimizer')
+        setattr(self, 'init_args', arguments)
+        fn(self, *args, **kwargs)
+    return deco
 
 
 class Optimizer(Cell):
     """
     Base class for all optimizers.
 
-    This class defines the API to add Ops to train a model.
-
     Note:
         This class defines the API to add Ops to train a model. Never use
         this class directly, but instead instantiate one of its subclasses.
 
-        Different parameter groups can set different `learning_rate` and `weight_decay`.
+        Different parameter groups can set different `learning_rate`, `weight_decay` and `grad_centralization`.
 
         When separating parameter groups, the weight decay in each group will be applied on the parameters if the
         weight_decay is positive. For most optimizer, when not separating parameters, the `weight_decay` in the API will
         be applied on the parameters without 'beta' or 'gamma' in their names if `weight_decay` is positive.
 
+        When separating parameter groups, if you want to centralize the gradient, set grad_centralization to True,
+        but the gradient centralization can only be applied to the parameters of the convolution layer.
+        If the parameters of the non convolution layer are set to True, an error will be reported.
+
         To improve parameter groups performance, the customized order of parameters can be supported.
 
     Args:
-        learning_rate (Union[float, Tensor, Iterable, LearningRateSchedule]): A value or graph for the learning
-            rate. When the learning_rate is a Iterable or a Tensor with dimension of 1, use dynamic learning rate, then
+        learning_rate (Union[float, Tensor, Iterable, LearningRateSchedule]): A value or a graph for the learning
+            rate. When the learning_rate is an Iterable or a Tensor in a 1D dimension, use dynamic learning rate, then
             the i-th step will take the i-th value as the learning rate. When the learning_rate is LearningRateSchedule,
             use dynamic learning rate, the i-th learning rate will be calculated during the process of training
-            according to the formula of LearningRateSchedule. When the learning_rate is a float or a Tensor with
-            dimension of 0, use fixed learning rate. Other cases are not supported. The float learning rate should be
+            according to the formula of LearningRateSchedule. When the learning_rate is a float or a Tensor in a zero
+            dimension, use fixed learning rate. Other cases are not supported. The float learning rate must be
             equal to or greater than 0. If the type of `learning_rate` is int, it will be converted to float.
         parameters (Union[list[Parameter], list[dict]]): When the `parameters` is a list of `Parameter` which will be
-            updated, the element in `parameters` should be class `Parameter`. When the `parameters` is a list of `dict`,
+            updated, the element in `parameters` must be class `Parameter`. When the `parameters` is a list of `dict`,
             the "params", "lr", "weight_decay" and "order_params" are the keys can be parsed.
 
-            - params: Required. The value should be a list of `Parameter`.
+            - params: Required. The value must be a list of `Parameter`.
 
             - lr: Optional. If "lr" in the keys, the value of corresponding learning rate will be used.
               If not, the `learning_rate` in the API will be used.
@@ -74,39 +94,54 @@ class Optimizer(Cell):
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
               will be used. If not, the `weight_decay` in the API will be used.
 
-            - order_params: Optional. If "order_params" in the keys, the value should be the order of parameters and
+            - order_params: Optional. If "order_params" in the keys, the value must be the order of parameters and
               the order will be followed in optimizer. There are no other keys in the `dict` and the parameters which
-              in the value of 'order_params' should be in one of group parameters.
+              in the value of 'order_params' must be in one of group parameters.
 
-        weight_decay (float): A floating point value for the weight decay. It should be equal to or greater than 0.
+            - grad_centralization: Optional. The data type of "grad_centralization" is Bool. If "grad_centralization"
+              is in the keys, the set value will be used. If not, the `grad_centralization` is False by default.
+              This parameter only works on the convolution layer.
+
+        weight_decay (Union[float, int]): An int or a floating point value for the weight decay.
+            It must be equal to or greater than 0.
             If the type of `weight_decay` input is int, it will be converted to float. Default: 0.0.
-        loss_scale (float): A floating point value for the loss scale. It should be greater than 0. If the
-            type of `loss_scale` input is int, it will be converted to float. Default: 1.0.
+        loss_scale (float): A floating point value for the loss scale. It must be greater than 0. If the
+            type of `loss_scale` input is int, it will be converted to float. In general, use the default value. Only
+            when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
+            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            Default: 1.0.
 
     Raises:
-        ValueError: If the learning_rate is a Tensor, but the dims of tensor is greater than 1.
-        TypeError: If the learning_rate is not any of the three types: float, Tensor, Iterable.
+        TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
+        TypeError: If element of `parameters` is neither Parameter nor dict.
+        TypeError: If `loss_scale` is not a float.
+        TypeError: If `weight_decay` is neither float nor int.
+        ValueError: If `loss_scale` is less than or equal to 0.
+        ValueError: If `weight_decay` is less than 0.
+        ValueError: If `learning_rate` is a Tensor, but the dimension of tensor is greater than 1.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
         super(Optimizer, self).__init__(auto_prefix=False)
-        if parameters is not None and not isinstance(parameters, list):
-            parameters = list(parameters)
-
-        if not parameters:
-            raise ValueError("Optimizer got an empty parameter list.")
-
-        if not isinstance(parameters[0], (dict, Parameter)):
-            raise TypeError("Only a list of Parameter or dict can be supported.")
+        parameters = self._parameters_base_check(parameters, "parameters")
+        if not all(isinstance(x, Parameter) for x in parameters) and not all(isinstance(x, dict) for x in parameters):
+            raise TypeError("All elements of the optimizer parameters must be of type `Parameter` or `dict`.")
 
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
         validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
-        validator.check_number_range("loss_scale", loss_scale, 0.0, float("inf"), Rel.INC_NEITHER, self.cls_name)
+        validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
         self.loss_scale = loss_scale
 
         weight_decay = self._preprocess_weight_decay(weight_decay)
+        self.grad_centralization = False
 
+        self._unique = True
+        self._target = context.get_context("device_target")
         self.dynamic_lr = False
         self.assignadd = None
         self.global_step = None
@@ -119,7 +154,8 @@ class Optimizer(Cell):
             self.group_params = []
             self.group_lr = []
             self.group_weight_decay = []
-            self._init_group_params(parameters, learning_rate, weight_decay)
+            self.group_grad_centralization = []
+            self._init_group_params(parameters, learning_rate, weight_decay, self.grad_centralization)
 
         # The final value of dynamic_lr can be determined after the process of parse_single_lr and init_group_params
         if self.dynamic_lr:
@@ -127,50 +163,118 @@ class Optimizer(Cell):
             self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
 
         if self.is_group_lr:
-            if self.dynamic_lr:
-                self.learning_rate = CellList(self.group_lr)
-            else:
-                self.learning_rate = ParameterTuple(self.group_lr)
+            self.learning_rate = CellList(self.group_lr, auto_prefix=False) if self.dynamic_lr \
+                else ParameterTuple(self.group_lr)
         else:
             self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
+
         if self.is_group:
             self.parameters = ParameterTuple(self.group_params)
             self.weight_decay = tuple(self.group_weight_decay)
+            self.weight_decay_tensor_tuple = tuple(Tensor(x, mstype.float32) for x in self.group_weight_decay)
             decay_filter = lambda x: x > 0
             self.decay_flags = tuple(decay_filter(x) for x in self.weight_decay)
             self.exec_weight_decay = any(self.decay_flags)
+            self.grad_centralization_flags = tuple(self.group_grad_centralization)
         else:
             self.parameters = ParameterTuple(parameters)
             self.weight_decay = weight_decay * loss_scale
+            self.weight_decay_tensor = Tensor(self.weight_decay, mstype.float32)
             decay_filter = lambda x: 'beta' not in x.name and 'gamma' not in x.name
             self.decay_flags = tuple(decay_filter(x) for x in self.parameters)
             self.exec_weight_decay = self.weight_decay > 0
+        # when a parameter has been unique, there is no need do another unique in optimizer.
+        for param in self.parameters:
+            if param.unique:
+                self._unique = False
+                break
         ps_filter = lambda x: x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in self.parameters)
-        self.reciprocal_scale = 1.0 / loss_scale
+        cache_filter = lambda x: x.cache_enable
+        self.cache_enable = tuple(cache_filter(x) for x in self.parameters)
+        self.reciprocal_scale = Tensor(1.0 / loss_scale, mstype.float32)
+        self.need_scale = loss_scale != 1.0
+        self.global_step_increase_tensor = Tensor(1, mstype.int32)
         self.param_length = len(self.parameters)
         self.map_ = C.Map()
+        self.map_reverse = C.Map(None, True)
+        self.hyper_map = C.HyperMap()
+        self.hyper_map_reverse = C.HyperMap(None, True)
+        self._use_parallel_optimizer()
 
-        use_parallel = context.get_auto_parallel_context("enable_parallel_optimizer")
-        self.use_parallel = use_parallel
-        if use_parallel:
+    def _use_parallel_optimizer(self):
+        """Indicates whether to use automatic parallelism."""
+        if context.get_auto_parallel_context("enable_parallel_optimizer"):
+            if _get_parallel_mode() == ParallelMode.DATA_PARALLEL and context.get_context("device_target") == "Ascend":
+                self.use_parallel = True
+            elif _get_parallel_mode() == ParallelMode.DATA_PARALLEL \
+                    and context.get_context("device_target") != "Ascend":
+                raise RuntimeError("Parallel optimizer only supports Ascend in data parallel mode.")
+            elif _get_parallel_mode() in (ParallelMode.STAND_ALONE, ParallelMode.HYBRID_PARALLEL):
+                raise RuntimeError("Parallel optimizer is not supported in {}.".format(_get_parallel_mode()))
+            else:
+                self.use_parallel = False
+        else:
+            self.use_parallel = False
+        if self.use_parallel:
             if self.cls_name not in ["Lamb", "AdamWeightDecay"]:
-                raise RuntimeError("Optimizer segmentation does not support optimizer {}".format(self.cls_name))
-            if _get_parallel_mode() != ParallelMode.DATA_PARALLEL:
-                raise RuntimeError("Optimizer segmentation does not support parallel mode {}".format
-                                   (_get_parallel_mode()))
+                raise RuntimeError("Parallel optimizer does not support optimizer {}".format(self.cls_name))
             self.dev_num = _get_device_num()
             if self.dev_num > self.param_length:
-                raise RuntimeError("Optimizer segmentation can not be applied when the number of parameters {} is"
+                raise RuntimeError("Parallel optimizer can not be applied when the number of parameters {} is"
                                    " less than the number of devices {}".format(self.param_length, self.dev_num))
             self.param_rank = self._get_parameter_group_id()
             self.optim_filter = tuple(map(lambda x: x == _get_global_rank(), self.param_rank))
             self.param_names = []
             for param in self.parameters:
                 self.param_names.append(param.name)
-
         else:
             self.optim_filter = (True,) * self.param_length
+
+    @property
+    def unique(self):
+        """The method is to see whether to make unique. The input type is bool. The method is read-only."""
+        return self._unique
+
+    @unique.setter
+    def unique(self, value):
+        """Set whether the input value is unique."""
+        if not isinstance(value, bool):
+            raise TypeError("The value type must be bool, but got value type is {}".format(type(value)))
+        self._unique = value
+
+    @property
+    def target(self):
+        """
+        The method is used to determine whether the parameter is updated on host or device. The input type is str
+        and can only be 'CPU', 'Ascend' or 'GPU'."""
+        return self._target
+
+    @target.setter
+    def target(self, value):
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
+        raise NotImplementedError
+
+    def _set_base_target(self, value):
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
+        if not isinstance(value, str):
+            raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
+
+        if value not in ('CPU', 'Ascend', 'GPU'):
+            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
+
+        if self._target == "CPU" and value in ('Ascend', 'GPU'):
+            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
+
+        if self._target == "Ascend" and value == 'GPU':
+            raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
+
+        self._is_device = (value != 'CPU')
+        self._target = value
 
     def decay_weight(self, gradients):
         """
@@ -179,7 +283,7 @@ class Optimizer(Cell):
         An approach to reduce the overfitting of a deep learning neural network model.
 
         Args:
-            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape with
+            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape as
                 `self.parameters`.
 
         Returns:
@@ -188,11 +292,30 @@ class Optimizer(Cell):
         if self.exec_weight_decay:
             params = self.parameters
             if self.is_group:
-                gradients = self.map_(F.partial(_apply_decay), self.weight_decay, self.decay_flags,
+                gradients = self.map_(F.partial(_apply_decay), self.weight_decay_tensor_tuple, self.decay_flags,
                                       params, gradients)
             else:
-                gradients = self.map_(F.partial(_apply_decay, self.weight_decay), self.decay_flags,
+                gradients = self.map_(F.partial(_apply_decay, self.weight_decay_tensor), self.decay_flags,
                                       params, gradients)
+
+        return gradients
+
+    def gradients_centralization(self, gradients):
+        """
+        Gradients centralization.
+
+        A method for optimizing convolutional layer parameters to impore the training speed of a deep learning neural
+        network model.
+
+        Args:
+            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape as
+                `self.parameters`.
+
+        Returns:
+            tuple[Tensor], The gradients after gradients centralization.
+        """
+        if self.is_group:
+            gradients = self.map_(F.partial(_apply_grad_centralization), self.grad_centralization_flags, gradients)
 
         return gradients
 
@@ -204,43 +327,54 @@ class Optimizer(Cell):
         network.
 
         Args:
-            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape with
+            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape as
                 `self.parameters`.
 
         Returns:
             tuple[Tensor], The gradients after loss scale.
 
         """
-        if self.reciprocal_scale != 1.0:
+        if self.need_scale:
             gradients = self.map_(F.partial(_grad_scale, self.reciprocal_scale), gradients)
 
+        return gradients
+
+    def _grad_sparse_indices_deduplicate(self, gradients):
+        """ In the case of using big operators, deduplicate the 'indexes' in gradients."""
+        if self._target != 'CPU' and self._unique:
+            gradients = self.map_(F.partial(_indices_deduplicate), gradients)
         return gradients
 
     def _preprocess_weight_decay(self, weight_decay):
         """Check weight decay, and convert int to float."""
         if isinstance(weight_decay, (float, int)):
             weight_decay = float(weight_decay)
-            validator.check_number_range("weight_decay", weight_decay, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
+            validator.check_non_negative_float(weight_decay, "weight_decay", self.cls_name)
             return weight_decay
         raise TypeError("Weight decay should be int or float.")
+
+    def _preprocess_grad_centralization(self, grad_centralization):
+        if not isinstance(grad_centralization, bool):
+            raise TypeError("The gradients centralization should be bool")
+        return grad_centralization
 
     def _preprocess_single_lr(self, learning_rate):
         """Check lr value, and convert lr to a float, a Tensor or a LearningRateSchedule."""
         if isinstance(learning_rate, (float, int)):
             learning_rate = float(learning_rate)
-            validator.check_number_range("learning rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
+            validator.check_non_negative_float(learning_rate, "learning rate", self.cls_name)
             return learning_rate
-        if isinstance(learning_rate, Tensor) and learning_rate.dim() == 0:
+        if isinstance(learning_rate, Tensor) and learning_rate.ndim == 0:
             return learning_rate
 
         self.dynamic_lr = True
         if isinstance(learning_rate, Iterable):
             return Tensor(np.array(list(learning_rate)).astype(np.float32))
         if isinstance(learning_rate, Tensor):
-            if learning_rate.dim() > 1:
+            if learning_rate.ndim > 1:
                 raise ValueError("The dim of `Tensor` type Learning rate should be a 0 or 1,"
-                                 f"but got {learning_rate.dim()}.")
-            if learning_rate.dim() == 1 and learning_rate.size() < 2:
+                                 f"but got {learning_rate.ndim}.")
+            if learning_rate.ndim == 1 and learning_rate.size < 2:
                 logger.warning("If use `Tensor` type dynamic learning rate, please make sure that the number"
                                "of elements in the tensor passed is greater than 1.")
             return learning_rate
@@ -255,18 +389,29 @@ class Optimizer(Cell):
             if self.is_group_lr and self.dynamic_lr:
                 learning_rate = _ConvertToCell(learning_rate)
             return learning_rate
-        if isinstance(learning_rate, Tensor) and learning_rate.dim() == 0:
+        if isinstance(learning_rate, Tensor) and learning_rate.ndim == 0:
             learning_rate = Parameter(learning_rate, name)
             if self.is_group_lr and self.dynamic_lr:
                 learning_rate = _ConvertToCell(learning_rate)
             return learning_rate
-        if isinstance(learning_rate, Tensor) and learning_rate.dim() == 1:
+        if isinstance(learning_rate, Tensor) and learning_rate.ndim == 1:
             return _IteratorLearningRate(learning_rate, name)
         return learning_rate
 
+    def _parameters_base_check(self, parameters, param_info):
+        if parameters is None:
+            raise ValueError(f"Optimizer {param_info} can not be None.")
+        if not isinstance(parameters, Iterable):
+            raise TypeError(f"Optimizer {param_info} must be Iterable.")
+        parameters = list(parameters)
+
+        if not parameters:
+            raise ValueError(f"Optimizer got an empty {param_info} list.")
+        return parameters
+
     def _check_group_params(self, parameters):
         """Check group params."""
-        parse_keys = ['params', 'lr', 'weight_decay', 'order_params']
+        parse_keys = ['params', 'lr', 'weight_decay', 'order_params', 'grad_centralization']
         for group_param in parameters:
             invalid_key = list(filter(lambda x: x not in parse_keys, group_param.keys()))
             if invalid_key:
@@ -280,18 +425,15 @@ class Optimizer(Cell):
                     raise TypeError("The value of 'order_params' should be an Iterable type.")
                 continue
 
-            if not group_param['params']:
-                raise ValueError("Optimizer got an empty group parameter list.")
-
-            for param in group_param['params']:
-                if not isinstance(param, Parameter):
-                    raise TypeError("The group param should be an iterator of Parameter type.")
+            parameters = self._parameters_base_check(group_param['params'], "group `params`")
+            if not all(isinstance(x, Parameter) for x in parameters):
+                raise TypeError("The group `params` should be an iterator of Parameter type.")
 
     def _parse_group_params(self, parameters, learning_rate):
         """Parse group params."""
         self._check_group_params(parameters)
-        if isinstance(learning_rate, Tensor) and learning_rate.dim() == 1:
-            tensor_lr_length = learning_rate.size()
+        if isinstance(learning_rate, Tensor) and learning_rate.ndim == 1:
+            tensor_lr_length = learning_rate.size
         else:
             tensor_lr_length = 0
 
@@ -309,15 +451,15 @@ class Optimizer(Cell):
                 self.is_group_lr = True
                 group_lr = self._preprocess_single_lr(group_param['lr'])
 
-                if isinstance(group_lr, Tensor) and group_lr.dim() == 1:
-                    group_lr_length = group_lr.size()
+                if isinstance(group_lr, Tensor) and group_lr.ndim == 1:
+                    group_lr_length = group_lr.size
                     if tensor_lr_length == 0:
                         tensor_lr_length = group_lr_length
                     elif group_lr_length != tensor_lr_length:
                         raise ValueError("The Tensor type dynamic learning rate in group should be the same size.")
 
-    def _init_group_params(self, parameters, learning_rate, weight_decay):
-        """Init learning rate or weight decay in group params."""
+    def _init_group_params(self, parameters, learning_rate, weight_decay, grad_centralization):
+        """Initialize learning rate, weight decay or grad centralization in group params."""
         self._parse_group_params(parameters, learning_rate)
         default_lr = self._build_single_lr(learning_rate, 'learning_rate')
 
@@ -342,8 +484,16 @@ class Optimizer(Cell):
             else:
                 weight_decay_ = weight_decay * self.loss_scale
 
+            if 'grad_centralization' in group_param.keys():
+                self.grad_centralization = self._preprocess_grad_centralization(group_param['grad_centralization'])
+                for param in group_param['params']:
+                    validator.check_value_type("parameter", param, [Parameter], self.cls_name)
+                    grad_centralization_ = self.grad_centralization
+            else:
+                grad_centralization_ = grad_centralization
+
             for key in group_param.keys():
-                if key not in ('params', 'lr', 'weight_decay'):
+                if key not in ('params', 'lr', 'weight_decay', 'grad_centralization'):
                     logger.warning(f"The optimizer cannot parse '{key}' when setting parameter groups.")
 
             for param in group_param['params']:
@@ -354,13 +504,14 @@ class Optimizer(Cell):
                 params_store.append(param.name)
                 self.group_lr.append(lr)
                 self.group_weight_decay.append(weight_decay_)
+                self.group_grad_centralization.append(grad_centralization_)
 
         if self.is_group_params_ordered:
             self._order_and_adjust_group_params(ordered_parameters)
 
     def _order_and_adjust_group_params(self, ordered_parameters):
         """
-        Order group parameter, learning rate and weight decay in group params.
+        Order group parameter, learning rate, weight decay and grad centralization in group params.
         """
         params_length = len(self.group_params)
         if len(ordered_parameters) != len(self.group_params):
@@ -369,17 +520,21 @@ class Optimizer(Cell):
         ordered_params = [None] * params_length
         ordered_learning_rate = [None] * params_length
         ordered_weight_decay = [None] * params_length
+        ordered_grad_centralization = [None] * params_length
         params_name = [param.name for param in ordered_parameters]
 
-        for param, lr, wd in zip(self.group_params, self.group_lr, self.group_weight_decay):
+        for param, lr, wd, gc in zip(self.group_params, self.group_lr, self.group_weight_decay,
+                                     self.group_grad_centralization):
             index = params_name.index(param.name)
             ordered_params[index] = param
             ordered_learning_rate[index] = lr
             ordered_weight_decay[index] = wd
+            ordered_grad_centralization[index] = gc
 
         self.group_params = ordered_params
         self.group_lr = ordered_learning_rate
         self.group_weight_decay = ordered_weight_decay
+        self.group_grad_centralization = ordered_grad_centralization
 
     def get_lr(self):
         """
@@ -398,7 +553,7 @@ class Optimizer(Cell):
             else:
                 lr = self.learning_rate(self.global_step)
 
-            F.control_depend(lr, self.assignadd(self.global_step, 1))
+            self.assignadd(self.global_step, self.global_step_increase_tensor)
         return lr
 
     def get_lr_parameter(self, param):
@@ -473,46 +628,83 @@ class Optimizer(Cell):
         new_param_group = []
         for root in range(self.dev_num):
             ops = P.Broadcast(root)
+            if root > 0:
+                param_group[root] = F.depend(param_group[root], new_param_group[root-1])
+            else:
+                param_group[root] = F.depend(param_group[root], optim_result)
             next_params = ops(param_group[root])
             new_param_group.append(next_params)
             for i in range(F.tuple_len(next_params)):
                 F.assign(key_group[root][i], next_params[i])
-        status = F.control_depend(optim_result, new_param_group[0][0])
-        for i in range(self.dev_num - 1):
-            status = F.depend(F.control_depend(new_param_group[i], new_param_group[i+1][0]), status)
-
-        return status
+        return new_param_group
 
     def construct(self, *hyper_params):
         raise NotImplementedError
 
 
 op_add = P.AddN()
-op_gather = P.GatherV2()
+op_gather = P.Gather()
+op_mul = P.Mul()
+op_gc = inner.Centralization()
 
 _apply_decay = C.MultitypeFuncGraph("apply_decay")
+_apply_grad_centralization = C.MultitypeFuncGraph("apply_grad_centralization")
 
 
-@_apply_decay.register("Number", "Bool", "Tensor", "RowTensor")
+@_apply_decay.register("Tensor", "Bool", "Tensor", "RowTensor")
 def _tensor_apply_decay_with_sparse(weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
         indices = gradient.indices
-        values = op_add((op_gather(weight, indices, 0) * weight_decay, gradient.values))
+        values = op_add((op_gather(weight, indices, 0) * F.cast(weight_decay, F.dtype(weight)), gradient.values))
         shape = gradient.dense_shape
         return RowTensor(indices, values, shape)
     return gradient
 
 
-@_apply_decay.register("Number", "Bool", "Tensor", "Tensor")
+@_apply_decay.register("Tensor", "Bool", "Tensor", "Tensor")
 def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
-        return op_add((weight * weight_decay, gradient))
+        return op_add((op_mul(weight, F.cast(weight_decay, F.dtype(weight))), gradient))
+    return gradient
+
+
+@_apply_grad_centralization.register("Bool", "RowTensor")
+def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
+    """Get grad with grad_centralization."""
+    if if_apply:
+        indices = gradient.indices
+        shape = gradient.dense_shape
+        grad_shape = F.shape(gradient)
+        axis = []
+        for i in range(1, len(grad_shape)):
+            axis.append(i)
+        if len(axis) >= 1:
+            if grad_shape[1] % 16 != 0:
+                return gradient
+            values = op_gc(gradient.values, axis)
+            return RowTensor(indices, values, shape)
+    return gradient
+
+
+@_apply_grad_centralization.register("Bool", "Tensor")
+def _tensor_apply_grad_centralization(if_apply, gradient):
+    """Get grad with grad_centralization."""
+    if if_apply:
+        axis = []
+        grad_shape = F.shape(gradient)
+        for i in range(1, len(grad_shape)):
+            axis.append(i)
+        if len(axis) >= 1:
+            if grad_shape[1] % 16 != 0:
+                return gradient
+            return op_gc(gradient, axis)
     return gradient
 
 
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
+_indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
 
 
 @_grad_scale.register("Number", "Tensor")
@@ -520,15 +712,37 @@ def tensor_grad_scale(scale, grad):
     """Get grad with scale."""
     if scale == 1.0:
         return grad
-    return grad * scale
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
 
 
-@_grad_scale.register("Number", "RowTensor")
+@_grad_scale.register("Tensor", "Tensor")
+def tensor_grad_scale_with_tensor(scale, grad):
+    """Get grad with scale."""
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
+
+@_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_with_sparse(scale, grad):
     """Get grad with scale."""
-    if scale == 1.0:
-        return grad
-    return RowTensor(grad.indices, grad.values * scale, grad.dense_shape)
+    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
+
+
+@_indices_deduplicate.register("RowTensor")
+def rowtensor_deduplicate_indices_slices(grad):
+    """Unique the indices and sums the 'values' corresponding to the duplicate indices."""
+    indices = grad.indices
+    values = grad.values
+
+    unique_indices, index_position = P.Unique()(indices)
+    summed_values = P.UnsortedSegmentSum()(values, index_position, P.DynamicShape()(unique_indices)[0])
+
+    return RowTensor(unique_indices, summed_values, grad.dense_shape)
+
+
+@_indices_deduplicate.register("Tensor")
+def tensor_deduplicate_indice_slices(grad):
+    """Return the input gradient directly in the dense sences."""
+    return grad
 
 
 class _ConvertToCell(LearningRateSchedule):
@@ -548,14 +762,14 @@ class _IteratorLearningRate(LearningRateSchedule):
     def __init__(self, learning_rate, name):
         super(_IteratorLearningRate, self).__init__()
         if isinstance(learning_rate, Tensor):
-            if learning_rate.dim() != 1:
+            if learning_rate.ndim != 1:
                 raise ValueError("The dim of `Tensor` type dynamic learning rate should be a 1,"
-                                 f"but got {learning_rate.dim()}.")
+                                 f"but got {learning_rate.ndim}.")
         else:
             raise TypeError("Learning rate should be Tensor.")
 
         self.learning_rate = Parameter(learning_rate, name)
-        self.gather = P.GatherV2()
+        self.gather = P.Gather()
 
     def construct(self, global_step):
         return self.gather(self.learning_rate, global_step, 0)

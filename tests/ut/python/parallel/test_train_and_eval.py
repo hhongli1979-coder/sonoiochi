@@ -24,8 +24,8 @@ from mindspore.ops import operations as P
 class Net(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None):
         super().__init__()
-        self.mul = P.Mul().set_strategy(strategy1)
-        self.neg = P.Neg().set_strategy(strategy2)
+        self.mul = P.Mul().shard(strategy1)
+        self.neg = P.Neg().shard(strategy2)
         self.mul_weight = Parameter(mul_weight, "w1")
 
     def construct(self, x, b):
@@ -34,11 +34,11 @@ class Net(Cell):
         return out
 
 
-class EvalNet(Cell):
+class   EvalNet(Cell):
     def __init__(self, network, strategy2=None):
         super().__init__()
         self.network = network
-        self.relu = P.ReLU().set_strategy(strategy2)
+        self.relu = P.ReLU().shard(strategy2)
 
     def construct(self, x, b):
         out = self.network(x, b)
@@ -46,20 +46,20 @@ class EvalNet(Cell):
         return out
 
 
-_x = Tensor(np.ones([8, 8]), dtype=ms.float32)
-_w1 = Tensor(np.ones([8, 8]), dtype=ms.float32)
-_b = Tensor(np.ones([8, 8]), dtype=ms.float32)
+_x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+_w1 = Tensor(np.ones([64, 64]), dtype=ms.float32)
+_b = Tensor(np.ones([64, 64]), dtype=ms.float32)
 
 
 def test_train_and_eval():
-    context.set_context(save_graphs=True, mode=0)
+    context.set_context(save_graphs=False, mode=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16)
     strategy1 = ((4, 4), (4, 4))
     strategy2 = ((4, 4),)
     net = Net(_w1, strategy1, strategy2)
     eval_net = EvalNet(net, strategy2=strategy2)
-    net.set_train()
     net.set_auto_parallel()
+    net.set_train()
     _executor.compile(net, _x, _b, phase='train', auto_parallel_mode=True)
 
     eval_net.set_train(mode=False)

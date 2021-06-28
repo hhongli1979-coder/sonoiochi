@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,21 +16,16 @@
 
 #include "mindspore/lite/tools/converter/quantizer/quantizer.h"
 
-namespace mindspore {
-namespace lite {
-namespace quant {
-Quantizer::Quantizer(FuncGraphPtr graph) : funcGraph(graph) {
-    if (funcGraph == nullptr) {
-        return;
-    }
-}
-
+namespace mindspore::lite::quant {
 STATUS Quantizer::GenerateQuantParam() { return RET_OK; }
 
 STATUS Quantizer::RemoveFakeQuant() { return RET_OK; }
 
 STATUS Quantizer::DetermineNodeQuantType() { return RET_OK; }
-}  // namespace quant
-}  // namespace lite
-}  // namespace mindspore
 
+STATUS FbQuantizer::GenerateQuantParam() { return RET_OK; }
+
+STATUS FbQuantizer::RemoveFakeQuant() { return RET_OK; }
+
+STATUS FbQuantizer::DetermineNodeQuantType() { return RET_OK; }
+}  // namespace mindspore::lite::quant

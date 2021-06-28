@@ -16,6 +16,7 @@
 
 #include "backend/kernel_compiler/hccl/hccl_kernel_metadata.h"
 #include <memory>
+#include <algorithm>
 #include <set>
 #include "utils/utils.h"
 #include "backend/kernel_compiler/hccl/hcom_util.h"
@@ -31,6 +32,9 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
   auto parallel_context_instance = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context_instance);
   if (parallel_context_instance->enable_parallel_optimizer() && op_name == kBroadcast) {
+    return kOpFormat_DEFAULT;
+  }
+  if (op_name == kReceive || op_name == kHcomSend) {
     return kOpFormat_DEFAULT;
   }
   auto format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, index);
@@ -52,22 +56,43 @@ void HcclMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<K
   MS_EXCEPTION_IF_NULL(kernel_info_list);
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
-  if (op_name != kAllGather && op_name != kAllReduce && op_name != kBroadcast && op_name != kReduceScatter) {
+  if (op_name != kAllGather && op_name != kAllReduce && op_name != kBroadcast && op_name != kReduceScatter &&
+      op_name != kHcomSend && op_name != kReceive) {
     MS_LOG(DEBUG) << "Hccl does not have op [" << op_name << "]";
     return;
+  }
+  TypeId recv_type;
+  if (op_name == kReceive) {
+    if (!HcomUtil::GetHcomReceiveType(kernel_node, &recv_type)) {
+      MS_LOG(EXCEPTION) << "GetHcomReceiveType fail!";
+    }
+    auto res = find(kHcclSupportTypes.begin(), kHcclSupportTypes.end(), recv_type);
+    if (res == kHcclSupportTypes.end()) {
+      MS_LOG(EXCEPTION) << "HcclReceive cannot support data type: " << TypeIdToType(recv_type);
+    }
   }
   for (const auto &type : kHcclSupportTypes) {
     std::vector<std::string> inputs_format{};
     std::vector<TypeId> inputs_type{};
-    for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
-      inputs_format.emplace_back(GetKernelFormat(kernel_node, input_index));
+    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    for (size_t input_index = 0; input_index < input_num; ++input_index) {
+      (void)inputs_format.emplace_back(GetKernelFormat(kernel_node, input_index));
       inputs_type.push_back(type);
     }
     std::vector<std::string> outputs_format;
     std::vector<TypeId> outputs_type;
-    for (size_t output_index = 0; output_index < AnfAlgo::GetOutputTensorNum(kernel_node); ++output_index) {
-      outputs_format.emplace_back(GetKernelFormat(kernel_node, output_index));
-      outputs_type.push_back(type);
+    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    for (size_t output_index = 0; output_index < output_num; ++output_index) {
+      if (op_name == kReduceScatter && AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrFusion) > 0) {
+        outputs_format.emplace_back(GetKernelFormat(kernel_node, 0));
+      } else {
+        outputs_format.emplace_back(GetKernelFormat(kernel_node, output_index));
+      }
+      if (op_name == kReceive) {
+        outputs_type.push_back(recv_type);
+      } else {
+        outputs_type.push_back(type);
+      }
     }
     auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
     builder.SetInputsFormat(inputs_format);

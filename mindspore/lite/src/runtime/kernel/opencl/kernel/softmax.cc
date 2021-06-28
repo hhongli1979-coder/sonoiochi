@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,89 +16,142 @@
 
 #include "src/runtime/kernel/opencl/kernel/softmax.h"
 #include <string>
-#include <set>
+#include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-#ifndef PROGRAM_WITH_IL
-#include "src/runtime/kernel/opencl/cl/fp32/softmax.cl.inc"
-#endif
+#include "src/runtime/kernel/opencl/utils.h"
+#include "nnacl/softmax_parameter.h"
+#include "src/runtime/kernel/opencl/cl/softmax.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_SoftMax;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_Softmax;
 
-namespace mindspore {
-namespace kernel {
-int SoftmaxOpenCLKernel::Init() {
-  std::string kernel_name = "SoftMax";
-  if (parameter_->axis_ != -1 && parameter_->axis_ != 3) {
-    MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported axis: " << parameter_->axis_;
-    return -1;
+namespace mindspore::kernel {
+std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
+  std::vector<float> mask{0.0f, 0.0f, 0.0f, 0.0f};
+  const int reminder = channels % 4 == 0 ? 4 : channels % 4;
+  for (int i = 0; i < reminder; ++i) {
+    mask[i] = 1.0f;
   }
-
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-#ifdef PROGRAM_WITH_IL
-  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
-#else
-  std::set<std::string> build_options;
-  std::string source = softmax_source_fp32;
-  std::string program_name = "SoftMax";
-  ocl_runtime->LoadSource(program_name, source);
-  ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-#endif
-  outputs_[0]->SetFormat(schema::Format_NHWC4);
-  MS_LOG(DEBUG) << kernel_name << " Init Done!";
-  return 0;
+  return mask;
 }
 
-int SoftmaxOpenCLKernel::InitBuffer() { return 0; }
-int SoftmaxOpenCLKernel::ReSize() { return 0; }
+int SoftmaxOpenCLKernel::CheckSpecs() {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_1 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
+    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    return RET_ERROR;
+  }
+  SoftmaxParameter *parameter = reinterpret_cast<SoftmaxParameter *>(op_parameter_);
+  axis_ = parameter->axis_;
+  auto in_shape = in_tensors_[0]->shape();
+  if (in_shape.size() > DIMENSION_4D) {
+    MS_LOG(ERROR) << "Init Softmax kernel failed: Unsupported shape size: " << in_shape.size();
+    return RET_ERROR;
+  }
+  if (axis_ < 0) {
+    axis_ = in_shape.size() + axis_;
+  }
+  axis_ += DIMENSION_4D - in_shape.size();
+  if (axis_ != 1 && axis_ != 2 && axis_ != 3) {
+    MS_LOG(ERROR) << "Init Softmax kernel failed: softmax axis should be H W or C";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int SoftmaxOpenCLKernel::Prepare() {
+  std::string kernel_name = "Softmax";
+
+  out_shape_ = GpuTensorInfo(out_tensors_[0]);
+  std::string source = softmax_source;
+  if (out_shape_.H == 1 && out_shape_.W == 1 && axis_ == 3) {
+    // support 4d tensor
+    onexone_flag_ = true;
+    kernel_name += "1x1";
+  } else {
+    onexone_flag_ = false;
+    kernel_name += "Axis" + std::to_string(axis_);
+  }
+  kernel_name += "_NHWC4";
+  std::string program_name = "Softmax";
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
+  std::vector<std::string> build_options_ext;
+  if (this->registry_data_type_ == kNumberTypeFloat32) {
+    build_options_ext = {
+      " -DOUT_FLT4=convert_float4 -DWRITE_IMAGEOUT=write_imagef -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
+  } else if (this->registry_data_type_ == kNumberTypeFloat16) {
+    build_options_ext = {
+      " -DOUT_FLT4=convert_half4 -DWRITE_IMAGEOUT=write_imageh -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
+  }
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  SetConstArgs();
+  SetGlobalLocal();
+  MS_LOG(DEBUG) << kernel_name << " Init Done!";
+  return lite::RET_OK;
+}
+
+void SoftmaxOpenCLKernel::SetGlobalLocal() {
+  if (onexone_flag_) {
+    local_size_ = {32, 1};
+    global_size_ = {32, out_shape_.N};
+  } else {
+    size_t global_x, global_y;
+    if (axis_ == 1) {
+      global_x = out_shape_.Slice;
+      global_y = out_shape_.W;
+    } else if (axis_ == 2) {
+      global_x = out_shape_.Slice;
+      global_y = out_shape_.H;
+    } else if (axis_ == 3) {
+      global_x = out_shape_.W;
+      global_y = out_shape_.H;
+    } else {
+      global_x = 1;
+      global_y = 1;
+    }
+    global_size_ = {global_x, global_y, out_shape_.N};
+    local_size_ = {};
+  }
+  AlignGlobalLocal(global_size_, local_size_);
+}
+
+int SoftmaxOpenCLKernel::Tune() {
+  if (onexone_flag_) {
+    return RET_OK;
+  }
+  return OpenCLKernel::Tune();
+}
+
+void SoftmaxOpenCLKernel::SetConstArgs() {
+  int arg_idx = 2;
+  int channel = out_shape_.C;
+  int c4 = out_shape_.Slice;
+  auto mask_ = GetMaskForLastChannel(channel);
+  cl_float4 mask = {mask_[0], mask_[1], mask_[2], mask_[3]};
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, mask);
+  cl_int4 input_shape = {static_cast<int>(out_shape_.N), static_cast<int>(out_shape_.H), static_cast<int>(out_shape_.W),
+                         c4};
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx, input_shape);
+}
 
 int SoftmaxOpenCLKernel::Run() {
-  MS_LOG(DEBUG) << this->Name() << " Running!";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto allocator = ocl_runtime->GetAllocator();
-
-  // global and local workers
-  const uint32_t grid_x = inputs_[0]->shape()[2];  // W
-  const uint32_t grid_y = inputs_[0]->shape()[1];  // H
-  const uint32_t grid_z = 1;
-  std::vector<size_t> global = {grid_x, grid_y, grid_z};
-  std::vector<size_t> local = {1, 1, 1};
-
-  // input and output
-  cl::Buffer *input = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
-  cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
-  cl_int4 input_size = {inputs_[0]->shape()[0], inputs_[0]->shape()[1], inputs_[0]->shape()[2], inputs_[0]->shape()[3]};
+  MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_idx = 0;
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, *input);
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, *output);
-  ocl_runtime->SetKernelArg(kernel_, arg_idx++, input_size);
-
-  // run opengl kernel
-  ocl_runtime->RunKernel(kernel_, global, local, nullptr);
-
-  return 0;
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
+  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
+  return lite::RET_OK;
 }
 
-kernel::LiteKernel *OpenCLSoftMaxKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                               const std::vector<lite::tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
-  auto *kernel = new SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
-  if (inputs[0]->shape()[0] > 1) {
-    MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported multi-batch.";
-  }
-  auto ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init `Softmax` kernel failed!";
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SoftMax, OpenCLSoftMaxKernelCreator)
-}  // namespace kernel
-}  // namespace mindspore
-
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Softmax, OpenCLKernelCreator<SoftmaxOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Softmax, OpenCLKernelCreator<SoftmaxOpenCLKernel>)
+}  // namespace mindspore::kernel

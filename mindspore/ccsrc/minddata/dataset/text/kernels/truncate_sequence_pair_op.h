@@ -24,21 +24,25 @@
 
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/kernels/tensor_op.h"
-#include "minddata/dataset/kernels/data/type_cast_op.h"
-#include "minddata/dataset/kernels/data/data_utils.h"
 
 namespace mindspore {
 namespace dataset {
 
 class TruncateSequencePairOp : public TensorOp {
  public:
-  explicit TruncateSequencePairOp(dsize_t length) : max_length_(length) {}
+  explicit TruncateSequencePairOp(dsize_t max_length) : max_length_(max_length) {}
 
   ~TruncateSequencePairOp() override = default;
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
   std::string Name() const override { return kTruncateSequencePairOp; }
+
+  // Unknown input size
+  uint32_t NumInput() override { return -1; }
+
+  // Unknown output size
+  uint32_t NumOutput() override { return -1; }
 
  private:
   dsize_t max_length_;

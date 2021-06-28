@@ -15,16 +15,17 @@
  */
 
 #include <iostream>
-#include "utils/log_adapter.h"
+#include "schema/inner/model_generated.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/split_parameter.h"
+#include "nnacl/split_parameter.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
-#include "mindspore/lite/src/ir/tensor.h"
+#include "mindspore/lite/src/tensor.h"
 
 namespace mindspore {
 
-class TestSplitInt8 : public mindspore::Common {
+class TestSplitInt8 : public mindspore::CommonTest {
  public:
   TestSplitInt8() {}
 };
@@ -42,33 +43,33 @@ TEST_F(TestSplitInt8, Split_quant0_thread2) {
   std::vector<int> output1_shape = {2, 1, 2};
   std::vector<int> output2_shape = {2, 2, 2};
 
-  lite::tensor::QuantArg input_quant_arg;
+  lite::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  lite::tensor::QuantArg output_quant_arg;
+  lite::QuantArg output_quant_arg;
   output_quant_arg.scale = 1.0;
   output_quant_arg.zeroPoint = 0;
 
   TypeId tid_int8 = kNumberTypeInt8;
-  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
-  input_tensor1->SetData(input1.data());
+  lite::Tensor *input_tensor1 = new lite::Tensor;
+  input_tensor1->set_data(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_int8);
-  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = input_tensor1;
 
-  lite::tensor::Tensor *output1_tensor = new lite::tensor::Tensor;
-  output1_tensor->SetData(output1);
+  lite::Tensor *output1_tensor = new lite::Tensor;
+  output1_tensor->set_data(output1);
   output1_tensor->set_shape(output1_shape);
   output1_tensor->AddQuantParam(output_quant_arg);
   output1_tensor->set_data_type(tid_int8);
-  lite::tensor::Tensor *output2_tensor = new lite::tensor::Tensor;
-  output2_tensor->SetData(output2);
+  lite::Tensor *output2_tensor = new lite::Tensor;
+  output2_tensor->set_data(output2);
   output2_tensor->set_shape(output2_shape);
   output2_tensor->AddQuantParam(output_quant_arg);
   output2_tensor->set_data_type(tid_int8);
-  std::vector<lite::tensor::Tensor *> outputs_tensor(2);
+  std::vector<lite::Tensor *> outputs_tensor(2);
   outputs_tensor[0] = output1_tensor;
   outputs_tensor[1] = output2_tensor;
 
@@ -78,19 +79,22 @@ TEST_F(TestSplitInt8, Split_quant0_thread2) {
   op_param.split_dim_ = 1;
   op_param.split_sizes_[0] = 1;
   op_param.split_sizes_[1] = 2;
-  lite::Context *ctx = new lite::Context;
+  lite::InnerContext *ctx = new lite::InnerContext;
   ctx->thread_num_ = 2;
+  ASSERT_EQ(lite::RET_OK, ctx->Init());
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Split};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx, desc);
+  auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx, desc);
   ASSERT_NE(kernel, nullptr);
   auto output1_tensor_shape = output1_tensor->shape();
   auto output2_tensor_shape = output2_tensor->shape();
   ASSERT_EQ(output1_tensor_shape, output1_shape);
   ASSERT_EQ(output2_tensor_shape, output2_shape);
-  kernel->Run();
+  auto ret = kernel->Init();
+  EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
 
   std::vector<int8_t> except_result1 = {1, 2, 7, 8};
   std::vector<int8_t> except_result2 = {3, 4, 5, 6, 9, 10, 11, 12};
@@ -98,12 +102,12 @@ TEST_F(TestSplitInt8, Split_quant0_thread2) {
   PrintData("output data shape", output1_tensor_shape.data(), output1_tensor_shape.size());
   PrintData("output data", output2, output2_size);
   PrintData("output data shape", output2_tensor_shape.data(), output2_tensor_shape.size());
-  CompareOutputData(output1, except_result1.data(), output1_size, 0.000001);
-  CompareOutputData(output2, except_result2.data(), output2_size, 0.000001);
+  ASSERT_EQ(0, CompareOutputData(output1, except_result1.data(), output1_size, 0.000001));
+  ASSERT_EQ(0, CompareOutputData(output2, except_result2.data(), output2_size, 0.000001));
 
-  input_tensor1->SetData(nullptr);
-  output1_tensor->SetData(nullptr);
-  output2_tensor->SetData(nullptr);
+  input_tensor1->set_data(nullptr);
+  output1_tensor->set_data(nullptr);
+  output2_tensor->set_data(nullptr);
   delete input_tensor1;
   delete output1_tensor;
   delete output2_tensor;
@@ -126,38 +130,38 @@ TEST_F(TestSplitInt8, Split_quant0_thread2_num) {
   std::vector<int> output2_shape = {2, 1, 2};
   std::vector<int> output3_shape = {2, 1, 2};
 
-  lite::tensor::QuantArg input_quant_arg;
+  lite::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  lite::tensor::QuantArg output_quant_arg;
+  lite::QuantArg output_quant_arg;
   output_quant_arg.scale = 1.0;
   output_quant_arg.zeroPoint = 0;
 
   TypeId tid_int8 = kNumberTypeInt8;
-  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
-  input_tensor1->SetData(input1.data());
+  lite::Tensor *input_tensor1 = new lite::Tensor;
+  input_tensor1->set_data(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_int8);
-  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = input_tensor1;
 
-  lite::tensor::Tensor *output1_tensor = new lite::tensor::Tensor;
-  output1_tensor->SetData(output1);
+  lite::Tensor *output1_tensor = new lite::Tensor;
+  output1_tensor->set_data(output1);
   output1_tensor->set_shape(output1_shape);
   output1_tensor->AddQuantParam(output_quant_arg);
   output1_tensor->set_data_type(tid_int8);
-  lite::tensor::Tensor *output2_tensor = new lite::tensor::Tensor;
-  output2_tensor->SetData(output2);
+  lite::Tensor *output2_tensor = new lite::Tensor;
+  output2_tensor->set_data(output2);
   output2_tensor->set_shape(output2_shape);
   output2_tensor->AddQuantParam(output_quant_arg);
   output2_tensor->set_data_type(tid_int8);
-  lite::tensor::Tensor *output3_tensor = new lite::tensor::Tensor;
-  output3_tensor->SetData(output3);
+  lite::Tensor *output3_tensor = new lite::Tensor;
+  output3_tensor->set_data(output3);
   output3_tensor->set_shape(output3_shape);
   output3_tensor->AddQuantParam(output_quant_arg);
   output3_tensor->set_data_type(tid_int8);
-  std::vector<lite::tensor::Tensor *> outputs_tensor(3);
+  std::vector<lite::Tensor *> outputs_tensor(3);
   outputs_tensor[0] = output1_tensor;
   outputs_tensor[1] = output2_tensor;
   outputs_tensor[2] = output3_tensor;
@@ -166,13 +170,13 @@ TEST_F(TestSplitInt8, Split_quant0_thread2_num) {
   op_param.op_parameter_.type_ = schema::PrimitiveType_Split;
   op_param.num_split_ = 3;
   op_param.split_dim_ = 1;
-  lite::Context *ctx = new lite::Context;
+  lite::InnerContext *ctx = new lite::InnerContext;
   ctx->thread_num_ = 2;
+  ASSERT_EQ(lite::RET_OK, ctx->Init());
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Split};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx, desc);
+  auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx, desc);
   ASSERT_NE(kernel, nullptr);
   auto output1_tensor_shape = output1_tensor->shape();
   auto output2_tensor_shape = output2_tensor->shape();
@@ -191,14 +195,14 @@ TEST_F(TestSplitInt8, Split_quant0_thread2_num) {
   PrintData("output data shape", output2_tensor_shape.data(), output2_tensor_shape.size());
   PrintData("output data", output3, output3_size);
   PrintData("output data shape", output3_tensor_shape.data(), output3_tensor_shape.size());
-  CompareOutputData(output1, except_result1.data(), output1_size, 0.000001);
-  CompareOutputData(output2, except_result2.data(), output2_size, 0.000001);
-  CompareOutputData(output3, except_result3.data(), output3_size, 0.000001);
+  ASSERT_EQ(0, CompareOutputData(output1, except_result1.data(), output1_size, 0.000001));
+  ASSERT_EQ(0, CompareOutputData(output2, except_result2.data(), output2_size, 0.000001));
+  ASSERT_EQ(0, CompareOutputData(output3, except_result3.data(), output3_size, 0.000001));
 
-  input_tensor1->SetData(nullptr);
-  output1_tensor->SetData(nullptr);
-  output2_tensor->SetData(nullptr);
-  output3_tensor->SetData(nullptr);
+  input_tensor1->set_data(nullptr);
+  output1_tensor->set_data(nullptr);
+  output2_tensor->set_data(nullptr);
+  output3_tensor->set_data(nullptr);
   delete input_tensor1;
   delete output1_tensor;
   delete output2_tensor;
@@ -222,38 +226,38 @@ TEST_F(TestSplitInt8, Split_quant1_thread2_num) {
   std::vector<int> output2_shape = {2, 1, 2};
   std::vector<int> output3_shape = {2, 1, 2};
 
-  lite::tensor::QuantArg input_quant_arg;
+  lite::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  lite::tensor::QuantArg output_quant_arg;
+  lite::QuantArg output_quant_arg;
   output_quant_arg.scale = 2.0;
   output_quant_arg.zeroPoint = 0;
 
   TypeId tid_int8 = kNumberTypeInt8;
-  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
-  input_tensor1->SetData(input1.data());
+  lite::Tensor *input_tensor1 = new lite::Tensor;
+  input_tensor1->set_data(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_int8);
-  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = input_tensor1;
 
-  lite::tensor::Tensor *output1_tensor = new lite::tensor::Tensor;
-  output1_tensor->SetData(output1);
+  lite::Tensor *output1_tensor = new lite::Tensor;
+  output1_tensor->set_data(output1);
   output1_tensor->set_shape(output1_shape);
   output1_tensor->AddQuantParam(output_quant_arg);
   output1_tensor->set_data_type(tid_int8);
-  lite::tensor::Tensor *output2_tensor = new lite::tensor::Tensor;
-  output2_tensor->SetData(output2);
+  lite::Tensor *output2_tensor = new lite::Tensor;
+  output2_tensor->set_data(output2);
   output2_tensor->set_shape(output2_shape);
   output2_tensor->AddQuantParam(output_quant_arg);
   output2_tensor->set_data_type(tid_int8);
-  lite::tensor::Tensor *output3_tensor = new lite::tensor::Tensor;
-  output3_tensor->SetData(output3);
+  lite::Tensor *output3_tensor = new lite::Tensor;
+  output3_tensor->set_data(output3);
   output3_tensor->set_shape(output3_shape);
   output3_tensor->AddQuantParam(output_quant_arg);
   output3_tensor->set_data_type(tid_int8);
-  std::vector<lite::tensor::Tensor *> outputs_tensor(3);
+  std::vector<lite::Tensor *> outputs_tensor(3);
   outputs_tensor[0] = output1_tensor;
   outputs_tensor[1] = output2_tensor;
   outputs_tensor[2] = output3_tensor;
@@ -262,13 +266,13 @@ TEST_F(TestSplitInt8, Split_quant1_thread2_num) {
   op_param.op_parameter_.type_ = schema::PrimitiveType_Split;
   op_param.num_split_ = 3;
   op_param.split_dim_ = 1;
-  lite::Context *ctx = new lite::Context;
+  lite::InnerContext *ctx = new lite::InnerContext;
   ctx->thread_num_ = 2;
+  ASSERT_EQ(lite::RET_OK, ctx->Init());
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Split};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx, desc);
+  auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx, desc);
   ASSERT_NE(kernel, nullptr);
   auto output1_tensor_shape = output1_tensor->shape();
   auto output2_tensor_shape = output2_tensor->shape();
@@ -287,14 +291,14 @@ TEST_F(TestSplitInt8, Split_quant1_thread2_num) {
   PrintData("output data shape", output2_tensor_shape.data(), output2_tensor_shape.size());
   PrintData("output data", output3, output3_size);
   PrintData("output data shape", output3_tensor_shape.data(), output3_tensor_shape.size());
-  CompareOutputData(output1, except_result1.data(), output1_size, 0.000001);
-  CompareOutputData(output2, except_result2.data(), output2_size, 0.000001);
-  CompareOutputData(output3, except_result3.data(), output3_size, 0.000001);
+  ASSERT_EQ(0, CompareOutputData(output1, except_result1.data(), output1_size, 0.000001));
+  ASSERT_EQ(0, CompareOutputData(output2, except_result2.data(), output2_size, 0.000001));
+  ASSERT_EQ(0, CompareOutputData(output3, except_result3.data(), output3_size, 0.000001));
 
-  input_tensor1->SetData(nullptr);
-  output1_tensor->SetData(nullptr);
-  output2_tensor->SetData(nullptr);
-  output3_tensor->SetData(nullptr);
+  input_tensor1->set_data(nullptr);
+  output1_tensor->set_data(nullptr);
+  output2_tensor->set_data(nullptr);
+  output3_tensor->set_data(nullptr);
   delete input_tensor1;
   delete output1_tensor;
   delete output2_tensor;

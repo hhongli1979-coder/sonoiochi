@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
+#include <string>
 #include "backend/optimizer/common/pass.h"
 #include "frontend/optimizer/cse.h"
 
@@ -22,7 +23,7 @@ namespace mindspore {
 namespace opt {
 class CommonSubexpressionElimination : public Pass {
  public:
-  CommonSubexpressionElimination() : Pass("cse") {}
+  explicit CommonSubexpressionElimination(const std::string &name = "cse") : Pass(name) {}
   ~CommonSubexpressionElimination() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;
 };
@@ -31,7 +32,9 @@ class BackendCSE : public CSE {
  public:
   BackendCSE() = default;
   ~BackendCSE() override = default;
+  virtual bool CheckEqualCnodeInputs(const AnfNodePtr &main, const AnfNodePtr &node) const;
   bool CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool check_side_effect = true) const override;
+  virtual bool CheckEqualKernelBuildInfo(const AnfNodePtr &main, const AnfNodePtr &node) const;
 };
 }  // namespace opt
 }  // namespace mindspore

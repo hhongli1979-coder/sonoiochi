@@ -19,7 +19,6 @@
 #include "ir/func_graph_cloner.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
-#include "ir/graph_utils.h"
 
 namespace mindspore {
 namespace ad {
@@ -35,7 +34,7 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   manager_ptr->AddFuncGraph(func_graph);
 
   auto multi_graph_sink = [&func_graph](const FuncGraphPtr &f) {
-    if (MsContext::GetInstance()->is_multi_graph_sink()) {
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
       if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
         f->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
       }
@@ -54,17 +53,20 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   f->Init(is_top);
   f->MapObject();
   f->MapMorphism();
-  auto ret = f->k_graph();
+  f->Finish();
+  auto res = f->k_graph();
+  auto tape = f->tape();
+  tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
   if (is_top) {
     DFunctor::Clear();
   }
 
-  multi_graph_sink(ret);
-  return ret;
+  multi_graph_sink(res);
+  return res;
 }
 
 FuncGraphPtr Kprim(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources) {
-  auto fg = g_k_prims.KPrimitive(value_node, resources);
+  auto fg = g_k_prims.KPrimitive(nullptr, value_node, resources);
   if (fg == nullptr) {
     return nullptr;
   }

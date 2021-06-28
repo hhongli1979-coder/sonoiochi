@@ -17,13 +17,10 @@
 #include "backend/optimizer/ascend/ir_fusion/lamb_next_mv_rule.h"
 #include <memory>
 #include <utility>
-#include <tuple>
 #include <algorithm>
-#include <unordered_map>
-#include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -33,11 +30,12 @@ bool LambNextMVRule::IsRuleMatched(const FuncGraphPtr &func_graph, const AnfNode
   MS_EXCEPTION_IF_NULL(equiv);
   auto real_div0 = GetAnfNodeByVar(equiv, real_div0_var_);
   auto real_div2 = GetAnfNodeByVar(equiv, real_div2_var_);
+  constexpr size_t kRealDiv0Size = 2;
 
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &users = manager->node_users();
-  if (users.find(real_div0) == users.end() || users[real_div0].size() < 2) {
+  if (users.find(real_div0) == users.end() || users[real_div0].size() < kRealDiv0Size) {
     return false;
   }
   AnfNodeIndexSet real_div0_outputs = users[real_div0];
@@ -94,9 +92,9 @@ AnfNodePtr LambNextMVRule::CreateLambNextMVNode(const FuncGraphPtr &func_graph,
 
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  (void)manager->Replace(old_pattern_outputs[1], lamb_next_mv_rule_outputs[1]);
-  (void)manager->Replace(old_pattern_outputs[2], lamb_next_mv_rule_outputs[2]);
-  (void)manager->Replace(old_pattern_outputs[3], lamb_next_mv_rule_outputs[3]);
+  (void)manager->Replace(old_pattern_outputs[kIndex1], lamb_next_mv_rule_outputs[kIndex1]);
+  (void)manager->Replace(old_pattern_outputs[kIndex2], lamb_next_mv_rule_outputs[kIndex2]);
+  (void)manager->Replace(old_pattern_outputs[kIndex3], lamb_next_mv_rule_outputs[kIndex3]);
 
   return lamb_next_mv_rule_outputs[0];
 }
@@ -133,11 +131,11 @@ const BaseRef LambNextMVRuleCond1::DefinePattern() const {
   auto real_div0 = VectorRef({real_div0_var_, add0, input5_});
   auto real_div1 = VectorRef({real_div1_var_, add1, input2_});
 
-  auto add2 = VectorRef({prim::kPrimTensorAdd, add2_y_, real_div1});
+  auto add2 = VectorRef({prim::kPrimAdd, add2_y_, real_div1});
   auto sqrt0 = VectorRef({prim_rsqrt, add2});
   auto real_div2 = VectorRef({real_div2_var_, sqrt0, real_div0});
 
-  return VectorRef({prim::kPrimTensorAdd, mul4, real_div2});
+  return VectorRef({prim::kPrimAdd, mul4, real_div2});
 }
 
 BaseRef LambNextMVRuleCond1::DefineAnotherPattern() const {
@@ -150,7 +148,7 @@ BaseRef LambNextMVRuleCond1::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
 
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, add2_y_, sqrt1});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, add2_y_, sqrt1});
   VectorRef real_div4 = VectorRef({prim_real_div, real_div0, add4});
   return real_div4;
 }
@@ -169,11 +167,11 @@ const BaseRef LambNextMVRuleCond2::DefinePattern() const {
   auto real_div0 = VectorRef({real_div0_var_, add0, input5_});
   auto real_div1 = VectorRef({real_div1_var_, add1, input2_});
 
-  auto add2 = VectorRef({prim::kPrimTensorAdd, add2_y_, real_div1});
+  auto add2 = VectorRef({prim::kPrimAdd, add2_y_, real_div1});
   auto sqrt0 = VectorRef({prim_rsqrt, add2});
   auto real_div2 = VectorRef({real_div2_var_, sqrt0, real_div0});
 
-  return VectorRef({prim::kPrimTensorAdd, mul4, real_div2});
+  return VectorRef({prim::kPrimAdd, mul4, real_div2});
 }
 
 BaseRef LambNextMVRuleCond2::DefineAnotherPattern() const {
@@ -186,7 +184,7 @@ BaseRef LambNextMVRuleCond2::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
 
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, sqrt1, add2_y_});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, sqrt1, add2_y_});
   VectorRef real_div4 = VectorRef({prim_real_div, real_div0, add4});
   return real_div4;
 }
@@ -205,11 +203,11 @@ const BaseRef LambNextMVRuleCond3::DefinePattern() const {
   auto real_div0 = VectorRef({real_div0_var_, add0, input5_});
   auto real_div1 = VectorRef({real_div1_var_, add1, input2_});
 
-  auto add2 = VectorRef({prim::kPrimTensorAdd, real_div1, add2_y_});
+  auto add2 = VectorRef({prim::kPrimAdd, real_div1, add2_y_});
   auto sqrt0 = VectorRef({prim_rsqrt, add2});
   auto real_div2 = VectorRef({real_div2_var_, sqrt0, real_div0});
 
-  return VectorRef({prim::kPrimTensorAdd, mul4, real_div2});
+  return VectorRef({prim::kPrimAdd, mul4, real_div2});
 }
 
 BaseRef LambNextMVRuleCond3::DefineAnotherPattern() const {
@@ -222,7 +220,7 @@ BaseRef LambNextMVRuleCond3::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
 
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, sqrt1, add2_y_});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, sqrt1, add2_y_});
   VectorRef real_div4 = VectorRef({prim_real_div, real_div0, add4});
   return real_div4;
 }
@@ -241,11 +239,11 @@ const BaseRef LambNextMVRuleCond4::DefinePattern() const {
   auto real_div0 = VectorRef({real_div0_var_, add0, input5_});
   auto real_div1 = VectorRef({real_div1_var_, add1, input2_});
 
-  auto add2 = VectorRef({prim::kPrimTensorAdd, real_div1, add2_y_});
+  auto add2 = VectorRef({prim::kPrimAdd, real_div1, add2_y_});
   auto sqrt0 = VectorRef({prim_rsqrt, add2});
   auto real_div2 = VectorRef({real_div2_var_, real_div0, sqrt0});
 
-  return VectorRef({prim::kPrimTensorAdd, real_div2, mul4});
+  return VectorRef({prim::kPrimAdd, real_div2, mul4});
 }
 
 BaseRef LambNextMVRuleCond4::DefineAnotherPattern() const {
@@ -258,7 +256,7 @@ BaseRef LambNextMVRuleCond4::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
 
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, sqrt1, add2_y_});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, sqrt1, add2_y_});
   VectorRef real_div4 = VectorRef({prim_real_div, real_div0, add4});
   return real_div4;
 }

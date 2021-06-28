@@ -18,18 +18,20 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ARITHMETIC_INT8_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "schema/model_generated.h"
+#include "nnacl/int8/arithmetic_int8.h"
 
 namespace mindspore::kernel {
-class ArithmeticInt8CPUKernel : public LiteKernel {
-  typedef int (*ArithmeticRunInt8)(int8_t *input0, int8_t *input1, int8_t *output, int element_size);
+class ArithmeticInt8CPUKernel : public InnerKernel {
+  typedef int (*ArithmeticRunInt8)(int8_t *input0, int8_t *input1, uint8_t *output, int element_size,
+                                   ArithmeticQuantArg *quant_arg);
 
  public:
-  ArithmeticInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->thread_num_), context_(ctx) {}
-  ~ArithmeticInt8CPUKernel();
+  ArithmeticInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
+  ~ArithmeticInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
@@ -37,11 +39,10 @@ class ArithmeticInt8CPUKernel : public LiteKernel {
   int DoArithmetic(int thread_id);
 
  private:
-  int thread_count_;
-  int8_t *tile_data0_;
-  int8_t *tile_data1_;
-  const lite::Context *context_;
-  ArithmeticRunInt8 arithmetic_run_;
+  int8_t *tile_data0_{nullptr};
+  int8_t *tile_data1_{nullptr};
+  ArithmeticRunInt8 arithmetic_run_{nullptr};
+  ArithmeticQuantArg quant_args_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ARITHMETIC_INT8_H_

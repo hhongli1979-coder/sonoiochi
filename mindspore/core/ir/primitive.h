@@ -25,25 +25,26 @@
 
 #include "ir/dtype/type.h"
 #include "abstract/abstract_value.h"
-#include "utils/base_ref_extends.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 // Supported meta type
 enum PrimType {
   kPrimTypeUnknown = 0,
   kPrimTypeBegin = kTypeUnknown,
-  kPrimTypeBuiltIn,        // Built-in primitive operator
-  kPrimTypePyInferShape,   // Primitive operator defined by custom
-  kPrimTypePyInferTensor,  // Primitive operator defined by custom
-  kPrimTypeUserCustom
+  kPrimTypeBuiltIn,  // Built-in primitive operator
+  kPrimTypePyInfer,  // Primitive operator defined by custom
+  kPrimTypeUserCustom,
+  kPrimTypePyCheck  // Primitive operator with input args checking method
 };
 
 class Primitive : public Named {
  public:
   explicit Primitive(const std::string &name, const bool is_base = true, const PrimType prim_type = kPrimTypeBuiltIn);
+  Primitive(const std::string &name, const std::unordered_map<std::string, ValuePtr> &attrs);
   Primitive(const Primitive &prim);
   MS_DECLARE_PARENT(Primitive, Named);
-  abstract::AbstractBasePtr ToAbstract();
+  abstract::AbstractBasePtr ToAbstract() override;
   abstract::AbstractBasePtr ToPrimAbstract(const AnfNodePtr &anf_node);
   std::string ToString() const override { return name(); }
   void BeginRecordAddAttr() {
@@ -56,6 +57,11 @@ class Primitive : public Named {
     if (record_evaluate_add_attr_) {
       evaluate_added_attrs_[name] = attr;
     }
+    return *this;
+  }
+
+  Primitive &DelAttr(const std::string &name) {
+    attrs_.erase(name);
     return *this;
   }
 
@@ -79,7 +85,7 @@ class Primitive : public Named {
   const std::unordered_map<std::string, ValuePtr> &evaluate_added_attrs() const { return evaluate_added_attrs_; }
   void set_evaluate_added_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
     for (auto &attr : attrs) {
-      MS_LOG(INFO) << " set evalu attrl " << name() << attr.first;
+      MS_LOG(DEBUG) << " set evalu attrl " << name() << attr.first;
       attrs_[attr.first] = attr.second;
     }
   }
@@ -92,9 +98,8 @@ class Primitive : public Named {
   }
   void set_prim_type(const PrimType t) { prim_type_ = t; }
   virtual PrimitivePtr Clone() { return std::make_shared<Primitive>(*this); }
-  void set_instance_name(const std::string s) { instance_name_ = s; }
-  bool HasPyEvaluator() const { return prim_type_ == kPrimTypePyInferShape || prim_type_ == kPrimTypeUserCustom; }
-  bool HasPyInferTensor() const { return prim_type_ == kPrimTypePyInferTensor; }
+  void set_instance_name(const std::string &s) { instance_name_ = s; }
+  bool HasPyEvaluator() const { return prim_type_ == kPrimTypePyInfer || prim_type_ == kPrimTypeUserCustom; }
   bool IsCustomPrim() const { return prim_type_ == kPrimTypeUserCustom; }
 
   PrimType prim_type() const { return prim_type_; }
@@ -109,8 +114,12 @@ class Primitive : public Named {
   bool is_base() const { return is_base_; }
   virtual BaseRef RunHookFunction(const VectorRef &args) const { MS_LOG(EXCEPTION) << "call a empty function!"; }
   virtual void CopyHookFunction(const PrimitivePtr &primitive) { MS_LOG(EXCEPTION) << "call a empty function!"; }
-  void set_is_const_value(bool value) { is_const_value_ = value; }
-  bool is_const_value() const { return is_const_value_; }
+  void set_const_prim(bool is_const_prim) { is_const_prim_ = is_const_prim; }
+  bool is_const_prim() const { return is_const_prim_; }
+  void set_const_input_indexes(const std::vector<size_t> &const_input_indexes) {
+    const_input_indexes_ = const_input_indexes;
+  }
+  const std::vector<size_t> &get_const_input_indexes() { return const_input_indexes_; }
   std::string id() const { return id_; }
 
  protected:
@@ -123,7 +132,8 @@ class Primitive : public Named {
   bool has_signature_;
   PrimType prim_type_;
   bool record_evaluate_add_attr_;
-  bool is_const_value_;
+  bool is_const_prim_;
+  std::vector<size_t> const_input_indexes_;
   std::string id_{""};
 };
 
@@ -136,7 +146,7 @@ struct PrimitiveEqual {
   bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
     MS_EXCEPTION_IF_NULL(t1);
     MS_EXCEPTION_IF_NULL(t2);
-    return t1->name() == t2->name();
+    return t1 == t2 || t1->name() == t2->name();
   }
 };
 
@@ -144,6 +154,14 @@ struct PrimitiveHasher {
   std::size_t operator()(PrimitivePtr const &prim) const {
     MS_EXCEPTION_IF_NULL(prim);
     return prim->Hash();
+  }
+};
+
+struct PrimitiveTotalEqual {
+  bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
+    MS_EXCEPTION_IF_NULL(t1);
+    MS_EXCEPTION_IF_NULL(t2);
+    return *t1 == *t2;
   }
 };
 }  // namespace mindspore

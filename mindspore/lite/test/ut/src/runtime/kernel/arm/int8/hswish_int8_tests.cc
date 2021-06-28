@@ -16,35 +16,36 @@
 
 #include <iostream>
 #include <memory>
+#include "schema/inner/model_generated.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/activation.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/activation.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/activation_fp32.h"
+#include "nnacl/fp32/activation_fp32.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/hswish_int8.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/include/context.h"
 
 namespace mindspore {
-class TestHSwishInt8 : public mindspore::Common {
+class TestHSwishInt8 : public mindspore::CommonTest {
  public:
   TestHSwishInt8() {}
 };
 
 TEST_F(TestHSwishInt8, HSwish) {
-  lite::tensor::Tensor in_tensor(kNumberTypeInt8, {4, 4});
-  lite::tensor::Tensor out_tensor(kNumberTypeInt8, {4, 4});
+  lite::Tensor in_tensor(kNumberTypeInt8, {4, 4});
+  lite::Tensor out_tensor(kNumberTypeInt8, {4, 4});
 
   int8_t input_data[] = {-116, -105, -93, -35, 23, 35, 46, 104};  // -3.5f, -3.0f, -2.5f, 0.f, 2.5f, 3.0f, 3.5f, 6.0f
   int8_t output_data[8] = {0};
-  in_tensor.SetData(input_data);
-  out_tensor.SetData(output_data);
+  in_tensor.set_data(input_data);
+  out_tensor.set_data(output_data);
 
-  const lite::tensor::QuantArg quant_in = {0.0431373f, -35};   // -4.0 -- 7.0
-  const lite::tensor::QuantArg quant_out = {0.0392157f, -52};  // -3.0 -- 7.0
+  const lite::QuantArg quant_in = {0.0431373f, -35};   // -4.0 -- 7.0
+  const lite::QuantArg quant_out = {0.0392157f, -52};  // -3.0 -- 7.0
   in_tensor.AddQuantParam(quant_in);
   out_tensor.AddQuantParam(quant_out);
 
-  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor};
-  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
+  std::vector<lite::Tensor *> inputs = {&in_tensor};
+  std::vector<lite::Tensor *> outputs = {&out_tensor};
 
   ActivationParameter parameter = {0};
   parameter.op_parameter_.type_ = schema::PrimitiveType_Activation;
@@ -55,11 +56,14 @@ TEST_F(TestHSwishInt8, HSwish) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
 
-  auto ctx = std::make_shared<lite::Context>();
+  auto ctx = std::make_shared<lite::InnerContext>();
+  ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
 
-  auto ret = kernel->Run();
+  auto ret = kernel->Init();
+  EXPECT_EQ(0, ret);
+  ret = kernel->Run();
   EXPECT_EQ(0, ret);
 
   int8_t expect[8] = {-52, -52, -57, -52, 7, 25, 37, 101};  // 0, 0, -0.208333, 0, 2.29167, 3, 3.5, 6
@@ -67,7 +71,7 @@ TEST_F(TestHSwishInt8, HSwish) {
     EXPECT_EQ(output_data[i], expect[i]);
   }
 
-  in_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
+  in_tensor.set_data(nullptr);
+  out_tensor.set_data(nullptr);
 }
 }  // namespace mindspore

@@ -34,6 +34,7 @@ safe_builtins = {
     'slice',
 }
 
+
 class RestrictedUnpickler(pickle.Unpickler):
     """
     Unpickle allowing only few safe classes from the builtins module or numpy
@@ -50,14 +51,24 @@ class RestrictedUnpickler(pickle.Unpickler):
         if module == "numpy":
             return getattr(np, name)
         # Forbid everything else.
-        raise pickle.UnpicklingError("global '%s.%s' is forbidden" %(module, name))
+        raise pickle.UnpicklingError("global '%s.%s' is forbidden" % (module, name))
+
+
 
 def restricted_loads(s):
     """Helper function analogous to pickle.loads()."""
     if isinstance(s, str):
         raise TypeError("can not load pickle from unicode string")
     f = io.BytesIO(s)
-    return RestrictedUnpickler(f, encoding='bytes').load()
+    try:
+        return RestrictedUnpickler(f, encoding='bytes').load()
+    except pickle.UnpicklingError:
+        raise RuntimeError("Not a valid Cifar10 Dataset.")
+    except UnicodeDecodeError:
+        raise RuntimeError("Not a valid Cifar10 Dataset.")
+    except:
+        raise RuntimeError("Unexpected error while Unpickling Cifar10 Dataset.")
+
 
 class Cifar10:
     """
@@ -92,12 +103,14 @@ class Cifar10:
         files = os.listdir(self.path)
         for file in files:
             if re.match("data_batch_*", file):
-                with open(os.path.join(self.path, file), 'rb') as f:       #load train data
+                real_file_path = os.path.realpath(self.path)
+                with open(os.path.join(real_file_path, file), 'rb') as f: # load train data
                     dic = restricted_loads(f.read())
                     images = np.r_[images, dic[b"data"].reshape([-1, 3, 32, 32])]
                     labels.append(dic[b"labels"])
-            elif re.match("test_batch", file):          #load test data
-                with open(os.path.join(self.path, file), 'rb') as f:
+            elif re.match("test_batch", file):                       # load test data
+                real_file_path = os.path.realpath(self.path)
+                with open(os.path.join(real_file_path, file), 'rb') as f:
                     dic = restricted_loads(f.read())
                     test_images = np.array(dic[b"data"].reshape([-1, 3, 32, 32]))
                     test_labels = np.array(dic[b"labels"])

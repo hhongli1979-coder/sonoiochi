@@ -35,6 +35,7 @@ class AdamWeightDecayFusion : public PatternProcessPass {
     m_ = std::make_shared<Var>();
     v_ = std::make_shared<Var>();
     gradient_ = std::make_shared<Var>();
+    u_ = std::make_shared<Var>();
   }
   ~AdamWeightDecayFusion() override = default;
   const BaseRef DefinePattern() const override;
@@ -52,6 +53,7 @@ class AdamWeightDecayFusion : public PatternProcessPass {
   VarPtr m_;
   VarPtr v_;
   VarPtr gradient_;
+  VarPtr u_;
 };
 }  // namespace opt
 }  // namespace mindspore

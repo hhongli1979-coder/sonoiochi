@@ -17,57 +17,45 @@
 #include "tools/converter/parser/tflite/tflite_range_parser.h"
 #include <vector>
 #include <memory>
+#include "ops/range.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteRangeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                              const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                              const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                              schema::CNodeT *op,
-                              TensorCache *tensor_cache,
-                              bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteRangeParser";
-  std::unique_ptr<schema::RangeT> attr(new schema::RangeT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsRangeOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+ops::PrimitiveC *TfliteRangeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Range>();
+
+  prim->set_d_type(0);
+
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  std::vector<int64_t> limit;
+  std::vector<int64_t> delta;
+  int status = GetTfliteData(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, limit);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get range -> limit failed";
+    return nullptr;
+  }
+  if (status == RET_OK) {
+    status = GetTfliteData(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, delta);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "get range -> delta failed";
+      return nullptr;
+    }
+  }
+  if (status == RET_OK) {
+    prim->set_limit(limit.front());
+    prim->set_delta(delta.front());
   }
 
-  auto start_idx = tfliteOp->inputs[1];
-  std::for_each(tfliteTensors[start_idx]->shape.begin(), tfliteTensors[start_idx]->shape.end(), [&](int32_t sha){});
-  auto &start_buf_data = tfliteModelBuffer[tfliteTensors[start_idx]->buffer];
-  auto start_data_ptr = start_buf_data->data.data();
-  attr->start = *(static_cast<int32_t *>(static_cast<void *>(start_data_ptr)));
-
-  auto limit_idx = tfliteOp->inputs[2];
-  std::for_each(tfliteTensors[limit_idx]->shape.begin(), tfliteTensors[limit_idx]->shape.end(), [&](int32_t sha){});
-  auto &limit_buf_data = tfliteModelBuffer[tfliteTensors[limit_idx]->buffer];
-  auto limit_data_ptr = limit_buf_data->data.data();
-  attr->limit = *(static_cast<int32_t *>(static_cast<void *>(limit_data_ptr)));
-
-  if (tfliteOp->inputs.size() > 2) {
-    auto delta_idx = tfliteOp->inputs[3];
-    std::for_each(tfliteTensors[delta_idx]->shape.begin(), tfliteTensors[delta_idx]->shape.end(), [&](int32_t sha){});
-    auto &delta_buf_data = tfliteModelBuffer[tfliteTensors[delta_idx]->buffer];
-    auto delta_data_ptr = delta_buf_data->data.data();
-    attr->delta = *(static_cast<int32_t *>(static_cast<void *>(delta_data_ptr)));
-  } else {
-    attr->delta = 0;    // default
-  }
-
-  attr->dType = 0;   // default
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Range;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
-TfliteNodeRegister g_tfliteRangeParser("Range", new TfliteRangeParser());
+TfliteNodeRegister g_tfliteRangeParser(tflite::BuiltinOperator_RANGE, new TfliteRangeParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

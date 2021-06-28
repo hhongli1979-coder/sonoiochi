@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 #include <memory>
 #include <map>
+#include <set>
 #include <vector>
 #include <unordered_map>
 #include <string>
@@ -35,7 +36,7 @@
 #include "ir/tensor.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "utils/config_manager.h"
-#include "transform/graph_ir/op_declare.h"
+#include "transform/graph_ir/op_adapter.h"
 #include "graph/operator_reg.h"
 #ifdef OPEN_SOURCE
 #include "ge/client/ge_api.h"
@@ -43,60 +44,12 @@
 #include "external/ge/ge_api.h"
 #endif
 #include "graph/tensor.h"
-#include "ops/all_ops.h"
+#include "ops/hcom_ops.h"
 
 namespace mindspore {
 namespace transform {
-class OpAdapterDesc {
- public:
-  OpAdapterDesc() : train_(nullptr), infer_(nullptr) {}
-
-  OpAdapterDesc(const OpAdapterPtr &train, const OpAdapterPtr &infer) : train_(train), infer_(infer) {}
-
-  explicit OpAdapterDesc(const OpAdapterPtr &common) : train_(common), infer_(common) {}
-
-  OpAdapterDesc(const OpAdapterDesc &desc) {
-    this->train_ = desc.train_;
-    this->infer_ = desc.infer_;
-  }
-
-  OpAdapterDesc(OpAdapterDesc &&desc) {
-    this->train_ = desc.train_;
-    this->infer_ = desc.infer_;
-    desc.train_ = nullptr;
-    desc.infer_ = nullptr;
-  }
-
-  ~OpAdapterDesc() = default;
-
-  OpAdapterPtr Get(bool train) const { return train ? train_ : infer_; }
-
-  OpAdapterDesc &operator=(const OpAdapterDesc &desc) {
-    if (this != &desc) {
-      this->train_ = desc.train_;
-      this->infer_ = desc.infer_;
-    }
-    return *this;
-  }
-
-  OpAdapterDesc &operator=(OpAdapterDesc &&desc) {
-    if (this != &desc) {
-      this->train_ = desc.train_;
-      this->infer_ = desc.infer_;
-      desc.train_ = nullptr;
-      desc.infer_ = nullptr;
-    }
-    return *this;
-  }
-
- private:
-  OpAdapterPtr train_;
-  OpAdapterPtr infer_;
-};
-
-using OpAdapterDescPtr = std::shared_ptr<OpAdapterDesc>;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<tensor::Tensor>>;
-
+using HcomBroadcast = ge::op::HcomBroadcast;
 class DfGraphConvertor {
  public:
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph)
@@ -118,12 +71,8 @@ class DfGraphConvertor {
 
   ~DfGraphConvertor() {}
 
-  static void RegisterAdapter(const std::string &name, OpAdapterPtr adpt) {
-    get_adpt_map()[name] = std::make_shared<OpAdapterDesc>(adpt);
-  }
-  static void RegisterAdapter(const std::string &name, OpAdapterPtr train_adpt, OpAdapterPtr infer_adpt) {
-    get_adpt_map()[name] = std::make_shared<OpAdapterDesc>(train_adpt, infer_adpt);
-  }
+  static void RegisterAdapter(const std::string &name, OpAdapterPtr adpt);
+  static void RegisterAdapter(const std::string &name, OpAdapterPtr train_adpt, OpAdapterPtr infer_adpt);
 
   void DrawComputeGraph(const std::string &name) {
     std::ofstream fout(name);
@@ -174,7 +123,6 @@ class DfGraphConvertor {
   static OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
   int ErrCode() const { return static_cast<int>(error_); }
 
-  static std::unordered_map<std::string, OpAdapterDescPtr> &get_adpt_map();
   bool is_training() const { return training_; }
   void set_training(bool is_training) { training_ = is_training; }
 
@@ -188,35 +136,28 @@ class DfGraphConvertor {
   std::ostringstream restore_checkpoint_sout_;
   std::unordered_map<AnfNode *, std::string> op_draw_name_;
 
-  AnfNodePtr TraceTupleGetItem(const CNodePtr &node, unsigned int *index);
-  AnfNodePtr TraceMakeTuple(const CNodePtr &node, unsigned int index);
+  AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
+  AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index);
   AnfNodePtr TraceDepend(const CNodePtr &node);
   OutHandler TraceRealOp(AnfNodePtr node);
-  OutHandler GetHandler(const AnfNodePtr &node, const std::stack<unsigned int> &index_stack, AnfNode *const draw_index);
+  OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
   std::vector<OperatorPtr> ConvertDependNode(AnfNodePtr node);
   AnfNodePtr GetRealOpNode(AnfNodePtr node);
-  std::vector<AnfNodePtr> GetDependNodes(const AnfNodePtr &node);
   OperatorPtr ConvertParameter(AnfNodePtr node);
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void GetCaseNodeInput(const CNodePtr node, const CNodePtr input_node);
   void ConvertTupleGetItem(const CNodePtr node);
-  void GetDependOnParameterUse(const CNodePtr &node, const AnfNodePtr &src_node, const AnfNodePtr &dest_node,
-                               const std::shared_ptr<std::vector<OperatorPtr>> &src_ops_list,
-                               const std::shared_ptr<std::vector<OperatorPtr>> &dst_ops_list);
-  bool GetControlDependList(const CNodePtr &node, const std::shared_ptr<std::vector<OperatorPtr>> &src_ops_list,
-                            const std::shared_ptr<std::vector<OperatorPtr>> &dst_ops_list);
-  void DrawControlDepend(const AnfNodePtr &src_node, const AnfNodePtr &dest_node);
-  void ConvertControlDependNode(const CNodePtr node);
   void ConvertMakeTuple(const CNodePtr node);
+  void ConvertTopK(const CNodePtr node);
   bool CheckCNode(const std::string &name, const CNodePtr node);
   void TraceOutput(AnfNodePtr node);
   void TraceOutputFromParameter(const AnfNodePtr &anf_out);
   void TraceOutputFromTupleGetItem(const AnfNodePtr &anf_out);
   void SetNodeInput(AnfNodePtr node);
-  void SetOpControlInput(const AnfNodePtr node);
+  void SetOpControlInput(const AnfNodePtr &node);
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(AnfNodePtr node);
   void ProcessSubgraph(AnfNodePtr node, const std::vector<AnfNodePtr> &inputs);
@@ -224,6 +165,20 @@ class DfGraphConvertor {
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
+  OperatorPtr ToOperatorPtr(const AnfNodePtr &node);
+  bool IsSourceEdgeNode(const AnfNodePtr &node);
+  bool IsControlEdgeNode(const AnfNodePtr &node);
+  void AddEdgeForLoad(const AnfNodePtr &node);
+  void AddEdgeToCache(const AnfNodePtr &src, const AnfNodePtr &dest);
+  void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top);
+  AnfNodePtr ParseLoadInput(const CNodePtr &cnode);
+  void AutoMonadSetControlInput(const AnfNodePtr &node);
+  void AutoMonadCollectInput(const AnfNodePtr &node);
+  void AutoMonadSetInput(const AnfNodePtr &node);
+  void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
+                       int index);
+  void UpdateTupleOutCache(void);
+  AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
@@ -233,7 +188,8 @@ class DfGraphConvertor {
   std::shared_ptr<DfGraph> broadcast_graph_{nullptr};
   std::unordered_map<AnfNode *, DfGraph> branches_map_;
   std::unordered_map<AnfNode *, OperatorPtr> op_cache_;
-  std::unordered_map<AnfNode *, std::vector<ControlEdge>> control_depend_cache_;
+  std::unordered_map<AnfNode *, std::vector<ControlEdge>> control_edge_cache_;
+  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> monad_control_edge_cache_;
   /* record "tuple_getitem"<->"out_handler" mapping */
   std::unordered_map<AnfNode *, OutHandler> out_handle_cache_;
   /* record "make_tuple"<->"out_handler vector" mapping */

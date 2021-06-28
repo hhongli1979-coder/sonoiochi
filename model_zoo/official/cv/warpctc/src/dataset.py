@@ -16,12 +16,12 @@
 import os
 import math as m
 import numpy as np
-import mindspore.common.dtype as mstype
-import mindspore.dataset.engine as de
-import mindspore.dataset.transforms.c_transforms as c
-import mindspore.dataset.transforms.vision.c_transforms as vc
 from PIL import Image
-from src.config import config as cf
+import mindspore.common.dtype as mstype
+import mindspore.dataset as ds
+import mindspore.dataset.transforms.c_transforms as c
+import mindspore.dataset.vision.c_transforms as vc
+from src.model_utils.config import config
 
 
 class _CaptchaDataset:
@@ -41,7 +41,7 @@ class _CaptchaDataset:
         self.img_names = [i for i in os.listdir(img_root_dir) if i.endswith('.png')]
         self.max_captcha_digits = max_captcha_digits
         self.target = device_target
-        self.blank = 10 if self.target == 'Ascend' else 0
+        self.blank = 10
         self.label_length = [len(os.path.splitext(n)[0].split('-')[-1]) for n in self.img_names]
 
     def __len__(self):
@@ -55,16 +55,16 @@ class _CaptchaDataset:
         image = np.array(im)
         label_str = os.path.splitext(img_name)[0]
         label_str = label_str[label_str.find('-') + 1:]
-        if self.target == 'Ascend':
-            label = [int(i) for i in label_str]
-            label.extend([int(self.blank)] * (self.max_captcha_digits - len(label)))
-        else:
-            label = [int(i) + 1 for i in label_str]
-            length = len(label)
-            label.extend([int(self.blank)] * (self.max_captcha_digits - len(label)))
-            label.append(length)
+        label = [int(i) for i in label_str]
+        label.extend([int(self.blank)] * (self.max_captcha_digits - len(label)))
         label = np.array(label)
         return image, label
+
+
+def transpose_hwc2whc(image):
+    """transpose image from HWC to WHC"""
+    image = np.transpose(image, (1, 0, 2))
+    return image
 
 
 def create_dataset(dataset_path, batch_size=1, num_shards=1, shard_id=0, device_target='Ascend'):
@@ -72,27 +72,36 @@ def create_dataset(dataset_path, batch_size=1, num_shards=1, shard_id=0, device_
      create train or evaluation dataset for warpctc
 
      Args:
-        dataset_path(int): dataset path
+        dataset_path(str): dataset path
         batch_size(int): batch size of generated dataset, default is 1
         num_shards(int): number of devices
         shard_id(int): rank id
         device_target(str): platform of training, support Ascend and GPU
      """
 
-    dataset = _CaptchaDataset(dataset_path, cf.max_captcha_digits, device_target)
-    ds = de.GeneratorDataset(dataset, ["image", "label"], shuffle=True, num_shards=num_shards, shard_id=shard_id)
-    ds.set_dataset_size(m.ceil(len(dataset) / num_shards))
+    dataset = _CaptchaDataset(dataset_path, config.max_captcha_digits, device_target)
+    data_set = ds.GeneratorDataset(dataset, ["image", "label"], shuffle=True, num_shards=num_shards, shard_id=shard_id)
     image_trans = [
         vc.Rescale(1.0 / 255.0, 0.0),
         vc.Normalize([0.9010, 0.9049, 0.9025], std=[0.1521, 0.1347, 0.1458]),
-        vc.Resize((m.ceil(cf.captcha_height / 16) * 16, cf.captcha_width)),
+        vc.Resize((m.ceil(config.captcha_height / 16) * 16, config.captcha_width)),
+        c.TypeCast(mstype.float16)
+    ]
+    image_trans_gpu = [
+        vc.Rescale(1.0 / 255.0, 0.0),
+        vc.Normalize([0.9010, 0.9049, 0.9025], std=[0.1521, 0.1347, 0.1458]),
+        vc.Resize((m.ceil(config.captcha_height / 16) * 16, config.captcha_width)),
         vc.HWC2CHW()
     ]
     label_trans = [
         c.TypeCast(mstype.int32)
     ]
-    ds = ds.map(input_columns=["image"], num_parallel_workers=8, operations=image_trans)
-    ds = ds.map(input_columns=["label"], num_parallel_workers=8, operations=label_trans)
+    if device_target == 'Ascend':
+        data_set = data_set.map(operations=image_trans, input_columns=["image"], num_parallel_workers=8)
+        data_set = data_set.map(operations=transpose_hwc2whc, input_columns=["image"], num_parallel_workers=8)
+    else:
+        data_set = data_set.map(operations=image_trans_gpu, input_columns=["image"], num_parallel_workers=8)
+    data_set = data_set.map(operations=label_trans, input_columns=["label"], num_parallel_workers=8)
 
-    ds = ds.batch(batch_size, drop_remainder=True)
-    return ds
+    data_set = data_set.batch(batch_size, drop_remainder=True)
+    return data_set

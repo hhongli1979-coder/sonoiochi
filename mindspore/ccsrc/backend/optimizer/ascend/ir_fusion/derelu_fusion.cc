@@ -30,10 +30,8 @@ const size_t kReluV2OutputNum = 2;
 
 CNodePtr GetRelu(const CNodePtr &relu_grad) {
   MS_EXCEPTION_IF_NULL(relu_grad);
-  if (relu_grad->size() != kReluGradInputNum) {
-    MS_LOG_EXCEPTION << "ReluGrad has wrong input size " << relu_grad->size();
-  }
-  auto relu_anf = relu_grad->input(2);
+  CheckCNodeInputSize(relu_grad, kReluGradInputTensorNum);
+  auto relu_anf = relu_grad->input(kIndex2);
   MS_EXCEPTION_IF_NULL(relu_anf);
   return relu_anf->cast<CNodePtr>();
 }
@@ -41,30 +39,38 @@ CNodePtr GetRelu(const CNodePtr &relu_grad) {
 CNodePtr CreateReluV2(const FuncGraphPtr &graph, const CNodePtr &relu) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(relu);
-  if (relu->size() != kReluInputNum) {
-    MS_LOG_EXCEPTION << "Relu has wrong input size " << relu->size();
-  }
-
+  CheckCNodeInputSize(relu, kReluInputTensorNum);
+  constexpr auto kMaskShapeSize = 4;
   auto prim = std::make_shared<Primitive>(kReluV2OpName);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), relu->input(1)};
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), relu->input(kIndex1)};
   auto new_node = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(relu->scope());
 
   // ReluV2's 2rd output is mask whose data type is uint8
   TypeId mask_dtype = kNumberTypeUInt8;
+  if (AnfAlgo::IsDynamicShape(relu)) {
+    return nullptr;
+  }
   std::vector<size_t> mask_shape = AnfAlgo::GetOutputInferShape(relu, 0);
-  if (mask_shape.size() != 4) {
+  if (mask_shape.size() != kMaskShapeSize) {
     MS_LOG(DEBUG) << "relu's infer shape size not equal 4";
     return nullptr;
   }
   auto input_dtype = AnfAlgo::GetPrevNodeOutputInferDataType(relu, 0);
+  constexpr auto kMultiplierInt8 = 31;
+  constexpr auto kDivisorInt8 = 32;
+  constexpr auto kMultiplier = 15;
+  constexpr auto kDivisor = 16;
+  constexpr auto kThirdShapeInt8 = 4;
+  constexpr auto kThirdShape = 2;
+
   if (input_dtype == kNumberTypeUInt8 || input_dtype == kNumberTypeInt8) {
-    mask_shape[1] = (mask_shape[1] + 31) / 32;
-    mask_shape.push_back(4);
+    mask_shape[1] = (mask_shape[1] + kMultiplierInt8) / kDivisorInt8;
+    mask_shape.push_back(kThirdShapeInt8);
   } else {
-    mask_shape[1] = (mask_shape[1] + 15) / 16;
-    mask_shape.push_back(2);
+    mask_shape[1] = (mask_shape[1] + kMultiplier) / kDivisor;
+    mask_shape.push_back(kThirdShape);
   }
 
   auto types = {AnfAlgo::GetOutputInferDataType(relu, 0), mask_dtype};

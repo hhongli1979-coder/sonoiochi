@@ -17,7 +17,6 @@
 #include "frontend/parallel/ops_info/loss_info.h"
 
 #include <algorithm>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -29,12 +28,8 @@
 namespace mindspore {
 namespace parallel {
 Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::parallel::StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Invalid strategy.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Invalid strategy.";
-    }
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " : Invalid strategy.";
     return FAILED;
   }
 
@@ -46,25 +41,18 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
     return FAILED;
   }
 
-  int32_t axis_index = axis_;
+  int64_t axis_index = axis_;
   if (axis_ < 0) {
     size_t input_dim = inputs_shape_.at(0).size();
-    axis_index = static_cast<int32_t>(input_dim) + axis_;
+    axis_index = static_cast<int64_t>(input_dim) + axis_;
   }
 
-  int64_t input_axis_strategy = input_strategy.at(IntToSize(axis_index));
-  int64_t label_axis_strategy = label_strategy.at(IntToSize(axis_index));
+  int64_t input_axis_strategy = input_strategy.at(LongToSize(axis_index));
+  int64_t label_axis_strategy = label_strategy.at(LongToSize(axis_index));
   // Dimension corresponding to axis is un-splittable
   if ((input_axis_strategy != MIN_SLICE_NUM) && (label_axis_strategy != MIN_SLICE_NUM)) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_
-                    << " : The strategy corresponding to axis dimension is not 1, input: " << input_axis_strategy
-                    << ", label: " << label_axis_strategy;
-    } else {
-      MS_LOG(ERROR) << name_
-                    << " : The strategy corresponding to axis dimension is not 1, input: " << input_axis_strategy
-                    << ", label: " << label_axis_strategy;
-    }
+    MS_LOG(ERROR) << name_ << " : The strategy corresponding to axis dimension is not 1, input: " << input_axis_strategy
+                  << ", label: " << label_axis_strategy;
     return FAILED;
   }
 
@@ -104,41 +92,6 @@ Status SoftmaxCrossEntropyWithLogitsInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status SoftmaxCrossEntropyWithLogitsInfo::InferTensorInfo() {
-  // infer tensor shape
-  Shape input_shape = inputs_shape_.at(0);
-  Shape first_output_shape = outputs_shape_.at(0);
-
-  // infer slice shape
-  Shapes inputs_slice_shape, outputs_slice_shape;
-  Strategys inputs_strategy = strategy_->GetInputDim();
-  Strategys outputs_strategy = {{inputs_strategy[0][0]}, inputs_strategy.at(0)};
-  if (InferSliceShape(inputs_strategy, outputs_strategy, &inputs_slice_shape, &outputs_slice_shape) != SUCCESS) {
-    return FAILED;
-  }
-  Shape input_slice_shape = inputs_slice_shape.at(0);
-  Shape first_output_slice_shape = outputs_slice_shape.at(0);
-
-  TensorMap input_tensor_map = inputs_tensor_map_.at(0);
-  TensorMap first_output_tensor_map = outputs_tensor_map_.at(0);
-
-  TensorLayout input_tensor_layout, first_output_tensor_layout;
-  if ((input_tensor_layout.InitFromVector(dev_matrix_shape_, input_tensor_map, input_shape) != SUCCESS) ||
-      (first_output_tensor_layout.InitFromVector(dev_matrix_shape_, first_output_tensor_map, first_output_shape) !=
-       SUCCESS)) {
-    return FAILED;
-  }
-  TensorInfo input_tensor_info(input_tensor_layout, input_shape, input_slice_shape);
-  TensorInfo first_output_tensor_info(first_output_tensor_layout, first_output_shape, first_output_slice_shape);
-
-  inputs_tensor_info_.push_back(input_tensor_info);          // input
-  inputs_tensor_info_.push_back(input_tensor_info);          // label
-  outputs_tensor_info_.push_back(first_output_tensor_info);  // output-0
-  outputs_tensor_info_.push_back(input_tensor_info);         // output-1
-
-  return SUCCESS;
-}
-
 // There are two outputs for SoftmaxCrossEntropyWithLogits, and outputs[1] is used for grad and overload the function.
 Status SoftmaxCrossEntropyWithLogitsInfo::InferAsLossDivisor() {
   if (outputs_tensor_map_.size() != 2) {
@@ -164,11 +117,7 @@ Status SoftmaxCrossEntropyWithLogitsInfo::Init(const StrategyPtr &strategy) {
 
 Status SoftmaxCrossEntropyWithLogitsInfo::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Init for cost model failed.";
-    }
+    MS_LOG(ERROR) << name_ << " : Init for cost model failed.";
     return FAILED;
   }
 
@@ -182,51 +131,27 @@ void SoftmaxCrossEntropyWithLogitsInfo::ReComputeBatchSplitFlagList() {
   }
 }
 
-Status SoftmaxCrossEntropyWithLogitsInfo::GenerateStrategies(int32_t stage_id) {
-  if (GetAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : GetAttrs failed.";
-    return FAILED;
-  }
-  int32_t axis_index = axis_;
+std::vector<StrategyPtr> SoftmaxCrossEntropyWithLogitsInfo::GenerateOpStrategies(int64_t stage_id) {
+  int64_t axis_index = axis_;
   if (axis_ < 0) {
     size_t input_dim = inputs_shape_[0].size();
-    axis_index = static_cast<int32_t>(input_dim) + axis_;
+    axis_index = static_cast<int64_t>(input_dim) + axis_;
   }
-  is_auto_parallel_ = true;
 
   Shape input0_split;
   (void)input0_split.insert(input0_split.begin(), inputs_shape_[0].size(), 1);
-  input0_split[IntToSize(axis_index)] = 0;
+  input0_split[LongToSize(axis_index)] = 0;
   Shapes splittable_inputs = {input0_split, input0_split};
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesWithBroadcast(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Generate strategies failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Generate strategies failed.";
   }
 
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << " : Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-
-  return SUCCESS;
+  return sp_vector;
 }
 
 Status SoftmaxCrossEntropyWithLogitsInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  PrintStrategy(strategy);
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Set cost under strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Set cost under strategy failed.";
-    }
-    return FAILED;
-  }
-  return SUCCESS;
+  return SetCostUnderStrategyBase(strategy);
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,14 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <string>
 
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "ir/anf.h"
+#include "ir/func_graph.h"
 #include "ir/tensor.h"
 #include "ir/manager.h"
 #include "frontend/optimizer/cse.h"
 #include "utils/log_adapter.h"
 #include "utils/hashing.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace pipeline {

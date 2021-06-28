@@ -2,7 +2,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,9 +32,10 @@
 #include "frontend/optimizer/opt.h"
 #include "utils/symbolic.h"
 #include "pybind_api/api_register.h"
-#include "./common.h"
 #include "ir/signature.h"
 #include "debug/trace.h"
+#include "utils/ms_context.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -62,8 +63,6 @@ ElemwiseMap kElemwiseMap = {{"__add__", kPrimScalarAdd}, {"__sub__", kPrimScalar
                             {"__pow__", kPrimScalarPow}, {"__eq__", kPrimScalarEq},   {"__lt__", kPrimScalarLt},
                             {"__gt__", kPrimScalarGt},   {"__ne__", kPrimScalarNe},   {"__le__", kPrimScalarLe},
                             {"__ge__", kPrimScalarGe}};
-
-const MetaFuncGraphPtr kTail = std::make_shared<Tail>("tail");
 
 // copy from python API: reduce.
 // Apply a function of two arguments cumulatively to the items of a sequence,
@@ -124,16 +123,21 @@ void HyperMap::Init() {
                             {"args", SignatureEnumRW::kRWRef, SignatureEnumKind::kKindVarPositional}});
 }
 
-HyperMap::HyperMap(const std::shared_ptr<MultitypeFuncGraph> &fn_leaf)
+HyperMap::HyperMap(bool reverse, const std::shared_ptr<MultitypeFuncGraph> &fn_leaf)
     : MetaFuncGraph("hyper_map"),
       fn_leaf_(fn_leaf),
+      reverse_(reverse),
       broadcast_(false),
       nonleaf_({kObjectTypeList, kObjectTypeTuple, kObjectTypeClass}) {
   Init();
 }
 
 HyperMap::HyperMap(const HyperMap &h)
-    : MetaFuncGraph("hyper_map"), fn_leaf_(h.fn_leaf_), broadcast_(h.broadcast_), nonleaf_(h.nonleaf_) {
+    : MetaFuncGraph("hyper_map"),
+      fn_leaf_(h.fn_leaf_),
+      reverse_(h.reverse_),
+      broadcast_(h.broadcast_),
+      nonleaf_(h.nonleaf_) {
   Init();
 }
 
@@ -149,7 +153,7 @@ AnfNodePtr HyperMap::FullMake(TypePtr, const FuncGraphPtr &func_graph, const Anf
 
   (void)std::transform(arg_map.begin(), arg_map.end(), std::back_inserter(inputs),
                        [](const std::pair<AnfNodePtr, Any> &item) { return item.first; });
-  return func_graph->NewCNode(inputs);
+  return func_graph->NewCNodeInOrder(inputs);
 }
 
 AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
@@ -157,12 +161,23 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
 
-  std::size_t size = type->elements().size();
-  bool is_not_same = std::any_of(arg_map.begin(), arg_map.end(), [size](const std::pair<AnfNodePtr, TypePtr> &item) {
-    auto lhs = std::static_pointer_cast<List>(item.second);
-    MS_EXCEPTION_IF_NULL(lhs);
-    return lhs->elements().size() != size;
-  });
+  size_t size = type->elements().size();
+  size_t num = 0;
+  bool is_not_same =
+    std::any_of(arg_map.begin(), arg_map.end(), [&num, size](const std::pair<AnfNodePtr, TypePtr> &item) {
+      num++;
+      auto lhs = std::static_pointer_cast<List>(item.second);
+      if (lhs == nullptr) {
+        MS_LOG(EXCEPTION) << "The elements[" << num - 1 << "] has wrong type, expected a List, but got "
+                          << item.second->ToString();
+      }
+      if (lhs->elements().size() != size) {
+        MS_LOG(ERROR) << "The elements[" << num - 1 << "] has different length, expected " << size << ", but got "
+                      << lhs->elements().size();
+        return true;
+      }
+      return false;
+    });
   if (is_not_same) {
     MS_LOG(EXCEPTION) << "List in HyperMap should have same length";
   }
@@ -170,25 +185,33 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
   auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
+  constexpr size_t kPrimHoldLen = 1;
   std::vector<AnfNodePtr> inputs;
+  inputs.reserve(size + kPrimHoldLen);
   inputs.push_back(NewValueNode(prim::kPrimMakeList));
 
-  for (int i = 0; i < SizeToInt(size); ++i) {
+  for (size_t i = 0; i < size; i++) {
+    MS_LOG(DEBUG) << "FullMakeList for the " << i << "th element of the target, reverse_: " << reverse_;
     std::vector<AnfNodePtr> inputs2;
     inputs2.push_back(fn_rec);
     if (fn_arg != nullptr) {
       inputs2.push_back(fn_arg);
     }
+    size_t pos = (reverse_ ? (size - 1 - i) : i);
+    (void)std::transform(arg_map.begin(), arg_map.end(), std::back_inserter(inputs2),
+                         [&func_graph, pos](const std::pair<AnfNodePtr, Any> &item) {
+                           return func_graph->NewCNodeInOrder(
+                             {NewValueNode(prim::kPrimListGetItem), item.first, NewValueNode(SizeToLong(pos))});
+                         });
 
-    (void)std::transform(
-      arg_map.begin(), arg_map.end(), std::back_inserter(inputs2),
-      [&func_graph, i](const std::pair<AnfNodePtr, Any> &item) {
-        return func_graph->NewCNode({NewValueNode(prim::kPrimListGetItem), item.first, NewValueNode(i)});
-      });
-
-    inputs.push_back(func_graph->NewCNode(inputs2));
+    auto call_node = func_graph->NewCNodeInOrder(inputs2);
+    if (reverse_) {
+      inputs.insert(inputs.begin() + 1, call_node);
+    } else {
+      inputs.emplace_back(call_node);
+    }
   }
-  return func_graph->NewCNode(inputs);
+  return func_graph->NewCNodeInOrder(inputs);
 }
 
 AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph,
@@ -196,12 +219,23 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
 
-  std::size_t size = type->elements().size();
-  bool is_not_same = std::any_of(arg_map.begin(), arg_map.end(), [size](const std::pair<AnfNodePtr, TypePtr> &item) {
-    auto lhs = std::static_pointer_cast<Tuple>(item.second);
-    MS_EXCEPTION_IF_NULL(lhs);
-    return lhs->elements().size() != size;
-  });
+  size_t size = type->elements().size();
+  size_t num = 0;
+  bool is_not_same =
+    std::any_of(arg_map.begin(), arg_map.end(), [&num, size](const std::pair<AnfNodePtr, TypePtr> &item) {
+      num++;
+      auto lhs = std::static_pointer_cast<Tuple>(item.second);
+      if (lhs == nullptr) {
+        MS_LOG(EXCEPTION) << "The elements[" << num - 1 << "] has wrong type, expected a Tuple, but got "
+                          << item.second->ToString();
+      }
+      if (lhs->elements().size() != size) {
+        MS_LOG(ERROR) << "The elements[" << num - 1 << "] has different length, expected " << size << ", but got "
+                      << lhs->elements().size();
+        return true;
+      }
+      return false;
+    });
   if (is_not_same) {
     MS_LOG(EXCEPTION) << "tuple in HyperMap should have same length";
   }
@@ -209,24 +243,33 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
   auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
+  constexpr size_t kPrimHoldLen = 1;
   std::vector<AnfNodePtr> inputs;
+  inputs.reserve(size + kPrimHoldLen);
   inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
 
-  for (int i = 0; i < SizeToInt(size); ++i) {
+  for (size_t i = 0; i < size; i++) {
+    MS_LOG(DEBUG) << "FullMakeTuple for the " << i << "th element of the target, reverse_: " << reverse_;
     std::vector<AnfNodePtr> inputs2;
     inputs2.push_back(fn_rec);
     if (fn_arg != nullptr) {
       inputs2.push_back(fn_arg);
     }
+    size_t pos = (reverse_ ? (size - 1 - i) : i);
+    (void)std::transform(arg_map.begin(), arg_map.end(), std::back_inserter(inputs2),
+                         [&func_graph, &pos](std::pair<AnfNodePtr, Any> item) {
+                           return func_graph->NewCNodeInOrder(
+                             {NewValueNode(prim::kPrimTupleGetItem), item.first, NewValueNode(SizeToLong(pos))});
+                         });
 
-    (void)std::transform(
-      arg_map.begin(), arg_map.end(), std::back_inserter(inputs2), [&func_graph, &i](std::pair<AnfNodePtr, Any> item) {
-        return func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item.first, NewValueNode(i)});
-      });
-
-    inputs.push_back(func_graph->NewCNode(inputs2));
+    auto call_node = func_graph->NewCNodeInOrder(inputs2);
+    if (reverse_) {
+      inputs.insert(inputs.begin() + 1, call_node);
+    } else {
+      inputs.emplace_back(call_node);
+    }
   }
-  return func_graph->NewCNode(inputs);
+  return func_graph->NewCNodeInOrder(inputs);
 }
 
 AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Class> &type, const FuncGraphPtr &func_graph,
@@ -234,30 +277,40 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Class> &type, const FuncGrap
   MS_EXCEPTION_IF_NULL(type);
   MS_EXCEPTION_IF_NULL(func_graph);
 
+  std::size_t attrSize = type->GetAttributes().size();
+  constexpr size_t kPrimAndTypeLen = 2;
   std::vector<AnfNodePtr> inputs;
+  inputs.reserve(attrSize + kPrimAndTypeLen);
   inputs.push_back(NewValueNode(prim::kPrimMakeRecord));
   inputs.push_back(NewValueNode(type));
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
   auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
-  std::size_t attrSize = type->GetAttributes().size();
-  for (std::size_t i = 0; i < attrSize; ++i) {
+  for (std::size_t i = 0; i < attrSize; i++) {
+    MS_LOG(DEBUG) << "FullMakeClass for the " << i << "th element of the target, reverse_: " << reverse_;
     std::vector<AnfNodePtr> inputs2;
     inputs2.push_back(fn_rec);
     if (fn_arg) {
       inputs2.push_back(fn_arg);
     }
 
-    int j = 0;
-    for (auto item : arg_map) {
-      inputs2.push_back(func_graph->NewCNode({NewValueNode(prim::kPrimGetAttr), item.first, NewValueNode(j)}));
-      j++;
+    size_t size = arg_map.size();
+    for (size_t j = 0; j < size; j++) {
+      size_t pos = (reverse_ ? (size - 1 - j) : j);
+      auto &item = arg_map[pos];
+      inputs2.push_back(
+        func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimGetAttr), item.first, NewValueNode(SizeToLong(pos))}));
     }
 
-    inputs.push_back(func_graph->NewCNode(inputs2));
+    auto call_node = func_graph->NewCNodeInOrder(inputs2);
+    if (reverse_) {
+      inputs.insert(inputs.begin() + 2, call_node);
+    } else {
+      inputs.emplace_back(call_node);
+    }
   }
-  return func_graph->NewCNode(inputs);
+  return func_graph->NewCNodeInOrder(inputs);
 }
 
 AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) {
@@ -285,7 +338,7 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
       std::ostringstream oss;
       oss << "There are " << arg_map.size() << " inputs of `" << name_ << "`, corresponding type info:\n"
           << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
-      int idx = 0;
+      int64_t idx = 0;
       for (auto &item : arg_map) {
         oss << ++idx << ": " << item.second->ToString() << "\n";
       }
@@ -321,8 +374,8 @@ ArgsPairList HyperMap::Harmonize(const FuncGraphPtr &func_graph, const ArgsPairL
     for (auto &item : args_spec_list) {
       if (!IsSubType(item.second, type_tensor)) {
         TypePtr type_tensor_ele = std::make_shared<TensorType>(item.second);
-        ret.push_back(
-          std::make_pair(func_graph->NewCNode({NewValueNode(prim::kPrimScalarToArray), item.first}), type_tensor_ele));
+        ret.push_back(std::make_pair(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimScalarToArray), item.first}),
+                                     type_tensor_ele));
       } else {
         ret.push_back(std::make_pair(item.first, item.second));
       }
@@ -333,28 +386,28 @@ ArgsPairList HyperMap::Harmonize(const FuncGraphPtr &func_graph, const ArgsPairL
 }
 
 FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_spec_list) {
-  FuncGraphPtr ptrGraph = std::make_shared<FuncGraph>();
-  ptrGraph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  ptrGraph->set_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER, true);
-  ptrGraph->debug_info()->set_name("hyper_map");
+  FuncGraphPtr ptr_graph = std::make_shared<FuncGraph>();
+  ptr_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  ptr_graph->set_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER, true);
+  ptr_graph->debug_info()->set_name("hyper_map");
 
   AnfNodePtr ptrFnArg = nullptr;
   std::size_t i = 0;
   ArgsPairList argmap;
   ArgsPairList argmap2;
   if (fn_leaf_ == nullptr) {
-    ptrFnArg = ptrGraph->add_parameter();
+    ptrFnArg = ptr_graph->add_parameter();
     i = 1;
   }
 
   std::size_t size = args_spec_list.size();
   for (; i < size; ++i) {
-    argmap.push_back(std::make_pair(ptrGraph->add_parameter(), args_spec_list[i]));
+    argmap.push_back(std::make_pair(ptr_graph->add_parameter(), args_spec_list[i]));
   }
 
-  argmap2 = Harmonize(ptrGraph, argmap);
-  ptrGraph->set_output(Make(ptrGraph, ptrFnArg, argmap2));
-  return ptrGraph;
+  argmap2 = Harmonize(ptr_graph, argmap);
+  ptr_graph->set_output(Make(ptr_graph, ptrFnArg, argmap2));
+  return ptr_graph;
 }
 
 abstract::AbstractBasePtrList HyperMap::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
@@ -381,12 +434,13 @@ abstract::AbstractBasePtrList HyperMap::NormalizeArgs(const AbstractBasePtrList 
 
 REGISTER_PYBIND_DEFINE(HyperMap_, ([](const py::module *m) {
                          (void)py::class_<HyperMapPy, MetaFuncGraph, std::shared_ptr<HyperMapPy>>(*m, "HyperMap_")
-                           .def(py::init<std::shared_ptr<MultitypeFuncGraph>>(), py::arg("leaf"))
-                           .def(py::init<>());
+                           .def(py::init<bool, std::shared_ptr<MultitypeFuncGraph>>(), py::arg("reverse"),
+                                py::arg("ops"))
+                           .def(py::init<bool>(), py::arg("reverse"));
                        }));
 
-FuncGraphPtr Tail::GenerateTupleFuncGraph(const abstract::AbstractTuplePtr &a_tuple) {
-  MS_EXCEPTION_IF_NULL(a_tuple);
+FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &sequeue) const {
+  MS_EXCEPTION_IF_NULL(sequeue);
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
   ret->set_flag(FUNC_GRAPH_FLAG_CORE, true);
@@ -394,34 +448,42 @@ FuncGraphPtr Tail::GenerateTupleFuncGraph(const abstract::AbstractTuplePtr &a_tu
   AnfNodePtr ptrTup = ret->add_parameter();
 
   std::vector<AnfNodePtr> elems;
-  elems.push_back(NewValueNode(prim::kPrimMakeTuple));
-
-  int tuple_size = SizeToInt(a_tuple->size());
-  for (int i = 1; i < tuple_size; ++i) {
-    elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimTupleGetItem), ptrTup, NewValueNode(i)}));
+  PrimitivePtr op = nullptr;
+  if (sequeue->isa<AbstractTuple>()) {
+    elems.push_back(NewValueNode(prim::kPrimMakeTuple));
+    op = prim::kPrimTupleGetItem;
+  } else {
+    elems.push_back(NewValueNode(prim::kPrimMakeList));
+    op = prim::kPrimListGetItem;
   }
 
-  ret->set_output(ret->NewCNode(elems));
-  return ret;
-}
+  if (tail_type_ == kGradFirst) {
+    if (sequeue->size() > 1 && (*sequeue)[1] != nullptr &&
+        ((*sequeue)[1]->isa<abstract::AbstractUndetermined>() ||
+         (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && (*sequeue)[1]->BuildType() != nullptr &&
+          (*sequeue)[1]->BuildType()->isa<Number>()))) {
+      ret->set_output(ret->NewCNode({NewValueNode(op), ptrTup, NewValueNode(SizeToLong(1))}));
+    } else {
+      ret->set_output(NewValueNode(std::make_shared<ValueTuple>(std::vector<ValuePtr>{})));
+    }
 
-FuncGraphPtr Tail::GenerateListFuncGraph(const abstract::AbstractListPtr &a_list) {
-  MS_EXCEPTION_IF_NULL(a_list);
-
-  FuncGraphPtr ret = std::make_shared<FuncGraph>();
-  ret->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  ret->debug_info()->set_name("tail");
-  AnfNodePtr ptrList = ret->add_parameter();
-
-  std::vector<AnfNodePtr> elems;
-  elems.push_back(NewValueNode(prim::kPrimMakeList));
-
-  int list_size = SizeToInt(a_list->size());
-  for (int i = 1; i < list_size; ++i) {
-    elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimListGetItem), ptrList, NewValueNode(i)}));
+    return ret;
   }
 
-  ret->set_output(ret->NewCNode(elems));
+  for (size_t i = 1; i < sequeue->size(); ++i) {
+    if (tail_type_ == kGradAll) {
+      MS_EXCEPTION_IF_NULL((*sequeue)[i]);
+      if ((*sequeue)[i]->isa<abstract::AbstractUndetermined>() ||
+          (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && (*sequeue)[i]->BuildType() != nullptr &&
+           (*sequeue)[i]->BuildType()->isa<Number>())) {
+        elems.push_back(ret->NewCNodeInOrder({NewValueNode(op), ptrTup, NewValueNode(SizeToLong(i))}));
+      }
+    } else {
+      elems.push_back(ret->NewCNodeInOrder({NewValueNode(op), ptrTup, NewValueNode(SizeToLong(i))}));
+    }
+  }
+
+  ret->set_output(ret->NewCNodeInOrder(elems));
   return ret;
 }
 
@@ -431,14 +493,8 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
   }
 
   AbstractBasePtr a = args_spec_list[0];
-  abstract::AbstractTuplePtr a_tuple = dyn_cast<AbstractTuple>(a);
-  if (a_tuple != nullptr) {
-    return GenerateTupleFuncGraph(a_tuple);
-  }
-
-  abstract::AbstractListPtr a_list = dyn_cast<AbstractList>(a);
-  if (a_list != nullptr) {
-    return GenerateListFuncGraph(a_list);
+  if (a->isa<AbstractTuple>() || a->isa<AbstractList>()) {
+    return GenerateSequeueFuncGraph(a->cast<abstract::AbstractSequeuePtr>());
   }
 
   MS_LOG(EXCEPTION) << "arg0 must be AbstractTuple or AbstractList, but: " << a->ToString();
@@ -450,7 +506,7 @@ REGISTER_PYBIND_DEFINE(
   }));
 
 FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  int tuple_size = SizeToInt(args_spec_list.size());
+  int64_t tuple_size = SizeToLong(args_spec_list.size());
 
   std::ostringstream ss;
   ss << "▶make_tuple_" << tuple_size;
@@ -459,12 +515,12 @@ FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
 
   std::vector<AnfNodePtr> params;
   params.push_back(NewValueNode(prim::kPrimMakeTuple));
-  for (int i = 0; i < tuple_size; ++i) {
+  for (int64_t i = 0; i < tuple_size; ++i) {
     params.push_back(fg->add_parameter());
   }
 
   // make fprob first result, maketuple's forward result.
-  AnfNodePtr out = fg->NewCNode(params);
+  AnfNodePtr out = fg->NewCNodeInOrder(params);
 
   // make fprob second result, maketuple's backward function.
   FuncGraphPtr b = std::make_shared<FuncGraph>();
@@ -477,21 +533,21 @@ FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
   std::vector<AnfNodePtr> grads;
   grads.push_back(NewValueNode(prim::kPrimMakeTuple));
   grads.push_back(NewValueNode(newenv));
-  for (int i = 0; i < tuple_size; ++i) {
-    grads.push_back(b->NewCNode({NewValueNode(prim::kPrimTupleGetItem), dout, NewValueNode(i)}));
+  for (int64_t i = 0; i < tuple_size; ++i) {
+    grads.push_back(b->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dout, NewValueNode(i)}));
   }
 
   b->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  b->set_output(b->NewCNode(grads));
+  b->set_output(b->NewCNodeInOrder(grads));
 
   fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  fg->set_output(fg->NewCNode({NewValueNode(prim::kPrimMakeTuple), out, NewValueNode(b)}));
+  fg->set_output(fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), out, NewValueNode(b)}));
   (void)fg->transforms().emplace("primal", FuncGraphTransform(prim::kPrimMakeTuple));
   return fg;
 }
 
 FuncGraphPtr MakeListGradient::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  int list_size = SizeToInt(args_spec_list.size());
+  int64_t list_size = SizeToLong(args_spec_list.size());
 
   std::ostringstream ss;
   ss << "▶make_list_" << list_size;
@@ -500,12 +556,12 @@ FuncGraphPtr MakeListGradient::GenerateFuncGraph(const AbstractBasePtrList &args
 
   std::vector<AnfNodePtr> params;
   params.push_back(NewValueNode(prim::kPrimMakeList));
-  for (int i = 0; i < list_size; ++i) {
+  for (int64_t i = 0; i < list_size; ++i) {
     params.push_back(fg->add_parameter());
   }
 
   // make fprob first result, maketuple's forward result.
-  AnfNodePtr out = fg->NewCNode(params);
+  AnfNodePtr out = fg->NewCNodeInOrder(params);
 
   // make fprob second result, maketuple's backward function.
   FuncGraphPtr b = std::make_shared<FuncGraph>();
@@ -518,15 +574,15 @@ FuncGraphPtr MakeListGradient::GenerateFuncGraph(const AbstractBasePtrList &args
   std::vector<AnfNodePtr> grads;
   grads.push_back(NewValueNode(prim::kPrimMakeTuple));
   grads.push_back(NewValueNode(newenv));
-  for (int i = 0; i < list_size; ++i) {
-    grads.push_back(b->NewCNode({NewValueNode(prim::kPrimListGetItem), dout, NewValueNode(i)}));
+  for (int64_t i = 0; i < list_size; ++i) {
+    grads.push_back(b->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), dout, NewValueNode(i)}));
   }
 
   b->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  b->set_output(b->NewCNode(grads));
+  b->set_output(b->NewCNodeInOrder(grads));
 
   fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  fg->set_output(fg->NewCNode({NewValueNode(prim::kPrimMakeTuple), out, NewValueNode(b)}));
+  fg->set_output(fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), out, NewValueNode(b)}));
   (void)fg->transforms().emplace("primal", FuncGraphTransform(prim::kPrimMakeList));
   return fg;
 }
@@ -541,108 +597,93 @@ GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_
   }
 }
 
-FuncGraphPtr GradOperation::GetGrad(AnfNodePtr node, const AnfNodePtr &weights,
-                                    const std::vector<AnfNodePtr> &params_list, const std::vector<AnfNodePtr> &args,
-                                    bool applyJ) {
-  FuncGraphPtr ret = std::make_shared<FuncGraph>();
-  ret->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &k, const AnfNodePtr &weights,
+                                    const std::vector<AnfNodePtr> &forward_graph_params,
+                                    const std::vector<AnfNodePtr> &weight_args) {
+  FuncGraphPtr k_child = std::make_shared<FuncGraph>();
+  k_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
 
-  auto weights_node = weights;
-  if (weights == nullptr && !args.empty()) {
-    weights_node = ret->NewCNode(args);
+  AnfNodePtr weights_node = nullptr;
+  if (weights != nullptr) {
+    weights_node = weights;
+  } else if (!weight_args.empty()) {
+    weights_node = k_child->NewCNodeInOrder(weight_args);
   }
-
-  ValueNodePtr opsJ = NewValueNode(prim::kPrimJ);
-  ValueNodePtr opsTupleItem = NewValueNode(prim::kPrimTupleGetItem);
 
   std::vector<AnfNodePtr> inputs;
-  if (applyJ) {
-    inputs.push_back(opsJ);
-    inputs.push_back(node);
-    node = ret->NewCNode(inputs);
+  inputs.push_back(k);
+  for (size_t i = 0; i < forward_graph_params.size(); ++i) {
+    inputs.push_back(k_child->add_parameter());
   }
+  auto k_app = k_child->NewCNodeInOrder(inputs);
 
-  std::vector<AnfNodePtr> params;
-  for (size_t i = 0; i < params_list.size(); ++i) {
-    params.push_back(ret->add_parameter());
-  }
+  auto tuple_get_item = NewValueNode(prim::kPrimTupleGetItem);
+  auto f_app = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(0))});
+  auto bprop = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(1))});
 
-  inputs.clear();
-  inputs.push_back(node);
-  (void)std::copy(params.begin(), params.end(), std::back_inserter(inputs));
-  AnfNodePtr cnode = ret->NewCNode(inputs);
-
-  inputs.clear();
-  inputs.push_back(opsTupleItem);
-  inputs.push_back(cnode);
-  inputs.push_back(NewValueNode(0));
-  auto out = ret->NewCNode(inputs);
-
-  inputs.clear();
-  inputs.push_back(opsTupleItem);
-  inputs.push_back(cnode);
-  inputs.push_back(NewValueNode(1));
-  AnfNodePtr ptrBprop = ret->NewCNode(inputs);
-
-  doGetGrad(ret, out, ptrBprop, weights_node, opsTupleItem);
-  return ret;
+  GradByParameter(k_child, f_app, bprop, weights_node);
+  return k_child;
 }
 
-void GradOperation::doGetGrad(const FuncGraphPtr &func_graph, AnfNodePtr out, AnfNodePtr ptrBprop, AnfNodePtr weights,
-                              ValueNodePtr opsTupleItem) {
-  MS_EXCEPTION_IF_NULL(func_graph);
+// Do grad by the parameter of GradOperation.
+void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
+                                    const AnfNodePtr &weights) {
+  MS_EXCEPTION_IF_NULL(k_child);
 
-  AnfNodePtr ptrBPropArg = nullptr;
+  AnfNodePtr bprop_arg = nullptr;
   if (sens_param_) {
-    ptrBPropArg = func_graph->add_parameter();
+    bprop_arg = k_child->add_parameter();
   } else {
     auto ones_like = prim::GetPythonOps("ones_like");
-    ptrBPropArg = func_graph->NewCNode({NewValueNode(ones_like), out});
+    bprop_arg = k_child->NewCNodeInOrder({NewValueNode(ones_like), f_app});
   }
 
-  AnfNodePtr ptrBApp = func_graph->NewCNode({ptrBprop, ptrBPropArg});
+  AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
 
   CNodePtr fv_bprop = nullptr;
   if (get_by_list_) {
     // python code: grads = hyper_map(F.partial(env_get, env), weights)
-    AnfNodePtr env = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), ptrBApp, NewValueNode(0)});
+    AnfNodePtr env =
+      k_child->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), b_app, NewValueNode(static_cast<int64_t>(0))});
     AnfNodePtr partial_env_get =
-      func_graph->NewCNode({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
+      k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
     MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
-    fv_bprop = func_graph->NewCNode({NewValueNode(hyper_map), partial_env_get, weights});
+    fv_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
   }
 
   CNodePtr inputs_bprop = nullptr;
   if (get_all_) {
-    inputs_bprop = func_graph->NewCNode({NewValueNode(kTail), ptrBApp});
+    TailPtr tail_grad_all = std::make_shared<Tail>("tail_grad_all", kGradAll);
+    inputs_bprop = k_child->NewCNodeInOrder({NewValueNode(tail_grad_all), b_app});
   }
 
   // Gradients wrt inputs and parameters
   if (fv_bprop != nullptr && inputs_bprop != nullptr) {
-    func_graph->set_output(func_graph->NewCNode({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop}));
+    k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop}));
     return;
   }
 
   // Gradients wrt parameters
   if (fv_bprop != nullptr) {
-    func_graph->set_output(fv_bprop);
+    k_child->set_output(fv_bprop);
     return;
   }
 
   // Gradients wrt inputs
   if (inputs_bprop != nullptr) {
-    func_graph->set_output(inputs_bprop);
+    k_child->set_output(inputs_bprop);
     return;
   }
-
   // Gradients wrt first input.
-  // ptrBApp returns (EnvInstance(grads wrt params), grads wrt input0, grads wrt input1, ...), so 1 is for first input
-  func_graph->set_output(func_graph->NewCNode({opsTupleItem, ptrBApp, NewValueNode(1)}));
+  // b_app returns (EnvInstance(grads wrt params), grads wrt input0, grads wrt input1, ...),
+  // so obtain first input grad by setting tail_type of Tail to kGradFirst.
+  TailPtr tail_grad_first = std::make_shared<Tail>("tail_grad_first", kGradFirst);
+  k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(tail_grad_first), b_app}));
 }
 
 // Generate the graph.
 FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  if (args_spec_list.size() < 1) {
+  if (args_spec_list.empty()) {
     MS_LOG(EXCEPTION) << "GenerateGraph requires at least 1 parameters, while the input size is "
                       << args_spec_list.size() << ".";
   }
@@ -657,35 +698,40 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
   MS_EXCEPTION_IF_NULL(real_fn);
 
-  FuncGraphPtr ptrGraph = real_fn->func_graph();
-  MS_EXCEPTION_IF_NULL(ptrGraph);
-  TraceManager::DebugTrace(std::make_shared<TraceGradOperation>(ptrGraph->debug_info()));
-  FuncGraphPtr dfBuilder = std::make_shared<FuncGraph>();
-  TraceManager::EndTrace();
-  auto nparam = ptrGraph->parameters().size();
+  FuncGraphPtr forward_graph = real_fn->func_graph();
+  MS_EXCEPTION_IF_NULL(forward_graph);
+  forward_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+  FuncGraphPtr grad_fg = nullptr;
+  {
+    TraceGuard g(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
+    grad_fg = std::make_shared<FuncGraph>();
+  }
+  auto nparam = forward_graph->parameters().size();
 
   std::ostringstream ss;
   ss << "grad{" << nparam << "}";
-  dfBuilder->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  dfBuilder->debug_info()->set_name(ss.str());
-  ParameterPtr param_graph = dfBuilder->add_parameter();
+  grad_fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  grad_fg->debug_info()->set_name(ss.str());
+  ParameterPtr param_graph = grad_fg->add_parameter();
 
   AnfNodePtr weights = nullptr;
   if (get_by_list_) {
-    weights = dfBuilder->add_parameter();
+    weights = grad_fg->add_parameter();
   }
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim::kPrimJ));
   inputs.push_back(param_graph);
-  auto jf = dfBuilder->NewCNode(inputs);
+  auto j = grad_fg->NewCNodeInOrder(inputs);
   // df is checked in GetGrad
-  TraceManager::DebugTrace(std::make_shared<TraceGradOperation>(ptrGraph->debug_info()));
-  auto df = GetGrad(jf, weights, ptrGraph->parameters());
-  TraceManager::EndTrace();
-  dfBuilder->set_output(NewValueNode(df));
+  FuncGraphPtr k_child = nullptr;
+  {
+    TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
+    k_child = GetGrad(j, weights, forward_graph->parameters());
+  }
+  grad_fg->set_output(NewValueNode(k_child));
 
-  return dfBuilder;
+  return grad_fg;
 }
 
 REGISTER_PYBIND_DEFINE(GradOperation_, ([](const py::module *m) {
@@ -723,26 +769,27 @@ FuncGraphPtr ListMap::GenerateFuncGraph(const AbstractBasePtrList &args_spec_lis
 
   std::vector<AnfNodePtr> iters;
   (void)std::transform(lists.begin(), lists.end(), std::back_inserter(iters), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(std::string("list_iter")), item});
+    return fg_ptr->NewCNodeInOrder({NewValueNode(std::string("list_iter")), item});
   });
 
   std::vector<AnfNodePtr> nexts;
   (void)std::transform(iters.begin(), iters.end(), std::back_inserter(nexts), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(std::string("next")), item});
+    return fg_ptr->NewCNodeInOrder({NewValueNode(std::string("next")), item});
   });
 
   std::vector<AnfNodePtr> values;
   (void)std::transform(nexts.begin(), nexts.end(), std::back_inserter(values), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item});
+    return fg_ptr->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), item});
   });
 
   (void)std::transform(nexts.begin(), nexts.end(), std::back_inserter(iters), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item, NewValueNode(1)});
+    return fg_ptr->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), item, NewValueNode(static_cast<int64_t>(1))});
   });
 
   (void)values.insert(values.begin(), fn);
-  AnfNodePtr cnode_graph = fg_ptr->NewCNode(values);
-  AnfNodePtr resl = fg_ptr->NewCNode({NewValueNode(prim::kPrimMakeList), cnode_graph});
+  AnfNodePtr cnode_graph = fg_ptr->NewCNodeInOrder(values);
+  AnfNodePtr resl = fg_ptr->NewCNodeInOrder({NewValueNode(prim::kPrimMakeList), cnode_graph});
 
   FuncGraphPtr fgnext_ptr = std::make_shared<FuncGraph>();
   fgnext_ptr->debug_info()->set_name("body");
@@ -753,7 +800,7 @@ FuncGraphPtr ListMap::GenerateFuncGraph(const AbstractBasePtrList &args_spec_lis
   MakeCond(lists, fgnext_ptr, fgcond_ptr);
   MakeNext(lists, fgcond_ptr, fgnext_ptr);
 
-  CNodePtr output_cnode = fg_ptr->NewCNode({NewValueNode(fgcond_ptr), fn, resl});
+  CNodePtr output_cnode = fg_ptr->NewCNodeInOrder({NewValueNode(fgcond_ptr), fn, resl});
 
   auto inputs = output_cnode->inputs();
   (void)inputs.insert(inputs.end(), iters.begin(), iters.end());
@@ -776,7 +823,7 @@ void ListMap::MakeCond(const std::vector<AnfNodePtr> &lists, const FuncGraphPtr 
 
   std::vector<AnfNodePtr> hasnexts;
   (void)std::transform(iters.begin(), iters.end(), std::back_inserter(hasnexts), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(std::string("hasnext")), item});
+    return fg_ptr->NewCNodeInOrder({NewValueNode(std::string("hasnext")), item});
   });
 
   // cond = reduce(lambda a, b: g.apply(P.bool_and, a, b), hasnexts)
@@ -784,7 +831,7 @@ void ListMap::MakeCond(const std::vector<AnfNodePtr> &lists, const FuncGraphPtr 
   fgtrue_ptr->debug_info()->set_name("ftrue");
   fgtrue_ptr->set_flag(FUNC_GRAPH_FLAG_CORE, true);
 
-  CNodePtr fgtrue_output_cnode = fgtrue_ptr->NewCNode({NewValueNode(fgnext_ptr), fn, resl});
+  CNodePtr fgtrue_output_cnode = fgtrue_ptr->NewCNodeInOrder({NewValueNode(fgnext_ptr), fn, resl});
   auto inputs = fgtrue_output_cnode->inputs();
   (void)inputs.insert(inputs.end(), iters.begin(), iters.end());
   fgtrue_output_cnode->set_inputs(inputs);
@@ -795,8 +842,8 @@ void ListMap::MakeCond(const std::vector<AnfNodePtr> &lists, const FuncGraphPtr 
   fgfalse_ptr->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   fgfalse_ptr->set_output(resl);
 
-  AnfNodePtr output_cnode = fg_ptr->NewCNode({NewValueNode(prim::kPrimSwitch), NewValueNode(std::string("cond")),
-                                              NewValueNode(fgtrue_ptr), NewValueNode(fgfalse_ptr)});
+  AnfNodePtr output_cnode = fg_ptr->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), NewValueNode(std::string("cond")),
+                                                     NewValueNode(fgtrue_ptr), NewValueNode(fgfalse_ptr)});
   fgtrue_ptr->set_output(output_cnode);
 }
 
@@ -811,23 +858,24 @@ void ListMap::MakeNext(const std::vector<AnfNodePtr> &lists, const FuncGraphPtr 
 
   std::vector<AnfNodePtr> nexts;
   (void)std::transform(iters.begin(), iters.end(), std::back_inserter(nexts), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(std::string("next")), item});
+    return fg_ptr->NewCNodeInOrder({NewValueNode(std::string("next")), item});
   });
 
   std::vector<AnfNodePtr> values;
   (void)std::transform(nexts.begin(), nexts.end(), std::back_inserter(values), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item, nullptr});
+    return fg_ptr->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), item, nullptr});
   });
 
   iters.clear();
   (void)std::transform(nexts.begin(), nexts.end(), std::back_inserter(iters), [fg_ptr](AnfNodePtr item) {
-    return fg_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item, NewValueNode(1)});
+    return fg_ptr->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), item, NewValueNode(static_cast<int64_t>(1))});
   });
 
   (void)values.insert(values.begin(), fn);
-  AnfNodePtr cnode_graph = fg_ptr->NewCNode(values);
-  AnfNodePtr resl = fg_ptr->NewCNode({NewValueNode(prim::kPrimListAppend), cnode_graph});
-  CNodePtr output_cnode = fg_ptr->NewCNode({NewValueNode(fgcond_ptr), fn, resl});
+  AnfNodePtr cnode_graph = fg_ptr->NewCNodeInOrder(values);
+  AnfNodePtr resl = fg_ptr->NewCNodeInOrder({NewValueNode(prim::kPrimListAppend), cnode_graph});
+  CNodePtr output_cnode = fg_ptr->NewCNodeInOrder({NewValueNode(fgcond_ptr), fn, resl});
 
   auto inputs = output_cnode->inputs();
   (void)inputs.insert(inputs.end(), iters.begin(), iters.end());
@@ -868,35 +916,35 @@ FuncGraphPtr TupleAdd::GenerateFuncGraph(const AbstractBasePtrList &args_spec_li
   std::vector<AnfNodePtr> elems;
   elems.push_back(NewValueNode(prim::kPrimMakeTuple));
 
-  int tuple_size = SizeToInt(a_tuple->size());
-  for (int i = 0; i < tuple_size; ++i) {
-    elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimTupleGetItem), p_tup_a, NewValueNode(i)}));
+  int64_t tuple_size = SizeToLong(a_tuple->size());
+  for (int64_t i = 0; i < tuple_size; ++i) {
+    elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tup_a, NewValueNode(i)}));
   }
 
-  tuple_size = SizeToInt(b_tuple->size());
-  for (int i = 0; i < tuple_size; ++i) {
-    elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimTupleGetItem), p_tup_b, NewValueNode(i)}));
+  tuple_size = SizeToLong(b_tuple->size());
+  for (int64_t i = 0; i < tuple_size; ++i) {
+    elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tup_b, NewValueNode(i)}));
   }
 
-  ret->set_output(ret->NewCNode(elems));
+  ret->set_output(ret->NewCNodeInOrder(elems));
   return ret;
 }
 
-int GetArgScalarValue(const abstract::AbstractScalarPtr &scalar, const std::string &) {
+int64_t GetArgScalarValue(const abstract::AbstractScalarPtr &scalar, const std::string &) {
   MS_EXCEPTION_IF_NULL(scalar);
-  return GetValue<int>(scalar->BuildValue());
+  return GetValue<int64_t>(scalar->BuildValue());
 }
 
-bool CheckIndexInRange(int index, int min, int max) { return (index >= min && index <= max); }
+bool CheckIndexInRange(int64_t index, int64_t min, int64_t max) { return (index >= min && index <= max); }
 
-int GetPositiveIndex(int index, int length) {
+int64_t GetPositiveIndex(int64_t index, int64_t length) {
   if (index < 0) {
     index += length;
   }
   return index;
 }
 
-int CheckSliceMember(const AbstractBasePtr &member, int default_value, const std::string &member_name) {
+int64_t CheckSliceMember(const AbstractBasePtr &member, int64_t default_value, const std::string &member_name) {
   MS_EXCEPTION_IF_NULL(member);
 
   if (member->isa<AbstractScalar>()) {
@@ -910,8 +958,8 @@ int CheckSliceMember(const AbstractBasePtr &member, int default_value, const std
   MS_LOG(EXCEPTION) << member_name << " should be a AbstractScalar or AbstractNone, but got " << member->ToString();
 }
 
-void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSlicePtr &slice, int *start_index,
-                                 int *stop_index, int *step_value) {
+void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSlicePtr &slice, int64_t *start_index,
+                                 int64_t *stop_index, int64_t *step_value) {
   MS_EXCEPTION_IF_NULL(tuple);
   MS_EXCEPTION_IF_NULL(slice);
   MS_EXCEPTION_IF_NULL(start_index);
@@ -922,14 +970,14 @@ void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSl
   const std::string stop_name("Slice stop index");
   const std::string step_name("Slice step value");
 
-  int tuple_size = SizeToInt(tuple->size());
-  int start_default = 0;
-  int stop_default = tuple_size;
-  int step_default = 1;
+  int64_t tuple_size = SizeToLong(tuple->size());
+  int64_t start_default = 0;
+  int64_t stop_default = tuple_size;
+  int64_t step_default = 1;
 
   *step_value = CheckSliceMember(slice->step(), step_default, step_name);
   if (*step_value == 0) {
-    MS_LOG(EXCEPTION) << "TupleSlice require the step value could not be 0, but got 0.";
+    MS_EXCEPTION(ValueError) << "TupleSlice require the step value could not be 0, but got 0.";
   }
 
   if (*step_value < 0) {
@@ -941,8 +989,8 @@ void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSl
   *stop_index = CheckSliceMember(slice->stop(), stop_default, stop_name);
   if (!CheckIndexInRange(*start_index, -tuple_size, tuple_size - 1) ||
       !CheckIndexInRange(*stop_index, -tuple_size - 1, tuple_size)) {
-    MS_LOG(EXCEPTION) << "TupleSlice the start index " << *start_index << " or end end index " << *stop_index
-                      << " out of range, tuple size " << tuple_size << ".";
+    MS_EXCEPTION(ValueError) << "TupleSlice the start index " << *start_index << " or end end index " << *stop_index
+                             << " out of range, tuple size " << tuple_size << ".";
   }
 
   *start_index = GetPositiveIndex(*start_index, tuple_size);
@@ -955,13 +1003,14 @@ FuncGraphPtr TupleSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
   // slice a tuple
   // args: tuple, start index, end index, step
   const std::string op_name("TupleSlice");
-  abstract::CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr size_t arg_size = 2;
+  abstract::CheckArgsSize(op_name, args_spec_list, arg_size);
   AbstractTuplePtr tuple = abstract::CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
   AbstractSlicePtr slice = abstract::CheckArg<AbstractSlice>(op_name, args_spec_list, 1);
 
-  int start_index;
-  int stop_index;
-  int step_value;
+  int64_t start_index;
+  int64_t stop_index;
+  int64_t step_value;
   GenerateTupleSliceParameter(tuple, slice, &start_index, &stop_index, &step_value);
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
@@ -972,16 +1021,16 @@ FuncGraphPtr TupleSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
   std::vector<AnfNodePtr> elems;
   elems.push_back(NewValueNode(prim::kPrimMakeTuple));
   if (step_value > 0) {
-    for (int index = start_index; index < stop_index; index = index + step_value) {
-      elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimTupleGetItem), p_tuple, NewValueNode(index)}));
+    for (int64_t index = start_index; index < stop_index; index = index + step_value) {
+      elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tuple, NewValueNode(index)}));
     }
   } else {
-    for (int index = start_index; index > stop_index; index = index + step_value) {
-      elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimTupleGetItem), p_tuple, NewValueNode(index)}));
+    for (int64_t index = start_index; index > stop_index; index = index + step_value) {
+      elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tuple, NewValueNode(index)}));
     }
   }
 
-  ret->set_output(ret->NewCNode(elems));
+  ret->set_output(ret->NewCNodeInOrder(elems));
   return ret;
 }
 
@@ -989,20 +1038,15 @@ FuncGraphPtr TupleGetItemTensor::GenerateFuncGraph(const AbstractBasePtrList &ar
   // select indexed item
   // args: tuple of items, index
   const std::string op_name = std::string("TupleGetItemTensor");
-  abstract::CheckArgsSize(op_name, args_spec_list, 2);
-  AbstractTuplePtr branches_abs = abstract::CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-  AbstractBasePtrList branches = branches_abs->elements();
-  if (branches.size() > 0 && branches[0] != nullptr && branches[0]->isa<AbstractFunction>()) {
-    FuncGraphPtr ret_graph = std::make_shared<FuncGraph>();
-    ret_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-    AnfNodePtr functions = ret_graph->add_parameter();
-    auto index = ret_graph->add_parameter();
+  const size_t inputs_size = 2;
+  abstract::CheckArgsSize(op_name, args_spec_list, inputs_size);
+  auto ret_graph = std::make_shared<FuncGraph>();
+  ret_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  auto functions = ret_graph->add_parameter();
+  auto index = ret_graph->add_parameter();
 
-    ret_graph->set_output(ret_graph->NewCNode({NewValueNode(prim::kPrimSwitchLayer), index, functions}));
-    return ret_graph;
-  }
-
-  MS_LOG(EXCEPTION) << "TupleGetItemTensor does not support to index " << branches_abs->ToString() << ".";
+  ret_graph->set_output(ret_graph->NewCNodeInOrder({NewValueNode(prim::kPrimSwitchLayer), index, functions}));
+  return ret_graph;
 }
 
 REGISTER_PYBIND_DEFINE(TupleAdd_, ([](const py::module *m) {

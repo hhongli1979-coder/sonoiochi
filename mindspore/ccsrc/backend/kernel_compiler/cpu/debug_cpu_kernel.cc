@@ -16,33 +16,24 @@
 #include "backend/kernel_compiler/cpu/debug_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "utils/ms_utils.h"
-#ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
-#endif
 
 namespace mindspore {
 namespace kernel {
 void DebugCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
-bool DebugCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                            const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool DebugCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                             const std::vector<kernel::AddressPtr> &outputs) {
   if (inputs.size() < 1 || outputs.empty()) {
-    MS_LOG(EXCEPTION) << " input or output empty!";
+    MS_LOG(EXCEPTION) << "Input or output empty!";
   }
-  auto val = reinterpret_cast<float *>(inputs[0]->addr);
+  auto val = reinterpret_cast<int *>(inputs[0]->addr);
   MS_LOG(DEBUG) << " launch DebugCountCPUKernel val " << *val;
 
   auto output = reinterpret_cast<int *>(outputs[0]->addr);
   size_t elem_num = inputs[0]->size / sizeof(int);
   for (size_t i = 0; i < elem_num; i++) {
-    output[i] = val[i];
+    output[i] = static_cast<int>(val[i]);
   }
-
-#ifdef ENABLE_DEBUGGER
-  // debugger will suspend execution is neccessary
-  Debugger::GetInstance()->PostDebugOp();
-#endif
 
   return true;
 }

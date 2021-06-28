@@ -20,10 +20,13 @@ from mindspore import Tensor, Parameter
 from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _executor
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class NetWithLoss(nn.Cell):
@@ -43,7 +46,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y):
-        return C.grad_all(self.network)(x, y)
+        return grad_all(self.network)(x, y)
 
 
 class CustomMatMul(nn.Cell):
@@ -56,7 +59,7 @@ class CustomMatMul(nn.Cell):
         return out
 
 
-class MarginCE(_Loss):
+class MarginCE(Loss):
     def __init__(self):
         super(MarginCE, self).__init__()
         self.fc = CustomMatMul(transpose_b=True)
@@ -86,4 +89,5 @@ def test_marin_loss():
     net = GradWrap(NetWithLoss(MarginCE()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
+    net.set_train()
     _executor.compile(net, x, y)

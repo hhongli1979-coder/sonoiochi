@@ -16,20 +16,80 @@
 #include "backend/optimizer/common/pass_manager.h"
 
 #include <sys/time.h>
-#include <unordered_set>
 #include <deque>
 #include <string>
-#include <algorithm>
-
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/manager.h"
-#include "utils/utils.h"
 #include "utils/ms_context.h"
 #include "debug/anf_ir_dump.h"
+#include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace opt {
+
+void CacheManager::Update(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto type_iter = type_map_.find(node);
+  auto shape_iter = shape_map_.find(node);
+  if (type_iter != type_map_.end()) {
+    type_map_.erase(type_iter);
+  }
+  if (shape_iter != shape_map_.end()) {
+    shape_map_.erase(shape_iter);
+  }
+}
+
+TypeId CacheManager::GetOutputType(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto iter = type_map_.find(node);
+  if (iter != type_map_.end()) {
+    auto types = iter->second;
+    auto type_iter = types.find(index);
+    if (type_iter != types.end()) {
+      return type_iter->second;
+    }
+    return kTypeUnknown;
+  }
+  auto output_nums = AnfAlgo::GetOutputTensorNum(node);
+  std::map<size_t, TypeId> index_to_types;
+  TypeId result = kTypeUnknown;
+  for (size_t i = 0; i < output_nums; i++) {
+    auto output_type = AnfAlgo::GetOutputInferDataType(node, i);
+    index_to_types.emplace(i, output_type);
+    if (index == i) {
+      result = output_type;
+    }
+  }
+  type_map_.emplace(node, index_to_types);
+  return result;
+}
+
+std::vector<size_t> CacheManager::GetOutputShape(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto iter = shape_map_.find(node);
+  if (iter != shape_map_.end()) {
+    auto shapes = iter->second;
+    auto shape_iter = shapes.find(index);
+    if (shape_iter != shapes.end()) {
+      return shape_iter->second;
+    }
+    return {};
+  }
+  auto output_nums = AnfAlgo::GetOutputTensorNum(node);
+  std::map<size_t, std::vector<size_t>> index_to_shapes;
+  std::vector<size_t> result = {};
+  for (size_t i = 0; i < output_nums; i++) {
+    auto output_shape = AnfAlgo::GetOutputInferShape(node, i);
+    index_to_shapes.emplace(i, output_shape);
+    if (index == i) {
+      result = output_shape;
+    }
+  }
+  shape_map_.emplace(node, index_to_shapes);
+  return result;
+}
+
 const std::vector<PassPtr> &PassManager::Passes() const { return passes_; }
 
 void PassManager::AddPass(const PassPtr &pass) {
@@ -38,47 +98,59 @@ void PassManager::AddPass(const PassPtr &pass) {
   }
 }
 
+bool PassManager::RunPass(const FuncGraphPtr &func_graph, size_t pass_id, const PassPtr &pass) const {
+#if defined(_WIN32) || defined(_WIN64)
+  auto start_time = std::chrono::steady_clock::now();
+#else
+  struct timeval start_time {};
+  struct timeval end_time {};
+  (void)gettimeofday(&start_time, nullptr);
+#endif
+  bool changed = pass->Run(func_graph);
+  constexpr auto kMicroSendUnit = 1000000;
+#if defined(_WIN32) || defined(_WIN64)
+  auto end_time = std::chrono::steady_clock::now();
+  std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> cost = end_time - start_time;
+  MS_LOG(INFO) << "Run pass " + GetPassFullname(pass_id, pass) + " in " << cost.count() << " us";
+#else
+  (void)gettimeofday(&end_time, nullptr);
+  // time unit: us
+  uint64_t cost = kMicroSendUnit * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Run pass " + GetPassFullname(pass_id, pass) + " in " << cost << " us";
+#endif
+  return changed;
+}
+
+std::string PassManager::GetPassFullname(size_t pass_id, const PassPtr &pass) const {
+  return std::string("hwopt_") + name() + "_" + std::to_string(pass_id) + "_" + pass->name();
+}
+
+void PassManager::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &pass_fullname) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  static const auto enable_dump = (common::GetEnv("ENV_NO_DUMP_BE_PASS_IR") != "1");
+  if (save_graphs && enable_dump) {
+    std::ostringstream oss;
+    oss << "verbose_ir_files"
+        << "/";
+    oss << pass_fullname + ".ir";
+    DumpIR(oss.str(), func_graph, true);
+  }
+}
+
 bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) const {
   if (func_graph == nullptr) {
     return false;
-  }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graphs = context_ptr->save_graphs_flag();
-  auto save_graphs_path = context_ptr->save_graphs_path();
-  if (save_graphs_path.empty()) {
-    save_graphs_path = ".";
   }
   bool changed = false;
   size_t num = 0;
   for (const auto &pass : passes) {
     if (pass != nullptr) {
-#if defined(_WIN32) || defined(_WIN64)
-      auto start_time = std::chrono::steady_clock::now();
-#else
-      struct timeval start_time {};
-      struct timeval end_time {};
-      (void)gettimeofday(&start_time, nullptr);
-#endif
-      if (pass->Run(func_graph)) {
-        changed = true;
-      }
-#if defined(_WIN32) || defined(_WIN64)
-      auto end_time = std::chrono::steady_clock::now();
-      std::chrono::duration<double, std::ratio<1, 1000000>> cost = end_time - start_time;
-      MS_LOG(INFO) << "Run pass hwopt_" + name() + "_" << num << "_" + pass->name() + " in " << cost.count() << " us";
-#else
-      (void)gettimeofday(&end_time, nullptr);
-      const uint64_t kUSecondInSecond = 1000000;
-      uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-      cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-      MS_LOG(INFO) << "Run pass hwopt_" + name() + "_" << num << "_" + pass->name() + " in " << cost << " us";
-#endif
-      if (save_graphs) {
-        auto dump_file_path =
-          save_graphs_path + "/" + "hwopt_" + name() + "_" + std::to_string(num) + "_" + pass->name() + ".ir";
-        DumpIR(dump_file_path, func_graph);
-      }
+      pass->SetCacheManager(cache_manager_);
+      changed = RunPass(func_graph, num, pass) || changed;
+      DumpPassIR(func_graph, GetPassFullname(num, pass));
       num++;
     }
   }

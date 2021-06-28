@@ -22,28 +22,28 @@
 
 namespace mindspore {
 namespace dataset {
-RandomSampler::RandomSampler(int64_t num_samples, bool replacement, bool reshuffle_each_epoch,
-                             int64_t samples_per_buffer)
-    : Sampler(num_samples, samples_per_buffer),
+RandomSamplerRT::RandomSamplerRT(bool replacement, int64_t num_samples, bool reshuffle_each_epoch,
+                                 int64_t samples_per_tensor)
+    : SamplerRT(num_samples, samples_per_tensor),
       seed_(GetSeed()),
       replacement_(replacement),
       next_id_(0),
-      reshuffle_each_epoch_(reshuffle_each_epoch),
-      dist(nullptr) {}
+      dist(nullptr),
+      reshuffle_each_epoch_(reshuffle_each_epoch) {}
 
-Status RandomSampler::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
+Status RandomSamplerRT::GetNextSample(TensorRow *out) {
   if (next_id_ > num_samples_) {
-    RETURN_STATUS_UNEXPECTED("RandomSampler Internal Error");
+    RETURN_STATUS_UNEXPECTED("Sampler index must be less than or equal to num_samples(total rows in dataset), but got" +
+                             std::to_string(next_id_) + ", num_samplers:" + std::to_string(num_samples_));
   } else if (next_id_ == num_samples_) {
-    (*out_buffer) = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
+    (*out) = TensorRow(TensorRow::kFlagEOE);
   } else {
     if (HasChildSampler()) {
       RETURN_IF_NOT_OK(child_[0]->GetNextSample(&child_ids_));
     }
-    (*out_buffer) = std::make_unique<DataBuffer>(next_id_, DataBuffer::kDeBFlagNone);
 
     std::shared_ptr<Tensor> sampleIds;
-    int64_t last_id = std::min(samples_per_buffer_ + next_id_, num_samples_);
+    int64_t last_id = std::min(samples_per_tensor_ + next_id_, num_samples_);
     RETURN_IF_NOT_OK(CreateSamplerTensor(&sampleIds, last_id - next_id_));
     auto id_ptr = sampleIds->begin<int64_t>();
 
@@ -59,26 +59,31 @@ Status RandomSampler::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
         RETURN_IF_NOT_OK(GetAssociatedChildId(&sampled_id, sampled_id));
       }
 
-      *(id_ptr + i) = sampled_id;
+      *(id_ptr + static_cast<ptrdiff_t>(i)) = sampled_id;
     }
     next_id_ = last_id;
-    TensorRow row(1, sampleIds);
-    (*out_buffer)->set_tensor_table(std::make_unique<TensorQTable>(1, row));
+    (*out) = {sampleIds};
   }
   return Status::OK();
 }
 
-Status RandomSampler::InitSampler() {
+Status RandomSamplerRT::InitSampler() {
+  if (is_initialized) {
+    return Status::OK();
+  }
   // Special value of 0 for num_samples means that the user wants to sample the entire set of data.
   // If the user asked to sample more rows than exists in the dataset, adjust the num_samples accordingly.
   if (num_samples_ == 0 || num_samples_ > num_rows_) {
     num_samples_ = num_rows_;
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(num_samples_ > 0 && num_rows_ > 0, "both num_samples & num_rows need to be positive");
-  samples_per_buffer_ = samples_per_buffer_ > num_samples_ ? num_samples_ : samples_per_buffer_;
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    num_samples_ > 0 && num_rows_ > 0,
+    "Invalid parameter, num_samples and num_rows must be greater than 0, but got num_samples: " +
+      std::to_string(num_samples_) + ", num_rows: " + std::to_string(num_rows_));
+  samples_per_tensor_ = samples_per_tensor_ > num_samples_ ? num_samples_ : samples_per_tensor_;
   rnd_.seed(seed_);
 
-  if (replacement_ == false) {
+  if (!replacement_) {
     shuffled_ids_.reserve(num_rows_);
     for (int64_t i = 0; i < num_rows_; i++) {
       shuffled_ids_.push_back(i);
@@ -88,11 +93,12 @@ Status RandomSampler::InitSampler() {
     dist = std::make_unique<std::uniform_int_distribution<int64_t>>(0, num_rows_ - 1);
   }
 
+  is_initialized = true;
   return Status::OK();
 }
 
-Status RandomSampler::ResetSampler() {
-  CHECK_FAIL_RETURN_UNEXPECTED(next_id_ == num_samples_, "ERROR Reset() called early/late");
+Status RandomSamplerRT::ResetSampler() {
+  CHECK_FAIL_RETURN_UNEXPECTED(next_id_ == num_samples_, "[Internal ERROR] Reset() Sampler called early or late.");
   next_id_ = 0;
 
   if (reshuffle_each_epoch_) {
@@ -101,7 +107,7 @@ Status RandomSampler::ResetSampler() {
 
   rnd_.seed(seed_);
 
-  if (replacement_ == false && reshuffle_each_epoch_) {
+  if (!replacement_ && reshuffle_each_epoch_) {
     std::shuffle(shuffled_ids_.begin(), shuffled_ids_.end(), rnd_);
   }
 
@@ -112,13 +118,24 @@ Status RandomSampler::ResetSampler() {
   return Status::OK();
 }
 
-void RandomSampler::Print(std::ostream &out, bool show_all) const {
+void RandomSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
   out << "\nSampler: RandomSampler";
   if (show_all) {
     // Call the super class for displaying any common detailed info
-    Sampler::Print(out, show_all);
+    SamplerRT::SamplerPrint(out, show_all);
     // Then add our own info if any
   }
+}
+
+Status RandomSamplerRT::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  RETURN_IF_NOT_OK(SamplerRT::to_json(&args));
+  args["sampler_name"] = "RandomSampler";
+  args["replacement"] = replacement_;
+  args["reshuffle_each_epoch"] = reshuffle_each_epoch_;
+
+  *out_json = args;
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

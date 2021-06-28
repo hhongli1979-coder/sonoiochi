@@ -13,80 +13,105 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
-#include <memory>
-#include "mindspore/core/utils/log_adapter.h"
-#include "common/common_test.h"
-#include "mindspore/lite/src/common/file_utils.h"
-#include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/kernel/softmax.h"
+#include "ut/src/runtime/kernel/opencl/common.h"
+#include "nnacl/softmax_parameter.h"
 
-namespace mindspore {
+namespace mindspore::lite::opencl::test {
 
-class TestSoftmaxOpenCL : public mindspore::Common {};
+class TestOpenCL_SoftMax : public CommonTest {};
 
-void InitSoftaxParam(SoftmaxParameter *param) { param->axis_ = -1; }
+namespace {
+// PrimitiveType_SoftMax: src/ops/populate/softmax_populate.cc
+OpParameter *CreateParameter(int axis) {
+  auto *param = test::CreateParameter<SoftmaxParameter>(schema::PrimitiveType_Softmax);
+  param->axis_ = axis;
+  return reinterpret_cast<OpParameter *>(param);
+}
+}  // namespace
 
-TEST_F(TestSoftmaxOpenCL, SoftmaxFp32) {
-  std::cout << "======" << std::endl;
-  MS_LOG(INFO) << "start TEST_F TestSoftmaxOpenCL";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  ocl_runtime->Init();
+TEST_F(TestOpenCL_SoftMax, 2D_axis1) {
+  int axis = 1;
+  std::vector<int> input_shape = {1, 10};
+  std::vector<int> output_shape = input_shape;
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float output_data[] = {0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1};
 
-  MS_LOG(INFO) << "create SoftmaxParameter";
-  auto param = new SoftmaxParameter();
-  InitSoftaxParam(param);
-
-  MS_LOG(INFO) << "create Tensors";
-  std::vector<int> shape_in = {1, 2, 2, 1};
-  std::vector<int> shape_out = {1, 2, 2, 1};
-  auto data_type = kNumberTypeFloat32;
-  auto tensorType = schema::NodeType_ValueNode;
-  lite::tensor::Tensor *tensor_in = new lite::tensor::Tensor(data_type, shape_in, schema::Format_NCHW, tensorType);
-  lite::tensor::Tensor *tensor_out = new lite::tensor::Tensor(data_type, shape_out, schema::Format_NCHW, tensorType);
-  std::vector<lite::tensor::Tensor *> inputs{tensor_in};
-  std::vector<lite::tensor::Tensor *> outputs{tensor_out};
-
-  MS_LOG(INFO) << "create OpenCL Kernel";
-  auto *Softmax_kernel = new kernel::SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
-  Softmax_kernel->Init();
-  std::vector<kernel::LiteKernel *> kernels{Softmax_kernel};
-
-  MS_LOG(INFO) << "create SubGraphOpenCLKernel";
-  auto *pGraph = new kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
-  pGraph->Init();
-
-  MS_LOG(INFO) << "initialize data";
-  std::vector<lite::tensor::Tensor *> tensor_map = {tensor_in};
-  for (auto &tensor_file : tensor_map) {
-    auto tensor = tensor_file;
-    size_t size = tensor->Size();
-    const float data[4] = {std::log(1.0f), std::log(2.0f), std::log(3.0f), std::log(4.0f)};
-    memcpy(tensor->Data(), data, size);
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input_shape, input_data, VAR}}, {output_shape, output_data}, param, fp16_enable,
+             fp16_enable ? 2e-2 : 1e-5);
   }
-
-  MS_LOG(INFO) << "pGraph->Run()";
-  pGraph->Run();
-
-  MS_LOG(INFO) << "==================output data=================";
-  float *output_data = reinterpret_cast<float *>(tensor_out->Data());
-  size_t output_size = tensor_out->Size();
-
-  printf("output:");
-  for (int i = 0; i < 4; i++) {
-    printf("%.3f ", output_data[i]);
-  }
-  printf("\n");
-  float expect[4] = {1.0f, 2.0f, 3.0f, 4.0f};
-
-  for (int i = 0; i < tensor_out->ElementsNum(); ++i) {
-    if (std::fabs(output_data[i] - expect[i]) > 1e-5) {
-      printf("idx[%d] except=%.3f output=%.3f .", i, expect[i], output_data[i]);
-    }
-  }
-  printf("\nTest all close OK for %zu!\n", output_size);
-  lite::CompareOutputData(output_data, expect, 4);
 }
 
-}  // namespace mindspore
+TEST_F(TestOpenCL_SoftMax, 4D_axis3) {
+  int axis = 3;
+  std::vector<int> input_shape = {1, 2, 1, 5};
+  std::vector<int> output_shape = input_shape;
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float output_data[] = {0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input_shape, input_data, VAR}}, {output_shape, output_data}, param, fp16_enable,
+             fp16_enable ? 2e-2 : 1e-5);
+  }
+}
+
+TEST_F(TestOpenCL_SoftMax, 4D_axis1) {
+  int axis = 1;
+  std::vector<int> input_shape = {1, 2, 1, 1};
+  std::vector<int> output_shape = input_shape;
+  float input_data[] = {1, 1};
+  float output_data[] = {0.5, 0.5};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input_shape, input_data, VAR}}, {output_shape, output_data}, param, fp16_enable,
+             fp16_enable ? 2e-2 : 1e-5);
+  }
+}
+
+TEST_F(TestOpenCL_SoftMax, 2D_axis1_N) {
+  int axis = 1;
+  std::vector<int> input_shape = {2, 10};
+  std::vector<int> output_shape = input_shape;
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float output_data[] = {0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+                         0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input_shape, input_data, VAR}}, {output_shape, output_data}, param, fp16_enable,
+             fp16_enable ? 2e-2 : 1e-5);
+  }
+}
+
+TEST_F(TestOpenCL_SoftMax, 4D_axis3_N) {
+  int axis = 3;
+  std::vector<int> input_shape = {2, 2, 1, 5};
+  std::vector<int> output_shape = input_shape;
+  float input_data[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  float output_data[] = {0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2,
+                         0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input_shape, input_data, VAR}}, {output_shape, output_data}, param, fp16_enable,
+             fp16_enable ? 2e-2 : 1e-5);
+  }
+}
+
+TEST_F(TestOpenCL_SoftMax, 4D_axis1_N) {
+  int axis = 1;
+  std::vector<int> input_shape = {2, 2, 1, 1};
+  std::vector<int> output_shape = input_shape;
+  float input_data[] = {1, 1, 1, 1};
+  float output_data[] = {0.5, 0.5, 0.5, 0.5};
+
+  for (auto fp16_enable : {false, true}) {
+    auto *param = CreateParameter(axis);
+    TestMain({{input_shape, input_data, VAR}}, {output_shape, output_data}, param, fp16_enable,
+             fp16_enable ? 2e-2 : 1e-5);
+  }
+}
+}  // namespace mindspore::lite::opencl::test

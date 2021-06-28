@@ -15,8 +15,7 @@
 # ============================================================================
 
 execute_path=$(pwd)
-self_path=$(dirname "${script_self}")
-export MS_COMM_TYPE=zmq
+self_path=$(dirname $0)
 export MS_SCHED_NUM=1
 DEVICE_TARGET=$1
 export MS_WORKER_NUM=$2
@@ -30,7 +29,7 @@ do
   rm -rf ${execute_path}/sched_$i/
   mkdir ${execute_path}/sched_$i/
   cd ${execute_path}/sched_$i/ || exit
-  python ${self_path}/../test_cmp_sparse_embedding.py &
+  python ${self_path}/../test_cmp_sparse_embedding.py --device_target=$DEVICE_TARGET &
 done
 
 export MS_ROLE=MS_PSERVER
@@ -39,17 +38,29 @@ do
   rm -rf ${execute_path}/server_$i/
   mkdir ${execute_path}/server_$i/
   cd ${execute_path}/server_$i/ || exit
-  python ${self_path}/../test_cmp_sparse_embedding.py &
+  python ${self_path}/../test_cmp_sparse_embedding.py --device_target=$DEVICE_TARGET &
 done
 
 export MS_ROLE=MS_WORKER
+process_pid=()
 for((i=0;i<$MS_WORKER_NUM;i++));
 do
   rm -rf ${execute_path}/worker_$i/
   mkdir ${execute_path}/worker_$i/
   cd ${execute_path}/worker_$i/ || exit
-  python ${self_path}/../test_cmp_sparse_embedding.py &
+  python ${self_path}/../test_cmp_sparse_embedding.py --device_target=$DEVICE_TARGET &
+  process_pid[${i}]=`echo $!`
 done
 
-wait $!
-exit $?
+for((i=0; i<${MS_WORKER_NUM}; i++)); do
+    wait ${process_pid[i]}
+    status=`echo $?`
+    if [ "${status}" != "0" ]; then
+        echo "[ERROR] test_cmp_sparse_embedding failed. status: ${status}"
+        exit 1
+    else
+        echo "[INFO] test_cmp_sparse_embedding success."
+    fi
+done
+
+exit 0

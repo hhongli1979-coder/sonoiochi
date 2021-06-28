@@ -15,12 +15,15 @@
  */
 
 #include "runtime/device/cpu/kernel_select_cpu.h"
-
 #include <string>
 #include <memory>
 #include <algorithm>
-
+#include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/kernel_compiler/oplib/opinfo.h"
+#include "backend/kernel_compiler/oplib/oplib.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace device {
@@ -41,19 +44,30 @@ void UpdatePrevNotCNodeFormatDtype(const KernelAttr &kernel_attr, const std::vec
                                    const CNodePtr kernel_node) {
   for (auto &input_index : input_not_cnode_indexes) {
     auto input_node = AnfAlgo::VisitKernel(kernel_node->input(input_index + 1), 0).first;
-    MS_EXCEPTION_IF_NULL(input_node);
-    std::vector<TypeId> output_types;
-    output_types.emplace_back(kernel_attr.GetInputAttr(input_index).first);
-    auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    MS_EXCEPTION_IF_NULL(builder);
-    builder->SetOutputsFormat({kOpFormat_DEFAULT});
-    builder->SetOutputsDeviceType(output_types);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input_node.get());
+    if (input_node->isa<Parameter>() && AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
+      MS_EXCEPTION_IF_NULL(input_node);
+      std::vector<TypeId> output_types;
+      output_types.emplace_back(kernel_attr.GetInputAttr(input_index).first);
+      auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+      MS_EXCEPTION_IF_NULL(builder);
+      builder->SetOutputsFormat({kOpFormat_DEFAULT});
+      builder->SetOutputsDeviceType(output_types);
+      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input_node.get());
+    }
   }
 }
 
-void GetInputFormatsAndDtypes(const CNodePtr &kernel_node, std::vector<std::string> *input_formats,
-                              std::vector<TypeId> *input_types, std::vector<size_t> *input_no_cnode_indexes) {
+void GetOutputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *output_types) {
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    TypeId dtype = kTypeUnknown;
+    dtype = AnfAlgo::GetOutputInferDataType(kernel_node, output_index);
+    output_types->emplace_back(dtype);
+  }
+}
+
+void GetInputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *input_types,
+                    std::vector<size_t> *input_no_cnode_indexes) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     TypeId dtype = kTypeUnknown;
@@ -63,7 +77,6 @@ void GetInputFormatsAndDtypes(const CNodePtr &kernel_node, std::vector<std::stri
     } else {
       dtype = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index);
     }
-    input_formats->emplace_back(kOpFormat_DEFAULT);
     input_types->emplace_back(dtype);
   }
 }
@@ -78,33 +91,56 @@ void GetOutputFormatsAndDtypes(const CNodePtr &kernel_node, const KernelAttr &ke
   }
 }
 
-bool IsInputFormatDtypeMatched(const KernelAttr &kernel_attr, const std::vector<std::string> &input_formats,
-                               const std::vector<TypeId> &input_types,
-                               const std::vector<size_t> &input_not_cnode_indexes) {
+bool InputDtypeMatch(TypeId InputAttr, TypeId input_type, bool strict) {
+  if (InputAttr == input_type) {
+    return true;
+  }
+  if (!strict && InputAttr == kNumberTypeInt32 && (input_type == kNumberTypeInt16 || input_type == kNumberTypeInt64)) {
+    return true;
+  }
+  if (!strict && InputAttr == kNumberTypeFloat32 &&
+      (input_type == kNumberTypeFloat16 || input_type == kNumberTypeFloat64)) {
+    return true;
+  }
+  return false;
+}
+
+int GetOutputDtypeMatchedNum(const KernelAttr &kernel_attr, const std::vector<TypeId> &output_types) {
+  if (kernel_attr.GetOutputSize() != output_types.size()) {
+    MS_LOG(DEBUG) << "required output num:" << kernel_attr.GetInputSize()
+                  << ", actual output num:" << output_types.size();
+    return 0;
+  }
+  int data_type_matched_num = 0;
+  auto output_num = output_types.size();
+  for (size_t i = 0; i < output_num; ++i) {
+    if (kernel_attr.GetOutputAttr(i).first != output_types[i]) {
+      MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetOutputAttr(i).first
+                    << ", actual output dtype:" << output_types[i];
+    } else {
+      data_type_matched_num++;
+    }
+  }
+  return data_type_matched_num;
+}
+
+int GetInputDtypeFormatMatchedNum(const KernelAttr &kernel_attr, const std::vector<TypeId> &input_types,
+                                  const std::vector<size_t> &input_not_cnode_indexes, bool strict) {
   if (kernel_attr.GetInputSize() != input_types.size()) {
     MS_LOG(DEBUG) << "required input num:" << kernel_attr.GetInputSize() << ", actual input num:" << input_types.size();
-    return false;
+    return 0;
   }
+  int data_type_matched_num = 0;
   auto input_num = input_types.size();
   for (size_t i = 0; i < input_num; ++i) {
-    bool is_not_cnode_idx = std::any_of(input_not_cnode_indexes.begin(), input_not_cnode_indexes.end(),
-                                        [i](size_t index) { return index == i; });
-    bool have_cnode_input = (input_types.size() != input_not_cnode_indexes.size());
-    if (have_cnode_input && is_not_cnode_idx) {
-      continue;
-    }
-    if (kernel_attr.GetInputAttr(i).first != input_types[i]) {
+    if (!InputDtypeMatch(kernel_attr.GetInputAttr(i).first, input_types[i], strict)) {
       MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetInputAttr(i).first
                     << ", actual input dtype:" << input_types[i];
-      return false;
-    }
-    if (kernel_attr.GetInputAttr(i).second != input_formats[i]) {
-      MS_LOG(DEBUG) << "required format:" << kernel_attr.GetInputAttr(i).second
-                    << ", actual input format:" << input_formats[i];
-      return false;
+    } else {
+      data_type_matched_num++;
     }
   }
-  return true;
+  return data_type_matched_num;
 }
 
 void ExpandKernelAttr(const CNodePtr &kernel_node, KernelAttr *kernel_attr) {
@@ -121,53 +157,127 @@ void ExpandKernelAttr(const CNodePtr &kernel_node, KernelAttr *kernel_attr) {
     kernel_attr->AddOutputAttr(output_dtype);
   }
 }
-}  // namespace
 
-void SetKernelInfo(const CNodePtr &kernel_node) {
-  std::vector<std::string> input_formats;
-  std::vector<TypeId> input_types;
-  std::vector<size_t> input_not_cnode_indexes;
-  std::vector<std::string> output_formats;
-  std::vector<TypeId> output_types;
-
-  MS_LOG(INFO) << "SetKernelInfo, CNode Name: " << AnfAlgo::GetCNodeName(kernel_node);
-  GetInputFormatsAndDtypes(kernel_node, &input_formats, &input_types, &input_not_cnode_indexes);
-
-  auto kernel_attrs =
-    kernel::CPUKernelFactory::GetInstance().GetSupportedKernelAttrList(AnfAlgo::GetCNodeName(kernel_node));
-
-  for (size_t index = 0; index < kernel_attrs.size(); ++index) {
-    auto kernel_attr = kernel_attrs[index];
-    if (kernel_attr.GetAllSame()) {
-      ExpandKernelAttr(kernel_node, &kernel_attr);
-    }
-    bool ignore_check = false;
-    if (index == kernel_attrs.size() - 1 && input_types.size() == input_not_cnode_indexes.size()) {
-      ignore_check = true;
-    }
-    if (ignore_check || IsInputFormatDtypeMatched(kernel_attr, input_formats, input_types, input_not_cnode_indexes)) {
-      size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-      if (kernel_attr.GetOutputSize() != output_num) {
-        MS_LOG(DEBUG) << "Output num is not equal!";
-        continue;
-      }
-      MS_LOG(INFO) << "Input format and dtype is matched, index: " << index;
-      GetOutputFormatsAndDtypes(kernel_node, kernel_attr, &output_formats, &output_types);
-      UpdatePrevNotCNodeFormatDtype(kernel_attr, input_not_cnode_indexes, kernel_node);
-      for (auto &input_index : input_not_cnode_indexes) {
-        input_types[input_index] = kernel_attr.GetInputAttr(input_index).first;
-      }
-      break;
-    }
-  }
-
+void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std::vector<TypeId> &input_types,
+                        const std::vector<std::string> &output_formats, const std::vector<TypeId> &output_types,
+                        AnfNode *kernel_node) {
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   MS_EXCEPTION_IF_NULL(builder);
   builder->SetInputsFormat(input_formats);
   builder->SetInputsDeviceType(input_types);
   builder->SetOutputsFormat(output_formats);
   builder->SetOutputsDeviceType(output_types);
-  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node);
+}
+
+void KernelNotSupportException(const AnfNodePtr &kernel_node, const std::vector<TypeId> &input_types,
+                               const std::vector<TypeId> &infer_output_types) {
+  std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+  std::stringstream operator_info;
+  operator_info << "Operator[" << kernel_name << "] ";
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  if (input_num > 0) {
+    operator_info << " input(";
+    for (size_t i = 0; i < input_num; ++i) {
+      operator_info << TypeIdLabel(input_types[i]);
+      if (i != input_num - 1) {
+        operator_info << ",";
+      }
+    }
+    operator_info << ") ";
+  }
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  if (output_num > 0) {
+    operator_info << "output(";
+    for (size_t i = 0; i < output_num; ++i) {
+      operator_info << TypeIdLabel(infer_output_types[i]);
+      if (i != output_num - 1) {
+        operator_info << ",";
+      }
+    }
+    operator_info << ") ";
+  }
+  operator_info << "is not support.";
+  MS_EXCEPTION(TypeError) << operator_info.str() << " Trace: " << trace::DumpSourceLines(kernel_node);
+}
+}  // namespace
+bool SelectKernel(const CNodePtr &kernel_node, KernelAttr *selected_kernel_attr,
+                  const std::vector<KernelAttr> &kernel_attrs, const std::vector<TypeId> &input_types,
+                  const std::vector<size_t> &input_not_cnode_indexes, const std::vector<TypeId> &output_types,
+                  std::pair<bool, bool> *matched, bool strict) {
+  for (auto kernel_attr : kernel_attrs) {
+    if (kernel_attr.GetAllSame()) {
+      ExpandKernelAttr(kernel_node, &kernel_attr);
+    }
+    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    if (kernel_attr.GetOutputSize() != output_num) {
+      MS_LOG(DEBUG) << "Output num is not equal!";
+      continue;
+    }
+    int input_dtype_matched_num =
+      GetInputDtypeFormatMatchedNum(kernel_attr, input_types, input_not_cnode_indexes, strict);
+    int output_dtype_matched_num = GetOutputDtypeMatchedNum(kernel_attr, output_types);
+    // All formats and data types matched
+    if (input_dtype_matched_num == SizeToInt(input_types.size())) {
+      *selected_kernel_attr = kernel_attr;
+      matched->first = true;
+      if (output_dtype_matched_num == SizeToInt(output_types.size())) {
+        matched->second = true;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+void SetKernelInfo(const CNodePtr &kernel_node) {
+  std::vector<std::string> input_formats;
+  std::vector<TypeId> input_types;
+  std::vector<size_t> input_not_cnode_indexes;
+  std::vector<std::string> selected_output_formats;
+  std::vector<TypeId> output_types;
+  std::vector<TypeId> selected_output_types;
+  MS_LOG(INFO) << "SetKernelInfo, CNode Name: " << AnfAlgo::GetCNodeName(kernel_node);
+  auto kernel_attrs =
+    kernel::CPUKernelFactory::GetInstance().GetSupportedKernelAttrList(AnfAlgo::GetCNodeName(kernel_node));
+  if (kernel_attrs.empty() || (kernel_attrs[0].GetInputSize() == 0 && kernel_attrs[0].GetOutputSize() == 0)) {
+    MS_LOG(DEBUG) << "Operator[" << AnfAlgo::GetCNodeName(kernel_node) << "] will get ops attr info.";
+    std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kCPU);
+    if (op_info_ptr == nullptr) {
+      MS_LOG(EXCEPTION) << "Not find op[" << op_name << "] in cpu";
+    }
+    kernel_attrs.clear();
+    kernel::CPUKernelFactory::GetInstance().SetKernelAttrs(op_info_ptr, &kernel_attrs);
+    kernel::CPUKernelFactory::GetInstance().UpdateKernelAttrs(op_name, kernel_attrs);
+  }
+  GetInputDtypes(kernel_node, &input_types, &input_not_cnode_indexes);
+  GetOutputDtypes(kernel_node, &output_types);
+  KernelAttr selected_kernel_attr;
+  std::pair<bool, bool> matched = std::make_pair(false, false);
+  if (!SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
+                    output_types, &matched, true)) {
+    if (AnfAlgo::GetCNodeName(kernel_node) == "Cast") {
+      KernelNotSupportException(kernel_node, input_types, output_types);
+    }
+    matched = std::make_pair(false, false);
+    (void)SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
+                       output_types, &matched, false);
+    if (!matched.first) {
+      KernelNotSupportException(kernel_node, input_types, output_types);
+    }
+  }
+
+  if (selected_kernel_attr.GetInputSize() > 0 &&
+      (matched.first || input_types.size() == input_not_cnode_indexes.size())) {
+    MS_LOG(INFO) << "Input format and dtype is matched";
+    GetOutputFormatsAndDtypes(kernel_node, selected_kernel_attr, &selected_output_formats, &selected_output_types);
+    UpdatePrevNotCNodeFormatDtype(selected_kernel_attr, input_not_cnode_indexes, kernel_node);
+    for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
+      input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
+      input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
+    }
+  }
+  SetKernelBuildInfo(input_formats, input_types, selected_output_formats, selected_output_types, kernel_node.get());
 }
 }  // namespace cpu
 }  // namespace device

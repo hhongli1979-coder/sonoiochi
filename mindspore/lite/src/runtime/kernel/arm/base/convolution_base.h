@@ -17,50 +17,60 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 
-#include <unistd.h>
 #include <vector>
+#include <unordered_map>
 #include <string>
 #include <limits>
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
+#if defined(__ANDROID__) || defined(ANDROID)
 #include <android/log.h>
 #endif
-#include "src/lite_kernel.h"
+#endif
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
+#include "src/weight_decoder.h"
 
-using mindspore::lite::Context;
-using mindspore::schema::PadMode;
-using mindspore::schema::QuantType;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ConvolutionBaseCPUKernel : public LiteKernel {
+class ConvolutionBaseCPUKernel : public InnerKernel {
  public:
-  ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    opParameter->thread_num_ = ctx->thread_num_;
-    conv_param_ = reinterpret_cast<ConvParameter *>(opParameter);
+  ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                           const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(op_parameter_->thread_num_) {
+    conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter_);
   }
   ~ConvolutionBaseCPUKernel() override;
 
   int Init() override;
   int ReSize() override { return 0; }
   int Run() override { return 0; }
-  virtual int CheckLayout(lite::tensor::Tensor *input_tensor);
+  int SetIfPerChannel();
+  int MallocQuantParam();
   int SetQuantParam();
+  int SetInputTensorQuantParam();
+  int SetFilterTensorQuantParam();
+  int SetOutputTensorQuantParam();
+  int SetQuantMultiplier();
+  void SetRoundingAndMultipilerMode();
+  int CheckResizeValid();
   void FreeQuantParam();
+  void *MallocAlignedData(size_t alignment, size_t size);
+  void FreeAlignedData(void **ptr);
 
  protected:
-  int thread_count_;
-  int tile_num_;
+  bool IsRepack() { return is_repack_; }
+  std::unordered_map<uintptr_t, void *> addr_map;
   void *bias_data_ = nullptr;
-  void *nhwc4_input_ = nullptr;
-  const Context *ctx_;
-  ConvParameter *conv_param_;
-  LayoutConvertor convert_func_;
+  const InnerContext *ctx_ = nullptr;
+  ConvParameter *conv_param_ = nullptr;
+  ConvQuantArg *conv_quant_arg_ = nullptr;
+  int tile_num_ = 0;
+  int thread_count_ = 1;
+  bool is_repack_ = false;
 };
-bool CheckSupportFP16();
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_

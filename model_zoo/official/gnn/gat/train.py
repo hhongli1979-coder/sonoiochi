@@ -13,57 +13,56 @@
 # limitations under the License.
 # ============================================================================
 """Test train gat"""
-import argparse
 import os
-
-import numpy as np
-import mindspore.context as context
-from mindspore.train.serialization import _exec_save_checkpoint, load_checkpoint
-
-from src.config import GatConfig
+from src.model_utils.config import config
+from src.model_utils.moxing_adapter import moxing_wrapper
 from src.dataset import load_and_process
 from src.gat import GAT
 from src.utils import LossAccuracyWrapper, TrainGAT
 
+import numpy as np
+import mindspore.context as context
+from mindspore.train.serialization import save_checkpoint, load_checkpoint
+from mindspore import Tensor
 
-def train():
+
+def modelarts_pre_process():
+    config.data_dir = os.path.join(config.data_dir, config.dataset)
+
+@moxing_wrapper(pre_process=modelarts_pre_process)
+def gnn_train():
     """Train GAT model."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--data_dir', type=str, default='./data/cora/cora_mr', help='Data dir')
-    parser.add_argument('--train_nodes_num', type=int, default=140, help='Nodes numbers for training')
-    parser.add_argument('--eval_nodes_num', type=int, default=500, help='Nodes numbers for evaluation')
-    parser.add_argument('--test_nodes_num', type=int, default=1000, help='Nodes numbers for test')
-    args = parser.parse_args()
+
     if not os.path.exists("ckpts"):
         os.mkdir("ckpts")
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="Ascend",
                         save_graphs=False)
     # train parameters
-    hid_units = GatConfig.hid_units
-    n_heads = GatConfig.n_heads
-    early_stopping = GatConfig.early_stopping
-    lr = GatConfig.lr
-    l2_coeff = GatConfig.l2_coeff
-    num_epochs = GatConfig.num_epochs
-    feature, biases, y_train, train_mask, y_val, eval_mask, y_test, test_mask = load_and_process(args.data_dir,
-                                                                                                 args.train_nodes_num,
-                                                                                                 args.eval_nodes_num,
-                                                                                                 args.test_nodes_num)
+    hid_units = config.hid_units
+    n_heads = config.n_heads
+    early_stopping = config.early_stopping
+    lr = config.lr
+    l2_coeff = config.l2_coeff
+    num_epochs = config.num_epochs
+    feature, biases, y_train, train_mask, y_val, eval_mask, y_test, test_mask = \
+        load_and_process(config.data_dir, config.train_nodes_num, \
+            config.eval_nodes_num, config.test_nodes_num)
     feature_size = feature.shape[2]
     num_nodes = feature.shape[1]
     num_class = y_train.shape[2]
 
-    gat_net = GAT(feature,
-                  biases,
-                  feature_size,
+    gat_net = GAT(feature_size,
                   num_class,
                   num_nodes,
                   hid_units,
                   n_heads,
-                  attn_drop=GatConfig.attn_dropout,
-                  ftr_drop=GatConfig.feature_dropout)
+                  attn_drop=config.attn_dropout,
+                  ftr_drop=config.feature_dropout)
     gat_net.add_flags_recursive(fp16=True)
+
+    feature = Tensor(feature)
+    biases = Tensor(biases)
 
     eval_net = LossAccuracyWrapper(gat_net,
                                    num_class,
@@ -82,11 +81,11 @@ def train():
     val_acc_max = 0.0
     val_loss_min = np.inf
     for _epoch in range(num_epochs):
-        train_result = train_net()
+        train_result = train_net(feature, biases)
         train_loss = train_result[0].asnumpy()
         train_acc = train_result[1].asnumpy()
 
-        eval_result = eval_net()
+        eval_result = eval_net(feature, biases)
         eval_loss = eval_result[0].asnumpy()
         eval_acc = eval_result[1].asnumpy()
 
@@ -98,7 +97,7 @@ def train():
                 val_loss_model = eval_loss
                 if os.path.exists("ckpts/gat.ckpt"):
                     os.remove("ckpts/gat.ckpt")
-                _exec_save_checkpoint(train_net.network, "ckpts/gat.ckpt")
+                save_checkpoint(train_net.network, "ckpts/gat.ckpt")
             val_acc_max = np.max((val_acc_max, eval_acc))
             val_loss_min = np.min((val_loss_min, eval_loss))
             curr_step = 0
@@ -108,9 +107,7 @@ def train():
                 print("Early Stop Triggered!, Min loss: {}, Max accuracy: {}".format(val_loss_min, val_acc_max))
                 print("Early stop model validation loss: {}, accuracy{}".format(val_loss_model, val_acc_model))
                 break
-    gat_net_test = GAT(feature,
-                       biases,
-                       feature_size,
+    gat_net_test = GAT(feature_size,
                        num_class,
                        num_nodes,
                        hid_units,
@@ -125,9 +122,9 @@ def train():
                                    y_test,
                                    test_mask,
                                    l2_coeff)
-    test_result = test_net()
+    test_result = test_net(feature, biases)
     print("Test loss={}, test acc={}".format(test_result[0], test_result[1]))
 
 
 if __name__ == "__main__":
-    train()
+    gnn_train()

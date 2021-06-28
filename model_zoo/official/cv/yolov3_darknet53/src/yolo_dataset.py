@@ -15,10 +15,12 @@
 """YOLOV3 dataset."""
 import os
 
+import multiprocessing
+import cv2
 from PIL import Image
 from pycocotools.coco import COCO
 import mindspore.dataset as de
-import mindspore.dataset.transforms.vision.c_transforms as CV
+import mindspore.dataset.vision.c_transforms as CV
 
 from src.distributed_sampler import DistributedSampler
 from src.transforms import reshape_fn, MultiScaleTrans
@@ -43,7 +45,7 @@ def has_valid_annotation(anno):
     # if all boxes have close to zero area, there is no annotation
     if _has_only_empty_bbox(anno):
         return False
-    # keypoints task have a slight different critera for considering
+    # keypoints task have a slight different criteria for considering
     # if an annotation is valid
     if "keypoints" not in anno[0]:
         return True
@@ -126,7 +128,7 @@ class COCOYoloDataset:
             tmp.append(int(label))
             # tmp [x_min y_min x_max y_max, label]
             out_target.append(tmp)
-        return img, out_target
+        return img, out_target, [], [], [], [], [], []
 
     def __len__(self):
         return len(self.img_ids)
@@ -142,6 +144,8 @@ class COCOYoloDataset:
 def create_yolo_dataset(image_dir, anno_path, batch_size, max_epoch, device_num, rank,
                         config=None, is_training=True, shuffle=True):
     """Create dataset for YOLOV3."""
+    cv2.setNumThreads(0)
+
     if is_training:
         filter_crowd = True
         remove_empty_anno = True
@@ -151,33 +155,35 @@ def create_yolo_dataset(image_dir, anno_path, batch_size, max_epoch, device_num,
 
     yolo_dataset = COCOYoloDataset(root=image_dir, ann_file=anno_path, filter_crowd_anno=filter_crowd,
                                    remove_images_without_annotations=remove_empty_anno, is_training=is_training)
-    distributed_sampler = DistributedSampler(len(yolo_dataset), device_num, rank, shuffle=shuffle)
     hwc_to_chw = CV.HWC2CHW()
 
     config.dataset_size = len(yolo_dataset)
-    num_parallel_workers1 = int(64 / device_num)
-    num_parallel_workers2 = int(16 / device_num)
+    cores = multiprocessing.cpu_count()
+    num_parallel_workers = int(cores / device_num)
+    distributed_sampler = DistributedSampler(len(yolo_dataset), device_num, rank, shuffle=shuffle)
     if is_training:
         multi_scale_trans = MultiScaleTrans(config, device_num)
+        dataset_column_names = ["image", "annotation", "bbox1", "bbox2", "bbox3",
+                                "gt_box1", "gt_box2", "gt_box3"]
         if device_num != 8:
-            ds = de.GeneratorDataset(yolo_dataset, column_names=["image", "annotation"],
-                                     num_parallel_workers=num_parallel_workers1,
+            ds = de.GeneratorDataset(yolo_dataset, column_names=dataset_column_names,
+                                     num_parallel_workers=min(32, num_parallel_workers),
                                      sampler=distributed_sampler)
-            ds = ds.batch(batch_size, per_batch_map=multi_scale_trans, input_columns=['image', 'annotation'],
-                          num_parallel_workers=num_parallel_workers2, drop_remainder=True)
+            ds = ds.batch(batch_size, per_batch_map=multi_scale_trans, input_columns=dataset_column_names,
+                          num_parallel_workers=min(32, num_parallel_workers), drop_remainder=True)
         else:
-            ds = de.GeneratorDataset(yolo_dataset, column_names=["image", "annotation"], sampler=distributed_sampler)
-            ds = ds.batch(batch_size, per_batch_map=multi_scale_trans, input_columns=['image', 'annotation'],
-                          num_parallel_workers=8, drop_remainder=True)
+            ds = de.GeneratorDataset(yolo_dataset, column_names=dataset_column_names, sampler=distributed_sampler)
+            ds = ds.batch(batch_size, per_batch_map=multi_scale_trans, input_columns=dataset_column_names,
+                          num_parallel_workers=min(8, num_parallel_workers), drop_remainder=True)
     else:
         ds = de.GeneratorDataset(yolo_dataset, column_names=["image", "img_id"],
                                  sampler=distributed_sampler)
         compose_map_func = (lambda image, img_id: reshape_fn(image, img_id, config))
-        ds = ds.map(input_columns=["image", "img_id"],
+        ds = ds.map(operations=compose_map_func, input_columns=["image", "img_id"],
                     output_columns=["image", "image_shape", "img_id"],
-                    columns_order=["image", "image_shape", "img_id"],
-                    operations=compose_map_func, num_parallel_workers=8)
-        ds = ds.map(input_columns=["image"], operations=hwc_to_chw, num_parallel_workers=8)
+                    column_order=["image", "image_shape", "img_id"],
+                    num_parallel_workers=8)
+        ds = ds.map(operations=hwc_to_chw, input_columns=["image"], num_parallel_workers=8)
         ds = ds.batch(batch_size, drop_remainder=True)
     ds = ds.repeat(max_epoch)
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -21,16 +20,8 @@
 #include "common/common.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/client.h"
-#include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/datasetops/source/coco_op.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/distributed_sampler.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/pk_sampler.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/random_sampler.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/subset_random_sampler.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/weighted_random_sampler.h"
-#include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
@@ -39,13 +30,9 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::ERROR;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
-
-std::shared_ptr<BatchOp> Batch(int batch_size = 1, bool drop = false, int rows_per_buf = 2);
-
-std::shared_ptr<RepeatOp> Repeat(int repeat_cnt);
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::ERROR;
 
 std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
 
@@ -63,10 +50,7 @@ TEST_F(MindDataTestCocoOp, TestCocoDetection) {
   std::string task("Detection");
   std::shared_ptr<CocoOp> my_coco_op;
   CocoOp::Builder builder;
-  Status rc = builder.SetDir(dataset_path)
-                     .SetFile(annotation_path)
-                     .SetTask(task)
-                     .Build(&my_coco_op);
+  Status rc = builder.SetDir(dataset_path).SetFile(annotation_path).SetTask(task).Build(&my_coco_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_coco_op);
@@ -91,7 +75,7 @@ TEST_F(MindDataTestCocoOp, TestCocoDetection) {
   while (!tensor_list.empty()) {
     MS_LOG(DEBUG) << "Row display for row #: " << row_count << ".";
 
-    //Display the tensor by calling the printer on it
+    // Display the tensor by calling the printer on it
     for (int i = 0; i < tensor_list.size(); i++) {
       std::ostringstream ss;
       ss << "(" << tensor_list[i] << "): " << *tensor_list[i] << std::endl;
@@ -116,10 +100,7 @@ TEST_F(MindDataTestCocoOp, TestCocoStuff) {
   std::string task("Stuff");
   std::shared_ptr<CocoOp> my_coco_op;
   CocoOp::Builder builder;
-  Status rc = builder.SetDir(dataset_path)
-    .SetFile(annotation_path)
-    .SetTask(task)
-    .Build(&my_coco_op);
+  Status rc = builder.SetDir(dataset_path).SetFile(annotation_path).SetTask(task).Build(&my_coco_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_coco_op);
@@ -144,7 +125,7 @@ TEST_F(MindDataTestCocoOp, TestCocoStuff) {
   while (!tensor_list.empty()) {
     MS_LOG(DEBUG) << "Row display for row #: " << row_count << ".";
 
-    //Display the tensor by calling the printer on it
+    // Display the tensor by calling the printer on it
     for (int i = 0; i < tensor_list.size(); i++) {
       std::ostringstream ss;
       ss << "(" << tensor_list[i] << "): " << *tensor_list[i] << std::endl;
@@ -169,10 +150,7 @@ TEST_F(MindDataTestCocoOp, TestCocoKeypoint) {
   std::string task("Keypoint");
   std::shared_ptr<CocoOp> my_coco_op;
   CocoOp::Builder builder;
-  Status rc = builder.SetDir(dataset_path)
-    .SetFile(annotation_path)
-    .SetTask(task)
-    .Build(&my_coco_op);
+  Status rc = builder.SetDir(dataset_path).SetFile(annotation_path).SetTask(task).Build(&my_coco_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_coco_op);
@@ -197,7 +175,7 @@ TEST_F(MindDataTestCocoOp, TestCocoKeypoint) {
   while (!tensor_list.empty()) {
     MS_LOG(DEBUG) << "Row display for row #: " << row_count << ".";
 
-    //Display the tensor by calling the printer on it
+    // Display the tensor by calling the printer on it
     for (int i = 0; i < tensor_list.size(); i++) {
       std::ostringstream ss;
       ss << "(" << tensor_list[i] << "): " << *tensor_list[i] << std::endl;
@@ -221,10 +199,7 @@ TEST_F(MindDataTestCocoOp, TestCocoPanoptic) {
   std::string task("Panoptic");
   std::shared_ptr<CocoOp> my_coco_op;
   CocoOp::Builder builder;
-  Status rc = builder.SetDir(dataset_path)
-    .SetFile(annotation_path)
-    .SetTask(task)
-    .Build(&my_coco_op);
+  Status rc = builder.SetDir(dataset_path).SetFile(annotation_path).SetTask(task).Build(&my_coco_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_coco_op);
@@ -249,7 +224,7 @@ TEST_F(MindDataTestCocoOp, TestCocoPanoptic) {
   while (!tensor_list.empty()) {
     MS_LOG(DEBUG) << "Row display for row #: " << row_count << ".";
 
-    //Display the tensor by calling the printer on it
+    // Display the tensor by calling the printer on it
     for (int i = 0; i < tensor_list.size(); i++) {
       std::ostringstream ss;
       ss << "(" << tensor_list[i] << "): " << *tensor_list[i] << std::endl;

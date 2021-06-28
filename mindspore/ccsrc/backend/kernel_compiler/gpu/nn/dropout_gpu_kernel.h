@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,14 +28,7 @@ namespace kernel {
 template <typename T>
 class DropoutGpuFwdKernel : public GpuKernel {
  public:
-  DropoutGpuFwdKernel()
-      : cudnn_handle_(nullptr),
-        is_null_input_(false),
-        num_count_(0),
-        keep_prob_(0.0),
-        states_init_(false),
-        mask_generator_(nullptr) {}
-
+  DropoutGpuFwdKernel() { ResetResource(); }
   ~DropoutGpuFwdKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -54,12 +47,18 @@ class DropoutGpuFwdKernel : public GpuKernel {
     float *mask_f = GetDeviceAddress<float>(workspace, 0);
 
     if (!states_init_) {
-      curandCreateGenerator(&mask_generator_, CURAND_RNG_PSEUDO_DEFAULT);
-      curandSetPseudoRandomGeneratorSeed(mask_generator_, time(NULL));
+      CHECK_CURAND_RET_WITH_EXCEPT(curandCreateGenerator(&mask_generator_, CURAND_RNG_PSEUDO_DEFAULT),
+                                   "Failed to create generator");
+      CHECK_CURAND_RET_WITH_EXCEPT(curandSetPseudoRandomGeneratorSeed(mask_generator_, seed_),
+                                   "Failed to SetPseudoRandomGeneratorSeed");
+      MS_EXCEPTION_IF_NULL(mask_generator_);
       states_init_ = true;
     }
+    CHECK_CURAND_RET_WITH_EXCEPT(curandSetStream(mask_generator_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                 "Failed to set stream for generator");
     // curandGen only support float or double for mask.
-    curandGenerateUniform(mask_generator_, mask_f, num_count_);
+    CHECK_CURAND_RET_WITH_EXCEPT(curandGenerateUniform(mask_generator_, mask_f, num_count_),
+                                 "Failed to generate uniform");
     DropoutForward(input, mask, output, mask_f, num_count_, keep_prob_, reinterpret_cast<cudaStream_t>(stream_ptr));
 
     return true;
@@ -85,9 +84,30 @@ class DropoutGpuFwdKernel : public GpuKernel {
       num_count_ *= x;
     }
     keep_prob_ = GetAttr<float>(kernel_node, "keep_prob");
+    int64_t seed = GetAttr<int64_t>(kernel_node, "Seed0");
+    if (seed == 0) {
+      seed = GetAttr<int64_t>(kernel_node, "Seed1");
+      if (seed == 0) {
+        seed = time(NULL);
+      }
+    }
+    seed_ = static_cast<uint64_t>(seed);
 
     InitSizeLists();
     return true;
+  }
+
+  void ResetResource() noexcept override {
+    cudnn_handle_ = nullptr;
+    is_null_input_ = false;
+    num_count_ = 0;
+    keep_prob_ = 0.0;
+    seed_ = 0;
+    states_init_ = false;
+    mask_generator_ = nullptr;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
   }
 
  protected:
@@ -107,6 +127,7 @@ class DropoutGpuFwdKernel : public GpuKernel {
   size_t num_count_;
   float keep_prob_;
   bool states_init_;
+  uint64_t seed_;
   curandGenerator_t mask_generator_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,26 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef LITE_QUANT_CAST_H
-#define LITE_QUANT_CAST_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER__QUANT_CAST_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER__QUANT_CAST_H
 
-#include "mindspore/core/ir/anf.h"
-#include "mindspore/lite/include/errorcode.h"
-#include "mindspore/core/ir/dtype/type_id.h"
-#include "mindspore/core/ir/func_graph.h"
+#include "include/errorcode.h"
+#include "ir/anf.h"
+#include "ir/dtype/type_id.h"
+#include "ir/func_graph.h"
 
 namespace mindspore::lite::quant {
-
 class QuantCast {
  public:
   QuantCast() = default;
-  STATUS Run(FuncGraphPtr graph);
-  void SetInputDataDType(TypeId dataType) { this->inputDataDType = dataType; }
+  virtual ~QuantCast() = default;
+  STATUS Run(const FuncGraphPtr &graph);
+  void SetInputDataDType(TypeId dataType) { this->input_data_dtype_ = dataType; }
 
  private:
-  TypeId inputDataDType = kNumberTypeFloat32;
+  TypeId input_data_dtype_ = kNumberTypeFloat32;
 };
-
 }  // namespace mindspore::lite::quant
-
-#endif  // LITE_QUANT_CAST_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER__QUANT_CAST_H

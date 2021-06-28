@@ -19,11 +19,11 @@
 
 #include <vector>
 #include <memory>
-#include "framework/ge_runtime/task_info.h"
+#include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/kernel_compiler/kernel.h"
-#include "debug/data_dump_parser.h"
+#include "debug/data_dump/dump_json_parser.h"
 
-using TaskInfoPtr = std::shared_ptr<ge::model_runner::TaskInfo>;
+using TaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::TaskInfo>;
 namespace mindspore {
 namespace kernel {
 class AscendKernelMod : public KernelMod {
@@ -32,7 +32,10 @@ class AscendKernelMod : public KernelMod {
                                            const std::vector<AddressPtr> &, uint32_t) = 0;
   uint32_t block_dim() { return block_dim_; }
   uint32_t stream_id() { return stream_id_; }
-  virtual bool NeedDump() { return DataDumpParser::GetInstance().NeedDump(kernel_name_); }
+  virtual bool NeedDump() {
+    const auto &dump_json = DumpJsonParser::GetInstance();
+    return dump_json.NeedDump(kernel_name_) && dump_json.async_dump_enabled() && dump_json.op_debug_mode() == 0;
+  }
 
  protected:
   uint32_t block_dim_{1};

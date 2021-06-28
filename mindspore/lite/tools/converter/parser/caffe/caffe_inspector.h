@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_INSPECTOR_H_
-#define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_INSPECTOR_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_INSPECTOR_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_INSPECTOR_H_
 
 #include <set>
 #include <string>
 #include <unordered_map>
 #include <memory>
-#include "tools/converter/parser/caffe/caffe.pb.h"
+#include "proto/caffe.pb.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
@@ -29,11 +29,12 @@ namespace lite {
 class CaffeInspector {
  public:
   CaffeInspector() = default;
+  ~CaffeInspector() = default;
 
   STATUS InspectModel(const caffe::NetParameter &proto);
   STATUS ParseInput();
-  STATUS FindInputAndOutput();
-  STATUS SetTopsAndBottoms();
+  STATUS FindGraphInputsAndOutputs();
+  STATUS SetLayerTopsAndBottoms();
 
   std::set<std::string> GetGraphInput() { return graphInput; }
   std::set<std::string> GetGraphOutput() { return graphOutput; }
@@ -52,5 +53,4 @@ using CaffeInspectorPtr = std::shared_ptr<CaffeInspector>;
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_INSPECTOR_H_
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_INSPECTOR_H_

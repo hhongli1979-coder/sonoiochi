@@ -21,7 +21,9 @@
 #include <algorithm>
 
 #include "utils/utils.h"
+#include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
+#include "transform/graph_ir/io_format_map.h"
 
 namespace mindspore {
 namespace transform {
@@ -29,7 +31,7 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor
   // To-DO the format may read from ME tensor
   MS_EXCEPTION_IF_NULL(value);
   auto me_tensor = value->cast<MeTensorPtr>();
-  auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_NCHW);
+  auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND);
   return ge_tensor == nullptr ? GeTensor() : *ge_tensor;
 }
 
@@ -46,9 +48,9 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &na
     list[0] = 1;
     list[1] = 1;
     (void)std::transform(vec->value().begin(), vec->value().end(), list.begin() + 2,
-                         [](const ValuePtr &val) { return static_cast<int64_t>(GetValue<int>(val)); });
+                         [](const ValuePtr &val) { return static_cast<int64_t>(GetValue<int64_t>(val)); });
   } else {
-    int64_t data = GetValue<int>(value);
+    int64_t data = GetValue<int64_t>(value);
     int size = 2;  // 2 int in list
     list = TransformUtil::ConvertIntToList(data, size);
   }
@@ -59,7 +61,7 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &na
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<int64_t>>, const AnyTraits<std::string>) {
   MS_EXCEPTION_IF_NULL(value);
   auto vec = value->cast<ValueTuplePtr>();
-  if (nullptr == vec) {
+  if (vec == nullptr) {
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::ostringstream buffer;
@@ -68,7 +70,7 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<in
     if (i != 0) {
       buffer << ",";
     }
-    buffer << GetValue<int>(it);
+    buffer << GetValue<int64_t>(it);
     i++;
   }
   return buffer.str();
@@ -77,7 +79,7 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<in
 std::vector<float> ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<float>>, const AnyTraits<float>) {
   MS_EXCEPTION_IF_NULL(value);
   auto vec = value->cast<ValueTuplePtr>();
-  if (nullptr == vec) {
+  if (vec == nullptr) {
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::vector<float> list;
@@ -91,13 +93,13 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &fo
                                     const AnyTraits<std::vector<int64_t>>, const AnyTraits<int64_t>) {
   MS_EXCEPTION_IF_NULL(value);
   auto vec = value->cast<ValueTuplePtr>();
-  if (nullptr == vec) {
+  if (vec == nullptr) {
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::vector<int64_t> list;
   list.resize(vec->value().size());
   (void)std::transform(vec->value().begin(), vec->value().end(), list.begin(),
-                       [](const ValuePtr &val) { return static_cast<int64_t>(GetValue<int>(val)); });
+                       [](const ValuePtr &val) { return static_cast<int64_t>(GetValue<int64_t>(val)); });
   if (format == kOpFormat_NHWC) {
     if (list.size() < 4) {
       MS_LOG(EXCEPTION) << "The size of list is less than 4";
@@ -132,7 +134,7 @@ GeTensor VectorToTensorUtil(const ValuePtr &value) {
   auto vec = value->isa<ValueTuple>() ? value->cast<ValueTuplePtr>()->value() : value->cast<ValueListPtr>()->value();
   if (vec.empty()) {
     MS_LOG(WARNING) << "Convert a none tuple to an empty ge tensor";
-    return GeTensor();
+    return GeTensor(GeTensorDesc(ge::Shape({0})));
   }
   MS_EXCEPTION_IF_NULL(vec[0]);
   if (vec[0]->isa<Int32Imm>()) {
@@ -143,6 +145,14 @@ GeTensor VectorToTensorUtil(const ValuePtr &value) {
       MS_LOG(EXCEPTION) << "Update conversion descriptor failed!";
     }
     return GeTensor(*desc, reinterpret_cast<uint8_t *>(data.data()), data.size() * sizeof(int32_t));
+  } else if (vec[0]->isa<Int64Imm>()) {
+    MS_LOG(INFO) << "convert value to tensor with data type = Int64";
+    auto data = ConvertAnyUtil(value, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>());
+    auto desc = TransformUtil::GetGeTensorDesc({static_cast<int>(vec.size())}, kNumberTypeInt64, kOpFormat_NCHW);
+    if (desc == nullptr) {
+      MS_LOG(EXCEPTION) << "Update conversion descriptor failed!";
+    }
+    return GeTensor(*desc, reinterpret_cast<uint8_t *>(data.data()), data.size() * sizeof(int64_t));
   } else if (vec[0]->isa<FP32Imm>()) {
     MS_LOG(INFO) << "convert value to tensor with data type = Float32";
     auto data = ConvertAnyUtil(value, AnyTraits<float>(), AnyTraits<std::vector<float>>());
@@ -285,12 +295,27 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
     MS_LOG(ERROR) << "The anf is not a Primitive.";
     return ret;
   }
-  ValuePtr format = prim->GetAttr("io_format");
-  if (format == nullptr) {
+  if (prim->HasAttr("io_format")) {
+    return GetValue<std::string>(prim->GetAttr("io_format"));
+  }
+  auto io_format_map = IOFormatMap::get();
+  auto iter = io_format_map.find(prim->name());
+  if (iter == io_format_map.end()) {
     return "NCHW";
   }
-  ret = GetValue<std::string>(format);
-  return ret;
+  if (iter->second == "format") {
+    ValuePtr format = prim->GetAttr("format");
+    MS_EXCEPTION_IF_NULL(format);
+    std::string type_name = prim->name();
+    bool converted = CheckAndConvertUtils::ConvertAttrValueToString(type_name, "format", &format);
+    if (!converted) {
+      MS_LOG(ERROR) << "Fail to convert from attr value to string"
+                    << " for Op: " << type_name;
+      return ret;
+    }
+    return GetValue<std::string>(format);
+  }
+  return iter->second;
 }
 }  // namespace transform
 }  // namespace mindspore

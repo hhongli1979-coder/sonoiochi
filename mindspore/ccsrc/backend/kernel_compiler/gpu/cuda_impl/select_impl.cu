@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,9 +34,15 @@ void CalSelect(const size_t size, const bool* cond, const T* input_x, const T* i
   return;
 }
 
+template void CalSelect<double>(const size_t size, const bool* cond, const double* input_X, const double* input_y,
+                                double* output, cudaStream_t cuda_stream);
 template void CalSelect<float>(const size_t size, const bool* cond, const float* input_X, const float* input_y,
                                float* output, cudaStream_t cuda_stream);
 template void CalSelect<int>(const size_t size, const bool* cond, const int* input_X, const int* input_y, int* output,
                              cudaStream_t cuda_stream);
 template void CalSelect<half>(const size_t size, const bool* cond, const half* input_X, const half* input_y,
                               half* output, cudaStream_t cuda_stream);
+template void CalSelect<int64_t>(const size_t size, const bool* cond, const int64_t* input_X, const int64_t* input_y,
+                              int64_t* output, cudaStream_t cuda_stream);
+template void CalSelect<bool>(const size_t size, const bool *cond, const bool *input_X, const bool *input_y,
+                                 bool *output, cudaStream_t cuda_stream);

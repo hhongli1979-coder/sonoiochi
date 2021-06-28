@@ -16,10 +16,18 @@
 
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/log_adapter.h"
+#if (ENABLE_CPU && !_WIN32)
+#include "ps/ps_cache/ps_cache_manager.h"
+#endif
 
 namespace mindspore {
 namespace device {
 void KernelRuntimeManager::ClearRuntimeResource() {
+#if (ENABLE_CPU && !_WIN32)
+  if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
+    ps::ps_cache_instance.SyncEmbeddingTable();
+  }
+#endif
   std::lock_guard<std::mutex> guard(lock_);
   for (auto &iter : runtime_map_) {
     MS_LOG(INFO) << "Release device " << iter.first;
@@ -29,7 +37,9 @@ void KernelRuntimeManager::ClearRuntimeResource() {
   runtime_map_.clear();
 }
 
-void KernelRuntimeManager::ClearGraphResource(uint32_t graph_id) {
+void KernelRuntimeManager::ClearGraphResource(uint32_t graph_id, const std::vector<AnfNodePtr> &inputs,
+                                              const std::unordered_set<ValueNodePtr> &value_nodes,
+                                              const std::vector<CNodePtr> &execution_order) {
   std::lock_guard<std::mutex> guard(lock_);
   for (auto &iter : runtime_map_) {
     MS_LOG(INFO) << "Clear device " << iter.first << " graph " << graph_id << " runtime resource";
@@ -37,7 +47,7 @@ void KernelRuntimeManager::ClearGraphResource(uint32_t graph_id) {
       MS_LOG(ERROR) << "Kernel runtime is nullptr";
       continue;
     }
-    iter.second->ClearGraphRuntimeResource(graph_id);
+    iter.second->ClearGraphRuntimeResource(graph_id, inputs, value_nodes, execution_order);
   }
 }
 
@@ -47,8 +57,13 @@ void KernelRuntimeManager::Register(const std::string &device_name, KernelRuntim
   }
 }
 
+std::string KernelRuntimeManager::GetDeviceKey(const std::string &device_name, uint32_t device_id) {
+  std::string device_key = device_name + "_" + std::to_string(device_id);
+  return device_key;
+}
+
 KernelRuntime *KernelRuntimeManager::GetSingleKernelRuntime(const std::string &device_name, uint32_t device_id) {
-  std::string runtime_key = device_name + "_" + std::to_string(device_id);
+  auto runtime_key = GetDeviceKey(device_name, device_id);
   auto runtime_iter = runtime_map_.find(runtime_key);
   if (runtime_iter != runtime_map_.end()) {
     return runtime_iter->second.get();
@@ -70,8 +85,8 @@ KernelRuntime *KernelRuntimeManager::GetSingleKernelRuntime(const std::string &d
 }
 
 KernelRuntime *KernelRuntimeManager::GetKernelRuntime(const std::string &device_name, uint32_t device_id) {
+  std::string runtime_key = GetDeviceKey(device_name, device_id);
   std::lock_guard<std::mutex> guard(lock_);
-  std::string runtime_key = device_name + "_" + std::to_string(device_id);
   auto runtime_iter = runtime_map_.find(runtime_key);
   if (runtime_iter != runtime_map_.end()) {
     return runtime_iter->second.get();
@@ -89,6 +104,34 @@ KernelRuntime *KernelRuntimeManager::GetKernelRuntime(const std::string &device_
   }
 
   return kernel_runtime.get();
+}
+
+KernelRuntime *KernelRuntimeManager::GetCurrentKernelRuntime() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  return GetKernelRuntime(device_name, device_id);
+}
+
+void KernelRuntimeManager::ReleaseKernelRuntime(const std::string &device_name, uint32_t device_id) {
+  std::string runtime_key = GetDeviceKey(device_name, device_id);
+  std::lock_guard<std::mutex> guard(lock_);
+  auto runtime_iter = runtime_map_.find(runtime_key);
+  if (runtime_iter == runtime_map_.end()) {
+    return;
+  }
+  auto runtime = runtime_iter->second.get();
+  if (runtime == nullptr) {
+    return;
+  }
+#if (ENABLE_CPU && !_WIN32)
+  if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
+    ps::ps_cache_instance.SyncEmbeddingTable();
+  }
+#endif
+  runtime->ReleaseDeviceRes();
+  runtime_map_.erase(runtime_iter);
 }
 }  // namespace device
 }  // namespace mindspore

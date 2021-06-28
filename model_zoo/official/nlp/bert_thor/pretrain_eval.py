@@ -86,8 +86,8 @@ class BertPretrainEva(nn.Cell):
         self.equal = P.Equal()
         self.mean = P.ReduceMean()
         self.sum = P.ReduceSum()
-        self.total = Parameter(Tensor([0], mstype.float32), name='total')
-        self.acc = Parameter(Tensor([0], mstype.float32), name='acc')
+        self.total = Parameter(Tensor([0], mstype.float32))
+        self.acc = Parameter(Tensor([0], mstype.float32))
         self.reshape = P.Reshape()
         self.shape = P.Shape()
         self.cast = P.Cast()
@@ -110,19 +110,19 @@ class BertPretrainEva(nn.Cell):
 
 def get_enwiki_512_dataset(batch_size=1, repeat_count=1, distribute_file=''):
     '''
-    Get enwiki seq_length=512 dataset
+    Get enwiki dataset when seq_length is 512.
     '''
     ds = de.TFRecordDataset([cfg.data_file], cfg.schema_file, columns_list=["input_ids", "input_mask", "segment_ids",
                                                                             "masked_lm_positions", "masked_lm_ids",
                                                                             "masked_lm_weights",
                                                                             "next_sentence_labels"])
     type_cast_op = C.TypeCast(mstype.int32)
-    ds = ds.map(input_columns="segment_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="input_mask", operations=type_cast_op)
-    ds = ds.map(input_columns="input_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="masked_lm_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="masked_lm_positions", operations=type_cast_op)
-    ds = ds.map(input_columns="next_sentence_labels", operations=type_cast_op)
+    ds = ds.map(operations=type_cast_op, input_columns="segment_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="input_mask")
+    ds = ds.map(operations=type_cast_op, input_columns="input_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="masked_lm_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="masked_lm_positions")
+    ds = ds.map(operations=type_cast_op, input_columns="next_sentence_labels")
     ds = ds.repeat(repeat_count)
 
     # apply batch operations
@@ -136,7 +136,7 @@ def bert_predict():
     '''
     devid = int(os.getenv('DEVICE_ID'))
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=devid)
-    dataset = get_enwiki_512_dataset(bert_net_cfg.batch_size, 1)
+    dataset = get_enwiki_512_dataset(cfg.batch_size, 1)
     net_for_pretraining = BertPretrainEva(bert_net_cfg)
     net_for_pretraining.set_train(False)
     param_dict = load_checkpoint(cfg.finetune_ckpt)
@@ -153,12 +153,11 @@ def MLM_eval():
     net = Model(net_for_pretraining, eval_network=net_for_pretraining, eval_indexes=[0, 1, 2],
                 metrics={'name': myMetric()})
     res = net.eval(dataset, dataset_sink_mode=False)
-    print("==============================================================")
     for _, v in res.items():
-        print("Accuracy is: ")
-        print(v)
-    print("==============================================================")
+        print("Accuracy is: ", v)
 
 
 if __name__ == "__main__":
+    DEVICE_ID = 1
+    os.environ['DEVICE_ID'] = str(DEVICE_ID)
     MLM_eval()

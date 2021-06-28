@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,9 +35,28 @@
 #include "frontend/parallel/ops_info/reduce_method_info.h"
 #include "frontend/parallel/ops_info/reshape_info.h"
 #include "frontend/parallel/ops_info/transpose_info.h"
+#include "frontend/parallel/ops_info/unsorted_segment_op_info.h"
 #include "frontend/parallel/ops_info/virtual_dataset_info.h"
 #include "frontend/parallel/ops_info/gather_v2_p_info.h"
 #include "frontend/parallel/ops_info/tile_info.h"
 #include "frontend/parallel/ops_info/strided_slice_info.h"
+#include "frontend/parallel/ops_info/slice_info.h"
+#include "frontend/parallel/ops_info/concat_info.h"
+#include "frontend/parallel/ops_info/split_info.h"
+#include "frontend/parallel/ops_info/tensordot_info.h"
+#include "frontend/parallel/ops_info/range_info.h"
+#include "frontend/parallel/ops_info/pack_info.h"
+#include "frontend/parallel/ops_info/broadcast_to_info.h"
+#include "frontend/parallel/ops_info/unique_info.h"
+#include "frontend/parallel/ops_info/uniform_candidate_sampler_info.h"
+#include "frontend/parallel/ops_info/reluv2_info.h"
+#include "frontend/parallel/ops_info/select_info.h"
+#include "frontend/parallel/ops_info/gathernd_info.h"
+#include "frontend/parallel/ops_info/topk_info.h"
+#include "frontend/parallel/ops_info/scatter_update_info.h"
+#include "frontend/parallel/ops_info/virtual_output_info.h"
+#include "frontend/parallel/ops_info/conv2d_info.h"
+#include "frontend/parallel/ops_info/batchnorm_info.h"
+#include "frontend/parallel/ops_info/maxpool_info.h"
 
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_HEAD_FILES_H_

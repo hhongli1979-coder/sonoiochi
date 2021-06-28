@@ -23,7 +23,6 @@
 
 #include "ir/manager.h"
 #include "ir/dtype.h"
-#include "./common.h"
 #include "pipeline/jit/static_analysis/prim.h"
 
 namespace mindspore {
@@ -34,6 +33,7 @@ using mindspore::abstract::AbstractError;
 using mindspore::abstract::AbstractFunction;
 using mindspore::abstract::AbstractJTagged;
 using mindspore::abstract::AbstractList;
+using mindspore::abstract::AbstractRef;
 using mindspore::abstract::AbstractRowTensor;
 using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractSparseTensor;
@@ -47,12 +47,19 @@ void ValidateOperation(const AnfNodePtr &node) {
   }
 
   // Primitive must in whitelist
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
+  auto prim = GetValueNode<PrimitivePtr>(node);
   if (abstract::IsInWhiteList(prim)) {
+    return;
+  }
+  if (prim->HasAttr("is_load")) {
     return;
   }
   if (prim->HasPyEvaluator()) {
     MS_LOG(DEBUG) << "Primitive " << prim->name() << " has python evaluator.";
+    return;
+  }
+  if (prim->prim_type() == PrimType::kPrimTypePyCheck) {
+    MS_LOG(DEBUG) << "Primitive " << prim->name() << " has python inference checking method.";
     return;
   }
   if (prim->name() == "fake_bprop") {
@@ -60,6 +67,27 @@ void ValidateOperation(const AnfNodePtr &node) {
   }
 
   MS_LOG(EXCEPTION) << "Illegal primitive: " << prim->name();
+}
+
+bool CheckAbstractScalar(const AnfNodePtr &node) {
+  AbstractBasePtr ptrBase = node->abstract();
+  if (ptrBase->isa<AbstractScalar>()) {
+    TypePtr ptrType = ptrBase->GetTypeTrack();
+    MS_EXCEPTION_IF_NULL(ptrType);
+    if (ptrType->isa<EnvType>()) {
+      MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString() << " for node=" << node->DebugString();
+    }
+    if (ptrType->isa<Problem>() || ptrType->isa<External>()) {
+      // only send string in external
+      if (!IsValueNode<StringImm>(node)) {
+        // Validate a type.
+        MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString()
+                          << " for node=" << node->DebugString();
+      }
+    }
+    return true;
+  }
+  return false;
 }
 
 void ValidateAbstract(const AnfNodePtr &node) {
@@ -74,18 +102,9 @@ void ValidateAbstract(const AnfNodePtr &node) {
   }
   if (ptrBase->isa<AbstractClass>() || ptrBase->isa<AbstractJTagged>()) {
     // Validate a type.
-    MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString();
+    MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString() << " for node=" << node->DebugString();
   }
-  if (ptrBase->isa<AbstractScalar>()) {
-    TypePtr ptrType = ptrBase->GetTypeTrack();
-    MS_EXCEPTION_IF_NULL(ptrType);
-    if (ptrType->isa<Problem>() || ptrType->isa<External>()) {
-      // only send string in external
-      if (!IsValueNode<StringImm>(node)) {
-        // Validate a type.
-        MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString();
-      }
-    }
+  if (CheckAbstractScalar(node)) {
     return;
   }
   if (ptrBase->isa<AbstractError>()) {
@@ -93,14 +112,12 @@ void ValidateAbstract(const AnfNodePtr &node) {
     MS_LOG(DEBUG) << "AbstractError in the graph: " << ptrBase->ToString();
     return;
   }
-
-  if (ptrBase->isa<AbstractType>() || ptrBase->isa<AbstractFunction>() || ptrBase->isa<AbstractTuple>() ||
-      ptrBase->isa<AbstractList>() || ptrBase->isa<AbstractTensor>() || ptrBase->isa<AbstractRowTensor>() ||
-      ptrBase->isa<AbstractSparseTensor>() || ptrBase->isa<abstract::AbstractRefKey>()) {
-    return;
-  }
-
-  if (ptrBase->isa<abstract::AbstractNone>()) {
+  bool checkAbstractIslegal =
+    ptrBase->isa<AbstractType>() || ptrBase->isa<AbstractFunction>() || ptrBase->isa<AbstractTuple>() ||
+    ptrBase->isa<AbstractList>() || ptrBase->isa<AbstractTensor>() || ptrBase->isa<AbstractRowTensor>() ||
+    ptrBase->isa<AbstractSparseTensor>() || ptrBase->isa<abstract::AbstractRefKey>() || ptrBase->isa<AbstractRef>() ||
+    ptrBase->isa<abstract::AbstractNone>() || ptrBase->isa<abstract::AbstractMonad>();
+  if (checkAbstractIslegal) {
     return;
   }
 

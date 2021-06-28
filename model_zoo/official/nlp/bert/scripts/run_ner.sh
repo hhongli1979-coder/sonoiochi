@@ -15,10 +15,10 @@
 # ============================================================================
 
 echo "=============================================================================================================="
-echo "Please run the scipt as: "
+echo "Please run the script as: "
 echo "bash scripts/run_ner.sh"
 echo "for example: bash scripts/run_ner.sh"
-echo "assessment_method include: [F1, clue_benchmark]"
+echo "assessment_method include: [BF1, MF1, clue_benchmark]"
 echo "=============================================================================================================="
 
 mkdir -p ms_log
@@ -30,18 +30,20 @@ python ${PROJECT_DIR}/../run_ner.py  \
     --device_target="Ascend" \
     --do_train="true" \
     --do_eval="false" \
-    --assessment_method="F1" \
+    --assessment_method="BF1" \
     --use_crf="false" \
     --device_id=0 \
-    --epoch_num=1 \
-    --num_class=2 \
+    --epoch_num=5 \
     --train_data_shuffle="true" \
     --eval_data_shuffle="false" \
+    --train_batch_size=32 \
+    --eval_batch_size=1 \
     --vocab_file_path="" \
-    --label2id_file_path="" \
+    --label_file_path="" \
     --save_finetune_checkpoint_path="" \
     --load_pretrain_checkpoint_path="" \
     --load_finetune_checkpoint_path="" \
     --train_data_file_path="" \
     --eval_data_file_path="" \
-    --schema_file_path="" > log.txt 2>&1 &
+    --dataset_format="tfrecord" \
+    --schema_file_path="" > ner_log.txt 2>&1 &

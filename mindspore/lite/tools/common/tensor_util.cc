@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,112 +14,173 @@
  * limitations under the License.
  */
 
-#include <cfloat>
-#include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
+#include "src/common/utils.h"
 #include "tools/common/graph_util.h"
+#include "abstract/utils.h"
 
-namespace mindspore {
-namespace lite {
-std::unique_ptr<QuantParamT> CopyQuantParamArrayT(const std::unique_ptr<QuantParamT> &srcQuantParamArray) {
-  MS_ASSERT(srcQuantParamArray != nullptr);
-  auto dstQuantParamArrayT = std::unique_ptr<QuantParamT>(new (std::nothrow) QuantParamT());
-  if (dstQuantParamArrayT == nullptr) {
-    // MS_LOG(ERROR)("new dstQuantParamArrayT failed");
+namespace mindspore::lite {
+std::unique_ptr<QuantParamT> GetTensorQuantParam(const std::unique_ptr<TensorT> &tensor) {
+  MS_ASSERT(tensor != nullptr);
+  auto &quantParams = tensor->quantParams;
+  if (!quantParams.empty()) {
+    return CopyQuantParamT(quantParams.front());
+  } else {
     return nullptr;
   }
-  /*
-  for (size_t i = 0; i < srcQuantParamArray->param.size(); i++) {
-    auto &srcQuantParam = srcQuantParamArray->param.at(i);
-    MS_ASSERT(srcQuantParam != nullptr);
-    std::unique_ptr<QuantParamT> dstQuantParam(new (std::nothrow) QuantParamT());
-    if (dstQuantParam == nullptr) {
-      //MS_LOG(ERROR)("new dstQuantParam failed");
-      dstQuantParamArrayT.release();
-      return nullptr;
-    }
-    dstQuantParam->scale = srcQuantParam->scale;
-    dstQuantParam->zeroPoint = srcQuantParam->zeroPoint;
-    dstQuantParam->min = srcQuantParam->min;
-    dstQuantParam->max = srcQuantParam->max;
-    dstQuantParam->narrowRange = srcQuantParam->narrowRange;
-    dstQuantParam->numBits = srcQuantParam->numBits;
-    dstQuantParamArrayT->param.emplace_back(std::move(dstQuantParam));
-  }
-  */
-  return std::move(dstQuantParamArrayT);
+}
+std::unique_ptr<schema::QuantParamT> CopyQuantParamT(const std::unique_ptr<schema::QuantParamT> &srcQuantParam) {
+  MS_ASSERT(srcQuantParam != nullptr);
+  std::unique_ptr<schema::QuantParamT> dstQuantParam = std::make_unique<schema::QuantParamT>();
+  dstQuantParam->inited = srcQuantParam->inited;
+  dstQuantParam->scale = srcQuantParam->scale;
+  dstQuantParam->zeroPoint = srcQuantParam->zeroPoint;
+  dstQuantParam->min = srcQuantParam->min;
+  dstQuantParam->max = srcQuantParam->max;
+  dstQuantParam->narrowRange = srcQuantParam->narrowRange;
+  dstQuantParam->numBits = srcQuantParam->numBits;
+  dstQuantParam->dstDtype = srcQuantParam->dstDtype;
+  dstQuantParam->multiplier = srcQuantParam->multiplier;
+  return dstQuantParam;
 }
 
-std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(const MetaGraphT &graphT, size_t tensorIdx) {
-  auto preNodeIdxes = GetLinkedPreIdx(graphT, tensorIdx);
-  MS_ASSERT(preNodeIdxes.size() <= 1);
-  if (preNodeIdxes.empty()) {
-    // MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
+tensor::TensorPtr CreateTensorInfo(const void *data, size_t data_size, const std::vector<int64_t> &shape,
+                                   TypeId data_type) {
+  tensor::TensorPtr tensor_info = nullptr;
+  if (shape.empty() && data_size == mindspore::abstract::TypeIdSize(data_type)) {
+    ShapeVector scalar_shape = {1};
+    tensor_info = std::make_shared<tensor::Tensor>(data_type, scalar_shape);
+    tensor_info->set_shape({});
+  } else {
+    tensor_info = std::make_shared<tensor::Tensor>(data_type, shape);
+  }
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "new tensor init failed";
     return nullptr;
   }
-  auto preNodeIdx = preNodeIdxes.front();
-  MS_ASSERT(preNodeIdx < graphT.nodes.size());
-  auto &preNode = graphT.nodes.at(preNodeIdx);
-  MS_ASSERT(preNode != nullptr);
-  MS_ASSERT(preNode->inputIndex.size() + preNode->outputIndex.size() == preNode->quantParam.size());
-  /*
-  for (size_t i = 0; i < preNode->outputIndex.size(); i++) {
-    if (preNode->outputIndex.at(i) == tensorIdx) {
-      auto &quantPArray = preNode->quantParam.at(preNode->inputIndex.size() + i);
-      MS_ASSERT(quantPArray->param.size() == 1);  // only support prelayer
-      MS_ASSERT(quantPArray->param.front() != nullptr);
-      if (quantPArray->param.front()->min == FLT_MAX) {
-        //MS_LOGD("the %zuth tensor's preNode's relative quantParam has not be inited", tensorIdx);
-        return nullptr;
-      } else {
-        return std::move(CopyQuantParamArrayT(quantPArray));
-      }
-    }
+  if (data_size == 0) {
+    return tensor_info;
   }
-  */
-  MS_ASSERT(false);
-  return nullptr;
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "input tensor data is nullptr";
+    return nullptr;
+  }
+  auto ret = memcpy_s(tensor_info->data_c(), tensor_info->data().nbytes(), data, data_size);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s error : " << ret;
+    return nullptr;
+  }
+  return tensor_info;
 }
 
-std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(const MetaGraphT &graphT, size_t tensorIdx) {
-  auto postNodeIdxes = GetLinkedPostIdx(graphT, tensorIdx);
-  if (postNodeIdxes.empty()) {
-    // MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
+AbstractBasePtr CreateTensorAbstract(const std::vector<int64_t> &shape, TypeId data_type) {
+  auto tensor_info = CreateTensorInfo(nullptr, 0, shape, data_type);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
     return nullptr;
   }
-  // find one postNode which can give valid quantParamArray
-  for (auto postNodeIdx : postNodeIdxes) {
-    MS_ASSERT(postNodeIdx < graphT.nodes.size());
-    auto &postNode = graphT.nodes.at(postNodeIdx);
-    MS_ASSERT(postNode != nullptr);
-    MS_ASSERT(postNode->inputIndex.size() + postNode->outputIndex.size() == postNode->quantParam.size());
-    /*
-    for (size_t i = 0; i < postNode->inputIndex.size(); i++) {
-      if (postNode->inputIndex.at(i) == tensorIdx) {
-        auto &quantPArray = postNode->quantParam.at(i);
-        MS_ASSERT(quantPArray->param.size() == 1);  // only support prelayer
-        MS_ASSERT(quantPArray->param.front() != nullptr);
-        // check if postNode has valid quantParam
-        if (quantPArray->param.front()->min == FLT_MAX) {
-          continue;
-        }
-        MS_ASSERT(graphT.allTensors.size() > postNode->inputIndex.at(i));
-        auto &tensor = graphT.allTensors.at(postNode->inputIndex.at(i));
-        MS_ASSERT(tensor != nullptr);
-        if (tensor->refCount == schema::NodeType_ValueNode) {
-          continue;
-        }
-        // find valid quantParam return
-        auto paramArray = CopyQuantParamArrayT(quantPArray);
-        if (paramArray == nullptr) {
-          //MS_LOG(ERROR)("CopyQuantParamArrayT return nullptr");
-          return nullptr;
-        }
-        return std::move(paramArray);
-      }
-    }*/
+  auto abstract = tensor_info->ToAbstract();
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return nullptr;
   }
-  return nullptr;
+  return abstract;
+}
+
+int SetParameterAbstractAndParam(const ParameterPtr &parameter, const void *data, size_t data_size,
+                                 const std::vector<int64_t> &shape, TypeId data_type) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "Input parameter is nullptr";
+    return RET_INPUT_PARAM_INVALID;
+  }
+  auto tensor_info = CreateTensorInfo(data, data_size, shape, data_type);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return RET_ERROR;
+  }
+  auto abstract = tensor_info->ToAbstract();
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return RET_ERROR;
+  }
+  parameter->set_abstract(abstract);
+  return RET_OK;
+}
+
+int SetTensorData(const tensor::TensorPtr &tensor_info, const void *data, size_t data_size) {
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "tensor info is nullptr.";
+    return RET_ERROR;
+  }
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "data is nullptr.";
+    return RET_ERROR;
+  }
+  auto ret = memcpy_s(tensor_info->data_c(), tensor_info->data().nbytes(), data, data_size);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s error : " << ret;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+std::unique_ptr<schema::TensorT> CreateTensorTFromTensorInfo(const tensor::TensorPtr &tensor_info,
+                                                             const std::string &tensor_name) {
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Input tensor is nullptr";
+    return nullptr;
+  }
+  auto schema_tensor = std::make_unique<schema::TensorT>();
+  schema_tensor->name = tensor_name;
+  auto ret = UpdateTensorTFromTensorInfo(tensor_info, &schema_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init schema tensor failed";
+    return nullptr;
+  }
+  return schema_tensor;
+}
+
+int UpdateTensorTFromTensorInfo(const tensor::TensorPtr &src_tensor, std::unique_ptr<schema::TensorT> *dst_tensor) {
+  if (src_tensor == nullptr) {
+    MS_LOG(ERROR) << "Input tensor info is nullptr";
+    return RET_INPUT_PARAM_INVALID;
+  }
+  if (dst_tensor == nullptr || *dst_tensor == nullptr) {
+    MS_LOG(ERROR) << "Input schema tensor is nullptr";
+    return RET_INPUT_PARAM_INVALID;
+  }
+  auto &schema_tensor = *dst_tensor;
+  schema_tensor->format = schema::Format_NHWC;
+  schema_tensor->dataType = src_tensor->data_type();
+  auto &shape_vector = src_tensor->shape();
+  std::vector<int32_t> dims;
+  (void)std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(dims),
+                       [](const int64_t &value) { return static_cast<int32_t>(value); });
+  schema_tensor->dims = dims;
+  if (src_tensor->data().data() != nullptr) {
+    schema_tensor->data.resize(src_tensor->data().nbytes());
+    if (EOK != memcpy_s(schema_tensor->data.data(), schema_tensor->data.size(), src_tensor->data().data(),
+                        src_tensor->data().nbytes())) {
+      MS_LOG(ERROR) << "memcpy_s failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+int InitParameterFromTensorInfo(const ParameterPtr &param_node, const tensor::TensorPtr &tensor_info) {
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "tensor info is nullptr.";
+    return RET_ERROR;
+  }
+  auto abstract_tensor = tensor_info->ToAbstract();
+  if (abstract_tensor == nullptr) {
+    MS_LOG(ERROR) << "Create abstract tensor failed.";
+    return RET_ERROR;
+  }
+  param_node->set_abstract(abstract_tensor);
+  param_node->set_default_param(tensor_info);
+  return RET_OK;
 }
 
 size_t GetElementSize(const TensorT &tensor) { return GetElementSize(TypeId(tensor.dataType)); }
@@ -155,7 +216,7 @@ size_t GetShapeSize(const TensorT &tensor) {
 std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTensor) {
   auto newTensor = std::unique_ptr<TensorT>(new (std::nothrow) TensorT);
   if (newTensor == nullptr) {
-    // MS_LOG(ERROR)("new TensorT failed");
+    MS_LOG(ERROR) << "new TensorT failed";
     return nullptr;
   }
   newTensor->dims = oldTensor->dims;
@@ -164,7 +225,10 @@ std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTenso
   newTensor->refCount = oldTensor->refCount;
   newTensor->nodeType = oldTensor->nodeType;
   newTensor->data = oldTensor->data;
-  return std::move(newTensor);
+  if (!oldTensor->quantParams.empty()) {
+    newTensor->quantParams.emplace_back(GetTensorQuantParam(oldTensor));
+  }
+  return newTensor;
 }
 
 size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx) {
@@ -186,6 +250,4 @@ size_t GetShapeSize(const std::vector<int32_t> &shape) {
   }
   return shapeSize;
 }
-}  // namespace lite
-}  // namespace mindspore
-
+}  // namespace mindspore::lite

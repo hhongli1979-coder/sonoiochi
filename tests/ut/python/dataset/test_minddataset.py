@@ -25,9 +25,9 @@ import pytest
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
-from mindspore.dataset.transforms.vision import Inter
+from mindspore.dataset.vision import Inter
 from mindspore.mindrecord import FileWriter
 
 FILES_NUM = 4
@@ -72,6 +72,7 @@ def add_and_remove_cv_file():
         for x in paths:
             os.remove("{}".format(x))
             os.remove("{}.db".format(x))
+
 
 @pytest.fixture
 def add_and_remove_nlp_file():
@@ -186,7 +187,7 @@ def test_nlp_compress_data(add_and_remove_nlp_compress_file):
         NLP_FILE_NAME + "0", None, num_readers, shuffle=False)
     assert data_set.get_dataset_size() == 16
     num_iter = 0
-    for x, item in zip(data, data_set.create_dict_iterator()):
+    for x, item in zip(data, data_set.create_dict_iterator(num_epochs=1, output_numpy=True)):
         assert (item["array_a"] == x["array_a"]).all()
         assert (item["array_b"] == x["array_b"]).all()
         assert item["array_c"].tobytes() == x["array_c"]
@@ -205,7 +206,8 @@ def test_nlp_compress_data_old_version(add_and_remove_nlp_compress_file):
         OLD_NLP_FILE_NAME + "0", None, num_readers, shuffle=False)
     assert old_data_set.get_dataset_size() == 16
     num_iter = 0
-    for x, item in zip(old_data_set.create_dict_iterator(), data_set.create_dict_iterator()):
+    for x, item in zip(old_data_set.create_dict_iterator(num_epochs=1, output_numpy=True),
+                       data_set.create_dict_iterator(num_epochs=1, output_numpy=True)):
         assert (item["array_a"] == x["array_a"]).all()
         assert (item["array_b"] == x["array_b"]).all()
         assert (item["array_c"] == x["array_c"]).all()
@@ -254,7 +256,7 @@ def test_cv_minddataset_partition_tutorial(add_and_remove_cv_file):
             data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
                                       num_shards=num_shards, shard_id=partition_id)
             num_iter = 0
-            for item in data_set.create_dict_iterator():
+            for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
                 logger.info("-------------- partition : {} ------------------------".format(partition_id))
                 logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
                 logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
@@ -264,6 +266,7 @@ def test_cv_minddataset_partition_tutorial(add_and_remove_cv_file):
     assert partitions(4) == 3
     assert partitions(5) == 2
     assert partitions(9) == 2
+
 
 def test_cv_minddataset_partition_num_samples_0(add_and_remove_cv_file):
     """tutorial for cv minddataset."""
@@ -275,8 +278,10 @@ def test_cv_minddataset_partition_num_samples_0(add_and_remove_cv_file):
             data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
                                       num_shards=num_shards,
                                       shard_id=partition_id, num_samples=1)
+
+            assert data_set.get_dataset_size() == 1
             num_iter = 0
-            for item in data_set.create_dict_iterator():
+            for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
                 logger.info("-------------- partition : {} ------------------------".format(partition_id))
                 logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
                 logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
@@ -286,6 +291,7 @@ def test_cv_minddataset_partition_num_samples_0(add_and_remove_cv_file):
     assert partitions(4) == 1
     assert partitions(5) == 1
     assert partitions(9) == 1
+
 
 def test_cv_minddataset_partition_num_samples_1(add_and_remove_cv_file):
     """tutorial for cv minddataset."""
@@ -297,8 +303,10 @@ def test_cv_minddataset_partition_num_samples_1(add_and_remove_cv_file):
             data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
                                       num_shards=num_shards,
                                       shard_id=partition_id, num_samples=2)
+
+            assert data_set.get_dataset_size() == 2
             num_iter = 0
-            for item in data_set.create_dict_iterator():
+            for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
                 logger.info("-------------- partition : {} ------------------------".format(partition_id))
                 logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
                 logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
@@ -309,28 +317,46 @@ def test_cv_minddataset_partition_num_samples_1(add_and_remove_cv_file):
     assert partitions(5) == 2
     assert partitions(9) == 2
 
+
 def test_cv_minddataset_partition_num_samples_2(add_and_remove_cv_file):
     """tutorial for cv minddataset."""
     columns_list = ["data", "file_name", "label"]
     num_readers = 4
 
-    def partitions(num_shards):
+    def partitions(num_shards, expect):
         for partition_id in range(num_shards):
             data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
                                       num_shards=num_shards,
                                       shard_id=partition_id, num_samples=3)
+
+            assert data_set.get_dataset_size() == expect
             num_iter = 0
-            for item in data_set.create_dict_iterator():
+            for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
                 logger.info("-------------- partition : {} ------------------------".format(partition_id))
                 logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
                 logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
                 num_iter += 1
         return num_iter
 
-    assert partitions(4) == 3
-    assert partitions(5) == 2
-    assert partitions(9) == 2
+    assert partitions(4, 3) == 3
+    assert partitions(5, 2) == 2
+    assert partitions(9, 2) == 2
 
+def test_cv_minddataset_partition_num_samples_3(add_and_remove_cv_file):
+    """tutorial for cv minddataset."""
+    columns_list = ["data", "file_name", "label"]
+    num_readers = 4
+
+    data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers, num_shards=1, shard_id=0, num_samples=5)
+
+    assert data_set.get_dataset_size() == 5
+    num_iter = 0
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
+        logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
+        num_iter += 1
+
+    assert num_iter == 5
 
 def test_cv_minddataset_partition_tutorial_check_shuffle_result(add_and_remove_cv_file):
     """tutorial for cv minddataset."""
@@ -348,17 +374,17 @@ def test_cv_minddataset_partition_tutorial_check_shuffle_result(add_and_remove_c
         data_set = data_set.repeat(3)
 
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             logger.info("-------------- partition : {} ------------------------".format(partition_id))
             logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
             logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
             num_iter += 1
             if num_iter <= 4:
-                epoch1.append(item["file_name"])   # save epoch 1 list
+                epoch1.append(item["file_name"])  # save epoch 1 list
             elif num_iter <= 8:
-                epoch2.append(item["file_name"])   # save epoch 2 list
+                epoch2.append(item["file_name"])  # save epoch 2 list
             else:
-                epoch3.append(item["file_name"])   # save epoch 3 list
+                epoch3.append(item["file_name"])  # save epoch 3 list
         assert num_iter == 12
         assert len(epoch1) == 4
         assert len(epoch2) == 4
@@ -376,9 +402,9 @@ def test_cv_minddataset_partition_tutorial_check_whole_reshuffle_result_per_epoc
     columns_list = ["data", "file_name", "label"]
     num_readers = 4
     num_shards = 3
-    epoch_result = [[["", "", "", ""], ["", "", "", ""], ["", "", "", ""]],    # save partition 0 result
-                    [["", "", "", ""], ["", "", "", ""], ["", "", "", ""]],    # save partition 1 result
-                    [["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]]    # svae partition 2 result
+    epoch_result = [[["", "", "", ""], ["", "", "", ""], ["", "", "", ""]],  # save partition 0 result
+                    [["", "", "", ""], ["", "", "", ""], ["", "", "", ""]],  # save partition 1 result
+                    [["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]]  # svae partition 2 result
 
     for partition_id in range(num_shards):
         data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
@@ -387,12 +413,12 @@ def test_cv_minddataset_partition_tutorial_check_whole_reshuffle_result_per_epoc
         data_set = data_set.repeat(3)
 
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             logger.info("-------------- partition : {} ------------------------".format(partition_id))
             logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
             logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
             # total 3 partition, 4 result per epoch, total 12 result
-            epoch_result[partition_id][int(num_iter / 4)][num_iter % 4] = item["file_name"]    # save epoch result
+            epoch_result[partition_id][int(num_iter / 4)][num_iter % 4] = item["file_name"]  # save epoch result
             num_iter += 1
         assert num_iter == 12
         assert epoch_result[partition_id][0] not in (epoch_result[partition_id][1], epoch_result[partition_id][2])
@@ -420,16 +446,16 @@ def test_cv_minddataset_check_shuffle_result(add_and_remove_cv_file):
     data_set = data_set.repeat(3)
 
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
         logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
         num_iter += 1
         if num_iter <= 10:
-            epoch1.append(item["file_name"])   # save epoch 1 list
+            epoch1.append(item["file_name"])  # save epoch 1 list
         elif num_iter <= 20:
-            epoch2.append(item["file_name"])   # save epoch 2 list
+            epoch2.append(item["file_name"])  # save epoch 2 list
         else:
-            epoch3.append(item["file_name"])   # save epoch 3 list
+            epoch3.append(item["file_name"])  # save epoch 3 list
     assert num_iter == 30
     assert len(epoch1) == 10
     assert len(epoch2) == 10
@@ -446,16 +472,16 @@ def test_cv_minddataset_check_shuffle_result(add_and_remove_cv_file):
     data_set2 = data_set2.repeat(3)
 
     num_iter = 0
-    for item in data_set2.create_dict_iterator():
+    for item in data_set2.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
         logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
         num_iter += 1
         if num_iter <= 10:
-            epoch1_new_dataset.append(item["file_name"])   # save epoch 1 list
+            epoch1_new_dataset.append(item["file_name"])  # save epoch 1 list
         elif num_iter <= 20:
-            epoch2_new_dataset.append(item["file_name"])   # save epoch 2 list
+            epoch2_new_dataset.append(item["file_name"])  # save epoch 2 list
         else:
-            epoch3_new_dataset.append(item["file_name"])   # save epoch 3 list
+            epoch3_new_dataset.append(item["file_name"])  # save epoch 3 list
     assert num_iter == 30
     assert len(epoch1_new_dataset) == 10
     assert len(epoch2_new_dataset) == 10
@@ -477,16 +503,16 @@ def test_cv_minddataset_check_shuffle_result(add_and_remove_cv_file):
     data_set3 = data_set3.repeat(3)
 
     num_iter = 0
-    for item in data_set3.create_dict_iterator():
+    for item in data_set3.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info("-------------- item[file_name]: {}-----------------------".format(item["file_name"]))
         logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
         num_iter += 1
         if num_iter <= 10:
-            epoch1_new_dataset2.append(item["file_name"])   # save epoch 1 list
+            epoch1_new_dataset2.append(item["file_name"])  # save epoch 1 list
         elif num_iter <= 20:
-            epoch2_new_dataset2.append(item["file_name"])   # save epoch 2 list
+            epoch2_new_dataset2.append(item["file_name"])  # save epoch 2 list
         else:
-            epoch3_new_dataset2.append(item["file_name"])   # save epoch 3 list
+            epoch3_new_dataset2.append(item["file_name"])  # save epoch 3 list
     assert num_iter == 30
     assert len(epoch1_new_dataset2) == 10
     assert len(epoch2_new_dataset2) == 10
@@ -509,7 +535,7 @@ def test_cv_minddataset_dataset_size(add_and_remove_cv_file):
     repeat_num = 2
     data_set = data_set.repeat(repeat_num)
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- get dataset size {} -----------------".format(num_iter))
         logger.info(
@@ -532,13 +558,13 @@ def test_cv_minddataset_repeat_reshuffle(add_and_remove_cv_file):
     data_set = data_set.map(
         input_columns=["data"], operations=decode_op, num_parallel_workers=2)
     resize_op = vision.Resize((32, 32), interpolation=Inter.LINEAR)
-    data_set = data_set.map(input_columns="data",
-                            operations=resize_op, num_parallel_workers=2)
+    data_set = data_set.map(operations=resize_op, input_columns="data",
+                            num_parallel_workers=2)
     data_set = data_set.batch(2)
     data_set = data_set.repeat(2)
     num_iter = 0
     labels = []
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- get dataset size {} -----------------".format(num_iter))
         logger.info(
@@ -563,11 +589,11 @@ def test_cv_minddataset_batch_size_larger_than_records(add_and_remove_cv_file):
     data_set = data_set.map(
         input_columns=["data"], operations=decode_op, num_parallel_workers=2)
     resize_op = vision.Resize((32, 32), interpolation=Inter.LINEAR)
-    data_set = data_set.map(input_columns="data",
-                            operations=resize_op, num_parallel_workers=2)
+    data_set = data_set.map(operations=resize_op, input_columns="data",
+                            num_parallel_workers=2)
     data_set = data_set.batch(32, drop_remainder=True)
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- get dataset size {} -----------------".format(num_iter))
         logger.info(
@@ -586,7 +612,7 @@ def test_cv_minddataset_issue_888(add_and_remove_cv_file):
     data_set = data_set.shuffle(2)
     data_set = data_set.repeat(9)
     num_iter = 0
-    for _ in data_set.create_dict_iterator():
+    for _ in data_set.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 18
 
@@ -599,7 +625,7 @@ def test_cv_minddataset_reader_file_list(add_and_remove_cv_file):
                                for x in range(FILES_NUM)], columns_list, num_readers)
     assert data_set.get_dataset_size() == 10
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info(
@@ -621,7 +647,7 @@ def test_cv_minddataset_reader_one_partition(add_and_remove_cv_file):
     data_set = ds.MindDataset([CV_FILE_NAME + "0"], columns_list, num_readers)
     assert data_set.get_dataset_size() < 10
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info(
@@ -674,7 +700,7 @@ def test_cv_minddataset_reader_two_dataset(add_and_remove_cv_file):
                                   columns_list, num_readers)
         assert data_set.get_dataset_size() == 30
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             logger.info(
                 "-------------- cv reader basic: {} ------------------------".format(num_iter))
             logger.info(
@@ -707,6 +733,7 @@ def test_cv_minddataset_reader_two_dataset(add_and_remove_cv_file):
         if os.path.exists("{}.db".format(CV2_FILE_NAME)):
             os.remove("{}.db".format(CV2_FILE_NAME))
 
+
 def test_cv_minddataset_reader_two_dataset_partition(add_and_remove_cv_file):
     paths = ["{}{}".format(CV1_FILE_NAME, str(x).rjust(1, '0'))
              for x in range(FILES_NUM)]
@@ -734,7 +761,7 @@ def test_cv_minddataset_reader_two_dataset_partition(add_and_remove_cv_file):
                                   columns_list, num_readers)
         assert data_set.get_dataset_size() < 20
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             logger.info(
                 "-------------- cv reader basic: {} ------------------------".format(num_iter))
             logger.info(
@@ -757,6 +784,7 @@ def test_cv_minddataset_reader_two_dataset_partition(add_and_remove_cv_file):
             os.remove("{}".format(x))
             os.remove("{}.db".format(x))
 
+
 def test_cv_minddataset_reader_basic_tutorial(add_and_remove_cv_file):
     """tutorial for cv minderdataset."""
     columns_list = ["data", "file_name", "label"]
@@ -764,7 +792,7 @@ def test_cv_minddataset_reader_basic_tutorial(add_and_remove_cv_file):
     data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers)
     assert data_set.get_dataset_size() == 10
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info(
@@ -778,13 +806,14 @@ def test_cv_minddataset_reader_basic_tutorial(add_and_remove_cv_file):
         num_iter += 1
     assert num_iter == 10
 
+
 def test_nlp_minddataset_reader_basic_tutorial(add_and_remove_nlp_file):
     """tutorial for nlp minderdataset."""
     num_readers = 4
     data_set = ds.MindDataset(NLP_FILE_NAME + "0", None, num_readers)
     assert data_set.get_dataset_size() == 10
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info(
@@ -814,7 +843,7 @@ def test_cv_minddataset_reader_basic_tutorial_5_epoch(add_and_remove_cv_file):
     assert data_set.get_dataset_size() == 10
     for _ in range(5):
         num_iter = 0
-        for data in data_set:
+        for data in data_set.create_tuple_iterator(output_numpy=True):
             logger.info("data is {}".format(data))
             num_iter += 1
         assert num_iter == 10
@@ -833,19 +862,16 @@ def test_cv_minddataset_reader_basic_tutorial_5_epoch_with_batch(add_and_remove_
 
     # define map operations
     decode_op = vision.Decode()
-    resize_op = vision.Resize(
-        (resize_height, resize_width), ds.transforms.vision.Inter.LINEAR)
+    resize_op = vision.Resize((resize_height, resize_width))
 
-    data_set = data_set.map(
-        input_columns=["data"], operations=decode_op, num_parallel_workers=4)
-    data_set = data_set.map(
-        input_columns=["data"], operations=resize_op, num_parallel_workers=4)
+    data_set = data_set.map(input_columns=["data"], operations=decode_op, num_parallel_workers=4)
+    data_set = data_set.map(input_columns=["data"], operations=resize_op, num_parallel_workers=4)
 
     data_set = data_set.batch(2)
     assert data_set.get_dataset_size() == 5
     for _ in range(5):
         num_iter = 0
-        for data in data_set:
+        for data in data_set.create_tuple_iterator(output_numpy=True):
             logger.info("data is {}".format(data))
             num_iter += 1
         assert num_iter == 5
@@ -858,7 +884,7 @@ def test_cv_minddataset_reader_no_columns(add_and_remove_cv_file):
     data_set = ds.MindDataset(CV_FILE_NAME + "0")
     assert data_set.get_dataset_size() == 10
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info(
@@ -881,7 +907,7 @@ def test_cv_minddataset_reader_repeat_tutorial(add_and_remove_cv_file):
     repeat_num = 2
     data_set = data_set.repeat(repeat_num)
     num_iter = 0
-    for item in data_set.create_dict_iterator():
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info(
             "-------------- repeat two test {} ------------------------".format(num_iter))
         logger.info(
@@ -1210,7 +1236,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 13
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1229,7 +1255,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 3
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1246,7 +1272,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 4
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1265,7 +1291,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 3
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1284,7 +1310,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 5
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1303,7 +1329,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 5
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1323,7 +1349,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 11
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1413,7 +1439,7 @@ def test_write_with_multi_bytes_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 7
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1431,7 +1457,7 @@ def test_write_with_multi_bytes_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 3
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1449,7 +1475,7 @@ def test_write_with_multi_bytes_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 2
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1467,7 +1493,7 @@ def test_write_with_multi_bytes_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 2
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1485,7 +1511,7 @@ def test_write_with_multi_bytes_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 3
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1504,7 +1530,7 @@ def test_write_with_multi_bytes_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 5
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1521,6 +1547,7 @@ def test_write_with_multi_bytes_and_MindDataset():
     else:
         os.remove("{}".format(mindrecord_file_name))
         os.remove("{}.db".format(mindrecord_file_name))
+
 
 def test_write_with_multi_array_and_MindDataset():
     mindrecord_file_name = "test.mindrecord"
@@ -1607,7 +1634,7 @@ def test_write_with_multi_array_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 8
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1627,7 +1654,7 @@ def test_write_with_multi_array_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 6
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1647,7 +1674,7 @@ def test_write_with_multi_array_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 3
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1667,7 +1694,7 @@ def test_write_with_multi_array_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 3
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1685,7 +1712,7 @@ def test_write_with_multi_array_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 1
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1706,7 +1733,7 @@ def test_write_with_multi_array_and_MindDataset():
                                   shuffle=False)
         assert data_set.get_dataset_size() == 6
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 8
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1741,9 +1768,9 @@ def test_numpy_generic():
         for idx in range(10):
             row = {}
             row['label1'] = np.int32(idx)
-            row['label2'] = np.int64(idx*10)
-            row['label3'] = np.float32(idx+0.12345)
-            row['label4'] = np.float64(idx+0.12345789)
+            row['label2'] = np.int64(idx * 10)
+            row['label3'] = np.float32(idx + 0.12345)
+            row['label4'] = np.float64(idx + 0.12345789)
             data.append(row)
         writer.add_schema(cv_schema_json, "img_schema")
         writer.write_raw_data(data)
@@ -1753,7 +1780,7 @@ def test_numpy_generic():
         data_set = ds.MindDataset(CV_FILE_NAME + "0", None, num_readers, shuffle=False)
         assert data_set.get_dataset_size() == 10
         idx = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert item['label1'] == item['label1']
             assert item['label2'] == item['label2']
             assert item['label3'] == item['label3']
@@ -1853,7 +1880,7 @@ def test_write_with_float32_float64_float32_array_float64_array_and_MindDataset(
                                   shuffle=False)
         assert data_set.get_dataset_size() == 5
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 8
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1875,7 +1902,7 @@ def test_write_with_float32_float64_float32_array_float64_array_and_MindDataset(
                                   shuffle=False)
         assert data_set.get_dataset_size() == 5
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 2
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1897,7 +1924,7 @@ def test_write_with_float32_float64_float32_array_float64_array_and_MindDataset(
                                   shuffle=False)
         assert data_set.get_dataset_size() == 5
         num_iter = 0
-        for item in data_set.create_dict_iterator():
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
             assert len(item) == 2
             for field in item:
                 if isinstance(item[field], np.ndarray):
@@ -1922,6 +1949,624 @@ def test_write_with_float32_float64_float32_array_float64_array_and_MindDataset(
     else:
         os.remove("{}".format(mindrecord_file_name))
         os.remove("{}.db".format(mindrecord_file_name))
+
+FILES = ["0.mindrecord", "1.mindrecord", "2.mindrecord", "3.mindrecord"]
+ITEMS = [10, 14, 8, 20]
+FILES_ITEMS = {FILES[0]: ITEMS[0], FILES[1]: ITEMS[1], FILES[2]: ITEMS[2], FILES[3]: ITEMS[3]}
+
+@pytest.fixture
+def create_multi_mindrecord_files():
+    """files: {0.mindrecord : 10, 1.mindrecord : 14, 2.mindrecord : 8, 3.mindrecord : 20}"""
+    try:
+        index = 0
+        for filename in FILES_ITEMS:
+            key = filename
+            if os.path.exists(key):
+                os.remove("{}".format(key))
+                os.remove("{}.db".format(key))
+
+            value = FILES_ITEMS[key]
+            data_list = []
+            for i in range(value):
+                data = {}
+                data['id'] = i + index
+                data_list.append(data)
+            index += value
+
+            writer = FileWriter(key)
+            schema = {"id": {"type": "int32"}}
+            writer.add_schema(schema, "data is so cool")
+            writer.write_raw_data(data_list)
+            writer.commit()
+        yield "yield_create_multi_mindrecord_files"
+    except Exception as error:
+        for filename in FILES_ITMES:
+            if os.path.exists(filename):
+                os.remove("{}".format(filename))
+                os.remove("{}.db".format(filename))
+        raise error
+    else:
+        for filename in FILES_ITEMS:
+            if os.path.exists(filename):
+                os.remove("{}".format(filename))
+                os.remove("{}.db".format(filename))
+
+def test_shuffle_with_global_infile_files(create_multi_mindrecord_files):
+    datas_all = []
+    index = 0
+    for filename in FILES_ITEMS:
+        value = FILES_ITEMS[filename]
+        data_list = []
+        for i in range(value):
+            data = {}
+            data['id'] = np.array(i + index, dtype=np.int32)
+            data_list.append(data)
+        index += value
+        datas_all.append(data_list)
+
+    # no shuffle parameter
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers)
+    assert data_set.get_dataset_size() == 52
+    num_iter = 0
+    datas_all_minddataset = []
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        if num_iter == 9:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 23:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 31:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 51:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        num_iter += 1
+    assert data_set.get_dataset_size() == 52
+
+    assert len(datas_all) == len(datas_all_minddataset)
+    for i, _ in enumerate(datas_all):
+        assert len(datas_all[i]) == len(datas_all_minddataset[i])
+        assert datas_all[i] != datas_all_minddataset[i]
+
+    # shuffle=False
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=False)
+    assert data_set.get_dataset_size() == 52
+    num_iter = 0
+    datas_all_minddataset = []
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        if num_iter == 9:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 23:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 31:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 51:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        num_iter += 1
+    assert data_set.get_dataset_size() == 52
+
+    assert len(datas_all) == len(datas_all_minddataset)
+    for i, _ in enumerate(datas_all):
+        assert len(datas_all[i]) == len(datas_all_minddataset[i])
+        assert datas_all[i] == datas_all_minddataset[i]
+
+    # shuffle=True
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=True)
+    assert data_set.get_dataset_size() == 52
+    num_iter = 0
+    datas_all_minddataset = []
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        if num_iter == 9:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 23:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 31:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 51:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        num_iter += 1
+    assert data_set.get_dataset_size() == 52
+
+    assert len(datas_all) == len(datas_all_minddataset)
+    for i, _ in enumerate(datas_all):
+        assert len(datas_all[i]) == len(datas_all_minddataset[i])
+        assert datas_all[i] != datas_all_minddataset[i]
+
+    # shuffle=Shuffle.GLOBAL
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=ds.Shuffle.GLOBAL)
+    assert data_set.get_dataset_size() == 52
+    num_iter = 0
+    datas_all_minddataset = []
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        if num_iter == 9:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 23:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 31:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 51:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        num_iter += 1
+    assert data_set.get_dataset_size() == 52
+
+    assert len(datas_all) == len(datas_all_minddataset)
+    for i, _ in enumerate(datas_all):
+        assert len(datas_all[i]) == len(datas_all_minddataset[i])
+        assert datas_all[i] != datas_all_minddataset[i]
+
+    # shuffle=Shuffle.INFILE
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=ds.Shuffle.INFILE)
+    assert data_set.get_dataset_size() == 52
+    num_iter = 0
+    datas_all_minddataset = []
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        if num_iter == 9:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 23:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 31:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 51:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        num_iter += 1
+    assert data_set.get_dataset_size() == 52
+
+    def sort_list_with_dict(dict_in_list):
+        keys = []
+        for item in dict_in_list:
+            for key in item:
+                keys.append(int(item[key]))
+        keys.sort()
+        data_list = []
+        for item in keys:
+            data = {}
+            data['id'] = np.array(item, dtype=np.int32)
+            data_list.append(data)
+        return data_list
+
+    assert len(datas_all) == len(datas_all_minddataset)
+    for i, _ in enumerate(datas_all):
+        assert len(datas_all[i]) == len(datas_all_minddataset[i])
+        assert datas_all[i] != datas_all_minddataset[i]
+        # order the datas_all_minddataset
+        new_datas_all_minddataset = sort_list_with_dict(datas_all_minddataset[i])
+        assert datas_all[i] == new_datas_all_minddataset
+
+    # shuffle=Shuffle.FILES
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=ds.Shuffle.FILES)
+    assert data_set.get_dataset_size() == 52
+
+    num_iter = 0
+    data_list = []
+
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        num_iter += 1
+    assert data_set.get_dataset_size() == 52
+
+    current_shard_size = 0
+    current_shard_index = 0
+    shard_count = 0
+    datas_index = 0
+    origin_index = [i for i in range(len(ITEMS))]
+    current_index = []
+    while shard_count < len(ITEMS):
+        if data_list[datas_index]['id'] < 10:
+            current_shard_index = 0
+        elif data_list[datas_index]['id'] < 24:
+            current_shard_index = 1
+        elif data_list[datas_index]['id'] < 32:
+            current_shard_index = 2
+        elif data_list[datas_index]['id'] < 52:
+            current_shard_index = 3
+        else:
+            raise ValueError("Index out of range")
+        current_shard_size = ITEMS[current_shard_index]
+
+        tmp_datas = data_list[datas_index:datas_index + current_shard_size]
+        current_index.append(current_shard_index)
+        assert len(datas_all[current_shard_index]) == len(tmp_datas)
+        assert datas_all[current_shard_index] == tmp_datas
+
+        datas_index += current_shard_size
+        shard_count += 1
+    assert origin_index != current_index
+
+def test_distributed_shuffle_with_global_infile_files(create_multi_mindrecord_files):
+    datas_all = []
+    datas_all_samples = []
+    index = 0
+    for filename in FILES_ITEMS:
+        value = FILES_ITEMS[filename]
+        data_list = []
+        for i in range(value):
+            data = {}
+            data['id'] = np.array(i + index, dtype=np.int32)
+            data_list.append(data)
+            datas_all_samples.append(data)
+        index += value
+        datas_all.append(data_list)
+
+    # no shuffle parameter
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              num_shards=4,
+                              shard_id=3)
+    assert data_set.get_dataset_size() == 13
+    num_iter = 0
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        num_iter += 1
+    assert num_iter == 13
+    assert data_list != datas_all_samples[3*13:]
+
+    # shuffle=False
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=False,
+                              num_shards=4,
+                              shard_id=2)
+    assert data_set.get_dataset_size() == 13
+    num_iter = 0
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        num_iter += 1
+    assert num_iter == 13
+    assert data_list == datas_all_samples[2*13:3*13]
+
+    # shuffle=True
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=True,
+                              num_shards=4,
+                              shard_id=1)
+    assert data_set.get_dataset_size() == 13
+    num_iter = 0
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        num_iter += 1
+    assert num_iter == 13
+    assert data_list != datas_all_samples[1*13:2*13]
+
+    # shuffle=Shuffle.GLOBAL
+    num_readers = 2
+    data_set = ds.MindDataset(dataset_file=FILES,
+                              num_parallel_workers=num_readers,
+                              shuffle=ds.Shuffle.GLOBAL,
+                              num_shards=4,
+                              shard_id=0)
+    assert data_set.get_dataset_size() == 13
+    num_iter = 0
+    data_list = []
+    for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 1
+        data_list.append(item)
+        num_iter += 1
+    assert num_iter == 13
+    assert data_list != datas_all_samples[0:1*13]
+
+    # shuffle=Shuffle.INFILE
+    output_datas = []
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=ds.Shuffle.INFILE,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        num_iter = 0
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+            assert len(item) == 1
+            output_datas.append(item)
+            num_iter += 1
+        assert num_iter == 13
+
+    num_iter = 0
+    datas_all_minddataset = []
+    data_list = []
+    for item in output_datas:
+        assert len(item) == 1
+        data_list.append(item)
+        if num_iter == 9:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 23:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 31:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        elif num_iter == 51:
+            datas_all_minddataset.append(data_list)
+            data_list = []
+        num_iter += 1
+    assert num_iter == 52
+
+    def sort_list_with_dict(dict_in_list):
+        keys = []
+        for item in dict_in_list:
+            for key in item:
+                keys.append(int(item[key]))
+        keys.sort()
+        data_list = []
+        for item in keys:
+            data = {}
+            data['id'] = np.array(item, dtype=np.int32)
+            data_list.append(data)
+        return data_list
+
+    assert len(datas_all) == len(datas_all_minddataset)
+    for i, _ in enumerate(datas_all):
+        assert len(datas_all[i]) == len(datas_all_minddataset[i])
+        assert datas_all[i] != datas_all_minddataset[i]
+        # order the datas_all_minddataset
+        new_datas_all_minddataset = sort_list_with_dict(datas_all_minddataset[i])
+        assert datas_all[i] == new_datas_all_minddataset
+
+    # shuffle=Shuffle.FILES
+    data_list = []
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=ds.Shuffle.FILES,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        num_iter = 0
+        for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+            assert len(item) == 1
+            data_list.append(item)
+            num_iter += 1
+        assert num_iter == 13
+    assert len(data_list) == 52
+
+    current_shard_size = 0
+    current_shard_index = 0
+    shard_count = 0
+    datas_index = 0
+    origin_index = [i for i in range(len(ITEMS))]
+    current_index = []
+    while shard_count < len(ITEMS):
+        if data_list[datas_index]['id'] < 10:
+            current_shard_index = 0
+        elif data_list[datas_index]['id'] < 24:
+            current_shard_index = 1
+        elif data_list[datas_index]['id'] < 32:
+            current_shard_index = 2
+        elif data_list[datas_index]['id'] < 52:
+            current_shard_index = 3
+        else:
+            raise ValueError("Index out of range")
+        current_shard_size = ITEMS[current_shard_index]
+
+        tmp_datas = data_list[datas_index:datas_index + current_shard_size]
+        current_index.append(current_shard_index)
+        assert len(datas_all[current_shard_index]) == len(tmp_datas)
+        assert datas_all[current_shard_index] == tmp_datas
+
+        datas_index += current_shard_size
+        shard_count += 1
+    assert origin_index != current_index
+
+def test_distributed_shuffle_with_multi_epochs(create_multi_mindrecord_files):
+    datas_all = []
+    datas_all_samples = []
+    index = 0
+    for filename in FILES_ITEMS:
+        value = FILES_ITEMS[filename]
+        data_list = []
+        for i in range(value):
+            data = {}
+            data['id'] = np.array(i + index, dtype=np.int32)
+            data_list.append(data)
+            datas_all_samples.append(data)
+        index += value
+        datas_all.append(data_list)
+
+    epoch_size = 3
+
+    # no shuffle parameter
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        data_list = []
+        dataset_iter = data_set.create_dict_iterator(num_epochs=epoch_size, output_numpy=True)
+        for epoch in range(epoch_size):  # 3 epoch
+            num_iter = 0
+            new_datas = []
+            for item in dataset_iter:
+                assert len(item) == 1
+                new_datas.append(item)
+                num_iter += 1
+            assert num_iter == 13
+            assert new_datas != datas_all_samples[shard_id*13:(shard_id+1)*13]
+            assert data_list != new_datas
+            data_list = new_datas
+
+    # shuffle=False
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=False,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        data_list = []
+        dataset_iter = data_set.create_dict_iterator(num_epochs=epoch_size, output_numpy=True)
+        for epoch in range(epoch_size):  # 3 epoch
+            num_iter = 0
+            new_datas = []
+            for item in dataset_iter:
+                assert len(item) == 1
+                new_datas.append(item)
+                num_iter += 1
+            assert num_iter == 13
+            assert new_datas == datas_all_samples[shard_id*13:(shard_id+1)*13]
+
+    # shuffle=True
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=True,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        data_list = []
+        dataset_iter = data_set.create_dict_iterator(num_epochs=epoch_size, output_numpy=True)
+        for epoch in range(epoch_size):  # 3 epoch
+            num_iter = 0
+            new_datas = []
+            for item in dataset_iter:
+                assert len(item) == 1
+                new_datas.append(item)
+                num_iter += 1
+            assert num_iter == 13
+            assert new_datas != datas_all_samples[shard_id*13:(shard_id+1)*13]
+            assert data_list != new_datas
+            data_list = new_datas
+
+    # shuffle=Shuffle.GLOBAL
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=ds.Shuffle.GLOBAL,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        data_list = []
+        dataset_iter = data_set.create_dict_iterator(num_epochs=epoch_size, output_numpy=True)
+        for epoch in range(epoch_size):  # 3 epoch
+            num_iter = 0
+            new_datas = []
+            for item in dataset_iter:
+                assert len(item) == 1
+                new_datas.append(item)
+                num_iter += 1
+            assert num_iter == 13
+            assert new_datas != datas_all_samples[shard_id*13:(shard_id+1)*13]
+            assert data_list != new_datas
+            data_list = new_datas
+
+    # shuffle=Shuffle.INFILE
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=ds.Shuffle.INFILE,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        data_list = []
+        dataset_iter = data_set.create_dict_iterator(num_epochs=epoch_size, output_numpy=True)
+        for epoch in range(epoch_size):  # 3 epoch
+            num_iter = 0
+            new_datas = []
+            for item in dataset_iter:
+                assert len(item) == 1
+                new_datas.append(item)
+                num_iter += 1
+            assert num_iter == 13
+            assert new_datas != datas_all_samples[shard_id*13:(shard_id+1)*13]
+            assert data_list != new_datas
+            data_list = new_datas
+
+    # shuffle=Shuffle.FILES
+    datas_epoch1 = []
+    datas_epoch2 = []
+    datas_epoch3 = []
+    for shard_id in range(4):
+        num_readers = 2
+        data_set = ds.MindDataset(dataset_file=FILES,
+                                  num_parallel_workers=num_readers,
+                                  shuffle=ds.Shuffle.FILES,
+                                  num_shards=4,
+                                  shard_id=shard_id)
+        assert data_set.get_dataset_size() == 13
+        dataset_iter = data_set.create_dict_iterator(num_epochs=epoch_size, output_numpy=True)
+        for epoch in range(epoch_size):  # 3 epoch
+            num_iter = 0
+            for item in dataset_iter:
+                assert len(item) == 1
+                if epoch == 0:
+                    datas_epoch1.append(item)
+                elif epoch == 1:
+                    datas_epoch2.append(item)
+                elif epoch == 2:
+                    datas_epoch3.append(item)
+                num_iter += 1
+            assert num_iter == 13
+    assert datas_epoch1 not in (datas_epoch2, datas_epoch3)
+    assert datas_epoch2 not in (datas_epoch1, datas_epoch3)
+    assert datas_epoch3 not in (datas_epoch2, datas_epoch1)
 
 if __name__ == '__main__':
     test_nlp_compress_data(add_and_remove_nlp_compress_file)
@@ -1955,3 +2600,6 @@ if __name__ == '__main__':
     test_write_with_multi_array_and_MindDataset()
     test_numpy_generic()
     test_write_with_float32_float64_float32_array_float64_array_and_MindDataset()
+    test_shuffle_with_global_infile_files(create_multi_mindrecord_files)
+    test_distributed_shuffle_with_global_infile_files(create_multi_mindrecord_files)
+    test_distributed_shuffle_with_multi_epochs(create_multi_mindrecord_files)

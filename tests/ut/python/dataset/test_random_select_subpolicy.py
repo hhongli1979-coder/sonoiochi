@@ -15,7 +15,7 @@
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as ops
-import mindspore.dataset.transforms.vision.c_transforms as visions
+import mindspore.dataset.vision.c_transforms as visions
 
 
 def test_random_select_subpolicy():
@@ -24,9 +24,9 @@ def test_random_select_subpolicy():
     def test_config(arr, policy):
         try:
             data = ds.NumpySlicesDataset(arr, column_names="col", shuffle=False)
-            data = data.map(input_columns=["col"], operations=visions.RandomSelectSubpolicy(policy))
+            data = data.map(operations=visions.RandomSelectSubpolicy(policy), input_columns=["col"])
             res = []
-            for i in data.create_dict_iterator():
+            for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
                 res.append(i["col"].tolist())
             return res
         except (TypeError, ValueError) as e:
@@ -41,9 +41,9 @@ def test_random_select_subpolicy():
     # test exceptions
     assert "policy can not be empty." in test_config([[1, 2, 3]], [])
     assert "policy[0] can not be empty." in test_config([[1, 2, 3]], [[]])
-    assert "op of (op, prob) in policy[1][0] is not a c_transform op (TensorOp) nor a callable pyfunc" in test_config(
-        [[1, 2, 3]], [[(ops.PadEnd([4], 0), 0.5)], [(1, 0.4)]])
-    assert "prob of (op, prob) policy[1][0] is not within the required interval of (0 to 1)" in test_config([[1]], [
+    assert "op of (op, prob) in policy[1][0] is neither a c_transform op (TensorOperation) nor a callable pyfunc" \
+           in test_config([[1, 2, 3]], [[(ops.PadEnd([4], 0), 0.5)], [(1, 0.4)]])
+    assert "prob of (op, prob) policy[1][0] is not within the required interval of [0, 1]" in test_config([[1]], [
         [(ops.Duplicate(), 0)], [(ops.Duplicate(), -0.1)]])
 
 

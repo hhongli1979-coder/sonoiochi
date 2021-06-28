@@ -13,103 +13,68 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_LITE_INCLUDE_MODEL_H_
+#define MINDSPORE_LITE_INCLUDE_MODEL_H_
 
-#ifndef MINDSPORE_LITE_INCLUDE_MODEL_H
-#define MINDSPORE_LITE_INCLUDE_MODEL_H
+#include "include/lite_utils.h"
 
-#include <string>
-#include <vector>
-#include <memory>
-#include "schema/model_generated.h"
-
-namespace mindspore {
-#define MS_API __attribute__((visibility("default")))
-
-/// \brief ModelImpl defined by MindSpore Lite.
-///
-/// \note List public class and interface for reference.
-class ModelImpl;
-
-namespace lite {
-/// \brief Primitive defined by MindSpore Lite.
-///
-/// \note List public class and interface for reference.
-class Primitive;
-
-/// \brief Model defined by MindSpore Lite.
-class MS_API Model {
- public:
-  /// \brief Static method to create a Model pointer.
-  ///
-  /// \param[in] model_buf Define the buffer read from a model file.
-  /// \param[in] size Define bytes numbers of model buffer.
-  ///
-  /// \return Pointer of MindSpore Lite Model.
-  static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
-
-  /// \brief Constructor of MindSpore Lite Model using default value for parameters.
-  ///
-  /// \return Instance of MindSpore Lite Model.
-  Model() = default;
-
-  /// \brief Destructor of MindSpore Lite Model.
-  virtual ~Model() = default;
-
-  /// \brief Get MindSpore Lite Primitive by name.
-  ///
-  /// \param[in] name Define name of primitive to be returned.
-  ///
-  /// \return A pointer of MindSpore Lite Primitive.
-  lite::Primitive *GetOp(const std::string &name) const;
-
-  /// \brief Get MindSpore Lite MetaGraph.
-  ///
-  /// \return A pointer of MindSpore Lite MetaGraph.
-  const schema::MetaGraph *GetMetaGraph() const;
-
-  /// \brief Get MindSpore Lite ModelImpl.
-  ///
-  /// \return A pointer of MindSpore Lite ModelImpl.
-  std::shared_ptr<ModelImpl> model_impl();
-
-  /// \brief Free MetaGraph in MindSpore Lite Model.
-  void FreeMetaGraph();
-
- protected:
-  std::shared_ptr<ModelImpl> model_impl_ = nullptr;
-};
-
-/// \brief ModelBuilder defined by MindSpore Lite.
-class MS_API ModelBuilder {
- public:
-  /// \brief OutEdge defined by MindSpore Lite.
-  struct OutEdge {
-    std::string nodeId;  /**< Id of a node linked by this edge */
-    size_t outEdgeIndex; /**< Index of this edge */
+namespace mindspore::lite {
+struct MS_API Model {
+  struct Node {
+    String name_;
+    int node_type_;
+    const void *primitive_ = nullptr;
+    Uint32Vector input_indices_;
+    Uint32Vector output_indices_;
+    int quant_type_;
+    int device_type_ = -1;
   };
+  using NodePtrVector = Vector<Node *>;
+  struct SubGraph {
+    String name_;
+    Uint32Vector input_indices_;
+    Uint32Vector output_indices_;
+    Uint32Vector node_indices_;
+    Uint32Vector tensor_indices_;
+  };
+  using SubGraphPtrVector = Vector<SubGraph *>;
+  String name_;
+  String version_;
+  TensorPtrVector all_tensors_;
+  NodePtrVector all_nodes_;
+  char *buf = nullptr;
+  SubGraphPtrVector sub_graphs_;
+#ifdef ENABLE_MODEL_OBF
+  using NodeStatVector = Vector<uint32_t>;
+  using PrimTypeVector = Vector<uint32_t>;
+  using PrimVector = Vector<unsigned char *>;
+  PrimTypeVector all_prims_type_;
+  NodeStatVector all_nodes_stat_;
+  bool model_obfuscated_ = false;
+  PrimVector deobf_prims_;
+#endif
 
-  /// \brief Constructor of MindSpore Lite Model using default value for parameters.
-  ///
-  /// \return Instance of MindSpore Lite ModelBuilder.
-  ModelBuilder() = default;
+  /// \brief Static method to create a Model pointer.
+  static Model *Import(const char *model_buf, size_t size);
 
-  /// \brief Destructor of MindSpore Lite ModelBuilder.
-  virtual ~ModelBuilder() = default;
+  /// \brief Static method to create a Model pointer.
+  static Model *Import(const char *filename);
 
-  /// \brief Add primitive into model builder for model building.
-  ///
-  /// \param[in] op Define the primitive to be added.
-  /// \param[in] inputs Define input edge of primitive to be added.
-  ///
-  /// \return Id of the primitive added.
-  virtual std::string AddOp(const lite::Primitive &op, const std::vector<OutEdge> &inputs) = 0;
+  /// \brief  method to export model to file.
+  static int Export(Model *model, const char *filename);
 
-  /// \brief Finish constructing the model.
-  ///
-  /// \return A pointer of MindSpore Lite Model.
-  virtual Model *Construct();
+  /// \brief  method to export model to buffer.
+  static int Export(Model *model, char *buf, size_t *size);
+
+  /// \brief Free meta graph temporary buffer
+  virtual void Free() = 0;
+
+  /// \brief Free all temporary buffer.EG: nodes in the model.
+  virtual void Destroy() = 0;
+
+  /// \brief Model destruct, free all memory
+  virtual ~Model() = default;
 };
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
+#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H_

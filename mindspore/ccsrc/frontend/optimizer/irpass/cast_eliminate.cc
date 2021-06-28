@@ -16,7 +16,6 @@
 
 #include "frontend/optimizer/irpass/cast_eliminate.h"
 #include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
 #include "ir/func_graph.h"
@@ -26,10 +25,20 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+AnfNodePtr TransThroughDepend(const AnfNodePtr &node) {
+  auto cur_node = node;
+  while (IsPrimitiveCNode(cur_node, prim::kPrimDepend)) {
+    cur_node = cur_node->cast<CNodePtr>()->input(1);
+  }
+  return cur_node;
+}
+
+bool IsValueNode(const AnfNodePtr &node) { return IsVNode(TransThroughDepend(node)); }
+
 // {prim::kPrimCast, X, T}
 AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   Reset();
-  AnfVisitor::Match(prim::kPrimCast, {IsNode, IsVNode})(node);
+  AnfVisitor::Match(prim::kPrimCast, {IsNode, IsValueNode})(node);
 
   // check pattern match
   if (tgt_ == nullptr) {
@@ -43,14 +52,22 @@ AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNod
   }
 
   src_type = src_type->cast<TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(src_type);
 
   // tgt type check
   auto tgt_type = GetValueNode<TypePtr>(tgt_);
   if (tgt_type->isa<TensorType>()) {
     tgt_type = tgt_type->cast<TensorTypePtr>()->element();
   }
+  MS_EXCEPTION_IF_NULL(tgt_type);
 
   if (src_type->type_id() == tgt_type->type_id()) {
+    // If 2nd input of cast is a depend, can't erase cast directly, but should replace cast with a new depend.
+    if (IsPrimitiveCNode(node->cast<CNodePtr>()->input(2), prim::kPrimDepend)) {
+      auto new_depend =
+        node->func_graph()->NewCNode({NewValueNode(prim::kPrimDepend), src_, node->cast<CNodePtr>()->input(2)});
+      return new_depend;
+    }
     return src_;
   }
 
@@ -61,7 +78,7 @@ void CastSameTypeEliminater::Visit(const AnfNodePtr &node) {
   if (src_ == nullptr) {
     src_ = node;
   } else {
-    tgt_ = node;
+    tgt_ = TransThroughDepend(node);
   }
 }
 
@@ -84,7 +101,8 @@ void TwoCastEliminater::Visit(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimCast)) {
     auto cnode = node->cast<CNodePtr>();
     // {prim::kPrimCast, X, Y}
-    if (cnode->size() != 3) {
+    constexpr size_t cast_size = 3;
+    if (cnode->size() != cast_size) {
       return;
     }
     x_ = cnode->input(1);

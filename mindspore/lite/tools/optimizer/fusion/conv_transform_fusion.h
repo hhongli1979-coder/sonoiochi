@@ -1,12 +1,12 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
- *conv_activation_fusion.h
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -18,8 +18,10 @@
 #define MINDSPORE_LITE_SRC_PASS_FUSION_CONV_TRANSFORM_FUSION_H_
 
 #include <string>
-#include "tools/optimizer/common/optimizer.h"
+#include "backend/optimizer/common/optimizer.h"
+#include "tools/converter/converter_flags.h"
 
+using mindspore::lite::converter::FmkType;
 namespace mindspore::opt {
 class ConvTransformFusion : public PatternProcessPass {
  public:
@@ -27,11 +29,15 @@ class ConvTransformFusion : public PatternProcessPass {
       : PatternProcessPass(name, multigraph) {}
   ~ConvTransformFusion() override = default;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-  const void GenTransParam(const CNodePtr &, int, float *, float *) const;
-  virtual const void InitTransParam(const CNodePtr &, int, float *, float *) const = 0;
-  const void GenNewConvTensor(const FuncGraphPtr &, const CNodePtr &, int, const float *, const float *) const;
-  const void CalNewWeightTensor(float *, int, int, const float *) const;
-  const void CalNewBiasTensor(float *, int, bool, const float *, const float *) const;
+  void GenTransParam(const CNodePtr &, int, float *, float *) const;
+  virtual void InitTransParam(const CNodePtr &, int, float *, float *) const = 0;
+  void GenNewConvTensor(const FuncGraphPtr &, const CNodePtr &, int, const float *, const float *) const;
+  void CalNewWeightTensor(const CNodePtr &, const tensor::TensorPtr &, int, const float *) const;
+  static void CalNewBiasTensor(float *, int, bool, const float *, const float *);
+  void SetFmkType(FmkType type) { this->fmk_type_ = type; }
+
+ private:
+  FmkType fmk_type_ = lite::converter::FmkType_TF;
 };
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_SRC_PASS_FUSION_CONV_TRANSFORM_FUSION_H_

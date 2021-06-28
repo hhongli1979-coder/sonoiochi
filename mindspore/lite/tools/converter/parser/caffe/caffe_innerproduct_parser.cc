@@ -14,62 +14,38 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/caffe/caffe_innerproduct_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_innerproduct_parser.h"
+#include "ops/fusion/full_connection.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                                      schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
-  const caffe::InnerProductParameter innerProductParam = proto.inner_product_param();
-  std::unique_ptr<schema::FullConnectionT> attr(new schema::FullConnectionT());
+ops::PrimitiveC *CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto,
+                                                const caffe::LayerParameter &weight) {
+  auto prim = std::make_unique<ops::FullConnection>();
 
+  prim->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
+
+  const caffe::InnerProductParameter &innerProductParam = proto.inner_product_param();
   if (!innerProductParam.has_num_output()) {
-    // MS_LOGE("InnerProduct Parse num_output for %s failed.", proto.name().c_str());
-    return RET_ERROR;
+    MS_LOG(ERROR) << "InnerProduct Parse num_output for " << proto.name().c_str() << " failed.";
+    return nullptr;
   }
 
   if (innerProductParam.axis() == 1) {
-    attr->axis = 1;
+    prim->set_axis(1);
+    prim->set_use_axis(true);
   } else {
-    // MS_LOGE("InnerProduct Parse axis only support default 1, but actually %d.", innerProductParam.axis());
-    return RET_ERROR;
+    MS_LOG(ERROR) << "InnerProduct Parse axis only support default 1, but actually " << innerProductParam.axis();
+    return nullptr;
   }
-
   if (innerProductParam.bias_term()) {
-    attr->hasBias = true;
+    prim->set_has_bias(true);
   }
 
-  // parse weight
-  if (weight.blobs_size() == 0) {
-    // MS_LOGE("InnerProduct No filter data in layer %s", weight.name().c_str());
-    return RET_ERROR;
-  }
-
-  // parse filter
-  auto filter = ConvertWeight(weight.blobs(0));
-  if (filter == nullptr) {
-    // MS_LOGE("InnerProduct parse weight for layer %s failed", weight.name().c_str());
-    return RET_ERROR;
-  }
-  weightVec->push_back(filter);
-
-  // parse bias
-  if (innerProductParam.bias_term() && weight.blobs_size() > 1) {
-    auto bias = ConvertWeight(weight.blobs(1));
-    if (bias == nullptr) {
-      // MS_LOGE("InnerProduct parse bias for layer %s failed", weight.name().c_str());
-      return RET_ERROR;
-    }
-    weightVec->push_back(bias);
-  }
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.value = attr.release();
-  op->primitive->value.type = schema::PrimitiveType_FullConnection;
-  return RET_OK;
+  return prim.release();
 }
 
 CaffeNodeRegistrar g_caffeInnerProductParser("InnerProduct", new CaffeInnerProductParser());
 }  // namespace lite
 }  // namespace mindspore
-

@@ -18,39 +18,44 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_DECONVOLUTION_DEPTHWISE_FP16_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/conv_depthwise_fp16.h"
+#include "nnacl/fp16/conv_depthwise_fp16.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+void DeconvDwC8Fp16(float16_t *output_data, const float16_t *input_data, const float16_t *weight_data,
+                    const float16_t *bias_data, const ConvParameter *conv_param, const SlidingWindowParam *sliding,
+                    int task_id);
+void ComputeStrides(int *shape, int *strides, int ndim);
+#ifdef __cplusplus
+}
+#endif
 
 namespace mindspore::kernel {
 class DeconvolutionDepthwiseFp16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  DeconvolutionDepthwiseFp16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                      const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+  DeconvolutionDepthwiseFp16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                      const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~DeconvolutionDepthwiseFp16CPUKernel() override {
-    delete sliding_;
-    free(packed_weight_);
-    if (need_align_) {
-      free(packed_input_);
-      free(packed_output_);
-    }
-  };
+  ~DeconvolutionDepthwiseFp16CPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
-  int InitBuffer();
+  int InitPackedInputOutput();
   int InitWeightBias();
   int InitSlideParam();
   int Execute(int task_id);
 
  private:
-  SlidingWindowParam *sliding_;
-  float16_t *packed_weight_;
-  float16_t *packed_input_;
-  float16_t *packed_output_;
+  void FreePackedInputOutput();
+  SlidingWindowParam *sliding_ = nullptr;
+  float16_t *packed_weight_ = nullptr;
+  float16_t *packed_input_ = nullptr;
+  float16_t *packed_output_ = nullptr;
   bool need_align_ = false;
 };
 }  // namespace mindspore::kernel

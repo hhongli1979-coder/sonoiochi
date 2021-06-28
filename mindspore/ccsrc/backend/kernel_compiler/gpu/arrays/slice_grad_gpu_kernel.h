@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_SLICE_GRAD_GPU_KERNEL_H
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_SLICE_GRAD_GPU_KERNEL_H
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_SLICE_GRAD_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_SLICE_GRAD_GPU_KERNEL_H_
 
 #include <vector>
+#include <algorithm>
+#include <string>
+#include <utility>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/slice_impl.cuh"
@@ -38,8 +41,9 @@ class SliceGradGpuKernel : public GpuKernel {
     T *dy = GetDeviceAddress<T>(inputs, 0);
     T *dx = GetDeviceAddress<T>(outputs, 0);
     FillDeviceArray(outputs[0]->size / sizeof(T), dx, 0.f, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CalSliceGrad(output_size_ / sizeof(T), dy, input_shape_, begin_, size_, dx,
-                 reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalSlice4DGrad(begin_[0], begin_[1], begin_[2], begin_[3], size_[0], size_[1], size_[2], size_[3], input_shape_[0],
+                   input_shape_[1], input_shape_[2], input_shape_[3], dy, dx,
+                   reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
@@ -48,32 +52,34 @@ class SliceGradGpuKernel : public GpuKernel {
       return false;
     }
     auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto data_format = AnfAlgo::GetInputFormat(kernel_node, 0);
     if (kernel_name == "StridedSliceGrad") {
       is_strided_slice_ = true;
-      input_shape_ = GetAttr<std::vector<int>>(kernel_node, "shapex");
+      std::vector<int64_t> shapex = GetAttr<std::vector<int64_t>>(kernel_node, "shapex");
+      for (auto x : shapex) {
+        input_shape_.push_back(static_cast<size_t>(x));
+      }
       for (auto i = input_shape_.size(); i < 4; i++) {
         (void)input_shape_.insert(input_shape_.begin(), 1);
       }
-      strides_ = GetAttr<std::vector<int>>(kernel_node, "strides");
+      strides_ = GetAttr<std::vector<int64_t>>(kernel_node, "strides");
       for (auto i = strides_.size(); i < 4; i++) {
         (void)strides_.insert(strides_.begin(), 1);
       }
-      size_ = GetAttr<std::vector<int>>(kernel_node, "end");
+      size_ = GetAttr<std::vector<int64_t>>(kernel_node, "end");
     } else {
-      auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+      auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
       ShapeNdTo4d(input_shape, &input_shape_);
-      size_ = GetAttr<std::vector<int>>(kernel_node, "size");
+      size_ = GetAttr<std::vector<int64_t>>(kernel_node, "size");
     }
-
-    auto dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto dy_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     ShapeNdTo4d(dy_shape, &dy_shape_);
-    begin_ = GetAttr<std::vector<int>>(kernel_node, "begin");
-    DealParam();
-    input_size_ = IntToSize(input_shape_[0] * input_shape_[1] * input_shape_[2] * input_shape_[3]) * sizeof(T);
-
+    begin_ = GetAttr<std::vector<int64_t>>(kernel_node, "begin");
+    CalcBeginAndSize(data_format);
+    input_size_ = input_shape_[0] * input_shape_[1] * input_shape_[2] * input_shape_[3] * sizeof(T);
     output_size_ = sizeof(T);
     for (auto x : dy_shape_) {
-      output_size_ = output_size_ * IntToSize(x);
+      output_size_ = output_size_ * x;
     }
     InitSizeLists();
     return true;
@@ -84,6 +90,30 @@ class SliceGradGpuKernel : public GpuKernel {
     input_size_list_.push_back(output_size_);
     input_size_list_.push_back(input_size_);
     output_size_list_.push_back(input_size_);
+  }
+  void CalcBeginAndSize(const std::string data_format) {
+    for (auto i = begin_.size(); i < 4; i++) {
+      (void)begin_.insert(begin_.begin(), 0);
+    }
+    for (auto i = size_.size(); i < 4; i++) {
+      (void)size_.insert(size_.begin(), 1);
+    }
+    if (data_format == "NHWC") {
+      std::swap(begin_[1], begin_[3]);
+      std::swap(begin_[1], begin_[2]);
+      std::swap(size_[1], size_[3]);
+      std::swap(size_[1], size_[2]);
+    }
+    for (size_t i = 0; i < begin_.size(); i++) {
+      if (begin_[i] < 0) {
+        begin_[i] = begin_[i] + input_shape_[i];
+      }
+    }
+    for (size_t i = 0; i < size_.size(); i++) {
+      if (size_[i] < 0) {
+        size_[i] = (size_[i] + input_shape_[i]) > 0 ? (size_[i] + input_shape_[i]) : 0;
+      }
+    }
   }
 
  private:
@@ -104,29 +134,12 @@ class SliceGradGpuKernel : public GpuKernel {
     }
     return true;
   }
-  void DealParam() {
-    for (auto i = begin_.size(); i < 4; i++) {
-      (void)begin_.insert(begin_.begin(), 0);
-    }
-    for (auto i = size_.size(); i < 4; i++) {
-      (void)size_.insert(size_.begin(), 1);
-    }
-    for (size_t i = 0; i < begin_.size(); i++) {
-      if (begin_[i] < 0) {
-        begin_[i] = begin_[i] + input_shape_[i];
-      }
-    }
-    for (size_t i = 0; i < size_.size(); i++) {
-      if (size_[i] < 0) {
-        size_[i] = (size_[i] + input_shape_[i]) > 0 ? (size_[i] + input_shape_[i]) : 0;
-      }
-    }
-  }
-  std::vector<int> begin_;
-  std::vector<int> size_;
-  std::vector<int> strides_;
-  std::vector<int> input_shape_;
-  std::vector<int> dy_shape_;
+
+  std::vector<int64_t> begin_;
+  std::vector<int64_t> size_;
+  std::vector<int64_t> strides_;
+  std::vector<size_t> input_shape_;
+  std::vector<size_t> dy_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
@@ -139,4 +152,4 @@ class SliceGradGpuKernel : public GpuKernel {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_SLICE_GRAD_GPU_KERNEL_H
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_SLICE_GRAD_GPU_KERNEL_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,14 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MS_ANF_TRANSFORM_H
-#define MS_ANF_TRANSFORM_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
 
+#include <memory>
+#include <vector>
+#include <set>
+#include "backend/optimizer/common/optimizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/storage.h"
 #include "tools/converter/converter_flags.h"
 #include "ir/anf.h"
-
+#include "tools/converter/quantizer/quantizer.h"
+#include "tools/converter/converter_context.h"
 
 namespace mindspore {
 namespace lite {
@@ -29,15 +34,32 @@ class AnfTransform {
  public:
   AnfTransform();
   virtual ~AnfTransform();
-  FuncGraphPtr Transform(const FuncGraphPtr &old_graph);
-  void SetGraphDef(schema::MetaGraphT *dstDef);
-  inline schema::MetaGraphT *GetOutput() { return graphDefT; }
+  FuncGraphPtr Transform(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
 
- protected:
-  schema::MetaGraphT *graphDefT = nullptr;
+ private:
+  std::unique_ptr<quant::Quantizer> m_quantizer_ = nullptr;
+
+  FuncGraphPtr TransformFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
+
+  static int RunFusionPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  static int RunGraphPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  static int RunConvertPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  static int RunConstFoldPass(const FuncGraphPtr &olde_graph, const converter::Flags *config);
+
+  static int RunParallelPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  static STATUS RunPluginPass(const FuncGraphPtr &old_graph, int position);
+
+  int DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  void GetAllFuncGraph(const FuncGraphPtr &func_graph);
+
+  std::set<FuncGraphPtr> func_graphs_{};
 };
 }  // namespace lite
 }  // namespace mindspore
 
 #endif
-

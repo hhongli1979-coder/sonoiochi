@@ -28,20 +28,21 @@ namespace py = pybind11;
 namespace mindspore {
 namespace parse {
 // define the node type
-enum AstMainType : int {
+enum AstMainType : int64_t {
   AST_MAIN_TYPE_STMT = 0,       // ast.Stmt
   AST_MAIN_TYPE_EXPR = 1,       // ast.Expr
   AST_MAIN_TYPE_SLICE = 2,      // ast.Slice
   AST_MAIN_TYPE_UNKNOWN = 0xFF  // Error
 };
 
-enum AstSubType : int {
+enum AstSubType : int64_t {
   AST_SUB_TYPE_AND = 3,        // ast.And
   AST_SUB_TYPE_OR = 4,         // ast.Or
   AST_SUB_TYPE_NAME = 5,       // ast.Name
   AST_SUB_TYPE_TUPLE = 6,      // ast.Tuple
   AST_SUB_TYPE_SUBSCRIPT = 7,  // ast.Subscript
   AST_SUB_TYPE_STARRED = 8,    // ast.Starred
+  AST_SUB_TYPE_ATTRIBUTE = 9,  // ast.Attribute
   AST_SUB_TYPE_UNKNOWN = 0xFF  // Error
 };
 
@@ -69,6 +70,8 @@ const char PYTHON_MOD_GET_MODULE_NAMESPACE[] = "get_module_namespace";
 const char PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL[] = "get_class_member_namespace_symbol";
 const char PYTHON_MOD_GET_PARSE_METHOD[] = "get_parse_method_of_class";
 const char PYTHON_MOD_GET_BPROP_METHOD[] = "get_bprop_method_of_class";
+const char PYTHON_MOD_GET_OBJECT_DESCRIPTION[] = "get_object_description";
+const char PYTHON_MOD_CONVERT_TO_MS_TENSOR[] = "convert_to_ms_tensor";
 
 const char PYTHON_PARSE_GET_ARGS[] = "get_args";
 const char PYTHON_PARSE_GET_ARGS_DEFAULT_VALUES[] = "get_args_default_values";
@@ -88,13 +91,34 @@ const char PYTHON_PARSE_CLASS_ELLIPSIS[] = "create_ellipsis_obj";
 
 // define the common name
 const char NAMED_PRIMITIVE_LEN[] = "len";
+const char NAMED_PRIMITIVE_BODY[] = "body";
+const char NAMED_PRIMITIVE_ASSIGN[] = "Assign";
+const char NAMED_PRIMITIVE_AUGASSIGN[] = "AugAssign";
+const char NAMED_PRIMITIVE_FOR[] = "For";
+const char NAMED_PRIMITIVE_IF[] = "If";
+const char NAMED_PRIMITIVE_WHILE[] = "While";
+const char NAMED_PRIMITIVE_VALUE[] = "value";
+const char NAMED_PRIMITIVE_FUNC[] = "func";
+const char NAMED_PRIMITIVE_TEST[] = "test";
+const char NAMED_PRIMITIVE_LEFT[] = "left";
+const char NAMED_PRIMITIVE_CALL[] = "Call";
+const char NAMED_PRIMITIVE_SUBSCRIPT[] = "Subscript";
+const char NAMED_PRIMITIVE_ATTRIBUTE[] = "Attribute";
+const char NAMED_PRIMITIVE_COMPARE[] = "Compare";
+const char NAMED_PRIMITIVE_NAMECONSTANT[] = "NameConstant";
+const char NAMED_PRIMITIVE_COMPARATORS[] = "comparators";
+const char NAMED_PRIMITIVE_TARGET[] = "target";
+const char NAMED_PRIMITIVE_SLICE[] = "slice";
+const char NAMED_PRIMITIVE_NAME[] = "Name";
+const char NAMED_PRIMITIVE_NUM[] = "Num";
+const char NAMED_PRIMITIVE_STR[] = "Str";
 const char NAMED_PRIMITIVE_ITER[] = "iter";
 const char NAMED_PRIMITIVE_NEXT[] = "next";
 const char NAMED_PRIMITIVE_GETITEM[] = "getitem";
 const char NAMED_PRIMITIVE_SETITEM[] = "setitem";
 const char NAMED_PRIMITIVE_HASNEXT[] = "hasnext";
-const char NAMED_PRIMITIVE_BOOL[] = "bool";  // bool: P.identity
-const char NAMED_PRIMITIVE_MAKETUPLE[] = "make_tuple";
+const char NAMED_PRIMITIVE_BOOL[] = "bool_";  // bool: P.identity
+const char NAMED_PRIMITIVE_MAKETUPLE[] = "MakeTuple";
 const char NAMED_PRIMITIVE_MAKELIST[] = "make_list";
 const char NAMED_PRIMITIVE_MAKESLICE[] = "make_slice";
 const char NAMED_PRIMITIVE_MAKEDICT[] = "make_dict";
@@ -102,6 +126,7 @@ const char NAMED_METAGRAPH_UNPACKCALL[] = "unpack_call";
 
 // define NAMED_PRIMITIVE_GETATTR "getattr"
 // define python inline attr
+const char PYTHON_GET_METHOD_LEN[] = "__len__";
 const char PYTHON_GET_METHOD_SELF_CLASS[] = "__self__";
 const char PYTHON_GET_OBJ_DESC[] = "__str__";
 
@@ -109,8 +134,9 @@ const char PYTHON_EXTERN_PARSE_METHOD[] = "__parse_method__";
 const char PYTHON_EXTERN_MINDSPORE_FLAG[] = "_mindspore_flags";
 
 // define the parse constant
-const int MAX_COMPARISON_OPS_SUPPORTED = 1;
+const int64_t MAX_COMPARISON_OPS_SUPPORTED = 1;
 const char CUSTOM_BPROP_NAME[] = "bprop";
+const char STAGE_NAME[] = "pipeline_stage";
 
 // define the Namespace name
 const char RESOLVE_NAMESPACE_NAME_AST[] = "Ast";                   // for ast type namespace
@@ -120,9 +146,9 @@ const char RESOLVE_NAMESPACE_NAME_COMMON_OPS[] = "CommonOPS";      // for common
 const char RESOLVE_NAMESPACE_NAME_MODULE[] = "Module";             // fro Module namespace
 
 // define Resolve type
-enum ResolveTypeDef : int {
+enum ResolveTypeDef : int64_t {
   RESOLVE_TYPE_NONE = 0,            // resolve None
-  RESOLVE_TYPE_FUNCTION = 1,        // reslove function
+  RESOLVE_TYPE_FUNCTION = 1,        // resolve function
   RESOLVE_TYPE_METHOD = 2,          // resolve class method
   RESOLVE_TYPE_CLASS_TYPE = 3,      // resolve class type
   RESOLVE_TYPE_CLASS_INSTANCE = 4,  // resolve the class instance of common class
@@ -137,7 +163,7 @@ enum ClassInstanceTypeDef {
 };
 
 // Convert python object to ValuePtr
-bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false);
+bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr);
 
 // Convert python obj to graph
 FuncGraphPtr ConvertToFuncGraph(const py::object &obj,
@@ -146,6 +172,8 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj,
 // Parse the python object to graph
 FuncGraphPtr ParsePythonCode(const py::object &obj,
                              const std::string &python_mod_get_parse_method = PYTHON_MOD_GET_PARSE_METHOD);
+// add wrap for cell top graph.
+FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr);
 }  // namespace parse
 }  // namespace mindspore
 

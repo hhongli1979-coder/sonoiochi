@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,11 +18,10 @@
 from functools import reduce
 import numpy as np
 import mindspore as ms
-from mindspore.ops import _selected_grad_ops as SG
+from mindspore import nn
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G
-from ..operations import _inner_ops as inner
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
@@ -64,11 +63,8 @@ def binop_grad_common(x, y, dx, dy):
 
 def _sum_grad(x, axis, dout):
     """Grad definition for `Sum` operation."""
-    # input_shape = [2, 3] axis = [1]
     input_shape = shape_op(x)
-    # output_shape_kept_dims = [2, 1]
     output_shape_kept_dims = reduced_shape(input_shape, axis)
-    # tile_scaling = [1, 3]
     tile_scaling = tuple_div(input_shape, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
     return tile(grad, tile_scaling)
@@ -76,9 +72,7 @@ def _sum_grad(x, axis, dout):
 
 def _min_or_max_grad(x, axis, out, dout):
     """Grad definition for `Min` and `Max` operations."""
-    # input_shape = [2, 3] axis = [1]
     input_shape = shape_op(x)
-    # output_shape_kept_dims = [2, 1]
     output_shape_kept_dims = reduced_shape(input_shape, axis)
     y = reshape(out, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
@@ -161,12 +155,38 @@ def bprop_batchmatmul(self):
     return bprop
 
 
-@bprop_getters.register(P.TensorAdd)
-def get_bprop_tensor_add(self):
-    """Grad definition for `TensorAdd` operation."""
+@bprop_getters.register(P.Add)
+def get_bprop_add(self):
+    """Grad definition for `Add` operation."""
 
     def bprop(x, y, out, dout):
         return binop_grad_common(x, y, dout, dout)
+
+    return bprop
+
+
+@bprop_getters.register(P.TensorAdd)
+def get_bprop_tensor_add(self):
+    """Grad definition for `Add` operation."""
+
+    def bprop(x, y, out, dout):
+        return binop_grad_common(x, y, dout, dout)
+
+    return bprop
+
+
+@bprop_getters.register(P.MatrixInverse)
+def get_bprop_matrix_inverse(self):
+    """Grad definition for `MatrixInverse` operation."""
+    matmul_x1 = nn.MatMul(transpose_x1=True)
+    matmul_x2 = nn.MatMul(transpose_x2=True)
+    neg = P.Neg()
+
+    def bprop(x, out, dout):
+        dx = matmul_x2(dout, out)
+        dx = matmul_x1(out, dx)
+        dx = neg(dx)
+        return (dx,)
 
     return bprop
 
@@ -277,7 +297,6 @@ def get_bprop_floor(self):
     def bprop(x, out, dout):
         bc_x = fill_(dtype_(x), shape_(x), 0.)
         return (bc_x,)
-
 
     return bprop
 
@@ -397,9 +416,10 @@ def get_bprop_xlogy(self):
 
     return bprop
 
+
 @bprop_getters.register(P.SquareSumAll)
 def get_bprop_square_sum_all(self):
-    """Grad definition for `Square` operation."""
+    """Grad definition for `SquareSumAll` operation."""
     mul_func = P.Mul()
     fill_func = P.Fill()
     dtype = P.DType()
@@ -426,6 +446,19 @@ def get_bprop_sqrt(self):
     return bprop
 
 
+@bprop_getters.register(G.SqrtGrad)
+def get_bprop_sqrt_grad(self):
+    """Grad definition for `SqrtGrad` operation."""
+
+    def bprop(y, grad, out, dout):
+        gy = dout / y
+        dy = -gy * out
+        dgrad = 0.5 * gy
+        return dy, dgrad
+
+    return bprop
+
+
 @bprop_getters.register(P.Rsqrt)
 def get_bprop_rsqrt(self):
     """Grad definition for `Rsqrt` operation."""
@@ -441,22 +474,11 @@ def get_bprop_rsqrt(self):
 @bprop_getters.register(P.Reciprocal)
 def get_bprop_reciprocal(self):
     """Grad definition for `Reciprocal` operation."""
-    if self.target == "GPU":
-        neg = P.Neg()
-        mul = P.Mul()
-        square = P.Square()
-        reciprocal = P.Reciprocal()
+    reciprocal_grad = G.ReciprocalGrad()
 
-        def bprop(x, out, dout):
-            g = neg(reciprocal(square(x)))
-            dx = mul(dout, g)
-            return (dx,)
-    else:
-        reciprocal_grad = G.ReciprocalGrad()
-
-        def bprop(x, out, dout):
-            dx = reciprocal_grad(out, dout)
-            return (dx,)
+    def bprop(x, out, dout):
+        dx = reciprocal_grad(out, dout)
+        return (dx,)
 
     return bprop
 
@@ -469,7 +491,7 @@ def get_bprop_log(self):
     def bprop(x, out, dout):
         g = reciprocal(x)
         dx = g * dout
-        return dx, 0
+        return (dx,)
 
     return bprop
 
@@ -483,7 +505,7 @@ def get_bprop_log1p(self):
         x_1p = x + 1
         g = reciprocal(x_1p)
         dx = g * dout
-        return dx, 0
+        return (dx,)
 
     return bprop
 
@@ -531,6 +553,7 @@ def get_bprop_pow(self):
 
     def bprop(x, power, out, dout):
         bc_dx = power * pow_op(x, power - 1.0) * dout
+        x = F.select(x < 0, F.fill(F.dtype(x), F.shape(x), 1), x)
         bc_dpower = out * ln(x) * dout
         return binop_grad_common(x, power, bc_dx, bc_dpower)
 
@@ -566,7 +589,7 @@ def get_bprop_expm1(self):
 @bprop_getters.register(P.Minimum)
 def get_bprop_minimum(self):
     """Grad definition for `Minimum` operation."""
-    input_grad = SG.MinimumGrad()
+    input_grad = G.MinimumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -578,7 +601,7 @@ def get_bprop_minimum(self):
 @bprop_getters.register(P.Maximum)
 def get_bprop_maximum(self):
     """Grad definition for `Maximum` operation."""
-    input_grad = SG.MaximumGrad()
+    input_grad = G.MaximumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -770,6 +793,16 @@ def get_bprop_reduce_mean(self):
     return bprop
 
 
+@bprop_getters.register(P.IsFinite)
+def get_bprop_isfinite(self):
+    """Grad definition for `IsFinite` operation."""
+
+    def bprop(x, out, dout):
+        return (zeros_like(x),)
+
+    return bprop
+
+
 @bprop_getters.register(P.Equal)
 def get_bprop_equal(self):
     """Grad definition for `Equal` operation."""
@@ -943,6 +976,19 @@ def get_bprop_asin(self):
     return bprop
 
 
+@bprop_getters.register(G.AsinGrad)
+def get_bprop_asin_grad(self):
+    """Grad definition for `AsinGrad` operation."""
+    input_grad = G.AsinGrad()
+    p_pow = P.Pow()
+
+    def bprop(x, grad, out, dout):
+        d2x = dout * grad * x * p_pow((1 - x * x), - 1.5)
+        ddy = input_grad(x, dout)
+        return (d2x, ddy)
+    return bprop
+
+
 @bprop_getters.register(P.Asinh)
 def get_bprop_asinh(self):
     """Grad definition for `Asinh` operation."""
@@ -951,6 +997,19 @@ def get_bprop_asinh(self):
     def bprop(x, out, dout):
         dx = input_grad(out, dout)
         return (dx,)
+    return bprop
+
+
+@bprop_getters.register(G.AsinhGrad)
+def get_bprop_asinh_grad(self):
+    """Grad definition for `AsinhGrad` operation."""
+    input_grad = G.AsinhGrad()
+    tanh = P.Tanh()
+
+    def bprop(y, grad, out, dout):
+        dy = dout * out * -1.0 * tanh(y)
+        dgrad = input_grad(y, dout)
+        return dy, dgrad
     return bprop
 
 
@@ -991,6 +1050,21 @@ def get_bprop_acos(self):
     return bprop
 
 
+@bprop_getters.register(G.ACosGrad)
+def get_bprop_acos_grad(self):
+    """Grad definition for `ACosGrad` operation."""
+    input_grad = G.ACosGrad()
+    p_pow = P.Pow()
+
+    def bprop(x, grad, out, dout):
+        d2x = -dout * grad * x * p_pow((1 - x * x), - 1.5)
+        ddy = input_grad(x, dout)
+        return (d2x, ddy)
+
+    return bprop
+
+
+
 @bprop_getters.register(P.Acosh)
 def get_bprop_acosh(self):
     """Grad definition for `Acosh` operation."""
@@ -999,6 +1073,20 @@ def get_bprop_acosh(self):
     def bprop(x, out, dout):
         dx = input_grad(out, dout)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.AcoshGrad)
+def get_bprop_acosh_grad(self):
+    """Grad definition for `AcoshGrad` operation."""
+    input_grad = G.AcoshGrad()
+    tanh = P.Tanh()
+
+    def bprop(y, grad, out, dout):
+        dy = dout * out * -1.0 / tanh(y)
+        dgrad = input_grad(y, dout)
+        return dy, dgrad
 
     return bprop
 
@@ -1018,7 +1106,7 @@ def get_bprop_cosh(self):
 @bprop_getters.register(P.Abs)
 def get_bprop_abs(self):
     """Grad definition for `Abs` operation."""
-    abs_grad = SG.AbsGrad()
+    abs_grad = G.AbsGrad()
 
     def bprop(x, out, dout):
         dx = abs_grad(x, dout)
@@ -1127,6 +1215,18 @@ def get_bprop_atan(self):
     return bprop
 
 
+@bprop_getters.register(G.AtanGrad)
+def get_bprop_atan_grad(self):
+    """Grad definition for `AtanGrad` operation."""
+    input_grad = G.AtanGrad()
+
+    def bprop(x, grad, out, dout):
+        dgrad = input_grad(x, dout)
+        dx = out * dgrad * -2.0 * x
+        return dx, dgrad
+    return bprop
+
+
 @bprop_getters.register(P.Tan)
 def get_bprop_tan(self):
     """Grad definition for `Tan` operation."""
@@ -1192,11 +1292,23 @@ def get_bprop_inv(self):
     return bprop
 
 
-@bprop_getters.register(inner.LinSpace)
+@bprop_getters.register(P.LinSpace)
 def get_bprop_lin_space(self):
     """Grad definition for `LinSpace` operation."""
 
-    def bprop(assist, start, stop, num, out, dout):
-        return zeros_like(assist), zeros_like(start), zeros_like(stop), zeros_like(num)
+    def bprop(start, stop, num, out, dout):
+        return zeros_like(start), zeros_like(stop), zeros_like(num)
+
+    return bprop
+
+
+@bprop_getters.register(P.IndexAdd)
+def get_bprop_index_add(self):
+    """Generate bprop for IndexAdd"""
+    gather = P.Gather()
+    _axis = self.axis
+
+    def bprop(input_x, indices, input_y, out, dout):
+        return dout, zeros_like(indices), gather(dout, indices, _axis)
 
     return bprop

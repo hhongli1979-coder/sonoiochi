@@ -14,13 +14,20 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser_registry.h"
+#include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
-CaffeNodeParserRegistry::CaffeNodeParserRegistry() {}
+CaffeNodeParserRegistry::CaffeNodeParserRegistry() = default;
 
-CaffeNodeParserRegistry::~CaffeNodeParserRegistry() {}
+CaffeNodeParserRegistry::~CaffeNodeParserRegistry() {
+  for (auto ite : parsers) {
+    if (ite.second != nullptr) {
+      delete ite.second;
+      ite.second = nullptr;
+    }
+  }
+}
 
 CaffeNodeParserRegistry *CaffeNodeParserRegistry::GetInstance() {
   static CaffeNodeParserRegistry instance;
@@ -36,4 +43,3 @@ CaffeNodeParser *CaffeNodeParserRegistry::GetNodeParser(const std::string &name)
 }
 }  // namespace lite
 }  // namespace mindspore
-

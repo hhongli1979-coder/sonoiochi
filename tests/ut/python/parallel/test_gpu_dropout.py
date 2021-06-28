@@ -23,6 +23,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -40,14 +43,14 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y):
-        return C.grad_all(self.network)(x, y)
+        return grad_all(self.network)(x, y)
 
 
 class Net(nn.Cell):
     def __init__(self, strategy1=None, strategy2=None):
         super().__init__()
-        self.dropout = P.Dropout(keep_prob=0.6).set_strategy(strategy1)
-        self.matmul = P.MatMul().set_strategy(strategy2)
+        self.dropout = P.Dropout(keep_prob=0.6).shard(strategy1)
+        self.matmul = P.MatMul().shard(strategy2)
 
     def construct(self, x, y):
         out = self.matmul(x, y)
@@ -62,6 +65,7 @@ def test_dropout_semi_auto():
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 128]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x, y)
 
 
@@ -74,6 +78,7 @@ def test_dropout_semi_auto2():
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 128]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x, y)
 
 
@@ -86,6 +91,7 @@ def test_dropout_semi_auto3():
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 128]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x, y)
 
 
@@ -96,4 +102,5 @@ def test_dropout_auto():
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 128]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x, y)

@@ -39,7 +39,7 @@ def set_block_param_with_rand(net, rand_func=None):
         return
     net.init_parameters_data()
     for param in net.trainable_params():
-        param.default_input = Tensor(rand_func(param.default_input.asnumpy().shape))
+        param.set_data(Tensor(rand_func(param.data.asnumpy().shape)))
 
 
 def compile_block(net, *inputs, rand_func=None, training=True):
@@ -331,7 +331,7 @@ def create_funcs(verification_set, block_generator, block_runner, grad_op=None, 
             # gradient
             if grad_op:
                 if num_outputs == 0:
-                    grad_op_ = GradOperation('grad', get_all=grad_op.get_all,
+                    grad_op_ = GradOperation(get_all=grad_op.get_all,
                                              get_by_list=grad_op.get_by_list, sens_param=False)
                     b = block_generator(block, grad_op_, len(inputs), desc_const=desc_const,
                                         const_first=const_first, add_fake_input=add_fake_input)

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,6 +34,7 @@ class CacheOp : public CacheBase, public RandomAccessOp {
   // assigns row id). No read access in the first phase. Once the cache is fully built,
   // we switch to second phase and fetch requests from the sampler.
   enum class Phase : uint8_t { kBuildPhase = 0, kFetchPhase = 1 };
+  constexpr static int32_t kPhaseCheckIntervalInMilliSec = 100;
 
   /// \brief The nested builder class inside of the CacheOp is used to help manage all of
   /// the arguments for constructing it.  Use the builder by setting each argument
@@ -71,17 +72,9 @@ class CacheOp : public CacheBase, public RandomAccessOp {
     }
 
     /// \brief Setter method
-    /// \param rows_per_buffer
-    /// \return Builder setter method returns reference to the builder.
-    Builder &SetRowsPerBuffer(int32_t rows_per_buffer) {
-      rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
-
-    /// \brief Setter method
     /// \param sampler
     /// \return Builder setter method returns reference to the builder.
-    Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
       build_sampler_ = std::move(sampler);
       return *this;
     }
@@ -93,13 +86,12 @@ class CacheOp : public CacheBase, public RandomAccessOp {
 
    private:
     int32_t build_num_workers_;
-    int32_t rows_per_buffer_;
     int32_t build_op_connector_size_;
     std::shared_ptr<CacheClient> build_cache_client_;
-    std::shared_ptr<Sampler> build_sampler_;
+    std::shared_ptr<SamplerRT> build_sampler_;
 
     /// \brief Check if the required parameters are set by the builder.
-    /// \return Status The error code return
+    /// \return Status The status code returned
     Status SanityCheck() const;
   };
 
@@ -107,45 +99,41 @@ class CacheOp : public CacheBase, public RandomAccessOp {
   /// \note The builder class should be used to call it.
   /// \param num_workers The number of worker threads.
   /// \param op_connector_size The size of each queue in the connector.
-  CacheOp(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
-          std::shared_ptr<CacheClient> cache_client, std::shared_ptr<Sampler> sampler);
+  CacheOp(int32_t num_workers, int32_t op_connector_size, std::shared_ptr<CacheClient> cache_client,
+          std::shared_ptr<SamplerRT> sampler);
 
   // Destructor
   ~CacheOp();
 
-  /// \brief Base-class override for setting specific CacheOp configurations. This code will be called
-  /// during the execution tree prepare phase BEFORE traversing down to child operators.
-  uint32_t PrepareFlags() const override;
   /// \brief Base-class override for special eoe handler.
-  /// CacheOp must override this because it shall not perform default handling of eoe. Instead
-  /// the CacheOp manages actions related to the end of the epoch.
-  /// \return Status - The error code return
+  /// \notes CacheOp must override this because it shall not perform default handling of eoe. Instead
+  ///     the CacheOp manages actions related to the end of the epoch.
+  /// \return Status The status code returned
   Status EoeReceived(int32_t worker_id) override;
-  /// \brief Base-class override for NodePass pre-visit acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status PreAccept(NodePass *p, bool *modified) override;
-  /// \brief Base-class override for NodePass visitor acceptor
-  /// \param[in] p The node to visit
-  /// \param[out] modified Indicator if the node was modified
-  /// \return Status of the node visit
-  Status Accept(NodePass *p, bool *modified) override;
+
   /// \brief Base-class override for handling cases when an eof is received.
   /// \param worker_id - The worker id
-  /// \return Status - The error code return
+  /// \return Status The status code returned
   Status EofReceived(int32_t worker_id) override;
+
+  // \brief Class functor operator ().
+  /// \return Status The status code returned
   Status operator()() override;
+
+  /// \brief Entry function for worker thread that fetch rows from CacheLookupOp
+  /// \param workerId
+  /// \return Status The status code returned
   Status WorkerEntry(int32_t worker_id) override;
-  /// \brief Base-class override for handling cases if we allow cache miss
+
+  /// \brief Base-class override for handling cases if we allow cache miss.
   bool AllowCacheMiss() override { return false; }
-  /// \brief Base-class override for the name of this operator
+
+  /// \brief Base-class override for the name of this operator.
   std::string Name() const override { return kCacheOp; }
-  /// \brief A public wrapper for creating the cache through the client
-  /// \param[in] cache_crc The crc that identifies the cache
-  /// \see cache_pass.cc
-  /// \return Status return code
-  Status CreateCache(uint32_t cache_crc);
+
+  /// \brief Perform specific post-operations on CacheOp
+  /// \return Status The status code returned
+  Status PrepareOperator() override;
 
  private:
   WaitPost rows_cache_done_;
@@ -159,7 +147,7 @@ class CacheOp : public CacheBase, public RandomAccessOp {
   Status CacheAllRows(int32_t worker_id);
   Status RegisterResources() override;
   /// \brief Private function for cache setup/init work just after construction
-  /// \return Status The error code return
+  /// \return Status The status code returned
   Status InitCache();
 };
 }  // namespace dataset

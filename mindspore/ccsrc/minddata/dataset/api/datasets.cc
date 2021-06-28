@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,58 +14,143 @@
  * limitations under the License.
  */
 
+#include "minddata/dataset/include/dataset/datasets.h"
+#include <algorithm>
 #include <fstream>
+#include <unordered_set>
+#include <utility>
+#include <nlohmann/json.hpp>
 
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/samplers.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/engine/dataset_iterator.h"
-// Source dataset headers (in alphabetical order)
-#include "minddata/dataset/engine/datasetops/source/celeba_op.h"
-#include "minddata/dataset/engine/datasetops/source/cifar_op.h"
-#include "minddata/dataset/engine/datasetops/source/coco_op.h"
-#include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
-#include "minddata/dataset/engine/datasetops/source/mnist_op.h"
-#include "minddata/dataset/engine/datasetops/source/voc_op.h"
-// Dataset operator headers (in alphabetical order)
-#include "minddata/dataset/engine/datasetops/batch_op.h"
-#include "minddata/dataset/engine/datasetops/concat_op.h"
-#include "minddata/dataset/engine/datasetops/map_op/map_op.h"
-#include "minddata/dataset/engine/datasetops/project_op.h"
-#include "minddata/dataset/engine/datasetops/rename_op.h"
-#include "minddata/dataset/engine/datasetops/repeat_op.h"
-#include "minddata/dataset/engine/datasetops/shuffle_op.h"
-#include "minddata/dataset/engine/datasetops/skip_op.h"
-#include "minddata/dataset/engine/datasetops/take_op.h"
-#include "minddata/dataset/engine/datasetops/zip_op.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/engine/runtime_context.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/iterator.h"
+#include "minddata/dataset/include/dataset/samplers.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/util/path.h"
+#include "minddata/dataset/util/status.h"
+#include "minddata/dataset/core/client.h"
+#include "minddata/dataset/core/type_id.h"
+#include "minddata/dataset/engine/consumers/tree_consumer.h"
+#include "minddata/dataset/engine/consumers/pull_based_tree_consumer.h"
+
+#include "minddata/dataset/kernels/c_func_op.h"
+#include "minddata/dataset/kernels/tensor_op.h"
+
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/cache/dataset_cache_impl.h"
+#endif
+
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/text/sentence_piece_vocab.h"
+#include "minddata/dataset/text/vocab.h"
+#endif
 
 // Sampler headers (in alphabetical order)
-#include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
-#include "minddata/dataset/engine/datasetops/source/sampler/random_sampler.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
+
+#include "minddata/dataset/engine/ir/datasetops/dataset_node.h"
+
+// IR non-leaf nodes
+#include "minddata/dataset/engine/ir/datasetops/batch_node.h"
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
+#include "minddata/dataset/engine/ir/datasetops/build_sentence_piece_vocab_node.h"
+#include "minddata/dataset/engine/ir/datasetops/build_vocab_node.h"
+#include "minddata/dataset/engine/ir/datasetops/concat_node.h"
+#include "minddata/dataset/engine/ir/datasetops/filter_node.h"
+#endif
+
+#include "minddata/dataset/engine/ir/datasetops/map_node.h"
+#include "minddata/dataset/engine/ir/datasetops/project_node.h"
+
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/datasetops/rename_node.h"
+#endif
+
+#include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
+#include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
+
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/datasetops/skip_node.h"
+#include "minddata/dataset/engine/ir/datasetops/take_node.h"
+#include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
+#include "minddata/dataset/engine/ir/datasetops/zip_node.h"
+#endif
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/util/random.h"
-#include "minddata/dataset/util/path.h"
+#include "minddata/dataset/util/services.h"
+
+// IR leaf nodes
+#include "minddata/dataset/engine/ir/datasetops/source/album_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+
+// IR leaf nodes disabled for android
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
-namespace api {
 
-#define RETURN_EMPTY_IF_ERROR(_s) \
-  do {                            \
-    Status __rc = (_s);           \
-    if (__rc.IsError()) {         \
-      MS_LOG(ERROR) << __rc;      \
-      return {};                  \
-    }                             \
-  } while (false)
+// convert MSTensorVec to DE TensorRow, return empty if fails
+TensorRow VecToRow(const MSTensorVec &v) {
+  TensorRow row;
+  row.reserve(v.size());
+  for (const MSTensor &t : v) {
+    std::shared_ptr<Tensor> rt;
+    Status rc = Tensor::CreateFromMSTensor(t, &rt);
+    if (rc.IsError()) {
+      MS_LOG_ERROR << "Convert from MSTensor to DETensor failed:" << rc.ToString() << ".";
+      return {};
+    }
+    row.emplace_back(rt);
+  }
+  return row;
+}
+
+// convert DE TensorRow to MSTensorVec, won't fail
+MSTensorVec RowToVec(const TensorRow &v) {
+  MSTensorVec rv;
+  rv.reserve(v.size());
+  std::transform(v.begin(), v.end(), std::back_inserter(rv), [](std::shared_ptr<Tensor> t) -> MSTensor {
+    return mindspore::MSTensor(std::make_shared<DETensor>(t));
+  });
+  return rv;
+}
+
+// Convert a std::function<TensorRow(TensorRow)> to std::function<MSTensorVec(MSTensor)> with this helper
+TensorRow FuncPtrConverter(std::function<MSTensorVec(MSTensorVec)> func, TensorRow in_row) {
+  return VecToRow(func(RowToVec(in_row)));
+}
 
 // Function to create the iterator, which will build and launch the execution tree.
-std::shared_ptr<Iterator> Dataset::CreateIterator() {
+std::shared_ptr<Iterator> Dataset::CreateIteratorCharIF(std::vector<std::vector<char>> columns, int32_t num_epochs) {
   std::shared_ptr<Iterator> iter;
   try {
+    auto ds = shared_from_this();
+
+    // The specified columns will be selected from the dataset and passed down the pipeline
+    // in the order specified, other columns will be discarded.
+    if (!VectorCharToString(columns).empty()) {
+      ds = ds->Project(VectorCharToString(columns));
+    }
+
     iter = std::make_shared<Iterator>();
-    Status rc = iter->BuildAndLaunchTree(shared_from_this());
+    Status rc = iter->BuildAndLaunchTree(ds, num_epochs);
     if (rc.IsError()) {
       MS_LOG(ERROR) << "CreateIterator failed." << rc;
       return nullptr;
@@ -80,846 +165,1021 @@ std::shared_ptr<Iterator> Dataset::CreateIterator() {
   return iter;
 }
 
+// Function to create the iterator, which will build and launch the execution tree.
+std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator(std::vector<std::vector<char>> columns) {
+  // The specified columns will be selected from the dataset and passed down the pipeline
+  // in the order specified, other columns will be discarded.
+  // This code is not in a try/catch block because there is no execution tree class that will be created.
+  auto ds = shared_from_this();
+  if (!VectorCharToString(columns).empty()) {
+    ds = ds->Project(VectorCharToString(columns));
+  }
+
+  std::shared_ptr<PullIterator> iter = std::make_shared<PullIterator>();
+  Status rc = iter->BuildAndLaunchTree(ds);
+  if (rc.IsError()) MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
+  RETURN_SECOND_IF_ERROR(rc, nullptr);
+  return iter;
+}
+
+#ifndef ENABLE_ANDROID
+// Function to return a transferred Node that transfers data through a device.
+bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::vector<char> &device_type,
+                                int32_t device_id, int32_t num_epochs, bool send_epoch_end, int32_t total_batches,
+                                bool create_data_info_queue) {
+  Status rc;
+
+  // Build and launch tree
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Failed to init runtime context. Error status: " << rc;
+    return false;
+  }
+
+  // Add TransferNode IR on top of dataset
+  auto ds =
+    std::make_shared<TransferNode>(shared_from_this()->IRNode(), CharToString(queue_name), CharToString(device_type),
+                                   device_id, send_epoch_end, total_batches, create_data_info_queue);
+
+  // Get ToDevice consumer
+  auto consumer = std::make_unique<ToDevice>(num_epochs);
+  ToDevice *consumer_ = consumer.get();
+  rc = consumer->Init(ds);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "ToDevice: Failed to init. Error status: " << rc;
+    return false;
+  }
+  runtime_context->AssignConsumer(std::move(consumer));
+
+  // Send data to device
+  rc = consumer_->Send();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "ToDevice: Failed to send data to device. Error status: " << rc;
+    return false;
+  }
+
+  return true;
+}
+
+// Function to create the saver, which will build and launch the execution tree and save data
+bool Dataset::SaveCharIF(const std::vector<char> &dataset_path, int32_t num_files,
+                         const std::vector<char> &dataset_type) {
+  Status rc;
+  // Build and launch tree
+  auto ds = shared_from_this();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "CreateSaver failed." << rc;
+    return false;
+  }
+
+  // Get SaveToDisk consumer
+  auto consumer = std::make_unique<SaveToDisk>(CharToString(dataset_path), num_files, CharToString(dataset_type));
+  rc = consumer->ValidateParams();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "CreateSaver failed." << rc;
+    return false;
+  }
+  SaveToDisk *consumer_ = consumer.get();
+  rc = consumer->Init(ds->IRNode());
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "CreateSaver failed." << rc;
+    return false;
+  }
+  runtime_context->AssignConsumer(std::move(consumer));
+
+  // Save data into file
+  rc = consumer_->Save();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Saver: Failed to save data into file. Error status: " << rc;
+    return false;
+  }
+
+  // Shut down the data pipeline
+  rc = runtime_context->Terminate();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Saver: Failed to shut down pipeline. Error status: " << rc;
+    return false;
+  }
+
+  return true;
+}
+#endif
+
 // Constructor
-Dataset::Dataset() {
-  // Fetch some default value from config manager
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  num_workers_ = cfg->num_parallel_workers();
-  rows_per_buffer_ = cfg->rows_per_buffer();
-  connector_que_size_ = cfg->op_connector_size();
+Dataset::Dataset() { tree_getters_ = std::make_shared<TreeGetters>(); }
+
+int64_t Dataset::GetDatasetSize(bool estimate) {
+  int64_t dataset_size;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
+  std::shared_ptr<DatasetSizeGetter> size_getter = std::make_shared<DatasetSizeGetter>();
+  DatasetSizeGetter *consumer = size_getter.get();
+  runtime_context->AssignConsumer(size_getter);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
+  RETURN_SECOND_IF_ERROR(consumer->GetDatasetSize(&dataset_size, estimate), -1);
+  return dataset_size;
 }
 
-// FUNCTIONS TO CREATE DATASETS FOR LEAF-NODE DATASETS
-// (In alphabetical order)
-
-// Function to create a CelebADataset.
-std::shared_ptr<CelebADataset> CelebA(const std::string &dataset_dir, const std::string &dataset_type,
-                                      const std::shared_ptr<SamplerObj> &sampler, const bool &decode,
-                                      const std::set<std::string> &extensions) {
-  auto ds = std::make_shared<CelebADataset>(dataset_dir, dataset_type, sampler, decode, extensions);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
+std::vector<mindspore::DataType> Dataset::GetOutputTypes() {
+  std::vector<DataType> types;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetOutputTypes(&types), {});
+  std::vector<mindspore::DataType> ret_types;
+  std::transform(
+    types.begin(), types.end(), std::back_inserter(ret_types),
+    [](const DataType &d) -> mindspore::DataType { return static_cast<mindspore::DataType>(DETypeToMSType(d)); });
+  return ret_types;
 }
 
-// Function to create a Cifar10Dataset.
-std::shared_ptr<Cifar10Dataset> Cifar10(const std::string &dataset_dir, std::shared_ptr<SamplerObj> sampler) {
-  auto ds = std::make_shared<Cifar10Dataset>(dataset_dir, sampler);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
+std::vector<std::vector<int64_t>> Dataset::GetOutputShapes() {
+  std::vector<TensorShape> shapes;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetOutputShapes(&shapes), {});
+  std::vector<std::vector<int64_t>> ret_shapes;
+  std::transform(shapes.begin(), shapes.end(), std::back_inserter(ret_shapes),
+                 [](const TensorShape &s) -> std::vector<int64_t> { return s.AsVector(); });
+  return ret_shapes;
 }
 
-// Function to create a Cifar100Dataset.
-std::shared_ptr<Cifar100Dataset> Cifar100(const std::string &dataset_dir, std::shared_ptr<SamplerObj> sampler) {
-  auto ds = std::make_shared<Cifar100Dataset>(dataset_dir, sampler);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
+int64_t Dataset::GetNumClasses() {
+  int64_t num_classes;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
+  RETURN_SECOND_IF_ERROR(consumer->GetNumClasses(&num_classes), -1);
+  return num_classes;
 }
 
-// Function to create a CocoDataset.
-std::shared_ptr<CocoDataset> Coco(const std::string &dataset_dir, const std::string &annotation_file,
-                                  const std::string &task, const bool &decode,
-                                  const std::shared_ptr<SamplerObj> &sampler) {
-  auto ds = std::make_shared<CocoDataset>(dataset_dir, annotation_file, task, decode, sampler);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
+std::vector<std::vector<char>> Dataset::GetColumnNamesCharIF() {
+  std::vector<std::string> col_names;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetColumnNames(&col_names), {});
+  return VectorStringToChar(col_names);
 }
 
-// Function to create a ImageFolderDataset.
-std::shared_ptr<ImageFolderDataset> ImageFolder(std::string dataset_dir, bool decode,
-                                                std::shared_ptr<SamplerObj> sampler, std::set<std::string> extensions,
-                                                std::map<std::string, int32_t> class_indexing) {
-  // This arg is exist in ImageFolderOp, but not externalized (in Python API). The default value is false.
-  bool recursive = false;
-
-  // Create logical representation of ImageFolderDataset.
-  auto ds = std::make_shared<ImageFolderDataset>(dataset_dir, decode, sampler, recursive, extensions, class_indexing);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
+std::vector<std::pair<std::vector<char>, std::vector<int32_t>>> Dataset::GetClassIndexingCharIF() {
+  std::vector<std::pair<std::string, std::vector<int32_t>>> output_class_indexing;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  TreeGetters *consumer = tree_getters_.get();
+  runtime_context->AssignConsumer(tree_getters_);
+  RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
+  RETURN_SECOND_IF_ERROR(consumer->GetClassIndexing(&output_class_indexing), {});
+  return ClassIndexStringToChar(output_class_indexing);
 }
 
-// Function to create a MnistDataset.
-std::shared_ptr<MnistDataset> Mnist(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler) {
-  auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
-}
-
-// Function to overload "+" operator to concat two datasets
-std::shared_ptr<ConcatDataset> operator+(const std::shared_ptr<Dataset> &datasets1,
-                                         const std::shared_ptr<Dataset> &datasets2) {
-  std::shared_ptr<ConcatDataset> ds = std::make_shared<ConcatDataset>(std::vector({datasets1, datasets2}));
-
-  return ds->ValidateParams() ? ds : nullptr;
-}
-
-// Function to create a VOCDataset.
-std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std::string &task, const std::string &mode,
-                                const std::map<std::string, int32_t> &class_index, bool decode,
-                                std::shared_ptr<SamplerObj> sampler) {
-  auto ds = std::make_shared<VOCDataset>(dataset_dir, task, mode, class_index, decode, sampler);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
-}
-
-// Function to create a ZipDataset.
-std::shared_ptr<ZipDataset> Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
-  auto ds = std::make_shared<ZipDataset>(datasets);
-
-  // Call derived class validation method.
-  return ds->ValidateParams() ? ds : nullptr;
+/// \brief Function to create a SchemaObj
+/// \param[in] schema_file Path of schema file
+/// \return Shared pointer to the current schema
+std::shared_ptr<SchemaObj> SchemaCharIF(const std::vector<char> &schema_file) {
+  auto schema = std::make_shared<SchemaObj>(CharToString(schema_file));
+  return schema->Init() ? schema : nullptr;
 }
 
 // FUNCTIONS TO CREATE DATASETS FOR DATASET OPS
 // (In alphabetical order)
 
 // Function to create a Batch dataset
-std::shared_ptr<BatchDataset> Dataset::Batch(int32_t batch_size, bool drop_remainder) {
+BatchDataset::BatchDataset(std::shared_ptr<Dataset> input, int32_t batch_size, bool drop_remainder) {
   // Default values
-  std::vector<std::string> cols_to_map = {};
-  std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map;
-  bool pad = false;
-  auto ds = std::make_shared<BatchDataset>(batch_size, drop_remainder, pad, cols_to_map, pad_map);
-
-  if (!ds->ValidateParams()) {
-    return nullptr;
-  }
-
-  ds->children.push_back(shared_from_this());
-
-  return ds;
+  auto ds = std::make_shared<BatchNode>(input->IRNode(), batch_size, drop_remainder);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to create a Concat dataset
-std::shared_ptr<ConcatDataset> Dataset::Concat(const std::vector<std::shared_ptr<Dataset>> &datasets) {
-  auto ds = std::make_shared<ConcatDataset>(datasets);
-  ds->children.push_back(shared_from_this());
-
-  return ds->ValidateParams() ? ds : nullptr;
-}
-
-// Function to create a Map dataset.
-std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOperation>> operations,
-                                         std::vector<std::string> input_columns,
-                                         std::vector<std::string> output_columns,
-                                         const std::vector<std::string> &project_columns) {
-  auto ds = std::make_shared<MapDataset>(operations, input_columns, output_columns, project_columns);
-
-  if (!ds->ValidateParams()) {
-    return nullptr;
+#ifndef ENABLE_ANDROID
+// Function to create a BucketBatchByLength dataset
+BucketBatchByLengthDataset::BucketBatchByLengthDataset(
+  std::shared_ptr<Dataset> input, const std::vector<std::vector<char>> &column_names,
+  const std::vector<int32_t> &bucket_boundaries, const std::vector<int32_t> &bucket_batch_sizes,
+  std::function<MSTensorVec(MSTensorVec)> element_length_function,
+  const std::map<std::vector<char>, std::pair<std::vector<int64_t>, MSTensor>> &pad_info, bool pad_to_bucket_boundary,
+  bool drop_remainder) {
+  std::shared_ptr<TensorOp> c_func = nullptr;
+  if (element_length_function != nullptr) {
+    c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, element_length_function, std::placeholders::_1));
   }
 
-  ds->children.push_back(shared_from_this());
-
-  return ds;
-}
-
-// Function to create a ProjectDataset.
-std::shared_ptr<ProjectDataset> Dataset::Project(const std::vector<std::string> &columns) {
-  auto ds = std::make_shared<ProjectDataset>(columns);
-  // Call derived class validation method.
-  if (!ds->ValidateParams()) {
-    return nullptr;
+  std::map<std::vector<char>, std::pair<TensorShape, std::shared_ptr<Tensor>>> map;
+  for (auto const &p : pad_info) {
+    const MSTensor &t = p.second.second;
+    std::shared_ptr<Tensor> rt;
+    Status rc = Tensor::CreateFromMemory(TensorShape(t.Shape()), MSTypeToDEType(static_cast<TypeId>(t.DataType())),
+                                         (const uchar *)(t.Data().get()), t.DataSize(), &rt);
+    if (rc.IsError()) {
+      MS_LOG_ERROR << "Fail to create DETensor from MSTensor for pad_info: " << rc.ToString() << ".";
+      map.clear();
+      break;
+    }
+    map.insert({p.first, {TensorShape(p.second.first), rt}});
   }
 
-  ds->children.push_back(shared_from_this());
+  auto ds = std::make_shared<BucketBatchByLengthNode>(input->IRNode(), VectorCharToString(column_names),
+                                                      bucket_boundaries, bucket_batch_sizes, c_func,
+                                                      PadInfoCharToString(map), pad_to_bucket_boundary, drop_remainder);
 
-  return ds;
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to create a RenameDataset.
-std::shared_ptr<RenameDataset> Dataset::Rename(const std::vector<std::string> &input_columns,
-                                               const std::vector<std::string> &output_columns) {
-  auto ds = std::make_shared<RenameDataset>(input_columns, output_columns);
-  // Call derived class validation method.
-  if (!ds->ValidateParams()) {
-    return nullptr;
-  }
+ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
+  std::vector<std::shared_ptr<DatasetNode>> all_datasets;
+  (void)std::transform(datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
+                       [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> {
+                         return (dataset != nullptr) ? dataset->IRNode() : nullptr;
+                       });
 
-  ds->children.push_back(shared_from_this());
+  auto ds = std::make_shared<ConcatNode>(all_datasets);
 
-  return ds;
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to create Repeat dataset.
-std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
-  // Workaround for repeat == 1, do not inject repeat.
-  if (count == 1) {
-    return shared_from_this();
-  }
+FilterDataset::FilterDataset(std::shared_ptr<Dataset> input, std::function<MSTensorVec(MSTensorVec)> predicate,
+                             const std::vector<std::vector<char>> &input_columns) {
+  std::shared_ptr<TensorOp> c_func = nullptr;
+  if (predicate) c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
+  auto ds = std::make_shared<FilterNode>(input->IRNode(), c_func, VectorCharToString(input_columns));
 
-  auto ds = std::make_shared<RepeatDataset>(count);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
 
-  if (!ds->ValidateParams()) {
-    return nullptr;
-  }
+MapDataset::MapDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_ptr<TensorOperation>> operations,
+                       const std::vector<std::vector<char>> &input_columns,
+                       const std::vector<std::vector<char>> &output_columns,
+                       const std::vector<std::vector<char>> &project_columns,
+                       const std::shared_ptr<DatasetCache> &cache, std::vector<std::shared_ptr<DSCallback>> callbacks) {
+  auto ds = std::make_shared<MapNode>(input->IRNode(), operations, VectorCharToString(input_columns),
+                                      VectorCharToString(output_columns), VectorCharToString(project_columns), cache,
+                                      callbacks);
 
-  ds->children.push_back(shared_from_this());
-
-  return ds;
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to create a ShuffleOp
-std::shared_ptr<ShuffleDataset> Dataset::Shuffle(int32_t shuffle_size) {
+ProjectDataset::ProjectDataset(std::shared_ptr<Dataset> input, const std::vector<std::vector<char>> &columns) {
+  auto ds = std::make_shared<ProjectNode>(input->IRNode(), VectorCharToString(columns));
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#ifndef ENABLE_ANDROID
+RenameDataset::RenameDataset(std::shared_ptr<Dataset> input, const std::vector<std::vector<char>> &input_columns,
+                             const std::vector<std::vector<char>> &output_columns) {
+  auto ds = std::make_shared<RenameNode>(input->IRNode(), VectorCharToString(input_columns),
+                                         VectorCharToString(output_columns));
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
+
+RepeatDataset::RepeatDataset(std::shared_ptr<Dataset> input, int32_t count) {
+  auto ds = std::make_shared<RepeatNode>(input->IRNode(), count);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ShuffleDataset::ShuffleDataset(std::shared_ptr<Dataset> input, int32_t buffer_size) {
   // Pass in reshuffle_each_epoch with true
-  auto ds = std::make_shared<ShuffleDataset>(shuffle_size, true);
+  auto ds = std::make_shared<ShuffleNode>(input->IRNode(), buffer_size, true);
 
-  if (!ds->ValidateParams()) {
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+#ifndef ENABLE_ANDROID
+SkipDataset::SkipDataset(std::shared_ptr<Dataset> input, int32_t count) {
+  auto ds = std::make_shared<SkipNode>(input->IRNode(), count);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+TakeDataset::TakeDataset(std::shared_ptr<Dataset> input, int32_t count) {
+  auto ds = std::make_shared<TakeNode>(input->IRNode(), count);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
+  std::vector<std::shared_ptr<DatasetNode>> all_datasets;
+  (void)std::transform(
+    datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
+    [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> { return dataset->IRNode(); });
+
+  auto ds = std::make_shared<ZipNode>(all_datasets);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
+int64_t Dataset::GetBatchSize() {
+  int64_t batch_size = -1;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
+  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), -1);
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetBatchSize(&batch_size), -1);
+  return batch_size;
+}
+
+int64_t Dataset::GetRepeatCount() {
+  int64_t repeat_count = 0;
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
+  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), 0);
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetRepeatCount(&repeat_count), 0);
+  return repeat_count;
+}
+
+std::shared_ptr<Dataset> Dataset::SetNumWorkers(int32_t num_workers) {
+  if (ir_node_ == nullptr || ir_node_->SetNumWorkers(num_workers) == nullptr) {
+    return nullptr;
+  }
+  return shared_from_this();
+}
+
+#ifndef ENABLE_ANDROID
+std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
+  const std::vector<std::vector<char>> &col_names, int32_t vocab_size, float character_coverage,
+  SentencePieceModel model_type, const std::map<std::vector<char>, std::vector<char>> &params) {
+  auto vocab = std::make_shared<SentencePieceVocab>();
+  auto ds = std::make_shared<BuildSentenceVocabNode>(IRNode(), vocab, VectorCharToString(col_names), vocab_size,
+                                                     character_coverage, model_type, UnorderedMapCharToString(params));
+
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  Status rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to init runtime context. Error status: " << rc;
     return nullptr;
   }
 
-  ds->children.push_back(shared_from_this());
+  auto consumer = std::make_unique<BuildVocabConsumer>();
+  BuildVocabConsumer *bv_consumer = consumer.get();
+  rc = consumer->Init(ds);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to init consumer. Error status: " << rc;
+    return nullptr;
+  }
+  runtime_context->AssignConsumer(std::move(consumer));
 
-  return ds;
+  // Run tree here to starting building SentencePieceVocab
+  rc = bv_consumer->Start();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to start consumer. Error status: " << rc;
+    return nullptr;
+  }
+  return vocab;
 }
 
-// Function to create a SkipDataset.
-std::shared_ptr<SkipDataset> Dataset::Skip(int32_t count) {
-  auto ds = std::make_shared<SkipDataset>(count);
+std::shared_ptr<Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<char>> &columns,
+                                                 const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
+                                                 const std::vector<std::vector<char>> &special_tokens,
+                                                 bool special_first) {
+  auto vocab = std::make_shared<Vocab>();
+  auto ds = std::make_shared<BuildVocabNode>(IRNode(), vocab, VectorCharToString(columns), freq_range, top_k,
+                                             VectorCharToString(special_tokens), special_first);
 
-  // Call derived class validation method.
-  if (!ds->ValidateParams()) {
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
+  Status rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "BuildVocab: Failed to init runtime context. Error status: " << rc;
     return nullptr;
   }
 
-  ds->children.push_back(shared_from_this());
-
-  return ds;
-}
-
-// Function to create a TakeDataset.
-std::shared_ptr<Dataset> Dataset::Take(int32_t count) {
-  // If count is greater than the number of element in dataset or equal to -1,
-  // all the element in dataset will be taken
-  if (count == -1) {
-    return shared_from_this();
-  }
-
-  auto ds = std::make_shared<TakeDataset>(count);
-
-  // Call derived class validation method.
-  if (!ds->ValidateParams()) {
+  auto consumer = std::make_unique<BuildVocabConsumer>();
+  BuildVocabConsumer *bv_consumer = consumer.get();
+  rc = consumer->Init(ds);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "BuildVocab: Failed to init consumer. Error status: " << rc;
     return nullptr;
   }
+  runtime_context->AssignConsumer(std::move(consumer));
 
-  ds->children.push_back(shared_from_this());
+  // Run tree here to starting building vocab
+  rc = bv_consumer->Start();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "BuildVocab: Failed to start consumer. Error status: " << rc;
+    return nullptr;
+  }
+  return vocab;
+}
+#endif
 
-  return ds;
+std::shared_ptr<BatchDataset> Dataset::Batch(int32_t batch_size, bool drop_remainder) {
+  return std::make_shared<BatchDataset>(shared_from_this(), batch_size, drop_remainder);
 }
 
-// Function to create a Zip dataset
-std::shared_ptr<ZipDataset> Dataset::Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
-  // Default values
-  auto ds = std::make_shared<ZipDataset>(datasets);
-  ds->children.push_back(shared_from_this());
+struct SchemaObj::Data {
+  int32_t num_rows_;
+  std::string dataset_type_;
+  std::string schema_file_;
+  nlohmann::json columns_;
+};
 
-  return ds->ValidateParams() ? ds : nullptr;
+SchemaObj::SchemaObj(const std::vector<char> &schema_file) : data_(std::make_shared<Data>()) {
+  data_->schema_file_ = CharToString(schema_file);
+  data_->dataset_type_ = "";
+  data_->num_rows_ = 0;
+}
+
+// SchemaObj Init function
+Status SchemaObj::Init() {
+  if (!data_->schema_file_.empty()) {
+    Path schema_file(data_->schema_file_);
+    CHECK_FAIL_RETURN_UNEXPECTED(schema_file.Exists(),
+                                 "The file " + data_->schema_file_ + " does not exist or permission denied!");
+
+    nlohmann::json js;
+    try {
+      std::ifstream in(data_->schema_file_);
+      in >> js;
+      CHECK_FAIL_RETURN_UNEXPECTED(js.find("columns") != js.end(),
+                                   "\"columns\" node is required in the schema json file.");
+    } catch (const std::exception &err) {
+      std::string err_msg = "Schema file failed to load: ";
+      RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    }
+    return from_json(js);
+  }
+  return Status::OK();
+}
+
+// Function to add a column to schema with a mstype de_type and known shape
+Status SchemaObj::add_column_char(const std::vector<char> &name, mindspore::DataType de_type,
+                                  const std::vector<int32_t> &shape) {
+  DataType data_type = dataset::MSTypeToDEType(static_cast<TypeId>(de_type));
+  return add_column_char(name, StringToChar(data_type.ToString()), shape);
+}
+
+// Function to add a column to schema with a string de_type and known shape
+Status SchemaObj::add_column_char(const std::vector<char> &name, const std::vector<char> &de_type,
+                                  const std::vector<int32_t> &shape) {
+  DataType data_type(CharToString(de_type));
+  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknown.");
+
+  nlohmann::json new_column;
+  new_column["name"] = CharToString(name);
+  new_column["type"] = data_type.ToString();
+  new_column["shape"] = shape;
+  new_column["rank"] = shape.size();
+
+  data_->columns_.push_back(new_column);
+  return Status::OK();
+}
+
+// Function to add a column to schema with a mstype de_type and without shape
+Status SchemaObj::add_column_char(const std::vector<char> &name, mindspore::DataType de_type) {
+  DataType data_type = dataset::MSTypeToDEType(static_cast<TypeId>(de_type));
+  return add_column_char(name, StringToChar(data_type.ToString()));
+}
+
+// Function to add a column to schema with a string de_type and without shape
+Status SchemaObj::add_column_char(const std::vector<char> &name, const std::vector<char> &de_type) {
+  DataType data_type(CharToString(de_type));
+  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknown.");
+
+  nlohmann::json new_column;
+  new_column["name"] = CharToString(name);
+  new_column["type"] = data_type.ToString();
+  new_column["rank"] = 1;
+
+  data_->columns_.push_back(new_column);
+  return Status::OK();
+}
+
+const std::vector<char> SchemaObj::to_json_char() {
+  nlohmann::json json_file;
+  json_file["columns"] = data_->columns_;
+  std::string str_dataset_type_(data_->dataset_type_);
+  if (str_dataset_type_ != "") {
+    json_file["datasetType"] = str_dataset_type_;
+  }
+
+  if (data_->num_rows_ > 0) {
+    json_file["numRows"] = data_->num_rows_;
+  }
+
+  return StringToChar(json_file.dump(2));
+}
+
+void SchemaObj::set_dataset_type(std::string dataset_type) { data_->dataset_type_ = dataset_type.data(); }
+
+void SchemaObj::set_num_rows(int32_t num_rows) { data_->num_rows_ = num_rows; }
+
+int32_t SchemaObj::get_num_rows() const { return data_->num_rows_; }
+
+Status SchemaObj::parse_column(nlohmann::json columns) {
+  std::string name, de_type;
+  std::vector<int32_t> shape;
+
+  data_->columns_.clear();
+  if (columns.type() == nlohmann::json::value_t::array) {
+    // reference to python list
+    for (auto column : columns) {
+      auto key_name = column.find("name");
+      if (key_name == column.end()) {
+        RETURN_STATUS_SYNTAX_ERROR("Column's name is missing");
+      }
+      name = *key_name;
+
+      auto key_type = column.find("type");
+      if (key_type == column.end()) {
+        RETURN_STATUS_SYNTAX_ERROR("Column's type is missing");
+      }
+      de_type = *key_type;
+
+      shape.clear();
+      auto key_shape = column.find("shape");
+      if (key_shape != column.end()) {
+        shape.insert(shape.end(), (*key_shape).begin(), (*key_shape).end());
+      }
+      RETURN_IF_NOT_OK(add_column(name, de_type, shape));
+    }
+  } else if (columns.type() == nlohmann::json::value_t::object) {
+    for (const auto &it_child : columns.items()) {
+      name = it_child.key();
+      auto key_type = it_child.value().find("type");
+      if (key_type == it_child.value().end()) {
+        RETURN_STATUS_SYNTAX_ERROR("Column's type is missing");
+      }
+      de_type = *key_type;
+
+      shape.clear();
+      auto key_shape = it_child.value().find("shape");
+      if (key_shape != it_child.value().end()) {
+        shape.insert(shape.end(), (*key_shape).begin(), (*key_shape).end());
+      }
+
+      RETURN_IF_NOT_OK(add_column(name, de_type, shape));
+    }
+  } else {
+    RETURN_STATUS_SYNTAX_ERROR("columns must be dict or list, columns contain name, type, shape(optional).");
+  }
+  return Status::OK();
+}
+
+Status SchemaObj::from_json(nlohmann::json json_obj) {
+  for (const auto &it_child : json_obj.items()) {
+    if (it_child.key() == "datasetType") {
+      std::string str_dataset_type_ = it_child.value();
+      data_->dataset_type_ = str_dataset_type_.data();
+    } else if (it_child.key() == "numRows") {
+      data_->num_rows_ = it_child.value();
+    } else if (it_child.key() == "columns") {
+      RETURN_IF_NOT_OK(parse_column(it_child.value()));
+    } else {
+      RETURN_STATUS_SYNTAX_ERROR("Unknown field " + it_child.key());
+    }
+  }
+  if (data_->columns_.empty()) {
+    RETURN_STATUS_SYNTAX_ERROR("Columns are missing.");
+  }
+  if (data_->num_rows_ < 0) {
+    RETURN_STATUS_SYNTAX_ERROR("numRows must be greater than or equal to 0");
+  }
+
+  return Status::OK();
+}
+
+Status SchemaObj::FromJSONStringCharIF(const std::vector<char> &json_string) {
+  try {
+    nlohmann::json js = nlohmann::json::parse(CharToString(json_string));
+    CHECK_FAIL_RETURN_UNEXPECTED(js.find("columns") != js.end(),
+                                 "\"columns\" node is required in the schema json JSON.");
+    RETURN_IF_NOT_OK(from_json(js));
+  } catch (const std::exception &err) {
+    std::string err_msg = "FromJSONString: JSON string failed to parse: ";
+    err_msg += err.what();
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
+Status SchemaObj::ParseColumnStringCharIF(const std::vector<char> &json_string) {
+  try {
+    nlohmann::json js = nlohmann::json::parse(CharToString(json_string));
+    RETURN_IF_NOT_OK(parse_column(js));
+  } catch (const std::exception &err) {
+    std::string err_msg = "ParseColumnString: JSON string failed to parse: ";
+    err_msg += err.what();
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
 }
 
 // OTHER FUNCTIONS
-// (In alphabetical order)
 
-// Helper function to create default RandomSampler.
-std::shared_ptr<SamplerObj> CreateDefaultSampler() {
-  const int32_t num_samples = 0;  // 0 means to sample all ids.
-  bool replacement = false;
-  return std::make_shared<RandomSamplerObj>(replacement, num_samples);
+#ifndef ENABLE_ANDROID
+
+std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint64_t mem_sz, bool spill,
+                                                       std::optional<std::vector<char>> hostname,
+                                                       std::optional<int32_t> port,
+                                                       std::optional<int32_t> num_connections,
+                                                       std::optional<int32_t> prefetch_sz) {
+  auto cache = std::make_shared<DatasetCacheImpl>(id, mem_sz, spill, hostname, port, num_connections, prefetch_sz);
+  return cache;
 }
-
-// Helper function to validate dataset params
-bool ValidateCommonDatasetParams(std::string dataset_dir) {
-  if (dataset_dir.empty()) {
-    MS_LOG(ERROR) << "No dataset path is specified";
-    return false;
-  }
-  return true;
-}
-
-/* ####################################### Derived Dataset classes ################################# */
-
-// DERIVED DATASET CLASSES LEAF-NODE DATASETS
-// (In alphabetical order)
-
-// Constructor for CelebADataset
-CelebADataset::CelebADataset(const std::string &dataset_dir, const std::string &dataset_type,
-                             const std::shared_ptr<SamplerObj> &sampler, const bool &decode,
-                             const std::set<std::string> &extensions)
-    : dataset_dir_(dataset_dir),
-      dataset_type_(dataset_type),
-      sampler_(sampler),
-      decode_(decode),
-      extensions_(extensions) {}
-
-bool CelebADataset::ValidateParams() {
-  Path dir(dataset_dir_);
-  if (!dir.IsDirectory()) {
-    MS_LOG(ERROR) << "Invalid dataset path or no dataset path is specified.";
-    return false;
-  }
-  std::set<std::string> dataset_type_list = {"all", "train", "valid", "test"};
-  auto iter = dataset_type_list.find(dataset_type_);
-  if (iter == dataset_type_list.end()) {
-    MS_LOG(ERROR) << "dataset_type should be one of 'all', 'train', 'valid' or 'test'.";
-    return false;
-  }
-  return true;
-}
-
-// Function to build CelebADataset
-std::vector<std::shared_ptr<DatasetOp>> CelebADataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler based on the shuffle variable.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
-  // label is like this:0 1 0 0 1......
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("attr", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-  node_ops.push_back(std::make_shared<CelebAOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
-                                                decode_, dataset_type_, extensions_, std::move(schema),
-                                                std::move(sampler_->Build())));
-  return node_ops;
-}
-
-// Constructor for Cifar10Dataset
-Cifar10Dataset::Cifar10Dataset(const std::string &dataset_dir, std::shared_ptr<SamplerObj> sampler)
-    : dataset_dir_(dataset_dir), sampler_(sampler) {}
-
-bool Cifar10Dataset::ValidateParams() { return ValidateCommonDatasetParams(dataset_dir_); }
-
-// Function to build CifarOp for Cifar10
-std::vector<std::shared_ptr<DatasetOp>> Cifar10Dataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler based on the shuffle variable.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  // Do internal Schema generation.
-  auto schema = std::make_unique<DataSchema>();
-  RETURN_EMPTY_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
-  TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-
-  node_ops.push_back(std::make_shared<CifarOp>(CifarOp::CifarType::kCifar10, num_workers_, rows_per_buffer_,
-                                               dataset_dir_, connector_que_size_, std::move(schema),
-                                               std::move(sampler_->Build())));
-  return node_ops;
-}
-
-// Constructor for Cifar100Dataset
-Cifar100Dataset::Cifar100Dataset(const std::string &dataset_dir, std::shared_ptr<SamplerObj> sampler)
-    : dataset_dir_(dataset_dir), sampler_(sampler) {}
-
-bool Cifar100Dataset::ValidateParams() { return ValidateCommonDatasetParams(dataset_dir_); }
-
-// Function to build CifarOp for Cifar100
-std::vector<std::shared_ptr<DatasetOp>> Cifar100Dataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler based on the shuffle variable.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  // Do internal Schema generation.
-  auto schema = std::make_unique<DataSchema>();
-  RETURN_EMPTY_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
-  TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("coarse_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("fine_label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-
-  node_ops.push_back(std::make_shared<CifarOp>(CifarOp::CifarType::kCifar100, num_workers_, rows_per_buffer_,
-                                               dataset_dir_, connector_que_size_, std::move(schema),
-                                               std::move(sampler_->Build())));
-  return node_ops;
-}
-
-// Constructor for CocoDataset
-CocoDataset::CocoDataset(const std::string &dataset_dir, const std::string &annotation_file, const std::string &task,
-                         const bool &decode, const std::shared_ptr<SamplerObj> &sampler)
-    : dataset_dir_(dataset_dir), annotation_file_(annotation_file), task_(task), decode_(decode), sampler_(sampler) {}
-
-bool CocoDataset::ValidateParams() {
-  Path dir(dataset_dir_);
-  if (!dir.IsDirectory()) {
-    MS_LOG(ERROR) << "Invalid dataset path or no dataset path is specified.";
-    return false;
-  }
-  Path annotation_file(annotation_file_);
-  if (!annotation_file.Exists()) {
-    MS_LOG(ERROR) << "annotation_file is invalid or not exist";
-    return false;
-  }
-  std::set<std::string> task_list = {"Detection", "Stuff", "Panoptic", "Keypoint"};
-  auto task_iter = task_list.find(task_);
-  if (task_iter == task_list.end()) {
-    MS_LOG(ERROR) << "Invalid task type";
-    return false;
-  }
-  return true;
-}
-
-// Function to build CocoDataset
-std::vector<std::shared_ptr<DatasetOp>> CocoDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler based on the shuffle variable.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  CocoOp::TaskType task_type;
-  if (task_ == "Detection") {
-    task_type = CocoOp::TaskType::Detection;
-  } else if (task_ == "Stuff") {
-    task_type = CocoOp::TaskType::Stuff;
-  } else if (task_ == "Keypoint") {
-    task_type = CocoOp::TaskType::Keypoint;
-  } else if (task_ == "Panoptic") {
-    task_type = CocoOp::TaskType::Panoptic;
-  }
-
-  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor(std::string("image"), DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
-  switch (task_type) {
-    case CocoOp::TaskType::Detection:
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("bbox"), DataType(DataType::DE_FLOAT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("category_id"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("iscrowd"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      break;
-    case CocoOp::TaskType::Stuff:
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("segmentation"), DataType(DataType::DE_FLOAT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("iscrowd"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      break;
-    case CocoOp::TaskType::Keypoint:
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("keypoints"), DataType(DataType::DE_FLOAT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("num_keypoints"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      break;
-    case CocoOp::TaskType::Panoptic:
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("bbox"), DataType(DataType::DE_FLOAT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("category_id"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(schema->AddColumn(
-        ColDescriptor(std::string("iscrowd"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      RETURN_EMPTY_IF_ERROR(
-        schema->AddColumn(ColDescriptor(std::string("area"), DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
-      break;
-    default:
-      MS_LOG(ERROR) << "CocoDataset::Build : Invalid task type";
-      return {};
-  }
-  std::shared_ptr<CocoOp> op =
-    std::make_shared<CocoOp>(task_type, dataset_dir_, annotation_file_, num_workers_, rows_per_buffer_,
-                             connector_que_size_, decode_, std::move(schema), std::move(sampler_->Build()));
-  node_ops.push_back(op);
-  return node_ops;
-}
-
-ImageFolderDataset::ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler,
-                                       bool recursive, std::set<std::string> extensions,
-                                       std::map<std::string, int32_t> class_indexing)
-    : dataset_dir_(dataset_dir),
-      decode_(decode),
-      sampler_(sampler),
-      recursive_(recursive),
-      class_indexing_(class_indexing),
-      exts_(extensions) {}
-
-bool ImageFolderDataset::ValidateParams() { return ValidateCommonDatasetParams(dataset_dir_); }
-
-std::vector<std::shared_ptr<DatasetOp>> ImageFolderDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  // Do internal Schema generation.
-  // This arg is exist in ImageFolderOp, but not externalized (in Python API).
-  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
-  TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0, &scalar)));
-  node_ops.push_back(std::make_shared<ImageFolderOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
-                                                     recursive_, decode_, exts_, class_indexing_, std::move(schema),
-                                                     std::move(sampler_->Build())));
-  return node_ops;
-}
-
-MnistDataset::MnistDataset(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler)
-    : dataset_dir_(dataset_dir), sampler_(sampler) {}
-
-bool MnistDataset::ValidateParams() { return ValidateCommonDatasetParams(dataset_dir_); }
-
-std::vector<std::shared_ptr<DatasetOp>> MnistDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  // Do internal Schema generation.
-  auto schema = std::make_unique<DataSchema>();
-  RETURN_EMPTY_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
-  TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_EMPTY_IF_ERROR(
-    schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-
-  node_ops.push_back(std::make_shared<MnistOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
-                                               std::move(schema), std::move(sampler_->Build())));
-  return node_ops;
-}
-
-// Constructor for VOCDataset
-VOCDataset::VOCDataset(const std::string &dataset_dir, const std::string &task, const std::string &mode,
-                       const std::map<std::string, int32_t> &class_index, bool decode,
-                       std::shared_ptr<SamplerObj> sampler)
-    : dataset_dir_(dataset_dir),
-      task_(task),
-      mode_(mode),
-      class_index_(class_index),
-      decode_(decode),
-      sampler_(sampler) {}
-
-bool VOCDataset::ValidateParams() {
-  Path dir(dataset_dir_);
-  if (!dir.IsDirectory()) {
-    MS_LOG(ERROR) << "Invalid dataset path or no dataset path is specified.";
-    return false;
-  }
-  if (task_ == "Segmentation") {
-    if (!class_index_.empty()) {
-      MS_LOG(ERROR) << "class_indexing is invalid in Segmentation task.";
-      return false;
-    }
-    Path imagesets_file = dir / "ImageSets" / "Segmentation" / mode_ + ".txt";
-    if (!imagesets_file.Exists()) {
-      MS_LOG(ERROR) << "[Segmentation] imagesets_file is invalid or not exist";
-      return false;
-    }
-  } else if (task_ == "Detection") {
-    Path imagesets_file = dir / "ImageSets" / "Main" / mode_ + ".txt";
-    if (!imagesets_file.Exists()) {
-      MS_LOG(ERROR) << "[Detection] imagesets_file is invalid or not exist.";
-      return false;
-    }
-  } else {
-    MS_LOG(ERROR) << "Invalid task: " << task_;
-    return false;
-  }
-  return true;
-}
-
-// Function to build VOCDataset
-std::vector<std::shared_ptr<DatasetOp>> VOCDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  // If user does not specify Sampler, create a default sampler based on the shuffle variable.
-  if (sampler_ == nullptr) {
-    sampler_ = CreateDefaultSampler();
-  }
-
-  std::shared_ptr<VOCOp::Builder> builder = std::make_shared<VOCOp::Builder>();
-  (void)builder->SetDir(dataset_dir_);
-  (void)builder->SetTask(task_);
-  (void)builder->SetMode(mode_);
-  (void)builder->SetNumWorkers(num_workers_);
-  (void)builder->SetSampler(std::move(sampler_->Build()));
-  (void)builder->SetDecode(decode_);
-  (void)builder->SetClassIndex(class_index_);
-
-  std::shared_ptr<VOCOp> op;
-  RETURN_EMPTY_IF_ERROR(builder->Build(&op));
-  node_ops.push_back(op);
-  return node_ops;
-}
-
-// DERIVED DATASET CLASSES LEAF-NODE DATASETS
-// (In alphabetical order)
-
-BatchDataset::BatchDataset(int32_t batch_size, bool drop_remainder, bool pad, std::vector<std::string> cols_to_map,
-                           std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map)
-    : batch_size_(batch_size),
-      drop_remainder_(drop_remainder),
-      pad_(pad),
-      cols_to_map_(cols_to_map),
-      pad_map_(pad_map) {}
-
-std::vector<std::shared_ptr<DatasetOp>> BatchDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-#ifdef ENABLE_PYTHON
-  py::function noop;
-  node_ops.push_back(std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
-                                               cols_to_map_, noop, noop, pad_map_));
-#else
-  node_ops.push_back(std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
-                                               cols_to_map_, pad_map_));
 #endif
-  return node_ops;
+
+AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vector<char> &data_schema,
+                           const std::vector<std::vector<char>> &column_names, bool decode,
+                           const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<AlbumNode>(CharToString(dataset_dir), CharToString(data_schema),
+                                        VectorCharToString(column_names), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-bool BatchDataset::ValidateParams() {
-  if (batch_size_ <= 0) {
-    MS_LOG(ERROR) << "Batch: Batch size cannot be negative";
-    return false;
+AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vector<char> &data_schema,
+                           const std::vector<std::vector<char>> &column_names, bool decode, const Sampler *sampler,
+                           const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<AlbumNode>(CharToString(dataset_dir), CharToString(data_schema),
+                                        VectorCharToString(column_names), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vector<char> &data_schema,
+                           const std::vector<std::vector<char>> &column_names, bool decode,
+                           const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<AlbumNode>(CharToString(dataset_dir), CharToString(data_schema),
+                                        VectorCharToString(column_names), decode, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+#ifndef ENABLE_ANDROID
+CelebADataset::CelebADataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                             const std::shared_ptr<Sampler> &sampler, bool decode,
+                             const std::set<std::vector<char>> &extensions,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CelebANode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, decode,
+                                         SetCharToString(extensions), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+CelebADataset::CelebADataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                             const Sampler *sampler, bool decode, const std::set<std::vector<char>> &extensions,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CelebANode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, decode,
+                                         SetCharToString(extensions), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+CelebADataset::CelebADataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                             const std::reference_wrapper<Sampler> sampler, bool decode,
+                             const std::set<std::vector<char>> &extensions,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<CelebANode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, decode,
+                                         SetCharToString(extensions), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+Cifar10Dataset::Cifar10Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<Cifar10Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+Cifar10Dataset::Cifar10Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<Cifar10Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+Cifar10Dataset::Cifar10Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                               const std::reference_wrapper<Sampler> sampler,
+                               const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<Cifar10Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                 const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<Cifar100Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                 const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<Cifar100Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                 const std::reference_wrapper<Sampler> sampler,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<Cifar100Node>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CLUEDataset::CLUEDataset(const std::vector<std::vector<char>> &dataset_files, const std::vector<char> &task,
+                         const std::vector<char> &usage, int64_t num_samples, ShuffleMode shuffle, int32_t num_shards,
+                         int32_t shard_id, const std::shared_ptr<DatasetCache> &cache) {
+  auto ds = std::make_shared<CLUENode>(VectorCharToString(dataset_files), CharToString(task), CharToString(usage),
+                                       num_samples, shuffle, num_shards, shard_id, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file,
+                         const std::vector<char> &task, const bool &decode, const std::shared_ptr<Sampler> &sampler,
+                         const std::shared_ptr<DatasetCache> &cache, const bool &extra_metadata) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CocoNode>(CharToString(dataset_dir), CharToString(annotation_file), CharToString(task),
+                                       decode, sampler_obj, cache, extra_metadata);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file,
+                         const std::vector<char> &task, const bool &decode, const Sampler *sampler,
+                         const std::shared_ptr<DatasetCache> &cache, const bool &extra_metadata) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CocoNode>(CharToString(dataset_dir), CharToString(annotation_file), CharToString(task),
+                                       decode, sampler_obj, cache, extra_metadata);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_file,
+                         const std::vector<char> &task, const bool &decode,
+                         const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache,
+                         const bool &extra_metadata) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<CocoNode>(CharToString(dataset_dir), CharToString(annotation_file), CharToString(task),
+                                       decode, sampler_obj, cache, extra_metadata);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CSVDataset::CSVDataset(const std::vector<std::vector<char>> &dataset_files, char field_delim,
+                       const std::vector<std::shared_ptr<CsvBase>> &column_defaults,
+                       const std::vector<std::vector<char>> &column_names, int64_t num_samples, ShuffleMode shuffle,
+                       int32_t num_shards, int32_t shard_id, const std::shared_ptr<DatasetCache> &cache) {
+  auto ds =
+    std::make_shared<CSVNode>(VectorCharToString(dataset_files), field_delim, column_defaults,
+                              VectorCharToString(column_names), num_samples, shuffle, num_shards, shard_id, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, bool decode,
+                                       const std::shared_ptr<Sampler> &sampler,
+                                       const std::set<std::vector<char>> &extensions,
+                                       const std::map<std::vector<char>, int32_t> &class_indexing,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  // This arg exists in ImageFolderOp, but not externalized (in Python API). The default value is false.
+  bool recursive = false;
+
+  // Create logical representation of ImageFolderDataset.
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<ImageFolderNode>(CharToString(dataset_dir), decode, sampler_obj, recursive,
+                                              SetCharToString(extensions), MapCharToString(class_indexing), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, bool decode, const Sampler *sampler,
+                                       const std::set<std::vector<char>> &extensions,
+                                       const std::map<std::vector<char>, int32_t> &class_indexing,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  // This arg exists in ImageFolderOp, but not externalized (in Python API). The default value is false.
+  bool recursive = false;
+
+  // Create logical representation of ImageFolderDataset.
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<ImageFolderNode>(CharToString(dataset_dir), decode, sampler_obj, recursive,
+                                              SetCharToString(extensions), MapCharToString(class_indexing), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, bool decode,
+                                       const std::reference_wrapper<Sampler> sampler,
+                                       const std::set<std::vector<char>> &extensions,
+                                       const std::map<std::vector<char>, int32_t> &class_indexing,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  // This arg exists in ImageFolderOp, but not externalized (in Python API). The default value is false.
+  bool recursive = false;
+
+  // Create logical representation of ImageFolderDataset.
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<ImageFolderNode>(CharToString(dataset_dir), decode, sampler_obj, recursive,
+                                              SetCharToString(extensions), MapCharToString(class_indexing), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const std::vector<char> &usage,
+                                 const std::shared_ptr<Sampler> &sampler,
+                                 const std::map<std::vector<char>, int32_t> &class_indexing, bool decode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<ManifestNode>(CharToString(dataset_file), CharToString(usage), sampler_obj,
+                                           MapCharToString(class_indexing), decode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const std::vector<char> &usage,
+                                 const Sampler *sampler, const std::map<std::vector<char>, int32_t> &class_indexing,
+                                 bool decode, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<ManifestNode>(CharToString(dataset_file), CharToString(usage), sampler_obj,
+                                           MapCharToString(class_indexing), decode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+ManifestDataset::ManifestDataset(const std::vector<char> &dataset_file, const std::vector<char> &usage,
+                                 const std::reference_wrapper<Sampler> sampler,
+                                 const std::map<std::vector<char>, int32_t> &class_indexing, bool decode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<ManifestNode>(CharToString(dataset_file), CharToString(usage), sampler_obj,
+                                           MapCharToString(class_indexing), decode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+MindDataDataset::MindDataDataset(const std::vector<char> &dataset_file,
+                                 const std::vector<std::vector<char>> &columns_list,
+                                 const std::shared_ptr<Sampler> &sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
+  auto ds = std::make_shared<MindDataNode>(CharToString(dataset_file), VectorCharToString(columns_list), sampler_obj,
+                                           sample, num_padded, shuffle_mode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+MindDataDataset::MindDataDataset(const std::vector<char> &dataset_file,
+                                 const std::vector<std::vector<char>> &columns_list, const Sampler *sampler,
+                                 const nlohmann::json *padded_sample, int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
+  }
+  auto ds = std::make_shared<MindDataNode>(CharToString(dataset_file), VectorCharToString(columns_list), sampler_obj,
+                                           sample, num_padded, shuffle_mode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+MindDataDataset::MindDataDataset(const std::vector<char> &dataset_file,
+                                 const std::vector<std::vector<char>> &columns_list,
+                                 const std::reference_wrapper<Sampler> sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
   }
 
-  return true;
+  auto ds = std::make_shared<MindDataNode>(CharToString(dataset_file), VectorCharToString(columns_list), sampler_obj,
+                                           sample, num_padded, shuffle_mode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to build ConcatOp
-ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) : datasets_(datasets) {
-  this->children = datasets_;
-}
-
-bool ConcatDataset::ValidateParams() {
-  if (datasets_.empty()) {
-    MS_LOG(ERROR) << "Concat: concatenated datasets are not specified.";
-    return false;
-  }
-  return true;
-}
-
-std::vector<std::shared_ptr<DatasetOp>> ConcatDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<ConcatOp>(connector_que_size_));
-  return node_ops;
-}
-
-MapDataset::MapDataset(std::vector<std::shared_ptr<TensorOperation>> operations, std::vector<std::string> input_columns,
-                       std::vector<std::string> output_columns, const std::vector<std::string> &project_columns)
-    : operations_(operations),
-      input_columns_(input_columns),
-      output_columns_(output_columns),
-      project_columns_(project_columns) {}
-
-std::vector<std::shared_ptr<DatasetOp>> MapDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  std::vector<std::shared_ptr<TensorOp>> tensor_ops;
-
-  // Build tensorOp from tensorOperation vector
-  // This is to ensure each iterator hold its own copy of the tensorOp objects.
-  (void)std::transform(
-    operations_.begin(), operations_.end(), std::back_inserter(tensor_ops),
-    [](std::shared_ptr<TensorOperation> operation) -> std::shared_ptr<TensorOp> { return operation->Build(); });
-
-  // This parameter will be removed with next rebase
-  std::vector<std::string> col_orders;
-  auto map_op = std::make_shared<MapOp>(input_columns_, output_columns_, tensor_ops, num_workers_, connector_que_size_);
-  if (!project_columns_.empty()) {
-    auto project_op = std::make_shared<ProjectOp>(project_columns_);
-    node_ops.push_back(project_op);
+MindDataDataset::MindDataDataset(const std::vector<std::vector<char>> &dataset_files,
+                                 const std::vector<std::vector<char>> &columns_list,
+                                 const std::shared_ptr<Sampler> &sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
   }
 
-  node_ops.push_back(map_op);
-  return node_ops;
+  auto ds = std::make_shared<MindDataNode>(VectorCharToString(dataset_files), VectorCharToString(columns_list),
+                                           sampler_obj, sample, num_padded, shuffle_mode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-bool MapDataset::ValidateParams() {
-  if (operations_.empty()) {
-    MS_LOG(ERROR) << "Map: No operation is specified.";
-    return false;
+MindDataDataset::MindDataDataset(const std::vector<std::vector<char>> &dataset_files,
+                                 const std::vector<std::vector<char>> &columns_list, const Sampler *sampler,
+                                 const nlohmann::json *padded_sample, int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
   }
 
-  return true;
+  auto ds = std::make_shared<MindDataNode>(VectorCharToString(dataset_files), VectorCharToString(columns_list),
+                                           sampler_obj, sample, num_padded, shuffle_mode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to build ProjectOp
-ProjectDataset::ProjectDataset(const std::vector<std::string> &columns) : columns_(columns) {}
-
-bool ProjectDataset::ValidateParams() {
-  if (columns_.empty()) {
-    MS_LOG(ERROR) << "No columns are specified.";
-    return false;
+MindDataDataset::MindDataDataset(const std::vector<std::vector<char>> &dataset_files,
+                                 const std::vector<std::vector<char>> &columns_list,
+                                 const std::reference_wrapper<Sampler> sampler, const nlohmann::json *padded_sample,
+                                 int64_t num_padded, ShuffleMode shuffle_mode,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  nlohmann::json sample = nullptr;
+  if (padded_sample) {
+    sample = *padded_sample;
   }
-  return true;
+  auto ds = std::make_shared<MindDataNode>(VectorCharToString(dataset_files), VectorCharToString(columns_list),
+                                           sampler_obj, sample, num_padded, shuffle_mode, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
+
+MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                           const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<MnistNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const Sampler *sampler,
+                           const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<MnistNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                           const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<MnistNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-std::vector<std::shared_ptr<DatasetOp>> ProjectDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<ProjectOp>(columns_));
-  return node_ops;
+#ifndef ENABLE_ANDROID
+TextFileDataset::TextFileDataset(const std::vector<std::vector<char>> &dataset_files, int64_t num_samples,
+                                 ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,
+                                 const std::shared_ptr<DatasetCache> &cache) {
+  auto ds = std::make_shared<TextFileNode>(VectorCharToString(dataset_files), num_samples, shuffle, num_shards,
+                                           shard_id, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-// Function to build RenameOp
-RenameDataset::RenameDataset(const std::vector<std::string> &input_columns,
-                             const std::vector<std::string> &output_columns)
-    : input_columns_(input_columns), output_columns_(output_columns) {}
+VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
+                       const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
+                       bool decode, const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache,
+                       bool extra_metadata) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
+                                      MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
+                       const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
+                       bool decode, const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache,
+                       bool extra_metadata) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
+                                      MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
+                       const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
+                       bool decode, const std::reference_wrapper<Sampler> sampler,
+                       const std::shared_ptr<DatasetCache> &cache, bool extra_metadata) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
+                                      MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}  // namespace dataset
 
-bool RenameDataset::ValidateParams() {
-  if (input_columns_.empty() || output_columns_.empty()) {
-    MS_LOG(ERROR) << "input and output columns must be specified";
-    return false;
-  }
-  if (input_columns_.size() != output_columns_.size()) {
-    MS_LOG(ERROR) << "input and output columns must be the same size";
-    return false;
-  }
-  return true;
+RandomDataDataset::RandomDataDataset(const int32_t &total_rows, std::shared_ptr<SchemaObj> schema,
+                                     const std::vector<std::vector<char>> &columns_list,
+                                     std::shared_ptr<DatasetCache> cache) {
+  auto ds = std::make_shared<RandomNode>(total_rows, std::move(schema), VectorCharToString(columns_list), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+RandomDataDataset::RandomDataDataset(const int32_t &total_rows, const std::vector<char> &schema_path,
+                                     const std::vector<std::vector<char>> &columns_list,
+                                     std::shared_ptr<DatasetCache> cache) {
+  auto ds =
+    std::make_shared<RandomNode>(total_rows, CharToString(schema_path), VectorCharToString(columns_list), cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-std::vector<std::shared_ptr<DatasetOp>> RenameDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<RenameOp>(input_columns_, output_columns_, connector_que_size_));
-  return node_ops;
+TFRecordDataset::TFRecordDataset(const std::vector<std::vector<char>> &dataset_files, const std::vector<char> &schema,
+                                 const std::vector<std::vector<char>> &columns_list, int64_t num_samples,
+                                 ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, bool shard_equal_rows,
+                                 std::shared_ptr<DatasetCache> cache) {
+  auto ds = std::make_shared<TFRecordNode>(VectorCharToString(dataset_files), CharToString(schema),
+                                           VectorCharToString(columns_list), num_samples, shuffle, num_shards, shard_id,
+                                           shard_equal_rows, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+TFRecordDataset::TFRecordDataset(const std::vector<std::vector<char>> &dataset_files, std::shared_ptr<SchemaObj> schema,
+                                 const std::vector<std::vector<char>> &columns_list, int64_t num_samples,
+                                 ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, bool shard_equal_rows,
+                                 std::shared_ptr<DatasetCache> cache) {
+  auto ds = std::make_shared<TFRecordNode>(VectorCharToString(dataset_files), schema, VectorCharToString(columns_list),
+                                           num_samples, shuffle, num_shards, shard_id, shard_equal_rows, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-RepeatDataset::RepeatDataset(uint32_t count) : repeat_count_(count) {}
-
-std::vector<std::shared_ptr<DatasetOp>> RepeatDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<RepeatOp>(repeat_count_));
-  return node_ops;
-}
-
-bool RepeatDataset::ValidateParams() {
-  if (repeat_count_ <= 0) {
-    MS_LOG(ERROR) << "Repeat: Repeat count cannot be negative";
-    return false;
-  }
-
-  return true;
-}
-
-// Constructor for ShuffleDataset
-ShuffleDataset::ShuffleDataset(int32_t shuffle_size, bool reset_every_epoch)
-    : shuffle_size_(shuffle_size), shuffle_seed_(GetSeed()), reset_every_epoch_(reset_every_epoch) {}
-
-// Function to build the ShuffleOp
-std::vector<std::shared_ptr<DatasetOp>> ShuffleDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<ShuffleOp>(shuffle_size_, shuffle_seed_, connector_que_size_, reset_every_epoch_,
-                                                 rows_per_buffer_));
-  return node_ops;
-}
-
-// Function to validate the parameters for ShuffleDataset
-bool ShuffleDataset::ValidateParams() {
-  if (shuffle_size_ <= 1) {
-    MS_LOG(ERROR) << "ShuffleDataset: Invalid input, shuffle_size: " << shuffle_size_;
-    return false;
-  }
-
-  return true;
-}
-
-// Constructor for SkipDataset
-SkipDataset::SkipDataset(int32_t count) : skip_count_(count) {}
-
-// Function to build the SkipOp
-std::vector<std::shared_ptr<DatasetOp>> SkipDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<SkipOp>(skip_count_, connector_que_size_));
-  return node_ops;
-}
-
-// Function to validate the parameters for SkipDataset
-bool SkipDataset::ValidateParams() {
-  if (skip_count_ <= -1) {
-    MS_LOG(ERROR) << "Skip: Invalid input, skip_count: " << skip_count_;
-    return false;
-  }
-
-  return true;
-}
-
-// Constructor for TakeDataset
-TakeDataset::TakeDataset(int32_t count) : take_count_(count) {}
-
-// Function to build the TakeOp
-std::vector<std::shared_ptr<DatasetOp>> TakeDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<TakeOp>(take_count_, connector_que_size_));
-  return node_ops;
-}
-
-// Function to validate the parameters for TakeDataset
-bool TakeDataset::ValidateParams() {
-  if (take_count_ < -1) {
-    MS_LOG(ERROR) << "Take: Invalid input, take_count: " << take_count_;
-    return false;
-  }
-
-  return true;
-}
-
-// Function to build ZipOp
-ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) : datasets_(datasets) {
-  for (auto dataset : datasets_) {
-    this->children.push_back(dataset);
-  }
-}
-
-bool ZipDataset::ValidateParams() {
-  if (datasets_.empty()) {
-    MS_LOG(ERROR) << "Zip: dataset to zip are not specified.";
-    return false;
-  }
-  return true;
-}
-
-std::vector<std::shared_ptr<DatasetOp>> ZipDataset::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  node_ops.push_back(std::make_shared<ZipOp>(rows_per_buffer_, connector_que_size_));
-  return node_ops;
-}
-
-}  // namespace api
+#endif
 }  // namespace dataset
 }  // namespace mindspore

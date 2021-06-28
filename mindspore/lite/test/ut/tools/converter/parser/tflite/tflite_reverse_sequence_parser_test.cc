@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,10 +21,8 @@
 namespace mindspore {
 class TestTfliteParserReverseSequence : public TestTfliteParser {
  public:
-  TestTfliteParserReverseSequence() {}
-  void SetUp() override {
-    meta_graph = LoadAndConvert("./reverse_sequence.tflite");
-  }
+  TestTfliteParserReverseSequence() = default;
+  void SetUp() override { meta_graph = LoadAndConvert("./reverse_sequence.tflite"); }
 };
 
 TEST_F(TestTfliteParserReverseSequence, OpType) {
@@ -35,13 +33,8 @@ TEST_F(TestTfliteParserReverseSequence, OpType) {
 }
 
 TEST_F(TestTfliteParserReverseSequence, AttrValue) {
-  std::vector<int> seq_length{7, 2, 3, 5};
-  ASSERT_NE(meta_graph, nullptr);
-  ASSERT_GT(meta_graph->nodes.size(), 0);
-  ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsReverseSequence(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsReverseSequence()->seqAxis, 1);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsReverseSequence()->seqAxis, 1);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsReverseSequence()->seqLengths, seq_length);
+  auto val = meta_graph->nodes.front()->primitive->value.AsReverseSequence();
+  ASSERT_EQ(val->seq_dim, 1);
 }
 }  // namespace mindspore

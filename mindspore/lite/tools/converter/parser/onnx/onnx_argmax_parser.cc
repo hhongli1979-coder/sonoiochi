@@ -14,32 +14,27 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_argmax_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_argmax_parser.h"
+#include "ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph,
-                               const onnx::NodeProto &onnx_node,
-                               schema::CNodeT *op) {
-  unique_ptr<schema::ArgMaxT> attr(new schema::ArgMaxT());
+ops::PrimitiveC *OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::ArgMaxFusion>();
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      attr->axis = static_cast<int32_t>(onnx_node_attr.i());
+      prim->set_axis(onnx_node_attr.i());
     } else if (attribute_name == "keepdims") {
-      attr->keepDims = static_cast<bool>(onnx_node_attr.i());
+      prim->set_keep_dims(static_cast<bool>(onnx_node_attr.i()));
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_ArgMax;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxArgMaxParser("ArgMax", new OnnxArgMaxParser());
 }  // namespace lite
 }  // namespace mindspore
-

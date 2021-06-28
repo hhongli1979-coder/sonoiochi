@@ -28,7 +28,8 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "backend/session/session_factory.h"
-#include "utils/tensor_py.h"
+#include "pybind_api/ir/tensor_py.h"
+#include "transform/graph_ir/op_declare/array_ops_declare.h"
 
 const char SINGLE_OP_GRAPH[] = "single_op_graph";
 
@@ -85,7 +86,7 @@ bool SetInputsForSingleOpGraph(const OpExecInfoPtr &op_exec_info, const std::vec
     return false;
   }
 
-  int op_input_idx = 1;
+  int64_t op_input_idx = 1;
   size_t size = inputs.size();
   for (size_t i = 0; i < size; i++) {
     if (inputs[i] == nullptr) {
@@ -224,7 +225,7 @@ std::vector<MeTensorPtr> ConvertOutputTensors(const OpExecInfoPtr &op_exec_info,
                                               const std::vector<GeTensorPtr> &ge_tensors) {
   std::vector<MeTensorPtr> outputs;
   AbstractBasePtr abs_base = op_exec_info->abstract;
-  std::vector<std::vector<int>> shapes;
+  std::vector<std::vector<int64_t>> shapes;
   if (abs_base != nullptr && abs_base->isa<abstract::AbstractTensor>()) {
     auto arg_tensor = dyn_cast<abstract::AbstractTensor>(abs_base);
     shapes.emplace_back(arg_tensor->shape()->shape());
@@ -237,8 +238,8 @@ std::vector<MeTensorPtr> ConvertOutputTensors(const OpExecInfoPtr &op_exec_info,
 
     for (size_t i = 0; i < len; i++) {
       if (arg_tuple->elements()[i]->isa<abstract::AbstractTensor>()) {
-        auto arg_tensor = dyn_cast<abstract::AbstractTensor>(arg_tuple->elements()[i]);
-        shapes.emplace_back(arg_tensor->shape()->shape());
+        auto tensor = dyn_cast<abstract::AbstractTensor>(arg_tuple->elements()[i]);
+        shapes.emplace_back(tensor->shape()->shape());
       }
     }
     outputs = transform::TransformUtil::ConvertGeTensors(ge_tensors, shapes);

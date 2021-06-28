@@ -21,56 +21,48 @@
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_TopK;
+using mindspore::schema::PrimitiveType_TopKFusion;
 
 namespace mindspore::kernel {
 int TopKInt8CPUKernel::Init() {
-  TopkParameter *parameter = reinterpret_cast<TopkParameter *>(opParameter);
-  lite::tensor::Tensor *input = inputs_.at(0);
-  parameter->last_dim_size_ = input->shape()[input->shape().size() - 1];
-  parameter->loop_num_ = 1;
-  for (int i = 0; i < input->shape().size() - 1; ++i) {
-    parameter->loop_num_ *= input->shape()[i];
+  if (!InferShapeDone()) {
+    return RET_OK;
   }
+  return ReSize();
+}
 
-  parameter->topk_node_list_ = malloc(sizeof(TopkNodeInt8) * parameter->last_dim_size_);
-  if (parameter->topk_node_list_ == nullptr) {
-    MS_LOG(ERROR) << "malloc fail.";
-    return RET_ERROR;
+int TopKInt8CPUKernel::ReSize() {
+  TopkParameter *parameter = reinterpret_cast<TopkParameter *>(op_parameter_);
+  MS_ASSERT(parameter);
+  lite::Tensor *input = in_tensors_.at(0);
+  MS_ASSERT(input);
+  parameter->last_dim_size_ = input->shape().at(input->shape().size() - 1);
+  parameter->loop_num_ = 1;
+  for (size_t i = 0; i < input->shape().size() - 1; ++i) {
+    parameter->loop_num_ *= input->shape().at(i);
   }
   return RET_OK;
 }
-
-int TopKInt8CPUKernel::ReSize() { return RET_OK; }
 
 int TopKInt8CPUKernel::Run() {
-  int8_t *input_data = reinterpret_cast<int8_t *>(inputs_.at(0)->Data());
-  int8_t *output_data = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
-  int32_t *output_index = reinterpret_cast<int32_t *>(outputs_.at(1)->Data());
+  int8_t *input_data = reinterpret_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  MS_ASSERT(input_data);
+  int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
+  MS_ASSERT(output_data);
+  int32_t *output_index = reinterpret_cast<int32_t *>(out_tensors_.at(1)->MutableData());
+  MS_ASSERT(output_index);
 
-  TopkInt8(input_data, output_data, output_index, reinterpret_cast<TopkParameter *>(opParameter));
+  MS_ASSERT(context_->allocator != nullptr);
+  TopkParameter *parameter = reinterpret_cast<TopkParameter *>(op_parameter_);
+  parameter->topk_node_list_ = context_->allocator->Malloc(sizeof(TopkNodeInt8) * parameter->last_dim_size_);
+  if (parameter->topk_node_list_ == nullptr) {
+    MS_LOG(ERROR) << "Memory allocation failed";
+    return RET_ERROR;
+  }
+  TopkInt8(input_data, output_data, output_index, reinterpret_cast<TopkParameter *>(op_parameter_));
+  context_->allocator->Free(parameter->topk_node_list_);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuTopKInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                             const lite::Context *ctx, const KernelKey &desc) {
-  MS_ASSERT(parameter != nullptr);
-  auto *kernel = new (std::nothrow) TopKInt8CPUKernel(parameter, inputs, outputs);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new TopKInt8CPUKernel fail!";
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_TopK, CpuTopKInt8KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_TopKFusion, LiteKernelCreator<TopKInt8CPUKernel>)
 }  // namespace mindspore::kernel

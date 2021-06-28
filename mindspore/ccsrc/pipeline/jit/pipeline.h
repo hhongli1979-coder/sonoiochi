@@ -25,8 +25,8 @@
 #include <map>
 #include <mutex>
 
-#include "utils/base_ref_extends.h"
-#include "debug/draw.h"
+#include "pybind11/pybind11.h"
+
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "pipeline/jit/action.h"
@@ -49,7 +49,7 @@ class Pipeline {
 
   ~Pipeline() = default;
 
-  void Run();
+  void Run(const std::string &phase_s);
 
   ResourcePtr resource() { return resource_; }
 
@@ -72,8 +72,10 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   ~ExecutorPy();
 
   void SaveCompiledGraph(const std::string &phase_s);
-  bool CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm);
-  bool Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm);
+  bool CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm,
+                    const std::string &queue_name);
+  bool Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm,
+               const std::string &queue_name);
 
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *arg_list);
 
@@ -82,7 +84,6 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   ResourcePtr GetResource(const std::string &phase);
   FuncGraphPtr GetFuncGraph(const std::string &phase);
   py::bytes GetFuncGraphProto(const std::string &phase, const std::string &type);
-  std::size_t ArgListSize(const std::string &phase);
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
 
@@ -90,19 +91,30 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
                           const py::object &broadcast_params = {});
   void UpdataParamNodeDefaultInput(const std::string &phase,
                                    const std::unordered_map<std::string, tensor::TensorPtr> &params);
-  void RunInitGraph(const py::dict &init_params, const std::string &phase);
+  void RunInitGraph(const py::dict &init_params, const std::string &phase) const;
+  void PyExePath(const py::object &phase);
   py::dict GetParameterLayout(const std::string &phase);
   py::dict GetCNodeStrategy(const std::string &phase);
+  py::list GetParallelParameterNameList(const std::string &phase);
+  void SetCNodeStrategy(const std::string &name, const parallel::Strategys &strategy);
+  size_t GetNumOpsInfo(const std::string &phase);
+  void SetNumOpsInfo(size_t);
   py::dict GetAllreduceFusion(const std::string &phase);
   void DelNetRes(const std::string &id);
   void ReleaseResource(const py::object &phase);
   static void ClearRes();
+  static bool GetDebugTerminate() { return debugger_terminate_; }
+  static void DebugTerminate(bool val) { debugger_terminate_ = val; }
+  void TerminateDebugger();
 
-  std::map<std::string, std::pair<PrimitivePyPtr, std::string>> FetchInfoForQuantExport(const std::string &phase_s);
+  std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> FetchInfoForQuantExport(
+    const std::string &phase_s);
 
  private:
   ExecutorPy();
   void ConvertObjectToTensors(const py::dict &dict, std::map<std::string, tensor::TensorPtr> *tensors);
+  void GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
+                     std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table);
   void GetGeBackendPolicy() const;
   // filter some pipeline actions according to phase, e.g. when exporting onnx, it is no need to execute actions after
   // 'validate' stage
@@ -111,25 +123,29 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   std::map<std::string, ExecutorInfoPtr> info_;
   static std::shared_ptr<ExecutorPy> executor_;
   static std::mutex instance_lock_;
+  static bool debugger_terminate_;
+  std::map<std::string, py::dict> stra_dict_;
+  std::string phase_ = "";
+  std::map<std::string, size_t> phase_to_num_op_info_;
 };
 using ExecutorPyPtr = std::shared_ptr<ExecutorPy>;
 
 // Generate a key for mapping function graph
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults);
-py::bool_ VerifyInputSignature(const py::list input_signature, const py::tuple inputs);
+py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
 
 bool InitDistribute(const std::map<std::string, std::string> &options);
 
 void ResetOpId();
 void InitHccl();
 void FinalizeHccl();
-void InitBackend();
+void InitPipeline();
 void FinalizeBackend();
-
 void ClearResAtexit();
 void ReleaseGeTsd();
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase);
+FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode);
 
 // init and exec dataset sub graph
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
@@ -142,6 +158,10 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
                        const std::vector<int64_t> &input_indexes, bool need_run);
 
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list);
+
+py::bytes PyEncrypt(char *plain_data, const size_t plain_len, char *key, const size_t key_len, std::string enc_mode);
+py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const size_t key_len, std::string dec_mode);
+bool PyIsCipherFile(const std::string &file_path);
 
 }  // namespace pipeline
 }  // namespace mindspore

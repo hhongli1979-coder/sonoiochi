@@ -15,22 +15,23 @@
  */
 #include <iostream>
 #include <memory>
-#include "utils/log_adapter.h"
+#include "schema/inner/model_generated.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/base/quant_dtype_cast.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/int8/quant_dtype_cast.h"
+#include "nnacl/int8/quant_dtype_cast_int8.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
 
-class QuantDTypeCastTestFp32 : public mindspore::Common {
+class QuantDTypeCastTestFp32 : public mindspore::CommonTest {
  public:
   QuantDTypeCastTestFp32() {}
 };
 
 TEST_F(QuantDTypeCastTestFp32, QuantDTypeCastTest1) {
-  const lite::tensor::QuantArg quant_arg{0.21176, 5};
+  const lite::QuantArg quant_arg{0.21176, 5};
   QuantDTypeCastParameter param;
   param.srcT = kNumberTypeInt8;
   param.dstT = kNumberTypeFloat32;
@@ -38,14 +39,14 @@ TEST_F(QuantDTypeCastTestFp32, QuantDTypeCastTest1) {
 
   std::vector<int8_t> input = {10, 14, 29, 33, 52, 99, 19, 43, 90, 52, 19, 24, 57, 127, 76, 123};
   std::vector<int> in_shape = {1, 4, 4, 1};
-  lite::tensor::Tensor input_tensor;
-  input_tensor.SetData(input.data());
+  lite::Tensor input_tensor;
+  input_tensor.set_data(input.data());
   input_tensor.set_shape(in_shape);
   input_tensor.set_data_type(kNumberTypeInt8);
-  input_tensor.SetFormat(schema::Format_NHWC);
+  input_tensor.set_format(mindspore::NHWC);
 
   input_tensor.AddQuantParam(quant_arg);
-  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::Tensor *> inputs_tensor;
   inputs_tensor.emplace_back(&input_tensor);
 
   const int out_size = 16;
@@ -53,74 +54,80 @@ TEST_F(QuantDTypeCastTestFp32, QuantDTypeCastTest1) {
                           20.1172, 12.07032, 5.082240, 6.14104, 13.12912, 27.95232, 17.15256, 27.10528};
   std::vector<float> output(16);
   std::vector<int> out_shape = {1, 4, 4, 1};
-  lite::tensor::Tensor output_tensor;
-  output_tensor.SetData(output.data());
+  lite::Tensor output_tensor;
+  output_tensor.set_data(output.data());
   output_tensor.set_shape(out_shape);
   output_tensor.set_data_type(kNumberTypeFloat32);
   // output_tensor.SetFormat(schema::Format_NHWC);
-  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  std::vector<lite::Tensor *> outputs_tensor;
   outputs_tensor.emplace_back(&output_tensor);
 
-  lite::Context ctx;
+  lite::InnerContext ctx;
   ctx.thread_num_ = 3;
+  ASSERT_EQ(lite::RET_OK, ctx.Init());
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_QuantDTypeCast};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc);
+  auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc);
   ASSERT_NE(kernel, nullptr);
-  kernel->Run();
+  auto ret = kernel->Init();
+  EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
 
   for (int i = 0; i < out_size; ++i) {
     std::cout << output[i] << " ";
   }
   std::cout << "\n";
-  CompareOutputData(output.data(), expect_out, out_size, 0.000001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), expect_out, out_size, 0.000001));
 }
 
 TEST_F(QuantDTypeCastTestFp32, QuantDTypeCastTest2) {
-  const lite::tensor::QuantArg quant_arg = {0.3515625, -57};
+  const lite::QuantArg quant_arg = {0.3515625, -57};
   QuantDTypeCastParameter param;
   param.op_parameter_.type_ = schema::PrimitiveType_QuantDTypeCast;
   param.dstT = kNumberTypeInt8;
   param.srcT = kNumberTypeFloat32;
   std::vector<float> input = {1, 2, 5, 6, 10, -20, 3, 8, 18, 10, 3, 4, 11, 16, 15, 25};
   std::vector<int> in_shape = {1, 4, 4, 1};
-  lite::tensor::Tensor input_tensor;
-  input_tensor.SetData(input.data());
+  lite::Tensor input_tensor;
+  input_tensor.set_data(input.data());
   input_tensor.set_shape(in_shape);
   // input_tensor.SetFormat(schema::Format_NHWC);
   input_tensor.set_data_type(kNumberTypeFloat32);
   input_tensor.AddQuantParam(quant_arg);
-  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::Tensor *> inputs_tensor;
   inputs_tensor.emplace_back(&input_tensor);
 
   const int out_size = 16;
   int8_t expect_out[16] = {-54, -51, -43, -40, -29, -114, -48, -34, -6, -29, -48, -46, -26, -11, -14, 14};
   std::vector<int8_t> output(16);
   std::vector<int> out_shape = {1, 4, 4, 1};
-  lite::tensor::Tensor output_tensor;
-  output_tensor.SetData(output.data());
+  lite::Tensor output_tensor;
+  output_tensor.set_data(output.data());
   output_tensor.set_shape(out_shape);
-  output_tensor.SetFormat(schema::Format_NHWC);
+  output_tensor.set_format(mindspore::NHWC);
   output_tensor.set_data_type(kNumberTypeInt8);
-  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  std::vector<lite::Tensor *> outputs_tensor;
   outputs_tensor.emplace_back(&output_tensor);
 
-  lite::Context ctx;
+  lite::InnerContext ctx;
   ctx.thread_num_ = 3;
+  ASSERT_EQ(lite::RET_OK, ctx.Init());
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_QuantDTypeCast};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc);
+  auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc);
   ASSERT_NE(kernel, nullptr);
-  kernel->Run();
+  auto ret = kernel->Init();
+  EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
 
   for (int i = 0; i < out_size; ++i) {
     std::cout << output[i] << " ";
   }
   std::cout << "\n";
-  CompareOutputData(output.data(), expect_out, out_size, 0.000001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), expect_out, out_size, 0.000001));
 }
 }  // namespace mindspore

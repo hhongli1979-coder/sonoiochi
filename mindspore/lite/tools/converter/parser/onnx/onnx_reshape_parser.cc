@@ -14,49 +14,33 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_reshape_parser.h"
 #include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_reshape_parser.h"
+#include "ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
-                                schema::CNodeT *op) {
-  unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
-  attr->format = schema::Format_NHWC;
+ops::PrimitiveC *OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Reshape>();
 
-  std::vector<onnx::TensorProto> params;
-  for (int i = 0; i < onnx_node.input_size(); ++i) {
-    const auto &input_name = onnx_node.input(i);
-    for (const auto &it : onnx_graph.initializer()) {
-      if (it.name() == input_name) {
-        params.emplace_back(it);
-        break;
+  std::vector<int32_t> shape;
+  shape.clear();
+  if (onnx_node.input_size() != 2) {
+    for (const auto &onnx_node_attr : onnx_node.attribute()) {
+      const auto &attribute_name = onnx_node_attr.name();
+      if (attribute_name == "shape") {
+        for (int i = 0; i < onnx_node_attr.ints_size(); ++i) {
+          shape.push_back(static_cast<int>(onnx_node_attr.ints(i)));
+        }
+        prim->AddAttr("shape", MakeValue(shape));
       }
     }
   }
-  if (params.empty()) {
-    return RET_OK;
-  }
-  if (params.size() != 1) {
-    // MS_LOGE("input num is ,not equal 1", params.size())
-    return RET_PARAM_INVALID;
-  }
 
-  auto pre_shape = params[0];
-  for (int i = 0; i < pre_shape.dims_size(); ++i) {
-    attr->shape.emplace_back(params[0].dims(i));
-  }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Reshape;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxReshapeParser("Reshape", new OnnxReshapeParser());
 }  // namespace lite
 }  // namespace mindspore
-

@@ -24,6 +24,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLossNoBias(nn.Cell):
     def __init__(self, network):
         super(NetWithLossNoBias, self).__init__()
@@ -52,7 +55,7 @@ class GradWrapNoBias(nn.Cell):
         self.network = network
 
     def construct(self, x, y):
-        return C.grad_all(self.network)(x, y)
+        return grad_all(self.network)(x, y)
 
 
 class GradWrap(nn.Cell):
@@ -61,16 +64,18 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, b):
-        return C.grad_all(self.network)(x, y, b)
+        return grad_all(self.network)(x, y, b)
 
 
 def compile_net_no_bias(net, x, y):
     net.set_auto_parallel()
+    net.set_train()
     _executor.compile(net, x, y)
 
 
 def compile_net(net, x, y, b):
     net.set_auto_parallel()
+    net.set_train()
     _executor.compile(net, x, y, b)
 
 
@@ -79,9 +84,9 @@ def test_sum_mul():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=False).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -106,9 +111,9 @@ def test_sum_mul2():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=False).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -133,9 +138,9 @@ def test_sum_mul3():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=False).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -160,9 +165,9 @@ def test_sum_mul4():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=True).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=True).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -187,8 +192,8 @@ def test_sum_mul5():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=True).set_strategy(strategy2)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=True).shard(strategy2)
 
         def construct(self, x, y):
             out = self.mul1(x, y)
@@ -210,8 +215,8 @@ def test_sum_mul6():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=True).set_strategy(strategy2)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=True).shard(strategy2)
 
         def construct(self, x, y):
             out = self.mul1(x, y)
@@ -233,8 +238,8 @@ def test_sum_mul7():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=True).set_strategy(strategy2)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=True).shard(strategy2)
 
         def construct(self, x, y):
             out = self.mul1(x, y)
@@ -256,9 +261,9 @@ def test_max_mul():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_max = P.ReduceMax(keep_dims=False).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_max = P.ReduceMax(keep_dims=False).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -283,9 +288,9 @@ def test_min_mul():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_min = P.ReduceMin(keep_dims=False).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_min = P.ReduceMin(keep_dims=False).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -310,9 +315,9 @@ def test_reduce_mean_mul_float32():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_mean = P.ReduceMean(keep_dims=False).set_strategy(strategy2)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_mean = P.ReduceMean(keep_dims=False).shard(strategy2)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul1(x, y)
@@ -337,9 +342,9 @@ def test_reduce_mean_mul_float32():
 class ArgMaxWithValueNet(nn.Cell):
     def __init__(self, strategy1, strategy2, strategy3):
         super().__init__()
-        self.mul1 = P.Mul().set_strategy(strategy1)
-        self.arg_max_with_value = P.ArgMaxWithValue(keep_dims=False, axis=-1).set_strategy(strategy2)
-        self.mul2 = P.Mul().set_strategy(strategy3)
+        self.mul1 = P.Mul().shard(strategy1)
+        self.arg_max_with_value = P.ArgMaxWithValue(keep_dims=False, axis=-1).shard(strategy2)
+        self.mul2 = P.Mul().shard(strategy3)
 
     def construct(self, x, y, b):
         out = self.mul1(x, y)
@@ -351,9 +356,9 @@ class ArgMaxWithValueNet(nn.Cell):
 class ArgMinWithValueNet(nn.Cell):
     def __init__(self, strategy1, strategy2, strategy3):
         super().__init__()
-        self.mul1 = P.Mul().set_strategy(strategy1)
-        self.arg_min_with_value = P.ArgMinWithValue(keep_dims=False, axis=-1).set_strategy(strategy2)
-        self.mul2 = P.Mul().set_strategy(strategy3)
+        self.mul1 = P.Mul().shard(strategy1)
+        self.arg_min_with_value = P.ArgMinWithValue(keep_dims=False, axis=-1).shard(strategy2)
+        self.mul2 = P.Mul().shard(strategy3)
 
     def construct(self, x, y, b):
         out = self.mul1(x, y)
@@ -438,9 +443,9 @@ def test_arg_min_with_value_mul_auto():
 class ArgMinWithValueNet2(nn.Cell):
     def __init__(self, strategy1, strategy2, strategy3):
         super().__init__()
-        self.mul1 = P.Mul().set_strategy(strategy1)
-        self.arg_min_with_value = P.ArgMinWithValue(keep_dims=True, axis=-1).set_strategy(strategy2)
-        self.relu = P.ReLU().set_strategy(strategy3)
+        self.mul1 = P.Mul().shard(strategy1)
+        self.arg_min_with_value = P.ArgMinWithValue(keep_dims=True, axis=-1).shard(strategy2)
+        self.relu = P.ReLU().shard(strategy3)
 
     def construct(self, x, y):
         out = self.mul1(x, y)
@@ -483,9 +488,9 @@ def test_cross_batch():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_sum = P.ReduceSum(keep_dims=False).set_strategy(strategy2)
-            self.reduce_mean = P.ReduceMean(keep_dims=False).set_strategy(strategy3).add_prim_attr("cross_batch", True)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(strategy2)
+            self.reduce_mean = P.ReduceMean(keep_dims=False).shard(strategy3).add_prim_attr("cross_batch", True)
 
         def construct(self, x, y):
             out = self.mul1(x, y)
@@ -509,9 +514,9 @@ def test_cross_batch2():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul1 = P.Mul().set_strategy(strategy1)
-            self.reduce_mean = P.ReduceMean(keep_dims=False).set_strategy(strategy2)
-            self.reduce_sum = P.ReduceSum(keep_dims=False).set_strategy(strategy3).add_prim_attr("cross_batch", True)
+            self.mul1 = P.Mul().shard(strategy1)
+            self.reduce_mean = P.ReduceMean(keep_dims=False).shard(strategy2)
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(strategy3).add_prim_attr("cross_batch", True)
 
         def construct(self, x, y):
             out = self.mul1(x, y)
@@ -558,9 +563,9 @@ def test_max_empty_tuple():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.mul = P.Mul().set_strategy(strategy1)
-            self.reduce_max = P.ReduceMax(keep_dims=False).set_strategy(strategy2)
-            self.add = P.TensorAdd().set_strategy(strategy3)
+            self.mul = P.Mul().shard(strategy1)
+            self.reduce_max = P.ReduceMax(keep_dims=False).shard(strategy2)
+            self.add = P.Add().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.mul(x, y)

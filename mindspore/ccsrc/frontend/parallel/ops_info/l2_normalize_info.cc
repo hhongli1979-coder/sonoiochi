@@ -23,29 +23,23 @@
 
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/strategy.h"
-#include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 
 namespace mindspore {
 namespace parallel {
 Status L2NormalizeInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Invalid strategy.";
-    } else {
-      MS_LOG(INFO) << name_ << " : Init success.";
-    }
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
   }
 
   Strategys stra = strategy->GetInputDim();
   Dimensions input_strategy = stra.at(0);
-  int32_t axis_index = axis_;
+  int64_t axis_index = axis_;
   if (axis_ < 0) {
     size_t input_dim = inputs_shape_.at(0).size();
-    axis_index = static_cast<int32_t>(input_dim) + axis_;
+    axis_index = static_cast<int64_t>(input_dim) + axis_;
   }
 
-  if (input_strategy[IntToSize(axis_index)] != 1) {
+  if (input_strategy[LongToSize(axis_index)] != 1) {
     MS_LOG(ERROR) << name_ << " : The dim " << axis_index << " of input strategy must be 1.";
     return FAILED;
   }
@@ -57,10 +51,10 @@ Status L2NormalizeInfo::GetAttrs() {
   auto iter = attrs_.find(AXIS);
   if (iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(iter->second);
-    if (iter->second->isa<Int32Imm>()) {
-      axis_ = iter->second->cast<Int32ImmPtr>()->value();
+    if (iter->second->isa<ValueSequeue>()) {
+      axis_ = GetValue<std::vector<int64_t>>(iter->second)[0];
     } else {
-      MS_LOG(ERROR) << name_ << " : The value of axis is not int.";
+      MS_LOG(ERROR) << name_ << " : The value of axis is not int64_t.";
       return FAILED;
     }
   }
@@ -68,57 +62,21 @@ Status L2NormalizeInfo::GetAttrs() {
   return SUCCESS;
 }
 
-Status L2NormalizeInfo::InferMirrorOps() {
-  mirror_ops_.clear();
-  Shape input_tensor_map = inputs_tensor_map_.at(0);
-  std::vector<Group> input_group;
-  if (CreateGroupByTensorMap(input_tensor_map, &input_group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Create group failed.";
-    return FAILED;
-  }
-
-  OperatorVector op_for_weight;
-  if (input_group.empty()) {
-    MS_LOG(INFO) << name_ << " : The mirror ops is empty.";
-    return SUCCESS;
-  } else {
-    op_for_weight = CreateMirrorOps(input_group[0].name(), input_group[0].GetDevNum());
-    mirror_ops_.push_back(op_for_weight);
-    MS_LOG(INFO) << name_ << " : Create the mirror ops success, the group is " << input_group[0].name();
-  }
-
-  return SUCCESS;
-}
-
-Status L2NormalizeInfo::GenerateStrategies(int32_t stage_id) {
-  if (GetAttrs() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : GetAttrs failed.";
-    return FAILED;
-  }
-  is_auto_parallel_ = true;
+std::vector<StrategyPtr> L2NormalizeInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split(inputs_shape_[0].size() - 1, 1);
-  int32_t axis_index = axis_;
+  int64_t axis_index = axis_;
   if (axis_ < 0) {
     size_t input_dim = inputs_shape_.at(0).size();
-    axis_index = static_cast<int32_t>(input_dim) + axis_;
+    axis_index = static_cast<int64_t>(input_dim) + axis_;
   }
   (void)input0_split.insert(input0_split.begin() + axis_index, 0);
   Shapes splittable_inputs = {input0_split};
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Generate strategies failed.";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << " : Generate strategies failed.";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << " : Successfully generated " << success << " strategy.";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 }  // namespace parallel
 }  // namespace mindspore

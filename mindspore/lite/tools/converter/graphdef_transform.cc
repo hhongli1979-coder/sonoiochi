@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,169 +15,185 @@
  */
 
 #include "tools/converter/graphdef_transform.h"
-#include <iostream>
 #include <string>
+#include <algorithm>
 #include "schema/model_generated.h"
-#include "utils/log_adapter.h"
-#include "src/common/op_utils.h"
+#include "src/common/log_adapter.h"
 #include "tools/converter/converter_flags.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_bn_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_scale_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_relu_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_relu6_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_biasadd_fusion_pass.h"
-// #include "tools/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/format_trans_fusion_pass.h"
-// #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
-// #include "tools/converter/legacy_optimizer/fusion/batchnorm_fold_fusion_pass.h"
-//
-// #include "tools/converter/legacy_optimizer/const_fold/add_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/cast_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/concat_v2_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/expand_dims_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/mul_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/range_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/reshape_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/rsqrt_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/shape_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/slice_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/stack_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/strided_slice_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/sub_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/tile_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/transpose_const_fold_pass.h"
-//
-#include "tools/converter/legacy_optimizer/node/weight_format_pass.h"
-#include "tools/converter/legacy_optimizer/graph/format_trans_pass.h"
+#include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
+#include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
+#include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
+#include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
+#include "tools/converter/legacy_optimizer/graph/batchnorm_convert_scale_pass.h"
 #include "tools/converter/legacy_optimizer/graph/isolated_node_remove_pass.h"
-#include "tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
+#include "tools/converter/legacy_optimizer/graph/dropout_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/topological_sort_pass.h"
-
-#include "tools/converter/converter.h"
+#include "tools/converter/legacy_optimizer/graph/tensor_quant_pass.h"
+#include "tools/converter/legacy_optimizer/graph/tensor_name_pass.h"
+#include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
+#include "tools/converter/legacy_optimizer/graph/set_unused_quant_param_to_default_pass.h"
+#include "tools/converter/legacy_optimizer/graph/switch_pass.h"
+#include "tools/converter/legacy_optimizer/graph/convert_fp32_to_fp16_pass.h"
+#include "tools/converter/legacy_optimizer/graph/subgraph_node_pass.h"
+#include "tools/converter/legacy_optimizer/graph/subgraph_tensor_pass.h"
+#include "tools/converter/legacy_optimizer/graph/nested_loop_expand_pass.h"
 
 using std::string;
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
+std::vector<schema::CNodeT *> GraphDefTransform::GetGraphNodes() {
+  std::vector<schema::CNodeT *> old_nodes{};
+  old_nodes.resize(graph_defT_->nodes.size());
+  std::transform(graph_defT_->nodes.begin(), graph_defT_->nodes.end(), old_nodes.begin(),
+                 [](const std::unique_ptr<schema::CNodeT> &node) { return node.get(); });
+  return old_nodes;
+}
+
 GraphDefTransform::GraphDefTransform() = default;
 
 GraphDefTransform::~GraphDefTransform() = default;
 
-void GraphDefTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
+void GraphDefTransform::SetGraphDef(schema::MetaGraphT *dst_def) { graph_defT_ = dst_def; }
 
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
   STATUS status;
-  //  // constant folding
-  //  {
-  //    Optimizer topologicalSortOptimizer;
-  //    topologicalSortOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-  //    status = topologicalSortOptimizer.Run(graphDefT);
-  //    if (status != RET_OK) {
-  //      MS_LOG(ERROR)<<"Run topologicalSortOptimizer graphPasses Failed";
-  //      return status;
-  //    }
-  //    Optimizer constFoldOptimizer;
-  //    constFoldOptimizer.AddPass(new (std::nothrow) AddConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) CastConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) ConcatV2ConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) ExpandDimsConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) MulConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) RangeConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) ReshapeConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) RsqrtConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) ShapeConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) SliceConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) StackConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) StridedSliceConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) SubConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) TileConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) TransposeConstFoldPass());
-  //    constFoldOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-  //    status = constFoldOptimizer.Run(graphDefT);
-  //    if (status != RET_OK && status != RET_NO_CHANGE) {
-  //      MS_LOG(ERROR) << "Run constFoldOptimizer graphPasses Failed";
-  //      return status;
-  //    }
-  //  }
-
-  // fusion
   {
-    Optimizer fusionOptimizer;
-    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    status = fusionOptimizer.Run(graphDefT);
+    auto old_nodes = GetGraphNodes();
+    Optimizer unused_op_remove_optimizer;
+    if (!ctx.trainModel) {
+      unused_op_remove_optimizer.AddPass(new DropoutNodeRemovePass());
+    }
+    unused_op_remove_optimizer.AddPass(new IsolatedNodeRemovePass());
+    unused_op_remove_optimizer.AddPass(new SubgraphNodePass(old_nodes));
+    status = unused_op_remove_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
+      MS_LOG(ERROR) << "Run unused_op_remove_optimizer graphPasses Failed";
       return status;
     }
   }
 
-  // weight format trans
-  if (ctx.formatTrans) {
-    Optimizer weightFormatOptimizer;
-    auto weightFormatPass = new (std::nothrow) WeightFormatPass();
-    if (weightFormatPass == nullptr) {
-      MS_LOG(ERROR) << "new weightFormatPass failed";
-      return RET_ERROR;
+  // format transpose global optimize
+  {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer format_trans_optimizer;
+    if (!ctx.trainModel && ctx.fmk != converter::FmkType_ONNX) {
+      format_trans_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+      format_trans_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     }
-    weightFormatPass->SetQuantType(ctx.quantType);
-    weightFormatPass->SetFmkType(ctx.fmk);
-    weightFormatOptimizer.AddPass(weightFormatPass);
-    status = weightFormatOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run weightFormatOptimizer graphPasses Failed";
+    status = format_trans_optimizer.Run(graph_defT_);
+    if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
+      MS_LOG(ERROR) << "Run format_trans_optimizer graphPasses Failed";
       return status;
     }
   }
 
-  // format transform
-  if (ctx.formatTrans) {
-    Optimizer formatTransOptimizer;
-    auto formatTransPass = new (std::nothrow) FormatTransPass();
-    if (formatTransPass == nullptr) {
-      MS_LOG(ERROR) << "new formatTransPass failed";
-      return RET_ERROR;
-    }
-    formatTransPass->SetQuantType(ctx.quantType);
-    formatTransPass->SetFmk(ctx.fmk);
-    formatTransOptimizer.AddPass(formatTransPass);
-    formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
-    formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    //    if (ctx.quantType == QuantType_AwareTrainning) {
-    //      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
-    //    }
-    status = formatTransOptimizer.Run(graphDefT);
+  // node replace
+  if (!ctx.trainModel) {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer replace_optimizer;
+    replace_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    replace_optimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass(ctx.fmk));
+    replace_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    replace_optimizer.AddPass(new SubgraphNodePass(old_nodes));
+    status = replace_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
+      MS_LOG(ERROR) << "Run replace_optimizer BatchNormConvertScalePass Failed";
+      return status;
+    }
+  }
+
+  // node fusion
+  {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer fusion_optimizer;
+    fusion_optimizer.AddPass(new (std::nothrow) MulAddFusionPass());
+    fusion_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    fusion_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    status = fusion_optimizer.Run(graph_defT_);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run fusion_optimizer graphPasses Failed";
+      return status;
+    }
+  }
+
+  // quantization
+  if (ctx.fmk != converter::FmkType_TF) {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer tensor_quant_optimizer;
+    tensor_quant_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    tensor_quant_optimizer.AddPass(new (std::nothrow) InferQuantParamPass());
+    tensor_quant_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    tensor_quant_optimizer.AddPass(new (std::nothrow) TensorQuantPass());
+    tensor_quant_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    status = tensor_quant_optimizer.Run(graph_defT_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "DoQuantize failed!";
+      return status;
+    }
+  }
+
+  // quantization
+  if (ctx.fmk != converter::FmkType_TF) {
+    // init old node indices
+    Optimizer quant_node_optimizer;
+    quant_node_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    auto old_nodes = GetGraphNodes();
+    quant_node_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    quant_node_optimizer.AddPass(new (std::nothrow) DTypeTransPass(ctx.inputDataType, ctx.outputDataType));
+    quant_node_optimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
+    quant_node_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    quant_node_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    status = quant_node_optimizer.Run(graph_defT_);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run quant_node_optimizer graphPasses Failed";
+      return status;
+    }
+  }
+
+  // controlflow pass
+  {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer switch_optimizer;
+    switch_optimizer.AddPass(new (std::nothrow) SwitchPass());
+    switch_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    switch_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    switch_optimizer.AddPass(new (std::nothrow) SubgraphTensorPass());
+    status = switch_optimizer.Run(graph_defT_);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run switch_optimizer Failed";
       return status;
     }
   }
 
   {
-    Optimizer unusedOpRemoveOptimizer;
-    unusedOpRemoveOptimizer.AddPass(new UnusedNodeRemovePass());
-    unusedOpRemoveOptimizer.AddPass(new IsolatedNodeRemovePass());
-    status = unusedOpRemoveOptimizer.Run(graphDefT);
+    Optimizer nested_loop_optimizer;
+    auto old_nodes = GetGraphNodes();
+    nested_loop_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    nested_loop_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    nested_loop_optimizer.AddPass(new (std::nothrow) NestedLoopExpandPass());
+    status = nested_loop_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run unusedOpRemoveOptimizer graphPasses Failed";
+      MS_LOG(ERROR) << "Run nested_loop_optimizer graphPasses Failed";
       return status;
     }
   }
-  // topological sorting
+
   {
-    Optimizer topologicalOptimizer;
-    topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    status = topologicalOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
+    Optimizer forming_model_optimizer;
+    forming_model_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    forming_model_optimizer.AddPass(new (std::nothrow) SetUnusedQuantParamToDefaultPass());
+    forming_model_optimizer.AddPass(new (std::nothrow) TensorNamePass());
+    forming_model_optimizer.AddPass(new (std::nothrow) ConvertFP32ToFP16Pass(ctx.saveFP16));
+    status = forming_model_optimizer.Run(graph_defT_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Run InferShapeOptimizer graphPasses Failed.";
       return status;
     }
   }
   return RET_OK;
 }
-}  // namespace lite
-}  // namespace mindspore
-
+}  // namespace mindspore::lite

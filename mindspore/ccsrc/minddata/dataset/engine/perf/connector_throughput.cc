@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <fstream>
+#include <sys/stat.h>
 #include <iterator>
 #include <algorithm>
 #include <memory>
@@ -34,13 +34,13 @@ int ConnectorThroughput::InitNodes() {
 }
 // Sample action
 Status ConnectorThroughput::Sample() {
-  std::vector<int64_t> out_buffer_count_row(n_nodes_);
+  std::vector<int64_t> out_row_count_row(n_nodes_);
   std::vector<double> throughput_row(n_nodes_);
   TimePoint cur_time;  // initialised inside the loop, used outside the loop to update prev sample time.
   auto col = 0;
   for (const auto &node : *tree_) {
-    auto cur_out_buffer_count = node.ConnectorOutBufferCount();
-    out_buffer_count_row[col] = cur_out_buffer_count;
+    auto cur_out_rows_count = node.ConnectorOutRowsCount();
+    out_row_count_row[col] = cur_out_rows_count;
     auto sz = timestamps_.size();
     cur_time = std::chrono::steady_clock::now();
     double dt = 0;
@@ -48,9 +48,9 @@ Status ConnectorThroughput::Sample() {
       auto _dt = std::chrono::duration_cast<std::chrono::microseconds>(timestamps_[0][sz - 1] - timestamps_[0][sz - 2]);
       dt = std::chrono::duration<double>(_dt).count();
     }
-    auto prev_out_buffer_count = out_buffer_count_table_[col][out_buffer_count_table_.size() - 1];
+    auto prev_out_rows_count = out_row_count_table_[col][out_row_count_table_.size() - 1];
     if (dt != 0) {
-      auto thr = (cur_out_buffer_count - prev_out_buffer_count) / (1000 * dt);
+      auto thr = (cur_out_rows_count - prev_out_rows_count) / (1000 * dt);
       throughput_row[col] = thr;
     } else {
       throughput_row[col] = 0;
@@ -60,7 +60,7 @@ Status ConnectorThroughput::Sample() {
   std::vector<TimePoint> v = {cur_time};  // temporary fix
   timestamps_.AddSample(v);
   // Push new row of sample
-  out_buffer_count_table_.AddSample(out_buffer_count_row);
+  out_row_count_table_.AddSample(out_row_count_row);
   throughput_.AddSample(throughput_row);
   return Status::OK();
 }
@@ -75,8 +75,11 @@ json ConnectorThroughput::ParseOpInfo(const DatasetOp &node, const std::vector<d
   json_node["op_type"] = node.Name();
   json_node["num_workers"] = node.num_workers();
   json metrics;
-  metrics["output_queue"] = {{"throughput", thr}};
-
+  // DeviceQueueOp is a special op,it is not inlined but its output queue is invalid.
+  // So we should not output its connector throughput.
+  if (!node.inlined() && node.Name() != "DeviceQueueOp") {
+    metrics["output_queue"] = {{"throughput", thr}};
+  }
   json_node["metrics"] = metrics;
   if (!children_id.empty()) {
     json_node["children"] = children_id;
@@ -86,10 +89,12 @@ json ConnectorThroughput::ParseOpInfo(const DatasetOp &node, const std::vector<d
 }
 
 // Save profiling data to file
+// If the file is already exist (created by other sampling node), simply add the data to metrics field.
 Status ConnectorThroughput::SaveToFile() {
-  std::ofstream os(file_path_);
   json output;
-  output["sampling_interval"] = 10;
+  RETURN_IF_NOT_OK(ReadJson(&output));
+
+  Path path = Path(file_path_);
   // Traverse the ExecutionTree for JSON node generation
   int col = 0;
   for (auto &node : *tree_) {
@@ -97,16 +102,42 @@ Status ConnectorThroughput::SaveToFile() {
     for (auto i = 0; i < throughput_.size(); i++) {
       throughput.push_back(throughput_[col][i]);
     }
-    json json_node = ParseOpInfo(node, throughput);
-    output["op_info"].push_back(json_node);
+
+    if (!path.Exists()) {
+      json json_node = ParseOpInfo(node, throughput);
+      output["op_info"].push_back(json_node);
+    } else {
+      if (!node.inlined() && node.Name() != "DeviceQueueOp") {
+        auto &ops_data = output["op_info"];
+        ops_data[col]["metrics"]["output_queue"]["throughput"] = throughput;
+      }
+    }
     col++;
   }
+
+  // Discard the content of the file when opening.
+  std::ofstream os(file_path_, std::ios::trunc);
   os << output;
   return Status::OK();
 }
+
 Status ConnectorThroughput::Init(const std::string &dir_path, const std::string &device_id) {
-  file_path_ = (Path(dir_path) / Path("pipeline_profiling_" + Name() + "_" + device_id + ".json")).toString();
+  file_path_ = (Path(dir_path) / Path("pipeline_profiling_" + device_id + ".json")).toString();
   return Status::OK();
 }
+
+Status ConnectorThroughput::ChangeFileMode() {
+  if (file_path_.empty()) {
+    return Status::OK();
+  }
+
+  if (chmod(common::SafeCStr(file_path_), S_IRUSR | S_IWUSR) == -1) {
+    std::string err_str = "Change file mode failed," + file_path_;
+    return Status(StatusCode::kMDUnexpectedError, err_str);
+  }
+  return Status::OK();
+}
+
+Status ConnectorThroughput::Analyze() { return Status::OK(); }
 }  // namespace dataset
 }  // namespace mindspore

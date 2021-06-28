@@ -14,58 +14,76 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_split_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_split_parser.h"
+#include <map>
+#include "ops/split.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                schema::CNodeT *op,
-                                TensorCache *tensor_cache,
-                                bool quantizedModel) {
-  MS_LOG(INFO) << "parse TfliteSplitParser";
-  std::unique_ptr<schema::SplitT> attr(new schema::SplitT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsSplitOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
-    return RET_NULL_PTR;
-  }
+ops::PrimitiveC *TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::Split>();
 
-  const auto tensor_shape = tfliteTensors[tfliteOp->inputs[1]].get()->shape;
-  auto axis =
-      *(reinterpret_cast<int32_t *>(tfliteModelBuffer[tfliteTensors[tfliteOp->inputs[0]]->buffer]->data.data()));
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsSplitOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op split attr failed";
+    return nullptr;
+  }
+  auto num_splits = tflite_attr->num_splits;
+  const auto &shape_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
+  if (shape_tensor == nullptr) {
+    MS_LOG(ERROR) << "shape_tensor is null";
+    return nullptr;
+  }
+  const auto tensor_shape = shape_tensor->shape;
+  const auto &axis_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
+  if (axis_tensor == nullptr) {
+    MS_LOG(ERROR) << "axis_tensor is null";
+    return nullptr;
+  }
+  auto &axis_buf_data = tflite_model->buffers.at(axis_tensor->buffer);
+  if (axis_buf_data == nullptr) {
+    MS_LOG(ERROR) << "buf_data is null";
+    return nullptr;
+  }
+  auto axis = *(reinterpret_cast<int32_t *>(axis_buf_data->data.data()));
   if (axis < 0) {
     axis += tensor_shape.size();
   }
-  if (axis >= tensor_shape.size()) {
-    MS_LOG(ERROR) << "axis value too large";
-    return RET_ERROR;
+  if (axis >= static_cast<int32_t>(tensor_shape.size())) {
+    MS_LOG(ERROR) << "axis value is too large";
+    return nullptr;
   }
-  attr->splitDim = axis;
-
-  auto num_splits = tflite_attr->num_splits;
-  if (tensor_shape[axis] % num_splits != 0) {
+  prim->set_axis(axis);
+  if (num_splits == 0) {
+    MS_LOG(ERROR) << "divide-by-zero error: num_splits should not be zero";
+    return nullptr;
+  }
+  if (tensor_shape.at(axis) % num_splits != 0 && tensor_shape.at(axis) / num_splits != 0) {
     MS_LOG(ERROR) << "num_splits can't divide tensor's length at axis " << axis;
-    return RET_ERROR;
+    return nullptr;
   }
-  attr->numberSplit = num_splits;
+  prim->set_output_num(num_splits);
+  std::vector<int64_t> size_splits;
+  if (tensor_shape[axis] / num_splits != 0) {
+    for (int i = 0; i < num_splits; i++) {
+      size_splits.push_back(tensor_shape[axis] / num_splits);
+    }
+  }
+  prim->set_size_splits(size_splits);
 
-  for (int i = 0; i < num_splits; i++) {
-    attr->sizeSplits.push_back(tensor_shape[axis] / num_splits);
-  }
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Split;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+  return prim.release();
 }
 
-TfliteNodeRegister g_TfliteSplitParser("Split", new TfliteSplitParser());
+TfliteNodeRegister g_tfliteSplitParser(tflite::BuiltinOperator_SPLIT, new TfliteSplitParser());
 }  // namespace lite
 }  // namespace mindspore

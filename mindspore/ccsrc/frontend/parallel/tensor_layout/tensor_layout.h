@@ -21,7 +21,9 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
+#include <functional>
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/tensor_layout/arrangement.h"
@@ -44,9 +46,17 @@ class TensorLayout {
 
   void set_skip_redistribution(bool flag) { skip_redistribution_ = flag; }
 
-  int32_t get_field_size() const { return field_size_; }
+  bool layout_transfer() const { return layout_transfer_; }
 
-  void set_field_size(int32_t field_size) { field_size_ = field_size; }
+  void set_layout_transfer(bool flag) { layout_transfer_ = flag; }
+
+  int64_t get_field_size() const { return field_size_; }
+
+  void set_field_size(int64_t field_size) { field_size_ = field_size; }
+
+  bool uniform_split() const { return uniform_split_; }
+
+  void set_uniform_split(bool flag) { uniform_split_ = flag; }
 
   Arrangement device_arrangement() const { return device_arrangement_; }
 
@@ -72,6 +82,8 @@ class TensorLayout {
 
   bool operator==(const TensorLayout &t1) const;
 
+  bool operator!=(const TensorLayout &t1) const;
+
   bool TensorShapeCanBeExpanded(const Arrangement &expanded_shape) const;
 
   std::shared_ptr<Arrangement> ComputeExpandedTensorShape(const Arrangement &expand_shape) const;
@@ -82,6 +94,32 @@ class TensorLayout {
 
   TensorLayout SqueezeShape() const;
 
+  TensorLayout TransferRepeatLayout() const;
+
+  Status GenerateOptShardSliceShape();
+
+  Shape opt_shard_slice_shape() { return opt_shard_slice_shape_; }
+
+  void set_opt_shard_group(std::string name) { opt_shard_group_ = std::move(name); }
+
+  std::string opt_shard_group() { return opt_shard_group_; }
+
+  void set_opt_shard_mirror_group(std::string name) { opt_shard_mirror_group_ = std::move(name); }
+
+  std::string opt_shard_mirror_group() { return opt_shard_mirror_group_; }
+
+  void set_opt_weight_shard_step(int32_t step) { opt_weight_shard_step_ = step; }
+
+  int32_t opt_weight_shard_step() { return opt_weight_shard_step_; }
+
+  void set_opt_weight_shard_size(int32_t size) { opt_weight_shard_size_ = size; }
+
+  int32_t opt_weight_shard_size() { return opt_weight_shard_size_; }
+
+  void set_is_shared_param(bool is_shared_param) { is_shared_param_ = is_shared_param; }
+
+  bool is_shared_param() { return is_shared_param_; }
+
   // Key for user data.
   constexpr static char key[] = "TLayout";
 
@@ -91,19 +129,27 @@ class TensorLayout {
   std::shared_ptr<Arrangement> ComputeArrangementByExpandedShape(const Arrangement &tensor_shape) const;
   bool IsValidTensorLayout() const;
   void RemoveElementEqualToOneInDeviceArrangement();
-  int32_t GetSliceDeviceDimensionByTensorDimensionIndex(uint32_t idx) const;
-  int32_t GetSliceNumByTensorDimensionIndex(uint32_t idx) const;
+  int64_t GetSliceDeviceDimensionByTensorDimensionIndex(uint64_t idx) const;
+  int64_t GetSliceNumByTensorDimensionIndex(uint64_t idx) const;
   bool TensorShapeDimensionIsDividedBySplitDeviceDimension() const;
-  int32_t GetTensorDimensionIndexByDeviceDimensionIndex(int64_t idx) const;
+  int64_t GetTensorDimensionIndexByDeviceDimensionIndex(int64_t idx) const;
 
   Arrangement device_arrangement_origin_;
-  Map tensor_map_origin_;
   Arrangement tensor_shape_origin_;
   Arrangement device_arrangement_;
-  Map tensor_map_;
   Arrangement tensor_shape_;
+  Map tensor_map_;
+  Map tensor_map_origin_;
   bool skip_redistribution_ = false;
+  bool uniform_split_ = true;
+  bool layout_transfer_ = false;
   int32_t field_size_ = 0;
+  Shape opt_shard_slice_shape_;
+  std::string opt_shard_group_ = "";         // for allgather
+  std::string opt_shard_mirror_group_ = "";  // for mirror ops
+  int32_t opt_weight_shard_step_ = 0;
+  int32_t opt_weight_shard_size_ = 0;
+  bool is_shared_param_ = false;
 };
 }  // namespace parallel
 }  // namespace mindspore

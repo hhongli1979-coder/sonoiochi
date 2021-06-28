@@ -16,16 +16,23 @@
 # ============================================================================
 """Providing interface methods."""
 import types
+import sys
 from collections import OrderedDict
 from functools import wraps
+
 from mindspore import context
 from mindspore import log as logger
-from .._c_expression import generate_key, Executor_, Tensor, MetaTensor, PynativeExecutor_
-from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_backend
 from .tensor import Tensor as MsTensor
+from .._c_expression import generate_key, Executor_, Tensor, MetaTensor, PynativeExecutor_
+from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
+from ..parallel._ps_context import _is_role_pserver
+from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
+    _get_parameter_broadcast, _get_pipeline_stages
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = {}
+
+BROADCAST_PHASE = "_broadcast_"
 
 
 def _convert_function_arguments(fn, *args):
@@ -107,6 +114,9 @@ class _MindSporeFunction:
         input_signature (Function): User defines signature to verify input.
         obj (Object): If function is a method, obj is the owner of function,
              else, obj is none.
+
+    Returns:
+        The result of pipeline running in graph mode.
     """
 
     def __init__(self, fn, input_signature=None, obj=None):
@@ -134,7 +144,7 @@ class _MindSporeFunction:
         _exec_init_graph(self.obj, init_phase)
 
     def compile(self, arguments_dict, method_name):
-        """Returns pipline for the given args."""
+        """Returns pipeline for the given args."""
         args_list = tuple(arguments_dict.values())
         arg_names = tuple(arguments_dict.keys())
 
@@ -172,9 +182,9 @@ class _MindSporeFunction:
         if key not in ms_compile_cache.keys():
             is_compile = False
             if self.obj is None:
-                is_compile = self._executor.compile(self.fn, args_list, phase, True)
+                is_compile = self._executor.compile(self.fn, args_list, phase, True, "")
             else:
-                is_compile = self._executor.compile(self.obj, args_list, phase, True)
+                is_compile = self._executor.compile(self.obj, args_list, phase, True, "")
             if not is_compile:
                 raise RuntimeError("Executor compile failed.")
             if context.get_context("enable_ge"):
@@ -188,7 +198,7 @@ class _MindSporeFunction:
 
     @_wrap_func
     def __call__(self, *args):
-        init_backend()
+        init_pipeline()
         converted, arguments_dict, parse_method = _convert_function_arguments(self.fn, *args)
         if not converted:
             raise RuntimeError('Process function parameter is failure')
@@ -201,7 +211,16 @@ class _MindSporeFunction:
 
         if context.get_context("precompile_only"):
             return None
-        return self._executor(args_list, phase)
+        new_inputs = []
+        for i in args_list:
+            if isinstance(i, Tensor):
+                new_inputs.append(i)
+            elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
+                new_inputs.append(i)
+        output = self._executor(tuple(new_inputs), phase)
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            _pynative_exec.set_graph_phase(phase)
+        return output
 
 
 def ms_function(fn=None, obj=None, input_signature=None):
@@ -214,49 +233,65 @@ def ms_function(fn=None, obj=None, input_signature=None):
         fn (Function): The Python function that will be run as a graph. Default: None.
         obj (Object): The Python Object that provides the information for identifying the compiled function.Default:
             None.
-        input_signature (MetaTensor): The MetaTensor which describes the input arguments. The MetaTensor specifies
-            the shape and dtype of the Tensor and they will be supplied to this function. If input_signature
-            is specified, each input to `fn` must be a `Tensor`. And the input parameters of `fn` cannot accept
-            `**kwargs`. The shape and dtype of actual inputs should keep the same as input_signature. Otherwise,
-            TypeError will be raised. Default: None.
+        input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor
+            will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
+            And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
+            keep the same as input_signature. Otherwise, TypeError will be raised. Default: None.
 
     Returns:
         Function, if `fn` is not None, returns a callable function that will execute the compiled function; If `fn` is
         None, returns a decorator and when this decorator invokes with a single `fn` argument, the callable function is
         equal to the case when `fn` is not None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> def tensor_add(x, y):
-        >>>     z = F.tensor_add(x, y)
-        >>>     return z
-        >>>
-        >>> @ms_function
-        >>> def tensor_add_with_dec(x, y):
-        >>>     z = F.tensor_add(x, y)
-        >>>     return z
-        >>>
-        >>> @ms_function(input_signature=(MetaTensor(mindspore.float32, (1, 1, 3, 3)),
-        >>>                               MetaTensor(mindspore.float32, (1, 1, 3, 3))))
-        >>> def tensor_add_with_sig(x, y):
-        >>>     z = F.tensor_add(x, y)
-        >>>     return z
-        >>>
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import ms_function
+        ...
         >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> y = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
-        >>>
+        ...
+        >>> # create a callable MindSpore graph by calling ms_function
+        >>> def tensor_add(x, y):
+        ...     z = x + y
+        ...     return z
+        ...
         >>> tensor_add_graph = ms_function(fn=tensor_add)
         >>> out = tensor_add_graph(x, y)
+        ...
+        >>> # create a callable MindSpore graph through decorator @ms_function
+        >>> @ms_function
+        ... def tensor_add_with_dec(x, y):
+        ...     z = x + y
+        ...     return z
+        ...
         >>> out = tensor_add_with_dec(x, y)
+        ...
+        >>> # create a callable MindSpore graph through decorator @ms_function with input_signature parameter
+        >>> @ms_function(input_signature=(Tensor(np.ones([1, 1, 3, 3]).astype(np.float32)),
+        ...                               Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))))
+        ... def tensor_add_with_sig(x, y):
+        ...     z = x + y
+        ...     return z
+        ...
         >>> out = tensor_add_with_sig(x, y)
     """
 
     def wrap_mindspore(func):
         @wraps(func)
         def staging_specialize(*args):
+            input_args = args
             process_obj = obj
             if args and not isinstance(args[0], MsTensor) and hasattr(args[0], func.__name__):
+                input_args = args[1:]
                 process_obj = args[0]
-            return _MindSporeFunction(func, input_signature, process_obj)(*args)
+            out = _MindSporeFunction(func, input_signature, process_obj)(*args)
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                _pynative_exec.grad_ms_function(out, *input_args)
+            return out
 
         return staging_specialize
 
@@ -280,34 +315,114 @@ def _generate_pip_args(obj, *args, method="construct"):
     return args_names, args_list
 
 
+def _get_auto_split_param_names(parameter_layout_dict):
+    auto_split_param_names = []
+    for key, value in parameter_layout_dict.items():
+        for dim in value[1]:
+            if dim != -1:
+                auto_split_param_names.append(key)
+                break
+    return auto_split_param_names
+
+
+def _build_broadcast_graph(broadcast_params_dict, broadcast_phase):
+    """Build broadcast graph."""
+    from mindspore.nn.wrap.cell_wrapper import _BroadCastCell
+
+    if not broadcast_params_dict:
+        broadcast_params_dict = {}
+    broadcast_params = []
+    for param in broadcast_params_dict.values():
+        broadcast_params.append(Tensor(param.asnumpy()))
+    _broadcast_net = _BroadCastCell(broadcast_params)
+    _broadcast_net.phase = broadcast_phase
+    broadcasted_params = _broadcast_net()
+    for param_name, param in zip(broadcast_params_dict.keys(), broadcasted_params):
+        broadcast_params_dict[param_name].set_data(param)
+
+
+def _parameter_broadcast(obj, auto_parallel_mode):
+    """Parameter broadcast."""
+    auto_split_param_names = []
+    if auto_parallel_mode:
+        auto_split_param_names = _get_auto_split_param_names(obj.parameter_layout_dict)
+
+    broadcast_params_dict = obj.parameters_broadcast_dict()
+    if auto_split_param_names and broadcast_params_dict:
+        broadcast_params_dict = OrderedDict()
+        for param_name, param in obj.parameters_broadcast_dict().items():
+            if param_name not in auto_split_param_names:
+                broadcast_params_dict[param_name] = param
+    broadcast_phase = "_broadcast_subgraph"
+    _build_broadcast_graph(broadcast_params_dict, broadcast_phase)
+
+
 class _PynativeExecutor:
     """
-    An pynative executor used to compile/manage/run graph.
+    A pynative executor used to compile/manage/run single op.
+
+    The main functions include: construct op graph, compile op graph, auto grad and run op graph.
+
+    Args:
+        obj (Object): The python network that will be run in pynative mode.
+        args (Tuple(Tensor...)): The inputs of network in tuple form.
 
     Returns:
-        Graph, return the result of pipeline running.
+        gradients (Tuple(Tensor...)): The gradients of network parameters and inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
 
     def __init__(self):
         self._executor = PynativeExecutor_.get_instance()
 
-    def new_graph(self, obj, *args):
-        self._executor.new_graph(obj, *args)
+    def new_graph(self, obj, *args, **kwargs):
+        self._executor.new_graph(obj, *args, *(kwargs.values()))
 
-    def end_graph(self, obj, output, *args):
-        self._executor.end_graph(obj, output, *args)
+    def end_graph(self, obj, output, *args, **kwargs):
+        self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
-    def grad(self, grad, obj, weights, *args):
-        self._executor.grad_net(grad, obj, weights, *args)
+    def check_graph(self, obj, *args, **kwargs):
+        return self._executor.check_graph(obj, *args, *(kwargs.values()))
 
-    def clear(self, flag=""):
-        self._executor.clear(flag)
+    def check_run(self, obj, *args, **kwargs):
+        return self._executor.check_run(obj, *args, *(kwargs.values()))
+
+    def grad(self, grad, obj, weights, *args, **kwargs):
+        self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
+
+    def del_cell(self, cell_id=""):
+        self._executor.clear_cell(cell_id)
+
+    def clear_grad(self, obj, *args, **kwargs):
+        self._executor.clear_grad(obj, *args, *(kwargs.values()))
+
+    def sync(self):
+        self._executor.sync()
+
+    def grad_ms_function(self, output, *args):
+        self._executor.grad_ms_function(output, *args)
+
+    def set_graph_phase(self, phase):
+        self._executor.set_graph_phase(phase)
 
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
-    def __call__(self, *args):
-        return self._executor(args, "")
+    def enter_construct(self, cell):
+        self._executor.enter_construct(cell)
+
+    def leave_construct(self, cell):
+        self._executor.leave_construct(cell)
+
+    def parameter_broadcast(self, obj, phase, auto_parallel_mode):
+        if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
+            _parameter_broadcast(obj, auto_parallel_mode)
+
+    def __call__(self, obj, *args, **kwargs):
+        args = args + tuple(kwargs.values())
+        return self._executor(obj, args)
 
 
 class _Executor:
@@ -315,6 +430,10 @@ class _Executor:
     An executor used to compile/manage/run graph.
 
     Including data_graph, train_graph, eval_graph and predict graph.
+
+    Args:
+        obj (Function/Cell): The function or cell instance need compile.
+        args (tuple): Function or cell input arguments.
 
     Returns:
         Graph, return the result of pipeline running.
@@ -325,7 +444,8 @@ class _Executor:
         self.is_init = False
         self._executor = Executor_.get_instance()
         self.compile_cache = {}
-        self.phase_prefix = ""
+        self._executor.set_py_exe_path(sys.executable)
+        self.queue_name = ""
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset'):
@@ -352,6 +472,7 @@ class _Executor:
                                  input_indexs=input_indexs,
                                  phase=phase):
             raise RuntimeError("Failure to init and dataset subgraph!")
+        self.queue_name = queue_name
         return True
 
     def _build_data_graph(self, obj, phase):
@@ -381,27 +502,33 @@ class _Executor:
             Str, the full phase of the cell.
             Bool, if the graph has been compiled before, return False, else return True.
         """
-        obj.check_names()
+
         args_names, args_list = _generate_pip_args(obj, *args)
         dic = dict(zip(args_names, args_list))
         key = generate_key(phase, dic)
-        self.phase_prefix = str(key[1])
-        if phase == 'export':
-            phase = phase + '.' + self.phase_prefix + '.' + str(obj.create_time)
+        obj.phase_prefix = str(key[1])
+        if 'export' in phase:
+            phase = phase + '.' + obj.phase_prefix + '.' + str(obj.create_time)
         else:
-            phase = self.phase_prefix + phase + '.' + str(obj.create_time)
-        enable_debug_runtime = context.get_context("enable_debug_runtime")
-        enable_ge = context.get_context("enable_ge")
-
-        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-
-        self._set_dataset_mode(args_list)
+            phase = obj.phase_prefix + phase + '.' + str(obj.create_time)
 
         if phase in self.compile_cache.keys():
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
-        result = self._executor.compile(obj, args_list, phase, use_vm)
+        obj.check_names()
+        _check_full_batch()
+        self._set_dataset_mode(args_list)
+
+        is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
+        if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
+            args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
+            _, args_list = _generate_pip_args(obj, *args_full)
+
+        enable_debug_runtime = context.get_context("enable_debug_runtime")
+        enable_ge = context.get_context("enable_ge")
+        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
+        result = self._executor.compile(obj, args_list, phase, use_vm, self.queue_name)
         self.compile_cache[phase] = phase
         if not result:
             raise RuntimeError("Executor compile failed.")
@@ -409,21 +536,11 @@ class _Executor:
 
         if graph is None:
             logger.error("%r graph compile failed.", phase)
+
+        self._auto_parallel_process(obj, phase, is_sink_mode, auto_parallel_mode, *args)
+
         if not do_convert:
             return phase, True
-
-        if auto_parallel_mode:
-            obj.parameter_layout_dict = self._executor.get_parameter_layout(phase)
-        replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
-        if not enable_debug_runtime or enable_ge:
-            if auto_parallel_mode:
-                obj.load_parameter_slice(None)
-
-        self._updata_param_node_default_input(phase, replace)
-
-        # set parallel inputs in sink mode
-        if auto_parallel_mode and (args and isinstance(args[0], Tensor) and args[0].virtual_flag):
-            obj.set_parallel_input_with_inputs(*args)
 
         # the following GE init process is not needed when use vm or ms backend
         if enable_ge:
@@ -432,21 +549,48 @@ class _Executor:
             if "export" not in phase:
                 init_phase = "init_subgraph" + "." + str(obj.create_time)
                 _exec_init_graph(obj, init_phase)
-        elif not enable_ge and "export" in phase:
+        elif "export" in phase:
             self._build_data_graph(obj, phase)
+        elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
+            _parameter_broadcast(obj, auto_parallel_mode)
 
         return phase, True
+
+    def _auto_parallel_process(self, obj, phase, is_sink_mode, auto_parallel_mode, *args):
+        """compile graph in auto parallel mode."""
+        if not auto_parallel_mode:
+            replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
+            self._updata_param_node_default_input(phase, replace)
+            return
+
+        obj.parameter_layout_dict = self._executor.get_parameter_layout(phase)
+        obj.parallel_parameter_name_list = self._executor.get_parallel_parameter_name_list(phase)
+        replace = obj.init_parameters_data(auto_parallel_mode=True)
+        if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
+            obj.remove_redundant_parameters()
+        if not context.get_context("enable_debug_runtime") or context.get_context("enable_ge"):
+            obj.load_parameter_slice(None)
+
+        self._updata_param_node_default_input(phase, replace)
+
+        # set parallel inputs in sink mode
+        if is_sink_mode:
+            obj.set_parallel_input_with_inputs(*args)
 
     def _updata_param_node_default_input(self, phase, replace):
         new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
         return self._executor.updata_param_node_default_input(phase, new_param)
 
-    def _get_strategy(self, obj):
-        real_phase = self.phase_prefix + obj.phase + '.' + str(obj.create_time)
+    def _get_shard_strategy(self, obj):
+        real_phase = obj.phase_prefix + obj.phase + '.' + str(obj.create_time)
         return self._executor.get_strategy(real_phase)
 
+    def _get_num_parallel_ops(self, obj):
+        real_phase = obj.phase_prefix + obj.phase + '.' + str(obj.create_time)
+        return self._executor.get_num_parallel_ops(real_phase)
+
     def _get_allreduce_fusion(self, obj):
-        real_phase = self.phase_prefix + obj.phase + '.' + str(obj.create_time)
+        real_phase = obj.phase_prefix + obj.phase + '.' + str(obj.create_time)
         return self._executor.get_allreduce_fusion(real_phase)
 
     def has_compiled(self, phase='predict'):
@@ -462,7 +606,7 @@ class _Executor:
         return self._executor.has_compiled(phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only"):
+        if context.get_context("precompile_only") or _is_role_pserver():
             return None
         return self.run(obj, *args, phase=phase)
 
@@ -490,7 +634,7 @@ class _Executor:
         if phase == 'save':
             return self._executor((), phase + '.' + str(obj.create_time))
 
-        phase_real = self.phase_prefix + phase + '.' + str(obj.create_time)
+        phase_real = obj.phase_prefix + phase + '.' + str(obj.create_time)
         if self.has_compiled(phase_real):
             return self._exec_pip(obj, *args, phase=phase_real)
         raise KeyError('{} graph is not exist.'.format(phase_real))
@@ -498,10 +642,10 @@ class _Executor:
     def del_net_res(self, net_id):
         self._executor.del_net_res(net_id)
 
-    def _get_func_graph_proto(self, exec_id, ir_type="onnx_ir", use_prefix=False):
+    def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False):
         """Get graph proto from pipeline."""
         if use_prefix:
-            exec_id = self.phase_prefix + exec_id
+            exec_id = obj.phase_prefix + exec_id
         if self._executor.has_compiled(exec_id) is False:
             return None
         return self._executor.get_func_graph_proto(exec_id, ir_type)
@@ -515,7 +659,7 @@ class _Executor:
             graph_id (str): id of graph to be exported
         """
         from .._c_expression import export_graph
-        export_graph(file_name, 'GEIR', graph_id)
+        export_graph(file_name, 'AIR', graph_id)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""

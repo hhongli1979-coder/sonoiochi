@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "debug/common.h"
 #include "utils/ms_utils.h"
 #include "minddata/mindrecord/include/shard_error.h"
 #include "minddata/mindrecord/include/shard_page.h"
@@ -33,7 +34,9 @@ using mindspore::MsLogLevel::ERROR;
 namespace mindspore {
 namespace mindrecord {
 std::atomic<bool> thread_status(false);
-ShardHeader::ShardHeader() : shard_count_(0), header_size_(0), page_size_(0) { index_ = std::make_shared<Index>(); }
+ShardHeader::ShardHeader() : shard_count_(0), header_size_(0), page_size_(0), compression_size_(0) {
+  index_ = std::make_shared<Index>();
+}
 
 MSRStatus ShardHeader::InitializeHeader(const std::vector<json> &headers, bool load_dataset) {
   shard_count_ = headers.size();
@@ -54,6 +57,7 @@ MSRStatus ShardHeader::InitializeHeader(const std::vector<json> &headers, bool l
       ParseShardAddress(header["shard_addresses"]);
       header_size_ = header["header_size"].get<uint64_t>();
       page_size_ = header["page_size"].get<uint64_t>();
+      compression_size_ = header.contains("compression_size") ? header["compression_size"].get<uint64_t>() : 0;
     }
     if (SUCCESS != ParsePage(header["page"], shard_index, load_dataset)) {
       return FAILED;
@@ -64,7 +68,13 @@ MSRStatus ShardHeader::InitializeHeader(const std::vector<json> &headers, bool l
 }
 
 MSRStatus ShardHeader::CheckFileStatus(const std::string &path) {
-  std::ifstream fin(common::SafeCStr(path), std::ios::in | std::ios::binary);
+  auto realpath = Common::GetRealPath(path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << path;
+    return FAILED;
+  }
+
+  std::ifstream fin(realpath.value(), std::ios::in | std::ios::binary);
   if (!fin) {
     MS_LOG(ERROR) << "File does not exist or permission denied. path: " << path;
     return FAILED;
@@ -78,14 +88,14 @@ MSRStatus ShardHeader::CheckFileStatus(const std::string &path) {
   auto &io_seekg = fin.seekg(0, std::ios::end);
   if (!io_seekg.good() || io_seekg.fail() || io_seekg.bad()) {
     fin.close();
-    MS_LOG(ERROR) << "File seekg failed";
+    MS_LOG(ERROR) << "File seekg failed. path: " << path;
     return FAILED;
   }
 
   size_t file_size = fin.tellg();
   if (file_size < kMinFileSize) {
     fin.close();
-    MS_LOG(ERROR) << "File size %d is smaller than the minimum value.";
+    MS_LOG(ERROR) << "Invalid file. path: " << path;
     return FAILED;
   }
   fin.close();
@@ -101,7 +111,7 @@ std::pair<MSRStatus, json> ShardHeader::ValidateHeader(const std::string &path) 
   json json_header;
   std::ifstream fin(common::SafeCStr(path), std::ios::in | std::ios::binary);
   if (!fin.is_open()) {
-    MS_LOG(ERROR) << "File seekg failed";
+    MS_LOG(ERROR) << "File seekg failed. path: " << path;
     return {FAILED, json_header};
   }
 
@@ -115,7 +125,7 @@ std::pair<MSRStatus, json> ShardHeader::ValidateHeader(const std::string &path) 
 
   if (header_size > kMaxHeaderSize) {
     fin.close();
-    MS_LOG(ERROR) << "Header size is illegal.";
+    MS_LOG(ERROR) << "Invalid file content. path: " << path;
     return {FAILED, json_header};
   }
 
@@ -123,7 +133,7 @@ std::pair<MSRStatus, json> ShardHeader::ValidateHeader(const std::string &path) 
   std::vector<uint8_t> header_content(header_size);
   auto &io_read_content = fin.read(reinterpret_cast<char *>(&header_content[0]), header_size);
   if (!io_read_content.good() || io_read_content.fail() || io_read_content.bad()) {
-    MS_LOG(ERROR) << "File read failed";
+    MS_LOG(ERROR) << "File read failed. path: " << path;
     fin.close();
     return {FAILED, json_header};
   }
@@ -146,9 +156,12 @@ std::pair<MSRStatus, json> ShardHeader::BuildSingleHeader(const std::string &fil
     return {FAILED, json()};
   }
   json raw_header = ret.second;
+  uint64_t compression_size =
+    raw_header.contains("compression_size") ? raw_header["compression_size"].get<uint64_t>() : 0;
   json header = {{"shard_addresses", raw_header["shard_addresses"]},
                  {"header_size", raw_header["header_size"]},
                  {"page_size", raw_header["page_size"]},
+                 {"compression_size", compression_size},
                  {"index_fields", raw_header["index_fields"]},
                  {"blob_fields", raw_header["schema"][0]["blob_fields"]},
                  {"schema", raw_header["schema"][0]["schema"]},
@@ -343,6 +356,7 @@ std::vector<std::string> ShardHeader::SerializeHeader() {
       s += "\"index_fields\":" + index + ",";
       s += "\"page\":" + pages[shardId] + ",";
       s += "\"page_size\":" + std::to_string(page_size_) + ",";
+      s += "\"compression_size\":" + std::to_string(compression_size_) + ",";
       s += "\"schema\":" + schema + ",";
       s += "\"shard_addresses\":" + address + ",";
       s += "\"shard_id\":" + std::to_string(shardId) + ",";
@@ -693,8 +707,14 @@ std::pair<std::shared_ptr<Statistics>, MSRStatus> ShardHeader::GetStatisticByID(
 }
 
 MSRStatus ShardHeader::PagesToFile(const std::string dump_file_name) {
+  auto realpath = Common::GetRealPath(dump_file_name);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << dump_file_name;
+    return FAILED;
+  }
+
   // write header content to file, dump whatever is in the file before
-  std::ofstream page_out_handle(dump_file_name.c_str(), std::ios_base::trunc | std::ios_base::out);
+  std::ofstream page_out_handle(realpath.value(), std::ios_base::trunc | std::ios_base::out);
   if (page_out_handle.fail()) {
     MS_LOG(ERROR) << "Failed in opening page file";
     return FAILED;
@@ -713,8 +733,15 @@ MSRStatus ShardHeader::FileToPages(const std::string dump_file_name) {
   for (auto &v : pages_) {  // clean pages
     v.clear();
   }
+
+  auto realpath = Common::GetRealPath(dump_file_name);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << dump_file_name;
+    return FAILED;
+  }
+
   // attempt to open the file contains the page in json
-  std::ifstream page_in_handle(dump_file_name.c_str());
+  std::ifstream page_in_handle(realpath.value());
 
   if (!page_in_handle.good()) {
     MS_LOG(INFO) << "No page file exists.";
@@ -735,12 +762,12 @@ MSRStatus ShardHeader::FileToPages(const std::string dump_file_name) {
 MSRStatus ShardHeader::initialize(const std::shared_ptr<ShardHeader> *header_ptr, const json &schema,
                                   const std::vector<std::string> &index_fields, std::vector<std::string> &blob_fields,
                                   uint64_t &schema_id) {
-  if (nullptr == header_ptr) {
+  if (header_ptr == nullptr) {
     MS_LOG(ERROR) << "ShardHeader pointer is NULL.";
     return FAILED;
   }
   auto schema_ptr = Schema::Build("mindrecord", schema);
-  if (nullptr == schema_ptr) {
+  if (schema_ptr == nullptr) {
     MS_LOG(ERROR) << "Got unexpected error when building mindrecord schema.";
     return FAILED;
   }

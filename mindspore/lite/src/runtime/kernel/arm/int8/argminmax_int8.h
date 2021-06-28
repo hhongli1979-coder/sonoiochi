@@ -17,24 +17,28 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ARGMINMAX_INT8_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/base/arg_min_max_base.h"
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
+#include "nnacl/int8/quantize.h"
+#include "nnacl/int8/arg_min_max_int8.h"
+#include "nnacl/common_func.h"
+#include "include/errorcode.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class ArgMinMaxInt8CPUKernel : public ArgMinMaxBaseCPUKernel {
+class ArgMinMaxInt8CPUKernel : public InnerKernel {
  public:
-  ArgMinMaxInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : ArgMinMaxBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  ArgMinMaxInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                         const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
 
-  ~ArgMinMaxInt8CPUKernel() = default;
+  ~ArgMinMaxInt8CPUKernel() override;
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override;
+
  private:
-  QuantArg in_quant_arg_;
-  QuantArg out_quant_arg_;
+  QuantArg *in_quant_arg_ = nullptr;
+  QuantArg *out_quant_arg_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

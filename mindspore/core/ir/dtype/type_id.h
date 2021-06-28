@@ -19,9 +19,6 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_TYPE_ID_H_
 #define MINDSPORE_CORE_IR_DTYPE_TYPE_ID_H_
 
-#include <unordered_map>
-#include <string>
-
 namespace mindspore {
 //
 // Supported meta type
@@ -81,7 +78,18 @@ enum TypeId : int {
   kNumberTypeFloat16,
   kNumberTypeFloat32,
   kNumberTypeFloat64,
-  kNumberTypeEnd
+  kNumberTypeComplex64,
+  kNumberTypeEnd,
+  //
+  // Monad Types
+  //
+  // Monad types is placed at the end of enum,
+  // in order to keep fit with the type of existing model on the lite side.
+  kMonadTypeBegin = kNumberTypeEnd,
+  kObjectTypeMonad,
+  kObjectTypeUMonad,
+  kObjectTypeIOMonad,
+  kMonadTypeEnd
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_DTYPE_TYPE_ID_H_

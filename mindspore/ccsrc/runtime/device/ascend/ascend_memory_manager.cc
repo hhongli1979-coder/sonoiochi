@@ -18,32 +18,51 @@
 #include "runtime/device/ascend/ascend_memory_pool.h"
 #include "utils/ms_context.h"
 #include "runtime/mem.h"
+#include "runtime/device/ascend/profiling/profiling_manager.h"
+#include "profiler/device/common/memory_profiling.h"
+
+using mindspore::device::ascend::ProfilingManager;
+using mindspore::profiler::MemoryProfiling;
+
 namespace mindspore {
 namespace device {
 namespace ascend {
-constexpr uint64_t kAscendDeviceMemGB = 30;
+constexpr uint64_t kAscendInitDeviceMemGB = 30;
+constexpr uint64_t kAscendMaxDeviceMemGB = 31;
 constexpr uint64_t kMemSizeGB = 30;
-constexpr uint64_t kAscendDeviceMemSize = (kAscendDeviceMemGB << kMemSizeGB);
-constexpr uint64_t kReservedMemorySize = 10 * 1024 * 1024;
+constexpr uint64_t kAscendDeviceMemSize = (kAscendInitDeviceMemGB << kMemSizeGB);
 
 void AscendMemoryManager::MallocDeviceMemory() {
   auto context_mem = GetDeviceMemSizeFromContext();
   device_mem_size_ = context_mem == 0 ? kAscendDeviceMemSize : context_mem;
   auto ret = rtMalloc(reinterpret_cast<void **>(&device_mem_base_), device_mem_size_, RT_MEMORY_HBM);
-
-  if (ret != RT_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << device_mem_size_ << "] fail, ret[" << ret << "]";
+  if (ret != ACL_RT_SUCCESS) {
+    if (ret == ACL_ERROR_RT_MEMORY_ALLOCATION) {
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      MS_LOG(EXCEPTION) << "Malloc device memory failed, size[" << device_mem_size_ << "], ret[" << ret << "]"
+                        << "Device " << device_id
+                        << " may be other processes occupying this card, check as: ps -ef|grep python";
+    } else {
+      MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << device_mem_size_ << "] fail, ret[" << ret << "]";
+    }
+  } else {
+    MS_LOG(INFO) << "Call rtMalloc to allocate device memory Success, size : " << device_mem_size_
+                 << " bytes , address : " << reinterpret_cast<void *>(device_mem_base_);
   }
+  AscendMemoryPool::GetInstance().Init(device_mem_base_, device_mem_size_, dynamic_mem_offset_);
+}
 
-  dynamic_mem_offset_ = device_mem_size_ - kReservedMemorySize;
-  AscendMemoryPool::GetInstance().set_device_mem_pool_base(device_mem_base_);
-  AscendMemoryPool::GetInstance().set_graph_dynamic_mem_offset(dynamic_mem_offset_);
+uint64_t AscendMemoryManager::GetDeviceMemSize() {
+  auto mem_size = GetDeviceMemSizeFromContext();
+  return mem_size == 0 ? kAscendDeviceMemSize : mem_size;
 }
 
 uint64_t AscendMemoryManager::GetDeviceMemSizeFromContext() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  auto variable_memory_max_size = context->variable_memory_max_size();
+  auto variable_memory_max_size = context->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
   if (variable_memory_max_size == "0") {
     return 0;
   }
@@ -55,8 +74,8 @@ uint64_t AscendMemoryManager::GetDeviceMemSizeFromContext() {
   auto gb_str = variable_memory_max_size.substr(0, pos);
   auto gb_var = std::stoull(gb_str);
   MS_LOG(INFO) << "variable_memory_max_size(GB):" << gb_var;
-  if (gb_var > kAscendDeviceMemGB || gb_var == 0) {
-    MS_LOG(EXCEPTION) << "Invalid allocate memory size:" << gb_var << " which should be in (0-30]GB";
+  if (gb_var > kAscendMaxDeviceMemGB || gb_var == 0) {
+    MS_LOG(EXCEPTION) << "Invalid allocate memory size:" << gb_var << " which should be in (0-31]GB";
   }
   return gb_var << kMemSizeGB;
 }
@@ -69,38 +88,44 @@ void AscendMemoryManager::FreeDeviceMemory() {
     }
     device_mem_base_ = nullptr;
   }
-  if (device_mem_pool_base_ != nullptr) {
-    auto ret = rtFree(device_mem_pool_base_);
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "rtFree mem size[" << device_mem_pool_size_ << "] fail, ret[" << ret << "]";
-    }
-    device_mem_pool_base_ = nullptr;
-  }
 }
 
 void AscendMemoryManager::ResetDynamicMemory() {
   total_dynamic_size_ = 0;
-  dynamic_mem_offset_ = device_mem_size_ - kReservedMemorySize;
+  dynamic_mem_offset_ = 0;
   AscendMemoryPool::GetInstance().set_graph_dynamic_mem_offset(dynamic_mem_offset_);
 }
+
+void AscendMemoryManager::ClearGlobalIdleMem() { AscendMemoryPool::GetInstance().ResetIdleMemBuf(); }
 
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
   auto align_size = GetCommonAlignSize(size);
   return AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
 }
 
-uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem) {
+uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
   size_t align_size = 0;
   if (communication_mem) {
     align_size = GetCommunicationAlignSize(size);
   } else {
     align_size = GetCommonAlignSize(size);
   }
-
   auto device_mem_pool_offset = AscendMemoryPool::GetInstance().device_mem_pool_offset();
-  MS_LOG(INFO) << "Malloc Memory: Static, total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
-               << "] memory pool[" << device_mem_pool_offset << "])"
-               << " malloc [" << align_size << "] communication_mem: " << communication_mem;
+  MS_LOG(INFO) << "Malloc Memory for Static: size[" << align_size << "], Memory statistics: total[" << device_mem_size_
+               << "] dynamic [" << total_dynamic_size_ << "] static [" << device_mem_size_ - device_mem_pool_offset
+               << "], Pool statistics: pool total size [" << AscendMemoryPool::GetInstance().total_mem_statistics()
+               << "] used [" << AscendMemoryPool::GetInstance().used_mem_statistics()
+               << "] communication_mem:" << communication_mem;
+
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable() && graph_id != kInvalidGraphId) {
+    auto node = MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
+    if (node == nullptr) {
+      node = MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
+      MS_LOG(INFO) << "Add graph memory node for static memory profiling, graph id is " << graph_id;
+    }
+
+    node->AddStaticMemorySize(SizeToUint(align_size));
+  }
 
   if (communication_mem) {
     // create protect area [kMemAlignSize -- data -- kMemAlignSize]
@@ -120,18 +145,14 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   }
 
   auto device_mem_pool_offset = AscendMemoryPool::GetInstance().device_mem_pool_offset();
-  MS_LOG(INFO) << "Malloc Memory: Dynamic, total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
-               << "] memory pool[" << device_mem_pool_offset << "])"
-               << " malloc [" << align_size << "] communication_mem: " << communication_mem;
-
-  if (dynamic_mem_offset_ < align_size) {
+  MS_LOG(INFO) << "Malloc Memory for Dynamic: size[" << align_size << "], Memory statistics: total[" << device_mem_size_
+               << "] dynamic[" << total_dynamic_size_ << "] static[" << device_mem_size_ - device_mem_pool_offset
+               << "] communication_mem: " << communication_mem;
+  auto offset = dynamic_mem_offset_;
+  auto new_offset = dynamic_mem_offset_ + align_size;
+  if (new_offset >= device_mem_pool_offset) {
     MS_LOG(EXCEPTION) << "Out of memory!!! total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
-                      << "]) malloc [" << align_size << "] failed!";
-  }
-  auto new_offset = dynamic_mem_offset_ - align_size;
-  if (new_offset <= device_mem_pool_offset) {
-    MS_LOG(EXCEPTION) << "Out of memory!!! total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
-                      << "] memory pool[" << device_mem_pool_offset << "])"
+                      << "] memory pool[" << device_mem_size_ - device_mem_pool_offset << "])"
                       << " malloc [" << align_size << "] failed!";
   }
   total_dynamic_size_ += align_size;
@@ -139,10 +160,25 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   AscendMemoryPool::GetInstance().set_graph_dynamic_mem_offset(dynamic_mem_offset_);
   if (communication_mem) {
     // create protect area [kMemAlignSize -- data -- kMemAlignSize]
-    return device_mem_base_ + dynamic_mem_offset_ + kMemAlignSize;
+    return device_mem_base_ + offset + kMemAlignSize;
   } else {
-    return device_mem_base_ + dynamic_mem_offset_;
+    return device_mem_base_ + offset;
   }
+}
+
+void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
+  MemoryManager::MallocSomasDynamicMem(graph);
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable()) {
+    somas_reuse_util_ptr_->ConvertToProfilingNode(graph->graph_id());
+  }
+}
+
+// communication memory: [512align_size + data + 512align_size]
+// return the pointer to the start of data address.
+uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
+  auto align_size = GetCommunicationAlignSize(size);
+  uint8_t *base_ptr = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
+  return base_ptr + kMemAlignSize;
 }
 }  // namespace ascend
 }  // namespace device

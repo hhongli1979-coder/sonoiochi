@@ -14,36 +14,17 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_flatten_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_flatten_parser.h"
+#include "ops/flatten.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
-                                schema::CNodeT *op) {
-  unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
-  int axis = 1;
-  for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto &attribute_name = onnx_node_attr.name();
-    if (attribute_name == "axis") {
-      axis = static_cast<int>(onnx_node_attr.i());
-    }
-  }
-  for (int i = 0; i < axis; ++i) {
-    attr->shape.emplace_back(0);
-  }
-  attr->shape.emplace_back(-1);
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Reshape;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+ops::PrimitiveC *OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Flatten>();
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxFlattenParser("Flatten", new OnnxFlattenParser());
 }  // namespace lite
 }  // namespace mindspore
-

@@ -23,7 +23,7 @@ import numpy as np
 
 from mindspore import log as logger
 from ..filewriter import FileWriter
-from ..shardutils import check_filename, SUCCESS, FAILED
+from ..shardutils import check_filename, ExceptionThread, SUCCESS, FAILED
 
 try:
     cv2 = import_module("cv2")
@@ -32,19 +32,20 @@ except ModuleNotFoundError:
 
 __all__ = ['MnistToMR']
 
+
 class MnistToMR:
     """
-    Class is for transformation from Mnist to MindRecord.
+    A class to transform from Mnist to MindRecord.
 
     Args:
-        source (str): directory which contain t10k-images-idx3-ubyte.gz,
-                      train-images-idx3-ubyte.gz, t10k-labels-idx1-ubyte.gz,
-                      train-labels-idx1-ubyte.gz.
+        source (str): directory that contains t10k-images-idx3-ubyte.gz,
+                      train-images-idx3-ubyte.gz, t10k-labels-idx1-ubyte.gz
+                      and train-labels-idx1-ubyte.gz.
         destination (str): the MindRecord file directory to transform into.
-        partition_number (int, optional): partition size (default=1).
+        partition_number (int, optional): partition size. Default: 1.
 
     Raises:
-        ValueError: If source/destination/partition_number is invalid.
+        ValueError: If `source`, `destination`, `partition_number` is invalid.
     """
 
     def __init__(self, source, destination, partition_number=1):
@@ -79,7 +80,8 @@ class MnistToMR:
 
     def _extract_images(self, filename):
         """Extract the images into a 4D tensor [image index, y, x, channels]."""
-        with gzip.open(filename) as bytestream:
+        real_file_path = os.path.realpath(filename)
+        with gzip.open(real_file_path) as bytestream:
             bytestream.read(16)
             buf = bytestream.read()
             data = np.frombuffer(buf, dtype=np.uint8)
@@ -88,7 +90,8 @@ class MnistToMR:
 
     def _extract_labels(self, filename):
         """Extract the labels into a vector of int64 label IDs."""
-        with gzip.open(filename) as bytestream:
+        real_file_path = os.path.realpath(filename)
+        with gzip.open(real_file_path) as bytestream:
             bytestream.read(8)
             buf = bytestream.read()
             labels = np.frombuffer(buf, dtype=np.uint8).astype(np.int64)
@@ -122,10 +125,10 @@ class MnistToMR:
 
     def _transform_train(self):
         """
-        Executes transformation from Mnist train part to MindRecord.
+        Execute transformation from Mnist train part to MindRecord.
 
         Returns:
-            SUCCESS/FAILED, whether successfully written into MindRecord.
+            MSRStatus, whether successfully written into MindRecord.
         """
         t0_total = time.time()
 
@@ -170,10 +173,10 @@ class MnistToMR:
 
     def _transform_test(self):
         """
-        Executes transformation from Mnist test part to MindRecord.
+        Execute transformation from Mnist test part to MindRecord.
 
         Returns:
-            SUCCESS/FAILED, whether successfully written into MindRecord.
+            MSRStatus, whether Mnist is successfully transformed to MindRecord.
         """
         t0_total = time.time()
 
@@ -217,12 +220,12 @@ class MnistToMR:
 
         return ret
 
-    def transform(self):
+    def run(self):
         """
-        Executes transformation from Mnist to MindRecord.
+        Execute transformation from Mnist to MindRecord.
 
         Returns:
-            SUCCESS/FAILED, whether successfully written into MindRecord.
+            MSRStatus, whether successfully written into MindRecord.
         """
         if not cv2:
             raise ModuleNotFoundError("opencv-python module not found, please use pip install it.")
@@ -233,3 +236,16 @@ class MnistToMR:
             return FAILED
 
         return SUCCESS
+
+    def transform(self):
+        """
+        Encapsulate the run function to exit normally
+        """
+
+        t = ExceptionThread(target=self.run)
+        t.daemon = True
+        t.start()
+        t.join()
+        if t.exitcode != 0:
+            raise t.exception
+        return t.res

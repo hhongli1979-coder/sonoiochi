@@ -15,7 +15,6 @@
  */
 #include "minddata/dataset/text/kernels/regex_tokenizer_op.h"
 #include <memory>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -23,14 +22,13 @@
 namespace mindspore {
 namespace dataset {
 
-const bool RegexTokenizerOp::kDefWithOffsets = false;
-
 Status RegexTokenizerOp::GetUnicodeSubstr(const icu::UnicodeString &input, const int &start, const int &len,
                                           std::string *out_utf8, icu::UnicodeString *out_unicode) const {
-  CHECK_FAIL_RETURN_UNEXPECTED((out_utf8 != nullptr || out_unicode != nullptr), "Wrong input");
+  CHECK_FAIL_RETURN_UNEXPECTED((out_utf8 != nullptr || out_unicode != nullptr), "RegexTokenizer: get token failed.");
   int total_len = input.length();
   int end = start + len;
-  CHECK_FAIL_RETURN_UNEXPECTED((start >= 0 && len > 0 && end <= total_len), "Out of range");
+  CHECK_FAIL_RETURN_UNEXPECTED((start >= 0 && len > 0 && end <= total_len),
+                               "RegexTokenizer: token offsets is out of range");
   icu::UnicodeString temp;
   input.extract(start, len, temp);
   if (out_utf8 != nullptr) {
@@ -48,9 +46,11 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
   UErrorCode status = U_ZERO_ERROR;
   out_tokens->clear();
   icu::RegexMatcher token_matcher(delim_pattern_, 0, status);
-  CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status), "Create icu RegexMatcher failed, you may input one error pattern");
+  CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status),
+                               "RegexTokenizer: create ICU RegexMatcher failed, you may input one error pattern");
   icu::RegexMatcher delim_matcher(keep_delim_pattern_, 0, status);
-  CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status), "Create icu RegexMatcher failed, you may input one error pattern");
+  CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status),
+                               "RegexTokenizer: create ICU RegexMatcher failed, you may input one error pattern");
 
   icu::UnicodeString utext(icu::UnicodeString::fromUTF8(text));
   token_matcher.reset(utext);
@@ -60,9 +60,9 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
   status = U_ZERO_ERROR;
   while (token_matcher.find(status) && U_SUCCESS(status)) {
     int deli_start_index = token_matcher.start(status);
-    CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status), "Get RegexMatcher matched start index failed");
+    CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status), "RegexTokenizer: get RegexMatcher matched start index failed");
     int deli_end_index = token_matcher.end(status);
-    CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status), "Get RegexMatcher matched start index failed");
+    CHECK_FAIL_RETURN_UNEXPECTED(U_SUCCESS(status), "RegexTokenizer: get RegexMatcher matched start index failed");
 
     // Add non-empty token
     int token_len = deli_start_index - token_start_index;
@@ -71,7 +71,7 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
       uint32_t token_offset = 0;
       RETURN_IF_NOT_OK(GetUnicodeSubstr(utext, token_start_index, token_len, &token));
       token_offset = token.length();
-      out_tokens->emplace_back(std::move(token));
+      (void)out_tokens->emplace_back(std::move(token));
       offsets_start->push_back(static_cast<uint32_t>(text_start_index));
       offsets_limit->push_back(static_cast<uint32_t>(text_start_index + token_offset));
       text_start_index += token_offset;
@@ -86,7 +86,7 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
       delim_matcher.reset(delim_str);
       delim_str_offset = delim_utf8_str.length();
       if (keep_delim_ && delim_matcher.matches(status) && U_SUCCESS(status)) {
-        out_tokens->emplace_back(std::move(delim_utf8_str));
+        (void)out_tokens->emplace_back(std::move(delim_utf8_str));
         offsets_start->push_back(static_cast<uint32_t>(text_start_index));
         offsets_limit->push_back(static_cast<uint32_t>(text_start_index + delim_str_offset));
       }
@@ -100,34 +100,17 @@ Status RegexTokenizerOp::GetRegexTokens(const std::string &text, std::vector<std
     uint32_t temp_offset = 0;
     RETURN_IF_NOT_OK(GetUnicodeSubstr(utext, token_start_index, utext.length() - token_start_index, &temp));
     temp_offset = temp.length();
-    out_tokens->emplace_back(std::move(temp));
+    (void)out_tokens->emplace_back(std::move(temp));
     offsets_start->push_back(static_cast<uint32_t>(text_start_index));
     offsets_limit->push_back(static_cast<uint32_t>(text_start_index + temp_offset));
   }
   return Status::OK();
 }
 
-Status RegexTokenizerOp::Compute(const TensorRow &input, TensorRow *output) {
-  IO_CHECK_VECTOR(input, output);
-  CHECK_FAIL_RETURN_UNEXPECTED(input.size() == 1, "Input should be one tensor");
-  if (input[0]->Rank() != 0 || input[0]->type() != DataType::DE_STRING) {
-    RETURN_STATUS_UNEXPECTED("The input tensor should be scalar string tensor");
-  }
-  std::string_view text;
-  std::vector<std::string> tokens;
-  std::vector<uint32_t> offsets_start;
-  std::vector<uint32_t> offsets_limit;
-  std::shared_ptr<Tensor> token_tensor, offsets_start_tensor, offsets_limit_tensor;
-  RETURN_IF_NOT_OK(input[0]->GetItemAt(&text, {}));
-  RETURN_IF_NOT_OK(GetRegexTokens(std::string(text.data(), text.size()), &tokens, &offsets_start, &offsets_limit));
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(std::move(tokens), &token_tensor));
-  output->push_back(token_tensor);
-  if (with_offsets_) {
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_start, &offsets_start_tensor));
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_limit, &offsets_limit_tensor));
-    output->push_back(offsets_start_tensor);
-    output->push_back(offsets_limit_tensor);
-  }
+Status RegexTokenizerOp::Tokenize(std::string_view str, std::vector<std::string> *splits,
+                                  std::vector<uint32_t> *offsets_start, std::vector<uint32_t> *offsets_limit) {
+  RETURN_IF_NOT_OK(GetRegexTokens(std::string(str.data(), str.size()), splits, offsets_start, offsets_limit));
+
   return Status::OK();
 }
 }  // namespace dataset

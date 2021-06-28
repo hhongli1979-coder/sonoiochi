@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,11 +20,10 @@ import os
 import numpy as np
 from numpy import random
 
+import cv2
 import mmcv
 import mindspore.dataset as de
-import mindspore.dataset.transforms.vision.c_transforms as C
-import mindspore.dataset.transforms.c_transforms as CC
-import mindspore.common.dtype as mstype
+import mindspore.dataset.vision.c_transforms as C
 from mindspore.mindrecord import FileWriter
 from src.config import config
 
@@ -73,6 +72,7 @@ def bbox_overlaps(bboxes1, bboxes2, mode='iou'):
     if exchange:
         ious = ious.T
     return ious
+
 
 class PhotoMetricDistortion:
     """Photo Metric Distortion"""
@@ -134,6 +134,7 @@ class PhotoMetricDistortion:
 
         return img, boxes, labels
 
+
 class Expand:
     """expand image"""
     def __init__(self, mean=(0, 0, 0), to_rgb=True, ratio_range=(1, 4)):
@@ -158,20 +159,49 @@ class Expand:
         boxes += np.tile((left, top), 2)
         return img, boxes, labels
 
+
 def rescale_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """rescale operation for image"""
     img_data, scale_factor = mmcv.imrescale(img, (config.img_width, config.img_height), return_scale=True)
     if img_data.shape[0] > config.img_height:
-        img_data, scale_factor2 = mmcv.imrescale(img_data, (config.img_height, config.img_width), return_scale=True)
+        img_data, scale_factor2 = mmcv.imrescale(img_data, (config.img_height, config.img_height), return_scale=True)
         scale_factor = scale_factor*scale_factor2
-    img_shape = np.append(img_shape, scale_factor)
-    img_shape = np.asarray(img_shape, dtype=np.float32)
+
     gt_bboxes = gt_bboxes * scale_factor
+    gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_data.shape[1] - 1)
+    gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_data.shape[0] - 1)
 
-    gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
-    gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
+    pad_h = config.img_height - img_data.shape[0]
+    pad_w = config.img_width - img_data.shape[1]
+    assert ((pad_h >= 0) and (pad_w >= 0))
 
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+    pad_img_data = np.zeros((config.img_height, config.img_width, 3)).astype(img_data.dtype)
+    pad_img_data[0:img_data.shape[0], 0:img_data.shape[1], :] = img_data
+
+    img_shape = (config.img_height, config.img_width, 1.0)
+    img_shape = np.asarray(img_shape, dtype=np.float32)
+
+    return  (pad_img_data, img_shape, gt_bboxes, gt_label, gt_num)
+
+def rescale_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
+    """rescale operation for image of eval"""
+    img_data, scale_factor = mmcv.imrescale(img, (config.img_width, config.img_height), return_scale=True)
+    if img_data.shape[0] > config.img_height:
+        img_data, scale_factor2 = mmcv.imrescale(img_data, (config.img_height, config.img_height), return_scale=True)
+        scale_factor = scale_factor*scale_factor2
+
+    pad_h = config.img_height - img_data.shape[0]
+    pad_w = config.img_width - img_data.shape[1]
+    assert ((pad_h >= 0) and (pad_w >= 0))
+
+    pad_img_data = np.zeros((config.img_height, config.img_width, 3)).astype(img_data.dtype)
+    pad_img_data[0:img_data.shape[0], 0:img_data.shape[1], :] = img_data
+
+    img_shape = np.append(img_shape, (scale_factor, scale_factor))
+    img_shape = np.asarray(img_shape, dtype=np.float32)
+
+    return  (pad_img_data, img_shape, gt_bboxes, gt_label, gt_num)
+
 
 def resize_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """resize operation for image"""
@@ -188,7 +218,8 @@ def resize_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
     gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
 
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+    return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+
 
 def resize_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
     """resize operation for image of eval"""
@@ -205,7 +236,8 @@ def resize_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
     gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
     gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
 
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+    return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+
 
 def impad_to_multiple_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """impad operation for image"""
@@ -213,11 +245,13 @@ def impad_to_multiple_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     img_data = img_data.astype(np.float32)
     return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
 
+
 def imnormalize_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """imnormalize operation for image"""
-    img_data = mmcv.imnormalize(img, [123.675, 116.28, 103.53], [58.395, 57.12, 57.375], True)
+    img_data = mmcv.imnormalize(img, np.array([123.675, 116.28, 103.53]), np.array([58.395, 57.12, 57.375]), True)
     img_data = img_data.astype(np.float32)
     return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+
 
 def flip_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """flip operation for image"""
@@ -229,33 +263,20 @@ def flip_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     flipped[..., 0::4] = w - gt_bboxes[..., 2::4] - 1
     flipped[..., 2::4] = w - gt_bboxes[..., 0::4] - 1
 
-    return  (img_data, img_shape, flipped, gt_label, gt_num)
+    return (img_data, img_shape, flipped, gt_label, gt_num)
 
-def flipped_generation(img, img_shape, gt_bboxes, gt_label, gt_num):
-    """flipped generation"""
-    img_data = img
-    flipped = gt_bboxes.copy()
-    _, w, _ = img_data.shape
-
-    flipped[..., 0::4] = w - gt_bboxes[..., 2::4] - 1
-    flipped[..., 2::4] = w - gt_bboxes[..., 0::4] - 1
-
-    return  (img_data, img_shape, flipped, gt_label, gt_num)
-
-def image_bgr_rgb(img, img_shape, gt_bboxes, gt_label, gt_num):
-    img_data = img[:, :, ::-1]
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
 
 def transpose_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """transpose operation for image"""
     img_data = img.transpose(2, 0, 1).copy()
-    img_data = img_data.astype(np.float16)
-    img_shape = img_shape.astype(np.float16)
-    gt_bboxes = gt_bboxes.astype(np.float16)
+    img_data = img_data.astype(np.float32)
+    img_shape = img_shape.astype(np.float32)
+    gt_bboxes = gt_bboxes.astype(np.float32)
     gt_label = gt_label.astype(np.int32)
     gt_num = gt_num.astype(np.bool)
 
     return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+
 
 def photo_crop_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """photo crop operation for image"""
@@ -264,12 +285,14 @@ def photo_crop_column(img, img_shape, gt_bboxes, gt_label, gt_num):
 
     return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
 
+
 def expand_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """expand operation for image"""
     expand = Expand()
     img, gt_bboxes, gt_label = expand(img, gt_bboxes, gt_label)
 
     return (img, img_shape, gt_bboxes, gt_label, gt_num)
+
 
 def preprocess_fn(image, box, is_training):
     """Preprocess function for dataset."""
@@ -278,13 +301,12 @@ def preprocess_fn(image, box, is_training):
         input_data = image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert
 
         if config.keep_ratio:
-            input_data = rescale_column(*input_data)
+            input_data = rescale_column_test(*input_data)
         else:
             input_data = resize_column_test(*input_data)
+        input_data = imnormalize_column(*input_data)
 
-        input_data = image_bgr_rgb(*input_data)
-
-        output_data = input_data
+        output_data = transpose_column(*input_data)
         return output_data
 
     def _data_aug(image, box, is_training):
@@ -307,23 +329,25 @@ def preprocess_fn(image, box, is_training):
         if not is_training:
             return _infer_data(image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert)
 
+        flip = (np.random.rand() < config.flip_ratio)
+        expand = (np.random.rand() < config.expand_ratio)
         input_data = image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert
 
-        expand = (np.random.rand() < config.expand_ratio)
         if expand:
             input_data = expand_column(*input_data)
-
         if config.keep_ratio:
             input_data = rescale_column(*input_data)
         else:
             input_data = resize_column(*input_data)
+        input_data = imnormalize_column(*input_data)
+        if flip:
+            input_data = flip_column(*input_data)
 
-        input_data = image_bgr_rgb(*input_data)
-
-        output_data = input_data
+        output_data = transpose_column(*input_data)
         return output_data
 
     return _data_aug(image, box, is_training)
+
 
 def create_coco_label(is_training):
     """Get image path and annotation from COCO."""
@@ -334,7 +358,7 @@ def create_coco_label(is_training):
     if is_training:
         data_type = config.train_data_type
 
-    #Classes need to train or test.
+    # Classes need to train or test.
     train_cls = config.coco_classes
     train_cls_dict = {}
     for i, cls in enumerate(train_cls):
@@ -375,6 +399,7 @@ def create_coco_label(is_training):
 
     return image_files, image_anno_dict
 
+
 def anno_parser(annos_str):
     """Parse annotation from string to list."""
     annos = []
@@ -382,6 +407,7 @@ def anno_parser(annos_str):
         anno = list(map(int, anno_str.strip().split(',')))
         annos.append(anno)
     return annos
+
 
 def filter_valid_data(image_dir, anno_path):
     """Filter valid image file, which both in image_dir and anno_path."""
@@ -403,6 +429,7 @@ def filter_valid_data(image_dir, anno_path):
             image_anno_dict[image_path] = anno_parser(line_split[1:])
             image_files.append(image_path)
     return image_files, image_anno_dict
+
 
 def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="fasterrcnn.mindrecord", file_num=8):
     """Create MindRecord file."""
@@ -429,57 +456,29 @@ def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="fast
     writer.commit()
 
 
-def create_fasterrcnn_dataset(mindrecord_file, batch_size=2, repeat_num=12, device_num=1, rank_id=0,
-                              is_training=True, num_parallel_workers=4):
-    """Creatr FasterRcnn dataset with MindDataset."""
+def create_fasterrcnn_dataset(mindrecord_file, batch_size=2, device_num=1, rank_id=0, is_training=True,
+                              num_parallel_workers=8, python_multiprocessing=False):
+    """Create FasterRcnn dataset with MindDataset."""
+    cv2.setNumThreads(0)
+    de.config.set_prefetch_size(8)
     ds = de.MindDataset(mindrecord_file, columns_list=["image", "annotation"], num_shards=device_num, shard_id=rank_id,
-                        num_parallel_workers=1, shuffle=is_training)
+                        num_parallel_workers=4, shuffle=is_training)
     decode = C.Decode()
-    ds = ds.map(input_columns=["image"], operations=decode, num_parallel_workers=1)
+    ds = ds.map(input_columns=["image"], operations=decode)
     compose_map_func = (lambda image, annotation: preprocess_fn(image, annotation, is_training))
-
-    hwc_to_chw = C.HWC2CHW()
-    normalize_op = C.Normalize((123.675, 116.28, 103.53), (58.395, 57.12, 57.375))
-    horizontally_op = C.RandomHorizontalFlip(1)
-    type_cast0 = CC.TypeCast(mstype.float32)
-    type_cast1 = CC.TypeCast(mstype.float16)
-    type_cast2 = CC.TypeCast(mstype.int32)
-    type_cast3 = CC.TypeCast(mstype.bool_)
 
     if is_training:
         ds = ds.map(input_columns=["image", "annotation"],
                     output_columns=["image", "image_shape", "box", "label", "valid_num"],
-                    columns_order=["image", "image_shape", "box", "label", "valid_num"],
-                    operations=compose_map_func, num_parallel_workers=num_parallel_workers)
-
-        flip = (np.random.rand() < config.flip_ratio)
-        if flip:
-            ds = ds.map(input_columns=["image"], operations=[normalize_op, type_cast0, horizontally_op],
-                        num_parallel_workers=12)
-            ds = ds.map(input_columns=["image", "image_shape", "box", "label", "valid_num"],
-                        operations=flipped_generation, num_parallel_workers=num_parallel_workers)
-        else:
-            ds = ds.map(input_columns=["image"], operations=[normalize_op, type_cast0],
-                        num_parallel_workers=12)
-        ds = ds.map(input_columns=["image"], operations=[hwc_to_chw, type_cast1],
-                    num_parallel_workers=12)
-
+                    column_order=["image", "image_shape", "box", "label", "valid_num"],
+                    operations=compose_map_func, python_multiprocessing=python_multiprocessing,
+                    num_parallel_workers=num_parallel_workers)
+        ds = ds.batch(batch_size, drop_remainder=True)
     else:
         ds = ds.map(input_columns=["image", "annotation"],
                     output_columns=["image", "image_shape", "box", "label", "valid_num"],
-                    columns_order=["image", "image_shape", "box", "label", "valid_num"],
+                    column_order=["image", "image_shape", "box", "label", "valid_num"],
                     operations=compose_map_func,
                     num_parallel_workers=num_parallel_workers)
-
-        ds = ds.map(input_columns=["image"], operations=[normalize_op, hwc_to_chw, type_cast1],
-                    num_parallel_workers=24)
-
-    # transpose_column from python to c
-    ds = ds.map(input_columns=["image_shape"], operations=[type_cast1])
-    ds = ds.map(input_columns=["box"], operations=[type_cast1])
-    ds = ds.map(input_columns=["label"], operations=[type_cast2])
-    ds = ds.map(input_columns=["valid_num"], operations=[type_cast3])
-    ds = ds.batch(batch_size, drop_remainder=True)
-    ds = ds.repeat(repeat_num)
-
+        ds = ds.batch(batch_size, drop_remainder=True)
     return ds

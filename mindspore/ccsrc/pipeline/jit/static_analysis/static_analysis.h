@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,9 @@
 #include <vector>
 #include <utility>
 #include <map>
+#include <set>
+#include <unordered_set>
+#include <mutex>
 
 #ifdef DEBUG
 #include <stack>
@@ -33,7 +36,7 @@
 
 #include "utils/log_adapter.h"
 #include "ir/anf.h"
-#include "utils/primitive_py.h"
+#include "pybind_api/ir/primitive_py.h"
 #include "abstract/analysis_context.h"
 #include "abstract/abstract_function.h"
 #include "pipeline/jit/parse/parse.h"
@@ -55,17 +58,18 @@ class EvalResult : public Base {
 
  private:
   AbstractBasePtr abstract_;
+  // Attribute related to PrimEvaluator;
   AttrValueMapPtr attribute_;
 };
-
 using EvalResultPtr = std::shared_ptr<EvalResult>;
+
 // Superclass for AnfNodeConfig and VirtualConfig.
 class Config : public Base {
  public:
   Config() = default;
   ~Config() override = default;
   MS_DECLARE_PARENT(Config, Base);
-  virtual EvalResultPtr GetEvaluatedValue() = 0;
+  virtual EvalResultPtr ObtainEvalResult() = 0;
 };
 
 // Config will be stored in AnalysisCache
@@ -86,14 +90,14 @@ class AnfNodeConfig : public Config {
     }
     context_ = nullptr;
     if (context != nullptr) {
-      context_ = context->Filter(fg);
+      context_ = context->FindParentContext(fg);
     }
   }
 
   ~AnfNodeConfig() override = default;
   MS_DECLARE_PARENT(AnfNodeConfig, Config);
 
-  EvalResultPtr GetEvaluatedValue() override;
+  EvalResultPtr ObtainEvalResult() override;
 
   AnalysisContextPtr context() const { return context_; }
 
@@ -113,7 +117,8 @@ class AnfNodeConfig : public Config {
 
   std::string ToString() const override {
     std::ostringstream buffer;
-    buffer << "Node: " << node_->DebugString() << ", Context: " << context_->ToString();
+    buffer << "Node: " << node_ << "/" << node_->DebugString() << "-uid(" << node_->UniqueId()
+           << "), Context: " << context_ << "/" << context_->ToString();
     return buffer.str();
   }
 
@@ -142,25 +147,12 @@ class VirtualConfig : public Config {
 
   ~VirtualConfig() override = default;
   MS_DECLARE_PARENT(VirtualConfig, Config);
-  EvalResultPtr GetEvaluatedValue() override {
+  EvalResultPtr ObtainEvalResult() override {
     return std::make_shared<EvalResult>(abstract_, std::make_shared<AttrValueMap>());
   }
 
  private:
   AbstractBasePtr abstract_;
-};
-
-// AnalysisCache
-class AnalysisCache {
- public:
-  AnalysisCache() = default;
-  ~AnalysisCache() = default;
-  void Clear() { cache_.clear(); }
-  void set_value(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg);
-  EvalResultPtr GetValue(const AnfNodeConfigPtr &conf);
-
- private:
-  std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual> cache_;
 };
 
 using PrimEvaluatorMap = std::unordered_map<PrimitivePtr, EvaluatorPtr, PrimitiveHasher, PrimitiveEqual>;
@@ -172,28 +164,70 @@ struct AnalysisResult {
   AnalysisContextPtr context;
 };
 
-using EvalTraceRevIter = std::list<std::pair<EvaluatorPtr, AbstractBasePtrList>>::reverse_iterator;
+struct PartialAppHasher {
+  std::size_t operator()(const std::pair<AbstractFunctionPtr, AbstractBasePtrList> &p) const {
+    auto h1 = std::hash<AbstractFunctionPtr>{}(p.first);
+    auto h2 = AbstractBasePtrListHash(p.second);
+    return h1 ^ h2;
+  }
+};
+
+// Should compare Args based on value other than pointer;
+struct EvaluatorArgs {
+  EvaluatorArgs(const EvaluatorPtr &eval, const AbstractBasePtrList &args) : evaluator_(eval), args_(args) {}
+  bool operator==(const EvaluatorArgs &other) const {
+    if (evaluator_ != other.evaluator_) {
+      return false;
+    }
+    if (AbstractBasePtrListDeepEqual(args_, other.args_)) {
+      return true;
+    }
+    return false;
+  }
+  bool operator!=(const EvaluatorArgs &other) { return !(*this == other); }
+
+  EvaluatorPtr evaluator_;
+  AbstractBasePtrList args_;
+};
+using EvalTraceRevIter = std::list<EvaluatorArgs>::reverse_iterator;
+struct EvaluatorArgsHasher {
+  std::size_t operator()(const EvaluatorArgs &eval_args) const {
+    return hash_combine(std::hash<EvaluatorPtr>{}(eval_args.evaluator_), AbstractBasePtrListHash(eval_args.args_));
+  }
+};
+struct EvaluatorArgsEqual {
+  bool operator()(const EvaluatorArgs &lhs, const EvaluatorArgs &rhs) const { return lhs == rhs; }
+};
 
 class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  public:
   AnalysisEngine(const PrimEvaluatorMap &prim_evaluator_map, const FuncGraphManagerPtr &func_graph_manager)
-      : cache_(AnalysisCache()), prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {}
+      : prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
+    function_call_depth_ = 0;
+    function_call_max_depth_ = 0;
+    stack_frame_depth_ = 0;
+    stack_frame_max_depth_ = 0;
+    forward_count_ = 0;
+
+    enable_recursive_eval_ = (common::GetEnv("ENV_RECURSIVE_EVAL") == "1");
+  }
   ~AnalysisEngine() = default;
 
   // func_graph: The func_graph to analyze.
   // args_spec_list: The abstracted arguments for the func_graph. Must be a tuple of AbstractBase.
   AnalysisResult Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
-  EvalResultPtr GetEvaluatedValue(const AnfNodeConfigPtr &conf);
+  void SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result);
+  EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf);
   // Return the Evaluator for the given function.
   EvaluatorPtr GetEvaluatorFor(const AbstractFunctionPtr &fn);
 
+  AbstractBasePtr GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context);
   AbstractBasePtr EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf);
   EvalResultPtr EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf);
   // Infer the result of fn(args).
   EvalResultPtr Execute(const AbstractFunctionPtr &fn, const AbstractBasePtrList &args_spec_list);
   void Clear();
   void ClearEvaluatorCache();
-  AnalysisCache &cache() { return cache_; }
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node, const AnalysisContextPtr &context) {
     return std::make_shared<AnfNodeConfig>(shared_from_this(), node, context);
   }
@@ -211,32 +245,69 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
 
   // Set the analysis result for orig to the result for new.
   // This sets an entry in anfnode_config_map from orig to new.
-  EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf) {
-    // Use anfnode_config_map_[orig_conf] = new_conf will require AnfNodeConfig provide copy constructor.
-    (void)anfnode_config_map_.emplace(orig_conf, new_conf);
-    MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->node()->DebugString()
-                  << ", to new_conf: " << new_conf->node()->DebugString();
-    return GetEvaluatedValue(new_conf);
-  }
+  EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf);
   const PrimEvaluatorMap &PrimConstructors() const { return prim_constructors_; }
 
-  AnalysisCache cache_;
   std::unordered_map<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
+
+  void ResetFunctionCallDepth() {
+    function_call_depth_ = 0;
+    function_call_max_depth_ = 0;
+  }
+  void IncreaseFunctionCallDepth() {
+    function_call_depth_++;
+    if (function_call_max_depth_ < function_call_depth_) {
+      function_call_max_depth_ = function_call_depth_.load();
+    }
+  }
+  void DecreaseFunctionCallDepth() {
+    if (function_call_depth_ == 0) {
+      MS_LOG(EXCEPTION) << "Current function call depth is already 0, can not decrease it.";
+    }
+    function_call_depth_--;
+  }
+  size_t function_call_depth() const { return function_call_depth_; }
+  size_t function_call_max_depth() const { return function_call_max_depth_; }
+
+  void ResetStackFrameDepth() {
+    stack_frame_depth_ = 0;
+    stack_frame_max_depth_ = 0;
+  }
+  void IncreaseStackFrameDepth() {
+    stack_frame_depth_++;
+    if (stack_frame_max_depth_ < stack_frame_depth_) {
+      stack_frame_max_depth_ = stack_frame_depth_.load();
+    }
+  }
+  void DecreaseStackFrameDepth() {
+    if (stack_frame_depth_ == 0) {
+      MS_LOG(EXCEPTION) << "Current stack frame depth is already 0, can not decrease it.";
+    }
+    stack_frame_depth_--;
+  }
+  size_t stack_frame_depth() const { return stack_frame_depth_; }
+  size_t stack_frame_max_depth() const { return stack_frame_max_depth_; }
+  void CheckNoStackInSameFuncGraph(const AnfNodeConfigPtr &conf);
+  bool enable_recursive_eval() const { return enable_recursive_eval_; }
+  static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node);
 
  private:
   void SetUndeterminedFlag(const EvaluatorPtr &evaluator);
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
                                      const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
                                      bool *continue_flag);
-  EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs);
 
   const PrimEvaluatorMap &prim_constructors_;
   FuncGraphManagerPtr func_graph_manager_;
-  std::unordered_map<AbstractFunctionPtr, EvaluatorPtr, AbstractFunctionHasher, AbstractFunctionEqual> constructors_;
+  std::unordered_map<AbstractFunctionPtr, EvaluatorPtr, AbstractFunctionHasher, AbstractFunctionEqual> evaluators_;
+  std::unordered_map<std::pair<AbstractFunctionPtr, AbstractBasePtrList>, EvaluatorPtr, PartialAppHasher>
+    constructors_app_;
+
   AnfNodeConfigMap anfnode_config_map_;
   // Use a list to trace multiple evaluators.
-  std::list<std::pair<EvaluatorPtr, AbstractBasePtrList>> eval_trace_;
+  std::list<EvaluatorArgs> eval_trace_;
   std::map<EvaluatorPtr, EvaluatorPtr> multi_poss_;
+  std::unordered_set<EvaluatorArgs, EvaluatorArgsHasher, EvaluatorArgsEqual> continued_evals_;
 
   AnalysisContextPtr Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
                          const ConfigPtrList &args_conf_list);
@@ -246,6 +317,20 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
                                   const ConfigPtrList &args_conf_list);
   EvalResultPtr ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,
                                           const ConfigPtrList &args_conf_list);
+  EvalResultPtr ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
+                                                     const AnfNodeConfigPtr &out_conf,
+                                                     const ConfigPtrList &args_conf_list);
+  // Record current depth of function call stack, including `stack_frame_depth_`.
+  std::atomic_long function_call_depth_;
+  std::atomic_long function_call_max_depth_;
+
+  // Record current depth of stack frames call.
+  std::atomic_long stack_frame_depth_;
+  std::atomic_long stack_frame_max_depth_;
+
+  std::atomic_long forward_count_;
+
+  bool enable_recursive_eval_;
 
 #ifdef DEBUG
   std::vector<AnfNodePtr> compute_conf_stack_;

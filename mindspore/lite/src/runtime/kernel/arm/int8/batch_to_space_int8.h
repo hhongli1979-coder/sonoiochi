@@ -17,23 +17,28 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_BATCH_TO_SPACE_INT8_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/base/batch_to_space_base.h"
+#include "include/errorcode.h"
+#include "nnacl/batch_to_space.h"
+#include "nnacl/base/batch_to_space_base.h"
+#include "nnacl/int8/batch_to_space_int8.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class BatchToSpaceInt8CPUKernel : public BatchToSpaceBaseCPUKernel {
+class BatchToSpaceInt8CPUKernel : public InnerKernel {
  public:
-  BatchToSpaceInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : BatchToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  BatchToSpaceInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
 
-  ~BatchToSpaceInt8CPUKernel() = default;
+  ~BatchToSpaceInt8CPUKernel() override;
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override;
+
  private:
-  QuantArg in_quant_arg_;
-  QuantArg out_quant_arg_;
+  QuantArg *in_quant_arg_ = nullptr;
+  QuantArg *out_quant_arg_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

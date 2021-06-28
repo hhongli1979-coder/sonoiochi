@@ -1,52 +1,9 @@
-add_library(caffe_parser_mid OBJECT
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe.pb.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_argmax_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_argmax_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_batchnorm_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_batchnorm_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_concat_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_concat_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_conv_base_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_conv_base_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_converter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_converter.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_convolution_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_convolution_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_crop_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_crop_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_deconvolution_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_deconvolution_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_eltwise_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_eltwise_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_innerproduct_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_innerproduct_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_inspector.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_inspector.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_model_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_model_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_node_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_node_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_node_parser_registry.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_node_parser_registry.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_parse_utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_parse_utils.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_pooling_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_pooling_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_power_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_power_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_prelu_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_prelu_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_relu_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_relu_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_reshape_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_reshape_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_scale_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_scale_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_sigmoid_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_sigmoid_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_softmax_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_softmax_parser.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_inspector.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_inspector.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_interp_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_interp_parser.h)
+file(GLOB_RECURSE CAFFE_SRC_LIST ${CMAKE_CURRENT_SOURCE_DIR}/*.cc)
+
+set_property(SOURCE ${CAFFE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
+
+add_library(caffe_parser_mid OBJECT ${CAFFE_SRC_LIST})
+
+add_dependencies(caffe_parser_mid proto_mid)
+add_dependencies(caffe_parser_mid fbs_src)
+add_dependencies(caffe_parser_mid fbs_inner_src)

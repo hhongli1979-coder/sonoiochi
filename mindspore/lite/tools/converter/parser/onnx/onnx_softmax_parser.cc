@@ -14,30 +14,32 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_softmax_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_softmax_parser.h"
+#include "ops/softmax.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
-                                schema::CNodeT *op) {
-  unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
+ops::PrimitiveC *OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Softmax>();
+
+  int64_t axis;
+  bool axis_is_def = true;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto& attribute_name = onnx_node_attr.name();
+    const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      attr->axis = static_cast<int32_t>(onnx_node_attr.i());
+      axis = onnx_node_attr.i();
+      axis_is_def = false;
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_SoftMax;
-    op->primitive->value.value = attr.release();
+  if (axis_is_def) {
+    axis = OnnxNodeParser::opset_version() >= 13 ? -1 : 1;
   }
-  return RET_OK;
+  prim->set_axis({axis});
+
+  return prim.release();
 }
 
 OnnxNodeRegistrar g_onnxSoftMaxParser("Softmax", new OnnxSoftMaxParser());
 }  // namespace lite
 }  // namespace mindspore
-

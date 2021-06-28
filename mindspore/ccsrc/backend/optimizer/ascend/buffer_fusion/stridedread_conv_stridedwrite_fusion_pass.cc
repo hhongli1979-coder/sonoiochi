@@ -22,7 +22,7 @@
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "debug/anf_ir_dump.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/fusion_id_allocator.h"
 
@@ -33,15 +33,13 @@ void StridedReadConvStridedWriteFusionPass::MatchStridedReadConvStridedWrite(con
                                                                              FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(candidate_fusion);
-  auto manager = kernel_graph.manager();
-  MS_EXCEPTION_IF_NULL(manager);
   std::unordered_set<AnfNodePtr> record{cnode};
-  auto write_input = cnode->input(1);
-  if (CheckEltWiseNode(manager.get(), write_input)) {
+  auto write_input = cnode->input(kIndex1);
+  if (CheckEltWiseNode(kernel_graph, write_input)) {
     (void)record.insert(write_input);
     auto input_cnode = write_input->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(input_cnode);
-    write_input = input_cnode->input(1);
+    write_input = input_cnode->input(kIndex1);
   }
   MS_EXCEPTION_IF_NULL(write_input);
   if (!write_input->isa<CNode>() || !AnfAlgo::IsRealCNodeKernel(write_input) ||
@@ -55,7 +53,7 @@ void StridedReadConvStridedWriteFusionPass::MatchStridedReadConvStridedWrite(con
       conv_cnode->inputs().size() >= CONV_DOUBLE_IN_INPUT_SIZE &&
       conv_cnode->inputs().size() <= CONV_QUART_IN_INPUT_SIZE) {
     (void)record.insert(write_input);
-    auto conv_input = conv_cnode->input(1);
+    auto conv_input = conv_cnode->input(kIndex1);
     MS_EXCEPTION_IF_NULL(conv_input);
     if (!conv_input->isa<CNode>() || !AnfAlgo::IsRealCNodeKernel(conv_input) ||
         fusion_id_allocator->HasFusionIdAttr(conv_input)) {

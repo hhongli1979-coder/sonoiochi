@@ -26,11 +26,10 @@
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/strategy.h"
-#include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 
 namespace mindspore {
 namespace parallel {
-static int32_t SEED_NUM = 1;
+static int64_t SEED_NUM = 1;
 
 Status DropoutDoMaskInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (strategy == nullptr) {
@@ -51,15 +50,7 @@ Status DropoutDoMaskInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   // only check the input[0]
   Shapes input_shape = {inputs_shape_[0]};
-  if (CheckStrategyValue(strategy, input_shape, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Invalid strategy";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Invalid strategy";
-    }
-    return FAILED;
-  }
-  return SUCCESS;
+  return CheckStrategyValue(strategy, input_shape);
 }
 
 Status DropoutDoMaskInfo::InferDevMatrixShape() {
@@ -88,7 +79,7 @@ Status DropoutDoMaskInfo::InferTensorMap() {
   size_t size = inputs_shape_[0].size();
   // if the dimension of input is 4, and tensor_map_index is [3, 2, 1, 0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_index.push_back(SizeToInt(size - i - 1));
+    tensor_map_index.push_back(SizeToLong(size - i - 1));
   }
 
   // the input[1] do not need tensor map
@@ -97,83 +88,29 @@ Status DropoutDoMaskInfo::InferTensorMap() {
   return SUCCESS;
 }
 
-Status DropoutDoMaskInfo::InferTensorInfo() {
-  if (inputs_shape_.size() != 3) {
-    MS_LOG(ERROR) << name_ << ": Invalid inputs shape size " << inputs_shape_.size();
-    return FAILED;
-  }
-
-  if (strategy_ == nullptr) {
-    MS_LOG(ERROR) << name_ << ": The strategy is null";
-    return FAILED;
-  }
-
-  Shape input_0_shape = inputs_shape_[0];
-
-  if (inputs_tensor_map_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs tensor map is empty";
-    return FAILED;
-  }
-
-  TensorLayout input_0_tensor_layout;
-  if (input_0_tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], input_0_shape) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init tensor layout failed";
-    return FAILED;
-  }
-
-  TensorInfo input_0_tensor_info(input_0_tensor_layout);
-
-  // input_1 do not need tensor info
-  inputs_tensor_info_.push_back(input_0_tensor_info);   // input_0
-  outputs_tensor_info_.push_back(input_0_tensor_info);  // output
-  return SUCCESS;
-}
-
 Status DropoutDoMaskInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Set cost under strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Set cost under strategy failed.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
+  return SetCostUnderStrategyBase(strategy);
 }
 
-Status DropoutDoMaskInfo::GenerateStrategies(int32_t stage_id) {
+std::vector<StrategyPtr> DropoutDoMaskInfo::GenerateOpStrategies(int64_t stage_id) {
   if (inputs_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": The inputs shape is empty";
   }
 
-  is_auto_parallel_ = true;
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
   Shapes used_inputs_shape = {inputs_shape_[0]};
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, used_inputs_shape, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Generate strategies failed";
-    return FAILED;
+    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
   }
-  size_t success = 0;
-  for (auto &sp : sp_vector) {
-    if (SetCostUnderStrategy(sp) == SUCCESS) {
-      success++;
-      MS_LOG(INFO) << name_ << ": Successfully generated " << success << " strategy";
-      PrintStrategy(sp);
-    }
-  }
-  return SUCCESS;
+  return sp_vector;
 }
 
 std::shared_ptr<Strategys> DropoutDoMaskInfo::GenerateBatchStrategies() {
-  CheckGlobalDeviceManager();
-  size_t dev_num = g_device_manager->GetDeviceListByStageId(0).size();
   Dimensions strategy(inputs_shape_[0].size() - 1, 1);
-  (void)strategy.insert(strategy.begin(), SizeToInt(dev_num));
+  (void)strategy.insert(strategy.begin(), stage_device_size_);
   Strategys strategy_v = {strategy};
   return std::make_shared<Strategys>(strategy_v);
 }
@@ -190,16 +127,22 @@ Status DropoutDoMaskInfo::Init(const StrategyPtr &strategy) {
 
 Status DropoutDoMaskInfo::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
-    }
+    MS_LOG(ERROR) << name_ << ": Init for cost model failed";
     return FAILED;
   }
 
-  MS_LOG(INFO) << name_ << ": Init for cost model success.";
+  MS_LOG(INFO) << name_ << ": Init for cost model success";
   return SUCCESS;
+}
+
+size_t GetNonMonadInputSize(const CNodePtr &cnode) {
+  size_t cnode_non_monad_size = cnode->size();
+  for (auto &input : cnode->inputs()) {
+    if (HasAbstractMonad(input)) {
+      cnode_non_monad_size--;
+    }
+  }
+  return cnode_non_monad_size;
 }
 
 PrimitivePtr GetDropoutGenMaskPrim(const CNodePtr &cnode) {
@@ -215,7 +158,8 @@ PrimitivePtr GetDropoutGenMaskPrim(const CNodePtr &cnode) {
   }
 
   auto dropout_gen_mask_cnode = dropout_gen_mask->cast<CNodePtr>();
-  if (dropout_gen_mask_cnode->size() != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
+  size_t cnode_non_monad_size = GetNonMonadInputSize(dropout_gen_mask_cnode);
+  if (cnode_non_monad_size != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
     MS_LOG(EXCEPTION) << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
   }
   if (!IsValueNode<Primitive>(dropout_gen_mask_cnode->input(0))) {
@@ -245,7 +189,8 @@ void SetGenMaskShape(const CNodePtr &cnode, const Shape &input_slice_shape) {
   }
 
   auto dropout_gen_mask_cnode = dropout_gen_mask->cast<CNodePtr>();
-  if (dropout_gen_mask_cnode->size() != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
+  size_t cnode_non_monad_size = GetNonMonadInputSize(dropout_gen_mask_cnode);
+  if (cnode_non_monad_size != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
     MS_LOG(EXCEPTION) << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
   }
 
@@ -259,10 +204,7 @@ void SetGenMaskShape(const CNodePtr &cnode, const Shape &input_slice_shape) {
   if (manager == nullptr) {
     MS_LOG(EXCEPTION) << "Failure: AddNode error since manager is nullptr.";
   }
-  std::vector<int32_t> input_slice_shape_int;
-  (void)std::transform(input_slice_shape.begin(), input_slice_shape.end(), std::back_inserter(input_slice_shape_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr new_shape = MakeValue(input_slice_shape_int);
+  ValuePtr new_shape = MakeValue(input_slice_shape);
   AnfNodePtr val = NewValueNode(new_shape);
   (void)manager->Replace(dropout_gen_mask_cnode->input(1), val);
 }
@@ -297,8 +239,8 @@ std::vector<Operator> DropoutDoMaskInfo::GetDropoutGenMaskReplaceOp(const CNodeP
   }
 
   Shape input_slice_shape = inputs_tensor_info_[0].slice_shape();
-  int32_t seed_0 = GetValue<int32_t>(attr[SEED0]);
-  int32_t seed_1 = GetValue<int32_t>(attr[SEED1]);
+  int64_t seed_0 = GetValue<int64_t>(attr[SEED0]);
+  int64_t seed_1 = GetValue<int64_t>(attr[SEED1]);
   if ((seed_0 == 0) && (seed_1 == 0) && (repeated_calc_num_ > 1)) {
     seed_0 = SEED_NUM;
     seed_1 = SEED_NUM;
@@ -308,10 +250,7 @@ std::vector<Operator> DropoutDoMaskInfo::GetDropoutGenMaskReplaceOp(const CNodeP
     MS_LOG(DEBUG) << "The input slice shape droupout is " << ShapeToString(input_slice_shape);
     return replace_ops;
   }
-  std::vector<int32_t> input_slice_shape_int;
-  (void)std::transform(input_slice_shape.begin(), input_slice_shape.end(), std::back_inserter(input_slice_shape_int),
-                       [](const int64_t &value) { return static_cast<int32_t>(value); });
-  ValuePtr new_shape = MakeValue(input_slice_shape_int);
+  ValuePtr new_shape = MakeValue(input_slice_shape);
   Attr attr_0 = std::make_pair(SEED0, MakeValue(seed_0));
   Attr attr_1 = std::make_pair(SEED1, MakeValue(seed_1));
   OperatorAttrs attrs = {attr_0, attr_1};

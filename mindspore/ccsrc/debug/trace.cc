@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,11 +32,14 @@
 #include "frontend/operator/composite/composite.h"
 #include "ir/tensor.h"
 #include "debug/anf_ir_utils.h"
+#include "debug/common.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "utils/log_adapter.h"
+#include "abstract/abstract_value.h"
 
 namespace mindspore {
-// namespace to support debug trace infomation
+// namespace to support debug trace information
 namespace trace {
 using abstract::AbstractBasePtr;
 using abstract::AnalysisContextPtr;
@@ -45,7 +48,7 @@ using abstract::AnfNodeConfigPtr;
 
 std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
   if (abs == nullptr) {
-    return "Null Abstract";
+    return "NullAbstract";
   }
   auto shape = abs->BuildShape()->cast<abstract::ShapePtr>();
   TypePtr type = abs->BuildType();
@@ -61,11 +64,17 @@ std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
 }
 
 std::string GetGraphParamString(const FuncGraphPtr &graph, abstract::AbstractBasePtrList args_spec_list) {
+  MS_EXCEPTION_IF_NULL(graph);
   std::ostringstream oss;
   oss << "graph:" << graph->ToString() << " with args[";
   auto params = graph->parameters();
+  if (params.size() < args_spec_list.size()) {
+    MS_EXCEPTION(ValueError) << "The size of parameters less than args_spec_list's size.";
+  }
   for (size_t i = 0; i < args_spec_list.size(); i++) {
-    oss << params[i]->ToString() << ":<" << GetAbstractStr(args_spec_list[i]) << ">,";
+    auto parameter = params[i];
+    MS_EXCEPTION_IF_NULL(parameter);
+    oss << parameter->ToString() << ":<" << GetAbstractStr(args_spec_list[i]) << ">,";
   }
   oss << "]";
   oss << GetDebugInfo(graph->debug_info(), kSourceLineTipDiscard);
@@ -73,7 +82,7 @@ std::string GetGraphParamString(const FuncGraphPtr &graph, abstract::AbstractBas
 }
 
 void DumpInferStack(std::ostringstream &oss) {
-  auto &infer_stack = GetCurrenGraphInferStack();
+  auto &infer_stack = GetCurrenGraphEvalStack();
   if (infer_stack.empty()) {
     return;
   }
@@ -92,7 +101,7 @@ void DumpInferStack(std::ostringstream &oss) {
       infer_vec.clear();
       break;
     }
-    auto graph_context = graph_infer->graph_context();
+    auto graph_context = graph_infer->context();
     if (graph_context == nullptr) {
       MS_LOG(INFO) << "Null context continue";
       continue;
@@ -104,7 +113,7 @@ void DumpInferStack(std::ostringstream &oss) {
 }
 
 void TraceGraphEval() {
-  auto &infer_stack = GetCurrenGraphInferStack();
+  auto &infer_stack = GetCurrenGraphEvalStack();
   std::ostringstream oss;
   if (infer_stack.empty()) {
     return;
@@ -118,13 +127,13 @@ void TraceGraphEval() {
 
 class AnalyzedFuncGraphExporter : public AnfExporter {
  public:
-  AnalyzedFuncGraphExporter() : AnfExporter("", true, false) {}
+  AnalyzedFuncGraphExporter() : AnfExporter(true, false) {}
   ~AnalyzedFuncGraphExporter() override = default;
 
-  void ExportFuncGraph(const std::string &filename, const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs);
+  bool ExportFuncGraph(const std::string &filename, const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs);
 
-  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph);
-  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph);
+  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph) override;
+  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph) override;
   void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                    std::map<AnfNodePtr, int> *const apply_map);
 
@@ -132,7 +141,8 @@ class AnalyzedFuncGraphExporter : public AnfExporter {
   std::string GetNodeType(const AnfNodePtr &nd) override;
   AbstractBasePtr GetNodeAbstract(const AnfNodePtr &nd);
   AnfNodeConfigPtr GetFordwardConfigPtr(const AnfNodeConfigPtr &cfg);
-  AnalysisContextPtr ProcessFuncGraphCall(const CNodePtr &node);
+  std::vector<AnalysisContextPtr> ProcessFuncGraphCall(const CNodePtr &node, std::string *const op_comment);
+  void OutputStatementComment(std::ofstream &ofs, const CNodePtr &node, const std::vector<AnalysisContextPtr> &ctxs);
 
   // key: context, val: whether the context has already been printed
   std::unordered_map<AnalysisContextPtr, bool> context_map_;
@@ -147,16 +157,18 @@ std::unordered_map<FuncGraphPtr, TaggedNodeMap> CalcTaggedFuncGraphs() {
   auto &list = GetCNodeDebugStack();
   for (size_t i = 0; i < list.size(); ++i) {
     auto node_cfg = list[i];
+    MS_EXCEPTION_IF_NULL(node_cfg);
     auto fg = node_cfg->context()->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
     auto node = node_cfg->node();
     tagged_func_graphs[fg][node] = i;
   }
   return tagged_func_graphs;
 }
 
-void OutputAnalyzedGraphWithType() {
+bool OutputAnalyzedGraphWithType(const string &file_path) {
   AnalyzedFuncGraphExporter exporter;
-  exporter.ExportFuncGraph("analyze_fail.dat", GetCNodeDebugStack());
+  return exporter.ExportFuncGraph(file_path, GetCNodeDebugStack());
 }
 
 std::string AnalyzedFuncGraphExporter::GetNodeType(const AnfNodePtr &node) {
@@ -166,25 +178,11 @@ std::string AnalyzedFuncGraphExporter::GetNodeType(const AnfNodePtr &node) {
 
   MS_EXCEPTION_IF_NULL(engine_);
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
-  auto ret = engine_->cache().GetValue(cfg);
+  auto ret = abstract::AnalysisResultCacheMgr::GetInstance().GetValue(cfg);
   if (ret == nullptr) {
     return "Undefined";
   }
-  auto abs = ret->abstract();
-  if (abs == nullptr) {
-    return "Undefined";
-  }
-  auto dtype = abs->BuildType();
-  auto shape = abs->BuildShape();
-  std::ostringstream oss;
-  if (dtype != nullptr && abs->isa<abstract::AbstractTensor>() && shape != nullptr) {
-    oss << dtype->DumpText() << shape->DumpText();
-  } else if (dtype != nullptr) {
-    oss << dtype->DumpText();
-  } else {
-    oss << "Undefined";
-  }
-  return oss.str();
+  return GetAbstractStr(ret->abstract());
 }
 
 AbstractBasePtr AnalyzedFuncGraphExporter::GetNodeAbstract(const AnfNodePtr &node) {
@@ -193,7 +191,7 @@ AbstractBasePtr AnalyzedFuncGraphExporter::GetNodeAbstract(const AnfNodePtr &nod
   }
   MS_EXCEPTION_IF_NULL(engine_);
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
-  auto ret = engine_->cache().GetValue(cfg);
+  auto ret = abstract::AnalysisResultCacheMgr::GetInstance().GetValue(cfg);
   return ret == nullptr ? nullptr : ret->abstract();
 }
 
@@ -210,44 +208,115 @@ AnfNodeConfigPtr AnalyzedFuncGraphExporter::GetFordwardConfigPtr(const AnfNodeCo
   return cur_cfg;
 }
 
-AnalysisContextPtr AnalyzedFuncGraphExporter::ProcessFuncGraphCall(const CNodePtr &node) {
+std::vector<AnalysisContextPtr> AnalyzedFuncGraphExporter::ProcessFuncGraphCall(const CNodePtr &node,
+                                                                                std::string *const op_comment) {
+  std::vector<AnalysisContextPtr> ret_contexts;
   if (node == nullptr) {
-    return nullptr;
+    return ret_contexts;
   }
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
   cfg = GetFordwardConfigPtr(cfg);
   auto cnode = dyn_cast<CNode>(cfg->node());
   if (cnode == nullptr) {
     MS_LOG(DEBUG) << "CNode is nullptr";
-    return nullptr;
+    return ret_contexts;
   }
+
+  ret_contexts.resize(cnode->size());
+
   const auto &inputs = cnode->inputs();
-  auto op_abs = GetNodeAbstract(inputs[0]);
-  if (op_abs == nullptr) {
-    MS_LOG(DEBUG) << "Abstract of inputs[0] of cnode " << cnode->ToString() << "  is nullptr";
-    return nullptr;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    auto op_abs = GetNodeAbstract(inputs[i]);
+    if (op_abs == nullptr) {
+      MS_LOG(DEBUG) << "Abstract of inputs[" << i << "] of cnode " << cnode->ToString() << "  is nullptr";
+      continue;
+    }
+
+    if (!op_abs->isa<abstract::FuncGraphAbstractClosure>() && !op_abs->isa<abstract::MetaFuncGraphAbstractClosure>()) {
+      MS_LOG(DEBUG) << "Inputs[" << i << "] of cnode " << cnode->ToString() << " is of type " << op_abs->type_name()
+                    << ", not function, ignore it";
+      // Get prototype of VirtualEvaluator for printing
+      if (i == 0 && op_abs->isa<abstract::VirtualAbstractClosure>()) {
+        auto func = dyn_cast<abstract::VirtualAbstractClosure>(op_abs);
+        std::ostringstream oss;
+        oss << "(";
+        bool first_flag = false;
+        for (const auto &arg : func->args_spec_list()) {
+          if (!first_flag) {
+            first_flag = true;
+          } else {
+            oss << ", ";
+          }
+          oss << GetAbstractStr(arg);
+        }
+        oss << ") -> " << GetAbstractStr(func->output()) << " ";
+        *op_comment = oss.str();
+      }
+      continue;
+    }
+
+    auto evaluator = engine_->GetEvaluatorFor(dyn_cast<abstract::AbstractFunction>(op_abs));
+    if (!evaluator->isa<abstract::BaseFuncGraphEvaluator>()) {
+      MS_LOG(DEBUG) << "Evaluator for inputs[" << i << "] of cnode " << cnode->ToString() << " is of type "
+                    << evaluator->type_name() << ", not BaseFuncGraphEvaluator, ignore it.";
+      continue;
+    }
+
+    auto base_fg_evaluator = dyn_cast<abstract::BaseFuncGraphEvaluator>(evaluator);
+    auto ctx = base_fg_evaluator->context();
+    if (ctx != nullptr && context_map_.insert({ctx, false}).second) {
+      MS_LOG(DEBUG) << "Add new context, ctx.addr = " << ctx.get() << "ctx = " << ctx->ToString();
+      context_vec_.push_back(ctx);
+    }
+    ret_contexts[i] = ctx;
+  }
+  return ret_contexts;
+}
+
+void AnalyzedFuncGraphExporter::OutputStatementComment(std::ofstream &ofs, const CNodePtr &node,
+                                                       const std::vector<AnalysisContextPtr> &ctxs) {
+  if (node == nullptr) {
+    return;
   }
 
-  if (!op_abs->isa<abstract::FuncGraphAbstractClosure>() && !op_abs->isa<abstract::MetaFuncGraphAbstractClosure>()) {
-    MS_LOG(DEBUG) << "Inputs[0] of cnode " << cnode->ToString() << " is of type " << op_abs->type_name()
-                  << ", not function, ignore it";
-    return nullptr;
+  // output type of each input argument
+  auto &inputs = node->inputs();
+  if (inputs.size() > 1) {
+    ofs << "    #(";
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (i != 1) {
+        ofs << ", ";
+      }
+      AnfNodePtr arg = inputs[i];
+      ofs << GetNodeType(arg);
+    }
+    ofs << ")";
   }
-
-  auto evaluator = engine_->GetEvaluatorFor(dyn_cast<abstract::AbstractFunction>(op_abs));
-  if (!evaluator->isa<abstract::BaseFuncGraphEvaluator>()) {
-    MS_LOG(DEBUG) << "Evaluator for inputs[0] of cnode " << cnode->ToString() << " is of type "
-                  << evaluator->type_name() << ", not BaseFuncGraphEvaluator, ignore it.";
-    return nullptr;
+  // output other comment, map the graph name to original representation(containing unicode character)
+  std::ostringstream comment;
+  comment << "    #";
+  bool has_comment = false;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    AnfNodePtr arg = inputs[i];
+    if (!IsValueNode<FuncGraph>(arg)) {
+      continue;
+    }
+    if (!has_comment) {
+      has_comment = true;
+    } else {
+      comment << ",";
+    }
+    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(arg);
+    std::string func_graph_id = fg->debug_info()->get_id();
+    comment << " fg_" << func_graph_id << "=" << fg->ToString();
+    if (ctxs.size() > i && ctxs[i] != nullptr) {
+      comment << "(@ctx.addr=" << ctxs[i].get() << ")";
+    }
   }
-
-  auto base_fg_evaluator = dyn_cast<abstract::BaseFuncGraphEvaluator>(evaluator);
-  auto ctx = base_fg_evaluator->graph_context();
-  if (ctx != nullptr && context_map_.insert({ctx, false}).second) {
-    MS_LOG(DEBUG) << "Add new context, ctx.addr = " << ctx.get() << "ctx = " << ctx->ToString();
-    context_vec_.push_back(ctx);
+  if (has_comment) {
+    ofs << comment.str();
   }
-  return ctx;
+  ofs << " #scope: " << node->scope()->name();
 }
 
 void AnalyzedFuncGraphExporter::OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph,
@@ -278,10 +347,15 @@ void AnalyzedFuncGraphExporter::OutputCNode(std::ofstream &ofs, const CNodePtr &
   ofs << ")";
 
   // process function graph call
-  auto ctx = ProcessFuncGraphCall(cnode);
+  std::string op_comment;
+  auto contexts = ProcessFuncGraphCall(cnode, &op_comment);
+  AnalysisContextPtr ctx = contexts.empty() ? nullptr : contexts[0];
 
+  if (!op_comment.empty()) {
+    ofs << "    #" << GetAnfNodeText(func_graph, inputs[0], *apply_map) << ".prototype = " << op_comment;
+  }
   // output comment
-  OutputStatementComment(ofs, cnode);
+  OutputStatementComment(ofs, cnode, contexts);
   if (ctx != nullptr) {
     ofs << " @ctx.addr=" << ctx.get();
   }
@@ -328,8 +402,7 @@ void AnalyzedFuncGraphExporter::ExportOneFuncGraph(std::ofstream &ofs, const Fun
   std::vector<AnfNodePtr> parameters = func_graph->parameters();
   OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> param_map;
 
-  ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText() << "."
-      << func_graph->debug_info()->get_id();
+  ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText();
   if (cur_ctx_ != nullptr) {
     ofs << " @ctx.addr=" << cur_ctx_.get();
   }
@@ -357,11 +430,11 @@ void AnalyzedFuncGraphExporter::ExportOneFuncGraph(std::ofstream &ofs, const Fun
   ofs << "}\n";
 }
 
-void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
+bool AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
                                                 const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs) {
   if (node_cfgs.empty()) {
     MS_LOG(DEBUG) << "Node configs is empty";
-    return;
+    return false;
   }
 
   context_map_.clear();
@@ -370,13 +443,13 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
   std::ofstream ofs(filename);
   if (!ofs.is_open()) {
     MS_LOG(ERROR) << "Open file '" << filename << "' failed!";
-    return;
+    return false;
   }
 
   param_index = 1;
   auto tagged_func_graphs = CalcTaggedFuncGraphs();
 
-  // first output graph on the analysis stack
+  // 1. Output graph on the analysis stack
   for (const auto &node_cfg : node_cfgs) {
     auto ctx = node_cfg->context();
     if (engine_ == nullptr) {
@@ -385,7 +458,7 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
     if (context_map_.insert({ctx, false}).second) {
       context_vec_.push_back(ctx);
     }
-    // the graph has already been printed
+    // If the graph has already been printed
     if (context_map_[ctx]) {
       continue;
     }
@@ -393,7 +466,7 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
 
     auto fg = ctx->func_graph();
 
-    // set current context
+    // Set current context
     cur_ctx_ = ctx;
     tagged_cnodes_ = tagged_func_graphs[fg];
     ExportOneFuncGraph(ofs, fg);
@@ -402,10 +475,10 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
 
   tagged_cnodes_.clear();
 
-  // print seperator between function graphs on analyzed graph call stack and others
+  // Print separator between function graphs on analyzed graph call stack and others
   ofs << "#===============================================================================\n\n\n";
 
-  // second output other graphs
+  // 2. Output other graphs
   size_t ctx_idx = 0;
   while (ctx_idx < context_vec_.size()) {
     auto ctx = context_vec_[ctx_idx++];
@@ -421,6 +494,7 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
   ofs << "# num of total function graphs: " << context_map_.size() << "\n";
 
   ofs.close();
+  return true;
 }
 
 void GetEvalStackInfo(std::ostringstream &oss) {
@@ -431,11 +505,26 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     return;
   }
 
-  OutputAnalyzedGraphWithType();
-  oss << "\nThe function call stack:\n";
+  string file_name = "analyze_fail.dat";
+  auto ms_om_path = common::GetEnv("MS_OM_PATH");
+  if (!ms_om_path.empty()) {
+    auto path = ms_om_path + "/" + "analyze_fail.dat";
+    auto realpath = Common::GetRealPath(path);
+    if (!realpath.has_value()) {
+      MS_EXCEPTION(ValueError) << "Get real path failed. path=" << path;
+    }
+    file_name = realpath.value();
+  }
+
+  auto ret = OutputAnalyzedGraphWithType(file_name);
+  oss << "\nThe function call stack";
+  if (ret) {
+    oss << " (See file '" << file_name << "' for more details)";
+  }
+  oss << ":\n";
 
   int index = 0;
-  std::string last_py_func = "";
+  std::string last_location_info = "";
   for (size_t i = 0; i < stack.size(); ++i) {
     auto node_cfg = stack[i];
 
@@ -446,13 +535,13 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     }
 
     auto debug_info = cnode->debug_info();
-    auto this_py_func = debug_info->get_python_func_belonged();
-    if (i > 0 && (this_py_func == last_py_func)) {
-      MS_LOG(DEBUG) << "Python function of elements[" << i << "] is same as previous.";
+    auto this_location_info = trace::GetDebugInfo(debug_info, std::string(""));
+    if (this_location_info.empty() || this_location_info == last_location_info) {
       continue;
     }
-    last_py_func = this_py_func;
-    oss << "# " << index++ << " " << trace::GetDebugInfo(debug_info, std::string(""));
+
+    last_location_info = this_location_info;
+    oss << "# " << index++ << " " << this_location_info;
   }
 
   stack.clear();
@@ -460,15 +549,16 @@ void GetEvalStackInfo(std::ostringstream &oss) {
 }
 
 // trace the graph evaluator stack
-static std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
+thread_local static std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
 // trace the cnode infer debug info
-static std::vector<abstract::AnfNodeConfigPtr> cnode_debug_stack{};
+thread_local static std::vector<abstract::AnfNodeConfigPtr> cnode_debug_stack{};
+
 void TraceGraphEvalEnter(const abstract::EvaluatorPtr &eval, const abstract::AnfNodeConfigPtr &node) {
   if (eval == nullptr) {
     MS_LOG(EXCEPTION) << "GraphInferEnter got null eval";
   }
   if (eval->isa<abstract::FuncGraphEvaluator>() || eval->isa<abstract::MetaFuncGraphEvaluator>()) {
-    graph_infer_stack.emplace(std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>(eval, node));
+    (void)graph_infer_stack.emplace(std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>(eval, node));
   }
 }
 
@@ -487,9 +577,10 @@ void TraceEvalCNodeLeave() { cnode_debug_stack.pop_back(); }
 
 std::vector<abstract::AnfNodeConfigPtr> &GetCNodeDebugStack() { return cnode_debug_stack; }
 
-std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> &GetCurrenGraphInferStack() {
+std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> &GetCurrenGraphEvalStack() {
   return graph_infer_stack;
 }
+
 void ClearTraceStack() {
   while (!graph_infer_stack.empty()) {
     graph_infer_stack.pop();
@@ -502,11 +593,34 @@ struct TraceProviderRegister {
   TraceProviderRegister() {
     LogWriter::set_trace_provider([](std::ostringstream &oss) {
       TraceGraphEval();
-      GetEvalStackInfo(oss);
+      std::ostringstream trace_info;
+      GetEvalStackInfo(trace_info);
+      if (trace_info.str().empty()) {
+        DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
+        if (debug_info != nullptr) {
+          oss << "\n\n# " << trace::GetDebugInfo(debug_info);
+        }
+      } else {
+        oss << trace_info.str();
+      }
     });
   }
   ~TraceProviderRegister() = default;
 } trace_provider_regsiter;
 
+// Register trace cnode provider to AbstractBase.
+struct TraceNodeProviderRegister {
+  TraceNodeProviderRegister() {
+    abstract::AbstractBase::set_trace_node_provider([](AnfNodePtr *node) {
+      auto stack = GetCNodeDebugStack();
+      if (!stack.empty()) {
+        auto conf = stack.back();
+        MS_EXCEPTION_IF_NULL(conf);
+        *node = conf->node();
+      }
+    });
+  }
+  ~TraceNodeProviderRegister() = default;
+} trace_node_provider_regsiter;
 }  // namespace trace
 }  // namespace mindspore

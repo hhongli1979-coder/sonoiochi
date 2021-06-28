@@ -15,7 +15,6 @@
 
 """Pipelines for forward computing."""
 
-from ...components.executor.check_exceptions import CheckExceptionsEC
 from ...components.executor.exec_forward import IdentityEC
 from ...components.facade.me_facade import MeFacadeFC
 from ...components.function.compile_block import CompileBlockBC
@@ -32,8 +31,8 @@ The pipeline is suitable for config in a case-by-case style.
 Example:
     Examples:
     verification_set = [
-        ('TensorAdd', {
-            'block': (P.TensorAdd(), {'reduce_output': False}),
+        ('Add', {
+            'block': (P.Add(), {'reduce_output': False}),
             'desc_inputs': [[1, 3, 3, 4], [1, 3, 3, 4]],
             'desc_bprop': [[1, 3, 3, 4]],
         })
@@ -50,8 +49,8 @@ The pipeline is suitable for config in a case-by-case style.
 Example:
     Examples:
     verification_set = [
-        ('TensorAdd', {
-            'block': (P.TensorAdd(), {'reduce_output': False}),
+        ('Add', {
+            'block': (P.Add(), {'reduce_output': False}),
             'desc_inputs': [[1, 3, 3, 4], [1, 3, 3, 4]],
             'desc_bprop': [[1, 3, 3, 4]],
         })
@@ -61,4 +60,4 @@ pipeline_for_compile_forward_ge_graph_for_case_by_case_config = [MeFacadeFC, Gen
                                                                  IdCartesianProductFIPC, IdentityEC]
 
 pipeline_for_compile_forward_ge_graph_for_case_by_case_config_exception = [MeFacadeFC, GenerateFromShapeDC, RunBlockBC,
-                                                                           IdCartesianProductFIPC, CheckExceptionsEC]
+                                                                           IdCartesianProductFIPC]

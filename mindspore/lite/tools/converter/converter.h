@@ -14,34 +14,34 @@
  * limitations under the License.
  */
 
-#ifndef MS_CONVERTER_H
-#define MS_CONVERTER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_H
 
 #include <memory>
 #include <string>
 #include "schema/inner/model_generated.h"
 #include "tools/converter/graphdef_transform.h"
 #include "tools/converter/model_parser.h"
-#include "src/common/anf_importer/anf_importer.h"
+#include "include/registry/model_parser_registry.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
-#include "tools/converter/quantizer/quantizer.h"
+#include "tools/converter/converter_context.h"
+#include "tools/common/graph_util.h"
+#include "load_mindir/load_model.h"
 
 namespace mindspore {
 namespace lite {
 class Converter {
  public:
-  Converter();
-  virtual ~Converter();
-  virtual schema::MetaGraphT *Convert(const lite::converter::Flags *flags);
-  void CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags);
+  Converter() = default;
+  ~Converter() { delete model_parser_; }
+  schema::MetaGraphT *Convert(const std::unique_ptr<converter::Flags> &flag);
+  FuncGraphPtr BuildFuncGraph(const converter::Flags &flag);
 
  protected:
-  ModelParser *modelParser = nullptr;
-  AnfImporter *modelImporter = nullptr;
-  GraphDefTransform *transform = nullptr;
-  AnfTransform *anfTransform = nullptr;
-  std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
+  ModelParser *model_parser_ = nullptr;
+  std::unique_ptr<GraphDefTransform> metagraph_transform_ = std::make_unique<GraphDefTransform>();
+  std::unique_ptr<AnfTransform> funcgraph_transform_ = std::make_unique<AnfTransform>();
 };
 
 int RunConverter(int argc, const char **argv);
@@ -49,4 +49,3 @@ int RunConverter(int argc, const char **argv);
 }  // namespace mindspore
 
 #endif
-

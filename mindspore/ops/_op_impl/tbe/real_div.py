@@ -21,12 +21,13 @@ realdiv_op_info = TBERegOp("RealDiv") \
     .async_flag(False) \
     .binfile_name("realdiv.so") \
     .compute_cost(10) \
-    .kernel_name("realdiv") \
+    .kernel_name("real_div") \
     .partial_flag(True) \
     .input(0, "x", False, "required", "all") \
     .input(1, "y", False, "required", "all") \
     .output(0, "z", False, "required", "all") \
     .op_pattern("broadcast") \
+    .is_dynamic_format(True) \
     .dtype_format(DataType.F16_None, DataType.F16_None, DataType.F16_None) \
     .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None) \
     .get_op_info()

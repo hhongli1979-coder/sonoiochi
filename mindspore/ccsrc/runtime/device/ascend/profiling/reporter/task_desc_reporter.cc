@@ -32,7 +32,7 @@ void TaskDescReporter::ReportData() {
   size_t task_index = 0;
   for (const auto &node : cnode_list_) {
     if (AnfAlgo::GetKernelType(node) != TBE_KERNEL && AnfAlgo::GetKernelType(node) != AKG_KERNEL) {
-      MS_LOG(WARNING) << "Skip non tbe kernel";
+      MS_LOG(INFO) << "Skip non tbe kernel:" << node->fullname_with_scope();
       ++task_index;
       continue;
     }
@@ -50,7 +50,7 @@ void TaskDescReporter::ReportData() {
   ReportAllLine();
 }
 
-void TaskDescReporter::CheckStreamTaskValid(uint32_t task_id, uint32_t stream_id) {
+void TaskDescReporter::CheckStreamTaskValid(size_t task_id, size_t stream_id) const {
   if (task_id >= task_ids_.size() || stream_id >= stream_ids_.size()) {
     MS_LOG(EXCEPTION) << "Index invalid. task_id:" << task_id << ", task_ids.size:" << task_ids_.size()
                       << ", stream_id:" << stream_id << ", stream_ids.size:" << stream_ids_.size();

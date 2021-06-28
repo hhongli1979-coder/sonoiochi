@@ -22,25 +22,28 @@
 #include <string>
 #include <sstream>
 #include <memory>
+#include <map>
+#include <thread>
 #include <functional>
 #include "utils/overload.h"
 #include "./securec.h"
-#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
+#define google mindspore_private
 #include "glog/logging.h"
+#undef google
 #else
 #include "toolchain/slog.h"
-#endif
 #endif
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
 
 // Get start index of file relative path in __FILE__
-static constexpr int GetRelPathPos() noexcept {
+static constexpr size_t GetRelPathPos() noexcept {
   return sizeof(__FILE__) > sizeof(LOG_HDR_FILE_REL_PATH) ? sizeof(__FILE__) - sizeof(LOG_HDR_FILE_REL_PATH) : 0;
 }
 
 namespace mindspore {
+extern std::map<void **, std::thread *> acl_handle_map __attribute__((visibility("default")));
 #define FILE_NAME                                                                             \
   (sizeof(__FILE__) > GetRelPathPos() ? static_cast<const char *>(__FILE__) + GetRelPathPos() \
                                       : static_cast<const char *>(__FILE__))
@@ -60,7 +63,9 @@ enum ExceptionType {
   IndexError,
   ValueError,
   TypeError,
+  KeyError,
   AttributeError,
+  NameError
 };
 
 struct LocationInfo {
@@ -102,36 +107,55 @@ constexpr std::ostream &operator<<(std::ostream &stream, const T &value) {
 enum MsLogLevel : int { DEBUG = 0, INFO, WARNING, ERROR, EXCEPTION };
 
 enum SubModuleId : int {
-  SM_UNKNOWN = 0,  // unknown submodule
-  SM_BASE,         // base
-  SM_ANALYZER,     // static analyzer
-  SM_COMMON,       // common
-  SM_DEBUG,        // debug
-  SM_DEVICE,       // device
-  SM_GE_ADPT,      // ge adapter
-  SM_IR,           // IR
-  SM_KERNEL,       // kernel
-  SM_MD,           // MindData
-  SM_ME,           // MindExpression
-  SM_ONNX,         // ONNX
-  SM_OPTIMIZER,    // optimzer
-  SM_PARALLEL,     // parallel
-  SM_PARSER,       // parser
-  SM_PIPELINE,     // ME pipeline
-  SM_PRE_ACT,      // pre-activate
-  SM_PYNATIVE,     // PyNative
-  SM_SESSION,      // session
-  SM_UTILS,        // utils
-  SM_VM,           // VM
-  SM_ABSTRACT,     // abstract
-  NUM_SUBMODUES    // number of submodules
+  SM_UNKNOWN = 0,        // unknown submodule
+  SM_CORE,               // core
+  SM_ANALYZER,           // static analyzer
+  SM_COMMON,             // common
+  SM_DEBUG,              // debug
+  SM_OFFLINE_DEBUG,      // offline debug
+  SM_DEVICE,             // device
+  SM_GE_ADPT,            // ge adapter
+  SM_IR,                 // IR
+  SM_KERNEL,             // kernel
+  SM_MD,                 // MindData
+  SM_ME,                 // MindExpression
+  SM_EXPRESS,            // EXPRESS_IR
+  SM_OPTIMIZER,          // optimzer
+  SM_PARALLEL,           // parallel
+  SM_PARSER,             // parser
+  SM_PIPELINE,           // ME pipeline
+  SM_PRE_ACT,            // pre-activate
+  SM_PYNATIVE,           // PyNative
+  SM_SESSION,            // session
+  SM_UTILS,              // utils
+  SM_VM,                 // VM
+  SM_PROFILER,           // profiler
+  SM_PS,                 // Parameter Server
+  SM_LITE,               // LITE
+  SM_HCCL_ADPT,          // Hccl Adapter
+  SM_MINDQUANTUM,        // MindQuantum
+  SM_RUNTIME_FRAMEWORK,  // Runtime framework
+  SM_GE,                 // GraphEngine
+  NUM_SUBMODUES          // number of submodules
 };
 
 #ifndef SUBMODULE_ID
 #define SUBMODULE_ID mindspore::SubModuleId::SM_ME
 #endif
 
+#if defined(_WIN32) || defined(_WIN64)
+extern const std::string GetSubModuleName(SubModuleId module_id) __attribute__((dllexport));
+#else
+extern const std::string GetSubModuleName(SubModuleId module_id) __attribute__((visibility("default")));
+#endif
+
 const char *EnumStrForMsLogLevel(MsLogLevel level);
+
+#if defined(_WIN32) || defined(_WIN64)
+extern std::string GetTimeString() __attribute__((dllexport));
+#else
+extern std::string GetTimeString() __attribute__((visibility("default")));
+#endif
 
 #if defined(_WIN32) || defined(_WIN64)
 extern int g_ms_submodule_log_levels[] __attribute__((dllexport));
@@ -177,7 +201,7 @@ class LogWriter {
                        excp_type) ^                                                                                    \
     mindspore::LogStream()
 
-#define IS_OUTPUT_ON(level) (level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID]
+#define IS_OUTPUT_ON(level) ((level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID])
 
 #define MS_LOG(level) MS_LOG_##level
 
@@ -195,6 +219,14 @@ class LogWriter {
     if ((ptr) == nullptr) {                                          \
       MS_LOG(EXCEPTION) << ": The pointer[" << #ptr << "] is null."; \
     }                                                                \
+  } while (0)
+
+#define MS_ERROR_IF_NULL(ptr)                                    \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return false;                                              \
+    }                                                            \
   } while (0)
 
 #ifdef DEBUG

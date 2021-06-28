@@ -14,50 +14,19 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_scatter_nd_parser.h"
 #include <vector>
 #include <memory>
-#include <utility>
-#include "tools/converter/parser/tflite/tflite_scatter_nd_parser.h"
+#include "ops/scatter_nd.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                    const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                    schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(INFO) << "parse TfliteScatterNdParser";
-  std::unique_ptr<schema::ScatterNDT> attr(new schema::ScatterNDT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsScatterNdOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
-    return RET_NULL_PTR;
-  }
-  /*
-  MS_LOG(DEBUG) << "op->inputIndex";
-  for (auto &i : op->inputIndex) {
-    MS_LOG(DEBUG) << i;
-  }
-   */
-  // in tflite, kIndices = 0, kUpdates = 1, kShape = 2
-  // in mslite, kScatterShapeIndex = 0, kScatterIndicesIndex = 1, kScatterUpdateIndex = 2;
-  std::swap(op->inputIndex[0], op->inputIndex[2]);
-  std::swap(op->inputIndex[1], op->inputIndex[2]);
-  /*
-  MS_LOG(DEBUG) << "op->inputIndex after resort";
-  for (auto &i : op->inputIndex) {
-    MS_LOG(DEBUG) << i;
-  }
-   */
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_ScatterND;
-    op->primitive->value.value = attr.release();
-  }
-  return RET_OK;
+ops::PrimitiveC *TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = std::make_unique<ops::ScatterNd>();
+  return prim.release();
 }
 
-TfliteNodeRegister g_TfliteScatterNdParser("ScatterNd", new TfliteScatterNdParser());
+TfliteNodeRegister g_tfliteScatterNdParser(tflite::BuiltinOperator_SCATTER_ND, new TfliteScatterNdParser());
 }  // namespace lite
 }  // namespace mindspore

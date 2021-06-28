@@ -15,9 +15,10 @@
 """tbe process"""
 import sys
 import os
-from .common import get_args, get_build_in_impl_path, TBEException
+from te.platform.cce_conf import te_set_version
+from .tbe_common import get_args, get_built_in_impl_path, TBEException
 
-build_in_impl_path = get_build_in_impl_path()
+build_in_impl_path = get_built_in_impl_path()
 
 
 def _op_select_format(kernel_info):
@@ -31,8 +32,8 @@ def _op_select_format(kernel_info):
         op supported format
     """
     try:
-        # import module
         op_name = kernel_info['op_info']['name']
+        te_set_version(kernel_info["op_info"]["socVersion"])
         impl_path = build_in_impl_path
         custom_flag = False
         if 'impl_path' in kernel_info and kernel_info['impl_path'] is not None:
@@ -63,6 +64,8 @@ def _op_select_format(kernel_info):
 
     except Exception as e:
         raise TBEException(str(e))
+    finally:
+        pass
 
     return ret
 
@@ -78,8 +81,9 @@ def _check_supported(kernel_info):
         bool: check result, true or false
     """
     try:
-        # import module
         op_name = kernel_info['op_info']['name']
+        is_dynamic_shape = kernel_info['op_info']['is_dynamic_shape']
+        te_set_version(kernel_info["op_info"]["socVersion"])
         impl_path = build_in_impl_path
         custom_flag = False
         if 'impl_path' in kernel_info and kernel_info['impl_path'] is not None:
@@ -94,8 +98,11 @@ def _check_supported(kernel_info):
 
         if custom_flag:
             op_module = __import__(op_name)
+        elif is_dynamic_shape:
+            op_module = __import__("impl.dynamic." + op_name, globals(), locals(), [op_name], 0)
         else:
             op_module = __import__("impl." + op_name, globals(), locals(), [op_name], 0)
+
         # get function
         if not hasattr(op_module, "check_supported"):
             return ""
@@ -106,9 +113,15 @@ def _check_supported(kernel_info):
         outputs_args = get_args(kernel_info['op_info'], 'outputs')
         attrs_args = get_args(kernel_info['op_info'], 'attrs')
         kernel_name = kernel_info['op_info']['kernel_name']
+        if op_name in ("resize_nearest_neighbor_v2_grad_d", "resize_bilinear_v2_grad"):
+            attrs_args.pop(-1)
         ret = op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+        if isinstance(ret, tuple) and len(ret) == 2:
+            ret = ret[0]
 
     except Exception as e:
         raise TBEException(str(e))
+    finally:
+        pass
 
     return ret

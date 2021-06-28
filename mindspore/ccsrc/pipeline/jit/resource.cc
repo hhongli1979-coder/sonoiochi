@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,6 @@
 #include "ir/dtype.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
-#include "ir/graph_utils.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 
 namespace mindspore {
@@ -37,6 +36,10 @@ BuiltInTypeMap &GetMethodMap() {
                                       {kMetaTypeNone,
                                        {
                                          {"__bool__", std::string("none_bool")}  // C.none_bool
+                                       }},
+                                      {kObjectTypeFunction,
+                                       {
+                                         {"__bool__", std::string("func_bool")}  // C.str_bool
                                        }},
                                       {kNumberTypeBool,
                                        {
@@ -138,38 +141,73 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__len__", prim::kPrimDictLen},          // P.dict_len
                                          {"__getitem__", prim::kPrimDictGetItem},  // P.dict_getitem
                                          {"__setitem__", prim::kPrimDictSetItem},  // P.dict_setitem,
+                                         {"keys", prim::kPrimDictGetKeys},         // P.dict_getkeys,
+                                         {"values", prim::kPrimDictGetValues},     // P.dict_getvalues,
                                          {"__bool__", std::string("dict_bool")}    // C.dict_bool
                                        }},
                                       {kObjectTypeTensorType,
                                        {
-                                         {"all", std::string("all_")},                // C.reduce_all
-                                         {"any", std::string("any_")},                // C.reduce_any
-                                         {"__add__", std::string("add")},             // C.add
-                                         {"__sub__", std::string("sub")},             // C.sub
-                                         {"__mul__", std::string("mul")},             // C.mul
-                                         {"__truediv__", std::string("truediv")},     // C.truediv
-                                         {"__floordiv__", std::string("floordiv")},   // C.floordiv
-                                         {"__mod__", std::string("mod")},             // C.mod
-                                         {"__pow__", std::string("pow_")},            // C.pow
-                                         {"__floor__", std::string("array_floor")},   // C.array_floor
-                                         {"__trunc__", std::string("array_trunc")},   // C.array_trunc
-                                         {"__pos__", std::string("array_uadd")},      // C.array_uadd
-                                         {"__neg__", std::string("array_usub")},      // C.array_usub
-                                         {"__eq__", std::string("eq")},               // C.eq
-                                         {"__ne__", std::string("ne")},               // C.ne
-                                         {"__lt__", std::string("lt")},               // C.lt
-                                         {"__gt__", std::string("gt")},               // C.gt
-                                         {"__le__", std::string("le")},               // C.le
-                                         {"__ge__", std::string("ge")},               // C.ge
-                                         {"__matmul__", prim::kPrimDot},              // P.dot,
-                                         {"__len__", prim::kPrimArrayLen},            // P.array_len,
-                                         {"__getitem__", prim::kPrimArrayGetItem},    // P.array_getitem,
-                                         {"__setitem__", prim::kPrimArraySetItem},    // P.array_setitem,
-                                         {"__ms_iter__", std::string("array_iter")},  // C.array_iter
-                                         {"__ms_to_array__", prim::kPrimIdentity},    // P.identity,
-                                         {"item", prim::kPrimArrayToScalar},          // P.array_to_scalar,
-                                         {"transpose", std::string("transpose")},     // P.transpose
-                                         {"__bool__", std::string("tensor_bool")},    // C.tensor_bool
+                                         {"all", std::string("all_")},                    // C.reduce_all
+                                         {"any", std::string("any_")},                    // C.reduce_any
+                                         {"__add__", std::string("add")},                 // C.add
+                                         {"__sub__", std::string("sub")},                 // C.sub
+                                         {"__mul__", std::string("mul")},                 // C.mul
+                                         {"abs", std::string("abs_")},                    // C.abs_
+                                         {"mean", std::string("mean")},                   // C.mean
+                                         {"__truediv__", std::string("truediv")},         // C.truediv
+                                         {"__floordiv__", std::string("floordiv")},       // C.floordiv
+                                         {"__mod__", std::string("mod")},                 // C.mod
+                                         {"__pow__", std::string("pow_")},                // C.pow
+                                         {"__floor__", std::string("array_floor")},       // C.array_floor
+                                         {"__trunc__", std::string("array_trunc")},       // C.array_trunc
+                                         {"__pos__", std::string("array_uadd")},          // C.array_uadd
+                                         {"__neg__", std::string("array_usub")},          // C.array_usub
+                                         {"__eq__", std::string("eq")},                   // C.eq
+                                         {"__ne__", std::string("ne")},                   // C.ne
+                                         {"__lt__", std::string("lt")},                   // C.lt
+                                         {"__gt__", std::string("gt")},                   // C.gt
+                                         {"__le__", std::string("le")},                   // C.le
+                                         {"__ge__", std::string("ge")},                   // C.ge
+                                         {"expand_as", std::string("expand_tensor_as")},  // C.expand_as
+                                         {"view", std::string("view")},                   // C.view
+                                         {"__len__", prim::kPrimArrayLen},                // P.array_len,
+                                         {"__getitem__", prim::kPrimArrayGetItem},        // P.array_getitem,
+                                         {"__setitem__", prim::kPrimArraySetItem},        // P.array_setitem,
+                                         {"__ms_iter__", std::string("array_iter")},      // C.array_iter
+                                         {"__ms_to_array__", prim::kPrimIdentity},        // P.identity,
+                                         {"item", std::string("item")},                   // P.item,
+                                         {"itemset", std::string("itemset")},             // P.itemset,
+                                         {"transpose", std::string("transpose")},         // P.transpose
+                                         {"flatten", std::string("flatten")},             // P.reshape(,-1)
+                                         {"reshape", std::string("reshape")},             // P.reshape()
+                                         {"ravel", std::string("ravel")},                 // P.reshape(,(-1,))
+                                         {"swapaxes", std::string("swapaxes")},           // P.transpose()
+                                         {"squeeze", std::string("squeeze")},             // P.squeeze()
+                                         {"astype", std::string("astype")},               // P.cast()
+                                         {"cumsum", std::string("cumsum")},               // P.cumsum()
+                                         {"copy", std::string("copy")},                   // copy()
+                                         {"max", std::string("max")},                     // P.reduce_max()
+                                         {"min", std::string("min")},                     // P.reduce_min()
+                                         {"fill", std::string("fill")},                   // P.fill()
+                                         {"ptp", std::string("ptp")},               // P.reduce_max() - P.reduce_min()
+                                         {"clip", std::string("clip")},             // P.maximum(P.minimum)
+                                         {"__bool__", std::string("tensor_bool")},  // C.tensor_bool
+                                         {"argmax", std::string("argmax")},         // P.Argmax()
+                                         {"argmin", std::string("argmin")},         // P.Argmax()
+                                         {"resize", std::string("resize")},         // P.Reshape()
+                                         {"choose", std::string("choose")},         // P.Select()
+                                         {"diagonal", std::string("diagonal")},     // P.Eye()
+                                         {"searchsorted", std::string("searchsorted")},  // P.Select()
+                                         {"take", std::string("take")},                  // P.GatherNd()
+                                         {"trace", std::string("trace")},                // P.Eye()
+                                         {"var", std::string("var")},                    // P.ReduceSum
+                                         {"std", std::string("std")},                    // P.ReduceSum
+                                         {"sum", std::string("sum")},                    // P.ReduceSum
+                                         {"repeat", std::string("repeat")},              // C.repeat_elements
+                                       }},
+                                      {kObjectTypeRowTensorType,
+                                       {
+                                         {"__add__", prim::kPrimRowTensorAdd},  // P.row_tensor_add
                                        }},
                                       {kObjectTypeJTagged, {}},
                                       {kObjectTypeSymbolicKeyType, {}},
@@ -181,8 +219,14 @@ BuiltInTypeMap &GetAttrMap() {
   static BuiltInTypeMap attr_map = {
     {kObjectTypeTensorType,
      {
-       {"shape", std::string("shape_")},  // C.shape_
-       {"dtype", std::string("dtype_")},  // C.dtype_
+       {"shape", std::string("shape_")},        // C.shape_
+       {"dtype", std::string("dtype_")},        // C.dtype_
+       {"size", std::string("size_")},          // C.size_
+       {"ndim", std::string("ndim_")},          // C.ndim_
+       {"T", std::string("T_")},                // C.T_
+       {"itemsize", std::string("itemsize_")},  // C.itemsize_
+       {"nbytes", std::string("nbytes_")},      // C.nbytes_
+       {"strides", std::string("strides_")},    // C.strides_
      }},
     {kObjectTypeRowTensorType,
      {
@@ -229,7 +273,7 @@ Resource::~Resource() {
 }
 
 Any GetMethodOrAttr(const string &name, const TypeId &type_id, const BuiltInTypeMap &method_map) {
-  auto type_method_map = method_map.find(static_cast<int>(type_id));
+  auto type_method_map = method_map.find(static_cast<int64_t>(type_id));
   if (type_method_map == method_map.end()) {
     return Any();
   }
@@ -243,10 +287,10 @@ Any GetMethodOrAttr(const string &name, const TypeId &type_id, const BuiltInType
 bool Resource::IsTypeInBuiltInMap(const TypeId &type) {
   TypeId type_id = NormalizeTypeId(type);
   const BuiltInTypeMap &method_map = GetMethodMap();
-  auto iter = method_map.find(static_cast<int>(type_id));
+  auto iter = method_map.find(static_cast<int64_t>(type_id));
   if (iter == method_map.end()) {
     const BuiltInTypeMap &attr_map = GetAttrMap();
-    iter = attr_map.find(static_cast<int>(type_id));
+    iter = attr_map.find(static_cast<int64_t>(type_id));
     if (iter == attr_map.end()) {
       return false;
     }
@@ -283,5 +327,6 @@ void Resource::Clean() {
   trace::ClearTraceStack();
   is_cleaned_ = true;
 }
+
 }  // namespace pipeline
 }  // namespace mindspore

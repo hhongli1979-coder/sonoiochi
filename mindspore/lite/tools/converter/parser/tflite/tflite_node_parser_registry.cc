@@ -18,17 +18,24 @@
 
 namespace mindspore {
 namespace lite {
-TfliteNodeParserRegistry::TfliteNodeParserRegistry() {}
+TfliteNodeParserRegistry::TfliteNodeParserRegistry() = default;
 
-TfliteNodeParserRegistry::~TfliteNodeParserRegistry() {}
+TfliteNodeParserRegistry::~TfliteNodeParserRegistry() {
+  for (auto ite : parsers) {
+    if (ite.second != nullptr) {
+      delete ite.second;
+      ite.second = nullptr;
+    }
+  }
+}
 
 TfliteNodeParserRegistry *TfliteNodeParserRegistry::GetInstance() {
   static TfliteNodeParserRegistry instance;
   return &instance;
 }
 
-TfliteNodeParser *TfliteNodeParserRegistry::GetNodeParser(const std::string &name) {
-  auto it = parsers.find(name);
+TfliteNodeParser *TfliteNodeParserRegistry::GetNodeParser(const tflite::BuiltinOperator &type) {
+  auto it = parsers.find(type);
   if (it != parsers.end()) {
     return it->second;
   }
@@ -36,4 +43,3 @@ TfliteNodeParser *TfliteNodeParserRegistry::GetNodeParser(const std::string &nam
 }
 }  // namespace lite
 }  // namespace mindspore
-

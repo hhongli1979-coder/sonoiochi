@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,9 +27,11 @@
 
 namespace mindspore {
 namespace dataset {
-class __attribute__((visibility("hidden"))) PyFuncOp : public TensorOp {
+class PyFuncOp : public TensorOp {
  public:
-  explicit PyFuncOp(py::function func) : py_func_ptr_(std::move(func)) {}
+  explicit PyFuncOp(py::function func) : py_func_ptr_(std::move(func)) { output_type_ = DataType::DE_UNKNOWN; }
+  explicit PyFuncOp(py::function func, DataType::Type output_type)
+      : py_func_ptr_(std::move(func)), output_type_(output_type) {}
 
   ~PyFuncOp() override = default;
 
@@ -39,10 +41,23 @@ class __attribute__((visibility("hidden"))) PyFuncOp : public TensorOp {
   // Compute function for n-n mapping.
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
+  /// \brief Function to convert a primitive type py::object to a TensorRow
+  /// \notes Changes the py::object to a tensor with corresponding C++ DataType based on output_type_ and adds it to a
+  ///    TensorRow. This function is used inside Compute.
+  /// \param[in] ret_py_obj The python object we want to cast
+  /// \param[output] The TensorRow output
+  /// \return Status
+  Status CastOutput(const py::object &ret_py_obj, TensorRow *output);
   std::string Name() const override { return kPyFuncOp; }
+  Status to_json(nlohmann::json *out_json) override;
+
+  /// \brief Check whether this pyfunc op is deterministic
+  /// \return True if this pyfunc op is random
+  bool IsRandom();
 
  private:
   py::function py_func_ptr_;
+  DataType::Type output_type_;
 };
 }  // namespace dataset
 }  // namespace mindspore

@@ -30,6 +30,9 @@ from mindspore.common.initializer import TruncatedNormal
 context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 def weight_variable():
     """weight initial"""
     return TruncatedNormal(0.02)
@@ -109,7 +112,7 @@ class GradWrap(nn.Cell):
 
     def construct(self, x, label):
         weights = self.weights
-        return C.GradOperation('get_by_list', get_by_list=True)(self.network, weights)(x, label)
+        return C.GradOperation(get_by_list=True)(self.network, weights)(x, label)
 
 
 class test_custom_cell_base():
@@ -121,9 +124,6 @@ class test_custom_cell_base():
 
 
 class MulAdd(nn.Cell):
-    def __init__(self):
-        super(MulAdd, self).__init__()
-
     def construct(self, x, y):
         return 2 * x + y
 
@@ -134,10 +134,22 @@ class MulAdd(nn.Cell):
         assert dout.asnumpy() == 1.0
         return dout, y
 
-
 class Ms_Cell(nn.Cell):
     def __init__(self):
         super(Ms_Cell, self).__init__()
+        self.relu = P.ReLU()
+
+    def construct(self, x):
+        return self.relu(x)
+
+    def bprop(self, x, out, dout):
+        dout = Tensor(np.float32(0.0))
+        assert dout.shape == ()
+        return dout
+
+class Ms_Cell_Change_Shape(nn.Cell):
+    def __init__(self):
+        super(Ms_Cell_Change_Shape, self).__init__()
         self.relu = P.ReLU()
 
     def construct(self, x):
@@ -159,7 +171,7 @@ def test_pynative_lenet_train_hook_function_print_and_save_grad():
                                               cell_hook_function_print_grad)
     net = LeNet5(hook_function=function[0], cell_hook_function=function[1])
     optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), 0.1, 0.9)
-    criterion = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=False)
+    criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
     net_with_criterion = WithLossCell(net, criterion)
     train_network = GradWrap(net_with_criterion)
     train_network.set_train()
@@ -181,9 +193,22 @@ def test_pynative_custom_bprop_and_Cell_MulAdd():
     custom_cell = test_custom_cell_base()
     mul_add = custom_cell.test_custom_cell_function(MulAdd())
     mul_add.bprop_debug = True
-    C.grad_all(mul_add)(Tensor(1, mstype.float32), Tensor(2, mstype.float32))
-    assert C.grad_all(mul_add)(Tensor(1, mstype.float32), Tensor(2, mstype.float32)) == \
+    grad_all(mul_add)(Tensor(1, mstype.float32), Tensor(2, mstype.float32))
+    assert grad_all(mul_add)(Tensor(1, mstype.float32), Tensor(2, mstype.float32)) == \
            (Tensor(1.0, mstype.float32), Tensor(2.0, mstype.float32))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_pynative_custom_bprop_and_Cell_Ms_Cell_Change_Shape():
+    custom_cell = test_custom_cell_base()
+    ms_Cell = custom_cell.test_custom_cell_function(Ms_Cell_Change_Shape())
+    ms_Cell.bprop_debug = True
+    with pytest.raises(RuntimeError) as ex:
+        grad_all(ms_Cell)(Tensor(1, mstype.float32))
+    assert "Shapes of input and parameter are different, input index" in str(ex.value)
 
 
 @pytest.mark.level0
@@ -194,5 +219,5 @@ def test_pynative_custom_bprop_and_Cell_Ms_Cell():
     custom_cell = test_custom_cell_base()
     ms_Cell = custom_cell.test_custom_cell_function(Ms_Cell())
     ms_Cell.bprop_debug = True
-    assert C.grad_all(ms_Cell)(Tensor(1, mstype.float32)) == (Tensor(1.0, mstype.float32),)
+    assert grad_all(ms_Cell)(Tensor(1, mstype.float32)) == (Tensor(0.0, mstype.float32),)
     

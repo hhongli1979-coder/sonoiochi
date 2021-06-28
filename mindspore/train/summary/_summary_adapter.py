@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Generate the summary event which conform to proto format."""
+import io
 import platform
 import time
 
@@ -20,8 +21,11 @@ import numpy as np
 from PIL import Image
 
 from mindspore import log as logger
+from mindspore import context
+from mindspore.communication.management import get_rank
+from mindspore.communication.management import GlobalComm
 
-from ..._checkparam import _check_str_by_regular
+from ..._checkparam import Validator
 from ..anf_ir_pb2 import DataType, ModelProto
 from ..summary_pb2 import Event
 
@@ -36,27 +40,35 @@ EVENT_FILE_INIT_VERSION = 1
 F32_MIN, F32_MAX = np.finfo(np.float32).min, np.finfo(np.float32).max
 
 
-def get_event_file_name(prefix, suffix):
+def get_event_file_name(prefix, suffix, time_second):
     """
     Create file name: file_prefix + EVENT_FILE_NAME_MARK + time(seconds) + "." + Hostname + file_suffix.
 
     Args:
         prefix (str): The prefix of file name.
         suffix (str): The suffix of file name.
+        time_second (str): The time stamp of file name.
 
     Returns:
         String, the name of event log file.
     """
-    _check_str_by_regular(prefix)
-    _check_str_by_regular(suffix)
+    Validator.check_str_by_regular(prefix)
+    Validator.check_str_by_regular(suffix)
     file_name = ""
-    time_second = str(int(time.time()))
     hostname = platform.node()
 
-    if prefix is not None:
-        file_name = file_name + prefix
+    device_num = context.get_auto_parallel_context('device_num')
+    device_id = context.get_context('device_id')
+    if device_num > 1 or GlobalComm.WORLD_COMM_GROUP == 'nccl_world_group':
+        # Notice:
+        # In GPU distribute training scene, get_context('device_id') will not work,
+        # so we use get_rank instead of get_context.
+        device_id = get_rank()
 
-    file_name = file_name + EVENT_FILE_NAME_MARK + time_second + "." + hostname
+    file_name = f'{file_name}{EVENT_FILE_NAME_MARK}{time_second}.{device_id}.{hostname}'
+
+    if prefix is not None:
+        file_name = prefix + file_name
 
     if suffix is not None:
         file_name = file_name + suffix
@@ -80,7 +92,7 @@ def package_graph_event(data):
     Args:
         data (Bytes): Graph bytes string.
 
-    Retruns:
+    Returns:
         Event, event log object.
     """
     graph_event = Event()
@@ -96,8 +108,9 @@ def package_summary_event(data_list, step, wall_time):
     Package the summary to event protobuffer.
 
     Args:
-        data_id (Number): Summary data id.
+        data_list (list): Summary data list.
         step (Number): The recode step index.
+        wall_time (float): The wall time.
 
     Returns:
         Summary, the summary event.
@@ -209,7 +222,7 @@ def _fill_tensor_summary(tag: str, np_value, summary_tensor):
         np_value (Type): Summary data type.
         summary_tensor (Tensor): The tensor of summary.
 
-    Retruns:
+    Returns:
         Summary, return tensor summary content.
     """
     logger.debug(f"Set({tag}) the tensor summary value")
@@ -273,8 +286,7 @@ def _fill_histogram_summary(tag: str, np_value: np.ndarray, summary) -> None:
     invalids = []
     for isfn in np.isnan, np.isposinf, np.isneginf:
         if total - valid > sum(invalids):
-            count = np.count_nonzero(isfn(np_value))
-            invalids.append(count)
+            invalids.append(np.count_nonzero(isfn(np_value)))
         else:
             invalids.append(0)
 
@@ -296,21 +308,33 @@ def _fill_histogram_summary(tag: str, np_value: np.ndarray, summary) -> None:
             summary.min = ma_value.min()
             summary.max = ma_value.max()
         summary.sum = ma_value.sum(dtype=np.float64)
-        bins = _calc_histogram_bins(valid)
-        first_edge, last_edge = summary.min, summary.max
+        _fill_bucket(valid, np_value, summary)
 
-        if not first_edge < last_edge:
-            first_edge -= 0.5
-            last_edge += 0.5
 
-        bins = np.linspace(first_edge, last_edge, bins + 1, dtype=np_value.dtype)
-        hists, edges = np.histogram(np_value, bins=bins)
+def _fill_bucket(valid, np_value, summary):
+    """
+    Fill the bucket.
 
-        for hist, edge1, edge2 in zip(hists, edges, edges[1:]):
-            bucket = summary.buckets.add()
-            bucket.width = edge2 - edge1
-            bucket.count = hist
-            bucket.left = edge1
+    Args:
+        valid (int): The count of valid data.
+        np_value (np.ndarray): Summary data.
+        summary (summary_pb2.Summary.Histogram): Summary histogram data.
+    """
+    bins = _calc_histogram_bins(valid)
+    first_edge, last_edge = summary.min, summary.max
+
+    if not first_edge < last_edge:
+        first_edge -= 0.5
+        last_edge += 0.5
+
+    bins = np.linspace(first_edge, last_edge, bins + 1, dtype=np_value.dtype)
+    hists, edges = np.histogram(np_value, bins=bins)
+
+    for hist, edge1, edge2 in zip(hists, edges, edges[1:]):
+        bucket = summary.buckets.add()
+        bucket.width = edge2 - edge1
+        bucket.count = hist
+        bucket.left = edge1
 
 
 def _fill_image_summary(tag: str, np_value, summary_image, input_format='NCHW'):
@@ -374,7 +398,6 @@ def _make_image(tensor, rescale=1):
     scaled_width = int(width * rescale)
     image = Image.fromarray(tensor)
     image = image.resize((scaled_width, scaled_height), Image.ANTIALIAS)
-    import io
     output = io.BytesIO()
     image.save(output, format='PNG')
     image_string = output.getvalue()
@@ -414,14 +437,14 @@ def _convert_image_format(np_tensor, input_format, out_format='HWC'):
 
 def _make_canvas_for_imgs(tensor, col_imgs=8):
     """
-    Expand the N, show imgs on a canvs.
+    Expand the N, show imgs on a canvas.
 
     Args:
         tensor (Tensor): The canvas value.
         col_imgs (Number): The image colume number. Default: 8.
 
     Returns:
-        Tensor, retrun canvas of image.
+        Tensor, return canvas of image.
     """
     # expand the N1HW to N3HW
     if tensor.shape[1] == 1:
@@ -434,7 +457,7 @@ def _make_canvas_for_imgs(tensor, col_imgs=8):
     cols = min(n, col_imgs)
     rows = int(np.ceil(float(n) / cols))
 
-    # creat the canvas: expand the n
+    # create the canvas: expand the n
     out_canvas = np.zeros((3, h * rows, w * cols))
     i = 0
     for y in range(rows):

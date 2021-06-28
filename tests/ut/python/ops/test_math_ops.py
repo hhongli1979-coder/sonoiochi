@@ -14,8 +14,8 @@
 # ============================================================================
 """ test math ops """
 import functools
+
 import numpy as np
-import pytest
 
 import mindspore as ms
 import mindspore.context as context
@@ -24,6 +24,7 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
@@ -31,12 +32,16 @@ from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import pipeline_for_compile_forward_ge_graph_for_case_by_case_config
 from ....mindspore_test_framework.pipeline.forward.verify_exception \
     import pipeline_for_verify_exception_for_case_by_case_config
+
 context.set_context(mode=context.GRAPH_MODE)
 
 # pylint: disable=W0613
 # pylint: disable=W0231
 # W0613: unused-argument
 # W0231: super-init-not-called
+
+grad = C.GradOperation()
+
 
 def test_multiply():
     """ test_multiply """
@@ -101,7 +106,6 @@ def test_pow():
     result = testpow(input_tensor, power)
     assert np.all(result.asnumpy() == expect)
     net = PowNet()
-    net(input_tensor, True)
     net(input_tensor, power2)
 
 
@@ -200,7 +204,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, b):
-        return C.grad(self.network)(x, y, b)
+        return grad(self.network)(x, y, b)
 
 
 class MatMulNet(nn.Cell):
@@ -236,7 +240,7 @@ class GradWrapSub(nn.Cell):
         self.network = network
 
     def construct(self, x, y):
-        return C.grad(self.network)(x, y)
+        return grad(self.network)(x, y)
 
 
 class SubNet(nn.Cell):
@@ -269,12 +273,14 @@ class NpuFloatNet(nn.Cell):
         self.sub = P.Sub()
         self.neg = P.Neg()
 
-    @C.add_flags(has_effect=True)
     def construct(self, x):
         init = self.alloc_status()
-        self.clear_status(init)
+        clear_status = self.clear_status(init)
+        x = F.depend(x, clear_status) # let x depend on clear_status
         res = self.sub(x, self.neg(x))
-        self.get_status(init)
+        init = F.depend(init, res) # let get_status depend on res
+        get_status = self.get_status(init)
+        init = F.depend(init, get_status) # let reduce_sum depend on get_statusk
         flag_sum = self.reduce_sum(init, (0,))
         base = self.cast(self.fill(self.dtype(res), self.shape_op(res), 0.0), self.dtype(flag_sum))
         cond = self.less(base, flag_sum)
@@ -315,7 +321,7 @@ class GradWrapCumSum(nn.Cell):
         self.network = network
 
     def construct(self, input_):
-        return C.grad(self.network)(input_)
+        return grad(self.network)(input_)
 
 
 class NetCumSum(nn.Cell):
@@ -461,7 +467,7 @@ raise_set = [
         'block': (lambda x: P.StridedSlice(new_axis_mask="1.1"), {'exception': TypeError}),
         'desc_inputs': [0]}),
     ('AssignAdd_Error', {
-        'block': (P.AssignAdd(), {'exception': IndexError}),
+        'block': (P.AssignAdd(), {'exception': ValueError}),
         'desc_inputs': [[1]]}),
 ]
 

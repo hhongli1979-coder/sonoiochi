@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include <algorithm>
+#include <utility>
 #include "runtime/device/gpu/gpu_common.h"
 #include "runtime/device/gpu/kernel_info_setter.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
@@ -35,7 +36,7 @@ void AssignGpuStream(const std::shared_ptr<session::KernelGraph> &kernel_graph) 
     if (kernel_name == kAllReduceOpName) {
       allreduce_kernels.emplace_back(kernel_node);
     } else {
-      DeviceStream compute_stream = GPUDeviceManager::GetInstance().default_stream();
+      CudaDeviceStream compute_stream = GPUDeviceManager::GetInstance().default_stream();
       MS_EXCEPTION_IF_NULL(compute_stream);
       AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(reinterpret_cast<uintptr_t>(compute_stream)), kernel_node);
     }
@@ -44,7 +45,7 @@ void AssignGpuStream(const std::shared_ptr<session::KernelGraph> &kernel_graph) 
     // Assign multiple streams only when there're multiple AllReduce nodes.
     std::vector<SendRecvPair> send_recv_pairs;
     if (FindAllReduceStreamSwitchPos(kernel_graph, &send_recv_pairs)) {
-      DeviceStream comm_stream = nullptr;
+      CudaDeviceStream comm_stream = nullptr;
       GPUDeviceManager::GetInstance().CreateStream(&comm_stream);
       std::transform(
         allreduce_kernels.begin(), allreduce_kernels.end(), allreduce_kernels.begin(), [&](CNodePtr allreduce_kernel) {
@@ -71,23 +72,34 @@ bool FindAllReduceStreamSwitchPos(const std::shared_ptr<session::KernelGraph> &k
       std::vector<CNodePtr>::iterator mock_send_node_iter =
         FindSendNodePos(iter_begin, iter + 1, *iter, kAllReduceStreamSwitch);
       if (mock_send_node_iter == iter + 1) {
-        MS_LOG(WARNING) << "Can't find send node place before AllReduce node.";
-        continue;
+        MS_LOG(INFO) << "Can't find send node place before AllReduce node.";
+      } else if (AnfAlgo::GetCNodeName(*mock_send_node_iter) != kAllReduceOpName) {
+        SendRecvPair pair1 = {kAllReduceStreamSwitch, *mock_send_node_iter, *iter,
+                              IntToSize(mock_send_node_iter - iter_begin + 1), IntToSize(iter - iter_begin)};
+        send_recv_pairs->push_back(pair1);
+      } else {
+        MS_LOG(INFO) << "mock_send_node is AllReduce, no need to add stream switch node.";
       }
-      SendRecvPair pair1 = {kAllReduceStreamSwitch, *mock_send_node_iter, *iter,
-                            IntToSize(mock_send_node_iter - iter_begin + 1), IntToSize(iter - iter_begin)};
-      send_recv_pairs->push_back(pair1);
       // Find node which uses AllReduce as input[0].
       std::vector<CNodePtr>::iterator mock_recv_node_iter =
         FindRecvNodePos(iter, iter_end, *iter, kAllReduceStreamSwitch);
       if (mock_recv_node_iter == iter_end) {
-        MS_LOG(WARNING) << "Can't find recv node place after AllReduce node.";
+        // Each AllReduce must have its corresponding node which takes AllReduce as a input to synchronize stream,
+        // otherwise consider FindAllReduceStreamSwitchPos as failed.
+        MS_LOG(INFO) << "Can't find recv node place after AllReduce node.";
         return false;
+      } else if (AnfAlgo::GetCNodeName(*mock_recv_node_iter) != kAllReduceOpName) {
+        SendRecvPair pair2 = {kAllReduceStreamSwitch, *iter, *mock_recv_node_iter, IntToSize(iter - iter_begin + 1),
+                              IntToSize(mock_recv_node_iter - iter_begin)};
+        send_recv_pairs->push_back(pair2);
+      } else {
+        MS_LOG(INFO) << "mock_recv_node is AllReduce, no need to add stream switch node.";
       }
-      SendRecvPair pair2 = {kAllReduceStreamSwitch, *iter, *mock_recv_node_iter, IntToSize(iter - iter_begin + 1),
-                            IntToSize(mock_recv_node_iter - iter_begin)};
-      send_recv_pairs->push_back(pair2);
     }
+  }
+  if (send_recv_pairs->empty()) {
+    MS_LOG(INFO) << "No stream switch node is found.";
+    return false;
   }
   return true;
 }
@@ -110,17 +122,22 @@ std::vector<CNodePtr>::iterator FindRecvNodePos(std::vector<CNodePtr>::iterator 
                                                 std::vector<CNodePtr>::iterator end, const CNodePtr mock_send_node,
                                                 StreamSwitchType stream_switch_type) {
   MS_EXCEPTION_IF_NULL(mock_send_node);
+  auto ret = end;
   for (auto iter = begin; iter != end; iter++) {
     auto node = *iter;
     if (stream_switch_type == kAllReduceStreamSwitch) {
       for (auto input : node->inputs()) {
         if (mock_send_node == AnfAlgo::VisitKernel(input, 0).first) {
-          return iter;
+          if (AnfAlgo::GetCNodeName(node) != kAllReduceOpName) {
+            return iter;
+          } else if (ret == end) {
+            ret = iter;
+          }
         }
       }
     }
   }
-  return end;
+  return ret;
 }
 
 void InsertStreamSwitchNode(const std::shared_ptr<session::KernelGraph> &kernel_graph,
@@ -134,17 +151,19 @@ void InsertStreamSwitchNode(const std::shared_ptr<session::KernelGraph> &kernel_
     size_t recv_node_offset = pair.recv_node_offset;
     CNodePtr send_node = nullptr;
     CNodePtr recv_node = nullptr;
-    // Step 1: generate Send and Recv CNodes.
+    // Step 1: Generate stream Send and Recv CNodes.
     if (stream_switch_type == kAllReduceStreamSwitch) {
       if (!GenSendRecvCNodesForAllReduce(kernel_graph, mock_send_node, mock_recv_node, &send_node, &recv_node)) {
         MS_LOG(EXCEPTION) << "Generating CNodes for send and recv failed. Stream switch type: kAllReduceStreamSwitch";
       }
+
+      CacheSendRecvCNodesForAllReduce(kernel_graph, mock_send_node, mock_recv_node, send_node, recv_node);
     }
-    // Step 2: sort send and recv CNodes by offset.
+    // Step 2: Sort send and recv CNodes by offset.
     ordered_stream_switch_nodes.insert({send_node_offset, send_node});
     ordered_stream_switch_nodes.insert({recv_node_offset, recv_node});
   }
-  // Step 3: insert stream switch CNodes into execution kernel list.
+  // Step 3: Insert stream switch CNodes into execution kernel list.
   auto execution_kernels = kernel_graph->execution_order();
   for (auto node = ordered_stream_switch_nodes.rbegin(); node != ordered_stream_switch_nodes.rend(); node++) {
     execution_kernels.insert(execution_kernels.begin() + node->offset, node->cnode);
@@ -161,7 +180,9 @@ bool GenSendRecvCNodesForAllReduce(const std::shared_ptr<session::KernelGraph> &
   MS_EXCEPTION_IF_NULL(*recv_node);
 
   cudaEvent_t event = nullptr;
-  CHECK_CUDA_RET_WITH_EXCEPT(cudaEventCreate(&event, cudaEventDisableTiming), "Creating cuda event failed.");
+  std::weak_ptr<CNode> send_node_ = *send_node;
+  CHECK_CUDA_RET_WITH_EXCEPT(send_node_, cudaEventCreate(&event, cudaEventDisableTiming),
+                             "Creating cuda event failed.");
   AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), *send_node);
   AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), *recv_node);
 
@@ -187,6 +208,20 @@ CNodePtr CreateStreamSwitchNode(const std::shared_ptr<session::KernelGraph> &ker
   node->set_abstract(abstract_none);
   SetKernelInfo(node);
   return node;
+}
+
+void CacheSendRecvCNodesForAllReduce(const std::shared_ptr<session::KernelGraph> &kernel_graph,
+                                     const CNodePtr &mock_send_node, const CNodePtr &mock_recv_node,
+                                     const CNodePtr &send_node, const CNodePtr &recv_node) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  std::pair<CNodePtr, CNodePtr> send_recv_nodes(send_node, recv_node);
+  if (AnfAlgo::GetCNodeName(mock_send_node) == kAllReduceOpName) {
+    kernel_graph->InsertToSendRecvPair(mock_send_node, send_recv_nodes);
+  }
+
+  if (AnfAlgo::GetCNodeName(mock_recv_node) == kAllReduceOpName) {
+    kernel_graph->InsertFromSendRecvPair(mock_recv_node, send_recv_nodes);
+  }
 }
 }  // namespace gpu
 }  // namespace device

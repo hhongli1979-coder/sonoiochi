@@ -15,10 +15,12 @@
 """
 Neural Networks Cells.
 
-Pre-defined building blocks or computing units to construct Neural Networks.
+Pre-defined building blocks or computing units to construct neural networks.
 """
-from . import layer, loss, optim, metrics, wrap, probability, sparse
-from .cell import Cell, GraphKernel
+from . import layer, loss, optim, metrics, wrap, probability, sparse, dynamic_lr
+from .learning_rate_schedule import *
+from .dynamic_lr import *
+from .cell import Cell, GraphKernel, GraphCell
 from .layer import *
 from .loss import *
 from .optim import *
@@ -27,12 +29,14 @@ from .wrap import *
 from .sparse import *
 
 
-__all__ = ["Cell", "GraphKernel"]
+__all__ = ["Cell", "GraphKernel", "GraphCell"]
 __all__.extend(layer.__all__)
 __all__.extend(loss.__all__)
 __all__.extend(optim.__all__)
 __all__.extend(metrics.__all__)
 __all__.extend(wrap.__all__)
 __all__.extend(sparse.__all__)
+__all__.extend(learning_rate_schedule.__all__)
+__all__.extend(dynamic_lr.__all__)
 
 __all__.sort()

@@ -16,11 +16,11 @@
 dataset processing.
 """
 import os
+from PIL import Image, ImageFile
 from mindspore.common import dtype as mstype
 import mindspore.dataset as de
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.c_transforms as vision
-from PIL import Image, ImageFile
+import mindspore.dataset.vision.c_transforms as vision
 from src.utils.sampler import DistributedSampler
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -28,7 +28,6 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 def vgg_create_dataset(data_home, image_size, batch_size, rank_id=0, rank_size=1, repeat_num=1, training=True):
     """Data operations."""
-    de.config.set_seed(1)
     data_dir = os.path.join(data_home, "cifar-10-batches-bin")
     if not training:
         data_dir = os.path.join(data_home, "cifar-10-verify-bin")
@@ -54,8 +53,8 @@ def vgg_create_dataset(data_home, image_size, batch_size, rank_id=0, rank_size=1
                 changeswap_op]
 
     # apply map operations on images
-    data_set = data_set.map(input_columns="label", operations=type_cast_op)
-    data_set = data_set.map(input_columns="image", operations=c_trans)
+    data_set = data_set.map(operations=type_cast_op, input_columns="label")
+    data_set = data_set.map(operations=c_trans, input_columns="image")
 
     # apply repeat operations
     data_set = data_set.repeat(repeat_num)
@@ -89,7 +88,7 @@ def classification_dataset(data_dir, image_size, per_batch_size, rank=0, group_s
     Args:
         data_dir (str): Path to the root directory that contains the dataset for "input_mode="folder"".
             Or path of the textfile that contains every image's path of the dataset.
-        image_size (str): Size of the input images.
+        image_size (Union(int, sequence)): Size of the input images.
         per_batch_size (int): the batch size of evey step during training.
         rank (int): The shard ID within num_shards (default=None).
         group_size (int): Number of shards that the dataset should be divided
@@ -108,15 +107,15 @@ def classification_dataset(data_dir, image_size, per_batch_size, rank=0, group_s
             unique index starting from 0).
 
     Examples:
-        >>> from mindvision.common.datasets.classification import classification_dataset
+        >>> from src.dataset import classification_dataset
         >>> # path to imagefolder directory. This directory needs to contain sub-directories which contain the images
-        >>> dataset_dir = "/path/to/imagefolder_directory"
-        >>> de_dataset = classification_dataset(train_data_dir, image_size=[224, 244],
+        >>> data_dir = "/path/to/imagefolder_directory"
+        >>> de_dataset = classification_dataset(data_dir, image_size=[224, 244],
         >>>                               per_batch_size=64, rank=0, group_size=4)
         >>> # Path of the textfile that contains every image's path of the dataset.
-        >>> dataset_dir = "/path/to/dataset/images/train.txt"
+        >>> data_dir = "/path/to/dataset/images/train.txt"
         >>> images_dir = "/path/to/dataset/images"
-        >>> de_dataset = classification_dataset(train_data_dir, image_size=[224, 244],
+        >>> de_dataset = classification_dataset(data_dir, image_size=[224, 244],
         >>>                               per_batch_size=64, rank=0, group_size=4,
         >>>                               input_mode="txt", root=images_dir)
     """
@@ -149,17 +148,16 @@ def classification_dataset(data_dir, image_size, per_batch_size, rank=0, group_s
         transform_label = target_transform
 
     if input_mode == 'folder':
-        de_dataset = de.ImageFolderDatasetV2(data_dir, num_parallel_workers=num_parallel_workers,
-                                             shuffle=shuffle, sampler=sampler, class_indexing=class_indexing,
-                                             num_shards=group_size, shard_id=rank)
+        de_dataset = de.ImageFolderDataset(data_dir, num_parallel_workers=num_parallel_workers,
+                                           shuffle=shuffle, sampler=sampler, class_indexing=class_indexing,
+                                           num_shards=group_size, shard_id=rank)
     else:
         dataset = TxtDataset(root, data_dir)
         sampler = DistributedSampler(dataset, rank, group_size, shuffle=shuffle)
         de_dataset = de.GeneratorDataset(dataset, ["image", "label"], sampler=sampler)
-        de_dataset.set_dataset_size(len(sampler))
 
-    de_dataset = de_dataset.map(input_columns="image", num_parallel_workers=8, operations=transform_img)
-    de_dataset = de_dataset.map(input_columns="label", num_parallel_workers=8, operations=transform_label)
+    de_dataset = de_dataset.map(operations=transform_img, input_columns="image", num_parallel_workers=8)
+    de_dataset = de_dataset.map(operations=transform_label, input_columns="label", num_parallel_workers=8)
 
     columns_to_project = ["image", "label"]
     de_dataset = de_dataset.project(columns=columns_to_project)

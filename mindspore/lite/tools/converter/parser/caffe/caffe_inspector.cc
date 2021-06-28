@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_inspector.h"
-#include "utils/log_adapter.h"
+#include "tools/converter/parser/caffe/caffe_inspector.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -23,20 +23,22 @@ STATUS CaffeInspector::InspectModel(const caffe::NetParameter &proto) {
   net = proto;
 
   if (proto.layer_size() == 0) {
-    // MS_LOGE("net layer num is zero, prototxt file may be invalid.");
+    MS_LOG(ERROR) << "net layer num is zero, prototxt file may be invalid.";
     return RET_ERROR;
   }
 
   ParseInput();
 
-  SetTopsAndBottoms();
+  SetLayerTopsAndBottoms();
 
-  FindInputAndOutput();
+  FindGraphInputsAndOutputs();
+
+  return RET_OK;
 }
 
 STATUS CaffeInspector::ParseInput() {
   if (net.input_size() > 0) {
-    // MS_LOGI("This net exist input.");
+    MS_LOG(INFO) << "This net exist input.";
     for (int i = 0; i < net.input_size(); i++) {
       graphInput.insert(net.input(i));
     }
@@ -44,22 +46,23 @@ STATUS CaffeInspector::ParseInput() {
   return RET_OK;
 }
 
-STATUS CaffeInspector::FindInputAndOutput() {
-  for (auto iter : layerBottoms) {
+STATUS CaffeInspector::FindGraphInputsAndOutputs() {
+  for (const auto &iter : layerBottoms) {
     if (layerTops.find(iter) == layerTops.end()) {
       graphInput.insert(iter);
     }
   }
-  for (auto iter : layerTops) {
+  for (const auto &iter : layerTops) {
     if (layerBottoms.find(iter) == layerBottoms.end()) {
       graphOutput.insert(iter);
     }
   }
+  return RET_OK;
 }
 
-STATUS CaffeInspector::SetTopsAndBottoms() {
+STATUS CaffeInspector::SetLayerTopsAndBottoms() {
   for (int32_t i = 0; i < net.layer_size(); i++) {
-    caffe::LayerParameter &layer = const_cast<caffe::LayerParameter &>(net.layer(i));
+    auto &layer = const_cast<caffe::LayerParameter &>(net.layer(i));
     if (layer.top_size() == 1 && layer.bottom_size() == 1 && layer.top(0) == layer.bottom(0)) {
       continue;
     }
@@ -73,7 +76,7 @@ STATUS CaffeInspector::SetTopsAndBottoms() {
       layerBottoms.insert(layer.bottom(j));
     }
   }
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore
-

@@ -35,6 +35,32 @@ def get_bprop_fakequant_with_minmax(self):
     return bprop
 
 
+@bprop_getters.register(Q.FakeQuantWithMinMaxVars)
+def get_bprop_fakequant_with_minmax_vars(self):
+    """Generate bprop for FakeQuantWithMinMaxVars for Ascend"""
+    op = Q.FakeQuantWithMinMaxVarsGradient(
+        num_bits=self.num_bits, narrow_range=self.narrow_range)
+
+    def bprop(x, x_min, x_max, out, dout):
+        dx = op(dout, x, x_min, x_max)
+        return dx, zeros_like(x_min), zeros_like(x_max)
+
+    return bprop
+
+
+@bprop_getters.register(Q.FakeQuantWithMinMaxVarsPerChannel)
+def get_bprop_fakequant_with_minmax_vars_perchannel(self):
+    """Generate bprop for FakeQuantWithMinMaxVarsPerChannel for Ascend"""
+    op = Q.FakeQuantWithMinMaxVarsPerChannelGradient(
+        num_bits=self.num_bits, narrow_range=self.narrow_range)
+
+    def bprop(x, x_min, x_max, out, dout):
+        dx = op(dout, x, x_min, x_max)
+        return dx, zeros_like(x_min), zeros_like(x_max)
+
+    return bprop
+
+
 @bprop_getters.register(Q.FakeQuantPerChannel)
 def get_bprop_fakequant_with_minmax_perchannel(self):
     """Generate bprop for FakeQuantPerChannel"""
@@ -112,13 +138,15 @@ def get_bprop_BatchNormFold(self):
 
 @bprop_getters.register(P.BNTrainingReduce)
 def get_bprop_BNTrainingReduce(self):
+    """Generate bprop for BNTrainingReduce for Ascend"""
+
     def bprop(x, out, dout):
         return (zeros_like(x),)
 
     return bprop
 
 
-@bprop_getters.register(Q.BatchNormFold2_D)
+@bprop_getters.register(Q.BatchNormFold2D)
 def get_bprop_batchnorm_fold2_(self):
     """Generate bprop for BatchNormFold2 for Ascend"""
     op_reduce = Q.BatchNormFold2GradReduce(freeze_bn=self.freeze_bn)
@@ -149,5 +177,58 @@ def get_bprop_fakequant_with_minmax_per_channel_update(self):
 
     def bprop(x, x_min, x_max, out, dout):
         return zeros_like(x), zeros_like(x_min), zeros_like(x_max)
+
+    return bprop
+
+
+@bprop_getters.register(Q.ActsULQ)
+def get_bprop_acts_ulq(self):
+    """Grad definition for 'ActsULQ' operation"""
+    op = Q.ActsULQInputGrad()
+    op1 = Q.ActULQClampMinGrad()
+    op2 = Q.ActULQClampMaxGrad()
+
+    def bprop(x, clamp_min, clamp_max, out, dout):
+        dx = op(dout[0], out[1], out[2])
+        dx1 = op1(dout[0], out[1], out[3])
+        dx2 = op2(dout[0], out[2], out[3])
+        return (dx, dx1, dx2)
+
+    return bprop
+
+
+@bprop_getters.register(Q.WtsARQ)
+def get_bprop_wts_arq(self):
+    """Grad definition for 'WtsArq' operation"""
+
+    def bprop(w, w_min, w_max, out, dout):
+        return (dout, zeros_like(w_min), zeros_like(w_max))
+
+    return bprop
+
+
+@bprop_getters.register(Q.FakeLearnedScaleQuantPerLayer)
+def get_bprop_fakequant_with_learned_scale_perlayer(self):
+    """Generate bprop for FakeLearnedScaleQuantPerLayer for GPU"""
+    op = Q.FakeLearnedScaleQuantPerLayerGrad(quant_delay=self.quant_delay,
+                                             neg_trunc=self.neg_trunc)
+
+    def bprop(x, x_alpha, x_quant_max, out, dout):
+        dx, dalpha = op(dout, x, x_alpha, x_quant_max)
+        return dx, dalpha, zeros_like(x_quant_max)
+
+    return bprop
+
+
+@bprop_getters.register(Q.FakeLearnedScaleQuantPerChannel)
+def get_bprop_fakequant_with_learned_scale_perchannel(self):
+    """Generate bprop for FakeLearnedScaleQuantPerChannel for GPU"""
+    op = Q.FakeLearnedScaleQuantPerChannelGrad(quant_delay=self.quant_delay,
+                                               neg_trunc=self.neg_trunc,
+                                               channel_axis=self.channel_axis)
+
+    def bprop(x, x_alpha, x_quant_max, out, dout):
+        dx, dalpha = op(dout, x, x_alpha, x_quant_max)
+        return dx, dalpha, zeros_like(x_quant_max)
 
     return bprop

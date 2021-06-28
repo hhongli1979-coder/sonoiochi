@@ -26,16 +26,14 @@
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 
-namespace mindspore {
-namespace opt {
+namespace mindspore::opt {
 constexpr size_t kFloat16Len = 2;  // size of float16;
 constexpr size_t kTopkIndexK = 1;
 namespace {
-tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
+tensor::TensorPtr CreateTensor() {
   // 1 create tensor
-  auto shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
-  auto last_dim = shape[shape.size() - 1];
-  std::vector<int> indices_shape = {SizeToInt(last_dim * 2)};
+  const size_t last_dim = 4096;
+  std::vector<int64_t> indices_shape = {SizeToLong(last_dim * 2)};
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kFloat16);
   MS_EXCEPTION_IF_NULL(tensor_type);
   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, tensor_type};
@@ -46,16 +44,17 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   // 2 set value of tensor
   auto data_ptr = indices_tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
-  std::vector<Eigen::half> half_data;
+  std::vector<float16> half_data;
   for (size_t i = 0; i < last_dim; ++i) {
-    half_data.emplace_back(Eigen::half(static_cast<float>(i)));
+    half_data.emplace_back(float16(static_cast<float>(i)));
   }
   for (size_t i = 0; i < last_dim; ++i) {
-    auto gap = static_cast<int>(i) - static_cast<int>(Eigen::half(static_cast<float>(i)));
-    half_data.emplace_back(Eigen::half(static_cast<float>(gap)));
+    auto gap = static_cast<int>(i) - static_cast<int>(float16(static_cast<float>(i)));
+    half_data.emplace_back(float16(static_cast<float>(gap)));
   }
   auto elem_num = last_dim * kFloat16Len * 2;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(indices_tensor->data().nbytes()), half_data.data(), elem_num);
+  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(indices_tensor->data().nbytes()),
+                           reinterpret_cast<void *>(half_data.data()), elem_num);
   if (ret_code != 0) {
     MS_LOG(ERROR) << "Failed to copy data into Tensor.";
     return nullptr;
@@ -63,8 +62,8 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   return indices_tensor;
 }
 
-ValueNodePtr CreateValueNode(const AnfNodePtr &node) {
-  tensor::TensorPtr indices_tensor = CreateTensor(node);
+ValueNodePtr CreateValueNode() {
+  tensor::TensorPtr indices_tensor = CreateTensor();
   MS_EXCEPTION_IF_NULL(indices_tensor);
   auto indices_const = std::make_shared<ValueNode>(indices_tensor);
   MS_EXCEPTION_IF_NULL(indices_const);
@@ -127,6 +126,9 @@ const BaseRef TopKSplit::DefinePattern() const {
 const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
+  if (AnfAlgo::IsDynamicShape(node)) {
+    return nullptr;
+  }
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   // set value node as topk's input
   auto cnode = node->cast<CNodePtr>();
@@ -145,7 +147,7 @@ const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNod
   new_cnode->set_abstract(cnode->abstract());
   new_cnode->set_scope(cnode->scope());
   AnfAlgo::CopyNodeAttrs(cnode, new_cnode);
-  CheckCNodeInputSize(new_cnode, kTopkInputNum);
+  CheckCNodeInputSize(new_cnode, kTopkInputTensorNum);
   // Convert the tensor input to scalar and convert it to attr
   auto input_k = new_cnode->input(kTopkIndexK + 1);
   MS_EXCEPTION_IF_NULL(input_k);
@@ -156,14 +158,14 @@ const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNod
   MS_EXCEPTION_IF_NULL(value);
   auto tensor = value->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
-  int32_t *data = reinterpret_cast<int32_t *>(tensor->data_c());
+  auto *data = reinterpret_cast<int32_t *>(tensor->data_c());
   MS_EXCEPTION_IF_NULL(data);
   auto new_value_node = std::make_shared<ValueNode>(MakeValue(*data));
   new_cnode->set_input(kTopkIndexK + 1, new_value_node);
 
   std::unordered_set<size_t> attr_index{kTopkIndexK};
   ConstInputToAttr(new_cnode, attr_index);
-  auto indices_const = CreateValueNode(new_cnode);
+  auto indices_const = CreateValueNode();
   new_cnode->add_input(indices_const);
   MS_EXCEPTION_IF_NULL(supported_checker_);
   if (!supported_checker_->CheckAICoreSupported(new_cnode, CreateKernelBuildInfo())) {
@@ -178,5 +180,4 @@ const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNod
 
   return new_cnode;
 }
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::opt

@@ -23,14 +23,14 @@ bn_training_update_grad_op_info = TBERegOp("BNTrainingUpdateGrad") \
     .compute_cost(10) \
     .kernel_name("bn_training_update_grad") \
     .partial_flag(True) \
-    .attr("epsilon", "optional", "float", "all") \
+    .attr("epsilon", "optional", "float", "all", "0.0001") \
     .input(0, "grads", False, "required", "all", reshape_type="NC") \
     .input(1, "x", False, "required", "all", reshape_type="NC") \
     .input(2, "batch_mean", False, "required", "all") \
     .input(3, "batch_variance", False, "required", "all") \
     .output(0, "diff_scale", False, "required", "all") \
     .output(1, "diff_offset", False, "required", "all") \
-    .op_pattern("dynamicFormat") \
+    .is_dynamic_format(True) \
     .dtype_format(DataType.F16_None, DataType.F16_None, DataType.F32_None, DataType.F32_None,
                   DataType.F32_None, DataType.F32_None) \
     .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,

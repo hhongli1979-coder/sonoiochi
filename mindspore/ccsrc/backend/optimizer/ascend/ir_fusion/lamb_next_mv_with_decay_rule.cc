@@ -17,7 +17,7 @@
 #include <utility>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
-
+#include "utils/trace_base.h"
 namespace mindspore {
 namespace opt {
 AnfNodePtr LambNextMVWithDecayRule::GetLambNextMVWithDecayOutput(const FuncGraphPtr &func_graph,
@@ -47,10 +47,10 @@ AnfNodePtr LambNextMVWithDecayRule::GetLambNextMVWithDecayOutput(const FuncGraph
   CreateMultipleOutputsOfAnfNode(func_graph, new_node, kLambNextMVWithDecayOutputNum, &new_node_outputs);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  (void)manager->Replace(add3, new_node_outputs[0]);
-  (void)manager->Replace(add0, new_node_outputs[1]);
-  (void)manager->Replace(add1, new_node_outputs[2]);
-  return new_node_outputs[3];
+  (void)manager->Replace(add3, new_node_outputs[kIndex0]);
+  (void)manager->Replace(add0, new_node_outputs[kIndex1]);
+  (void)manager->Replace(add1, new_node_outputs[kIndex2]);
+  return new_node_outputs[kIndex3];
 }
 
 AnfNodePtr LambNextMVWithDecayRule::CreateLambNextMVWithDecayNode(const FuncGraphPtr &func_graph,
@@ -97,7 +97,8 @@ const AnfNodePtr LambNextMVWithDecayRule::Process(const FuncGraphPtr &func_graph
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (manager->node_users().find(mul4) == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "The Mul4 should be used by at least another node input";
+    MS_LOG(EXCEPTION) << "The Mul4 should be used by at least another node input."
+                      << " trace: " << trace::DumpSourceLines(node);
   }
   AnfNodeIndexSet mul4_outputs = manager->node_users()[mul4];
   auto iter = std::find_if(mul4_outputs.begin(), mul4_outputs.end(),
@@ -123,10 +124,10 @@ BaseRef LambNextMVWithDecayRuleCond1::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
   VectorRef mul4 = VectorRef({mul4_var_, Zs});
 
-  VectorRef add2 = VectorRef({prim::kPrimTensorAdd, constant_add2_y_, real_div1});
+  VectorRef add2 = VectorRef({prim::kPrimAdd, constant_add2_y_, real_div1});
   VectorRef sqrt0 = VectorRef({prim_rsqrt, add2});
   VectorRef real_div2 = VectorRef({prim::kPrimMul, sqrt0, real_div0});
-  VectorRef add3 = VectorRef({prim::kPrimTensorAdd, mul4, real_div2});
+  VectorRef add3 = VectorRef({prim::kPrimAdd, mul4, real_div2});
   return add3;
 }
 
@@ -135,19 +136,19 @@ const BaseRef LambNextMVWithDecayRuleCond1::DefinePattern() const {
   MS_EXCEPTION_IF_NULL(prim_sqrt);
   const auto prim_deal_div = std::make_shared<Primitive>(kRealDivOpName);
   MS_EXCEPTION_IF_NULL(prim_deal_div);
-  VectorRef mul2 = VectorRef({prim::kPrimMul, input_vars_[1], constant_mul_input_vars_[2]});
-  VectorRef mul3 = VectorRef({prim::kPrimMul, input_vars_[0], constant_mul_input_vars_[3]});
+  VectorRef mul2 = VectorRef({prim::kPrimMul, input_vars_[kIndex1], constant_mul_input_vars_[kIndex2]});
+  VectorRef mul3 = VectorRef({prim::kPrimMul, input_vars_[kIndex0], constant_mul_input_vars_[kIndex3]});
   VectorRef add1 = VectorRef({add1_var_, mul2, mul3});
-  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[2]});
+  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[kIndex2]});
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, sqrt1, constant_add2_y_});
-  VectorRef mul0 = VectorRef({prim::kPrimMul, input_vars_[4], constant_mul_input_vars_[0]});
-  VectorRef mul1 = VectorRef({prim::kPrimMul, input_vars_[3], constant_mul_input_vars_[1]});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, sqrt1, constant_add2_y_});
+  VectorRef mul0 = VectorRef({prim::kPrimMul, input_vars_[kIndex4], constant_mul_input_vars_[kIndex0]});
+  VectorRef mul1 = VectorRef({prim::kPrimMul, input_vars_[kIndex3], constant_mul_input_vars_[kIndex1]});
   VectorRef add0 = VectorRef({add0_var_, mul0, mul1});
-  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[5]});
+  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[kIndex5]});
   VectorRef real_div4 = VectorRef({prim_deal_div, real_div0, add4});
-  VectorRef mul4 = VectorRef({mul4_var_, constant_mul_input_vars_[4], input_vars_[6]});
-  VectorRef add5 = VectorRef({prim::kPrimTensorAdd, mul4, real_div4});
+  VectorRef mul4 = VectorRef({mul4_var_, constant_mul_input_vars_[kIndex4], input_vars_[kIndex6]});
+  VectorRef add5 = VectorRef({prim::kPrimAdd, mul4, real_div4});
   return add5;
 }
 
@@ -164,10 +165,10 @@ BaseRef LambNextMVWithDecayRuleCond2::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
   VectorRef mul4 = VectorRef({mul4_var_, Zs});
 
-  VectorRef add2 = VectorRef({prim::kPrimTensorAdd, constant_add2_y_, real_div1});
+  VectorRef add2 = VectorRef({prim::kPrimAdd, constant_add2_y_, real_div1});
   VectorRef sqrt0 = VectorRef({prim_rsqrt, add2});
   VectorRef real_div2 = VectorRef({prim::kPrimMul, sqrt0, real_div0});
-  VectorRef add3 = VectorRef({prim::kPrimTensorAdd, mul4, real_div2});
+  VectorRef add3 = VectorRef({prim::kPrimAdd, mul4, real_div2});
   return add3;
 }
 
@@ -176,19 +177,19 @@ const BaseRef LambNextMVWithDecayRuleCond2::DefinePattern() const {
   MS_EXCEPTION_IF_NULL(prim_sqrt);
   const auto prim_deal_div = std::make_shared<Primitive>(kRealDivOpName);
   MS_EXCEPTION_IF_NULL(prim_deal_div);
-  VectorRef mul2 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[2], input_vars_[1]});
-  VectorRef mul3 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[3], input_vars_[0]});
+  VectorRef mul2 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex2], input_vars_[kIndex1]});
+  VectorRef mul3 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex3], input_vars_[kIndex0]});
   VectorRef add1 = VectorRef({add1_var_, mul2, mul3});
-  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[2]});
+  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[kIndex2]});
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, constant_add2_y_, sqrt1});
-  VectorRef mul0 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[0], input_vars_[4]});
-  VectorRef mul1 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[1], input_vars_[3]});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, constant_add2_y_, sqrt1});
+  VectorRef mul0 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex0], input_vars_[kIndex4]});
+  VectorRef mul1 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex1], input_vars_[kIndex3]});
   VectorRef add0 = VectorRef({add0_var_, mul0, mul1});
-  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[5]});
+  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[kIndex5]});
   VectorRef real_div4 = VectorRef({prim_deal_div, real_div0, add4});
-  VectorRef mul4 = VectorRef({mul4_var_, constant_mul_input_vars_[4], input_vars_[6]});
-  VectorRef add5 = VectorRef({prim::kPrimTensorAdd, mul4, real_div4});
+  VectorRef mul4 = VectorRef({mul4_var_, constant_mul_input_vars_[kIndex4], input_vars_[kIndex6]});
+  VectorRef add5 = VectorRef({prim::kPrimAdd, mul4, real_div4});
   return add5;
 }
 
@@ -205,10 +206,10 @@ BaseRef LambNextMVWithDecayRuleCond3::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
   VectorRef mul4 = VectorRef({mul4_var_, Zs});
 
-  VectorRef add2 = VectorRef({prim::kPrimTensorAdd, real_div1, constant_add2_y_});
+  VectorRef add2 = VectorRef({prim::kPrimAdd, real_div1, constant_add2_y_});
   VectorRef sqrt0 = VectorRef({prim_rsqrt, add2});
   VectorRef real_div2 = VectorRef({prim::kPrimMul, sqrt0, real_div0});
-  VectorRef add3 = VectorRef({prim::kPrimTensorAdd, mul4, real_div2});
+  VectorRef add3 = VectorRef({prim::kPrimAdd, mul4, real_div2});
   return add3;
 }
 
@@ -217,19 +218,19 @@ const BaseRef LambNextMVWithDecayRuleCond3::DefinePattern() const {
   MS_EXCEPTION_IF_NULL(prim_sqrt);
   const auto prim_deal_div = std::make_shared<Primitive>(kRealDivOpName);
   MS_EXCEPTION_IF_NULL(prim_deal_div);
-  VectorRef mul2 = VectorRef({prim::kPrimMul, input_vars_[1], constant_mul_input_vars_[2]});
-  VectorRef mul3 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[3], input_vars_[0]});
+  VectorRef mul2 = VectorRef({prim::kPrimMul, input_vars_[kIndex1], constant_mul_input_vars_[kIndex2]});
+  VectorRef mul3 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex3], input_vars_[kIndex0]});
   VectorRef add1 = VectorRef({add1_var_, mul2, mul3});
-  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[2]});
+  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[kIndex2]});
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, sqrt1, constant_add2_y_});
-  VectorRef mul0 = VectorRef({prim::kPrimMul, input_vars_[4], constant_mul_input_vars_[0]});
-  VectorRef mul1 = VectorRef({prim::kPrimMul, input_vars_[3], constant_mul_input_vars_[1]});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, sqrt1, constant_add2_y_});
+  VectorRef mul0 = VectorRef({prim::kPrimMul, input_vars_[kIndex4], constant_mul_input_vars_[kIndex0]});
+  VectorRef mul1 = VectorRef({prim::kPrimMul, input_vars_[kIndex3], constant_mul_input_vars_[kIndex1]});
   VectorRef add0 = VectorRef({add0_var_, mul0, mul1});
-  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[5]});
+  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[kIndex5]});
   VectorRef real_div4 = VectorRef({prim_deal_div, real_div0, add4});
-  VectorRef mul4 = VectorRef({mul4_var_, input_vars_[6], constant_mul_input_vars_[4]});
-  VectorRef add5 = VectorRef({prim::kPrimTensorAdd, mul4, real_div4});
+  VectorRef mul4 = VectorRef({mul4_var_, input_vars_[kIndex6], constant_mul_input_vars_[kIndex4]});
+  VectorRef add5 = VectorRef({prim::kPrimAdd, mul4, real_div4});
   return add5;
 }
 
@@ -247,10 +248,10 @@ BaseRef LambNextMVWithDecayRuleCond4::DefineAnotherPattern() const {
   VectorRef real_div1 = VectorRef({real_div1_var_, Ys});
   VectorRef mul4 = VectorRef({mul4_var_, Zs});
 
-  VectorRef add2 = VectorRef({prim::kPrimTensorAdd, real_div1, constant_add2_y_});
+  VectorRef add2 = VectorRef({prim::kPrimAdd, real_div1, constant_add2_y_});
   VectorRef sqrt0 = VectorRef({prim_rsqrt, add2});
   VectorRef real_div2 = VectorRef({prim::kPrimMul, real_div0, sqrt0});
-  VectorRef add3 = VectorRef({prim::kPrimTensorAdd, real_div2, mul4});
+  VectorRef add3 = VectorRef({prim::kPrimAdd, real_div2, mul4});
   return add3;
 }
 
@@ -259,19 +260,19 @@ const BaseRef LambNextMVWithDecayRuleCond4::DefinePattern() const {
   MS_EXCEPTION_IF_NULL(prim_sqrt);
   const auto prim_deal_div = std::make_shared<Primitive>(kRealDivOpName);
   MS_EXCEPTION_IF_NULL(prim_deal_div);
-  VectorRef mul2 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[2], input_vars_[1]});
-  VectorRef mul3 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[3], input_vars_[0]});
+  VectorRef mul2 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex2], input_vars_[kIndex1]});
+  VectorRef mul3 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex3], input_vars_[kIndex0]});
   VectorRef add1 = VectorRef({add1_var_, mul2, mul3});
-  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[2]});
+  VectorRef real_div1 = VectorRef({real_div1_var_, add1, input_vars_[kIndex2]});
   VectorRef sqrt1 = VectorRef({prim_sqrt, real_div1});
-  VectorRef add4 = VectorRef({prim::kPrimTensorAdd, sqrt1, constant_add2_y_});
-  VectorRef mul0 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[0], input_vars_[4]});
-  VectorRef mul1 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[1], input_vars_[3]});
+  VectorRef add4 = VectorRef({prim::kPrimAdd, sqrt1, constant_add2_y_});
+  VectorRef mul0 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex0], input_vars_[kIndex4]});
+  VectorRef mul1 = VectorRef({prim::kPrimMul, constant_mul_input_vars_[kIndex1], input_vars_[kIndex3]});
   VectorRef add0 = VectorRef({add0_var_, mul0, mul1});
-  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[5]});
+  VectorRef real_div0 = VectorRef({real_div0_var_, add0, input_vars_[kIndex5]});
   VectorRef real_div4 = VectorRef({prim_deal_div, real_div0, add4});
-  VectorRef mul4 = VectorRef({mul4_var_, constant_mul_input_vars_[4], input_vars_[6]});
-  VectorRef add5 = VectorRef({prim::kPrimTensorAdd, real_div4, mul4});
+  VectorRef mul4 = VectorRef({mul4_var_, constant_mul_input_vars_[kIndex4], input_vars_[kIndex6]});
+  VectorRef add5 = VectorRef({prim::kPrimAdd, real_div4, mul4});
   return add5;
 }
 }  // namespace opt

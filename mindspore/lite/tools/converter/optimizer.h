@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MS_OPTIMIZER_H
-#define MS_OPTIMIZER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_OPTIMIZER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_OPTIMIZER_H
 #include <vector>
 #include "schema/inner/model_generated.h"
 #include "include/errorcode.h"
@@ -38,16 +38,13 @@ class GraphPass : public Pass<schema::MetaGraphT> {
   ~GraphPass() override = default;
 
   STATUS Run(schema::MetaGraphT *graph) override = 0;
-
-  // protected:
-  //  GraphDefT *graphDefT = nullptr;
 };
 
 struct GraphNode {
-  GraphNode(schema::MetaGraphT *subGraph, schema::CNodeT *opDefT) : subGraph(subGraph), opDef(opDefT) {}
+  GraphNode(schema::MetaGraphT *subGraph, schema::CNodeT *opDefT) : sub_graph_(subGraph), op_def_(opDefT) {}
   ~GraphNode() = default;
-  schema::MetaGraphT *subGraph = nullptr;
-  schema::CNodeT *opDef = nullptr;
+  schema::MetaGraphT *sub_graph_ = nullptr;
+  schema::CNodeT *op_def_ = nullptr;
 };
 
 class NodePass : public Pass<GraphNode> {
@@ -75,12 +72,10 @@ class Optimizer {
   STATUS Run(schema::MetaGraphT *graphDefT);
 
  private:
-  std::vector<GraphPass *> graphPasses;
-  std::vector<NodePass *> nodePasses;
+  std::vector<GraphPass *> graph_passes_;
+  std::vector<NodePass *> node_passes_;
 };
 }  // namespace lite
 }  // namespace mindspore
 
 #endif
-
-

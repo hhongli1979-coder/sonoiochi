@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,10 +24,10 @@
 #include <utility>
 
 #include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
-#include "minddata/dataset/engine/datasetops/source/io_block.h"
+#include "minddata/dataset/engine/datasetops/source/mappable_leaf_op.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/queue.h"
@@ -42,25 +42,15 @@ class Queue;
 
 using MnistLabelPair = std::pair<std::shared_ptr<Tensor>, uint32_t>;
 
-class MnistOp : public ParallelOp, public RandomAccessOp {
+class MnistOp : public MappableLeafOp {
  public:
   class Builder {
    public:
     // Constructor for Builder class of MnistOp
-    // @param  uint32_t numWrks - number of parallel workers
-    // @param dir - directory folder got ImageNetFolder
     Builder();
 
     // Destructor.
     ~Builder() = default;
-
-    // Setter method
-    // @param int32_t rows_per_buffer
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetRowsPerBuffer(int32_t rows_per_buffer) {
-      builder_rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
 
     // Setter method
     // @param int32_t op_connector_size
@@ -81,64 +71,61 @@ class MnistOp : public ParallelOp, public RandomAccessOp {
     // Setter method
     // @param std::shared_ptr<Sampler> sampler
     // @return Builder setter method returns reference to the builder.
-    Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
       builder_sampler_ = std::move(sampler);
       return *this;
     }
 
     // Setter method
-    // @param const std::string & dir
+    // @param const std::string &dir
     // @return
     Builder &SetDir(const std::string &dir) {
       builder_dir_ = dir;
       return *this;
     }
 
+    // Setter method
+    // @param const std::string &usage
+    // @return
+    Builder &SetUsage(const std::string &usage) {
+      builder_usage_ = usage;
+      return *this;
+    }
     // Check validity of input args
-    // @return - The error code return
+    // @return Status The status code returned
     Status SanityCheck();
 
     // The builder "Build" method creates the final object.
     // @param std::shared_ptr<MnistOp> *op - DatasetOp
-    // @return - The error code return
+    // @return Status The status code returned
     Status Build(std::shared_ptr<MnistOp> *op);
 
    private:
     std::string builder_dir_;
+    std::string builder_usage_;
     int32_t builder_num_workers_;
     int32_t builder_rows_per_buffer_;
     int32_t builder_op_connector_size_;
-    std::shared_ptr<Sampler> builder_sampler_;
+    std::shared_ptr<SamplerRT> builder_sampler_;
     std::unique_ptr<DataSchema> builder_schema_;
   };
 
   // Constructor
+  // @param const std::string &usage - Usage of this dataset, can be 'train', 'test' or 'all'
   // @param int32_t num_workers - number of workers reading images in parallel
-  // @param int32_t rows_per_buffer - number of images (rows) in each buffer
   // @param std::string folder_path - dir directory of mnist
   // @param int32_t queue_size - connector queue size
   // @param std::unique_ptr<DataSchema> data_schema - the schema of the mnist dataset
   // @param td::unique_ptr<Sampler> sampler - sampler tells MnistOp what to read
-  MnistOp(int32_t num_workers, int32_t rows_per_buffer, std::string folder_path, int32_t queue_size,
-          std::unique_ptr<DataSchema> data_schema, std::shared_ptr<Sampler> sampler);
+  MnistOp(const std::string &usage, int32_t num_workers, std::string folder_path, int32_t queue_size,
+          std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler);
 
   // Destructor.
   ~MnistOp() = default;
 
-  // Worker thread pulls a number of IOBlock from IOBlock Queue, make a buffer and push it to Connector
-  // @param int32_t worker_id - id of each worker
-  // @return Status - The error code return
-  Status WorkerEntry(int32_t worker_id) override;
-
-  // Main Loop of MnistOp
-  // Master thread: Fill IOBlockQueue, then goes to sleep
-  // Worker thread: pulls IOBlock from IOBlockQueue, work on it then put buffer to mOutConnector
-  // @return Status - The error code return
-  Status operator()() override;
-
   // Method derived from RandomAccess Op, enable Sampler to get all ids for each class
   // @param (std::map<uint64_t, std::vector<uint64_t >> * map - key label, val all ids for this class
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const override;
 
   // A print method typically used for debugging
@@ -150,53 +137,32 @@ class MnistOp : public ParallelOp, public RandomAccessOp {
   // @param dir path to the MNIST directory
   // @param count output arg that will hold the minimum of the actual dataset size and numSamples
   // @return
-  static Status CountTotalRows(const std::string &dir, int64_t *count);
-
-  /// \brief Base-class override for NodePass visitor acceptor
-  /// \param[in] p Pointer to the NodePass to be accepted
-  /// \param[out] modified Indicator if the node was changed at all
-  /// \return Status of the node visit
-  Status Accept(NodePass *p, bool *modified) override;
+  static Status CountTotalRows(const std::string &dir, const std::string &usage, int64_t *count);
 
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return "MnistOp"; }
 
  private:
-  // Initialize Sampler, calls sampler->Init() within
-  // @return Status - The error code return
-  Status InitSampler();
-
   // Load a tensor row according to a pair
   // @param row_id_type row_id - id for this tensor row
   // @param ImageLabelPair pair - <imagefile,label>
   // @param TensorRow row - image & label read into this tensor row
-  // @return Status - The error code return
-  Status LoadTensorRow(row_id_type row_id, const MnistLabelPair &mnist_pair, TensorRow *row);
-
-  // @param const std::vector<int64_t> &keys - keys in ioblock
-  // @param std::unique_ptr<DataBuffer> db
-  // @return Status - The error code return
-  Status LoadBuffer(const std::vector<int64_t> &keys, std::unique_ptr<DataBuffer> *db);
-
-  // Iterate through all members in sampleIds and fill them into IOBlock.
-  // @param std::shared_ptr<Tensor> sample_ids -
-  // @param std::vector<int64_t> *keys - keys in ioblock
-  // @return Status - The error code return
-  Status TraversalSampleIds(const std::shared_ptr<Tensor> &sample_ids, std::vector<int64_t> *keys);
+  // @return Status The status code returned
+  Status LoadTensorRow(row_id_type row_id, TensorRow *row) override;
 
   // Check image file stream.
   // @param const std::string *file_name - image file name
   // @param std::ifstream *image_reader - image file stream
   // @param uint32_t num_images - returns the number of images
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status CheckImage(const std::string &file_name, std::ifstream *image_reader, uint32_t *num_images);
 
   // Check label stream.
   // @param const std::string &file_name - label file name
   // @param std::ifstream *label_reader - label file stream
   // @param uint32_t num_labels - returns the number of labels
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status CheckLabel(const std::string &file_name, std::ifstream *label_reader, uint32_t *num_labels);
 
   // Read 4 bytes of data from a file stream.
@@ -213,39 +179,33 @@ class MnistOp : public ParallelOp, public RandomAccessOp {
   // @param std::ifstream *image_reader - image file stream
   // @param std::ifstream *label_reader - label file stream
   // @param int64_t read_num - number of image to read
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status ReadImageAndLabel(std::ifstream *image_reader, std::ifstream *label_reader, size_t index);
 
   // Parse all mnist dataset files
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status ParseMnistData();
 
   // Read all files in the directory
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status WalkAllFiles();
 
   // Called first when function is called
-  // @return Status - The error code return
-  Status LaunchThreadsAndInitOp();
-
-  // reset Op
-  // @return Status - The error code return
-  Status Reset() override;
+  // @return Status The status code returned
+  Status LaunchThreadsAndInitOp() override;
 
   // Private function for computing the assignment of the column name map.
   // @return - Status
   Status ComputeColMap() override;
 
-  int64_t buf_cnt_;
-  int64_t row_cnt_;
-  WaitPost wp_;
   std::string folder_path_;  // directory of image folder
-  int32_t rows_per_buffer_;
+  const std::string usage_;  // can only be either "train" or "test"
   std::unique_ptr<DataSchema> data_schema_;
   std::vector<MnistLabelPair> image_label_pairs_;
   std::vector<std::string> image_names_;
   std::vector<std::string> label_names_;
-  QueueList<std::unique_ptr<IOBlock>> io_block_queues_;
+  std::vector<std::string> image_path_;
+  std::vector<std::string> label_path_;
 };
 }  // namespace dataset
 }  // namespace mindspore

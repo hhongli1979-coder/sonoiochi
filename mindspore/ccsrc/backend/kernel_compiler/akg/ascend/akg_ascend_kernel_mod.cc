@@ -16,17 +16,12 @@
 
 #include "backend/kernel_compiler/akg/ascend/akg_ascend_kernel_mod.h"
 #include <algorithm>
-#include <fstream>
-#include <map>
 #include <memory>
-#include <mutex>
 #include <unordered_map>
 #include <vector>
-#include "nlohmann/json.hpp"
 #include "runtime/rt.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace kernel {
@@ -34,7 +29,7 @@ using std::fstream;
 using std::map;
 using std::mutex;
 using std::string;
-using TbeTaskInfoPtr = std::shared_ptr<ge::model_runner::TbeTaskInfo>;
+using TbeTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::TbeTaskInfo>;
 using tbe::KernelManager;
 constexpr uint32_t DEFAULT_BLOCK_DIM = 1;
 /**
@@ -81,7 +76,7 @@ bool AkgKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
                        [](const AddressPtr &output) -> void * { return output->addr; });
 
   rtL2Ctrl_t *l2ctrl = nullptr;
-  auto stream = reinterpret_cast<rtStream_t *>(stream_ptr);
+  auto stream = static_cast<rtStream_t *>(stream_ptr);
   if (RT_ERROR_NONE != rtKernelLaunch(reinterpret_cast<void *>(func_stub), block_dim, runtime_args.data(),
                                       SizeToUint(sizeof(void *) * runtime_args.size()), l2ctrl, stream)) {
     MS_LOG(ERROR) << "Call runtime rtKernelLaunch error.";
@@ -123,7 +118,7 @@ std::vector<TaskInfoPtr> AkgKernelMod::GenTask(const std::vector<AddressPtr> &in
 
   MS_LOG(DEBUG) << "The block_dim is:" << block_dim;
 
-  TbeTaskInfoPtr task_info_ptr = make_shared<ge::model_runner::TbeTaskInfo>(
+  TbeTaskInfoPtr task_info_ptr = std::make_shared<mindspore::ge::model_runner::TbeTaskInfo>(
     kernel_name_, stream_id, stub_func, block_dim, args, args_size, sm_desc, binary, binary_size, meta_data,
     input_data_addrs, output_data_addrs, workspace_addrs, NeedDump());
   return {task_info_ptr};

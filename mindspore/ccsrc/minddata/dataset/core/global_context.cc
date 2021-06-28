@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,12 @@
 #include <mutex>
 
 #include "minddata/dataset/core/config_manager.h"
+#ifndef ENABLE_ANDROID
 #include "minddata/dataset/core/cv_tensor.h"
+#endif
+#include "minddata/dataset/core/device_tensor.h"
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/util/allocator.h"
-#include "minddata/dataset/util/circular_pool.h"
 #include "minddata/dataset/util/system_pool.h"
 
 namespace mindspore {
@@ -56,7 +58,10 @@ Status GlobalContext::Init() {
 
   // Create some tensor allocators for the different types and hook them into the pool.
   tensor_allocator_ = std::make_unique<Allocator<Tensor>>(mem_pool_);
+#ifndef ENABLE_ANDROID
   cv_tensor_allocator_ = std::make_unique<Allocator<CVTensor>>(mem_pool_);
+#endif
+  device_tensor_allocator_ = std::make_unique<Allocator<DeviceTensor>>(mem_pool_);
   int_allocator_ = std::make_unique<IntAlloc>(mem_pool_);
   return Status::OK();
 }

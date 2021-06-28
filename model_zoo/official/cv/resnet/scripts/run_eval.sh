@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,13 +16,13 @@
 
 if [ $# != 4 ]
 then 
-    echo "Usage: sh run_eval.sh [resnet50|resnet101] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]"
+    echo "Usage: bash run_eval.sh [resnet18|resnet34|resnet50|resnet101|se-resnet50] [cifar10|imagenet2012] [DATASET_PATH] [CHECKPOINT_PATH]"
 exit 1
 fi
 
-if [ $1 != "resnet50" ] && [ $1 != "resnet101" ]
+if [ $1 != "resnet18" ] && [ $1 != "resnet34" ] && [ $1 != "resnet50" ] && [ $1 != "resnet101" ] && [ $1 != "se-resnet50" ]
 then 
-    echo "error: the selected net is neither resnet50 nor resnet101"
+    echo "error: the selected net is neither resnet50 nor resnet101 nor se-resnet50"
 exit 1
 fi
 
@@ -38,6 +38,11 @@ then
 exit 1
 fi
 
+if [ $1 == "se-resnet50" ] && [ $2 == "cifar10" ]
+then
+    echo "error: evaluating se-resnet50 with cifar10 dataset is unsupported now!"
+exit 1
+fi
 
 get_real_path(){
   if [ "${1:0:1}" == "/" ]; then

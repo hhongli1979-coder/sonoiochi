@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace mindrecord {
-class ShardShuffle : public ShardOperator {
+class __attribute__((visibility("default"))) ShardShuffle : public ShardOperator {
  public:
   explicit ShardShuffle(uint32_t seed = 0, ShuffleType shuffle_type = kShuffleCategory);
 
@@ -31,11 +31,20 @@ class ShardShuffle : public ShardOperator {
 
   ~ShardShuffle() override{};
 
-  MSRStatus Execute(ShardTask &tasks) override;
+  MSRStatus Execute(ShardTaskList &tasks) override;
 
   int64_t GetNumSamples(int64_t dataset_size, int64_t num_classes) override;
 
  private:
+  // Private helper function
+  MSRStatus CategoryShuffle(ShardTaskList &tasks);
+
+  // Keep the file sequence the same but shuffle the data within each file
+  MSRStatus ShuffleInfile(ShardTaskList &tasks);
+
+  // Shuffle the file sequence but keep the order of data within each file
+  MSRStatus ShuffleFiles(ShardTaskList &tasks);
+
   uint32_t shuffle_seed_;
   int64_t no_of_samples_;
   bool replacement_;

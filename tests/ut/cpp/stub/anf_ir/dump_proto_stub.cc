@@ -13,13 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/anf_ir_utils.h"
+#include "debug/dump_proto.h"
+#include "proto/mind_ir.pb.h"
 
 namespace mindspore {
+
+void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) { return; }
 
 std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) { return ""; }
 
 std::string GetOnnxProtoString(const FuncGraphPtr &func_graph) { return ""; }
 
 std::string GetBinaryProtoString(const FuncGraphPtr &func_graph) { return ""; }
+
+mind_ir::ModelProto GetBinaryProto(const FuncGraphPtr &func_graph, bool save_tensor_data) {
+  mind_ir::ModelProto empty_model;
+  return empty_model;
+}
 }  // namespace mindspore

@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "./common.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
@@ -38,15 +37,16 @@ std::string GetOpPythonPath(const OperatorName &op_name);
 // Init python operator Instance
 ValuePtr CreatOpInstance(const OperatorAttrs &attrs, const OperatorName &op_name, const std::string &instance_name);
 
-AnfNodePtr CreatTypeInt(int32_t value);
-AnfNodePtr CreatInt32Imm(int32_t value);
-AnfNodePtr CreateInt32Tensor(int32_t value);
+AnfNodePtr CreatTypeInt(int64_t value);
+AnfNodePtr CreatInt64Imm(int64_t value);
+AnfNodePtr CreateInt32Tensor(int64_t value);
 AnfNodePtr ValuePtrToAnfNodePtr(const ValuePtr &value_ptr);
 std::string HashInstanceName(const std::string &name);
 
 class GenerateGraph {
  public:
-  GenerateGraph() : name_idx_(0) {}
+  explicit GenerateGraph(std::unordered_map<std::string, ValuePtr> origin_attrs)
+      : name_idx_(0), origin_attrs_(origin_attrs) {}
   Status Init(const CNodePtr &cnode);
   ~GenerateGraph() = default;
   AnfNodePtr virtual_input_node() { return virtual_input_node_; }
@@ -62,6 +62,7 @@ class GenerateGraph {
   AnfNodePtr virtual_input_node_;
   std::string instance_name_base_;
   int64_t name_idx_;
+  std::unordered_map<std::string, ValuePtr> origin_attrs_;
 };
 }  // namespace parallel
 }  // namespace mindspore

@@ -44,12 +44,13 @@ def check_lookup(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [vocab, unknown_token], _ = parse_user_args(method, *args, **kwargs)
+        [vocab, unknown_token, data_type], _ = parse_user_args(method, *args, **kwargs)
 
         if unknown_token is not None:
             type_check(unknown_token, (str,), "unknown_token")
 
         type_check(vocab, (cde.Vocab,), "vocab is not an instance of cde.Vocab.")
+        type_check(data_type, (typing.Type,), "data_type")
 
         return method(self, *args, **kwargs)
 
@@ -215,6 +216,20 @@ def check_wordpiece_tokenizer(method):
     return new_method
 
 
+def check_regex_replace(method):
+    """Wrapper method to check the parameter of RegexReplace."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [pattern, replace, replace_all], _ = parse_user_args(method, *args, **kwargs)
+        type_check(pattern, (str,), "pattern")
+        type_check(replace, (str,), "replace")
+        type_check(replace_all, (bool,), "replace_all")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_regex_tokenizer(method):
     """Wrapper method to check the parameter of RegexTokenizer."""
 
@@ -327,8 +342,9 @@ def check_from_dataset(method):
 
     return new_method
 
+
 def check_slidingwindow(method):
-    """A wrapper that wrap a parameter checker to the original function(sliding window operation)."""
+    """A wrapper that wraps a parameter checker to the original function(sliding window operation)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -338,6 +354,7 @@ def check_slidingwindow(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
 
 def check_ngram(method):
     """A wrapper that wraps a parameter checker to the original function."""
@@ -399,7 +416,7 @@ def check_to_number(method):
         type_check(data_type, (typing.Type,), "data_type")
 
         if data_type not in mstype.number_type:
-            raise TypeError("data_type is not numeric data type.")
+            raise TypeError("data_type: " + str(data_type) + " is not numeric data type.")
 
         return method(self, *args, **kwargs)
 
@@ -414,7 +431,7 @@ def check_python_tokenizer(method):
         [tokenizer], _ = parse_user_args(method, *args, **kwargs)
 
         if not callable(tokenizer):
-            raise TypeError("tokenizer is not a callable python function")
+            raise TypeError("tokenizer is not a callable Python function.")
 
         return method(self, *args, **kwargs)
 
@@ -429,10 +446,12 @@ def check_from_dataset_sentencepiece(method):
         [_, col_names, vocab_size, character_coverage, model_type, params], _ = parse_user_args(method, *args, **kwargs)
 
         if col_names is not None:
-            type_check(col_names, (list,), "col_names")
+            type_check_list(col_names, (str,), "col_names")
 
         if vocab_size is not None:
             check_uint32(vocab_size, "vocab_size")
+        else:
+            raise TypeError("vocab_size must be provided.")
 
         if character_coverage is not None:
             type_check(character_coverage, (float,), "character_coverage")
@@ -496,4 +515,19 @@ def check_save_model(method):
         return method(self, *args, **kwargs)
 
     return new_method
-    
+
+def check_sentence_piece_tokenizer(method):
+
+    """A wrapper that wraps a parameter checker to the original function."""
+
+    from .utils import SPieceTokenizerOutType
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [mode, out_type], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(mode, (str, cde.SentencePieceVocab), "mode is not an instance of str or cde.SentencePieceVocab.")
+        type_check(out_type, (SPieceTokenizerOutType,), "out_type is not an instance of SPieceTokenizerOutType")
+
+        return method(self, *args, **kwargs)
+
+    return new_method

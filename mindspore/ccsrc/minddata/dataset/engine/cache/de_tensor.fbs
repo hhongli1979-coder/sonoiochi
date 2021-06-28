@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,10 +60,12 @@ table TensorRowIds {
 }
 
 /// Statistics returned from each cache service
-/// \note It must match CacheService::ServiceStat
+/// \note It must match CacheServiceStat
 table ServiceStatMsg {
     num_mem_cached:int64;
     num_disk_cached:int64;
+    avg_cache_sz:int64;
+    num_numa_hit:int64;
     min_row_id:int64;
     max_row_id:int64;
     state:int8;
@@ -78,4 +80,50 @@ table ColumnNameMsg {
 /// Serialized form of a schema
 table SchemaMsg {
     column:[ColumnNameMsg];
+}
+
+/// Part of the CreateCacheRequest
+table CreateCacheRequestMsg {
+  cache_mem_sz:int64;
+  flag:uint32;
+}
+
+/// Return result of CreateCacheRequest
+table CreateCacheReplyMsg {
+    client_id:int32;
+    connection_id:uint64;
+    cookie:string;
+    cpu_id:[int32];
+}
+
+table ListSessionMsg {
+    session_id:uint32;
+    connection_id:uint64;
+    stats:ServiceStatMsg;
+}
+
+table ListSessionsMsg {
+    sessions:[ListSessionMsg];
+    num_workers:int32;
+    log_level:int8;
+    spill_dir:string;
+}
+
+table DataLocatorMsg {
+    key:int64;
+    node_id:int32;
+    addr:int64;
+    size:int64;
+}
+
+table BatchDataLocatorMsg {
+    connection_id:uint64;
+    rows:[DataLocatorMsg];
+}
+
+table FetchRowMsg {
+    key:int64;
+    source_addr:int64;
+    dest_addr:int64;
+    size:int64;
 }

@@ -18,6 +18,7 @@ import enum
 import json
 import os
 import re
+import stat
 
 from mindspore.profiler.common.exceptions.exceptions import \
     ProfilerPathErrorException, ProfilerDirNotFoundException, \
@@ -29,23 +30,24 @@ from mindspore.profiler.common.validator.validate_path import \
 
 class VmDataType(enum.IntEnum):
     """Definition of vm data type."""
-    NUMBER_TYPE_BEGIN = 26
-    NUMBER_TYPE_BOOL = 27
-    NUMBER_TYPE_INT = 28
-    NUMBER_TYPE_INT8 = 29
-    NUMBER_TYPE_INT16 = 30
-    NUMBER_TYPE_INT32 = 31
-    NUMBER_TYPE_INT64 = 32
-    NUMBER_TYPE_UINT = 33
-    NUMBER_TYPE_UINT8 = 34
-    NUMBER_TYPE_UINT16 = 35
-    NUMBER_TYPE_UINT32 = 36
-    NUMBER_TYPE_UINT64 = 37
-    NUMBER_TYPE_FLOAT = 38
-    NUMBER_TYPE_FLOAT16 = 39
-    NUMBER_TYPE_FLOAT32 = 40
-    NUMBER_TYPE_FLOAT64 = 41
-    NUMBER_TYPE_END = 42
+    NUMBER_TYPE_BEGIN = 30
+    NUMBER_TYPE_BOOL = 31
+    NUMBER_TYPE_INT = 32
+    NUMBER_TYPE_INT8 = 33
+    NUMBER_TYPE_INT16 = 34
+    NUMBER_TYPE_INT32 = 35
+    NUMBER_TYPE_INT64 = 36
+    NUMBER_TYPE_UINT = 37
+    NUMBER_TYPE_UINT8 = 38
+    NUMBER_TYPE_UINT16 = 39
+    NUMBER_TYPE_UINT32 = 40
+    NUMBER_TYPE_UINT64 = 41
+    NUMBER_TYPE_FLOAT = 42
+    NUMBER_TYPE_FLOAT16 = 43
+    NUMBER_TYPE_FLOAT32 = 44
+    NUMBER_TYPE_FLOAT64 = 45
+    NUMBER_TYPE_COMPLEX = 46
+    NUMBER_TYPE_END = 47
 
     @classmethod
     def get_data_type_name(cls, num):
@@ -173,9 +175,8 @@ class FrameworkParser:
         device_id (str): The device ID.
         output_path (str): The directory of the parsed file. Default: `./`.
     """
-    _raw_data_dir = '/var/log/npu/profiling'
-    _regex_framework = r'Framework\.host\.(?P<data_type>.+)\.(?P<device_id>\d).+'
-    _regex_framework_in_data = r'Framework\.host\.(?P<data_type>.+)\.' \
+    _regex_framework = r'Framework\.(?P<data_type>.+)\.(?P<device_id>\d).+'
+    _regex_framework_in_data = r'Framework\.(?P<data_type>.+)\.' \
                                r'(?P<device_id>\d)\.(?P<profiling_id>[a-zA-Z0-9]+).+'
     _col_names = [
         'task_id', 'stream_id', 'block_dim', 'full_op_name', 'op_name',
@@ -192,6 +193,7 @@ class FrameworkParser:
     _task_id_threshold = 25000
 
     def __init__(self, profiling_id, device_id, output_path='./'):
+        self._raw_data_dir = output_path
         self._profiling_path = self._get_raw_profiling_path(profiling_id)
         self._backend_type = None
         self._framework_path = {'graph': [], 'task': [], 'point': []}
@@ -338,11 +340,12 @@ class FrameworkParser:
                 raise ProfilerDeviceIdMismatchException()
 
             data_type = attrs.get('data_type')
-            if data_type.startswith('vm.'):
+            data_type = data_type.replace("host.", "")
+            if data_type.startswith('vm_'):
                 if self._backend_type and self._backend_type != 'vm':
                     raise ProfilerRawFileException('Backend type is inconsistent.')
                 self._backend_type = 'vm'
-                data_type = data_type.split('.')[1]
+                _, data_type = data_type.split('_', 1)
             else:
                 if self._backend_type and self._backend_type != 'ge':
                     raise ProfilerRawFileException('Backend type is inconsistent.')
@@ -395,11 +398,12 @@ class FrameworkParser:
                 raise ProfilerDeviceIdMismatchException()
 
             data_type = attrs.get('data_type')
-            if data_type.startswith('vm.'):
+            data_type = data_type.replace("host.", "")
+            if data_type.startswith('vm_'):
                 if self._backend_type and self._backend_type != 'vm':
                     raise ProfilerRawFileException('Backend type is inconsistent.')
                 self._backend_type = 'vm'
-                data_type = data_type.split('.')[1]
+                _, data_type = data_type.split('_', 1)
             else:
                 if self._backend_type and self._backend_type != 'ge':
                     raise ProfilerRawFileException('Backend type is inconsistent.')
@@ -445,6 +449,7 @@ class FrameworkParser:
     def _parse_task_files(self):
         """Parse the framework task files."""
         for path in self._framework_path['task']:
+            path = validate_and_normalize_path(path)
             with open(path, 'r') as file:
                 for task_info in file:
                     infos = task_info.strip('\n').split(' ')
@@ -469,25 +474,51 @@ class FrameworkParser:
         with open(self._save_path, 'w') as save_file:
             csv_writer = csv.writer(save_file)
             csv_writer.writerow(self._col_names)
+            pre_graph_info = None
             for path in self._framework_path['graph']:
+                first_row = True
                 with open(path, 'r') as graph_file:
                     for graph_info in graph_file:
-                        result = self._parse_one_row_graph_info(graph_info)
-                        task_info = task_cache.get(result[0])
-                        if task_info:
-                            task_info.extend(result)
-                            csv_writer.writerow(task_info)
-                            del task_cache[result[0]]
-                        else:
-                            save_info = [None, None, None]
-                            save_info.extend(result)
-                            csv_writer.writerow(save_info)
+                        if first_row is True:
+                            first_row = False
+                            # The last row of the previous file and the first row of the current file may need
+                            # to be combined to one row
+                            if graph_info.startswith("op_name:") is False:
+                                pre_graph_info = pre_graph_info + graph_info
+                                continue
+                        if pre_graph_info is not None:
+                            self._parse_graph_row_and_save(task_cache, csv_writer, pre_graph_info)
+                        pre_graph_info = graph_info
+
+            if pre_graph_info is not None:
+                self._parse_graph_row_and_save(task_cache, csv_writer, pre_graph_info)
 
             none_list = [None, None, None, None]
             for key, value in task_cache.items():
                 value.append(key)
                 value.extend(none_list)
                 csv_writer.writerow(value)
+        os.chmod(self._save_path, stat.S_IREAD | stat.S_IWRITE)
+
+    def _parse_graph_row_and_save(self, task_cache, csv_writer, graph_info):
+        """
+        Parse the framework graph row and save the framework information.
+
+        Args:
+            task_cache (dict): The task information cache.
+            csv_writer (csv): Csv writer.
+            graph_info (str): Row info of graph.
+        """
+        result = self._parse_one_row_graph_info(graph_info)
+        task_info = task_cache.get(result[0])
+        if task_info:
+            task_info.extend(result)
+            csv_writer.writerow(task_info)
+            del task_cache[result[0]]
+        else:
+            save_info = [None, None, None]
+            save_info.extend(result)
+            csv_writer.writerow(save_info)
 
     def _parse_one_row_graph_info(self, row_info):
         """
@@ -589,6 +620,7 @@ class FrameworkParser:
     def _parse_point_files(self):
         """Parse the framework point files."""
         for path in self._framework_path['point']:
+            path = validate_and_normalize_path(path)
             with open(path, 'r') as file:
                 for point_info in file:
                     infos = point_info.strip('\n').split(' ')
