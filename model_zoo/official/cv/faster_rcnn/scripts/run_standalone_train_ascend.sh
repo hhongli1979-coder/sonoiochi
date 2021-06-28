@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# -ne 1 ]
+if [ $# -le 1 ]
 then 
-    echo "Usage: sh run_standalone_train_ascend.sh [PRETRAINED_PATH]"
+    echo "Usage: sh run_standalone_train_ascend.sh [PRETRAINED_PATH] [COCO_ROOT] [MINDRECORD_DIR](option)"
 exit 1
 fi
 
@@ -29,13 +29,33 @@ get_real_path(){
 }
 
 PATH1=$(get_real_path $1)
+PATH2=$(get_real_path $2)
 echo $PATH1
+echo $PATH2
 
 if [ ! -f $PATH1 ]
 then 
     echo "error: PRETRAINED_PATH=$PATH1 is not a file"
 exit 1
 fi
+
+if [ ! -d $PATH2 ]
+then
+    echo "error: COCO_ROOT=$PATH2 is not a dir"
+exit 1
+fi
+
+mindrecord_dir=$PATH2/MindRecord_COCO_TRAIN/
+if [ $# -eq 3 ]
+then
+    mindrecord_dir=$(get_real_path $3)
+    if [ ! -d $mindrecord_dir ]
+    then
+        echo "error: mindrecord_dir=$mindrecord_dir is not a dir"
+    exit 1
+    fi
+fi
+echo $mindrecord_dir
 
 ulimit -u unlimited
 export DEVICE_NUM=1
@@ -49,10 +69,11 @@ then
 fi
 mkdir ./train
 cp ../*.py ./train
+cp ../*.yaml ./train
 cp *.sh ./train
 cp -r ../src ./train
 cd ./train || exit
 echo "start training for device $DEVICE_ID"
 env > env.log
-python train.py --device_id=$DEVICE_ID --pre_trained=$PATH1 &> log &
+python train.py --device_id=$DEVICE_ID --pre_trained=$PATH1 --coco_root=$PATH2 --mindrecord_dir=$mindrecord_dir &> log &
 cd ..

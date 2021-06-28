@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """export checkpoint file into air, onnx, mindir models"""
-import argparse
 import numpy as np
 
 import mindspore as ms
@@ -21,25 +20,25 @@ import mindspore.common.dtype as mstype
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 
 from src.FasterRcnn.faster_rcnn_r50 import FasterRcnn_Infer
-from src.config import config
+from src.model_utils.moxing_adapter import moxing_wrapper
+from src.model_utils.device_adapter import get_device_id
+# from src.model_utils.config import config
+from src.dataset import config
 
-parser = argparse.ArgumentParser(description='fasterrcnn_export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
-parser.add_argument("--file_name", type=str, default="faster_rcnn", help="output file name.")
-parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], default="AIR", help="file format")
-parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"], default="Ascend",
-                    help="device target")
-parser.add_argument('--ckpt_file', type=str, default='', help='fasterrcnn ckpt file.')
-args = parser.parse_args()
+context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)
+if config.device_target == "Ascend":
+    context.set_context(device_id=get_device_id())
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
-if args.device_target == "Ascend":
-    context.set_context(device_id=args.device_id)
+def modelarts_pre_process():
+    pass
+    # config.ckpt_path = os.path.join(config.output_path, str(get_rank_id()), config.checkpoint_path)
 
-if __name__ == '__main__':
+@moxing_wrapper(pre_process=modelarts_pre_process)
+def export_fasterrcnn():
+    """ export_fasterrcnn """
     net = FasterRcnn_Infer(config=config)
 
-    param_dict = load_checkpoint(args.ckpt_file)
+    param_dict = load_checkpoint(config.ckpt_file)
 
     param_dict_new = {}
     for key, value in param_dict.items():
@@ -54,4 +53,7 @@ if __name__ == '__main__':
     img = Tensor(np.zeros([config.test_batch_size, 3, config.img_height, config.img_width]), ms.float32)
     img_metas = Tensor(np.random.uniform(0.0, 1.0, size=[config.test_batch_size, 4]), ms.float32)
 
-    export(net, img, img_metas, file_name=args.file_name, file_format=args.file_format)
+    export(net, img, img_metas, file_name=config.file_name, file_format=config.file_format)
+
+if __name__ == '__main__':
+    export_fasterrcnn()
