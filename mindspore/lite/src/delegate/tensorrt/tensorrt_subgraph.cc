@@ -27,9 +27,20 @@ TensorRTSubGraph::~TensorRTSubGraph() {
     config_->destroy();
     config_ = nullptr;
   }
+  if (context_ != nullptr) {
+    context_->destroy();
+    context_ = nullptr;
+  }
   if (engine_ != nullptr) {
     engine_->destroy();
     engine_ = nullptr;
+  }
+  if (tensor_bindings_ != nullptr) {
+    delete tensor_bindings_;
+    tensor_bindings_ = nullptr;
+  }
+  for (auto op : all_ops_) {
+    delete op;
   }
 }
 

@@ -30,17 +30,16 @@ nvinfer1::DataType GetCudaTypeByMsType(mindspore::TypeId ms_type) {
 }
 
 nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape) {
-  if (shape.size() == 2) {
-    return nvinfer1::Dims2(shape[0], shape[1]);
+  nvinfer1::Dims dims{};
+  if (!shape.empty()) {
+    dims.nbDims = shape.size();
+    for (int i = 0; i < dims.nbDims; i++) {
+      dims.d[i] = shape[i];
+    }
   }
-  if (shape.size() == 3) {
-    return nvinfer1::Dims3(shape[0], shape[1], shape[2]);
-  }
-  if (shape.size() == 4) {
-    return nvinfer1::Dims4(shape[0], shape[1], shape[2], shape[3]);
-  }
-  return nvinfer1::Dims();
+  return dims;
 }
+
 nvinfer1::Dims GetCudaDimsByMsData(void *data, int size) {
   auto *dims = new (std::nothrow) nvinfer1::Dims();
   dims->nbDims = size;
@@ -107,8 +106,8 @@ nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *netw
   return constant_tensor->getOutput(0);
 }
 
-nvinfer1::ITensor *CreateConstantTensorFromScalar(nvinfer1::INetworkDefinition *network,
-                                              Vector<int> shape, float value) {
+nvinfer1::ITensor *CreateConstantTensorFromScalar(nvinfer1::INetworkDefinition *network, Vector<int> shape,
+                                                  float value) {
   nvinfer1::Dims dims = GetCudaDimsByMsShape(shape);
   int cnt = 1;
   for (int c : shape) {
