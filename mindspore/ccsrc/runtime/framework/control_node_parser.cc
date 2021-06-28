@@ -1431,6 +1431,13 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
     front_to_backend_parameters[control_node_parameter] = iter->second;
   }
 
+  for (const auto &switch_cond_parameter : switch_cond_parameters_) {
+    front_to_backend_parameters[switch_cond_parameter.first] = switch_cond_parameter;
+    MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
+                    << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first)
+                    << " backend:" << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first);
+  }
+
   for (const auto &front_pair : formal_to_real_front_parameters) {
     std::set<AnfNodePtr> invalid_node;
     const auto &backend_node =
@@ -1444,13 +1451,6 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
                         << " backend:" << AnfAlgo::GetNodeDebugString(backend_node.first);
       }
     }
-  }
-
-  for (const auto &switch_cond_parameter : switch_cond_parameters_) {
-    front_to_backend_parameters[switch_cond_parameter.first] = switch_cond_parameter;
-    MS_LOG(WARNING) << "hello boy ****************************************** add front to backend parameter, front:"
-                    << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first)
-                    << " backend:" << AnfAlgo::GetNodeDebugString(switch_cond_parameter.first);  
   }
 
   for (const auto &node_pair : front_to_backend_parameters) {
