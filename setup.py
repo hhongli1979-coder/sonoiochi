@@ -23,9 +23,8 @@ from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '0.6.0'
-
 backend_policy = os.getenv('BACKEND_POLICY')
+device_target = os.getenv('BACKEND_TARGET')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
 package_name = os.getenv('MS_PACKAGE_NAME').replace("\n", "")
 
@@ -34,12 +33,12 @@ pkg_dir = os.path.join(pwd, 'build/package')
 
 
 def _read_file(filename):
-    with open(os.path.join(pwd, filename)) as f:
+    with open(os.path.join(pwd, filename), encoding='UTF-8') as f:
         return f.read()
 
 
+version = _read_file('VERSION').replace("\n", "")
 readme = _read_file('README.md')
-release = _read_file('RELEASE.md')
 
 
 def _write_version(file):
@@ -52,6 +51,14 @@ def _write_config(file):
 
 def _write_commit_file(file):
     file.write("__commit_id__ = '{}'\n".format(commit_id))
+
+
+def _write_package_name(file):
+    file.write("__package_name__ = '{}'\n".format(package_name))
+
+
+def _write_device_target(file):
+    file.write("__device_target__ = '{}'\n".format(device_target))
 
 
 def build_dependencies():
@@ -72,6 +79,22 @@ def build_dependencies():
     with open(config_file, 'w') as f:
         _write_config(f)
 
+    target = os.path.join(pkg_dir, 'mindspore', 'default_config.py')
+    with open(target, 'a') as f:
+        _write_device_target(f)
+
+    target = os.path.join(pwd, 'mindspore', 'default_config.py')
+    with open(target, 'a') as f:
+        _write_device_target(f)
+
+    package_info = os.path.join(pkg_dir, 'mindspore', 'default_config.py')
+    with open(package_info, 'a') as f:
+        _write_package_name(f)
+
+    package_info = os.path.join(pwd, 'mindspore', 'default_config.py')
+    with open(package_info, 'a') as f:
+        _write_package_name(f)
+
     commit_file = os.path.join(pkg_dir, 'mindspore', '.commit_id')
     with open(commit_file, 'w') as f:
         _write_commit_file(f)
@@ -88,11 +111,15 @@ required_package = [
     'protobuf >= 3.8.0',
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
-    'scipy == 1.3.3',
-    'easydict >= 1.9',
+    'scipy >= 1.5.2',
     'sympy >= 1.4',
-    'cffi >= 1.13.2',
-    'decorator >= 4.4.0'
+    'cffi >= 1.12.3',
+    'wheel >= 0.32.0',
+    'decorator >= 4.4.0',
+    'setuptools >= 40.8.0',
+    'astunparse >= 1.6.3',
+    'packaging >= 20.0',
+    'psutil >= 5.6.1'
 ]
 
 package_data = {
@@ -100,10 +127,17 @@ package_data = {
         '*.so*',
         '*.pyd',
         '*.dll',
+        'bin/*',
         'lib/*.so*',
         'lib/*.a',
+        'lib/*.dylib*',
         '.commit_id',
-        'ms_serving'
+        'config/*',
+        'ops/bprop_mindir/*',
+        'include/*',
+        'include/*/*',
+        'include/*/*/*',
+        'include/*/*/*/*'
     ]
 }
 
@@ -126,8 +160,6 @@ def update_permissions(path):
         for filename in filenames:
             file_fullpath = os.path.join(dirpath, filename)
             os.chmod(file_fullpath, stat.S_IREAD)
-            if filename == "ms_serving":
-                os.chmod(file_fullpath, stat.S_IREAD | stat.S_IEXEC)
 
 
 class EggInfo(egg_info):
@@ -146,7 +178,7 @@ class BuildPy(build_py):
         super().run()
         mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore')
         update_permissions(mindspore_dir)
-        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'akg')
+        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore', '_akg')
         update_permissions(mindspore_dir)
 
 
@@ -156,14 +188,14 @@ setup(
     author='The MindSpore Authors',
     author_email='contact@mindspore.cn',
     url='https://www.mindspore.cn',
-    download_url='https://gitee.com/mindspore/mindspore/tags',
+    download_url='https://github.com/mindspore-ai/mindspore/tags',
     project_urls={
-        'Sources': 'https://gitee.com/mindspore/mindspore',
-        'Issue Tracker': 'https://gitee.com/mindspore/mindspore/issues',
+        'Sources': 'https://github.com/mindspore-ai/mindspore',
+        'Issue Tracker': 'https://github.com/mindspore-ai/mindspore/issues',
     },
     description='MindSpore is a new open source deep learning training/inference '
     'framework that could be used for mobile, edge and cloud scenarios.',
-    long_description="\n\n".join([readme, release]),
+    long_description=readme,
     long_description_content_type="text/markdown",
     packages=find_packages(),
     package_data=package_data,
@@ -171,6 +203,11 @@ setup(
     cmdclass={
         'egg_info': EggInfo,
         'build_py': BuildPy,
+    },
+    entry_points={
+        'console_scripts': [
+            'cache_admin=mindspore.dataset.engine.cache_admin:main',
+        ],
     },
     python_requires='>=3.7',
     install_requires=required_package,

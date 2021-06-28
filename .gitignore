@@ -3,6 +3,19 @@ build/
 mindspore/lib
 output
 *.ir
+st_tests
+kernel_meta/
+somas_meta/
+trace_code_graph_*
+
+# mindspore lite java
+mindspore/lite/java/java/.gradle
+mindspore/lite/java/java/build
+mindspore/lite/java/java/gradle
+mindspore/lite/java/java/gradlew
+mindspore/lite/java/java/gradlew.bat
+mindspore/lite/java/java/app/build
+mindspore/lite/java/java/app/libs
 
 # flatbuffer
 mindspore/lite/tools/converter/parser/tflite/schema_generated.h
@@ -85,7 +98,12 @@ test_temp_summary_event_file/
 .clangd
 mindspore/version.py
 mindspore/default_config.py
+mindspore/device_target.py
+mindspore/package_name.py
 mindspore/.commit_id
 
 # lite test file
 mindspore/lite/test/do_test/
+
+# lite opencl compile file
+*.cl.inc
