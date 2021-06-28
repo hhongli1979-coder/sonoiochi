@@ -932,7 +932,7 @@ void ControlNodeParser::FetchFrontToFrontParameterMap(
         if (inputs[i]->isa<Parameter>()) {
           (*front_to_front_parameter)[inputs[i]].push_back(parameters[i - kCallInputStartPos]);
           MS_LOG(WARNING) << "hello boy ****************************************add call front to front key:"
-                          << AnfAlgo::GetNodeDebugString(inputs[i])
+                          << AnfAlgo::GetNodeDebugString(inputs[i]) << " value:"
                           << AnfAlgo::GetNodeDebugString(parameters[i - kCallInputStartPos]);
 
         }
