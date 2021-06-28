@@ -1283,3 +1283,104 @@ class FocalLoss(Loss):
             loss = (-weight * targets * log_probability).mean(axis=-1)
 
         return self.get_loss(loss)
+
+class SortedLoss(Loss):
+    r"""
+    SortedLoss creates a criterion to measure the difference between sorted :math:`x` and sorted :math:`y`
+    , where :math:`x` is the input and :math:`y` is the target, based on MSELoss.
+
+    For simplicity, let :math:`x` and :math:`y` be 1-dimensional Tensor with length :math:`N`,
+    the unreduced loss (i.e. with argument reduction set to 'none') of :math:`x` and :math:`y` is given as:
+
+    .. math::
+        SL(x, y) = \{l_1,\dots,l_N\}, \quad \text{with} \quad l_n = (x_n - y_n)^2 + \lambda[sorted(x)_n - 
+        sorted(y)_n]^2.
+
+    where :math:`N` is the batch size and :math:`\lambda` is a user-defined parameter. If `reduction` is not
+       'none', then:
+
+    .. math::
+        \ell(x, y) =
+        \begin{cases}
+            \operatorname{mean}(SL(x, y)), & \text{if reduction} = \text{`mean';}\\
+            \operatorname{sum}(SL(x, y)),  & \text{if reduction} = \text{`sum'.}
+        \end{cases}
+
+    Args:
+        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
+            Default: "mean".
+        lbd (float): :math:`\lambda`, user-defined weight of sorted loss term, default to be 1.0.
+
+    Inputs:
+        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number of
+          additional dimensions.
+        - **labels** (Tensor) - Tensor of shape :math:`(N, *)`, same shape as the `logits` in common cases.
+          However, it supports the shape of `logits` is different from the shape of `labels`
+          and they should be broadcasted to each other.
+
+    Outputs:
+        Tensor, loss float tensor, the shape is zero if `reduction` is 'mean' or 'sum',
+        while the shape of output is the broadcasted shape if `reduction` is 'none'.
+
+    Raises:
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # Case 1: logits.shape = labels.shape = (3,)
+        >>> loss = nn.SortedLoss()
+        >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> labels = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        3.3333335
+        >>> # Case 2: logits.shape = (3,), labels.shape = (2, 3)
+        >>> loss = nn.SortedLoss(reduction='none')
+        >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> labels = Tensor(np.array([[1, 1, 1], [1, 2, 2]]), mindspore.float32)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        [[0. 2. 8.]
+         [0. 0. 2.]]
+    """
+    def __init__(self, reduction="mean", lbd=1.0):
+        super(SortedLoss, self).__init__(reduction)
+        self.square = P.Square()
+        self.sort = P.Sort()
+        self.lbd = lbd
+
+    def construct(self, base, target):
+        _check_input_type('logits', base, Tensor, self.cls_name)
+        _check_input_type('labels', target, Tensor, self.cls_name)
+        x = self.square(base - target)
+        return self.get_loss(x) + self.lbd * self.get_distributed(base, target)
+    
+    def get_loss(self, x, weights=1.0):
+        input_dtype = x.dtype
+        x = self.cast(x, mstype.float32)
+        weights = self.cast(weights, mstype.float32)
+        x = self.mul(weights, x)
+        if self.reduce and self.average:
+            x = self.reduce_mean(x, self.get_axis(x))
+        if self.reduce and not self.average:
+            x = self.reduce_sum(x, self.get_axis(x))
+        x = self.cast(x, input_dtype)
+        return x
+    
+    def get_distributed(self, base, target):
+        input_dtype = base.dtype
+        base = self.cast(base, mstype.float32)
+        target = self.cast(target, mstype.float32)
+        base = self.sort(base)[0]
+        target = self.sort(target)[0]
+        base = self.cast(base, mstype.float32)
+        target = self.cast(target, mstype.float32)
+        x = self.square(base - target)
+        if self.reduce and self.average:
+            x = self.reduce_mean(x, self.get_axis(x))
+        if self.reduce and not self.average:
+            x = self.reduce_sum(x, self.get_axis(x))
+        x = self.cast(x, input_dtype)
+        return x
