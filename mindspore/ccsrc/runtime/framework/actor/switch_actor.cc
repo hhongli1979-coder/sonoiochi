@@ -250,7 +250,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   }
 
   // Switch actor only receives parameter, updatestate node output is U, need to be skipped.
-  if (HasAbstractRef(node)) {
+  if (node->isa<Parameter>() && HasAbstractRef(node)) {
     MS_LOG(WARNING) << "hello boy ********************************* switch actor" << GetAID() << "skip weight node"
                     << AnfAlgo::GetNodeDebugString(node);
     return;
@@ -617,7 +617,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i].first;
 
-    if (HasAbstractRef(input_node)) {
+    if (node->isa<Parameter>() && HasAbstractRef(input_node)) {
       const auto &backend_weight = parser->FetchBackendNodebyWeightNode(input_node);
       if (backend_weight == nullptr) {
      //   MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
