@@ -663,7 +663,7 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   FetchCallInputKernelGraph(graphs, device_contexts);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
-  FetchBackendInputNode();
+  FetchBackendInputNode(control_nodes, graphs, device_contexts);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 }
 

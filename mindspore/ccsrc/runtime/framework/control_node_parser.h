@@ -153,7 +153,8 @@ class ControlNodeParser {
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
   // Get the relationship of all real and formal parameters in the whole funcgraph.
-  void FetchBackendInputNode();
+  void FetchBackendInputNode(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
+                             const std::vector<DeviceContext *> &device_contexts);
 
   // Get all possible input node of real pramater.
   void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
