@@ -30,6 +30,7 @@ using debugger::GraphProto;
 using debugger::Metadata;
 using debugger::TensorProto;
 using debugger::WatchpointHit;
+using debugger::Heartbeat;
 
 namespace mindspore {
 class GrpcClient {
@@ -59,6 +60,8 @@ class GrpcClient {
   EventReply SendWatchpointHits(const std::list<WatchpointHit> &watchpoints);
 
   std::vector<std::string> ChunkString(std::string str, int graph_size);
+
+  EventReply SendHeartbeat(const Heartbeat &heartbeat);
 
  private:
   std::unique_ptr<EventListener::Stub> stub_;
