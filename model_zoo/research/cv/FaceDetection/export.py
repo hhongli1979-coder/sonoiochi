@@ -22,7 +22,15 @@ from mindspore.train.serialization import export, load_checkpoint, load_param_in
 
 from src.FaceDetection.yolov3 import HwYolov3 as backbone_HwYolov3
 from model_utils.config import config
+from model_utils.moxing_adapter import moxing_wrapper
 
+def modelarts_pre_process():
+    '''modelarts pre process function.'''
+    config.file_name = os.path.join(config.output_path, os.path.basename(config.pretrained))
+    config.file_name.replace('.ckpt', '_' + str(config.batch_size) + 'b.air')
+
+
+@moxing_wrapper(pre_process=modelarts_pre_process)
 def save_air():
     '''save air'''
     print('============= yolov3 start save air ==================')
@@ -51,8 +59,12 @@ def save_air():
         input_data = np.random.uniform(low=0, high=1.0, size=(config.batch_size, 3, 448, 768)).astype(np.float32)
 
         tensor_input_data = Tensor(input_data)
+        if hasattr(config, "file_name"):
+            file_name = config.file_name
+        else:
+            file_name = config.pretrained.replace('.ckpt', '_' + str(config.batch_size) + 'b.air')
         export(network, tensor_input_data,
-               file_name=config.pretrained.replace('.ckpt', '_' + str(config.batch_size) + 'b.air'), file_format='AIR')
+               file_name=file_name, file_format='AIR')
 
         print("export model success.")
 
