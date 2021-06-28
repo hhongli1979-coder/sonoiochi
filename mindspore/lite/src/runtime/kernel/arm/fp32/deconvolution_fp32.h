@@ -54,6 +54,7 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   int output_plane_ = 0;
   int thread_count_ = 1;
   int thread_stride_ = 0;
+  int row_tile_ = 0;
   float *weight_ptr_ = nullptr;
   float *pack_input_ = nullptr;
   float *pack_output_ = nullptr;
