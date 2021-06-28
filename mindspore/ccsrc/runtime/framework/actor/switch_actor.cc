@@ -222,6 +222,8 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   const auto &node = node_with_index.first;
 
   if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && HasAbstractRef(node)) {
+    MS_LOG(WARNING) << "hello boy ********************************* return switch actor" << GetAID()
+                    << "add device store weight node" << AnfAlgo::GetNodeDebugString(node);
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
@@ -234,6 +236,8 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   }
 
   if (node->isa<ValueNode>()) {
+    MS_LOG(WARNING) << "hello boy ********************************* switch actor" << GetAID()
+                    << "add value node" << AnfAlgo::GetNodeDebugString(node);
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
@@ -247,9 +251,13 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
 
   // Switch actor only receives parameter, updatestate node output is U, need to be skipped.
   if (HasAbstractRef(node)) {
+    MS_LOG(WARNING) << "hello boy ********************************* switch actor" << GetAID() << "skip weight node"
+                    << AnfAlgo::GetNodeDebugString(node);
     return;
   }
 
+  MS_LOG(WARNING) << "hello boy ********************************* switch actor" << GetAID() << "add parameter node"
+                  << AnfAlgo::GetNodeDebugString(node);
   auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
   if (iter == input_nodes_.end()) {
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
