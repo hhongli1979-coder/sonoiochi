@@ -46,6 +46,7 @@ bool IsNeedInsertCopyActor(const DeviceContext *from_devcie_context, const Devic
   }
 }
 
+static std::map<std::string, std::string> names;
 void UpdateRefCount(DeviceTensor *device_tensor, bool is_max_ref_count = false) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (is_max_ref_count) {
@@ -319,7 +320,7 @@ void GraphScheduler::Clear() {
   actor_name_to_actor_.clear();
   actor_to_host_queue_.clear();
   device_tensor_to_actor_.clear();
-
+  names.clear();
   // Clear local maps and vectors.
   graph_output_to_actor_.clear();
   front_node_to_actor_.clear();
@@ -3105,7 +3106,6 @@ void GraphScheduler::DumpSwitchActor(const SwitchActor *actor, std::ofstream &of
   }
 }
 
-static std::map<std::string, std::string> names;
 void GraphScheduler::GetActorSetName(ActorSetPtr actor_set) {
   static int pos = 0;
   for_each(actor_set->data_source_actors_.begin(), actor_set->data_source_actors_.end(),
