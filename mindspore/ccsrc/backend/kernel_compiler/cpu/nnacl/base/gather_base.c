@@ -26,7 +26,7 @@ int Gather(const void *input, int outer_size, int inner_size, int limit, const i
     int8_t *int8_out_m = int8_out + inner_size * m * indices_element_size * data_size;
 
     for (int i = 0; i < indices_element_size; ++i) {
-      if (indices[i] < 0 || indices[i] > limit) {
+      if (indices[i] < 0 || indices[i] >= limit) {
         return NNACL_ERR;
       }
       memcpy(int8_out_m + i * inner_size * data_size, int8_in_m + indices[i] * inner_size * data_size,

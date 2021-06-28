@@ -29,17 +29,6 @@ export CLOUD_MODEL_ZOO=${base}/model_zoo/
 pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
   rm -rf third_party/libjpeg-turbo
-<<<<<<< HEAD
-  ./build.sh -I arm64  -T on -n full -j 30 -e cpu || exit 1
-  mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
-  cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
-  rm -rf third_party/libjpeg-turbo
-  ./build.sh -I arm32 -T on -n full -j 30 || exit 1
-  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
-  cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
-  rm -rf third_party/libjpeg-turbo
-  ./build.sh -I x86_64 -T on -n full -j 30 || exit 1
-=======
   ./build.sh -I arm64  -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
   cp output/mindspore-lite-${version}-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
@@ -49,7 +38,6 @@ if [[ "${no_compile}" != "1" ]]; then
   cp output/mindspore-lite-${version}-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I x86_64 -j 30 || exit 1
->>>>>>> float16
   mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
   cp output/mindspore-lite-${version}-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
   #cp output/mindspore-lite-${version}-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1

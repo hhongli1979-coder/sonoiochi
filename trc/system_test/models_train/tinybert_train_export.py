@@ -140,7 +140,7 @@ if (len(sys.argv) > 1):
 
 # x=M.Tensor(np.ones((32,3,224,224)), M.float32)
 input_ids = np.abs(np.random.randn(32, 128)*2)
-input_ids = np.clip(input_ids,0,2)
+input_ids = np.clip(input_ids,0,1)
 input_ids = M.Tensor(input_ids,M.int32)
 token_type_id = M.Tensor(np.zeros((32, 128), np.int32))
 input_mask = M.Tensor(np.zeros((32, 128), np.int32))
