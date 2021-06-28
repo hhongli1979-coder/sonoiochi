@@ -25,6 +25,7 @@
 #include "src/delegate/tensorrt/op/elementwise_tensorrt.h"
 #include "src/delegate/tensorrt/op/reduce_tensorrt.h"
 #include "src/delegate/tensorrt/op/softmax_tensorrt.h"
+#include "src/delegate/tensorrt/op/unary_tensorrt.h"
 
 namespace mindspore::lite {
 int TensorRTDelegate::Init() {
@@ -45,6 +46,7 @@ int TensorRTDelegate::Init() {
     {schema::PrimitiveType_Transpose, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_ReduceFusion, GetTensorRTOp<ReduceTensorRT>},
     {schema::PrimitiveType_LogSoftmax, GetTensorRTOp<SoftMaxTensorRT>},
+    {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
   };
   return RET_OK;
 }
