@@ -1,0 +1,81 @@
+[WARNING] ME(2791214:281473300186944,MainProcess):2021-06-24-16:02:18.522.761 [mindspore/dataset/engine/datasets.py:3063] WARN: global shuffle is not used.
+[WARNING] ME(2791214:281473300186944,MainProcess):2021-06-24-16:02:18.927.209 [mindspore/train/serialization.py:463] Remove parameter prefix name: model., continue to load.
+ | Loading /.
+ | Loading r.
+ | Loading o.
+ | Loading o.
+ | Loading t.
+ | Loading /.
+ | Loading x.
+ | Loading i.
+ | Loading d.
+ | Loading i.
+ | Loading a.
+ | Loading n.
+ | Loading _.
+ | Loading w.
+ | Loading k.
+ | Loading s.
+ | Loading /.
+ | Loading l.
+ | Loading h.
+ | Loading h.
+ | Loading /.
+ | Loading A.
+ | Loading T.
+ | Loading A.
+ | Loading E.
+ | Loading _.
+ | Loading L.
+ | Loading S.
+ | Loading T.
+ | Loading M.
+ | Loading /.
+ | Loading d.
+ | Loading a.
+ | Loading t.
+ | Loading a.
+ | Loading /.
+ | Loading t.
+ | Loading e.
+ | Loading s.
+ | Loading t.
+ | Loading ..
+ | Loading m.
+ | Loading i.
+ | Loading n.
+ | Loading d.
+ | Loading r.
+ | Loading e.
+ | Loading c.
+ | Loading o.
+ | Loading r.
+ | Loading d.
+ | Dataset size: 973.
+ckpt_ 1 ---accuracy: 0.7584789311408017 ---
+ckpt_ 2 ---accuracy: 0.7913669064748201 ---
+ckpt_ 3 ---accuracy: 0.7934224049331963 ---
+ckpt_ 4 ---accuracy: 0.8067831449126414 ---
+ckpt_ 5 ---accuracy: 0.8078108941418294 ---
+ckpt_ 6 ---accuracy: 0.7934224049331963 ---
+ckpt_ 7 ---accuracy: 0.8067831449126414 ---
+ckpt_ 8 ---accuracy: 0.7852004110996916 ---
+ckpt_ 9 ---accuracy: 0.7831449126413155 ---
+ckpt_ 10 ---accuracy: 0.7944501541623844 ---
+ckpt_ 11 ---accuracy: 0.7790339157245632 ---
+ckpt_ 12 ---accuracy: 0.7780061664953751 ---
+ckpt_ 13 ---accuracy: 0.7677286742034943 ---
+ckpt_ 14 ---accuracy: 0.762589928057554 ---
+ckpt_ 15 ---accuracy: 0.7882836587872559 ---
+ckpt_ 16 ---accuracy: 0.7687564234326825 ---
+ckpt_ 17 ---accuracy: 0.7615621788283659 ---
+ckpt_ 18 ---accuracy: 0.7769784172661871 ---
+ckpt_ 19 ---accuracy: 0.775950668036999 ---
+ckpt_ 20 ---accuracy: 0.7769784172661871 ---
+ckpt_ 21 ---accuracy: 0.7677286742034943 ---
+ckpt_ 22 ---accuracy: 0.763617677286742 ---
+ckpt_ 23 ---accuracy: 0.7656731757451182 ---
+ckpt_ 24 ---accuracy: 0.7584789311408017 ---
+ckpt_ 25 ---accuracy: 0.7718396711202467 ---
+max_acc: 0.8078108941418294
+

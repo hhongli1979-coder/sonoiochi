@@ -1,0 +1,71 @@
+[WARNING] ME(1539093:281473233143648,MainProcess):2021-06-25-11:57:43.620.947 [mindspore/dataset/engine/datasets.py:3063] WARN: global shuffle is not used.
+[ERROR] DEVICE(1539093,python):2021-06-25-11:58:05.844.993 [mindspore/ccsrc/runtime/device/ascend/ascend_memory_manager.cc:44] MallocDeviceMemory] Device 1 is occupied, malloc device memory failed, size[32212254720], ret[207001]
+ | Loading /.
+ | Loading r.
+ | Loading o.
+ | Loading o.
+ | Loading t.
+ | Loading /.
+ | Loading x.
+ | Loading i.
+ | Loading d.
+ | Loading i.
+ | Loading a.
+ | Loading n.
+ | Loading _.
+ | Loading w.
+ | Loading k.
+ | Loading s.
+ | Loading /.
+ | Loading l.
+ | Loading h.
+ | Loading h.
+ | Loading /.
+ | Loading A.
+ | Loading T.
+ | Loading A.
+ | Loading E.
+ | Loading _.
+ | Loading L.
+ | Loading S.
+ | Loading T.
+ | Loading M.
+ | Loading /.
+ | Loading d.
+ | Loading a.
+ | Loading t.
+ | Loading a.
+ | Loading /.
+ | Loading t.
+ | Loading r.
+ | Loading a.
+ | Loading i.
+ | Loading n.
+ | Loading ..
+ | Loading m.
+ | Loading i.
+ | Loading n.
+ | Loading d.
+ | Loading r.
+ | Loading e.
+ | Loading c.
+ | Loading o.
+ | Loading r.
+ | Loading d.
+ | Dataset size: 2990.
+start train
+
+Traceback (most recent call last):
+  File "train_atae_lstm.py", line 82, in <module>
+    loss = train_net(content, sen_len, aspect, solution)
+  File "/root/archiconda3/envs/zjc/lib/python3.7/site-packages/mindspore/nn/cell.py", line 341, in __call__
+    out = self.compile_and_run(*inputs)
+  File "/root/archiconda3/envs/zjc/lib/python3.7/site-packages/mindspore/nn/cell.py", line 608, in compile_and_run
+    self.compile(*inputs)
+  File "/root/archiconda3/envs/zjc/lib/python3.7/site-packages/mindspore/nn/cell.py", line 595, in compile
+    _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+  File "/root/archiconda3/envs/zjc/lib/python3.7/site-packages/mindspore/common/api.py", line 494, in compile
+    result = self._executor.compile(obj, args_list, phase, use_vm)
+RuntimeError: mindspore/ccsrc/runtime/device/ascend/ascend_memory_manager.cc:44 MallocDeviceMemory] Device 1 is occupied, malloc device memory failed, size[32212254720], ret[207001]
+
+# 
