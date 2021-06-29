@@ -13,20 +13,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-if [ $# != 2 ] && [ $# != 3 ]
+if [ $# != 3 ] && [ $# != 4 ]
 then
     echo "Usage: 
-          sh run_standalone_train_for_gpu.sh [DEVICE_ID] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional) 
+          sh run_standalone_train.sh [DATASET_TYPE] [DATASET_PATH] [PLATFORM] [PRETRAINED_CKPT_PATH](optional)
           "
+exit 1
+fi
+
+# check dataset type
+if [[ $1 != "ImageNet" ]] && [[ $1 != "CIFAR10" ]]
+then
+    echo "error: Only supported for ImageNet and CIFAR10, but DATASET_TYPE=$1."
 exit 1
 fi
 
 # check dataset file
 if [ ! -d $2 ]
 then
-    echo "error: DATASET_PATH=$2 is not a directory"    
+    echo "error: DATASET_PATH=$2 is not a directory."
 exit 1
 fi
+
+# check platform
+if [[ $3 != "CPU" ]] && [[ $3 != "GPU" ]]
+then
+    echo "error: Only supported for CPU and GPU for training."
+exit 1
+fi
+
 
 BASEPATH=$(cd "`dirname $0`" || exit; pwd)
 export PYTHONPATH=${BASEPATH}:$PYTHONPATH
@@ -37,14 +52,13 @@ fi
 mkdir ../train
 cd ../train || exit
 
-export CUDA_VISIBLE_DEVICES=$1
-
-if [ $# == 2 ]
-then
-    python ${BASEPATH}/../train.py --GPU --data_path $2 > train.log 2>&1 &
-fi
 
 if [ $# == 3 ]
 then
-    python ${BASEPATH}/../train.py --GPU --data_path $2 --resume $3 > train.log 2>&1 &
+    python ${BASEPATH}/../train.py --dataset $1 --data_path $2 --platform $3 > train.log 2>&1 &
+fi
+
+if [ $# == 4 ]
+then
+    python ${BASEPATH}/../train.py --dataset $1 --data_path $2 --platform $3 --resume $4 > train.log 2>&1 &
 fi
