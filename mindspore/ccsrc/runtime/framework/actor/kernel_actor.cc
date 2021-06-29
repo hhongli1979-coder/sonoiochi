@@ -159,14 +159,6 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   PreLaunchKernel(context);
 
   try {
-    for (size_t i = 0; i < launch_info_.inputs_.size(); ++i) {
-      const auto input = launch_info_.inputs_[i];
-      if (input->addr == nullptr) {
-        MS_LOG(EXCEPTION) << "hello boy ******************************* kernel actor:" << GetAID()
-                          << " input addr:" << i << " is empty";
-      }
-    }
-
     auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                              launch_info_.outputs_, is_dynamic_shape_);
     if (!ret) {
