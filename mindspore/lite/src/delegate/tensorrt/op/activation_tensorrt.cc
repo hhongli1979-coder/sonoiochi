@@ -51,7 +51,7 @@ int ActivationTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 
   nvinfer1::ActivationType action_code = ActivationTypeConverter(activation_op->activation_type());
 
-  current_layer_ = network->addActivation(*this->GetInnerInTensors()[0], action_code);
+  current_layer_ = network->addActivation(*tensorrt_in_tensors_[0], action_code);
   // TODO current_layer_->setBeta
   if (current_layer_ == nullptr) {
     MS_LOG(ERROR) << "add activation op failed for TensorRT.";
@@ -62,7 +62,7 @@ int ActivationTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     current_layer_->setAlpha(activation_op->alpha());
   }
 
-  this->SetLayer(current_layer_);
+
   this->AddInnerOutTensors(current_layer_->getOutput(0));
 
   return RET_OK;

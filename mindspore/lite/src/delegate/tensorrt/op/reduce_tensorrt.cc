@@ -64,14 +64,14 @@ int ReduceTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     axis_data++;
   }
   MS_LOG(INFO) << "reduceAxes: " << reduceAxes;
-  nvinfer1::IReduceLayer *layer = network->addReduce(*this->GetInnerInTensors()[0], reduce_op_, reduceAxes, keep_dims);
+  nvinfer1::IReduceLayer *layer = network->addReduce(*tensorrt_in_tensors_[0], reduce_op_, reduceAxes, keep_dims);
   if (layer == nullptr) {
     MS_LOG(ERROR) << "addReduce failed for TensorRT.";
     return RET_ERROR;
   }
   // TODO coeff & reduce_to_end
   layer->setName(op_name_.c_str());
-  this->SetLayer(layer);
+
   nvinfer1::ITensor *out_tensor = layer->getOutput(0);
   if (out_tensor == nullptr) {
     MS_LOG(ERROR) << "addReduce output tensor create failed for TensorRT.";

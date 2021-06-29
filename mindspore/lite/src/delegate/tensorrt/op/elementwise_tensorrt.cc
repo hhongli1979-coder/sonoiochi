@@ -55,14 +55,14 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   nvinfer1::IElementWiseLayer *cal_layer =
-    network->addElementWise(*this->GetInnerInTensors()[0], *this->GetInnerInTensors()[1], element_wise_op_);
+    network->addElementWise(*tensorrt_in_tensors_[0], *tensorrt_in_tensors_[1], element_wise_op_);
 
   if (cal_layer == nullptr) {
     MS_LOG(ERROR) << "addElementWise failed for TensorRT.";
     return RET_ERROR;
   }
   cal_layer->setName(op_name_.c_str());
-  this->SetLayer(cal_layer);
+
   nvinfer1::ITensor *op_out_tensor = cal_layer->getOutput(0);
   if (op_out_tensor == nullptr) {
     MS_LOG(ERROR) << "addElementWise out tensor is nullptr.";

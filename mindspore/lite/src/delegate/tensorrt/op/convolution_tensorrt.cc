@@ -57,7 +57,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "op action convert failed";
     return RET_ERROR;
   }
-  this->SetLayer(transpose_layer_in);
+
 
   // conv
   int nbOutputMaps = conv_prim->out_channel();
@@ -126,7 +126,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 
   // add params
   SetAttributes(conv_prim, conv_layer_);
-  this->SetLayer(conv_layer_);
+
 
   nvinfer1::ILayer *activation_layer_ = nullptr;
   if (conv_prim->activation_type() == schema::ActivationType::ActivationType_NO_ACTIVATION) {
@@ -137,7 +137,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
     }
-    this->SetLayer(activation_layer_);
+
   } else if (conv_prim->activation_type() == schema::ActivationType::ActivationType_RELU6) {
     auto activation = network->addActivation(*conv_layer_->getOutput(0), nvinfer1::ActivationType::kCLIP);
     if (activation == nullptr) {
@@ -147,7 +147,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation->setAlpha(0);
     activation->setBeta(6);
     activation_layer_ = activation;
-    this->SetLayer(activation_layer_);
+
   } else {
     MS_LOG(DEBUG) << "Unsupported op action type for conv TensorRT: " << conv_prim->activation_type();
     return RET_ERROR;
@@ -159,7 +159,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "op action convert failed";
     return RET_ERROR;
   }
-  this->SetLayer(transpose_layer_out);
+
 
   this->AddInnerOutTensors(transpose_layer_out->getOutput(0));
   return RET_OK;

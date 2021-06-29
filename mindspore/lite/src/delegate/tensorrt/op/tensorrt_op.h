@@ -49,8 +49,6 @@ class TensorRTOp {
 
   const schema::Primitive *GetPrimitive();
 
-  void SetLayer(nvinfer1::ILayer *layer);
-
   void AddInnerInTensors(nvinfer1::ITensor *tensor);
 
   void AddInnerOutTensors(nvinfer1::ITensor *tensor);

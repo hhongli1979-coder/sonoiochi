@@ -22,8 +22,6 @@ using mindspore::lite::RET_OK;
 namespace mindspore::lite {
 const schema::Primitive *TensorRTOp::GetPrimitive() { return this->op_primitive_; }
 
-void TensorRTOp::SetLayer(nvinfer1::ILayer *layer) { this->layers_.push_back(layer); }
-
 void TensorRTOp::AddInnerInTensors(nvinfer1::ITensor *tensor) { this->tensorrt_in_tensors_.push_back(tensor); }
 
 void TensorRTOp::AddInnerOutTensors(nvinfer1::ITensor *tensor) { this->tensorrt_out_tensors_.push_back(tensor); }

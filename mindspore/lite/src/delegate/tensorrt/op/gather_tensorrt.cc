@@ -52,7 +52,7 @@ int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   // }
 
   nvinfer1::IGatherLayer *current_layer_ = nullptr;
-  MS_LOG(INFO) << "input tensor size: " << this->GetInnerInTensors().size();
+  MS_LOG(INFO) << "input tensor size: " << tensorrt_in_tensors_.size();
   // TODO change MSTensor to ITensor
   nvinfer1::ITensor *add_tensor = lite::CreateConstantTensorFromMS(network, this->in_tensors_[1]);
   if (add_tensor == nullptr) {
@@ -60,7 +60,7 @@ int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   // TODO add_tensor should be constant
-  current_layer_ = network->addGather(*this->GetInnerInTensors()[0], *add_tensor /*indices*/, axis_ /*axis*/);
+  current_layer_ = network->addGather(*tensorrt_in_tensors_[0], *add_tensor /*indices*/, axis_ /*axis*/);
   if (current_layer_ == nullptr) {
     MS_LOG(DEBUG) << "add shape op failed for TensorRT.";
     return RET_ERROR;
@@ -73,7 +73,7 @@ int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     current_layer_->getOutput(i)->setName(out_tensors_[i]->tensor_name().c_str());
   }
 
-  this->SetLayer(current_layer_);
+
   this->AddInnerOutTensors(current_layer_->getOutput(0));
 
   return RET_OK;

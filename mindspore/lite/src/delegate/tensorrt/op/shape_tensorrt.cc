@@ -45,13 +45,13 @@ int ShapeTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   //   return RET_ERROR;
   // }
   nvinfer1::IShapeLayer *current_layer_ = nullptr;
-  current_layer_ = network->addShape(*this->GetInnerInTensors()[0]);
+  current_layer_ = network->addShape(*tensorrt_in_tensors_[0]);
 
   if (current_layer_ == nullptr) {
     MS_LOG(DEBUG) << "add shape op failed for TensorRT.";
     return RET_ERROR;
   }
-  this->SetLayer(current_layer_);
+
   this->AddInnerOutTensors(current_layer_->getOutput(0));
   return RET_OK;
 }

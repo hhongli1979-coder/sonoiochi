@@ -45,7 +45,7 @@ int UnaryTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   cal_layer->setName(op_name_.c_str());
-  this->SetLayer(cal_layer);
+
   nvinfer1::ITensor *op_out_tensor = cal_layer->getOutput(0);
   op_out_tensor->setName(out_tensors_[0]->tensor_name().c_str());
   this->AddInnerOutTensors(op_out_tensor);

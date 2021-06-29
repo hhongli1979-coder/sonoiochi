@@ -70,7 +70,7 @@ int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     current_layer_->setAxis(axis);
   }
 
-  this->SetLayer(current_layer_);
+
   this->AddInnerOutTensors(current_layer_->getOutput(0));
 
   return RET_OK;

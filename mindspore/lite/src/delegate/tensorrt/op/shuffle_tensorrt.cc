@@ -36,7 +36,7 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "Shuffle op has invalid input tensor";
     return RET_ERROR;
   }
-  nvinfer1::IShuffleLayer *current_layer_ = network->addShuffle(*this->GetInnerInTensors()[0]);
+  nvinfer1::IShuffleLayer *current_layer_ = network->addShuffle(*tensorrt_in_tensors_[0]);
   if (current_layer_ == nullptr) {
     MS_LOG(ERROR) << "add Shuffle op failed for TensorRT.";
     return RET_ERROR;
@@ -80,7 +80,7 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       MS_LOG(ERROR) << "Unsupported op type.";
       return RET_ERROR;
   }
-  this->SetLayer(current_layer_);
+
   nvinfer1::ITensor *out_tensor = current_layer_->getOutput(0);
   if (out_tensor == nullptr) {
     MS_LOG(ERROR) << "output tensor create failed";
@@ -161,7 +161,7 @@ int ShuffleTensorRT::AddTransposeOp(nvinfer1::IShuffleLayer *current_layer_) {
   // perm
   tensor::MSTensor *perm_ternsor = in_tensors_[1];
   if (perm_ternsor->data() == nullptr ||
-      perm_ternsor->ElementsNum() != this->GetInnerInTensors()[0]->getDimensions().nbDims) {
+      perm_ternsor->ElementsNum() != tensorrt_in_tensors_[0]->getDimensions().nbDims) {
     MS_LOG(ERROR) << "AddTransposeOp perm_ternsor data is invalid.";
     return RET_ERROR;
   }

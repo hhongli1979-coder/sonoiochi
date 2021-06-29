@@ -146,7 +146,7 @@ int LstmTensorRTOp::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     }
   }
 
-  this->SetLayer(lstm_layer);
+
 
   this->AddInnerOutTensors(lstm_layer->getOutput(0));
   if (out_tensors_.size() == 3) {
