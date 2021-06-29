@@ -273,7 +273,7 @@ Inference result is saved in current path, you can find result like this in acc.
 | Total time                 | 1pc: 4 hours;                                               |
 | Parameters (M)             | 560.34                                                        |
 | Checkpoint for Fine tuning | 87.65M (.ckpt file)                                           |
-| Scripts                    | [deepfm script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/recommend/deepfm) |
+| Scripts                    | [deepfm script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/recommend/Fat-DeepFFM) |
 
 ### Inference Performance
 

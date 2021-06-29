@@ -46,14 +46,14 @@ if __name__ == '__main__':
     device_id = int(os.getenv('DEVICE_ID', default=args.device_id))
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
                         device_id=device_id)
-    print("加载数据集。。。")
+    print("Load dataset...")
     train_net, test_net = ModelBuilder(model_config).get_train_eval_net()
     auc_metric = AUCMetric()
     model = Model(train_net, eval_network=test_net, metrics={"AUC": auc_metric})
     ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)
     param_dict = load_checkpoint(args.ckpt_path)
     load_param_into_net(train_net, param_dict)
-    print("训练开始")
+    print("Training started...")
     res = model.eval(ds_test, dataset_sink_mode=False)
     out_str = f'AUC: {list(res.values())[0]}'
     print(res)
