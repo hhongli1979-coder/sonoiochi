@@ -128,6 +128,10 @@ message KeysPb {
   repeated bytes key = 1;
 }
 
+message Prime {
+  bytes prime = 1;
+}
+
 message PBMetadata {
   oneof value {
     DeviceMeta device_meta = 1;
@@ -146,6 +150,8 @@ message PBMetadata {
 
     OneClientNoises one_client_noises = 10;
     ClientNoises client_noises = 11;
+
+    Prime prime = 12;
   }
 }
 

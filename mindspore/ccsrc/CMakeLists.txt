@@ -225,6 +225,7 @@ set(SUB_COMP
         pipeline/jit
         pipeline/pynative
         common debug pybind_api utils vm profiler ps
+        armour
 )
 
 foreach(_comp ${SUB_COMP})
@@ -237,7 +238,7 @@ foreach(_comp ${SUB_COMP})
 endforeach()
 
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
-add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
+add_library(mindspore STATIC ${SUB_OBJECTS_SRC} $<TARGET_OBJECTS:_mindspore_armour_obj>)
 
 target_link_libraries(mindspore mindspore_core)
 

@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "armour/cipher/cipher_unmask.h"
 
 namespace mindspore {
 namespace ps {
@@ -268,10 +269,10 @@ std::map<std::string, AddressPtr> Executor::GetModel() {
   return model;
 }
 
-// bool Executor::Unmask() {
-//   auto model = GetModel();
-//   return mindarmour::CipherMgr::GetInstance().UnMask(model);
-// }
+bool Executor::Unmask() {
+  auto model = GetModel();
+  return cipher_unmask_.UnMask(model);
+}
 
 const std::vector<std::string> &Executor::param_names() const { return param_names_; }
 
