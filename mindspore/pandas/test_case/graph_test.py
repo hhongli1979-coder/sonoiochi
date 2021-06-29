@@ -48,10 +48,11 @@ class MeanComplicated(nn.Cell):
         self.reducemean = P.ReduceMean()
 
     def construct(self, x):
-        theta_1 = x[0]
-        phi_1 = x[1]
-        theta_2 = x[2]
-        phi_2 = x[3]
+        theta_1 = x[:, 0]
+        print(theta_1.shape)
+        phi_1 = x[:, 1]
+        theta_2 = x[:, 2]
+        phi_2 = x[:, 3]
         temp = (
             self.sin((theta_2 - theta_1) / 2 * np.pi / 180) ** 2
             + self.cos(theta_1 * np.pi / 180)
