@@ -567,7 +567,7 @@ void SetMindRTEnable() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target != kGPUDevice) {
+  if ((target != kGPUDevice) && (target != kCPUDevice)) {
     return;
   }
 #if (ENABLE_CPU && !_WIN32)

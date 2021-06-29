@@ -454,7 +454,7 @@ void GraphScheduler::Initialize() {
   auto OMP_thread_num_used = common::GetEnv("OMP_NUM_THREADS");
   MS_LOG(INFO) << "The actor thread number: " << actor_thread_num
                << ", the computed OMP thread number : " << OMP_thread_num
-               << ", the used OMP thread number : " << stoi(OMP_thread_num_used);
+               << ", the used OMP thread number : " << OMP_thread_num_used;
 
   // Create and schedule memory manager actor.
   auto memory_manager_actor = std::make_shared<MemoryManagerActor>();

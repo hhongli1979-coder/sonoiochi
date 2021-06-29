@@ -39,7 +39,7 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num) {
     *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
   }
 
-  const size_t kOMPThreadMaxNum = 8;
+  const size_t kOMPThreadMaxNum = 16;
   *OMP_thread_num = cpu_core_num < kOMPThreadMaxNum ? cpu_core_num : kOMPThreadMaxNum;
 }
 
