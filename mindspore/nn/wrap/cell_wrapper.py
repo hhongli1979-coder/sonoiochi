@@ -16,7 +16,7 @@
 from types import FunctionType, MethodType
 
 from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
-                                       _get_parallel_mode)
+                                       _get_parallel_mode, _get_enable_parallel_optimizer)
 from mindspore.context import ParallelMode, get_auto_parallel_context
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
@@ -66,6 +66,7 @@ def _tensors_cast_datatype(datatype, param):
     return F.cast(param, datatype)
 
 
+
 class WithLossCell(Cell):
     r"""
     Cell with loss function.
@@ -82,7 +83,7 @@ class WithLossCell(Cell):
         - **label** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
 
     Outputs:
-        Tensor, a scalar tensor with shape :math:`()`.
+        Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
     Raises:
         TypeError: If dtype of `data` or `label` is neither float16 nor float32.
@@ -114,7 +115,7 @@ class WithLossCell(Cell):
     @property
     def backbone_network(self):
         """
-        Returns the backbone network.
+        Get the backbone network.
 
         Returns:
             Cell, the backbone network.
@@ -298,7 +299,7 @@ class TrainOneStepCell(Cell):
         - **(\*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
 
     Outputs:
-        Tensor, a scalar Tensor with shape :math:`()`.
+        Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
     Raises:
         TypeError: If `sens` is not a number.
@@ -407,6 +408,12 @@ class GetNextSingleOp(Cell):
         queue_name (str): Queue name to fetch the data.
 
     For detailed information, refer to `ops.operations.GetNext`.
+
+    Inputs:
+        No inputs.
+
+    Outputs:
+        tuple[Tensor], the data get from Dataset.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -538,6 +545,7 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
         super(_TrainPipelineAccuStepCell, self).__init__(network, optimizer, sens)
         self.accu_grads = self.weights.clone(prefix="accu_grads", init="zeros")
         self.hyper_map = ops.HyperMap()
+        self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):
         weights = self.weights
@@ -545,7 +553,10 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
         sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
         accu_grads = ops.depend(self.accu_grads, grads)
-        succ = self.optimizer(accu_grads)
+        if self.opt_shard:
+            succ = self.optimizer(grads)
+        else:
+            succ = self.optimizer(accu_grads)
         clear = self.hyper_map(_pipeline_clear_grad, accu_grads, grads)
         loss = ops.depend(loss, succ, clear)
         return loss
@@ -631,12 +642,18 @@ class WithEvalCell(Cell):
 
 class ParameterUpdate(Cell):
     """
-    Cell that updates parameters.
+    Cell that updates parameter.
 
     With this Cell, one can manually update `param` with the input `Tensor`.
 
     Args:
         param (Parameter): The parameter to be updated manually.
+
+    Inputs:
+        - **x** (Tensor) - A tensor whose shape and type are the same with `param`.
+
+    Outputs:
+        Tensor, the input `x`.
 
     Raises:
         KeyError: If parameter with the specified name does not exist.

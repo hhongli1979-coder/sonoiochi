@@ -17,14 +17,14 @@ import os
 import json
 import argparse
 import numpy as np
-from src.config import config
 
-batch_size = 1
 parser = argparse.ArgumentParser(description="resnet inference")
 parser.add_argument("--result_path", type=str, required=True, help="result files path.")
 parser.add_argument("--label_path", type=str, required=True, help="image file path.")
 args = parser.parse_args()
 
+batch_size = 1
+num_classes = 1000
 
 def get_result(result_path, label_path):
     files = os.listdir(result_path)
@@ -37,7 +37,7 @@ def get_result(result_path, label_path):
     for file in files:
         img_ids_name = file.split('_0.')[0]
         data_path = os.path.join(result_path, img_ids_name + "_0.bin")
-        result = np.fromfile(data_path, dtype=np.float16).reshape(batch_size, config.num_classes)
+        result = np.fromfile(data_path, dtype=np.float16).reshape(batch_size, num_classes)
         for batch in range(batch_size):
             predict = np.argsort(-result[batch], axis=-1)
             if labels[img_ids_name+".JPEG"] == predict[0]:

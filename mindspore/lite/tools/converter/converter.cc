@@ -26,10 +26,20 @@
 #include "src/train/train_populate_parameter.h"
 #include "include/registry/model_parser_registry.h"
 #include "src/common/dynamic_library_loader.h"
+#include "tools/converter/export_model.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/import/mindspore_importer.h"
 namespace mindspore {
 namespace lite {
+namespace {
+void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
+  converter_parameters->fmk_ = flag.fmk;
+  converter_parameters->quant_type_ = flag.quantType;
+  converter_parameters->model_file_ = flag.modelFile;
+  converter_parameters->weight_file_ = flag.weightFile;
+}
+}  // namespace
+
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
   FuncGraphPtr func_graph = nullptr;
   if (flag.fmk == converter::FmkType::FmkType_MS) {
@@ -40,11 +50,13 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
       return nullptr;
     }
   } else {
-    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmkIn);
+    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmk);
     if (model_parser_ == nullptr) {
       return nullptr;
     }
-    func_graph = model_parser_->Parse(flag);
+    converter::ConverterParameters converter_parameters;
+    InitConverterParameters(flag, &converter_parameters);
+    func_graph = model_parser_->Parse(converter_parameters);
   }
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << flag.fmkIn;
@@ -128,6 +140,8 @@ int RunConverter(int argc, const char **argv) {
     }
     return status;
   }
+  // Init dump graph func
+  ExportModelInit(flags.get());
   // Load graph
   MS_LOG(DEBUG) << "start reading model file";
   Converter cvt;

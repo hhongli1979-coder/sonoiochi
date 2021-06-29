@@ -25,7 +25,6 @@ from src.backbone.resnet import get_backbone
 from model_utils.config import config
 from model_utils.moxing_adapter import moxing_wrapper
 
-
 def modelarts_pre_process():
     '''modelarts pre process function.'''
     config.file_name = os.path.join(config.output_path, config.file_name)
@@ -42,7 +41,7 @@ def run_export():
     config.backbone = config.export_backbone
     config.use_drop = config.export_use_drop
 
-    devid = int(os.getenv('DEVICE_ID'))
+    devid = int(os.getenv('DEVICE_ID', '0'))
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
     network = get_backbone(args)
@@ -69,8 +68,8 @@ def run_export():
     input_data = np.random.uniform(low=0, high=1.0, size=(args.batch_size, 3, 112, 112)).astype(np.float32)
     tensor_input_data = Tensor(input_data)
 
-    file_path = ckpt_path.replace('.ckpt', '_' + str(args.batch_size) + 'b.air')
-    export(network, tensor_input_data, file_name=file_path, file_format='AIR')
+    file_path = ckpt_path
+    export(network, tensor_input_data, file_name=args.file_name, file_format=args.file_format)
     print('-----------------------export model success, save file:{}-----------------------'.format(file_path))
 
 

@@ -66,9 +66,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   explicit DeviceAddress(void *ptr, size_t size) : ptr_(ptr), size_(size) {}
   explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
       : ptr_(ptr), size_(size), format_(format), type_id_(type_id) {}
-  explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const AnfNodePtr &node,
-                         size_t out_index)
-      : ptr_(ptr), size_(size), format_(format), type_id_(type_id), node_index_({node, out_index}) {}
+  explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
+                         const KernelWithIndex &node_index)
+      : ptr_(ptr), size_(size), format_(format), type_id_(type_id), node_index_(node_index) {}
   virtual ~DeviceAddress() { ptr_ = nullptr; }
   const void *GetPtr() const { return ptr_; }
   size_t GetSize() const { return size_; }
@@ -87,7 +87,11 @@ class DeviceAddress : public mindspore::DeviceSync {
   size_t original_ref_count() const { return original_ref_count_; }
   void set_ref_count(size_t ref_count) { ref_count_ = ref_count; }
   size_t ref_count() const { return ref_count_; }
-  void IncreaseOriginalRefCount() { original_ref_count_++; }
+  void IncreaseOriginalRefCount() {
+    if (original_ref_count_ < SIZE_MAX) {
+      original_ref_count_++;
+    }
+  }
   void DecreaseRefCount() { ref_count_--; }
   void ResetRefCount() { ref_count_ = original_ref_count_; }
 

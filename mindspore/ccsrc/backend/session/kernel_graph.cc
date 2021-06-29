@@ -1204,7 +1204,8 @@ void KernelGraph::UpdateGraphOutputMap(const std::vector<AnfWithOutIndex> &old_o
       continue;
     }
     // Update the front backend node map.
-    if (backend_front_anf_map_.count(old_output.first) > 0) {
+    if ((backend_front_anf_map_.count(old_output.first) > 0) && old_output.first->isa<CNode>() &&
+        new_output.first->isa<CNode>()) {
       MS_LOG(INFO) << "Replace backend output node " << old_output.first->fullname_with_scope() << " to "
                    << new_output.first->fullname_with_scope();
       auto front_node = backend_front_anf_map_[old_output.first];
@@ -1323,15 +1324,19 @@ void KernelGraph::SetOptimizerFlag() {
     auto node_name = AnfAlgo::GetCNodeName(cnode);
     if (kOptOperatorSet.find(node_name) != kOptOperatorSet.end()) {
       has_optimizer_ = true;
-      return;
+    } else if (node_name.find("Assign") == string::npos) {
+      continue;
     }
-    if (node_name.find("Assign") != string::npos) {
-      for (auto &input : cnode->inputs()) {
-        MS_EXCEPTION_IF_NULL(input);
-        if (input->isa<Parameter>() && AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>())) {
-          has_optimizer_ = true;
-          return;
-        }
+    for (auto &input : cnode->inputs()) {
+      MS_EXCEPTION_IF_NULL(input);
+      auto real_node = AnfAlgo::VisitKernel(input, 0).first;
+      if (!real_node->isa<Parameter>()) {
+        continue;
+      }
+      auto param = real_node->cast<ParameterPtr>();
+      if (AnfAlgo::IsParameterWeight(param)) {
+        has_optimizer_ = true;
+        (void)updated_parameters_.insert(param);
       }
     }
   }

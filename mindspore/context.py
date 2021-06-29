@@ -572,16 +572,16 @@ def set_context(**kwargs):
         enable_graph_kernel (bool): Whether to enable graph kernel fusion to optimize network execution performance.
              Default: False.
         graph_kernel_flags (str): Optimization options of graph kernel fusion. Experienced user only.
-             For example, `context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")`.
-             Some general options:
+            For example, `context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")`.
+            Some general options:
 
-              - opt_level: optimization level between 0 and 3. Default: 2. Graph kernel fusion can be enabled
-                           equivalently by setting opt_level greater than 0.
-              - dump_as_text: dump detail info as text files. Default: false.
+            - opt_level: optimization level between 0 and 3. Default: 2. Graph kernel fusion can be enabled
+              equivalently by setting opt_level greater than 0.
+            - dump_as_text: dump detail info as text files. Default: false.
 
-             More options can be referred from the implementation code.
-             These options can also be set by environment variable `MS_GRAPH_KERNEL_FLAGS`, without modifying
-             network source code. For example, `export MS_GRAPH_KERNEL_FLAGS="--opt_level=2 --dump_as_text"`.
+            More options can be referred from the implementation code.
+            These options can also be set by environment variable `MS_GRAPH_KERNEL_FLAGS`, without modifying
+            network source code. For example, `export MS_GRAPH_KERNEL_FLAGS="--opt_level=2 --dump_as_text"`.
         reserve_class_name_in_scope (bool) : Whether to save the network class name in the scope. Default: True.
              Each node has a scope. A scope of a subnode is the name of its parent node. If reserve_class_name_in_scope
              is set, the class name will be saved after keyword 'net-' in the scope. For example:
@@ -824,14 +824,14 @@ def set_fl_context(**kwargs):
     Args:
         enable_fl (bool): Whether to enable federated learning training mode.
                           Default: False.
-        server_mode (string): Describe the server mode, which must one of 'FEDERATED_LEARNING' and 'HYBRID_TRAINING'.
+        server_mode (str): Describe the server mode, which must one of 'FEDERATED_LEARNING' and 'HYBRID_TRAINING'.
                               Default: 'FEDERATED_LEARNING'.
-        ms_role (string): The process's role in the federated learning mode,
+        ms_role (str): The process's role in the federated learning mode,
                           which must be one of 'MS_SERVER', 'MS_WORKER' and 'MS_SCHED'.
                           Default: 'MS_SERVER'.
         worker_num (int): The number of workers. For current version, this must be set to 1 or 0.
         server_num (int): The number of federated learning servers. Default: 0.
-        scheduler_ip (string): The scheduler IP. Default: '0.0.0.0'.
+        scheduler_ip (str): The scheduler IP. Default: '0.0.0.0'.
         scheduler_port (int): The scheduler port. Default: 6667.
         fl_server_port (int): The http port of the federated learning server.
                               Normally for each server this should be set to the same value. Default: 6668.
@@ -842,7 +842,7 @@ def set_fl_context(**kwargs):
                                     which will be multiplied by start_fl_job_threshold.
                                     Must be between 0 and 1.0.Default: 1.0.
         update_model_time_window (int): The time window duration for updateModel in millisecond. Default: 3000.
-        fl_name (string): The federated learning job name. Default: ''.
+        fl_name (str): The federated learning job name. Default: ''.
         fl_iteration_num (int): Iteration number of federeated learning,
                                 which is the number of interactions between client and server. Default: 20.
         client_epoch_num (int): Client training epoch number. Default: 25.
