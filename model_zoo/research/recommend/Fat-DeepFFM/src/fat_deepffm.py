@@ -83,10 +83,10 @@ class DenseHighFeaturesLinear(nn.Cell):
 class SparseFeaturesLinear(nn.Cell):
     """First-order linear combination of sparse features"""
 
-    def __init__(self, modelConfig, output_dim=1):
+    def __init__(self, config, output_dim=1):
         super().__init__()
         self.weight = Parameter(Tensor(
-            np.random.normal(loc=0.0, scale=0.01, size=[modelConfig.vocb_size, output_dim]).astype(dtype=np.float32)))
+            np.random.normal(loc=0.0, scale=0.01, size=[config.vocb_size, output_dim]).astype(dtype=np.float32)))
         self.reduceSum = P.ReduceSum(keep_dims=True)
         self.gather = P.Gather()
         self.squeeze = P.Squeeze(2)
@@ -101,7 +101,7 @@ class SparseFeaturesLinear(nn.Cell):
 class SparseFeaturesFFMEmbedding(nn.Cell):
     """The sparse features are dense"""
 
-    def __init__(self, modelConfig):
+    def __init__(self, config):
         super().__init__()
         self.num_field = 26
         self.gather = P.Gather()
@@ -109,7 +109,7 @@ class SparseFeaturesFFMEmbedding(nn.Cell):
         self.weights = []
         for _ in range(self.num_field):
             weight = Parameter(Tensor(
-                np.random.normal(loc=0.0, scale=0.01, size=[modelConfig.vocb_size, modelConfig.emb_dim]).astype(
+                np.random.normal(loc=0.0, scale=0.01, size=[config.vocb_size, config.emb_dim]).astype(
                     dtype=np.float32)))
             self.weights.append(weight)
 
@@ -182,13 +182,13 @@ class DenseLayer(nn.Cell):
 class AttentionFeaturelayer(nn.Cell):
     """Attentional mechanism"""
 
-    def __init__(self, modelConfig):
+    def __init__(self, config):
         super().__init__()
-        self.cats_field = modelConfig.cats_dim
-        self.weight_bias_init = modelConfig.weight_bias_init
-        self.att_dim, self.att_layer_act = modelConfig.att_layer_args
+        self.cats_field = config.cats_dim
+        self.weight_bias_init = config.weight_bias_init
+        self.att_dim, self.att_layer_act = config.att_layer_args
         # attention部分
-        self.att_conv = nn.Conv1d(in_channels=modelConfig.emb_dim, out_channels=1, kernel_size=1, stride=1)
+        self.att_conv = nn.Conv1d(in_channels=config.emb_dim, out_channels=1, kernel_size=1, stride=1)
         self.att_bn = nn.BatchNorm1d(676)
         self.att_re = nn.ReLU()
         self.dense_att_1 = DenseLayer(self.cats_field * self.cats_field, self.att_dim, self.weight_bias_init,
@@ -203,7 +203,6 @@ class AttentionFeaturelayer(nn.Cell):
     def construct(self, x):  # [b,676,8]
         tx = self.transpose(x, (0, 2, 1))  # 转换维度
         tx = self.att_conv(tx)  # [b ,1, 676]
-        # att_xs = self.squeeze(tx)  # (b,26, 26)
         att_xs = self.att_re(self.att_bn(self.squeeze(tx)))  # (b,676)
         att_xs = self.dense_att_1(att_xs)  # [b, 256]
         att_xs = self.dense_att_2(att_xs)  # [b, 676]
@@ -250,13 +249,13 @@ class FieldAwareFactorizationMachine(nn.Cell):
 class MultiLayerPerceptron(nn.Cell):
     """Deep network layer"""
 
-    def __init__(self, modelConfig, input_dim):
+    def __init__(self, config, input_dim):
         super().__init__()
-        self.weight_bias_init = modelConfig.weight_bias_init
-        self.att_dim, self.att_layer_act = modelConfig.deep_layer_args
-        self.keep_prob = modelConfig.keep_prob
+        self.weight_bias_init = config.weight_bias_init
+        self.att_dim, self.att_layer_act = config.deep_layer_args
+        self.keep_prob = config.keep_prob
         self.flatten = nn.Flatten()
-        self.d_dense = DenseLayer(modelConfig.dense_dim, input_dim, self.weight_bias_init,
+        self.d_dense = DenseLayer(config.dense_dim, input_dim, self.weight_bias_init,
                                   self.att_layer_act, self.keep_prob)
         self.dense1 = DenseLayer(input_dim, self.att_dim[0], self.weight_bias_init,
                                  self.att_layer_act, self.keep_prob)
@@ -271,27 +270,27 @@ class MultiLayerPerceptron(nn.Cell):
 
     def construct(self, d, x):
         x = self.flatten(x) + self.d_dense(d)
-        x = self.dense1(x)  # [b,124]
-        x = self.dense2(x)  # [b,1]
-        x = self.dense3(x)  # [b,1]
-        x = self.dense4(x)  # [b,1]
-        x = self.dense5(x)  # [b,1]
+        x = self.dense1(x)
+        x = self.dense2(x)
+        x = self.dense3(x)
+        x = self.dense4(x)
+        x = self.dense5(x)
         return x
 
 
 class Fat_DeepFFM(nn.Cell):
     """"The general model"""
 
-    def __init__(self, modelConfig):
+    def __init__(self, config):
         super().__init__()
         self.dense_1st = DenseFeaturesLinear()  # 一阶数值特征
         self.dense_high = DenseHighFeaturesLinear()
-        self.sparse_1st = SparseFeaturesLinear(modelConfig)  # 一阶类别特征
-        self.FFMEmb = SparseFeaturesFFMEmbedding(modelConfig)
-        self.attention = AttentionFeaturelayer(modelConfig)
+        self.sparse_1st = SparseFeaturesLinear(config)  # 一阶类别特征
+        self.FFMEmb = SparseFeaturesFFMEmbedding(config)
+        self.attention = AttentionFeaturelayer(config)
         self.ffm = FieldAwareFactorizationMachine()
-        self.embed_output_dim = 26 * 26 * modelConfig.emb_dim
-        self.mlp = MultiLayerPerceptron(modelConfig, self.embed_output_dim)
+        self.embed_output_dim = 26 * 26 * config.emb_dim
+        self.mlp = MultiLayerPerceptron(config, self.embed_output_dim)
 
     def construct(self, cats_vals, num_vals):
         """"cats_vals:[b,13], num_vals:[b 26]"""
@@ -324,16 +323,16 @@ class NetWithLossClass(nn.Cell):
 class TrainStepWrap(nn.Cell):
     """Reverse passing"""
 
-    def __init__(self, network, Config):
+    def __init__(self, network, config):
         super(TrainStepWrap, self).__init__(auto_prefix=False)
         self.network = network
         self.network.set_train()
-        self.lr = get_warmup_linear_lr(Config.lr_init, Config.lr_end, Config.epoch_size * Config.steps_per_epoch)
+        self.lr = get_warmup_linear_lr(config.lr_init, config.lr_end, config.epoch_size * config.steps_per_epoch)
         self.weights = ParameterTuple(network.trainable_params())
-        self.optimizer = Adam(self.weights, learning_rate=self.lr, eps=Config.epsilon,
-                              loss_scale=Config.loss_scale)
+        self.optimizer = Adam(self.weights, learning_rate=self.lr, eps=config.epsilon,
+                              loss_scale=config.loss_scale)
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
-        self.sens = Config.loss_scale
+        self.sens = config.loss_scale
 
         self.reducer_flag = False
         self.grad_reducer = None
@@ -358,13 +357,13 @@ class TrainStepWrap(nn.Cell):
 class ModelBuilder:
     """Get the model"""
 
-    def __init__(self, model_config):
-        self.model_config = model_config
+    def __init__(self, config):
+        self.config = config
 
     def get_train_eval_net(self):
-        deepfm_net = Fat_DeepFFM(self.model_config)
+        deepfm_net = Fat_DeepFFM(self.config)
         train_net = NetWithLossClass(deepfm_net)
-        train_net = TrainStepWrap(train_net, self.model_config)
+        train_net = TrainStepWrap(train_net, self.config)
         test_net = PredictWithSigmoid(deepfm_net)
         return train_net, test_net
 

@@ -24,7 +24,7 @@ from src.fat_deepffm import ModelBuilder
 from src.metrics import AUCMetric
 from mindspore import context, Model
 from mindspore.common import set_seed
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank
 from mindspore.context import ParallelMode
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 
@@ -56,14 +56,14 @@ if __name__ == '__main__':
                                           gradients_mean=True,
                                           all_reduce_fusion_config=[9, 11])
         init()
-        rank_id = int(os.environ.get('RANK_ID'))
+        rank_id = get_rank()
     else:
         device_id = int(os.getenv('DEVICE_ID'))
         context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target,
                             device_id=device_id)
         rank_size = None
         rank_id = None
-    print("加载数据集。。。")
+    print("load dataset...")
     ds_train = get_mindrecord_dataset(args.dataset_path, train_mode=True, epochs=1, batch_size=model_config.batch_size,
                                       rank_size=rank_size, rank_id=rank_id, line_per_sample=1000)
     train_net, test_net = ModelBuilder(model_config).get_train_eval_net()
@@ -81,5 +81,5 @@ if __name__ == '__main__':
         ds_test = get_mindrecord_dataset(args.dataset_path, train_mode=False)
         eval_callback = AUCCallBack(model, ds_test, eval_file_path=args.eval_file_name)
         cb.append(eval_callback)
-    print("训练开始")
+    print("Training started...")
     model.train(model_config.epoch_size, train_dataset=ds_train, callbacks=cb, dataset_sink_mode=True)
