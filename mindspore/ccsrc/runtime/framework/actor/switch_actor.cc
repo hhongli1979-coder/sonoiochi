@@ -481,7 +481,8 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   if (index >= output_branch_arrows_.size()) {
     MS_LOG(EXCEPTION) << "Switch actor invalid index:" << index;
   }
-  MS_LOG(WARNING) << "hello boy ******************************************** switch actor index:" << index;
+  MS_LOG(WARNING) << "hello boy ******************************************** switch actor:" << GetAID()
+                  << " index:" << index;
 
   if (local_branch_id_ >= 0) {
     const auto &branch_arrows = output_branch_branch_arrows_[index];
