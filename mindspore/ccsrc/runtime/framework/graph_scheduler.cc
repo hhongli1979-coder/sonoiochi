@@ -846,9 +846,11 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
   MS_LOG(WARNING) << "hello boy ***************************************** aa";
   const auto &front_to_backend_parameter = graph_compiler_info.control_node_parser_->front_to_backend_parameters_;
 
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   // Initialize the parameter in the control node, first get all the front parameters in the control node, then find
   // the corresponding backend parameter from the map, and insert it into the host data source actor
   std::vector<AnfNodePtr> control_node_parameters = graph_compiler_info.control_node_parser_->GetControlNodeParameter();
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   for (const auto parameter : control_node_parameters) {
     MS_LOG(WARNING) << "hello boy ***************************************** aa";
     if (IsPersistentDeviceTensor(parameter))
@@ -895,6 +897,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     MS_LOG(WARNING) << "hello boy ***************************************** aa";
   }
 
+  MS_LOG(WARNING) << "hello boy ***************************************** aa";
   for (const auto &node : host_queue_ds_actor->data_nodes_) {
     MS_LOG(WARNING) << "hello boy ************************************** host data actor data node:"
                     << AnfAlgo::GetNodeDebugString(node);
