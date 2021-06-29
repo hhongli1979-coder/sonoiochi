@@ -154,6 +154,9 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
 
   PreLaunchKernel(context);
 
+  MS_LOG(WARNING) << "hello boy ************************************ kernel actor launch" << GetAID()
+                  << " kernel:" << AnfAlgo::GetNodeDebugString(kernel_)
+                  << " input size:" << launch_info_.inputs_.size();
   auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                            launch_info_.outputs_, is_dynamic_shape_);
   if (!ret) {
