@@ -219,7 +219,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   void SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result);
   EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf);
   // Return the Evaluator for the given function.
-  EvaluatorPtr GetEvaluatorFor(const AbstractFunctionPtr &fn);
+  std::pair<EvaluatorPtr,AnalysisContextPtr> GetEvaluatorFor(const AbstractFunctionPtr &fn);
 
   AbstractBasePtr GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context);
   AbstractBasePtr EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf);
@@ -234,8 +234,8 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   // Overloaded function.
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PrimitiveAbstractClosure> &fn);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &fn);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &fn);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &fn);
+  std::pair<EvaluatorPtr,AnalysisContextPtr> _GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &fn);
+  std::pair<EvaluatorPtr, AnalysisContextPtr> _GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &fn);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VirtualAbstractClosure> &fn);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<TypedPrimitiveAbstractClosure> &);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<JTransformedAbstractClosure> &fn);
@@ -299,7 +299,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
 
   const PrimEvaluatorMap &prim_constructors_;
   FuncGraphManagerPtr func_graph_manager_;
-  std::unordered_map<AbstractFunctionPtr, EvaluatorPtr, AbstractFunctionHasher, AbstractFunctionEqual> evaluators_;
+  std::unordered_map<AbstractFunctionPtr, std::pair<EvaluatorPtr,AnalysisContextPtr>, AbstractFunctionHasher, AbstractFunctionEqual> evaluators_;
   std::unordered_map<std::pair<AbstractFunctionPtr, AbstractBasePtrList>, EvaluatorPtr, PartialAppHasher>
     constructors_app_;
 
@@ -312,7 +312,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   AnalysisContextPtr Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
                          const ConfigPtrList &args_conf_list);
   EvalResultPtr Eval(const AnfNodeConfigPtr &conf);
-  EvaluatorPtr _GetEvaluatorFor(const AbstractFunctionPtr &fn);
+  std::pair<EvaluatorPtr,AnalysisContextPtr> _GetEvaluatorFor(const AbstractFunctionPtr &fn);
   EvalResultPtr ExecuteEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,
                                   const ConfigPtrList &args_conf_list);
   EvalResultPtr ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,

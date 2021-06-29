@@ -57,7 +57,7 @@ AnalysisContextPtr StackFrame::GetParentContext(const BaseFuncGraphEvaluatorPtr 
 StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr current_cnode,
                                  const AbstractFunctionPtr &graph_func) {
   // Get the evaluator for func graph.
-  auto evaluator = engine->GetEvaluatorFor(graph_func);
+  auto evaluator = engine->GetEvaluatorFor(graph_func).first;
   auto fg_evaluator = dyn_cast<BaseFuncGraphEvaluator>(evaluator);
   if (fg_evaluator == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluator should be a BaseGraphEvaluator, but got " << evaluator->ToString();

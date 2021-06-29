@@ -438,7 +438,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
     return BuildValueNode(real_func->prim(), abs);
   }
 
-  EvaluatorPtr eval = engine_->GetEvaluatorFor(func);
+  EvaluatorPtr eval = engine_->GetEvaluatorFor(func).first;
   MS_EXCEPTION_IF_NULL(eval);
   AbstractBasePtrList argvals = eval->NormalizeArgs(args);
 
@@ -616,7 +616,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
     MS_LOG(DEBUG) << func->abstract()->type_name() << " | " << func->abstract()->ToString();
     if (func->abstract()->isa<AbstractFunction>() && !func->abstract()->isa<AbstractFuncUnion>()) {
       auto func_abs = func->abstract()->cast<AbstractFunctionPtr>();
-      EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
+      EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs).first;
       std::pair<AbstractBasePtrList, AbstractBasePtr> result;
       AbstractBasePtrList empty_args;
       auto status = FindUniqueArgvals(func_abs, eval, empty_args, &result);

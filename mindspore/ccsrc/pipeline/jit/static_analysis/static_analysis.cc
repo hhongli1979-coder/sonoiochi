@@ -287,7 +287,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   std::vector<EvaluatorPtr> evaluators;
 
   auto build_evaluator = [this, &evaluators, &cnode](const AbstractFuncAtomPtr &poss) {
-    auto evaluator = this->GetEvaluatorFor(poss);
+    auto evaluator = this->GetEvaluatorFor(poss).first;
     evaluator->set_bound_node(cnode);
     evaluators.push_back(evaluator);
   };
@@ -304,7 +304,7 @@ EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const Abs
   std::vector<EvaluatorPtr> infs;
   MS_EXCEPTION_IF_NULL(func);
   auto build_evaluator = [this, &infs](const AbstractFuncAtomPtr &poss) {
-    auto evaluator = this->GetEvaluatorFor(poss);
+    auto evaluator = this->GetEvaluatorFor(poss).first;
     infs.push_back(evaluator);
   };
   func->Visit(build_evaluator);
@@ -313,7 +313,7 @@ EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const Abs
 
 void AnalysisEngine::ClearEvaluatorCache() {
   for (auto &element : evaluators_) {
-    EvaluatorPtr evaluator = element.second;
+    EvaluatorPtr evaluator = element.second.first;
     MS_EXCEPTION_IF_NULL(evaluator);
     MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
     evaluator->evaluator_cache_mgr()->Clear();
@@ -407,16 +407,17 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbstractClosure> &func) {
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
-    return inf_pair->second;
+    return inf_pair->second.first;
   }
   MS_EXCEPTION_IF_NULL(func);
   auto primitive = func->prim();
   auto evaluator = GetPrimEvaluator(primitive, shared_from_this());
-  evaluators_[func] = evaluator;
+  evaluators_[func] = {evaluator, nullptr};
   return evaluator;
 }
 
-EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func) {
+std::pair<EvaluatorPtr, AnalysisContextPtr> AnalysisEngine::_GetEvaluatorFor(
+  const std::shared_ptr<FuncGraphAbstractClosure> &func) {
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
     return inf_pair->second;
@@ -424,11 +425,13 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbs
   MS_EXCEPTION_IF_NULL(func);
   std::shared_ptr<FuncGraphEvaluator> func_graph_evaluator =
     std::make_shared<FuncGraphEvaluator>(func->func_graph(), func->context());
-  evaluators_[func] = func_graph_evaluator;
-  return func_graph_evaluator;
+  auto evaluator_and_context = std::make_pair(func_graph_evaluator, func->context());
+  evaluators_[func] = evaluator_and_context;
+  return evaluator_and_context;
 }
 
-EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &func) {
+std::pair<EvaluatorPtr, AnalysisContextPtr> AnalysisEngine::_GetEvaluatorFor(
+  const std::shared_ptr<MetaFuncGraphAbstractClosure> &func) {
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
     return inf_pair->second;
@@ -436,14 +439,15 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<MetaFuncGrap
   MS_EXCEPTION_IF_NULL(func);
   std::shared_ptr<MetaFuncGraphEvaluator> evaluator =
     std::make_shared<MetaFuncGraphEvaluator>(func->meta_func_graph(), func->GetScope());
-  evaluators_[func] = evaluator;
-  return evaluator;
+  auto evaluator_and_context = std::make_pair(evaluator, AnalysisContext::DummyContext());
+  evaluators_[func] = evaluator_and_context;
+  return evaluator_and_context;
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<JTransformedAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   AbstractFunctionPtr func_orig = func->fn();
-  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
+  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig).first;
   auto jevaluator = std::make_shared<JEvaluator>(evaluator_orig, func_orig);
   return jevaluator;
 }
@@ -458,7 +462,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VirtualAbstr
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   AbstractFunctionPtr func_orig = func->fn();
-  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
+  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig).first;
   auto part_pair = std::make_pair(func_orig, func->args());
   auto itr = constructors_app_.find(part_pair);
   if (itr != constructors_app_.end()) {
@@ -475,22 +479,22 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<TypedPrimiti
 }
 
 // Forward to specific subclass of FunctionWrapper.
-EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
+std::pair<EvaluatorPtr, AnalysisContextPtr> AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   if (func->isa<PrimitiveAbstractClosure>()) {
-    return _GetEvaluatorFor(func->cast<std::shared_ptr<PrimitiveAbstractClosure>>());
+    return {_GetEvaluatorFor(func->cast<std::shared_ptr<PrimitiveAbstractClosure>>()), nullptr};
   } else if (func->isa<FuncGraphAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<FuncGraphAbstractClosure>>());
   } else if (func->isa<MetaFuncGraphAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<MetaFuncGraphAbstractClosure>>());
   } else if (func->isa<JTransformedAbstractClosure>()) {
-    return _GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>());
+    return {_GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>()), nullptr};
   } else if (func->isa<VirtualAbstractClosure>()) {
-    return _GetEvaluatorFor(func->cast<std::shared_ptr<VirtualAbstractClosure>>());
+    return {_GetEvaluatorFor(func->cast<std::shared_ptr<VirtualAbstractClosure>>()), nullptr};
   } else if (func->isa<PartialAbstractClosure>()) {
-    return _GetEvaluatorFor(func->cast<std::shared_ptr<PartialAbstractClosure>>());
+    return {_GetEvaluatorFor(func->cast<std::shared_ptr<PartialAbstractClosure>>()), nullptr};
   } else if (func->isa<TypedPrimitiveAbstractClosure>()) {
-    return _GetEvaluatorFor(func->cast<std::shared_ptr<TypedPrimitiveAbstractClosure>>());
+    return {_GetEvaluatorFor(func->cast<std::shared_ptr<TypedPrimitiveAbstractClosure>>()), nullptr};
   } else if (func->isa<AbstractFuncAtom>()) {
     MS_LOG(EXCEPTION) << "Cannot GetEvaluator from AbstractFuncAtom";
   } else if (func->isa<AbstractFuncUnion>()) {
@@ -502,7 +506,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
   }
 }
 
-EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
+std::pair<EvaluatorPtr, AnalysisContextPtr> AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   MS_LOG(DEBUG) << "The func value: " << func->ToString();
   if (func->tracking_id() != nullptr) {
@@ -515,8 +519,8 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   // std::lock_guard<std::recursive_mutex> lock(constructors_mutex);
   if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
       func->isa<abstract::FuncGraphAbstractClosure>()) {
-    EvaluatorPtr evaluator = _GetEvaluatorFor(func);
-    return evaluator;
+    auto evaluator_and_context = _GetEvaluatorFor(func);
+    return evaluator_and_context;
   }
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
@@ -525,11 +529,10 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
 
   AbstractFunctionPtr func_generic = func->Copy();
   func_generic->set_tracking_id(nullptr);
-  EvaluatorPtr eval = _GetEvaluatorFor(func_generic);
-  auto tracked_eval = std::make_shared<TrackedEvaluator>(eval);
-  evaluators_[func] = tracked_eval;
-
-  return tracked_eval;
+  auto tracked_eval = std::make_shared<TrackedEvaluator>(_GetEvaluatorFor(func_generic).first);
+  std::pair<EvaluatorPtr, AnalysisContextPtr> tracked_eval_and_context = {tracked_eval, nullptr};
+  evaluators_[func] = tracked_eval_and_context;
+  return tracked_eval_and_context;
 }
 
 EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf) {

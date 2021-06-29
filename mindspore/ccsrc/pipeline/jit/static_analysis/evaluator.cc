@@ -68,15 +68,12 @@ AnalysisContextPtr BaseFuncGraphEvaluator::MakeContext(const AnalysisEnginePtr &
   return context;
 }
 
-void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
-                                             const StackFramePtr &new_stack_frame) {
+void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &new_stack_frame) {
   // Enter new func graph.
-  auto &current_node = current_stack_frame->CurrentNode();
-  auto current_context = current_stack_frame->current_context();
-  AnfNodeConfigPtr call_conf = engine->MakeConfig(current_node, current_context);
   auto evaluator = new_stack_frame->evaluator();
+  auto new_context = new_stack_frame->current_context();
   MS_EXCEPTION_IF_NULL(evaluator);
-  trace::TraceGraphEvalEnter(evaluator, call_conf);
+  trace::TraceGraphEvalEnter(evaluator, new_context);
 
   // Increase & Check the func graph call depth.
   engine->IncreaseFunctionCallDepth();
@@ -140,7 +137,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchStackFrame(const AnalysisEnginePtr
     auto new_stack_frame = current_stack_frame->Jump(engine);
     if (new_stack_frame != nullptr) {
       // Enter new func graph.
-      EnterStackFrame(engine, current_stack_frame, new_stack_frame);
+      EnterStackFrame(engine, new_stack_frame);
       // Update current stack frame.
       stack_frames.push(new_stack_frame);
       current_stack_frame = new_stack_frame;
@@ -407,7 +404,8 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 
   args_spec_list = NormalizeArgs(args_spec_list);
   args_spec_list = BroadenUndeterminedArgs(args_spec_list);
-  trace::TraceGraphEvalEnter(shared_from_base<Evaluator>(), out_conf);
+  auto context = !this->isa<BaseFuncGraphEvaluator>() ? nullptr : shared_from_base<BaseFuncGraphEvaluator>()->context();
+  trace::TraceGraphEvalEnter(shared_from_base<Evaluator>(), context);
   MS_LOG(DEBUG) << EvalEntryLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
   const std::string &evaluator_name = ToString();
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);

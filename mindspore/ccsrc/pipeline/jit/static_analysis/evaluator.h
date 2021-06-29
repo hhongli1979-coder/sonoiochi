@@ -222,8 +222,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
   AbstractBasePtr LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg);
   // Add functions for stack frame routine.
   AbstractBasePtr LaunchStackFrame(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg);
-  static void EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
-                              const StackFramePtr &new_stack_frame);
+  static void EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &new_stack_frame);
   static void LeaveStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame);
 
   AnalysisContextPtr context_;
