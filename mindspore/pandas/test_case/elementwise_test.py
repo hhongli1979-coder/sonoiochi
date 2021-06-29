@@ -1,4 +1,6 @@
-from tools import timer, Profiler, CreateNumpyData
+from tools import *
+from mindspore import Tensor
+import mindspore.ops.functional as F
 import time
 import pandas as pd
 import numpy as np
@@ -12,25 +14,51 @@ abs
 """
 
 
-class AddProfiler(Profiler):
-    def __init__(self):
-        super().__init__()
-        array = CreateNumpyData()
-        self.data = pd.DataFrame(data=array, columns=range(4))
+def cpu_pandas_add():
+    df = pd.DataFrame(data=CreateNumpyData(), columns=range(4))
+    start = time.time()
+    for col in df:
+        df[col] = df[col] + df[col]
+    end = time.time()
+    PrintCostTime(start, end)
+    PrintResult(df)
 
-    @timer
-    def mindspore_run(self, df: pd.DataFrame):
-        pass
 
-    @timer
-    def pandas_run(self, df: pd.DataFrame):
-        for col in df:
-            df[col] = df[col] + df[col]
+def cpu_mindspore_add():
+    left = Tensor(CreateNumpyData())
+    right = Tensor(CreateNumpyData())
 
-    def profile(self):
-        # self.mindspore_run(self.data)
-        self.pandas_run(self.data)
+    start = time.time()
+    left = F.tensor_add(left, right)
+    end = time.time()
+
+    PrintCostTime(start, end)
+    PrintResult(left)
+
+
+def cpu_pandas_pow():
+    df = pd.DataFrame(data=CreateNumpyData(), columns=range(4))
+    start = time.time()
+    df.pow(2)
+    end = time.time()
+    PrintCostTime(start, end)
+    PrintResult(df)
+
+
+def cpu_mindspore_pow():
+    left = Tensor(CreateNumpyData())
+
+    start = time.time()
+    left = F.tensor_pow(left, 2)
+    end = time.time()
+
+    PrintCostTime(start, end)
+    PrintResult(left)
 
 
 if __name__ == "__main__":
-    AddProfiler().profile()
+    cpu_pandas_add()
+    cpu_mindspore_add()
+
+    cpu_pandas_pow()
+    cpu_mindspore_pow()
