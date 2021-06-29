@@ -50,6 +50,8 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
   int InitConv1x1Param();
   int InitMatmulParam();
   int InitWeightBias();
+  void RowMajor2ColMajor(float16_t *origin_input, float16_t *input, int row, int col);
+  int RunMatMul(float16_t *input, float16_t *weight_ptr, float16_t *output, float16_t *bias, int row, int col);
 
  private:
   bool pre_trans_input_ = false;
@@ -65,6 +67,9 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
   MatMulParameter *matmul_param_ = nullptr;
   int col_tile_;
   int row_tile_;
+#ifdef ENABLE_ARM64
+  int oc_res_ = 0;
+#endif
 };
 }  // namespace mindspore::kernel
 

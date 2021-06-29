@@ -350,18 +350,22 @@ void MatMul12x8Fp16(const float16_t *a, const float16_t *b, float16_t *dst, cons
   }
 }
 
-#ifdef ENABLE_DEBUG
-void MatMul12x16Fp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
-                     int deep, int row, int col, size_t stride, size_t out_type) {
+// #ifdef ENABLE_DEBUG
+void MatMulRowNFp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                    int deep, int row, int col, size_t stride, size_t out_type, size_t row_size) {
   for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {
-      int r12div = r / C12NUM, r12mod = r % C12NUM;
+      int r12div = r / row_size, r12mod = r % row_size;
       int c16div = c / C16NUM, c16mod = c % C16NUM;
       size_t index = r * stride + c;
       float16_t value = 0;
+      int stride_col = C16NUM;
+      if (c > UP_ROUND(col, C8NUM) / C16NUM * C16NUM) {
+        stride_col = C8NUM;
+      }
       for (int d = 0; d < deep; d++) {
-        size_t ai = r12div * deep * C12NUM + d * C12NUM + r12mod;
-        size_t bi = c16div * deep * C16NUM + d * C16NUM + c16mod;
+        size_t ai = r12div * deep * row_size + d * row_size + r12mod;
+        size_t bi = c16div * deep * C16NUM + d * stride_col + c16mod;
         value = value + a[ai] * b[bi];
       }
       ADD_BIAS(value, bias, c)
@@ -371,7 +375,27 @@ void MatMul12x16Fp16(const float16_t *a, const float16_t *b, float16_t *dst, con
     }
   }
 }
-#endif
+
+void MatMulRow12Fp16Opt(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                        int deep, int row, int col, size_t stride, size_t out_type) {
+  MatMulRowNFp16(a, b, dst, bias, act_type, deep, row, col, stride, out_type, C12NUM);
+}
+
+void MatMulRow8Fp16Opt(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                       int deep, int row, int col, size_t stride, size_t out_type) {
+  MatMulRowNFp16(a, b, dst, bias, act_type, deep, row, col, stride, out_type, C8NUM);
+}
+
+void MatMulRow4Fp16Opt(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                       int deep, int row, int col, size_t stride, size_t out_type) {
+  MatMulRowNFp16(a, b, dst, bias, act_type, deep, row, col, stride, out_type, C4NUM);
+}
+
+void MatMulRow1Fp16Opt(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                       int deep, int row, int col, size_t stride, size_t out_type) {
+  MatMulRowNFp16(a, b, dst, bias, act_type, deep, row, col, stride, out_type, 1);
+}
+// #endif
 
 void MatMulFp16(const float16_t *a, const float16_t *b, float16_t *c, const float16_t *bias, ActType act_type,
                 int depth, int row, int col, int stride, int out_type) {
@@ -724,6 +748,20 @@ void RowMajor2Col8MajorFp16(const void *src, float16_t *dst, int row, int col, b
         dst[r_div8 * 8 * col + c * 8 + r_mod8] = (float16_t)(((const float *)src)[r * col + c]);
       } else {
         dst[r_div8 * 8 * col + c * 8 + r_mod8] = ((const float16_t *)src)[r * col + c];
+      }
+    }
+  }
+}
+
+void RowMajor2Col4MajorFp16(const void *src, float16_t *dst, int row, int col, bool is_fp32_src) {
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int r_div4 = r / 4;
+      int r_mod4 = r % 4;
+      if (is_fp32_src) {
+        dst[r_div4 * 4 * col + c * 4 + r_mod4] = (float16_t)(((const float *)src)[r * col + c]);
+      } else {
+        dst[r_div4 * 4 * col + c * 4 + r_mod4] = ((const float16_t *)src)[r * col + c];
       }
     }
   }
