@@ -54,7 +54,6 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
   MS_LOG(ERROR) << infer_shape;
   return std::make_shared<abstract::Shape>(infer_shape);
 }
-
 }  // namespace
 
 void AudioSpectrogram::set_window_size(const int64_t window_size) {
