@@ -22,6 +22,7 @@
 #include <utility>
 #include <string>
 #include "pipeline/jit/resource.h"
+#include "frontend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -40,6 +41,7 @@ bool AddCacheEmbeddingPass(const ResourcePtr &res);
 bool InferenceOptPreparePass(const ResourcePtr &res);
 void ReclaimOptimizer();
 bool PynativeOptPass(const ResourcePtr &res);
+bool OptPassesCallInterface(const FuncGraphPtr &graphPtr, const opt::OptPassGroupMap &optPassMap);
 }  // namespace pipeline
 }  // namespace mindspore
 
