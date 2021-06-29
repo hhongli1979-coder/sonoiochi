@@ -75,6 +75,14 @@ void KernelActor::Init() {
 
 void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (input_data->data_ == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* kernel actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "device address empty";
+  }
+  if (input_data->data_->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* kernel actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "addr empty";
+  }
   auto &sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
   if (input_data->data_ == nullptr) {
@@ -155,6 +163,27 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   PreLaunchKernel(context);
 
   try {
+    for (size_t i = 0; i < launch_info_.inputs_.size(); ++i) {
+      const auto input = launch_info_.inputs_[i];
+      if (input->addr == nullptr) {
+        MS_LOG(EXCEPTION) << "hello boy ******************************* kernel actor:" << GetAID()
+                          << " input addr:" << i << " is empty";
+      }
+    }
+    for (size_t i = 0; i < launch_info_.workspaces_.size(); ++i) {
+      const auto workspaces = launch_info_.workspaces_[i];
+      if (workspaces->addr == nullptr) {
+        MS_LOG(EXCEPTION) << "hello boy ******************************* kernel actor:" << GetAID()
+                          << " input addr:" << i << " is empty";
+      }
+    }
+    for (size_t i = 0; i < launch_info_.outputs_.size(); ++i) {
+      const auto outputs = launch_info_.outputs_[i];
+      if (outputs->addr == nullptr) {
+        MS_LOG(EXCEPTION) << "hello boy ******************************* kernel actor:" << GetAID()
+                          << " input addr:" << i << " is empty";
+      }
+    }
     auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                              launch_info_.outputs_, is_dynamic_shape_);
     if (!ret) {
@@ -328,6 +357,15 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
+    if (output_data->data_ == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
+                        << "output device address empty, to index:" << output_data->index_
+                        << " to actor:" << output_data->op_id_;
+    }
+    if (output_data->data_->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
+                        << "output addr empty, to index:" << output_data->index_ << " to actor:" << output_data->op_id_;
+    }
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
 

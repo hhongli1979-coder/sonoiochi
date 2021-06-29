@@ -40,6 +40,14 @@ void SwitchActor::Init() {
 
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (input_data->data_ == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "device address empty";
+  }
+  if (input_data->data_->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "addr empty";
+  }
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_data_[sequential_num];
   input_datas[input_data->index_].push(input_data->data_);
@@ -199,7 +207,8 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   const auto &node = node_with_index.first;
 
   // Add weight and value node.
-  if ((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && HasAbstractRef(node)) || node->isa<ValueNode>()) {
+  if ((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && node->isa<Parameter>() && HasAbstractRef(node)) ||
+      node->isa<ValueNode>()) {
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
@@ -212,7 +221,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   }
 
   // Output of updatestate node is U, need to be skipped.
-  if (HasAbstractRef(node)) {
+  if (node->isa<Parameter>() && HasAbstractRef(node)) {
     return;
   }
 
@@ -387,7 +396,16 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
-
+    if (data->data_ == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                        << "output device address empty, from index:" << data_arrow->from_output_index_
+                        << " to index:" << data->index_ << " to actor:" << data->op_id_;
+    }
+    if (data->data_->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                        << "output addr empty, from index:" << data_arrow->from_output_index_
+                        << " to index:" << data->index_ << " to actor:" << data->op_id_;
+    }
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
@@ -447,7 +465,7 @@ void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
 void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i].first;
-    if (!HasAbstractRef(input_node)) {
+    if (!(input_node->isa<Parameter>() && HasAbstractRef(input_node))) {
       backend_parameters_[i] = parser->FetchBackendInputNodeByFrontNode(input_node);
       continue;
     }
@@ -456,7 +474,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     if (backend_weight == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
-    backend_parameters_[i].push_back({backend_weight, 0});
+    backend_parameters_[i].insert({backend_weight, 0});
   }
 }
 }  // namespace runtime
