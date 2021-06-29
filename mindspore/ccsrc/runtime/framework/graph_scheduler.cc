@@ -2164,7 +2164,6 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
                                                     std::vector<KernelActorPtr> *kernel_actors,
                                                     LoopCountActor *to_actor, const std::vector<KernelGraphPtr> &graphs,
                                                     const ControlNodeParserPtr &parser) {
-
   if (from_actors == nullptr || to_actor == nullptr) {
     return;
   }
@@ -2225,24 +2224,25 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<GatherActorPtr> 
     }
 
     const auto &monad_nodes = parser->kernel_to_call_nodes_;
-  for (const auto node_pair : monad_nodes) {
-    const auto &kernel_actor_name = node_pair.first->fullname_with_scope();
-    const auto &gather_actor_name = node_pair.second->DebugString();
-    auto kernel_op_actor = FetchActor(kernel_actor_name);
-    auto gather_op_actor = FetchActor(gather_actor_name);
-    MS_LOG(WARNING) << "hello boy ********************************** pre link auto monad control arrow from actor:"
-                    << kernel_actor_name << " to actor:" << gather_actor_name;
-    MS_LOG(WARNING) << "hello boy ********************************** pre link auto monad control arrow from actor:"
-                    << kernel_op_actor << " to actor:" << gather_op_actor;
-    if (kernel_op_actor == nullptr || gather_op_actor == nullptr) {
-      continue;
+    for (const auto node_pair : monad_nodes) {
+      const auto &kernel_actor_name = node_pair.first->fullname_with_scope();
+      const auto &gather_actor_name = node_pair.second->DebugString();
+      auto kernel_op_actor = FetchActor(kernel_actor_name);
+      auto gather_op_actor = FetchActor(gather_actor_name);
+      MS_LOG(WARNING) << "hello boy ********************************** pre link auto monad control arrow from actor:"
+                      << kernel_actor_name << " to actor:" << gather_actor_name;
+      MS_LOG(WARNING) << "hello boy ********************************** pre link auto monad control arrow from actor:"
+                      << kernel_op_actor << " to actor:" << gather_op_actor;
+      if (kernel_op_actor == nullptr || gather_op_actor == nullptr) {
+        continue;
+      }
+      auto kernel_actor = dynamic_cast<KernelActor *>(kernel_op_actor);
+      auto gather_actor = dynamic_cast<GatherActor *>(gather_op_actor);
+      kernel_actor->output_control_arrows_.emplace_back(gather_actor->GetAID());
+      gather_actor->input_controls_num_++;
+      MS_LOG(WARNING) << "hello boy ********************************** link auto monad control arrow from actor:"
+                      << kernel_actor->GetAID() << " to actor:" << gather_actor->GetAID();
     }
-    auto kernel_actor = dynamic_cast<KernelActor *>(kernel_op_actor);
-    auto gather_actor = dynamic_cast<GatherActor *>(gather_op_actor);
-    kernel_actor->output_control_arrows_.emplace_back(gather_actor->GetAID());
-    gather_actor->input_controls_num_++;
-    MS_LOG(WARNING) << "hello boy ********************************** link auto monad control arrow from actor:"
-                    << kernel_actor->GetAID() << " to actor:" << gather_actor->GetAID();
   }
 }
 
