@@ -24,7 +24,19 @@
 
 namespace mindspore {
 namespace runtime {
+static std::unordered_map<AID, size_t> actor_run_num;
+
+SwitchActor::SwitchActor(const std::string &name, DeviceContext *device_context, const CNodePtr &node,
+                       const int branch_id,
+            const int input_branch_id_num)
+    : SwitchActorBase(name),
+      device_context_(device_context),
+      node_(node),
+      local_branch_id_(branch_id),
+      input_branch_id_num_(input_branch_id_num) {}
+
 void SwitchActor::Init() {
+  actor_run_num[GetAID()] = 0;
   // Init output data.
   output_data_.resize(output_branch_arrows_.size());
   for (size_t i = 0; i < output_branch_arrows_.size(); ++i) {
@@ -405,8 +417,10 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
 }
 
 void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
+  actor_run_num[GetAID()]++;
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(WARNING) << "hello boy ******************************************** actor launch:" << GetAID();
+  MS_LOG(WARNING) << "hello boy ******************************************** switch actor launch:" << GetAID()
+                  << " step:" << actor_run_num[GetAID()];
   input_device_tensors_.resize(input_nodes_.size());
   auto data_iter = input_datas_.find(context->sequential_num_);
   if (data_iter != input_datas_.end()) {
