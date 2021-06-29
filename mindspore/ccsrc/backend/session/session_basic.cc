@@ -185,7 +185,6 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   int output_index = SizeToInt(node_output_pair.second);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Create tensor for output[" << node->DebugString() << "] index[" << output_index << "]";
   auto tensor_from_input = GetNodeOutputTensorFromInputs(node_output_pair, graph, input_tensors);
   if (tensor_from_input != nullptr) {
     return tensor_from_input;
@@ -688,7 +687,7 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph,
   GetCNodeInfo(cnode, &cnode_inputs);
   GetNewCNodeInputs(cnode, graph, &cnode_inputs, other_graph_cnode);
   TraceGuard trace_guard(std::make_shared<TraceCopy>(cnode->debug_info()));
-  auto new_cnode = graph->NewCNode(cnode_inputs);
+  auto new_cnode = graph->NewCNodeWithInfos(cnode_inputs, cnode);
   return new_cnode;
 }
 
@@ -998,7 +997,7 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph)
   // handle inputs of cnode except primitive
   CreateCNodeInputs(cnode, graph, &cnode_inputs);
   TraceGuard trace_guard(std::make_shared<TraceCopy>(cnode->debug_info()));
-  auto new_cnode = graph->NewCNode(cnode_inputs);
+  auto new_cnode = graph->NewCNodeWithInfos(cnode_inputs, cnode);
   // if the cnode is call switch, remove call
   if (new_cnode->inputs().size() > 1) {
     auto first_input = new_cnode->input(kFirstDataInputIndex);
@@ -1220,7 +1219,6 @@ void SessionBasic::CreateOutputPlaceholder(
   size_t index = 0;
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
-    MS_LOG(INFO) << "Create node output placeholder[" << item->DebugString() << "]";
     std::vector<size_t> indexes{index++};
     outputs->emplace_back(CreateNodeOutputPlaceholder(item, kernel_graph, input_tensors, indexes, output_indexes));
   }
@@ -1614,7 +1612,7 @@ void SessionBasic::UpdateOutputTensors(const VectorRef *outputs,
       if (iter != tensor_to_node.end()) {
         const auto &node = iter->second.first;
         const auto &output_index = iter->second.second;
-        if (!AnfAlgo::OutputAddrExist(node, output_index)) {
+        if (!AnfAlgo::OutputAddrExist(node, output_index, true)) {
           continue;
         }
         const auto &address = AnfAlgo::GetMutableOutputAddr(node, output_index);
