@@ -154,7 +154,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
 
   PreLaunchKernel(context);
 
-  MS_LOG(WARNING) << "hello boy ************************************ kernel actor launch" << GetAID()
+  MS_LOG(WARNING) << "hello boy ************************************ kernel actor launch:" << GetAID()
                   << " kernel:" << AnfAlgo::GetNodeDebugString(kernel_)
                   << " input size:" << launch_info_.inputs_.size();
   auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
@@ -235,6 +235,8 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       MS_EXCEPTION_IF_NULL(input_data);
       if (input_device_tensors_[input_data->index_] != input_data->data_) {
         input_device_tensors_[input_data->index_] = input_data->data_;
+        MS_LOG(WARNING) << "hello boy ************************************* kernel actor:" << GetAID()
+                        << " fetch input num:" << input_data->index_;
         memory_free_list_[input_data->index_] = input_data->data_;
       }
     }
@@ -251,6 +253,8 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
     if (input_device_tensors_[device_tensor_store_key.first] != device_tensor) {
       input_device_tensors_[device_tensor_store_key.first] = device_tensor;
+      MS_LOG(WARNING) << "hello boy ************************************* kernel actor:" << GetAID()
+                      << " fetch input num:" << device_tensor_store_key.first;
       memory_free_list_[device_tensor_store_key.first] = device_tensor;
     }
   }
