@@ -58,7 +58,13 @@ constexpr size_t kMakeTupleInputStartPos = 1;
 class SwitchActor : public SwitchActorBase<DeviceTensor> {
  public:
   SwitchActor(const std::string &name, DeviceContext *device_context, const CNodePtr &node, const int branch_id,
-              const int input_branch_id_num);
+              const int input_branch_id_num)
+      : SwitchActorBase(name),
+        device_context_(device_context),
+        node_(node),
+        local_branch_id_(branch_id),
+        input_branch_id_num_(input_branch_id_num) {}
+
   ~SwitchActor() override = default;
 
   void Init() override;
