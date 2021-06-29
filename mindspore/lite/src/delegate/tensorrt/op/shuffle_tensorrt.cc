@@ -115,7 +115,7 @@ int ShuffleTensorRT::AddSqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
     squeeze_shape.erase(begin + axis->Get(i));
   }
 
-  nvinfer1::Dims squeeze_dims = lite::GetCudaDimsByMsShape(squeeze_shape);
+  nvinfer1::Dims squeeze_dims = lite::ConvertCudaDims(squeeze_shape);
   MS_LOG(INFO) << "AddSqueezeOp: " << op_name_ << " squeeze_dims.nbDims: " << squeeze_dims.nbDims;
 
   current_layer_->setReshapeDimensions(squeeze_dims);
@@ -141,7 +141,7 @@ int ShuffleTensorRT::AddUnsqueezeOp(nvinfer1::IShuffleLayer *current_layer_) {
     unsqueeze_shape.insert(begin + axis->Get(i), 1);
   }
 
-  nvinfer1::Dims unsqueeze_dims = lite::GetCudaDimsByMsShape(unsqueeze_shape);
+  nvinfer1::Dims unsqueeze_dims = lite::ConvertCudaDims(unsqueeze_shape);
   MS_LOG(INFO) << "AddUnsqueezeOp: " << op_name_ << " unsqueeze_dims.nbDims: " << unsqueeze_dims.nbDims;
 
   current_layer_->setReshapeDimensions(unsqueeze_dims);
@@ -187,7 +187,7 @@ int ShuffleTensorRT::AddReshapeOp(nvinfer1::IShuffleLayer *current_layer_) {
     return RET_ERROR;
   }
   tensor::MSTensor *shape_tensor = in_tensors_[1];
-  nvinfer1::Dims dims = GetCudaDimsByMsData(shape_tensor->data(), shape_tensor->ElementsNum());
+  nvinfer1::Dims dims = ConvertCudaDims(shape_tensor->data(), shape_tensor->ElementsNum());
   current_layer_->setReshapeDimensions(dims);
   return RET_OK;
 }

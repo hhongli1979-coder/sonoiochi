@@ -88,13 +88,12 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
     for (auto in_tensor : cur_op->inputs()) {
       // Data From CPU
       if (IsSubGraphInputTensor(this->inputs(), in_tensor)) {
-        auto cuda_dtype = GetCudaTypeByMsType(in_tensor->data_type());
+        auto cuda_dtype = ConvertDataType(in_tensor->data_type());
         if (static_cast<int>(cuda_dtype) == -1) {
           MS_LOG(ERROR) << "Unsupported input data type " << in_tensor->data_type();
           return RET_ERROR;
         }
-        auto trt_tensor = this->network_->addInput(in_tensor->tensor_name().c_str(), cuda_dtype,
-                                                   GetCudaDimsByMsShape(in_tensor->shape()));
+        auto trt_tensor = this->network_->addInput(in_tensor->tensor_name().c_str(), cuda_dtype, ConvertCudaDims(in_tensor->shape()));
         cur_op->AddInnerInTensors(trt_tensor);
         continue;
       }
@@ -107,7 +106,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
             MS_LOG(ERROR) << "Weight Tensor is nullptr.";
             return RET_ERROR;
           }
-          trt_tensor = lite::CreateConstantTensorFromMS(this->network_, in_tensor);
+          trt_tensor = lite::ConvertConstantTensor(this->network_, in_tensor);
           cur_op->AddInnerInTensors(trt_tensor);
         }
       } else {

@@ -89,12 +89,12 @@ nvinfer1::ITensor *ElementWiseTensorRT::ConvertScalarTensor(nvinfer1::INetworkDe
     float *data_ptr = static_cast<float *>(this->in_tensors_[1]->data());
     float value = *data_ptr;
     MS_LOG(INFO) << "float scalar value: " << value;
-    scalar_input = lite::CreateBroadcastTensorFromScalar(network, this->in_tensors_[0]->shape(), value);
+    scalar_input = lite::ConvertScalarToITensor(network, this->in_tensors_[0]->shape(), value);
   } else if (this->in_tensors_[1]->data_type() == TypeId::kNumberTypeInt32) {
     int *data_ptr = static_cast<int *>(this->in_tensors_[1]->data());
     int value = *data_ptr;
     MS_LOG(INFO) << "int scalar value: " << value;
-    scalar_input = lite::CreateBroadcastTensorFromScalar(network, this->in_tensors_[0]->shape(), value);
+    scalar_input = lite::ConvertScalarToITensor(network, this->in_tensors_[0]->shape(), value);
   }
   return scalar_input;
 }

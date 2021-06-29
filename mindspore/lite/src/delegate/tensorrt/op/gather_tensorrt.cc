@@ -54,7 +54,7 @@ int GatherTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   nvinfer1::IGatherLayer *current_layer_ = nullptr;
   MS_LOG(INFO) << "input tensor size: " << tensorrt_in_tensors_.size();
   // TODO change MSTensor to ITensor
-  nvinfer1::ITensor *add_tensor = lite::CreateConstantTensorFromMS(network, this->in_tensors_[1]);
+  nvinfer1::ITensor *add_tensor = lite::ConvertConstantTensor(network, this->in_tensors_[1]);
   if (add_tensor == nullptr) {
     MS_LOG(ERROR) << "add a new tensor failed for TensorRT GatherTensorRTOp.";
     return RET_ERROR;

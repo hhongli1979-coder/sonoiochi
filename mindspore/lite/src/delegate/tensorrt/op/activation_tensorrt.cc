@@ -49,7 +49,7 @@ int ActivationTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   nvinfer1::IActivationLayer *current_layer_ = nullptr;
 
-  nvinfer1::ActivationType action_code = ActivationTypeConverter(activation_op->activation_type());
+  nvinfer1::ActivationType action_code = ConvertActivationType(activation_op->activation_type());
 
   current_layer_ = network->addActivation(*tensorrt_in_tensors_[0], action_code);
   // TODO current_layer_->setBeta

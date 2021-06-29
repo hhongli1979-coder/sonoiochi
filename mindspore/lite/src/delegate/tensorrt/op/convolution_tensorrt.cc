@@ -85,7 +85,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   kernelWeights->count = weight_tensor->ElementsNum();
-  kernelWeights->type = nvinfer1::DataType::kFLOAT;  // TensorRTUtils::DataTypeConverter(weight_tensor->data_type());
+  kernelWeights->type = nvinfer1::DataType::kFLOAT;  // TensorRTUtils::ConvertDataType(weight_tensor->data_type());
   // TODO need memcpy to cuda?
   // TODO type size? tmp use float
   std::vector<int> weight_shape = weight_tensor->shape();
@@ -107,7 +107,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   if (in_tensors_.size() >= 3) {
     tensor::MSTensor *bias_tensor = in_tensors_[2];
-    biasWeights->type = DataTypeConverter(bias_tensor->data_type());
+    biasWeights->type = ConvertDataType(bias_tensor->data_type());
     biasWeights->values = bias_tensor->data();
     biasWeights->count = bias_tensor->ElementsNum();
   } else {
@@ -197,7 +197,7 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_prim,
     auto padding = conv_prim->pad_list();
     if (padding != nullptr) {
       auto padding_val = std::vector<int64_t>(padding->begin(), padding->end());
-      // TODO GetCudaDimsByMsShape
+      // TODO ConvertCudaDims
       nvinfer1::Dims *dims = new (std::nothrow) nvinfer1::Dims();
       if (dims == nullptr) {
         MS_LOG(ERROR) << "DimsConverter create Dims failed";

@@ -29,7 +29,7 @@ void *TensorRTAllocator::MallocDeviceMem(mindspore::tensor::MSTensor *host_tenso
     return nullptr;
   }
 
-  auto cuda_type = GetCudaTypeByMsType(host_tensor->data_type());
+  auto cuda_type = ConvertDataType(host_tensor->data_type());
   if (static_cast<int>(cuda_type) == -1) {
     MS_LOG(ERROR) << "Unsupported Tensor Type:" << host_tensor->data_type();
     return nullptr;

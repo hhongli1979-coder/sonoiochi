@@ -16,20 +16,7 @@
 
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 namespace mindspore::lite {
-nvinfer1::DataType GetCudaTypeByMsType(mindspore::TypeId ms_type) {
-  static const std::map<mindspore::TypeId, nvinfer1::DataType> MS_DTYPE2CUDA_DTYPE = {
-    {mindspore::TypeId::kNumberTypeFloat32, nvinfer1::DataType::kFLOAT},
-    {mindspore::TypeId::kNumberTypeFloat16, nvinfer1::DataType::kHALF},
-    {mindspore::TypeId::kNumberTypeInt8, nvinfer1::DataType::kINT8},
-    {mindspore::TypeId::kNumberTypeInt32, nvinfer1::DataType::kINT32}};
-  auto iter = MS_DTYPE2CUDA_DTYPE.find(ms_type);
-  if (iter == MS_DTYPE2CUDA_DTYPE.end()) {
-    return static_cast<nvinfer1::DataType>(-1);
-  }
-  return iter->second;
-}
-
-nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape) {
+nvinfer1::Dims ConvertCudaDims(const std::vector<int> &shape) {
   nvinfer1::Dims dims{};
   if (!shape.empty()) {
     dims.nbDims = shape.size();
@@ -40,7 +27,7 @@ nvinfer1::Dims GetCudaDimsByMsShape(const std::vector<int> &shape) {
   return dims;
 }
 
-nvinfer1::Dims GetCudaDimsByMsData(void *data, int size) {
+nvinfer1::Dims ConvertCudaDims(void *data, int size) {
   auto *dims = new (std::nothrow) nvinfer1::Dims();
   dims->nbDims = size;
   int *dims_data = reinterpret_cast<int *>(data);
@@ -49,6 +36,7 @@ nvinfer1::Dims GetCudaDimsByMsData(void *data, int size) {
   }
   return *dims;
 }
+
 nvinfer1::IShuffleLayer *SetTranspose(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor &input,
                                       nvinfer1::Permutation permutation) {
   nvinfer1::IShuffleLayer *layer = network->addShuffle(input);
@@ -56,12 +44,11 @@ nvinfer1::IShuffleLayer *SetTranspose(nvinfer1::INetworkDefinition *network, nvi
     MS_LOG(ERROR) << "failed to create ShuffleLayer when create transpose op.";
     return nullptr;
   }
-  // TODO, after shape use setSecondTranspose
   layer->setFirstTranspose(permutation);
   return layer;
 }
 
-nvinfer1::DataType DataTypeConverter(TypeId type_id) {
+nvinfer1::DataType ConvertDataType(TypeId type_id) {
   std::map<TypeId, nvinfer1::DataType> data_type_map = {{TypeId::kNumberTypeInt8, nvinfer1::DataType::kINT8},
                                                         {TypeId::kNumberTypeInt32, nvinfer1::DataType::kINT32},
                                                         {TypeId::kNumberTypeFloat32, nvinfer1::DataType::kFLOAT},
@@ -89,13 +76,13 @@ nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, nvinfe
   return SetTranspose(network, input, perm);
 }
 
-nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor) {
+nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor) {
   if (network == nullptr) {
-    MS_LOG(ERROR) << "network is null for CreateConstantTensorFromMS";
+    MS_LOG(ERROR) << "network is null for ConvertConstantTensor";
     return nullptr;
   }
-  nvinfer1::Dims dims = GetCudaDimsByMsShape(ms_tensor->shape());
-  nvinfer1::DataType data_type = DataTypeConverter(ms_tensor->data_type());
+  nvinfer1::Dims dims = ConvertCudaDims(ms_tensor->shape());
+  nvinfer1::DataType data_type = ConvertDataType(ms_tensor->data_type());
 
   nvinfer1::Weights weights{data_type, ms_tensor->data(), ms_tensor->ElementsNum()};
   nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
@@ -103,12 +90,14 @@ nvinfer1::ITensor *CreateConstantTensorFromMS(nvinfer1::INetworkDefinition *netw
     MS_LOG(ERROR) << "create constant_tensor failed.";
     return nullptr;
   }
+  auto name = ms_tensor->tensor_name() + "_constant_layer";
+  constant_tensor->setName(name.c_str());
   return constant_tensor->getOutput(0);
 }
 
-nvinfer1::ITensor *CreateBroadcastTensorFromScalar(nvinfer1::INetworkDefinition *network, Vector<int> shape,
+nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network, const Vector<int>& shape,
                                                    float value) {
-  nvinfer1::Dims dims = GetCudaDimsByMsShape(shape);
+  nvinfer1::Dims dims = ConvertCudaDims(shape);
   int cnt = 1;
   for (int c : shape) {
     cnt *= c;
@@ -131,7 +120,7 @@ nvinfer1::ITensor *CreateBroadcastTensorFromScalar(nvinfer1::INetworkDefinition 
   return constant_tensor->getOutput(0);
 }
 
-nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code) {
+nvinfer1::ActivationType ConvertActivationType(schema::ActivationType activation_type) {
   std::map<schema::ActivationType, nvinfer1::ActivationType> action_map = {
     {schema::ActivationType_RELU, nvinfer1::ActivationType::kRELU},
     {schema::ActivationType_SIGMOID, nvinfer1::ActivationType::kSIGMOID},
@@ -142,12 +131,12 @@ nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code)
     {schema::ActivationType_SOFTSIGN, nvinfer1::ActivationType::kSOFTSIGN},
     {schema::ActivationType_SOFTPLUS, nvinfer1::ActivationType::kSOFTPLUS},
     {schema::ActivationType_THRESHOLDRELU, nvinfer1::ActivationType::kTHRESHOLDED_RELU}};
-  auto iter = action_map.find(ms_code);
+  auto iter = action_map.find(activation_type);
   nvinfer1::ActivationType action_code = nvinfer1::ActivationType::kRELU;
   if (iter != action_map.end()) {
     action_code = iter->second;
   } else {
-    MS_LOG(DEBUG) << "Unsupported op action type for TensorRT: " << ms_code;
+    MS_LOG(WARNING) << "Unsupported op action type for TensorRT: " << activation_type;
   }
   return action_code;
 }
@@ -155,7 +144,7 @@ nvinfer1::ActivationType ActivationTypeConverter(schema::ActivationType ms_code)
 nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *network, tensor::MSTensor *ms_tensor,
                                                int expand_shape_size) {
   if (network == nullptr) {
-    MS_LOG(ERROR) << "network is null for CreateConstantTensorFromMS";
+    MS_LOG(ERROR) << "network is null for ConvertConstantTensor";
     return nullptr;
   }
   std::vector<int> shape(expand_shape_size);
@@ -168,8 +157,8 @@ nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *net
       shape[i] = ms_tensor->shape()[i - expand_size];
     }
   }
-  nvinfer1::Dims dims = GetCudaDimsByMsShape(shape);
-  nvinfer1::DataType data_type = DataTypeConverter(ms_tensor->data_type());
+  nvinfer1::Dims dims = ConvertCudaDims(shape);
+  nvinfer1::DataType data_type = ConvertDataType(ms_tensor->data_type());
 
   nvinfer1::Weights weights{data_type, ms_tensor->data(), ms_tensor->ElementsNum()};
   nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
