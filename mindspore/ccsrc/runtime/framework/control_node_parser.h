@@ -157,7 +157,7 @@ class ControlNodeParser {
   // 2. The parameter is used as the input of the partial and will be input to the funcgraph of the partial in the
   //    subsequent call node.
   void FetchFrontToFrontParameter(const std::vector<AnfNodePtr> &control_nodes,
-                                     std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
+                                  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
   // Get the number of calls to all subgraphs in the whole funcgraph.
   void FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes);
   // Get all the kernel graphs where the input node has a call node.

@@ -1294,7 +1294,7 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
                                               const std::vector<DeviceContext *> &device_contexts,
                                               const RealToFormalNode &real_to_formal_front_parameters,
                                               const RealToFormalNode &formal_to_real_front_parameters) {
-  // 
+  //
   FrontToBackendNodeWithContext front_to_backend_parameters;
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
@@ -1357,13 +1357,11 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
       }
     }
   }
-  for (const auto front_to_backend_parameter : front_to_backend_parameters) {
-    formal_to_real_parameters_[front_to_backend_parameter.first].push_back(
-      {front_to_backend_parameter.second.first, 0});
+  for (const auto parameter_pair : front_to_backend_parameters) {
+    formal_to_real_parameters_[parameter_pair.first].push_back({parameter_pair.second.first, 0});
   }
-  for (const auto front_to_backend_parameters : front_to_backend_parameters_) {
-    formal_to_real_parameters_[front_to_backend_parameters.first].push_back(
-      {front_to_backend_parameters.second.first, 0});
+  for (const auto parameter_pair : front_to_backend_parameters_) {
+    formal_to_real_parameters_[parameter_pair.first].push_back({parameter_pair.second.first, 0});
   }
 }
 }  // namespace runtime
