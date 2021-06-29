@@ -13,10 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-if [ $# != 3 ] && [ $# != 4 ]
+if [ $# != 4 ] && [ $# != 5 ]
 then
     echo "Usage:
-          sh run_distribute_train_for_gpu.sh [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
+          sh run_distribute_train_for_gpu.sh [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_TYPE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
           "
 exit 1
 fi
@@ -27,10 +27,17 @@ then
 exit 1
 fi
 
-# check dataset file
-if [ ! -d $3 ]
+# check dataset type
+if [[ $3 != "ImageNet" ]] && [[ $3 != "CIFAR10" ]]
 then
-    echo "error: DATASET_PATH=$3 is not a directory"
+    echo "error: Only supported for ImageNet and CIFAR10, but DATASET_TYPE=$3."
+exit 1
+fi
+
+# check dataset file
+if [ ! -d $4 ]
+then
+    echo "error: DATASET_PATH=$4 is not a directory"
 exit 1
 fi
 
@@ -48,22 +55,24 @@ cd ../train || exit
 
 export CUDA_VISIBLE_DEVICES="$2"
 
-if [ $# == 3 ]
-then
-    mpirun -n $1 --allow-run-as-root --output-filename log_output --merge-stderr-to-stdout \
-    python ${BASEPATH}/../train.py \
-        --GPU \
-        --distributed \
-        --data_path $3 > train.log 2>&1 &
-fi
-
 if [ $# == 4 ]
 then
     mpirun -n $1 --allow-run-as-root --output-filename log_output --merge-stderr-to-stdout \
     python ${BASEPATH}/../train.py \
-        --GPU \
         --distributed \
-        --data_path $3 \
-        --resume $4 > train.log 2>&1 &
+        --platform GPU \
+        --dataset $3 \
+        --data_path $4 > train.log 2>&1 &
+fi
+
+if [ $# == 5 ]
+then
+    mpirun -n $1 --allow-run-as-root --output-filename log_output --merge-stderr-to-stdout \
+    python ${BASEPATH}/../train.py \
+        --platform GPU \
+        --distributed \
+        --dataset $3 \
+        --data_path $4 \
+        --resume $5 > train.log 2>&1 &
 fi
 
