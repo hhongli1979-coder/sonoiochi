@@ -398,12 +398,12 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
     if (data->data_ == nullptr) {
       MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
-                        << "output device address empty, from index:" << from_output_index_
+                        << "output device address empty, from index:" << data_arrow->from_output_index_
                         << " to index:" << data->index_ << " to actor:" << data->op_id_;
     }
     if (data->data_->GetMutablePtr() == nullptr) {
       MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
-                        << "output addr empty, from index:" << from_output_index_
+                        << "output addr empty, from index:" << data_arrow->from_output_index_
                         << " to index:" << data->index_ << " to actor:" << data->op_id_;
     }
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);

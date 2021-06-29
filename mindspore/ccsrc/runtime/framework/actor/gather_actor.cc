@@ -137,13 +137,12 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
     MS_EXCEPTION_IF_NULL(context);
     if (output_data->data_ == nullptr) {
       MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
-                        << "output device address empty, from index:" << from_output_index_
-                        << " to index:" << output_data->index_ << " to actor:" << output_data->op_id_;
+                        << "output device address empty, to index:" << output_data->index_
+                        << " to actor:" << output_data->op_id_;
     }
     if (output_data->data_->GetMutablePtr() == nullptr) {
       MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
-                        << "output addr empty, from index:" << from_output_index_ << " to index:" << output_data->index_
-                        << " to actor:" << output_data->op_id_;
+                        << "output addr empty, to index:" << output_data->index_ << " to actor:" << output_data->op_id_;
     }
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
