@@ -170,13 +170,6 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
                           << " input addr:" << i << " is empty";
       }
     }
-    for (size_t i = 0; i < launch_info_.workspaces_.size(); ++i) {
-      const auto workspaces = launch_info_.workspaces_[i];
-      if (workspaces->addr == nullptr) {
-        MS_LOG(EXCEPTION) << "hello boy ******************************* kernel actor:" << GetAID()
-                          << " input addr:" << i << " is empty";
-      }
-    }
     for (size_t i = 0; i < launch_info_.outputs_.size(); ++i) {
       const auto outputs = launch_info_.outputs_[i];
       if (outputs->addr == nullptr) {
