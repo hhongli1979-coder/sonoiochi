@@ -349,10 +349,6 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
                         << "output device address empty, to index:" << output_data->index_
                         << " to actor:" << output_data->op_id_;
     }
-    if (output_data->data_->GetMutablePtr() == nullptr) {
-      MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
-                        << "output addr empty, to index:" << output_data->index_ << " to actor:" << output_data->op_id_;
-    }
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
 
