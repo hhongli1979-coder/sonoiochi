@@ -411,6 +411,9 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(WARNING) << "hello boy ******************************************** switch actor launch:" << GetAID()
                   << " step:" << actor_run_num[GetAID()];
+  if (actor_run_num[GetAID()] > 10) {
+    MS_LOG(EXCEPTION) << "bye bye";
+  }
   input_device_tensors_.resize(input_nodes_.size());
   auto data_iter = input_datas_.find(context->sequential_num_);
   if (data_iter != input_datas_.end()) {
