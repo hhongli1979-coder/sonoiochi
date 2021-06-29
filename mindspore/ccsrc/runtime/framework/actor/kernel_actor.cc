@@ -79,10 +79,6 @@ void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
     MS_LOG(EXCEPTION) << "hello boy ********************************* kernel actor:" << GetAID()
                       << "input index:" << input_data->index_ << "device address empty";
   }
-  if (input_data->data_->GetMutablePtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "hello boy ********************************* kernel actor:" << GetAID()
-                      << "input index:" << input_data->index_ << "addr empty";
-  }
   auto &sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
   if (input_data->data_ == nullptr) {
