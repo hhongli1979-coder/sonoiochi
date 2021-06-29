@@ -19,28 +19,21 @@
 
 int SplitWithOverlapInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                                OpParameter *parameter) {
-#ifdef Debug
-  int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
+  int check_ret = CheckAugmentWithMinSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
-#endif
+
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
   const TensorC *input = inputs[0];
-  if (inputs_size < 1) {
-    return NNACL_ERR;
-  }
-  if (outputs_size == 0) {
-    return NNACL_ERR;
-  }
   SplitWithOverlapParameter *param = (SplitWithOverlapParameter *)parameter;
   int number_split = param->num_split_;
   if (outputs_size != number_split) {
     return NNACL_ERR;
   }
-  int stride = param->stride_;
+  int stride = param->split_stride_;
   int pad_top = param->pad_top_;
   int split_dim = param->split_dim_;
 
@@ -82,7 +75,7 @@ int SplitWithOverlapInferShape(const TensorC *const *inputs, size_t inputs_size,
     for (int dim = 0; dim < input->shape_size_; dim++) {
       if (dim == split_dim) {
         int splited_size = borders[i + 1] - borders[i];
-        splited_size += extend_top[i] + extend_bottom[i];
+        splited_size += (extend_top[i] + extend_bottom[i]);
         output_shape[dim] = splited_size;
       } else {
         output_shape[dim] = input_shape[dim];

@@ -40,8 +40,7 @@ int PowerImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int PowerCPUKernel::Run() {
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(PowerImpl, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_, PowerImpl, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PowerCPUKernel error: " << ret;
     return RET_ERROR;
@@ -73,7 +72,12 @@ int PowerCPUKernel::RunImpl(int task_id) {
   } else {
     cur_exp = exp_addr + stride * task_id;
   }
-  Power(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
+  auto error_code =
+    Power(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "PowerCPUKernel RunImpl error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

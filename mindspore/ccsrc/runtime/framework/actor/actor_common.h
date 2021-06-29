@@ -21,6 +21,7 @@
 #include <vector>
 #include <unordered_map>
 #include <utility>
+#include <thread>
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/device/device_address.h"
 #include "backend/session/kernel_graph.h"
@@ -49,16 +50,12 @@ constexpr int kFailure = 1;
     return;                                   \
   }
 
-// Get the max available thread number of system.
-int64_t GetMaxThreadNum();
+void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num);
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node);
 
-// Host parameters are parameters of root funcgraph, in control flow, only the parameters of the root funcgraph are
-// in the host data source.
-bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
-                        const TensorPtr &tensor = nullptr, const std::vector<AnfNodePtr> &host_parameters = {});
 bool IsKernelActor(const AnfNodePtr &node);
+bool IsSwitchActor(const AnfNodePtr &node);
 // The skip kernel doesn't run, it exists in the inplace optimizer.
 bool IsSkippedKernelActor(const AnfNodePtr &node);
 
@@ -71,8 +68,11 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 
 // Judge whether the front node is in a gather actor.
 bool IsGatherActor(const AnfNodePtr &front_node,
-                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_);
+                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor);
 }  // namespace runtime
+
+// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
+bool IsMindRTUsed();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_

@@ -21,7 +21,10 @@ class SparseToDense(Cell):
     """
     Converts a sparse tensor into dense.
 
-    Not yet supported by any backend at the moment.
+    In Python, for the ease of use, three tensors are collected into a SparseTensor class.
+    MindSpore uses three independent dense tensors: indices, value and dense shape to represent the sparse tensor.
+    Separate indexes, values and dense shape tensors can be wrapped in a Sparse Tensor object
+    before being passed to the OPS below.
 
     Inputs:
         - **sparse_tensor** (:class:`mindspore.SparseTensor`): the sparse tensor to convert.
@@ -30,8 +33,8 @@ class SparseToDense(Cell):
         Tensor, converted from sparse tensor.
 
     Raises:
-        TypeError: If the`sparse_tensor.indices` data type is neither int32 nor int64.
-        TypeError: If the 'sparse_tensor.values' data type is not a Number or bool.
+        TypeError: If `sparse_tensor.indices` is not a Tensor.
+        TypeError: If 'sparse_tensor.values' is not a Tensor.
         TypeError: If 'sparse_tensor.dense_shape' is not a tuple.
 
     Supported Platforms:
@@ -54,6 +57,7 @@ class SparseToDense(Cell):
     """
 
     def __init__(self):
+        """Initialize SparseToDense."""
         super(SparseToDense, self).__init__()
         self.sparse_to_dense = P.SparseToDense()
 
@@ -111,8 +115,8 @@ class SparseTensorDenseMatmul(Cell):
         >>> out = sparse_dense_matmul(indices, values, sparse_shape, dense)
         >>> print(out)
         [[2 2]
-         [0 6]
-         [6 0]]
+         [6 6]
+         [0 0]]
     """
 
     def __init__(self, adjoint_st=False, adjoint_dt=False):

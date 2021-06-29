@@ -15,6 +15,7 @@
 """version and config check"""
 import os
 import sys
+import time
 import subprocess
 from pathlib import Path
 from abc import abstractmethod, ABCMeta
@@ -206,7 +207,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.78.T21.0.B210"]
+        self.version = ["1.78.23.1.230"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
@@ -290,6 +291,10 @@ class AscendEnvChecker(EnvChecker):
             process = subprocess.run(call_cmd, timeout=3, text=True, capture_output=True, check=False)
             if process.stdout.strip() != "":
                 logger.warning(process.stdout.strip())
+                warning_countdown = 3
+                for i in range(warning_countdown, 0, -1):
+                    logger.warning(f"Please pay attention to the above warning, countdown: {i}")
+                    time.sleep(1)
         except subprocess.TimeoutExpired:
             logger.info("Package te, topi, hccl version check timed out, skip.")
 
@@ -382,6 +387,9 @@ class AscendEnvChecker(EnvChecker):
 
 def check_version_and_env_config():
     """check version and env config"""
+    if os.getenv("MS_CLOSE_VERSION_CHECK") == "ON":
+        return
+    os.environ["MS_CLOSE_VERSION_CHECK"] = "ON"
     if __package_name__.lower() == "mindspore-ascend":
         env_checker = AscendEnvChecker()
     elif __package_name__.lower() == "mindspore-gpu":

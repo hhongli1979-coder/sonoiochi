@@ -25,6 +25,9 @@
 namespace mindspore {
 namespace runtime {
 void KernelActor::Init() {
+  // Set the number of actor running dependent messages.
+  running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
+
   MS_EXCEPTION_IF_NULL(kernel_);
   real_input_num_ = AnfAlgo::GetInputTensorNum(kernel_);
   kernel_info_ = static_cast<KernelInfo *>(kernel_->kernel_info());
@@ -51,6 +54,9 @@ void KernelActor::Init() {
     memory_free_list_.emplace_back(workspace_address.get());
     launch_info_.workspaces_.emplace_back(std::make_shared<Address>());
   }
+  for (auto &external_reference_tensor : external_reference_tensors_) {
+    memory_free_list_.emplace_back(external_reference_tensor);
+  }
 
   // Init the output data.
   output_data_by_output_index_.resize(output_device_tensors_.size());
@@ -71,16 +77,23 @@ void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
+  if (input_data->data_ == nullptr) {
+    MS_LOG(EXCEPTION) << "Input data of actor:" << GetAID() << " num:" << input_data->index_ << " is empty";
+  }
   // When all the inputs are collected, then allocate memory and callback launch.
   if (CheckLaunchCondition(context)) {
     // Infer kernel shape and update abstract info for dynamic shape kernel.
     if (is_dynamic_shape_) {
-      device_context_->UpdateKernelDynamicShape(kernel_);
+      device_context_->UpdateDynamicShape(kernel_);
     }
 
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
-    SendMemoryAllocReq(context);
+    if (memory_alloc_list_.size() > 0) {
+      SendMemoryAllocReq(context);
+    } else {
+      OnMemoryAllocFinish(context);
+    }
   }
 }
 
@@ -92,12 +105,16 @@ void KernelActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *cont
   if (CheckLaunchCondition(context)) {
     // Infer kernel shape and update abstract info for dynamic shape kernel.
     if (is_dynamic_shape_) {
-      device_context_->UpdateKernelDynamicShape(kernel_);
+      device_context_->UpdateDynamicShape(kernel_);
     }
 
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
-    SendMemoryAllocReq(context);
+    if (memory_alloc_list_.size() > 0) {
+      SendMemoryAllocReq(context);
+    } else {
+      OnMemoryAllocFinish(context);
+    }
   }
 }
 
@@ -112,11 +129,16 @@ void KernelActor::RunOpControlWithInputTensor(AID *input_control, OpContext<Devi
   if (CheckLaunchCondition(context)) {
     FetchInputDeviceTensor(context);
     FetchOutputDeviceTensor();
-    SendMemoryAllocReq(context);
+    if (memory_alloc_list_.size() > 0) {
+      SendMemoryAllocReq(context);
+    } else {
+      OnMemoryAllocFinish(context);
+    }
   }
 }
 
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *context) {
+  running_dependent_msg_num_ = 1;
   Async(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_, device_context_, context,
         GetAID());
 }
@@ -132,10 +154,16 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
 
   PreLaunchKernel(context);
 
-  auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
-                                           launch_info_.outputs_, is_dynamic_shape_);
-  if (!ret) {
-    std::string error_info = "Launch kernel failed: " + kernel_->ToString();
+  try {
+    auto ret = device_context_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
+                                             launch_info_.outputs_, is_dynamic_shape_);
+    if (!ret) {
+      std::string error_info = "Launch kernel failed: " + kernel_->ToString();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+  } catch (const std::exception &e) {
+    MsException::Instance().SetException();
+    std::string error_info = "Launch kernel exception: " + kernel_->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
@@ -149,7 +177,8 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
 }
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *context) {
-  Async(*debug_aid_, &DebugActor::Debug, kernel_, device_context_, context, &GetAID());
+  running_dependent_msg_num_ = 1;
+  Async(*debug_aid_, &DebugActor::Debug, kernel_, &launch_info_, device_context_, context, &GetAID());
 }
 
 void KernelActor::OnDebugFinish(OpContext<DeviceTensor> *context) {
@@ -219,7 +248,7 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context_->GetDeviceAddressType());
     if (device_tensor == nullptr) {
       std::string error_info =
-        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->fullname_with_scope() +
+        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
@@ -279,6 +308,8 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *context) {
+  running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
+
   // The input is invalid and needs to be erased when finish kernel launch.
   EraseInput(context);
 
@@ -286,7 +317,9 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *context) {
   // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
   // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
   // other is to ensure the execution order and avoid the illegal memory timing problem.
-  SendMemoryFreeReq(context);
+  if (memory_free_list_.size() > 0) {
+    SendMemoryFreeReq(context);
+  }
   SendOutput(context);
 }
 

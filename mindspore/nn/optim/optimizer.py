@@ -37,12 +37,18 @@ from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 __all__ = ['Optimizer', 'opt_init_args_register']
 
 def opt_init_args_register(fn):
+    """Register optimizer init args."""
     def deco(self, *args, **kwargs):
         bound_args = inspect.signature(fn).bind(self, *args, **kwargs)
         bound_args.apply_defaults()
         arguments = bound_args.arguments
         arguments.pop('self')
-        arguments.pop('params')
+        if 'params' in arguments.keys():
+            setattr(self, 'init_params', dict({"params": arguments['params']}))
+            arguments.pop('params')
+        if 'optimizer' in arguments.keys():
+            setattr(self, 'init_params', dict({"params": arguments['optimizer'].init_params["params"]}))
+            arguments.pop('optimizer')
         setattr(self, 'init_args', arguments)
         fn(self, *args, **kwargs)
     return deco
@@ -191,6 +197,9 @@ class Optimizer(Cell):
         self.global_step_increase_tensor = Tensor(1, mstype.int32)
         self.param_length = len(self.parameters)
         self.map_ = C.Map()
+        self.map_reverse = C.Map(None, True)
+        self.hyper_map = C.HyperMap()
+        self.hyper_map_reverse = C.HyperMap(None, True)
         self._use_parallel_optimizer()
 
     def _use_parallel_optimizer(self):
@@ -236,15 +245,36 @@ class Optimizer(Cell):
 
     @property
     def target(self):
-        """The method is used to determine whether the parameter is updated on host or device. The input type is str
-           and can only be 'CPU', 'Ascend' or 'GPU'."""
+        """
+        The method is used to determine whether the parameter is updated on host or device. The input type is str
+        and can only be 'CPU', 'Ascend' or 'GPU'."""
         return self._target
 
     @target.setter
     def target(self, value):
-        """If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-           optimizer operation."""
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
         raise NotImplementedError
+
+    def _set_base_target(self, value):
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation."""
+        if not isinstance(value, str):
+            raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
+
+        if value not in ('CPU', 'Ascend', 'GPU'):
+            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
+
+        if self._target == "CPU" and value in ('Ascend', 'GPU'):
+            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
+
+        if self._target == "Ascend" and value == 'GPU':
+            raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
+
+        self._is_device = (value != 'CPU')
+        self._target = value
 
     def decay_weight(self, gradients):
         """

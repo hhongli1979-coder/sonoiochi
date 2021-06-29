@@ -14,6 +14,21 @@
 # limitations under the License.
 # ============================================================================
 
+if [ $# != 4 ]
+then
+    echo "Usage: sh scripts/run_standalone_train.sh [IAMGEPATH_TRAIN] [JSONPATH_TRAIN] [MASKPATH_TRAIN] [VGG_PATH]"
+exit 1
+fi
+
 export DEVICE_ID=0
+export RANK_SIZE=1
+export RANK_ID=0
+rm -rf train
+mkdir train
+cp -r ./src ./train
+cp -r ./scripts ./train
+cp ./*.py ./train
+cp ./*yaml ./train
+cd ./train || exit
+python train.py --imgpath_train=$1 --jsonpath_train=$2 --maskpath_train=$3 --vgg_path=$4 > train.log 2>&1 &
 cd ..
-python train.py --train_dir train2017 --train_ann person_keypoints_train2017.json > scripts/train.log 2>&1 &

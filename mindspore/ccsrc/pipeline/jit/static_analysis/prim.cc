@@ -51,7 +51,7 @@ std::unordered_set<std::string> prims_to_skip_undetermined_infer{
   "MakeTuple", "make_list", "Switch", "env_setitem", "env_getitem", "Load", "UpdateState"};
 
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        AnfNodeConfigPtr out_conf) {
+                                        const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &ref) -> AbstractBasePtr { return ref->ObtainEvalResult()->abstract(); });
@@ -136,7 +136,7 @@ static AbstractBasePtrList GetUnpackGraphSpecArgsList(AbstractBasePtrList args_s
 }
 
 EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        AnfNodeConfigPtr out_conf) {
+                                        const AnfNodeConfigPtr &out_conf) {
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
   }
@@ -238,7 +238,7 @@ AnfNodePtr MixedPrecisionCastHelper(const AnfNodePtr &source_node, const Abstrac
 }
 
 EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                               AnfNodeConfigPtr out_conf) {
+                                               const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_spec_list;
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
@@ -480,26 +480,11 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
 
 namespace {
 py::tuple PreparePyInputs(const PrimitivePyPtr &prim_py, const AbstractBasePtrList &args) {
-  const AbstractBasePtrList *args_ptr;
-
-  if (prim_py->is_tuple_input_) {
-    if (args.empty()) {
-      MS_LOG(EXCEPTION) << "Primitive args is empty";
-    }
-    if (args[0] == nullptr || !args[0]->isa<AbstractTuple>()) {
-      MS_LOG(EXCEPTION) << "Custom Primitive inputs should be packed into a Tuple after converting"
-                           "prim convert pass for GE.";
-    }
-    args_ptr = &(args[0]->cast<AbstractTuplePtr>()->elements());
-  } else {
-    args_ptr = &args;
-  }
-
   // The monad parameter is defined at the end of the parameter and needs to be ignored
-  std::size_t size_args = args_ptr->size() - GetAbstractMonadNum(*args_ptr);
+  std::size_t size_args = args.size() - GetAbstractMonadNum(args);
   py::tuple py_args(size_args);
   for (size_t i = 0; i < size_args; i++) {
-    auto arg_i = (*args_ptr)[i];
+    auto arg_i = (args)[i];
     py_args[i] = ConvertAbstractToPython(arg_i);
   }
   return py_args;
@@ -618,7 +603,6 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return ret_abstract;
     }
   }
-
   if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
     return EvalPyCheckPrim(engine, args);
   }
@@ -655,10 +639,12 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abs
   }
   MS_LOG(DEBUG) << "Eval for:" << prim_py_->ToString();
 
-  const auto &iter = evaluator_cache_map_->find(args);
-  if (iter != evaluator_cache_map_->end()) {
-    return iter->second;
+  const auto eval_result = evaluator_cache_mgr_->GetValue(args);
+  if (eval_result != nullptr) {
+    return eval_result;
   }
+
+  pybind11::gil_scoped_acquire gil;
   auto py_args = PreparePyInputs(prim_py_, args);
   prim_py_->BeginRecordAddAttr();
   py::dict output = prim_py_->RunInfer(py_args);
@@ -668,7 +654,7 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abs
   auto res_spec = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result spec: " << res_spec->ToString() << ".";
   auto infer_result = std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
-  (*evaluator_cache_map_)[args] = infer_result;
+  evaluator_cache_mgr_->SetValue(args, infer_result);
   return infer_result;
 }
 
@@ -794,7 +780,7 @@ inline void AddToManager(const AnalysisEnginePtr &engine, const FuncGraphPtr fun
   manager->AddFuncGraph(func_graph);
 }
 
-enum REQUIRE_TYPE { ATTR, METHOD };
+enum class REQUIRE_TYPE { ATTR, METHOD };
 
 EvalResultPtr StaticGetterInferred(const ValuePtr &value, const ConfigPtr &data_conf, const AnfNodeConfigPtr &old_conf,
                                    REQUIRE_TYPE require_type = REQUIRE_TYPE::METHOD) {
@@ -1031,6 +1017,7 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       return nullptr;
     }
     AbstractBasePtr abs = node_conf->ObtainEvalResult()->abstract();
+
     AbstractRefPtr ref_abs = abs->cast<AbstractRefPtr>();
     if (ref_abs == nullptr) {
       MS_LOG(ERROR) << "The first parameter of RefToEmbed should be Ref, but " << abs->ToString();
@@ -1055,6 +1042,10 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
     }
 
     std::string name = refkey->tag();
+    MS_EXCEPTION_IF_NULL(node_conf->node());
+    if (node_conf->node()->func_graph() == nullptr) {
+      MS_LOG(EXCEPTION) << "Should not evaluate a ValueNode, node: " << node_conf->node()->DebugString();
+    }
     const auto &manager = node_conf->node()->func_graph()->manager();
     auto node = FindParameterNodeByString(manager, name);
     if (node == nullptr) {
@@ -1095,7 +1086,7 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
     }
     // don't lookup from cache, as different out_conf with same node but different context
     // may add different entry to anfnode_config_map, like getattr primitive;
-    (*evaluator_cache_map_)[args_spec_list] = ret;
+    evaluator_cache_mgr_->SetValue(args_spec_list, ret);
     return ret;
   }
 };
@@ -1182,7 +1173,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
 
     AbstractBasePtr ret = ToAbstract(converted_ret, AnalysisContext::DummyContext(), out_conf);
     auto infer_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
-    (*evaluator_cache_map_)[args_spec_list] = infer_result;
+    evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
     return infer_result;
   }
 
@@ -1210,13 +1201,15 @@ class PartialEvaluator : public Evaluator {
   PartialEvaluator() : Evaluator("PartialEvaluator") {}
   ~PartialEvaluator() override = default;
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    AnfNodeConfigPtr out_conf = nullptr) override {
+                    const AnfNodeConfigPtr &out_conf = nullptr) override {
     if (args_conf_list.size() == 0) {
       MS_LOG(EXCEPTION) << "Args size should be greater than 0";
     }
 
     MS_EXCEPTION_IF_NULL(out_conf);
     MS_EXCEPTION_IF_NULL(out_conf->node());
+    MS_EXCEPTION_IF_NULL(args_conf_list[0]);
+    MS_EXCEPTION_IF_NULL(args_conf_list[0]->ObtainEvalResult());
     auto arg0_value = args_conf_list[0]->ObtainEvalResult()->abstract();
     AbstractBasePtrList args_spec_list{arg0_value};
     // Func in hypermap(partial(Func, arg0), arg1, arg2) may become Poly Node.
@@ -1225,13 +1218,14 @@ class PartialEvaluator : public Evaluator {
       MS_LOG(DEBUG) << "AbstractError for node: " << out_conf->node()->DebugString()
                     << " as func is: " << arg0_value->ToString();
       auto eval_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
-      (*evaluator_cache_map_)[args_spec_list] = eval_result;
+      evaluator_cache_mgr_->SetValue(args_spec_list, eval_result);
       return eval_result;
     }
     auto func = CheckArg<AbstractFunction>("partial", args_spec_list, 0);
     // Sometimes, node[0] in out_conf becomes phi0;
     if (func->isa<PrimitiveAbstractClosure>()) {
       auto prim_func = dyn_cast<PrimitiveAbstractClosure>(func);
+      MS_EXCEPTION_IF_NULL(prim_func->prim());
       if (prim_func->prim()->isa<prim::DoSignaturePrimitive>()) {
         prim::DoSignaturePrimitivePtr do_signature_prim = dyn_cast<prim::DoSignaturePrimitive>(prim_func->prim());
         return HandleDoSignature(engine, do_signature_prim->function(), out_conf);
@@ -1258,7 +1252,7 @@ class PartialEvaluator : public Evaluator {
 
     auto ret = AbstractFunction::MakeAbstractFunction(partial_funcs_list);
     auto eval_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
-    (*evaluator_cache_map_)[args_spec_list] = eval_result;
+    evaluator_cache_mgr_->SetValue(args_spec_list, eval_result);
     return eval_result;
   }
 

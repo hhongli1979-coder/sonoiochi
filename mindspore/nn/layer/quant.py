@@ -156,6 +156,7 @@ class _Observer(Cell):
     """
 
     def __init__(self, quant_dtype):
+        """Initialize _Observer."""
         super(_Observer, self).__init__()
         self.quant_dtype = quant_dtype
 
@@ -204,6 +205,7 @@ class UniformQuantObserver(_Observer):
 
     def __init__(self, quant_dtype=QuantDtype.INT8, per_channel=False, symmetric=False, narrow_range=False,
                  num_channels=1):
+        """Initialize UniformQuantObserver."""
         super(UniformQuantObserver, self).__init__(quant_dtype)
         self.per_channel = per_channel
         self.symmetric = symmetric
@@ -292,14 +294,14 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
 
     .. math::
 
-        \frac{\partial \ output}{\partial \ maxq} & = \left\{\begin{matrix}
+        \frac{\partial \ output}{\partial \ maxq} = \left\{\begin{matrix}
         -\frac{X}{maxq}+\left \lfloor \frac{X}{maxq} \right \rceil \qquad if\quad bound_{lower}< \frac{X}{maxq}< 1\\
         -1 \qquad \quad \qquad \quad if\quad \frac{X}{maxq}\le bound_{lower}\\
          1  \qquad \quad \qquad \quad if\quad \frac{X}{maxq}\ge  1 \qquad \quad
         \end{matrix}\right. \\
 
         bound_{lower}=
-        \end{align}\left\{\begin{matrix}
+        \left\{\begin{matrix}
          0\qquad \quad if\quad neg\_trunc\\
         -1\qquad if\quad otherwise
         \end{matrix}\right.
@@ -334,13 +336,13 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
         neg_trunc (bool): Whether the quantization algorithm uses nagetive truncation or not. Default: False.
-        mode (string): Optional quantization mode, currently only `DEFAULT`(QAT) and `LEARNED_SCALE` are supported.
+        mode (str): Optional quantization mode, currently only `DEFAULT`(QAT) and `LEARNED_SCALE` are supported.
             Default: ("DEFAULT")
     Inputs:
-        - **input** (Tensor) - The input of FakeQuantWithMinMaxObserver.
+        - **x** (Tensor) - The input of FakeQuantWithMinMaxObserver. The input dimension is preferably 2D or 4D.
 
     Outputs:
-        Tensor, with the same type and shape as the `input`.
+        Tensor, with the same type and shape as the `x`.
 
     Raises:
         TypeError: If `min_init` or `max_init` is not int, float or list.
@@ -358,8 +360,8 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         >>> import mindspore
         >>> from mindspore import Tensor
         >>> fake_quant = nn.FakeQuantWithMinMaxObserver()
-        >>> input_data = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = fake_quant(input_data)
+        >>> x = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = fake_quant(x)
         >>> print(result)
         [[ 0.9882355  1.9764705  0.9882355]
          [-1.9764705  0.        -0.9882355]]
@@ -563,7 +565,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
 
     This part is a more detailed overview of Conv2d operation. For more detials about Quantilization,
     please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    :class:`FakeQuantWithMinMaxObserver`.
 
     .. math::
         w_{q}=quant(\frac{w}{\sqrt{var_{G}+\epsilon}}*\gamma )
@@ -582,12 +584,12 @@ class Conv2dBnFoldQuantOneConv(Cell):
         kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
         stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
-        eps (float): Parameters for Batch Normalization. Default: 1e-5.
-        momentum (float): Parameters for Batch Normalization op. Default: 0.997.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the `x`. Default: 0.
         dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
+        eps (float): Parameters for Batch Normalization. Default: 1e-5.
+        momentum (float): Parameters for Batch Normalization op. Default: 0.997.
         has_bias (bool): Specifies whether the layer uses a bias vector, which is temporarily invalid. Default: False.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             convolution kernel. Default: 'normal'.
@@ -602,13 +604,14 @@ class Conv2dBnFoldQuantOneConv(Cell):
         var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             variance vector. Default: 'ones'.
         fake (bool): Whether Conv2dBnFoldQuant Cell adds FakeQuantWithMinMaxObserver. Default: True.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -632,11 +635,11 @@ class Conv2dBnFoldQuantOneConv(Cell):
         >>> qconfig = quant.create_quant_config()
         >>> conv2d_bnfold = nn.Conv2dBnFoldQuantOneConv(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
         ...                                             weight_init="ones", quant_config=qconfig)
-        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
-        >>> result = conv2d_bnfold(input_data)
+        >>> x = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_bnfold(x)
         >>> print(result)
-        [[[[5.9296875, 13.8359375]
-           [11.859375, 17.78125]]]]
+        [[[[5.9296875 13.8359375]
+           [11.859375 17.78125]]]]
     """
 
     def __init__(self,
@@ -800,7 +803,7 @@ class Conv2dBnFoldQuant(Cell):
 
     This part is a more detailed overview of Conv2d operation. For more detials about Quantilization,
     please refer to the implementation of subclass of class:`_Observer`, for example,
-    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    :class:`FakeQuantWithMinMaxObserver`.
 
     .. math::
         y = x\times w+  b
@@ -820,12 +823,12 @@ class Conv2dBnFoldQuant(Cell):
         kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
         stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
-        eps (float): Parameters for Batch Normalization. Default: 1e-5.
-        momentum (float): Parameters for Batch Normalization op. Default: 0.997.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the `x`. Default: 0.
         dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
+        eps (float): Parameters for Batch Normalization. Default: 1e-5.
+        momentum (float): Parameters for Batch Normalization op. Default: 0.997.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             convolution kernel. Default: 'normal'.
@@ -840,15 +843,16 @@ class Conv2dBnFoldQuant(Cell):
         var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             variance vector. Default: 'ones'.
         fake (bool): Whether Conv2dBnFoldQuant Cell adds FakeQuantWithMinMaxObserver. Default: True.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
         freeze_bn (int): The quantization freeze Batch Normalization op is according to the global step.
             Default: 100000.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -872,11 +876,11 @@ class Conv2dBnFoldQuant(Cell):
         >>> qconfig = quant.create_quant_config()
         >>> conv2d_bnfold = nn.Conv2dBnFoldQuant(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
         ...                                      weight_init="ones", quant_config=qconfig)
-        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
-        >>> result = conv2d_bnfold(input_data)
+        >>> x = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_bnfold(x)
         >>> print(result)
-        [[[[5.9296875, 13.8359375]
-           [11.859375, 17.78125]]]]
+        [[[[5.9296875 13.8359375]
+           [11.859375 17.78125]]]]
     """
 
     def __init__(self,
@@ -1047,7 +1051,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
         kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
         stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the `x`. Default: 0.
         dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
@@ -1057,13 +1061,14 @@ class Conv2dBnWithoutFoldQuant(Cell):
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the convolution kernel.
             Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the bias vector. Default: 'zeros'.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -1086,8 +1091,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
         >>> qconfig = quant.create_quant_config()
         >>> conv2d_no_bnfold = nn.Conv2dBnWithoutFoldQuant(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
         ...                                                weight_init='ones', quant_config=qconfig)
-        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
-        >>> result = conv2d_no_bnfold(input_data)
+        >>> x = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_no_bnfold(x)
         >>> print(result)
         [[[[5.929658  13.835868]
            [11.859316  17.78116]]]]
@@ -1109,6 +1114,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
                  bias_init='zeros',
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
+        """Initialize Conv2dBnWithoutFoldQuant."""
         super(Conv2dBnWithoutFoldQuant, self).__init__()
         self.in_channels = Validator.check_positive_int(in_channels)
         self.out_channels = Validator.check_positive_int(out_channels)
@@ -1191,7 +1197,7 @@ class Conv2dQuant(Cell):
         kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution window.
         stride (Union[int, tuple[int]]): Specifies stride for all spatial dimensions with the same value. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. Default: 0.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the `x`. Default: 0.
         dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
             divisible by the number of groups. Default: 1.
@@ -1199,13 +1205,15 @@ class Conv2dQuant(Cell):
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the convolution kernel.
             Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the bias vector. Default: 'zeros'.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+          The input dimension is preferably 2D or 4D.
 
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -1228,8 +1236,8 @@ class Conv2dQuant(Cell):
         >>> qconfig = quant.create_quant_config()
         >>> conv2d_quant = nn.Conv2dQuant(1, 1, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid",
         ...                               weight_init='ones', quant_config=qconfig)
-        >>> input_data = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
-        >>> result = conv2d_quant(input_data)
+        >>> x = Tensor(np.array([[[[1, 0, 3], [1, 4, 7], [2, 5, 2]]]]), mindspore.float32)
+        >>> result = conv2d_quant(x)
         >>> print(result)
         [[[[5.9296875  13.8359375]
            [11.859375  17.78125]]]]
@@ -1249,6 +1257,7 @@ class Conv2dQuant(Cell):
                  bias_init='zeros',
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
+        """Initialize Conv2dQuant."""
         super(Conv2dQuant, self).__init__()
         self.in_channels = Validator.check_positive_int(in_channels)
         self.out_channels = Validator.check_positive_int(out_channels)
@@ -1328,19 +1337,21 @@ class DenseQuant(Cell):
         in_channels (int): The dimension of the input space.
         out_channels (int): The dimension of the output space.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
-            is same as input. The values of str refer to the function `initializer`. Default: 'normal'.
+            is same as `x`. The values of str refer to the function `initializer`. Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
-            same as input. The values of str refer to the function `initializer`. Default: 'zeros'.
+            same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         activation (Union[str, Cell, Primitive]): The regularization function applied to the output of the layer,
             eg. 'relu'. Default: None.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+           The input dimension is preferably 2D or 4D.
 
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -1364,8 +1375,8 @@ class DenseQuant(Cell):
         >>> from mindspore import Tensor
         >>> qconfig = quant.create_quant_config()
         >>> dense_quant = nn.DenseQuant(2, 1, weight_init='ones', quant_config=qconfig)
-        >>> input_data = Tensor(np.array([[1, 5], [3, 4]]), mindspore.float32)
-        >>> result = dense_quant(input_data)
+        >>> x = Tensor(np.array([[1, 5], [3, 4]]), mindspore.float32)
+        >>> result = dense_quant(x)
         >>> print(result)
         [[5.929413]
          [6.9176483]]
@@ -1380,6 +1391,7 @@ class DenseQuant(Cell):
                  activation=None,
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
+        """Initialize DenseQuant."""
         super(DenseQuant, self).__init__()
         self.in_channels = Validator.check_positive_int(in_channels)
         self.out_channels = Validator.check_positive_int(out_channels)
@@ -1457,16 +1469,17 @@ class ActQuant(_QuantActivation):
         ema (bool): The exponential Moving Average algorithm updates min and max. Default: False.
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         fake_before (bool): Whether add fake quantized operation before activation. Default: False.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input** (Tensor) - The input of ActQuant.
+        - **x** (Tensor) - The input of ActQuant. The input dimension is preferably 2D or 4D.
 
     Outputs:
-        Tensor, with the same type and shape as the `input`.
+        Tensor, with the same type and shape as the `x`.
 
     Raises:
         TypeError: If `activation` is not an instance of Cell.
@@ -1481,8 +1494,8 @@ class ActQuant(_QuantActivation):
         >>> from mindspore import Tensor
         >>> qconfig = quant.create_quant_config()
         >>> act_quant = nn.ActQuant(nn.ReLU(), quant_config=qconfig)
-        >>> input_data = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = act_quant(input_data)
+        >>> x = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = act_quant(x)
         >>> print(result)
         [[0.9882355 1.9764705 0.       ]
          [0.        0.        0.       ]]
@@ -1495,6 +1508,7 @@ class ActQuant(_QuantActivation):
                  fake_before=False,
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
+        """Initialize ActQuant."""
         super(ActQuant, self).__init__()
         act_class = activation.__class__
         act_list = [nn.ReLU, nn.ReLU6]
@@ -1542,20 +1556,22 @@ class TensorAddQuant(Cell):
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by compression.quant.create_quant_config method.
-            Default: both set to default FakeQuantWithMinMaxObserver.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input_x1** (Tensor) - The first tensor of TensorAddQuant.
-        - **input_x2** (Tensor) - The second tensor of TensorAddQuant.
+        - **x1** (Tensor) - The first tensor of TensorAddQuant. The input dimension is preferably 2D or 4D.
+        - **x2** (Tensor) - The second tensor of TensorAddQuant. Has the same shape with `x1`.
 
     Outputs:
-        Tensor, with the same type and shape as the `input_x1`.
+        Tensor, with the same type and shape as the `x1`.
 
     Raises:
         TypeError: If `ema_decay` is not a float.
+        ValueError: If the shape of `x2` is different with `x1`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -1566,9 +1582,9 @@ class TensorAddQuant(Cell):
         >>> from mindspore import Tensor
         >>> qconfig = quant.create_quant_config()
         >>> add_quant = nn.TensorAddQuant(quant_config=qconfig)
-        >>> input_x1 = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> input_x2 = Tensor(np.ones((2, 3)), mindspore.float32)
-        >>> output = add_quant(input_x1, input_x2)
+        >>> x1 = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> x2 = Tensor(np.ones((2, 3)), mindspore.float32)
+        >>> output = add_quant(x1, x2)
         >>> print(output)
         [[ 1.9764705  3.011765   1.9764705]
          [-0.9882355  0.9882355  0.       ]]
@@ -1578,6 +1594,7 @@ class TensorAddQuant(Cell):
                  ema_decay=0.999,
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
+        """Initialize TensorAddQuant."""
         super(TensorAddQuant, self).__init__()
         self.fake_quant_act = quant_config.activation(min_init=-6,
                                                       max_init=6,
@@ -1602,20 +1619,22 @@ class MulQuant(Cell):
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
-        quant_config (QuantConfig): Configures the oberser types and quant settings of weight and activation. Can be
-            generated by `compression.quant.create_quant_config` method.
-            Default: both set to default :class:`FakeQuantWithMinMaxObserver`.
+        quant_config (QuantConfig): Configures the types of quant observer and quant settings of weight and
+            activation. Note that, QuantConfig is a special namedtuple, which is designed for quantization
+            and can be generated by :func:`mindspore.compression.quant.create_quant_config` method.
+            Default: QuantConfig with both items set to default :class:`FakeQuantWithMinMaxObserver`.
         quant_dtype (QuantDtype): Specifies the FakeQuant datatype. Default: QuantDtype.INT8.
 
     Inputs:
-        - **input_x1** (Tensor) - The first tensor of MulQuant.
-        - **input_x2** (Tensor) - The second tensor of MulQuant.
+        - **x1** (Tensor) - The first tensor of MulQuant. The input dimension is preferably 2D or 4D.
+        - **x2** (Tensor) - The second tensor of MulQuant. Has the same shape with `x1`.
 
     Outputs:
-        Tensor, with the same type and shape as the `input_x1`.
+        Tensor, with the same type and shape as the `x1`.
 
     Raises:
         TypeError: If `ema_decay` is not a float.
+        ValueError: If the shape of `x2` is different with `x1`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -1626,9 +1645,9 @@ class MulQuant(Cell):
         >>> from mindspore import Tensor
         >>> qconfig = quant.create_quant_config()
         >>> mul_quant = nn.MulQuant(quant_config=qconfig)
-        >>> input_x1 = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> input_x2 = Tensor(np.ones((2, 3)) * 2, mindspore.float32)
-        >>> output = mul_quant(input_x1, input_x2)
+        >>> x1 = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> x2 = Tensor(np.ones((2, 3)) * 2, mindspore.float32)
+        >>> output = mul_quant(x1, x2)
         >>> print(output)
         [[ 1.9764705  4.0000005  1.9764705]
          [-4.         0.        -1.9764705]]
@@ -1638,6 +1657,7 @@ class MulQuant(Cell):
                  ema_decay=0.999,
                  quant_config=quant_config_default,
                  quant_dtype=QuantDtype.INT8):
+        """Initialize MulQuant."""
         super(MulQuant, self).__init__()
         self.fake_quant_act = quant_config.activation(min_init=-6,
                                                       max_init=6,

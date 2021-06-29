@@ -52,13 +52,13 @@ std::string Location::ToString(SourceLineTip tip) {
     return debug_info_ss.str();
   }
 
-  char path[PATH_MAX + 1] = {0x00};
+  char path[PATH_MAX] = {0x00};
 #if defined(_WIN32) || defined(_WIN64)
-  if (file_name_.size() > PATH_MAX || _fullpath(path, file_name_.c_str(), PATH_MAX) == nullptr) {
+  if (file_name_.size() >= PATH_MAX || _fullpath(path, file_name_.c_str(), PATH_MAX) == nullptr) {
     return debug_info_ss.str();
   }
 #else
-  if (file_name_.size() > PATH_MAX || realpath(file_name_.c_str(), path) == nullptr) {
+  if (file_name_.size() >= PATH_MAX || realpath(file_name_.c_str(), path) == nullptr) {
     return debug_info_ss.str();
   }
 #endif
@@ -182,12 +182,18 @@ TraceContextPtr TraceManager::CurrentContextInfo() {
 }
 
 void TraceManager::DebugTrace(const std::string &func_name, const LocationPtr &location) {
+  if (location == nullptr) {
+    MS_LOG(EXCEPTION) << "DebugTrace wrong location is null";
+  }
   TraceContextPtr context = std::make_shared<TraceContext>(location);
   context->set_func_name(func_name);
   TraceManager::trace_context_stack_.push(context);
 }
 
 void TraceManager::DebugTrace(const LocationPtr &location) {
+  if (location == nullptr) {
+    MS_LOG(EXCEPTION) << "DebugTrace wrong location is null";
+  }
   TraceContextPtr context = std::make_shared<TraceContext>(location);
   TraceManager::trace_context_stack_.push(context);
   TraceManager::parse_or_resolve_debug_info_ = std::make_shared<DebugInfo>(location);
@@ -224,7 +230,7 @@ DebugInfoPtr TraceManager::GetParseOrResolveDebugInfo() { return TraceManager::p
 
 void TraceManager::ClearParseOrResolveDebugInfo() { TraceManager::parse_or_resolve_debug_info_ = nullptr; }
 
-std::stack<TraceContextPtr> TraceManager::trace_context_stack_;
+thread_local std::stack<TraceContextPtr> TraceManager::trace_context_stack_;
 
-DebugInfoPtr TraceManager::parse_or_resolve_debug_info_ = nullptr;
+thread_local DebugInfoPtr TraceManager::parse_or_resolve_debug_info_ = nullptr;
 }  // namespace mindspore

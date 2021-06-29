@@ -17,12 +17,15 @@
         - [Testing](#testing)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
-    - [Convert Process](#convert-process)
-        - [Convert](#convert)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
         - [Inference Performance](#inference-performance)
+        - [310Inference Performance](#310inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -48,7 +51,7 @@ Four loss is presented, total loss is their weighted mean.
 
 Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. In the following sections, we will introduce how to run the scripts using the related dataset below.
 
-Dataset support: [WiderFace] or datasetd with the same format as WiderFace
+Dataset support: [WiderFace] or dataset with the same format as WiderFace
 Annotation support: [WiderFace] or annotation as the same format as WiderFace
 
 - The directory structure is as follows, the name of directory and file is user define:
@@ -105,7 +108,15 @@ step1: prepare pretrained model: train a mobilenet_v2 model by mindspore or use 
 python convert_weight_mobilenetv2.py --ckpt_fn=./mobilenet_v2_key.ckpt --pt_fn=./mobilenet_v2-b0353104.pth --out_ckpt_fn=./mobilenet_v2.ckpt
 ```
 
-step2: prepare user rank_table
+step2: prepare dataset  
+
+&emsp;1)download dataset from [WIDER FACE](http://mmlab.ie.cuhk.edu.hk/projects/WIDERFace/).  
+
+&emsp;2)download the ground_truth from [ground_truth](http://mmlab.ie.cuhk.edu.hk/projects/WIDERFace/support/eval_script/eval_tools.zip).  
+
+&emsp;3)download training annotations from [annotations](https://pan.baidu.com/s/1j_2wggZ3bvCuOAfZvjWqTg).  password: **f9hh**
+
+step3: prepare user rank_table
 
 ```python
 # user can use your own rank table file
@@ -114,7 +125,7 @@ step2: prepare user rank_table
 python hccl_tools.py --device_num "[0,8)"
 ```
 
-step3: train
+step4: train
 
 ```python
 cd scripts;
@@ -134,7 +145,7 @@ mkdir ./model
 cp device0/outputs/*/*.ckpt ./model # cp model to [MODEL_PATH]
 ```
 
-step4: test
+step5: test
 
 ```python
 # test CenterFace preparing
@@ -157,7 +168,7 @@ ls ./dataset/centerface/ground_truth/val.mat # annot_path
 sh test_distribute.sh
 ```
 
-step5: eval
+step6: eval
 
 ```python
 # after test, eval CenterFace, get MAP
@@ -177,8 +188,12 @@ sh eval_all.sh
         ├── train.py                     // training scripts
         ├── test.py                      // testing training outputs
         ├── export.py                    // convert mindspore model to air model
+        ├── preprocess.py                // 310infer preprocess scripts
+        ├── postprocess.py               // 310infer postprocess scripts
         ├── README.md                    // descriptions about CenterFace
+        ├── ascend310_infer              // application for 310 inference
         ├── scripts
+        │   ├──run_infer_310.sh          // shell script for infer on ascend310
         │   ├──eval.sh                   // evaluate a single testing result
         │   ├──eval_all.sh               // choose a range of testing results to evaluate
         │   ├──test.sh                   // testing a single model
@@ -501,14 +516,50 @@ Hard   Val AP: 0.7822182013830674
 =================================================
 ```
 
-## [Convert Process](#contents)
-
-### Convert
-
-If you want to infer the network on Ascend 310, you should convert the model to AIR:
+## [Inference process](#contents)
 
 ```python
-python export.py [BATCH_SIZE] [PRETRAINED_BACKBONE]
+# prepare for infer CenterFace
+cd ./dependency/centernet/src/lib/external;
+python setup.py install;
+make;
+cd ../../../../evaluate;
+python setup.py install;
+```
+
+### Export MindIR
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT] --TEST_BATCH_SIZE [BATCH_SIZE]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"].
+`BATCH_SIZE` current batch_size can only be set to 1.
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Need to install OpenCV, You can download it from [OpenCV](https://opencv.org/).  
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+```
+
+- `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive. Only support CPU mode .
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in ap.log file.
+
+```bash
+==================== Results = ====================
+Easy   Val AP: 0.924429369476229
+Medium Val AP: 0.918026660923143
+Hard   Val AP: 0.776737419299741
+=================================================
 ```
 
 # [Model Description](#contents)
@@ -549,6 +600,22 @@ CenterFace on 3.2K images(The annotation and data format must be the same as wid
 | outputs                    | box position and sorces, and probability                    |
 | Accuracy                   | Easy 92.2%  Medium 91.5% Hard 78.2% (+-0.5%)                |
 | Model for inference        | 22M (.ckpt file)                                            |
+
+### 310Inference Performance
+
+CenterFace on 3.2K images(The annotation and data format must be the same as widerFace)
+
+| Parameters          | CenterFace                      |
+| ------------------- | --------------------------- |
+| Model Version       | CNNCTC                      |
+| Resource            | Ascend 310; CentOS 3.10     |
+| Uploaded Date       | 23/06/2021 (month/day/year) |
+| MindSpore Version   | 1.2.0                       |
+| Dataset             | 3.2K images                 |
+| batch_size          | 1                           |
+| outputs             | box position and sorces, and probability |
+| Accuracy            | Easy 92.4%  Medium 91.8% Hard 77.6% |
+| Model for inference | 22M(.ckpt file)             |
 
 # [Description of Random Situation](#contents)
 

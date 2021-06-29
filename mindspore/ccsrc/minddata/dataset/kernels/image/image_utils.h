@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,12 @@
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/status.h"
 
+#define CHANNEL_INDEX 2           // images are hwc, so index 2 represents number of channels
+#define DEFAULT_IMAGE_CHANNELS 3  // images are 3 channels in general
+#define DEFAULT_IMAGE_RANK 3      // images are hwc channels in general
+#define MAX_BIT_VALUE 255         // max bit value after decode is 256
+#define MIN_IMAGE_CHANNELS 1      // image ops support minimum of 1 channel
+#define MIN_IMAGE_DIMENSION 2     // images are at least 2 dimensional
 namespace mindspore {
 namespace dataset {
 void JpegErrorExitCustom(j_common_ptr cinfo);
@@ -292,6 +298,12 @@ Status RgbaToRgb(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 /// \param[out] output The output image
 /// \return Status code
 Status RgbaToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
+
+/// \brief Take in a 3 channel image in RBG to BGR
+/// \param[in] input The input image
+/// \param[out] output The output image
+/// \return Status code
+Status RgbToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 
 /// \brief Take in a 3 channel image in RBG to GRAY
 /// \param[in] input The input image

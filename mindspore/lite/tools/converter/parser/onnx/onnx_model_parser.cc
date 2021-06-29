@@ -36,12 +36,13 @@
 #include "tools/converter/parser/parser_utils.h"
 #include "ops/transpose.h"
 
+using mindspore::lite::converter::FmkType_ONNX;
 namespace mindspore {
 namespace lite {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
 }  // namespace
-static const std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
+std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_INT8, mindspore::kNumberTypeInt8},
   {onnx::TensorProto_DataType_UINT8, mindspore::kNumberTypeUInt8},
   {onnx::TensorProto_DataType_INT16, mindspore::kNumberTypeInt16},
@@ -52,9 +53,9 @@ static const std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat32},
   {onnx::TensorProto_DataType_BOOL, mindspore::kNumberTypeBool}};
 
-FuncGraphPtr OnnxModelParser::Parse(const converter::Flags &flag) {
-  string model_file = flag.modelFile;
-  quant_type_ = flag.quantType;
+FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) {
+  string model_file = flag.model_file_;
+  quant_type_ = flag.quant_type_;
   NotSupportOp::GetInstance()->set_fmk_type("ONNX");
   res_graph_ = std::make_shared<FuncGraph>();
   auto status = InitOriginModel(model_file);
@@ -79,24 +80,26 @@ FuncGraphPtr OnnxModelParser::Parse(const converter::Flags &flag) {
   res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
   std::set<FuncGraphPtr> all_func_graphs = {};
   GetAllFuncGraph(res_graph_, &all_func_graphs);
-  if (CommonAnfAdjust(all_func_graphs) != RET_OK) {
+  if ((status = CommonAnfAdjust(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  if (Onnx2AnfAdjust(all_func_graphs) != RET_OK) {
+  if ((status = Onnx2AnfAdjust(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "Onnx2AnfAdjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  status = WeightFormatTransform(all_func_graphs);
-  if (status != RET_OK) {
+  if ((status = WeightFormatTransform(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
   return res_graph_;
 }
 
 STATUS OnnxModelParser::WeightFormatTransform(const std::set<FuncGraphPtr> &all_func_graphs) {
-  for (auto graph : all_func_graphs) {
+  for (const auto &graph : all_func_graphs) {
     MS_ASSERT(graph != nullptr);
     auto node_list = TopoSort(graph->get_return());
     for (auto &node : node_list) {
@@ -170,6 +173,8 @@ lite::STATUS OnnxModelParser::HardCodeONNX(const CNodePtr &conv_node, const tens
         if (format == schema::Format::Format_NHWC) {
           prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format_NHWC));
           weight_src_format = schema::Format::Format_KHWC;
+        } else if (format == schema::Format::Format_KHWC) {
+          weight_src_format = schema::Format::Format_KHWC;
         } else {
           prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
           weight_src_format = schema::Format::Format_KCHW;
@@ -203,7 +208,7 @@ int OnnxModelParser::DoWeightFormatTransform(const CNodePtr &conv_node, const An
   if (weight_value != nullptr) {
     auto status = opt::TransFilterFormat(weight_value, weight_src_format, weight_dst_format);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_dst_format]) << "To"
+      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_src_format]) << "To"
                     << EnumNameFormat(weight_dst_format) << " failed, node : " << conv_node->fullname_with_scope()
                     << "quant type:" << quant_type_;
       return RET_ERROR;
@@ -236,7 +241,7 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
     return status;
   }
 
-  status = ReadProtoFromBinaryFile((const char *)model_file.c_str(), &onnx_model_);
+  status = ReadProtoFromBinaryFile(model_file, &onnx_model_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read onnx model file failed, model path: " << model_file;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -244,11 +249,7 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
   }
   OnnxNodeParser::set_opset_version(onnx_model_.opset_import().Get(0).version());
   onnx_root_graph_ = onnx_model_.graph();
-  if (OnnxNodeParser::opset_version() > 15) {
-    res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
-  } else {
-    res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX_LOW_VERSION)));
-  }
+  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
   return RET_OK;
 }
 STATUS OnnxModelParser::ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &anf_graph,
@@ -512,7 +513,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, 
         return RET_ERROR;
       }
       auto cnode = anf_nodes_map.at(graph_out.name());
-      if (nullptr == cnode) {
+      if (cnode == nullptr) {
         MS_LOG(ERROR) << "Can't find input node.";
         return RET_NOT_FIND_OP;
       }
@@ -532,7 +533,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, 
       return RET_ERROR;
     }
     auto cnode = anf_nodes_map.at(graph_out.name());
-    if (nullptr == cnode) {
+    if (cnode == nullptr) {
       MS_LOG(ERROR) << "Can't find input node.";
       return RET_NOT_FIND_OP;
     }
@@ -564,14 +565,13 @@ STATUS OnnxModelParser::BuildReturnNode(const FuncGraphPtr &anf_graph, const std
   anf_graph->set_return(returnCnode);
   return RET_OK;
 }
+
 STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_graph,
                                    std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
                                    std::vector<AnfNodePtr> *graph_inputs, ops::PrimitiveC *primitive_c,
                                    std::string loop_name) {
-  if (primitive_c == nullptr || anf_graph == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is nullptr.";
-    return RET_NULL_PTR;
-  }
+  MS_ASSERT(primitive_c != nullptr);
+  MS_ASSERT(anf_graph != nullptr);
   std::vector<AnfNodePtr> op_inputs;
   for (const auto &input_name : onnx_node.input()) {
     if (input_name.empty()) {
@@ -1333,7 +1333,7 @@ TypeId OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type
 }
 
 int OnnxModelParser::Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
-  for (auto func_graph : all_func_graphs) {
+  for (const auto &func_graph : all_func_graphs) {
     auto onnx_adjust = std::make_shared<OnnxInputAdjust>();
     if (!onnx_adjust->Run(func_graph)) {
       MS_LOG(ERROR) << "onnx adjust failed.";
@@ -1350,6 +1350,6 @@ int OnnxModelParser::Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graph
   return RET_OK;
 }
 
-REG_MODEL_PARSER(ONNX, LiteModelParserCreator<OnnxModelParser>)
+REG_MODEL_PARSER(FmkType_ONNX, LiteModelParserCreator<OnnxModelParser>)
 }  // namespace lite
 }  // namespace mindspore

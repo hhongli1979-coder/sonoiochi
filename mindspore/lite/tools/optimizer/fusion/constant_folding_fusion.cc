@@ -85,7 +85,7 @@ std::vector<Tensor *> GetCNodeInputTensors(const CNodePtr &cnode, lite::converte
       return {};
     }
     auto tensor = new (std::nothrow)
-      Tensor(TypeId(data_info.data_type_), data_info.shape_, schema::Format(data_info.format_),
+      Tensor(TypeId(data_info.data_type_), data_info.shape_, static_cast<mindspore::Format>(data_info.format_),
              lite::TensorCategory(0, data_info.shape_.size(), TypeId(data_info.data_type_), data_info.data_.size()));
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "new a tensor is nullptr.";
@@ -145,6 +145,9 @@ kernel::LiteKernel *GetLiteKernel(std::vector<Tensor *> inputs, std::vector<Tens
                                   lite::InnerContext *context) {
   MS_ASSERT(cnode != nullptr && context != nullptr);
   auto prim_t = lite::GetPrimitiveT(cnode->input(0));
+  if (prim_t == nullptr) {
+    return nullptr;
+  }
   flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
   auto prim = lite::ConvertToPrimitive(prim_t.get(), &fbb);
   if (prim == nullptr) {
@@ -179,11 +182,17 @@ kernel::LiteKernel *GetLiteKernel(std::vector<Tensor *> inputs, std::vector<Tens
     free(parameter);
     return nullptr;
   }
+  ret = lite_kernel->Init();
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "init failed.";
+    free(parameter);
+    return nullptr;
+  }
   return lite_kernel;
 }
 
 lite::STATUS ReplaceCNode(const FuncGraphPtr &func_graph, const CNodePtr &any_node, const AnfNodePtr &input_node,
-                          std::vector<Tensor *> output_tensors, size_t replace_index) {
+                          std::vector<Tensor *> output_tensors) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
@@ -279,6 +288,10 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
     if (!input_node->isa<CNode>() || !CheckIsAllInputsParam(input_node)) {
       continue;
     }
+    if (CheckPrimitiveType(input_node, prim::kPrimTupleGetItem) ||
+        CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      continue;
+    }
     auto input_cnode = input_node->cast<CNodePtr>();
     auto input_tensors = GetCNodeInputTensors(input_cnode, fmk_type_);
     if (input_tensors.empty()) {
@@ -318,7 +331,7 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       return nullptr;
     }
     // replace cnode by new param
-    if (ReplaceCNode(func_graph, any_node, input_node, output_tensors, i) != lite::RET_OK) {
+    if (ReplaceCNode(func_graph, any_node, input_node, output_tensors) != lite::RET_OK) {
       FreeTensors(&input_tensors, &output_tensors);
       delete (lite_kernel);
       MS_LOG(ERROR) << "constant_folding replace cnode failed";

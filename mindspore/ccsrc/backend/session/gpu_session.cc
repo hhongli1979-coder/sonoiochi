@@ -79,6 +79,7 @@
 #include "utils/ms_context.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "utils/utils.h"
+#include "abstract/utils.h"
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -277,6 +278,25 @@ bool UpdatedByAssign(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node)
            user.second == kAssignUpdateIndex && output_cnode->inputs().size() > kAssignInputSize;
   });
 }
+
+size_t UpdateGraphInputAbstract(const AnfNodePtr input_node, const tensor::TensorPtr tensor) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(tensor);
+  size_t size = LongToSize(tensor->data().nbytes());
+  if (!input_node->isa<Parameter>()) {
+    return size;
+  }
+  auto input_param = input_node->cast<ParameterPtr>();
+  if (input_param != nullptr && input_param->has_dynamic_shape()) {
+    auto tensor_shape = tensor->shape();
+    std::vector<size_t> shape_tmp;
+    (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), IntToSize);
+    AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
+                                        input_node.get());
+    size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(tensor->data_type());
+  }
+  return size;
+}
 }  // namespace
 
 void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
@@ -319,15 +339,18 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         }
       }
       if (need_sync) {
-        if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>()) || UpdatedByAssign(kernel_graph, input_node) ||
+        if (AnfAlgo::IsParameterWeight(pk_node) || UpdatedByAssign(kernel_graph, input_node) ||
             ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
           tensor->set_device_address(device_address);
         }
         MS_EXCEPTION_IF_NULL(device_address);
-        if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
-                                              LongToSize(tensor->data().nbytes()), tensor->data_type(),
+        auto size = UpdateGraphInputAbstract(input_node, tensor);
+        if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0), size, tensor->data_type(),
                                               tensor->data_c())) {
           MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
+        }
+        if (kernel_graph->IsUpdatedParameter(pk_node)) {
+          tensor->SetIsUpdateByDevice();
         }
       }
     }
@@ -415,6 +438,7 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
     DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
   }
   if (json_parser.e2e_dump_enabled()) {
+    graph->set_root_graph_id(graph->graph_id());
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
     std::string target_dir = root_dir + "/graphs";
@@ -455,6 +479,9 @@ void GPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
   if (debugger_) {
     debugger_->PreExecute(kernel_graph, graph_sum_);
   }
+
+  DumpSetup(kernel_graph);
+
 #if ENABLE_CPU && ENABLE_GPU
   // Initialize parameter server
   InitPSParamAndOptim(kernel_graph, inputs);
@@ -469,13 +496,12 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY)) {
     Summary(kernel_graph.get());
   }
-  bool dump_enabled = DumpDataEnabledIteration();
+
   // debug used for dump
-  if (debugger_ && dump_enabled) {
+  if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
     Dump(kernel_graph);
-  } else {
-    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
+
   if (debugger_) {
     debugger_->PostExecute();
   }
@@ -521,7 +547,11 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         // address, to avoid that the device address context of tensor be rewritten in the next step or next loop.
         // But one time memory application scenarios need to be skipped, because the memory is not allocated next step:
         // 1. Non cnode 2. Communication kernel.
-        if (node->isa<CNode>() && !AnfAlgo::IsCommunicationOp(node)) {
+        bool ps_mode = false;
+#if (ENABLE_CPU && !_WIN32)
+        ps_mode = ps::PSContext::instance()->is_ps_mode();
+#endif
+        if (node->isa<CNode>() && !AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
           auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize());
           AnfAlgo::SetOutputAddr(new_address, output_index, node.get());
           if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
@@ -562,7 +592,7 @@ void GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &grap
                              const std::vector<int64_t> &tensors_mask) {
   // Check if the graph cache exists.
   if (run_op_graphs_.find(graph_info) != run_op_graphs_.end() &&
-      kOpCacheAllowList.find(op_run_info.op_name) == kOpCacheAllowList.end()) {
+      kOpCacheBlackList.find(op_run_info.op_name) == kOpCacheBlackList.end()) {
     return;
   }
   // Prepare the graph
@@ -606,9 +636,16 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
     UpdateOutputAbstract(kernel_graph, op_run_info);
   }
   RunOpClearMemory(kernel_graph.get());
-  if (kOpCacheAllowList.find(op_run_info->op_name) != kOpCacheAllowList.end()) {
+  if (kOpCacheBlackList.find(op_run_info->op_name) != kOpCacheBlackList.end()) {
     run_op_graphs_.erase(graph_info);
   }
+}
+
+void GPUSession::DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_LOG(INFO) << "Start!";
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  E2eDump::DumpSetup(kernel_graph.get(), rank_id_);
+  MS_LOG(INFO) << "Finish!";
 }
 
 void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {

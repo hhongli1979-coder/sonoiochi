@@ -30,6 +30,8 @@
 #include <vector>
 #include <condition_variable>
 #include <unordered_set>
+#include <deque>
+#include <algorithm>
 
 #include "ps/core/node.h"
 #include "utils/log_adapter.h"
@@ -57,11 +59,11 @@ class NodeManager {
   uint32_t NextRankId(const RegisterMessage &register_message);
 
   void UpdateHeartbeat(const std::string &node_id);
-  bool CheckNodesScaluOutState();
-  void UpdateNodeScaleInState(const std::string &node_id);
-  bool CheckNodesScaleInState();
 
   std::vector<ServersMeta> FetchServersMeta();
+  // Fetch metadata information of all nodes.
+  std::vector<ServersMeta> FetchAllNodesMeta();
+
   void UpdateCluster();
   void CheckClusterTimeout();
   void AddFinishNode(const std::string &finish_message);
@@ -86,6 +88,9 @@ class NodeManager {
   bool IsAllNodesScaleInDone();
 
   std::unordered_map<std::string, NodeInfo> &nodes_info();
+  std::unordered_map<std::string, NodeInfo> &registered_nodes_info();
+  // After all the nodes are registered successfully, the nodes info can be updated.
+  void UpdateNodesInfo();
 
   void set_total_node_num(const int32_t &node_num);
   const int32_t &total_node_num();
@@ -114,15 +119,15 @@ class NodeManager {
   std::atomic<int> next_worker_rank_id_;
   std::atomic<int> next_server_rank_id_;
 
-  // worker nodes and server nodes
+  // Whenever a node is registered, it will be stored in this map.
+  std::unordered_map<std::string, NodeInfo> registered_nodes_info_;
+  // When all nodes are registered successfully, then all nodes info will be stored in this map. In other words, the
+  // nodes_info_ is a snapshot of the registered_nodes_info_.
   std::unordered_map<std::string, NodeInfo> nodes_info_;
   std::mutex assign_rank_id_mutex_;
   std::mutex heartbeat_mutex_;
 
   std::unordered_map<std::string, timeval> heartbeats_;
-  std::unordered_set<std::string> heartbeats_finish_nodes_;
-  std::unordered_set<std::string> heartbeats_scale_out_nodes_;
-  std::unordered_set<std::string> heartbeats_scale_in_nodes_;
   // timeout nodes
   std::unordered_map<std::string, NodeInfo> timeout_nodes_info_;
   std::unordered_set<std::string> finish_nodes_id_;

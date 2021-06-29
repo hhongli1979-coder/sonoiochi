@@ -2059,11 +2059,11 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
         range((float, float), optional): The lower and upper range of the bins. If
             not provided, `range` is simply ``(a.min(), a.max())``. Values outside
             the range are ignored. The first element of the range must be less than
-            or equal to the second.
+            or equal to the second. Default is None.
         weights(Union[int, float, bool, list, tuple, Tensor], optional):  An array of weights,
             of the same shape as `a`. Each value in `a` only contributes its associated weight
             towards the bin count (instead of 1). This is currently not used by any of the bin
-            estimators, but may be in the future.
+            estimators, but may be in the future. Default is None.
 
     Returns:
         Tensor, the edges to pass into `histogram`.
@@ -2448,7 +2448,7 @@ def pad(arr, pad_width, mode="constant", stat_length=None, constant_values=0,
         [0. 0. 0. 1. 2. 3. 4. 5. 0. 0. 0. 0.]
         >>> print(np.pad(tensor, (3, 4), mode="wrap"))
         [3. 4. 5. 1. 2. 3. 4. 5. 1. 2. 3. 4.]
-        >>> >>> print(np.pad(tensor, (3, 4), mode="linear_ramp", end_values=(10, 10)))
+        >>> print(np.pad(tensor, (3, 4), mode="linear_ramp", end_values=(10, 10)))
         [10.    7.    4.    1.    2.    3.    4.    5.    6.25  7.5   8.75 10.  ]
     """
     arr = _to_tensor(arr)

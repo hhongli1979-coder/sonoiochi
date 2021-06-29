@@ -32,13 +32,11 @@ export RANK_SIZE=$1
 
 BASEPATH=$(cd "`dirname $0`" || exit; pwd)
 export PYTHONPATH=${BASEPATH}:$PYTHONPATH
-if [ -d "../train" ]
-then
-  rm -rf ../train
-fi
 
-mkdir ../train
-cd ../train || exit
+current_exec_path=$(pwd)
+rm -rf ${current_exec_path}/gpu_distributed
+mkdir ${current_exec_path}/gpu_distributed
+cd ${current_exec_path}/gpu_distributed || exit
 
 export CUDA_VISIBLE_DEVICES="$2"
 
@@ -49,12 +47,14 @@ then
     mpirun -n $1 --allow-run-as-root python ${BASEPATH}/../train.py \
                                                   --train_label_file=$3 \
                                                   --is_distributed=1 \
+                                                  --per_batch_size=32 \
                                                   --device_target='GPU' \
                                                   --pretrained=$4 > train.log  2>&1 &
   else
     python ${BASEPATH}/../train.py \
             --train_label_file=$3 \
             --is_distributed=0 \
+            --per_batch_size=256 \
             --device_target='GPU' \
             --pretrained=$4 > train.log  2>&1 &
   fi
@@ -64,11 +64,13 @@ else
     mpirun -n $1 --allow-run-as-root python ${BASEPATH}/../train.py \
                                                   --train_label_file=$3 \
                                                   --is_distributed=1 \
+                                                  --per_batch_size=32 \
                                                   --device_target='GPU' > train.log  2>&1 &
   else
     python ${BASEPATH}/../train.py \
             --train_label_file=$3 \
             --is_distributed=0 \
+            --per_batch_size=256 \
             --device_target='GPU' > train.log  2>&1 &
   fi
 fi

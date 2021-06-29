@@ -16,7 +16,6 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_SLIDEWINDOW_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_SLIDEWINDOW_H_
 #ifdef ENABLE_AVX
-
 #include <vector>
 #include "src/lite_kernel.h"
 #include "nnacl/op_base.h"
@@ -36,6 +35,10 @@ class ConvolutionSWCPUKernel : public ConvolutionBaseCPUKernel {
     if (packed_weight_ != nullptr) {
       free(packed_weight_);
       packed_weight_ = nullptr;
+    }
+    if (packed_bias_ != nullptr) {
+      free(packed_bias_);
+      packed_bias_ = nullptr;
     }
     if (slidingWindow_param_ != nullptr) {
       delete slidingWindow_param_;
@@ -68,6 +71,7 @@ class ConvolutionSWCPUKernel : public ConvolutionBaseCPUKernel {
   float *ori_weight_data_ = nullptr;
   float *ori_bias_data_ = nullptr;
   float *packed_weight_ = nullptr;
+  float *packed_bias_ = nullptr;
   float *output_data_ = nullptr;
   float *input_data_ = nullptr;
   SlidingWindowParam *slidingWindow_param_ = nullptr;

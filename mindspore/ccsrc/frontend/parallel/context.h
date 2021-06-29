@@ -50,6 +50,7 @@ constexpr char ALL_GROUP_PARALLEL[] = "all_group_parallel";
 constexpr char SAME_SERVER_GROUP_PARALLEL[] = "same_server_group_parallel";
 constexpr char NO_GROUP_PARALLEL[] = "no_group_parallel";
 
+constexpr char IS_FIRST_ITERATION[] = "is_first_iteration";
 class ParallelContext {
  public:
   ~ParallelContext() = default;
@@ -97,13 +98,13 @@ class ParallelContext {
 
   void set_optimizer_weight_shard_size(int64_t optimizer_weight_shard_size);
   int64_t optimizer_weight_shard_size() const { return optimizer_weight_shard_size_; }
-  void set_optimizer_weight_shard_integrated_save(bool optimizer_weight_shard_integrated_save);
-  bool optimizer_weight_shard_integrated_save() const { return optimizer_weight_shard_integrated_save_; }
+  void set_optimizer_weight_shard_aggregated_save(bool optimizer_weight_shard_aggregated_save);
+  bool optimizer_weight_shard_aggregated_save() const { return optimizer_weight_shard_aggregated_save_; }
 
-  void SetAllReduceFusionSplitIndices(const std::vector<uint32_t> indices, const std::string &group);
-  const std::vector<uint32_t> GetAllReduceFusionSplitIndices(const std::string &group) const;
-  void SetAllReduceFusionSplitSizes(const std::vector<uint32_t> sizes, const std::string &group);
-  const std::vector<uint32_t> GetAllReduceFusionSplitSizes(const std::string &group) const;
+  void SetAllReduceFusionSplitIndices(const std::vector<uint32_t> &indices, const std::string &group);
+  std::vector<uint32_t> GetAllReduceFusionSplitIndices(const std::string &group) const;
+  void SetAllReduceFusionSplitSizes(const std::vector<uint32_t> &sizes, const std::string &group);
+  std::vector<uint32_t> GetAllReduceFusionSplitSizes(const std::string &group) const;
   void set_enable_all_reduce_fusion(bool enable_all_reduce_fusion) {
     enable_all_reduce_fusion_ = enable_all_reduce_fusion;
   }
@@ -158,7 +159,7 @@ class ParallelContext {
   bool init_param_shape_;
   std::string communi_parallel_mode_;
   int64_t optimizer_weight_shard_size_;
-  bool optimizer_weight_shard_integrated_save_;
+  bool optimizer_weight_shard_aggregated_save_;
 };
 
 }  // namespace parallel

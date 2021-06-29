@@ -48,18 +48,13 @@ int ConvolutionSWCPUKernel::InitWeightBias() {
   PackNHWCTo1HWCNXFp32(kernel_h, kernel_w, output_channel, oc_block_num, input_channel, packed_weight_,
                        ori_weight_data_);
   if (in_tensors_.size() == kInputSize2) {
-    bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * oc_tile_ * sizeof(float)));
-    if (bias_data_ == nullptr) {
+    packed_bias_ = reinterpret_cast<float *>(malloc(oc_block_num * oc_tile_ * sizeof(float)));
+    if (packed_bias_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias failed.";
       return RET_NULL_PTR;
     }
-    memset(bias_data_, 0, oc_block_num * oc_tile_ * sizeof(float));
-    memcpy(bias_data_, ori_bias_data_, output_channel * sizeof(float));
-  } else {
-    if (bias_data_ != nullptr) {
-      free(bias_data_);
-      bias_data_ = nullptr;
-    }
+    memset(packed_bias_, 0, oc_block_num * oc_tile_ * sizeof(float));
+    memcpy(packed_bias_, ori_bias_data_, output_channel * sizeof(float));
   }
   return RET_OK;
 }
@@ -113,10 +108,10 @@ int ConvolutionSWCPUKernel::ReSize() {
 
 int ConvolutionSWCPUKernel::RunImpl(int task_id) {
   if (conv_param_->kernel_w_ == 1 && conv_param_->kernel_h_ == 1) {
-    Conv1x1SWFp32(input_data_, packed_weight_, reinterpret_cast<float *>(bias_data_), output_data_, task_id,
+    Conv1x1SWFp32(input_data_, packed_weight_, reinterpret_cast<float *>(packed_bias_), output_data_, task_id,
                   conv_param_, slidingWindow_param_);
   } else {
-    ConvSWFp32(input_data_, packed_weight_, reinterpret_cast<float *>(bias_data_), output_data_, task_id, conv_param_,
+    ConvSWFp32(input_data_, packed_weight_, reinterpret_cast<float *>(packed_bias_), output_data_, task_id, conv_param_,
                slidingWindow_param_);
   }
   return RET_OK;
@@ -183,8 +178,7 @@ int ConvolutionSWCPUKernel::Run() {
     FreeTmpBuffer();
     return ret;
   }
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(ConvolutionSWImpl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, ConvolutionSWImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv error error_code[" << error_code << "]";
     FreeTmpBuffer();

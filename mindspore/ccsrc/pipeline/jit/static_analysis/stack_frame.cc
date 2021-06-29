@@ -16,6 +16,7 @@
 
 #include "pipeline/jit/static_analysis/stack_frame.h"
 #include "debug/trace.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 
 namespace mindspore {
 namespace abstract {
@@ -64,10 +65,8 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
 
   // Evaluate the inputs firstly. Build arguments for the func graph.
   AbstractBasePtrList args_abs_list = GenerateArgsAbsList(engine, evaluator, current_cnode);
-
   // Check if already evaluated before.
-  EvaluatorCacheMap &evaluator_cache_map = *evaluator->evaluator_cache_map();
-  if (evaluator_cache_map.find(args_abs_list) != evaluator_cache_map.end()) {
+  if (evaluator->evaluator_cache_mgr()->GetValue(args_abs_list) != nullptr) {
     return nullptr;
   }
 
@@ -80,12 +79,12 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
                             << fg->parameters().size() << ", but the number of provided arguments is "
                             << args_abs_list.size() << ". NodeInfo: " << trace::GetDebugInfo(fg->debug_info());
   }
-
   MS_LOG(DEBUG) << "current_node: " << current_cnode->DebugString() << ", fg: " << fg->ToString()
                 << ", current_context_: " << current_context_->ToString();
 
   // Find parent context and create new context.
   AnalysisContextPtr parent_context = GetParentContext(fg_evaluator, graph_func);
+  MS_EXCEPTION_IF_NULL(parent_context);
   auto new_context = parent_context->NewFuncGraphContext(fg, args_abs_list);
 
   // Evaluate the parameters with new context.
@@ -127,11 +126,25 @@ EvalResultPtr StackFrame::Step(const AnalysisEnginePtr &engine) {
                 << ", current_context_: " << current_context_->ToString();
   AnfNodeConfigPtr node_conf = engine->MakeConfig(current_node, current_context_);
   auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
+  MS_LOG(DEBUG) << GetInferThread() << "Eval(" << node_conf->ToString()
+                << ") = " << node_eval_result->abstract()->ToString();
   return node_eval_result;
 }
 
-// Return back from branch func graph.
-void StackFrame::Back(const AnalysisEnginePtr &engine, const EvalResultPtr &result) {
+// Return back from child func graph.
+void StackFrame::Back(const AnalysisEnginePtr &engine, const StackFramePtr &last_stack_frame,
+                      const EvalResultPtr &eval_result) {
+  // Overwrite the result if func graph is stub.
+  EvalResultPtr result = eval_result;
+  if (last_stack_frame->func_graph()->stub()) {
+    result = std::make_shared<EvalResult>(std::make_shared<AbstractUndetermined>(), nullptr);
+  }
+  // Save func graph eval result for specialize.
+  auto evaluator = last_stack_frame->evaluator();
+  MS_EXCEPTION_IF_NULL(evaluator);
+  evaluator->evaluator_cache_mgr()->SetValue(last_stack_frame->args_abs_list(), result);
+
+  // Continue saving node's result for parent func graph.
   auto &current_node = NextNode();
   MS_LOG(DEBUG) << "current_node: " << current_node->DebugString()
                 << ", current_context_: " << current_context_->ToString();

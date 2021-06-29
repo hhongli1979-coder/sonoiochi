@@ -15,25 +15,36 @@
  */
 
 #include "runtime/framework/actor/actor_common.h"
-#include <unistd.h>
-#ifdef __WIN32__
-#include <windows.h>
-#endif
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/framework/device_tensor_store.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace runtime {
-int64_t GetMaxThreadNum() {
-#ifdef __WIN32__
-  SYSTEM_INFO sys_info;
-  GetSystemInfo(&sys_info);
-  auto max_thread_num = sys_info.dwNumberOfProcessors;
-#else
-  auto max_thread_num = sysconf(_SC_NPROCESSORS_ONLN);
-#endif
+void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num) {
+  MS_EXCEPTION_IF_NULL(actor_thread_num);
+  MS_EXCEPTION_IF_NULL(OMP_thread_num);
+  size_t cpu_core_num = std::thread::hardware_concurrency();
 
-  return max_thread_num;
+  const size_t kActorThreadMaxNum = 5;
+  // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
+  const size_t kActorThreadMinNum = 2;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  // The pyNative mode is the step execution strategy, so only need the kActorThreadMinNum.
+  if (context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) == kPynativeMode) {
+    *actor_thread_num = kActorThreadMinNum;
+  } else {
+    *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
+    *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
+  }
+
+  const size_t kOMPThreadNumThreshold = 16;
+  if (cpu_core_num <= kOMPThreadNumThreshold) {
+    *OMP_thread_num = cpu_core_num;
+  } else {
+    *OMP_thread_num = cpu_core_num / (*actor_thread_num - 1);
+  }
 }
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
@@ -44,33 +55,7 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
   return false;
 }
 
-bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph, const TensorPtr &tensor,
-                        const std::vector<AnfNodePtr> &host_parameters) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
-    // There is device address in tensor, indicating the input tensor is certain kernel's output,
-    // so it's unnecessary to put the input node to host queue data source actor.
-    if (tensor != nullptr && std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr) {
-      return false;
-    }
-
-    if (graph == nullptr) {
-      return true;
-    }
-
-    // In control flow, only the parameters of the root funcgraph are in the host data source.
-    const auto &front_node = graph->GetFrontAnfByBackendAnf(node);
-    bool is_host = ((front_node == nullptr) || host_parameters.empty() ||
-                    find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
-
-    //  Judge whether node is internal parameter.
-    const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(node);
-    if (internal_front_node.first == nullptr && is_host) {
-      return true;
-    }
-  }
-  return false;
-}
+bool IsSwitchActor(const AnfNodePtr &node) { return AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch); }
 
 bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(node);
@@ -113,15 +98,19 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
 }
 
 bool IsGatherActor(const AnfNodePtr &front_node,
-                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
+                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor) {
   if (front_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>())) &&
       front_node->func_graph() != nullptr) {
     const auto &func_graph = front_node->func_graph();
-    if (func_graph != nullptr && actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
+    if (func_graph != nullptr && actor_name_to_actor.find(func_graph->ToString()) != actor_name_to_actor.end()) {
       return true;
     }
   }
   return false;
 }
 }  // namespace runtime
+
+// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
+// Return false in the transitional stage.
+bool IsMindRTUsed() { return false; }
 }  // namespace mindspore

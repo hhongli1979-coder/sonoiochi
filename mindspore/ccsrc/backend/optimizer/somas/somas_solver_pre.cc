@@ -213,7 +213,7 @@ void SomasSolverPre::TensorRelationLog(const std::vector<DynamicBitSet> *pConstr
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   std::string filename = save_graphs_path + "/" + "somas_tensor_relation_" + std::to_string(graph->graph_id()) + ".ir";
-  if (filename.size() > PATH_MAX) {
+  if (filename.size() >= PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
@@ -250,30 +250,28 @@ void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const Ten
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   std::string filename = save_graphs_path + "/" + "somas_solver_input_" + std::to_string(graph->graph_id()) + ".ir";
-  std::ofstream ofs;
-  if (Common::OpenFile(filename, ofs)) {
-    for (auto &t : tensors) {
-      ofs << "T " << t.second->index_ << " " << t.second->size_ << " " << t.second->lifelong_ << std::endl;
-    }
-
-    for (auto &t1 : tensors) {
-      for (auto &t2 : tensors) {
-        size_t idx1 = t1.first;
-        size_t idx2 = t2.first;
-        if ((idx1 != idx2) && (*pConstraints)[idx1].IsBitTrue(idx2) == false) {
-          ofs << "C " << idx1 << " " << idx2 << std::endl;
-        }
-      }
-    }
-    for (auto &s : continuous_v) {
-      ofs << "S";
-      for (auto idx : s) {
-        ofs << " " << idx;
-      }
-      ofs << std::endl;
-    }
-    ofs.close();
+  std::ostringstream oss;
+  for (auto &t : tensors) {
+    oss << "T " << t.second->index_ << " " << t.second->size_ << " " << t.second->lifelong_ << std::endl;
   }
+
+  for (auto &t1 : tensors) {
+    for (auto &t2 : tensors) {
+      size_t idx1 = t1.first;
+      size_t idx2 = t2.first;
+      if ((idx1 != idx2) && (*pConstraints)[idx1].IsBitTrue(idx2) == false) {
+        oss << "C " << idx1 << " " << idx2 << std::endl;
+      }
+    }
+  }
+  for (auto &s : continuous_v) {
+    oss << "S";
+    for (auto idx : s) {
+      oss << " " << idx;
+    }
+    oss << std::endl;
+  }
+  (void)Common::SaveStringToFile(filename, oss.str());
   MS_LOG(INFO) << "SomasSolver input Log done";
 }
 
@@ -284,24 +282,7 @@ void SomasSolverPre::SolverOutputLog(const session::KernelGraph *graph, const Te
   auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   std::string out_filename =
     save_graphs_path + "/" + "somas_solver_output_" + std::to_string(graph->graph_id()) + ".ir";
-  if (out_filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << out_filename << " is too long.";
-    return;
-  }
-  auto out_real_path = Common::GetRealPath(out_filename);
-  if (!out_real_path.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. path=" << out_filename;
-    return;
-  }
-
-  ChangeFileMode(out_real_path.value(), S_IRWXU);
-  std::ofstream ofs_out(out_real_path.value());
-
-  if (!ofs_out.is_open()) {
-    MS_LOG(ERROR) << "Open log file '" << out_real_path.value() << "' failed!";
-    return;
-  }
-
+  std::ostringstream oss;
   constexpr size_t contiguous_left = 1;
   constexpr size_t contiguous_mid = 2;
   constexpr size_t contiguous_right = 3;
@@ -318,13 +299,11 @@ void SomasSolverPre::SolverOutputLog(const session::KernelGraph *graph, const Te
     bool size_aligned = tensor->size_ % alignment == 0;
     bool offset_aligned = tensor->offset_ % alignment == 0;
 
-    ofs_out << std::endl
-            << "tensor_id=" << tensor->index_ << "\tsize=" << tensor->size_ << "\toffset=" << tensor->offset_
-            << "\tcontinuous=" << continuous << "\tsize_aligned=" << size_aligned
-            << "\toffset_aligned=" << offset_aligned;
+    oss << std::endl
+        << "tensor_id=" << tensor->index_ << "\tsize=" << tensor->size_ << "\toffset=" << tensor->offset_
+        << "\tcontinuous=" << continuous << "\tsize_aligned=" << size_aligned << "\toffset_aligned=" << offset_aligned;
   }
-  ofs_out.close();
-
+  (void)Common::SaveStringToFile(out_filename, oss.str());
   MS_LOG(INFO) << "SomasSolver output Log done";
 }
 }  // namespace somas

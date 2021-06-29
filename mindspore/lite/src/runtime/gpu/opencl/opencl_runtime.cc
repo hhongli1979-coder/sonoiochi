@@ -26,9 +26,6 @@
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/gpu/opencl/opencl_allocator.h"
 #include "src/common/file_utils.h"
-#ifdef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/program.inc"
-#endif
 
 using mindspore::kernel::CLErrorCode;
 
@@ -183,9 +180,11 @@ int OpenCLRuntime::InitQueue(std::vector<cl::Platform> *platforms) {
   cl_context_properties context_prop[] = {CL_GL_CONTEXT_KHR, (cl_context_properties)eglGetCurrentContext(),
                                           CL_EGL_DISPLAY_KHR, (cl_context_properties)eglGetCurrentDisplay(), 0};
   context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, context_prop, nullptr, nullptr, &ret);
-
-  if (ret != CL_SUCCESS) {
+  if (context_ == nullptr || ret != CL_SUCCESS) {
     MS_LOG(ERROR) << "Create special OpenCL context failed, Create common OpenCL context then.";
+    if (context_ != nullptr) {
+      delete context_;
+    }
     context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
     if (context_ == nullptr) {
       delete device_;
@@ -209,14 +208,14 @@ int OpenCLRuntime::InitQueue(std::vector<cl::Platform> *platforms) {
   context_ = new (std::nothrow) cl::Context(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &ret);
 #endif
 #endif
-  if (ret != CL_SUCCESS) {
+  if (context_ == nullptr || ret != CL_SUCCESS) {
     delete device_;
     MS_LOG(ERROR) << "Context create failed: " << CLErrorCode(ret);
     return RET_ERROR;
   }
 
   default_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, 0, &ret);
-  if (ret != CL_SUCCESS) {
+  if (default_command_queue_ == nullptr || ret != CL_SUCCESS) {
     delete device_;
     delete context_;
     MS_LOG(ERROR) << "Command Queue create failed: " << CLErrorCode(ret);
@@ -224,7 +223,7 @@ int OpenCLRuntime::InitQueue(std::vector<cl::Platform> *platforms) {
   }
 
   profiling_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, CL_QUEUE_PROFILING_ENABLE, &ret);
-  if (ret != CL_SUCCESS) {
+  if (profiling_command_queue_ == nullptr || ret != CL_SUCCESS) {
     delete device_;
     delete context_;
     delete default_command_queue_;
@@ -295,10 +294,6 @@ int OpenCLRuntime::Init() {
     MS_LOG(ERROR) << "Command OpenCL allocator failed!";
     return RET_ERROR;
   }
-#ifdef PROGRAM_WITH_IL
-  std::string flag = "";
-  binary_program_ = CreateProgramFromIL(g_program_binary, flag);
-#endif
   LoadCache();
   init_state_ = InitSuccess;
   MS_LOG(INFO) << "OpenCLRuntime init done!";
@@ -462,25 +457,17 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const cl::NDRange &global
 // get gpu divce type
 GpuInfo OpenCLRuntime::ParseGpuInfo(std::string device_name, std::string device_version) {
   GpuInfo info;
-
   if (device_name == "QUALCOMM Adreno(TM)") {
     info.type = ADRENO;
-    sscanf(device_version.c_str(), "%*s%f%*s%d", &info.opencl_version, &info.model_num);
-
   } else if (device_name.find("Mali") != std::string::npos) {
     info.type = MALI;
-
     // Mali type MALI-G or MALI_T
     if (device_name.find("Mali-G") != std::string::npos) {
       info.type = MALI_G;
-      sscanf(device_name.c_str(), "Mali-G%d", &info.model_num);
     } else if (device_name.find("Mali-T") != std::string::npos) {
       info.type = MALI_T;
-      sscanf(device_name.c_str(), "Mali-T%d", &info.model_num);
     }
-    sscanf(device_version.c_str(), "%*s%f%*s", &info.opencl_version);
   }
-
   return info;
 }
 
@@ -784,5 +771,4 @@ cl::Buffer *OpenCLRuntime::CreateSharedMemoryBuffer(size_t size, void *host_ptr)
   }
   return buffer;
 }
-
 }  // namespace mindspore::lite::opencl

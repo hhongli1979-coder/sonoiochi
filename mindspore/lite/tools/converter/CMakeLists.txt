@@ -18,6 +18,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/export_model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
@@ -43,6 +44,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/common/pass_manager_extends.cc
         ../optimizer/common/gllo_utils.cc
         ../optimizer/common/format_utils.cc
+        ../optimizer/fusion/affine_activation_fusion.cc
+        ../optimizer/fusion/affine_fusion.cc
         ../optimizer/fusion/conv_biasadd_fusion.cc
         ../optimizer/fusion/conv_activation_fusion.cc
         ../optimizer/fusion/conv_tuple_activation_fusion.cc
@@ -76,7 +79,9 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/parallel/multi_node_split.cc
         ../optimizer/parallel/multi_conv_info.cc
         ../optimizer/parallel/parallel_pass.cc
+        ../optimizer/graph/add_tensor_array.cc
         ../optimizer/parallel/conv2d_info.cc
+        ../optimizer/parallel/depthwise_conv2d_info.cc
         ../optimizer/parallel/operator_info.cc
         ../optimizer/parallel/operator_info_register.cc
         ../optimizer/parallel/spliter.cc
@@ -124,6 +129,8 @@ set(LITE_SRC
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
+        ${SRC_DIR}/registry/kernel_interface_registry.cc
+        ${SRC_DIR}/registry/kernel_interface.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
@@ -173,7 +180,7 @@ target_link_libraries(converter_lite PRIVATE
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
-        mslite_converter_plugin_reg
+        mslite_converter_plugin
         tflite_parser_mid
         tf_parser_mid
         caffe_parser_mid

@@ -57,7 +57,7 @@ class Embedding(Cell):
     the corresponding word embeddings.
 
     Note:
-        When 'use_one_hot' is set to True, the type of the input must be mindspore.int32.
+        When 'use_one_hot' is set to True, the type of the `x` must be mindspore.int32.
 
     Args:
         vocab_size (int): Size of the dictionary of embeddings.
@@ -66,16 +66,16 @@ class Embedding(Cell):
         embedding_table (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
             Refer to class `initializer` for the values of string when a string
             is specified. Default: 'normal'.
-        dtype (:class:`mindspore.dtype`): Data type of input. Default: mindspore.float32.
+        dtype (:class:`mindspore.dtype`): Data type of `x`. Default: mindspore.float32.
         padding_idx (int, None): When the padding_idx encounters index, the output embedding vector of this index
                                  will be initialized to zero. Default: None. The feature is inactivated.
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(\text{batch_size}, \text{input_length})`. The elements of
+        - **x** (Tensor) - Tensor of shape :math:`(\text{batch_size}, \text{x_length})`. The elements of
           the Tensor must be integer and not larger than vocab_size. Otherwise the corresponding embedding vector will
-          be zero.
+          be zero. The data type is int32 or int64.
 
     Outputs:
-        Tensor of shape :math:`(\text{batch_size}, \text{input_length}, \text{embedding_size})`.
+        Tensor of shape :math:`(\text{batch_size}, \text{x_length}, \text{embedding_size})`.
 
     Raises:
         TypeError: If `vocab_size` or `embedding_size` is not an int.
@@ -87,10 +87,9 @@ class Embedding(Cell):
 
     Examples:
         >>> net = nn.Embedding(20000, 768,  True)
-        >>> input_data = Tensor(np.ones([8, 128]), mindspore.int32)
-        >>>
+        >>> x = Tensor(np.ones([8, 128]), mindspore.int32)
         >>> # Maps the input word IDs to word embedding.
-        >>> output = net(input_data)
+        >>> output = net(x)
         >>> result = output.shape
         >>> print(result)
         (8, 128, 768)
@@ -98,6 +97,7 @@ class Embedding(Cell):
 
     def __init__(self, vocab_size, embedding_size, use_one_hot=False, embedding_table='normal',
                  dtype=mstype.float32, padding_idx=None):
+        """Initialize Embedding."""
         super(Embedding, self).__init__()
         self.vocab_size = validator.check_value_type('vocab_size', vocab_size, [int], self.cls_name)
         self.embedding_size = validator.check_value_type('embedding_size', embedding_size, [int], self.cls_name)
@@ -223,6 +223,7 @@ class EmbeddingLookup(Cell):
     def __init__(self, vocab_size, embedding_size, param_init='normal',
                  target='CPU', slice_mode='batch_slice', manual_shapes=None,
                  max_norm=None, sparse=True, vocab_cache_size=0):
+        """Initialize EmbeddingLookup."""
         super(EmbeddingLookup, self).__init__()
         validator.check_value_type('sparse', sparse, [bool], self.cls_name)
         self.vocab_size = validator.check_positive_int(vocab_size, 'vocab_size')
@@ -416,11 +417,12 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
             ['DEVICE', 'CPU']. Default: 'CPU'.
         slice_mode (str): The slicing way in semi_auto_parallel/auto_parallel. The value must get through
             nn.EmbeddingLookup. Default: nn.EmbeddingLookup.BATCH_SLICE.
-        feature_num_list (tuple): The accompaniment array in field slice mode. This is unused currently.
+        feature_num_list (tuple): The accompaniment array in field slice mode. This is unused currently. Default: None.
         max_norm (Union[float, None]): A maximum clipping value. The data type must be float16, float32
                                        or None. Default: None
         sparse (bool): Using sparse mode. When 'target' is set to 'CPU', 'sparse' has to be true. Default: True.
-        operator (str): The pooling method for the features in one field. Support 'SUM, 'MEAN' and 'MAX'
+        operator (str): The pooling method for the features in one field. Support 'SUM', 'MEAN' and 'MAX'.
+            Default: 'SUM'.
 
     Inputs:
         - **input_indices** (Tensor) - The shape of tensor is :math:`(batch\_size, seq\_length)`.
@@ -464,6 +466,7 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
 
     def __init__(self, vocab_size, embedding_size, field_size, param_init='normal', target='CPU',
                  slice_mode='batch_slice', feature_num_list=None, max_norm=None, sparse=True, operator='SUM'):
+        """Initialize MultiFieldEmbeddingLookup."""
         super(MultiFieldEmbeddingLookup, self).__init__(vocab_size, embedding_size, param_init, target,
                                                         slice_mode, feature_num_list, max_norm, sparse)
         self.field_size = validator.check_positive_int(field_size, 'field_size')

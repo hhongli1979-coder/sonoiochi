@@ -919,7 +919,11 @@ def var(x, axis=None, ddof=0, keepdims=False):
             The default is to compute the variance of the flattened array. Default: `None`.
         ddof (int): Means Delta Degrees of Freedom. Default: 0.
             The divisor used in calculations is :math:`N - ddof`, where :math:`N` represents the number of elements.
-        keepdims (bool): Default: `False`.
+        keepdims (bool): If this is set to True, the axes which are reduced are left in the result as
+            dimensions with size one. With this option, the result will broadcast correctly against the input array.
+            If the default value is passed, then keepdims will not be passed through to the var method of
+            sub-classes of tensor, however any non-default value will be. If the sub-class’ method does not
+            implement keepdims any exceptions will be raised. Default: `False`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -950,7 +954,10 @@ def ptp(x, axis=None, keepdims=False):
         x (Tensor): Input tensor.
         axis (Union[None, int, tuple(int)]): Axis or axes along which the range is computed.
             The default is to compute the variance of the flattened array. Default: None.
-        keepdims (bool): Default is False.
+        keepdims (bool): If this is set to True, the axes which are reduced are left in the result as
+            dimensions with size one. With this option, the result will broadcast correctly against the input tensor.
+            If the default value is passed, then keepdims will not be passed through to the ptp method of
+            sub-classes of tensor, however any non-default value will be. Default is False.
 
     Returns:
         Tensor.
@@ -2505,6 +2512,8 @@ def nanmin(a, axis=None, dtype=None, keepdims=False):
     Note:
         Numpy arguments `out` is not supported.
         For all-NaN slices, a very large number is returned instead of NaN.
+        On Ascend, since checking for NaN is currently not supported, it is not recommended to
+        use np.nanmin. If the array does not contain NaN, np.min should be used instead.
 
     Args:
         a (Union[int, float, list, tuple, Tensor]): Array containing numbers whose minimum
@@ -4018,7 +4027,7 @@ def sum_(a, axis=None, dtype=None, keepdims=False, initial=None):
             dimensions with size one. With this option, the result will broadcast correctly against the input array.
             If the default value is passed, then keepdims will not be passed through to the sum method of
             sub-classes of ndarray, however any non-default value will be. If the sub-class’ method does not
-            implement keepdims any exceptions will be raised.
+            implement keepdims any exceptions will be raised. Default: `False`.
         initial (scalar): Starting value for the sum.
 
     Returns:
@@ -4038,8 +4047,6 @@ def sum_(a, axis=None, dtype=None, keepdims=False, initial=None):
         >>> import mindspore.numpy as np
         >>> print(np.sum([0.5, 1.5]))
         2.0
-        >>> print(np.sum(np.array([-1, 0, 1], np.int32)))
-        0
         >>> x = np.arange(10).reshape(2, 5).astype('float32')
         >>> print(np.sum(x, axis=1))
         [10. 35.]
@@ -4121,6 +4128,7 @@ def multi_dot(arrays):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> A = np.ones((10000, 100))
         >>> B = np.ones((100, 1000))
         >>> C = np.ones((1000, 5))
@@ -4253,11 +4261,11 @@ def _get_sort_range(size):
 def searchsorted(a, v, side='left', sorter=None):
     """
     Finds indices where elements should be inserted to maintain order.
-    Finds the indices into a sorted array a such that, if the corresponding elements
-    in v were inserted before the indices, the order of a would be preserved.
+    Finds the indices into a sorted array `a` such that, if the corresponding elements
+    in `v` were inserted before the indices, the order of `a` would be preserved.
 
     Args:
-        a (Union[int, float, bool, list, tuple, Tensor]): 1-D input array. If `sorter` is
+        a (Union[list, tuple, Tensor]): 1-D input array. If `sorter` is
             None, then it must be sorted in ascending order, otherwise `sorter` must be
             an array of indices that sort it.
         v (Union[int, float, bool, list, tuple, Tensor]): Values to insert into `a`.
@@ -4289,6 +4297,8 @@ def searchsorted(a, v, side='left', sorter=None):
     if side not in ('left', 'right'):
         _raise_value_error('invalid value for keyword "side"')
     a = _to_tensor(a).astype(mstype.float32)
+    if F.rank(a) != 1:
+        _raise_value_error('`a` should be 1-D array')
     v = _to_tensor(v)
     shape = F.shape(v)
     if sorter is not None:
@@ -4487,7 +4497,9 @@ def copysign(x1, x2, dtype=None):
     if not isinstance(x2, (int, float, list, tuple, Tensor)):
         _raise_type_error('integer, float, list, tuple or Tensor are expected, but got', x2)
     x1, x2 = _to_tensor(x1, x2)
-    x2 = _broadcast_to_shape(x2, x1.shape)
+    shape_out = _infer_out_shape(F.shape(x1), F.shape(x2))
+    x1 = _broadcast_to_shape(x1, shape_out)
+    x2 = _broadcast_to_shape(x2, shape_out)
     if _check_same_type(F.dtype(x1), mstype.bool_) or _check_same_type(F.dtype(x2), mstype.bool_):
         _raise_type_error("sign does not accept dtype bool.")
 
@@ -4514,7 +4526,7 @@ def digitize(x, bins, right=False):
 
     Args:
         x (Union[int, float, bool, list, tuple, Tensor]): Input array to be binned.
-        bins (Union[int, float, bool, list, tuple, Tensor]): Array of bins. It has to
+        bins (Union[list, tuple, Tensor]): Array of bins. It has to
             be 1-dimensional and monotonic.
         right (boolean, optional): Indicating whether the intervals include the right
             or the left bin edge. Default behavior is ``(right==False)`` indicating
@@ -4537,7 +4549,7 @@ def digitize(x, bins, right=False):
         [1 3 3 4 5]
     """
     x, bins = _to_tensor(x, bins)
-    if F.rank(bins) > 1:
+    if F.rank(bins) != 1:
         _raise_value_error('bins should be 1-dimensional')
     if x.size == 0:
         return x
@@ -4671,13 +4683,17 @@ def histogram(a, bins=10, range=None, weights=None, density=False): # pylint: di
         (Tensor(shape=[3], dtype=Float32, value= [1, 4, 1]),
         Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 3]))
     """
-    a = _to_tensor(a).ravel()
+    a = _to_tensor(a)
+    if weights is not None:
+        weights = _to_tensor(weights)
+        if F.shape(a) != F.shape(weights):
+            _raise_value_error('weights should have the same shape as a')
+        weights = weights.ravel()
+    a = a.ravel()
     bin_edges = histogram_bin_edges(a, bins, range, weights)
     data_to_bins = searchsorted(bin_edges, a, 'right')
     bin_size = _type_convert(int, bin_edges.size)
     data_to_bins = where_(a == bin_edges[-1], _to_tensor(bin_size - 1), data_to_bins)
-    if weights is not None:
-        weights = _to_tensor(weights).ravel()
     count = bincount(data_to_bins, weights, length=bin_size)[1:]
     if count.size == 0:
         return count, bin_edges
@@ -5003,8 +5019,8 @@ def polyadd(a1, a2):
         Numpy object poly1d is currently not supported.
 
     Args:
-        a1 (Union[int, float, bool, list, tuple, Tensor): Input polynomial.
-        a2 (Union[int, float, bool, list, tuple, Tensor): Input polynomial.
+        a1 (Union[int, float, list, tuple, Tensor): Input polynomial.
+        a2 (Union[int, float, list, tuple, Tensor): Input polynomial.
 
     Returns:
         Tensor, the sum of the inputs.
@@ -5039,8 +5055,8 @@ def polysub(a1, a2):
         Numpy object poly1d is currently not supported.
 
     Args:
-        a1 (Union[int, float, bool, list, tuple, Tensor): Minuend polynomial.
-        a2 (Union[int, float, bool, list, tuple, Tensor): Subtrahend polynomial.
+        a1 (Union[int, float, list, tuple, Tensor): Minuend polynomial.
+        a2 (Union[int, float, list, tuple, Tensor): Subtrahend polynomial.
 
     Returns:
         Tensor, the difference of the inputs.
@@ -5087,13 +5103,13 @@ def polyval(p, x):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> print(np.polyval([3,0,1], 5))
-        76
+        >>> print(np.polyval([3.,0.,1.], 5.))
+        76.0
     """
     p = _to_poly1d(p)
     x = _to_tensor(x)
     shape = F.shape(x)
-    exp_p = arange(_type_convert(int, p.size) - 1, -1, -1)
+    exp_p = arange(_type_convert(int, p.size) - 1, -1, -1).astype(mstype.float32)
     var_p = (x.reshape(shape + (1,)))**exp_p
     return F.reduce_sum(p*var_p, -1)
 
@@ -5153,7 +5169,7 @@ def polymul(a1, a2):
         ValueError: if the input array has more than 1 dimensions.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Examples:
         >>> import mindspore.numpy as np
@@ -5440,6 +5456,9 @@ def ravel_multi_index(multi_index, dims, mode='clip', order='C'):
         >>> output = np.ravel_multi_index(arr, (7, 6))
         >>> print(output)
         [22. 41. 37.]
+        >>> output = np.ravel_multi_index((3, 1, 4, 1), (6, 7, 8, 9))
+        >>> print(output)
+        1621.0
     """
     if isinstance(dims, int):
         dims = (dims,)
@@ -5542,7 +5561,7 @@ def norm(x, ord=None, axis=None, keepdims=False): # pylint: disable=redefined-bu
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> print(np.norm(np.arange(9)))
+        >>> print(np.norm(np.arange(9).astype(np.float32)))
         14.282857
     """
     if not isinstance(ord, (int, float)) and not _in(ord, (None, 'fro', 'nuc', inf, -inf)):
@@ -5707,6 +5726,7 @@ def rint(x, dtype=None):
     Note:
         Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
+        Ascend does not support dtype `float64` currently.
 
     Args:
         x (Union[float, list, tuple, Tensor]): Input tensor.
@@ -5780,6 +5800,9 @@ def correlate(a, v, mode='valid'):
         >>> output = np.correlate([1, 2, 3], [0, 1, 0.5], mode="same")
         >>> print(output)
         [2.  3.5 3. ]
+        >>> output = np.correlate([1, 2, 3, 4, 5], [1, 2], mode="same")
+        >>> print(output)
+        [ 2.  5.  8. 11. 14.]
     """
     a, v = _to_tensor(a, v)
     if a.ndim != 1 or v.ndim != 1:

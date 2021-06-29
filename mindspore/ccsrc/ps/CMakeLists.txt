@@ -1,12 +1,5 @@
 file(GLOB_RECURSE _PS_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 
-set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
-set(FBS_FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../schema/cipher.fbs
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../schema/fl_job.fbs
-        )
-ms_build_flatbuffers(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}../../schema generated_fbs_files ${SERVER_FLATBUFFER_OUTPUT})
-
 if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM _PS_SRC_FILES "optimizer_info_builder.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "optimizer_info.cc")
@@ -34,6 +27,9 @@ if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM _PS_SRC_FILES "core/leader_scaler.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "core/follower_scaler.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "core/file_configuration.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "core/recovery_base.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "core/node_recovery.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "core/scheduler_recovery.cc")
 endif()
 
 if(NOT ENABLE_D)
@@ -62,6 +58,12 @@ if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/get_model_kernel.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/pull_weight_kernel.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/push_weight_kernel.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/client_list_kernel.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/exchange_keys_kernel.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/get_keys_kernel.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/get_secrets_kernel.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/reconstruct_secrets_kernel.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/round/share_secrets_kernel.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/params_info.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "server/consistent_hash_ring.cc")
     list(REMOVE_ITEM _PS_SRC_FILES "server/iteration_timer.cc")
@@ -85,5 +87,4 @@ add_subdirectory(ps_cache)
 
 set_property(SOURCE ${_PS_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PS)
 add_library(_mindspore_ps_obj OBJECT ${_PS_SRC_FILES})
-add_dependencies(_mindspore_ps_obj generated_fbs_files)
 target_link_libraries(_mindspore_ps_obj mindspore::flatbuffers)

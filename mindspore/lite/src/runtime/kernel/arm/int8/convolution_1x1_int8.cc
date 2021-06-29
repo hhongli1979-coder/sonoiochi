@@ -352,8 +352,16 @@ int Convolution1x1Int8CPUKernel::InitParam() {
   int hw_thread_count = UP_DIV(matmul_param_->row_, row_pack_count);
   int oc_thread_count = UP_DIV(matmul_param_->col_, col_pack_count);
   thread_count_hw_ = MSMIN(op_parameter_->thread_num_, hw_thread_count);
+  if (thread_count_hw_ == 0) {
+    MS_LOG(ERROR) << "div zero";
+    return RET_ERROR;
+  }
   thread_stride_hw_ = UP_DIV(hw_thread_count, thread_count_hw_);
   thread_count_oc_ = MSMIN(op_parameter_->thread_num_, oc_thread_count);
+  if (thread_count_oc_ == 0) {
+    MS_LOG(ERROR) << "div zero";
+    return RET_ERROR;
+  }
   thread_stride_oc_ = UP_DIV(oc_thread_count, thread_count_oc_);
   parallel_by_oc_ = oc_thread_count > op_parameter_->thread_num_;
 
@@ -523,8 +531,7 @@ int Convolution1x1Int8CPUKernel::Run() {
     if (parallel_by_oc_) {
       /* input transpose and input sum */
       if (support_optimize_) {
-        static_cast<const lite::InnerContext *>(this->context_)
-          ->thread_pool_->ParallelLaunch(Convolution1x1Int8OcOptPre, this, thread_count_hw_);
+        ParallelLaunch(this->context_, Convolution1x1Int8OcOptPre, this, thread_count_hw_);
       } else {
         RowMajor2Row16x4MajorInt8(input_ptr_, packed_input_, matmul_param_->row_, matmul_param_->deep_);
         if (filter_peroc_) {
@@ -535,12 +542,10 @@ int Convolution1x1Int8CPUKernel::Run() {
         }
       }
       /* matmul parallel by oc */
-      error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(Convolution1x1Int8OcRun, this, thread_count_oc_);
+      error_code = ParallelLaunch(this->context_, Convolution1x1Int8OcRun, this, thread_count_oc_);
     } else {
       /* matmul parallel by hw */
-      error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(Convolution1x1Int8HwRun, this, thread_count_hw_);
+      error_code = ParallelLaunch(this->context_, Convolution1x1Int8HwRun, this, thread_count_hw_);
     }
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "ParallelLaunch run error error_code[" << error_code << "]";

@@ -18,6 +18,7 @@
 #include <string>
 #include <map>
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -30,16 +31,16 @@ void AssignCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto input_x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   auto input_y_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  if (input_x_shape.size() != input_y_shape.size()) MS_LOG(EXCEPTION) << "x y must be same shape";
+  if (input_x_shape.size() != input_y_shape.size()) MS_LOG(EXCEPTION) << "X and y must be same shape!";
   for (size_t i = 0; i < input_x_shape.size(); ++i) {
     if (input_x_shape[i] != input_y_shape[i]) {
-      MS_LOG(EXCEPTION) << "x y must be same shape";
+      MS_LOG(EXCEPTION) << "X and y must be same shape!";
     }
     batch_size_ *= input_x_shape[i];
   }
-  input_x_dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
+  input_x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (input_x_dtype_size_map.find(input_x_dtype_) == input_x_dtype_size_map.end()) {
-    MS_LOG(EXCEPTION) << "unsupported input_x dtype";
+    MS_LOG(EXCEPTION) << "Unsupported input_x dtype!";
   }
   input_x_dtype_size_ = input_x_dtype_size_map[input_x_dtype_];
 }
@@ -52,14 +53,46 @@ bool AssignCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::v
     MS_LOG(EXCEPTION) << "Memcpy size must <= max_size, but got memcpy size is : " << total_size
                       << ", max size is : " << max_size;
   }
-  int ret = memcpy_s(inputs[0]->addr, max_size, inputs[1]->addr, total_size);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, error no " << ret;
+  constexpr size_t kBlockSize = 10000;
+  size_t thread_num = (total_size + kBlockSize - 1) / kBlockSize;
+  auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
+  thread_num = thread_num > max_thread_num ? max_thread_num : thread_num;
+  if (thread_num == 0) {
+    return true;
   }
-  ret = memcpy_s(outputs[0]->addr, max_size, inputs[1]->addr, total_size);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, error no " << ret;
+  size_t stride = total_size / thread_num;
+  std::vector<common::Task> tasks;
+  size_t thread_index = 0;
+  auto input0_addr = reinterpret_cast<int8_t *>(inputs[0]->addr);
+  auto input1_addr = reinterpret_cast<int8_t *>(inputs[1]->addr);
+  auto output_addr = reinterpret_cast<int8_t *>(outputs[0]->addr);
+  size_t length = stride;
+  while (thread_index < thread_num) {
+    auto thread_stride = stride * thread_index;
+    size_t max_length = total_size - thread_stride;
+    if (thread_index == thread_num - 1) {
+      length = max_length;
+    }
+    int8_t *input0 = input0_addr + thread_stride;
+    int8_t *input1 = input1_addr + thread_stride;
+    int8_t *output = output_addr + thread_stride;
+    auto block = [input0, input1, output, max_length, length]() {
+      int ret = memcpy_s(input0, max_length, input1, length);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "memcpy_s error, error no " << ret;
+        return common::FAIL;
+      }
+      ret = memcpy_s(output, max_length, input1, length);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "memcpy_s error, error no " << ret;
+        return common::FAIL;
+      }
+      return common::SUCCESS;
+    };
+    tasks.emplace_back(block);
+    thread_index++;
   }
+  common::ThreadPool::GetInstance().SyncRun(tasks);
   return true;
 }
 }  // namespace kernel

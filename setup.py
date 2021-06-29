@@ -108,11 +108,10 @@ build_dependencies()
 
 required_package = [
     'numpy >= 1.17.0',
-    'protobuf >= 3.8.0',
+    'protobuf >= 3.13.0',
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
     'scipy >= 1.5.2',
-    'easydict >= 1.9',
     'sympy >= 1.4',
     'cffi >= 1.12.3',
     'wheel >= 0.32.0',
@@ -134,6 +133,7 @@ package_data = {
         'lib/*.dylib*',
         '.commit_id',
         'config/*',
+        'ops/bprop_mindir/*',
         'include/*',
         'include/*/*',
         'include/*/*/*',

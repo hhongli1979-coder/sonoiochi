@@ -36,6 +36,9 @@ void Im2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param
   int kernel_plane = kernel_h * kernel_w;
   int dilation_h = conv_param->dilation_h_;
   int dilation_w = conv_param->dilation_w_;
+  if (dilation_h == 0 || dilation_w == 0) {
+    return;
+  }
   int in_channel = conv_param->input_channel_;
   int in_w = conv_param->input_w_;
   int out_w = conv_param->output_w_;
@@ -93,6 +96,9 @@ void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
       int tmp_c = c4_minus * C4NUM;
       int tmp_c_offset = tmp_c * plane;
       int res_c = channel - tmp_c;
+      if (res_c > channel) {
+        return;
+      }
       for (int l = 0; l < res_c; ++l) {
         int src_ic_offset = src_kernel_offset + tmp_c + l;
         int dst_ic_offset = dst_kernel_offset + tmp_c_offset + l;
@@ -287,7 +293,26 @@ void PackNHWCToC8HWN8Fp32(const void *src, void *dst, int batch, int plane, int 
       }
     }
   }
-  return;
+}
+
+void PackNHWCToCXHWNXFp32(const float *src, float *dst, int batch, int plane, int channel) {
+  // pack weight NHWC to C24HWN24 (Priority 24)=>C16HWN16 (Not satisfied 24)=>C8HWN8 (Not satisfied 16)
+  int oc_block = 0;
+  int oc_block_num = UP_DIV(channel, C8NUM);
+  for (int i = 0; i < oc_block_num; i += oc_block) {
+    oc_block = MSMIN(C3NUM, oc_block_num - i);  // max_tile = 4
+    int oc_remainder = MSMIN(C8NUM * oc_block, channel - i * C8NUM);
+    for (int p = 0; p < plane; ++p) {
+      int index_plane = i * C8NUM + p * channel;
+      for (int b = 0; b < batch; ++b) {
+        int index_batch = index_plane + b * plane * channel;
+        for (int oc = 0; oc < oc_remainder; ++oc) {
+          dst[oc] = src[index_batch + oc];
+        }
+        dst += oc_block * C8NUM;
+      }
+    }
+  }
 }
 
 void PackDepthwiseIndirectWeightC4Fp32(const void *src, void *dst, int height, int width, int channel) {

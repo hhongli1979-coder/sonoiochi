@@ -26,7 +26,7 @@
 #include <shared_mutex>
 #endif
 #include "actor/actor.h"
-#include "thread/inter_threadpool.h"
+#include "thread/actor_threadpool.h"
 
 namespace mindspore {
 
@@ -70,7 +70,7 @@ class ActorMgr {
       MS_LOG(ERROR) << "ThreadPOol is nullptr, actor: " << actor->GetAID().Name();
       return;
     }
-    pool->EnqueReadyActor(actor);
+    pool->PushActorToQueue(actor);
   }
   void SetActorStatus(const AID &pid, bool start);
 

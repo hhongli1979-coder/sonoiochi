@@ -79,8 +79,8 @@ class TraceManager {
   static void ClearParseOrResolveDebugInfo();
   static DebugInfoPtr GetParseOrResolveDebugInfo();
 
-  static std::stack<TraceContextPtr> trace_context_stack_;
-  static DebugInfoPtr parse_or_resolve_debug_info_;
+  thread_local static std::stack<TraceContextPtr> trace_context_stack_;
+  thread_local static DebugInfoPtr parse_or_resolve_debug_info_;
 };
 
 class TraceGuard {
@@ -93,10 +93,7 @@ class TraceGuard {
   TraceGuard(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
     TraceManager::DebugTrace(debug_info, trace_info);
   }
-  ~TraceGuard() {
-    TraceManager::EndTrace();
-    TraceManager::ClearParseOrResolveDebugInfo();
-  }
+  ~TraceGuard() { TraceManager::EndTrace(); }
 };
 
 class TraceContext {

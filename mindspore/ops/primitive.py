@@ -144,6 +144,12 @@ class Primitive(Primitive_):
             strategy (tuple): Strategy describes the distributed parallel mode of the current primitive.
         """
         mode = context.get_auto_parallel_context("parallel_mode")
+        if strategy is not None:
+            if not isinstance(strategy, tuple):
+                raise TypeError(f'strategy must be tuple type, but got:{type(strategy)}')
+            for ele in strategy:
+                if not isinstance(ele, tuple):
+                    raise TypeError(f'The element of strategy must be tuple type, but got:{type(ele)}')
         if not _is_in_auto_parallel_mode() and strategy:
             logger.warning(f"The shard strategy {strategy} of {self.name} is not valid in {mode}. "
                            f"Please use semi auto or auto parallel mode.")
@@ -187,14 +193,20 @@ class Primitive(Primitive_):
 
         Examples:
             >>> class AddN(Primitive):
-            >>>     @prim_attr_register
-            >>>     def __init__(self):
-            >>>         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
-            >>>     def check_elim(self, inputs):
-            >>>         if len(inputs) != 1:
-            >>>             return (False, None)
-            >>>         if isinstance(inputs[0], Tensor):
-            >>>             return (True, inputs[0])
+            ...     @prim_attr_register
+            ...     def __init__(self):
+            ...         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
+            ...     def check_elim(self, inputs):
+            ...         if len(inputs) != 1:
+            ...             return (False, None)
+            ...         if isinstance(inputs[0], Tensor):
+            ...             return (True, inputs[0])
+            ...
+            >>> addn = AddN()
+            >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = addn.check_elim((input_x,))
+            >>> print(output)
+            (True, Tensor(shape = [3], dtype = Float32, value = [1.0000000e+00,2.0000000e+00，3.0000000e+00]))
     """
         return (False, None)
 
@@ -501,12 +513,12 @@ def prim_attr_register(fn):
 
     Examples:
         >>> class MatMul(PrimitiveWithCheck):
-        >>>     @prim_attr_register
-        >>>     def __init__(self, transpose_a=False, transpose_b=False):
-        >>>         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
-        >>>         cls_name = self.name
-        >>>         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
-        >>>         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        ...     @prim_attr_register
+        ...     def __init__(self, transpose_a=False, transpose_b=False):
+        ...         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+        ...
+        >>> # init a Primitive obj
+        >>> matmul = MatMul()
     """
 
     def deco(self, *args, **kwargs):

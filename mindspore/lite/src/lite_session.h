@@ -31,15 +31,13 @@
 #include "src/executor.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
-#if SUPPORT_NPU
-#include "src/runtime/agent/npu/npu_manager.h"
-#include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
-#endif
+#include "include/delegate.h"
 #if GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #elif GPU_VULKAN
 #include "src/runtime/gpu/vulkan/vulkan_runtime.h"
 #endif
+#include "src/scheduler_cb.h"
 
 namespace mindspore {
 namespace lite {
@@ -138,18 +136,16 @@ class LiteSession : public session::LiteSession {
   std::unordered_map<Tensor *, Tensor *> graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
   Executor *executor_ = nullptr;
   Model *model_ = nullptr;
-  std::atomic<bool> is_running_ = false;
+  std::atomic<bool> is_running_ = {false};
   bool is_train_session_ = false;
   friend class TransferSession;
-#if SUPPORT_NPU
-  NPUManager *npu_manager_ = nullptr;
-  NPUPassManager *npu_pass_manager_ = nullptr;
-#endif
 #if GPU_OPENCL
   opencl::OpenCLRuntimeWrapper *opencl_runtime_wrapper_{nullptr};
 #elif GPU_VULKAN
   gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime> *vk_runtime_wrap_{nullptr};
 #endif
+  std::unique_ptr<SchedulerCb> sched_cb_;
+  std::shared_ptr<Delegate> delegate_ = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

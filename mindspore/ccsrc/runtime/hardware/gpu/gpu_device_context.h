@@ -57,13 +57,15 @@ class GPUDeviceContext : public DeviceContext {
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
 
   // Infer kernel shape and update abstract info for dynamic shape kernel.
-  void UpdateKernelDynamicShape(const CNodePtr &kernel) const override;
+  void UpdateDynamicShape(const CNodePtr &kernel) const override;
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                     bool is_dynamic_shape = false) const override;
 
   bool SyncStream(size_t stream_id = 0) const override;
+
+  uint32_t GetRankID() const override;
 
   // Create bucket for every allreduce operator. Bucket is used in PyNative distributed training mode, one bucket
   // handles all resource to launch and sync allreduce operator.

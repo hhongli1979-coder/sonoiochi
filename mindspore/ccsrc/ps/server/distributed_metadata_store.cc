@@ -106,9 +106,10 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
       return false;
     }
 
-    std::string update_meta_rsp = reinterpret_cast<const char *>(update_meta_rsp_msg->data());
+    std::string update_meta_rsp =
+      std::string(reinterpret_cast<char *>(update_meta_rsp_msg->data()), update_meta_rsp_msg->size());
     if (update_meta_rsp != kSuccess) {
-      MS_LOG(ERROR) << "Updating metadata in server " << stored_rank << " failed.";
+      MS_LOG(ERROR) << "Updating metadata in server " << stored_rank << " failed. " << update_meta_rsp;
       return false;
     }
   }
@@ -150,7 +151,7 @@ bool DistributedMetadataStore::ReInitForScaling() {
 
   MS_LOG(INFO) << "Cluster scaling completed. Reinitialize for distributed metadata store.";
   local_rank_ = server_node_->rank_id();
-  server_num_ = server_node_->server_num();
+  server_num_ = IntToUint(server_node_->server_num());
   MS_LOG(INFO) << "After scheduler scaling, this server's rank is " << local_rank_ << ", server number is "
                << server_num_;
   InitHashRing();

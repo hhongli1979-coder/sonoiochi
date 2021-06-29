@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_TENSOR_H_
 #define MINDSPORE_LITE_SRC_TENSOR_H_
 
+#include <math.h>
 #include <memory>
 #include <vector>
 #include <string>
@@ -24,6 +25,7 @@
 #include <functional>
 #include <atomic>
 #include "include/ms_tensor.h"
+#include "ir/format.h"
 #include "src/runtime/inner_allocator.h"
 
 #include "src/common/log_adapter.h"
@@ -56,7 +58,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   };
   Tensor() = default;
 
-  Tensor(TypeId data_type, std::vector<int> shape, const schema::Format &format = schema::Format::Format_NHWC,
+  Tensor(TypeId data_type, std::vector<int> shape, const mindspore::Format &format = mindspore::NHWC,
          Category category = VAR);
 
   Tensor(const Tensor &tensor) = delete;
@@ -133,9 +135,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_category(Category category) { this->category_ = category; }
 
-  void set_format(schema::Format format) { this->format_ = format; }
+  void set_format(mindspore::Format format) override { this->format_ = format; }
 
-  schema::Format format() const { return this->format_; }
+  mindspore::Format format() const override { return this->format_; }
 
   virtual int ref_count() const { return ref_count_; }
 
@@ -196,6 +198,27 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_own_data(bool own_data) { this->own_data_ = own_data; }
 
+  template <typename T>
+  int Scale(float scale) {
+    T cast_scale = static_cast<T>(scale);
+    auto data = reinterpret_cast<T *>(data_c());
+    if (data == nullptr) {
+      return RET_ERROR;
+    }
+    int length = ElementsNum();
+    for (int i = 0; i < length; i++) {
+      data[i] *= cast_scale;
+    }
+    scale_ *= scale;
+    return RET_OK;
+  }
+
+  float get_scale() const { return this->scale_; }
+
+  void set_scale(float scale) { this->scale_ = scale; }
+
+  bool IsScale() const { return (std::fabs(this->scale_ - 1.0f) > 1.0e-05); }
+
  private:
   template <typename T>
   std::string DataToString(void *data, size_t data_number) const {
@@ -215,15 +238,16 @@ class Tensor : public mindspore::tensor::MSTensor {
   void *data_ = nullptr;
   TypeId data_type_;
   std::vector<int> shape_;
-  schema::Format format_;
+  mindspore::Format format_;
   Category category_;
-  std::atomic_int ref_count_ = 0;
-  int init_ref_count_ = 0;
+  std::atomic_int ref_count_ = {0};
+  size_t init_ref_count_ = 0;
   std::vector<QuantArg> quant_params_;
   std::vector<float> quant_clusters_;
   AllocatorPtr allocator_ = nullptr;
   Tensor *root_tensor_ = nullptr;
   bool own_data_{false};
+  float scale_ = 1.0f;
 };
 
 inline size_t DataTypeSize(const TypeId type) {

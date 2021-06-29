@@ -21,7 +21,7 @@ namespace mindspore {
 namespace kernel {
 void MirrorPadCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   std::string mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
-  dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (mode == "REFLECT") {
     mode_ = 0;
   } else if (mode == "SYMMETRIC") {
@@ -90,7 +90,7 @@ bool MirrorPadCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, c
   } else if (dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "Data type is " << TypeIdLabel(dtype_) << "is not support.";
+    MS_LOG(EXCEPTION) << "Data type is " << TypeIdLabel(dtype_) << " which is not supported.";
   }
   return true;
 }
@@ -105,7 +105,7 @@ void MirrorPadCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   const int64_t old_channel = input_shape_[1];
   const int64_t old_height = input_shape_[2];
   const int64_t old_width = input_shape_[3];
-  int64_t dim_offset = SizeToLong(output_shape_.size()) - 2;
+  size_t dim_offset = output_shape_.size() - 2;
 
   const int64_t padded_height = output_shape_[dim_offset];
   const int64_t padded_width = output_shape_[dim_offset + 1];

@@ -62,10 +62,12 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
         >>> class MyCell(nn.Cell):
         ...    def __init__(self):
         ...        super(MyCell, self).__init__()
-        ...        self.relu = P.ReLU()
+        ...        self.relu = ops.ReLU()
         ...
         ...    def construct(self, x):
         ...        return self.relu(x)
@@ -331,7 +333,7 @@ class Cell(Cell_):
             _pynative_exec.leave_construct(self)
         return output
 
-    def check_construct_args(self, *inputs, **kwargs):
+    def _check_construct_args(self, *inputs, **kwargs):
         """Check the args needed by the function construct"""
         if kwargs:
             raise ValueError("For 'graph' mode, the outermost network does not support passing "
@@ -365,7 +367,7 @@ class Cell(Cell_):
             inputs = bound_args.args
             kwargs = bound_args.kwargs
         if context.get_context("mode") == context.GRAPH_MODE:
-            self.check_construct_args(*inputs, **kwargs)
+            self._check_construct_args(*inputs, **kwargs)
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
             out = self.compile_and_run(*inputs)
@@ -611,7 +613,7 @@ class Cell(Cell_):
         Compiles cell.
 
         Args:
-            inputs (tuple): Input parameters.
+            inputs (tuple): Inputs of the Cell object.
         """
         _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
 
@@ -620,7 +622,7 @@ class Cell(Cell_):
         Compiles and runs cell.
 
         Args:
-            inputs (tuple): Input parameters.
+            inputs (tuple): Inputs of the Cell object.
 
         Returns:
             Object, the result of executing.
@@ -686,8 +688,13 @@ class Cell(Cell_):
         """
         Cast parameter according to auto mix precision level in pynative mode.
 
+        This interface is currently used in the case of auto mix precision and usually need not to be used explicitly.
+
         Args:
-            param (Parameter): The parameter to cast.
+            param (Parameter): Parameters, the type of which should be cast.
+
+        Returns:
+            Parameter, the input parameter with type automatically casted.
         """
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp32'):
@@ -729,7 +736,11 @@ class Cell(Cell_):
         return None
 
     def remove_redundant_parameters(self):
-        """Remove the redundant parameters"""
+        """
+        Remove the redundant parameters.
+
+        This interface usually need not to be used explicitly.
+        """
         cells = self.cells_and_names()
         for _, cell in cells:
             params = cell._params.items()
@@ -786,14 +797,24 @@ class Cell(Cell_):
         for _, cell in cells:
             params = cell._params.items()
             for param_name, param in params:
-                cell._params[param_name] = _updata(param)
+                if not auto_parallel_mode:
+                    cell._params[param_name] = _updata(param)
+                    continue
+                if param.name in self.parallel_parameter_name_list:
+                    cell._params[param_name] = _updata(param)
             cell_dict = cell.__dict__
             for key in cell_dict:
                 if isinstance(cell_dict[key], ParameterTuple):
                     param_tuple = cell_dict[key]
                     new_param_tuple = []
                     for param in param_tuple:
-                        new_param_tuple.append(_updata(param))
+                        if not auto_parallel_mode:
+                            new_param_tuple.append(_updata(param))
+                            continue
+                        if param.name in self.parallel_parameter_name_list:
+                            new_param_tuple.append(_updata(param))
+                        else:
+                            new_param_tuple.append(param)
                     cell.__dict__[key] = ParameterTuple(new_param_tuple)
         return replace
 
@@ -830,7 +851,7 @@ class Cell(Cell_):
         Adds the given prefix to the names of parameters.
 
         Args:
-            prefix (str): The prefix string.
+            prefix (str): The prefix string. Default: ''.
             recurse (bool): Whether contains the parameters of subcells. Default: True.
         """
 
@@ -878,6 +899,9 @@ class Cell(Cell_):
             expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
+        Returns:
+            Iteration, all parameters at the Cell.
+
         Examples:
             >>> net = Net()
             >>> parameters = []
@@ -899,12 +923,15 @@ class Cell(Cell_):
         """
         Returns an iterator over cell parameters.
 
-        Includes the parameter's name  and itself.
+        Includes the parameter's name and itself.
 
         Args:
             name_prefix (str): Namespace. Default: ''.
             expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
+
+        Returns:
+            Iteration, all the names and corresponding parameters in the cell.
 
         Examples:
             >>> n = Net()
@@ -943,6 +970,9 @@ class Cell(Cell_):
             cells (str): Cells to iterate over. Default: None.
             name_prefix (str): Namespace. Default: ''.
 
+        Returns:
+            Iteration, all the child cells and corresponding names in the cell.
+
         Examples:
             >>> n = Net()
             >>> names = []
@@ -966,7 +996,12 @@ class Cell(Cell_):
                     yield ele
 
     def cells(self):
-        """Returns an iterator over immediate cells."""
+        """
+        Returns an iterator over immediate cells.
+
+        Returns:
+            Iteration, all the child cells in the cell.
+        """
         return self.name_cells().values()
 
     def _set_scope(self, name):
@@ -991,7 +1026,12 @@ class Cell(Cell_):
                 yield key, value
 
     def get_scope(self):
-        """Returns the scope of a cell object in one network."""
+        """
+        Returns the scope of a cell object in one network.
+
+        Returns:
+            String, scope of the cell.
+        """
         return self._scope
 
     def generate_scope(self):
@@ -1004,6 +1044,9 @@ class Cell(Cell_):
         Returns an iterator over all cells in the network.
 
         Include name of the cell and cell itself.
+
+        Returns:
+            Dict[String, Cell], all the child cells and corresponding names in the cell.
         """
         value_set = set()
         cells = OrderedDict()
@@ -1050,6 +1093,9 @@ class Cell(Cell_):
             dst_type (:class:`mindspore.dtype`): Transfer Cell to Run with dst_type.
                 dst_type can be `mindspore.dtype.float16` or `mindspore.dtype.float32`.
 
+        Returns:
+            Cell, the cell itself.
+
         Raises:
             ValueError: If dst_type is not float32 nor float16.
         """
@@ -1057,6 +1103,7 @@ class Cell(Cell_):
             raise ValueError("dst_type should inside float32 or float16.")
         flags = {'fp16': dst_type == mstype.float16, 'fp32': dst_type == mstype.float32}
         self.add_flags_recursive(**flags)
+        self._add_init_args(**flags)
         return self
 
     def set_acc(self, acc_type):
@@ -1072,6 +1119,9 @@ class Cell(Cell_):
 
         Args:
             acc_type (str): accelerate algorithm.
+
+        Returns:
+            Cell, the cell itself.
 
         Raises:
             ValueError: If acc_type is not in the algorithm library.
@@ -1091,6 +1141,9 @@ class Cell(Cell_):
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
                 True, cell will construct backward network in pynative mode. Default: True.
+
+        Returns:
+            Cell, the cell itself.
         """
         self.requires_grad = requires_grad
         return self
@@ -1105,6 +1158,9 @@ class Cell(Cell_):
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
+
+        Returns:
+            Cell, the cell itself.
         """
         if mode is False:
             self._phase = 'predict'
@@ -1217,7 +1273,7 @@ class Cell(Cell_):
         elif not self._scope is None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
-    def recompute(self, mode=True):
+    def recompute(self, mode=True, output_recompute=False):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive
         set recomputed feeds into some backward nodes for computing gradient, rather than storing the
@@ -1232,13 +1288,18 @@ class Cell(Cell_):
 
         Args:
             mode (bool): Specifies whether the cell is recomputed. Default: True.
+            output_recompute (bool): Specifies whether the output of this cell is recomputed when
+                the mode is true. Note that when the mode is false, this arg is not working. Default: False.
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise TypeError("Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
+        Validator.check_bool(output_recompute)
         self._set_recompute_scope(mode)
+        if mode and not output_recompute:
+            self.add_flags(output_no_recompute=True)
         for cell in self.cells():
-            cell.recompute(mode)
+            cell.recompute(mode, True)
 
 
 class GraphKernel(Cell):
@@ -1258,7 +1319,7 @@ class GraphKernel(Cell):
         flags (dict) : Set graph flags. Default: None.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Relu(nn.GraphKernel):

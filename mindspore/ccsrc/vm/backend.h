@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -35,14 +36,14 @@
 namespace mindspore {
 namespace compile {
 using OpRunInfo = session::OpRunInfo;
+using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
 using GraphCompiler = runtime::GraphCompiler;
 using GraphCompilerInfo = runtime::GraphCompilerInfo;
 using ControlNodeParser = runtime::ControlNodeParser;
-using FrontToBackendNodeWithContext = runtime::FrontToBackendNodeWithContext;
-using FuncGraphToParameter = runtime::FuncGraphToParameter;
-using HostParameterToWeight = runtime::HostParameterToWeight;
+using ControlNodeParserPtr = runtime::ControlNodeParserPtr;
+
 enum SwitchCondStatus {
   kCondOk = 0,
   kCondAlreadyRun,
@@ -113,22 +114,30 @@ class MindRTBackend : public Backend {
                                 std::vector<tensor::TensorPtr> *input_tensors);
 
   // Run Graph in the graph mode.
-  VectorRef RunGraph(const ActorInfo &actor_info, const VectorRef &args);
+  void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
 
   // Run Graph in the pyNative mode.
-  VectorRef RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info, const std::vector<int64_t> *tensors_mask,
-                     const std::vector<tensor::TensorPtr> *input_tensors);
+  void RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info, const std::vector<int64_t> *tensors_mask,
+                const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs);
+#ifdef ENABLE_DEBUGGER
+  void SetDebugger() override;
+#endif
 
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
   void CompileGraph(const FuncGraphPtr &func_graph);
 
+  // Restore the outputs tuple by the origin funcGraph output node and output tensors.
+  void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
+                        size_t *output_position, VectorRef *outputs);
+
   // Construct the GraphCompilerInfo by the compilation results of graph, used in Graph mode.
   std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
 
   // Construct the GraphCompilerInfo by the compilation results of graph, used in PyNative mode.
-  std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const std::vector<int64_t> *tensors_mask,
+  std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const ActorInfo &actor_info,
+                                                                const std::vector<int64_t> *tensors_mask,
                                                                 const std::vector<tensor::TensorPtr> *input_tensors);
 
   // Split complete kernel graph to single op graph in PyNative back
@@ -139,12 +148,13 @@ class MindRTBackend : public Backend {
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
   // the corresponding device_context.
-  std::unordered_map<GraphId, DeviceContext *> graph_id_to_device_context_;
-  std::unordered_map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
+  std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
+  std::map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
   std::vector<AnfNodePtr> control_nodes_;
 
   std::unordered_map<ActorInfo, std::unique_ptr<GraphCompilerInfo>> actor_to_graph_compiler_info_;
 
+  FuncGraphPtr root_graph_;
   GraphPartitionPtr graph_partition_;
   std::shared_ptr<GraphCompiler> graph_compiler_;
   std::string device_name_;

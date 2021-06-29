@@ -342,11 +342,12 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
 void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(comm_node);
   MS_EXCEPTION_IF_NULL(param_node);
+  ParameterPtr param;
   if (IsPrimitiveCNode(param_node, prim::kPrimReceive)) {
-    MS_LOG(WARNING) << "The mirror of Receive does not support fusion type now.";
-    return;
+    param = param_node->user_data<AnfNode>(PIPELINE_PARAM)->cast<ParameterPtr>();
+  } else {
+    param = param_node->cast<ParameterPtr>();
   }
-  auto param = param_node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param);
   auto prim = GetValueNode<PrimitivePtr>(comm_node->input(0));
   MS_EXCEPTION_IF_NULL(prim);
@@ -370,6 +371,22 @@ void AddCommOpMeanFlag(const CNodePtr &comm_node) {
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   attrs[MEAN_FLAG] = MakeValue<bool>(mean_flag);
   prim->SetAttrs(attrs);
+}
+
+void AddCommOpParamFlag(const CNodePtr &comm_node) {
+  MS_EXCEPTION_IF_NULL(comm_node);
+  auto graph = comm_node->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_users = manager->node_users()[comm_node->input(1)];
+  for (auto &node_user : node_users) {
+    if (IsPrimitiveCNode(node_user.first, prim::kPrimSend)) {
+      auto prim = GetCNodePrimitive(comm_node);
+      prim->AddAttr(PARAMETER_MICRO, MakeValue(0));
+      return;
+    }
+  }
 }
 
 Operator CreateAllGatherOp(const std::string &group) {
@@ -411,6 +428,26 @@ Operator CreateMiniStepAllGatherOp(const std::string &group) {
   return op;
 }
 
+Operator CreateMicroStepAllGatherOp(const std::string &group) {
+  bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
+
+  OperatorName operator_name = MICRO_STEP_ALL_GATHER;
+  ValuePtr attr0_value = MakeValue(group);  // group
+  Attr attr0 = std::make_pair(GROUP, attr0_value);
+  ValuePtr attr1_value = MakeValue(mean_flag);  // mean_flag
+  Attr attr1 = std::make_pair(MEAN_FLAG, attr1_value);
+  OperatorAttrs operator_attrs;
+  operator_attrs.push_back(attr0);
+  operator_attrs.push_back(attr1);
+
+  OperatorParams operator_param;
+  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+
+  Operator op = std::make_pair(operator_name, operator_arg);
+  MS_LOG(INFO) << "Create MICRO_STEP_ALL_GATHER success, the group is " << group;
+  return op;
+}
+
 // use for get tensor slice
 Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout) {
   Shape tensor_map = tensor_layout.tensor_map().array();
@@ -438,6 +475,7 @@ OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
   OperatorVector op_for_weight;
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
+  int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
   ValuePtr attr0_value = MakeValue(group_name);
   ValuePtr attr1_value = MakeValue(SizeToLong(dev_num));
@@ -459,6 +497,8 @@ OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
     Attr attr3 = std::make_pair(GRAD_ACCUMULATION_STEP, attr3_value);
     operator_attrs.push_back(attr3);
     MS_LOG(INFO) << "The grad accumulation step is " << grad_accumulation_step << ", use mini step mirror";
+  } else if (split_stage_num > 1) {
+    operator_name = MIRROR_MICRO_STEP_OPERATOR;
   } else {
     operator_name = MIRROR_OPERATOR;
   }
@@ -557,7 +597,7 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, s
     MS_LOG(INFO) << "Parallel optimizer: create allgather group " << allgather_group.name();
   }
   // save in tensor_layout for strategy ckpt
-  auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_integrated_save();
+  auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
   if (!integrated_save) {
     tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
     int64_t opt_weight_shard_step =
@@ -1561,8 +1601,11 @@ Status OperatorInfo::InferAsLossDivisor() {
     return SUCCESS;
   }
 
-  as_loss_divisor_ = ComputeRepeatDeviceNumByTensorMap(dev_matrix_shape_, outputs_tensor_map_[0]);
-  MS_LOG(INFO) << name_ << ": the dev matrix shape is " << ShapeToString(dev_matrix_shape_)
+  if (out_dev_matrix_shape_.empty()) {
+    out_dev_matrix_shape_ = dev_matrix_shape_;
+  }
+  as_loss_divisor_ = ComputeRepeatDeviceNumByTensorMap(out_dev_matrix_shape_, outputs_tensor_map_[0]);
+  MS_LOG(INFO) << name_ << ": the dev matrix shape is " << ShapeToString(out_dev_matrix_shape_)
                << ", the output tensor map is " << ShapeToString(outputs_tensor_map_[0]) << ", loss divisor is "
                << as_loss_divisor_;
   return SUCCESS;
@@ -1692,6 +1735,93 @@ Status OperatorInfo::GenerateStrategies(int64_t stage_id) {
     }
   }
   return SUCCESS;
+}
+
+int64_t OperatorInfo::GetIntAttr(const std::string &attr_name) {
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<Int64Imm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+  }
+
+  return attr_iter->second->cast<Int64ImmPtr>()->value();
+}
+
+bool OperatorInfo::GetBoolAttr(const std::string &attr_name) {
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<BoolImm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+  }
+
+  return attr_iter->second->cast<BoolImmPtr>()->value();
+}
+
+std::string OperatorInfo::GetStringAttr(const std::string &attr_name) {
+  std::string string_attr;
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<StringImm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not string";
+  }
+
+  string_attr = attr_iter->second->cast<StringImmPtr>()->value();
+  return string_attr;
+}
+
+std::vector<int64_t> OperatorInfo::GetTupleIntAttr(const std::string &attr_name) {
+  std::vector<int64_t> tuple_attr;
+  auto tuple_attr_iter = attrs_.find(attr_name);
+  if (tuple_attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(tuple_attr_iter->second);
+  tuple_attr = GetValue<std::vector<int64_t>>(tuple_attr_iter->second);
+
+  return tuple_attr;
+}
+
+float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
+  auto attr_iter = attrs_.find(attr_name);
+  if (attr_iter == attrs_.end()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(attr_iter->second);
+  if (!attr_iter->second->isa<FP32Imm>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not float";
+  }
+
+  return attr_iter->second->cast<FP32ImmPtr>()->value();
+}
+
+std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue) {
+  MS_EXCEPTION_IF_NULL(sequeue);
+  std::vector<ValuePtr> ret;
+  if (!sequeue->isa<ValueTuple>() && !sequeue->isa<ValueList>()) {
+    MS_LOG(ERROR) << "The arg is not value tuple or value list";
+    return ret;
+  }
+
+  if (sequeue->isa<ValueTuple>()) {
+    auto val_tuple = sequeue->cast<ValueTuplePtr>();
+    return val_tuple->value();
+  }
+  auto val = sequeue->cast<ValueListPtr>();
+  return val->value();
 }
 }  // namespace parallel
 }  // namespace mindspore

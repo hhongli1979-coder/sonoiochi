@@ -200,9 +200,11 @@ class HcclParser:
         info_set = set()
         for item in communication_info:
             # index0:step_num,index1:communication_cost,index2:communication_wait_cost,index3:link_info
-            info_set.add(item[0])
+            if item[0].isdigit():
+                info_set.add(int(item[0]))
         info_set = sorted(info_set)
         for item in info_set:
+            item = str(item)
             step_communication_info = [info for info in communication_info if info[0] == item]
             step_communication_cost = sum([i[1] for i in step_communication_info])
             step_communication_wait_cost = sum([i[2] for i in step_communication_info])
@@ -213,6 +215,15 @@ class HcclParser:
 
     def _calculate_communication_operator_iter_cost(self, file_path):
         """Calculate the time-consuming of communication operator in one execution round."""
+        def _inner_calculate_communication_operator_iter_cost(events):
+            total_notify_wait = self._calculate_notify_wait_time(events)
+            # Divide information by src dst rank_id.
+            src_dst_dict = self._divide_communication_info_by_src_dst_rank(events)
+            src_dst_link_info = self._calculate_src_dst_link_info(src_dst_dict)
+            communication_cost, communication_wait = self._calculate_device_communication_cost(src_dst_link_info)
+            total_notify_wait -= communication_wait
+            return [communication_cost, total_notify_wait, src_dst_link_info]
+
         file_path = self._validate_file_path(file_path)
         with open(file_path, 'r') as src_file:
             try:
@@ -223,13 +234,20 @@ class HcclParser:
         trace_events = operator_info.get("traceEvents")
         operator_timestamp = trace_events[0].get("ts", 0)
         step_id = self._calculate_the_step_by_timestamp(operator_timestamp)
-        total_notify_wait = self._calculate_notify_wait_time(trace_events)
-        # Divide information by src dst rank_id.
-        src_dst_dict = self._divide_communication_info_by_src_dst_rank(trace_events)
-        src_dst_link_info = self._calculate_src_dst_link_info(src_dst_dict)
-        communication_cost, communication_wait = self._calculate_device_communication_cost(src_dst_link_info)
-        total_notify_wait -= communication_wait
-        return [step_id, communication_cost, total_notify_wait, src_dst_link_info]
+        # Statistics of communication operators in all streams.
+        total_communication_operator_iter_cost = \
+            _inner_calculate_communication_operator_iter_cost(trace_events)
+        # Statistics of communication operators in mainstream.
+        threads_dict = self._divide_communication_info_by_thread(trace_events)
+        # The largest value is mainstream.
+        major_thread = sorted(threads_dict, reverse=True)[0]
+        major_thread_trace_events = threads_dict.get(major_thread)
+        mainstream_communication_operator_iter_cost = \
+            _inner_calculate_communication_operator_iter_cost(major_thread_trace_events)
+        # index0:communication_cost,index1:communication_wait_cost,index2:link_info
+        return [step_id, mainstream_communication_operator_iter_cost[0],
+                mainstream_communication_operator_iter_cost[1],
+                total_communication_operator_iter_cost[2]]
 
     def _divide_communication_info_by_thread(self, trace_events: list):
         """Divide information by thread."""
@@ -250,6 +268,15 @@ class HcclParser:
             dst_rank = item.get("args").get("dst rank")
             if src_rank is None or dst_rank is None:
                 continue
+
+            # When the SDMA operation is in the card,
+            # the source card or destination card is 0xffffffff, and it needs to be converted to localrank.
+            if int(src_rank) == int('0xffffffff', 16):
+                src_rank = dst_rank
+
+            if int(dst_rank) == int('0xffffffff', 16):
+                dst_rank = src_rank
+
             if item.get("args").get("transport type") == CommunicationInfo.LOCAL.value:
                 item["args"]["src rank"] = dst_rank
                 item["args"]["dst rank"] = src_rank
@@ -358,7 +385,7 @@ class HcclParser:
         rdma_communication_wait_time = rdma_communication_wait_time/1e3
         rdma_communication_size = rdma_communication_size/1e3
         rdma_communication_time = rdma_communication_time/1e3
-        rdma_bandwidth = rdma_communication_size/rdma_communication_time/1e3 \
+        rdma_bandwidth = rdma_communication_size/(rdma_communication_time/1e3) \
             if rdma_communication_size else 0
 
         return [rdma_communication_time, rdma_communication_size, rdma_bandwidth, rdma_communication_wait_time]
@@ -384,7 +411,7 @@ class HcclParser:
         # The unit of sdma_communication_size is k_byte and The unit of sdma_communication_time is ms.
         sdma_communication_time = sdma_communication_time/1e3
         sdma_communication_size = sdma_communication_size/1e3
-        sdma_bandwidth = sdma_communication_size/sdma_communication_time/1e3 \
+        sdma_bandwidth = sdma_communication_size/(sdma_communication_time/1e3) \
             if sdma_communication_size else 0
         return [sdma_communication_time, sdma_communication_size, sdma_bandwidth]
 

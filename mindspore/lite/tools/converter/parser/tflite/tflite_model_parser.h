@@ -34,9 +34,9 @@ class TfliteModelParser : public ModelParser {
 
   ~TfliteModelParser() override = default;
 
-  FuncGraphPtr Parse(const converter::Flags &flag) override;
+  FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
 
-  int Tflite2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
+  static int Tflite2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;

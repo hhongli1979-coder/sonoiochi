@@ -37,6 +37,8 @@ enum NodeCommand {
   SCALE_OUT_DONE = 10;
   // This command is used to synchronize the scale in status of the cluster
   SCALE_IN_DONE = 11;
+  // This command is used to send user defined event.
+  SEND_EVENT = 12;
 }
 
 enum NodeRole {
@@ -71,7 +73,6 @@ message RegisterMessage {
 
 message RegisterRespMessage {
   string node_id = 1;
-  uint32 rank_id = 2;
 }
 
 message HeartbeatMessage {
@@ -96,6 +97,7 @@ enum ClusterState {
 
 message HeartbeatRespMessage {
   ClusterState cluster_state = 1;
+  repeated ServersMeta servers_meta = 2;
 }
 
 message FetchServersMessage {
@@ -110,7 +112,9 @@ message ServersMeta {
   uint32 rank_id = 1;
   string ip = 2;
   int32 port = 3;
-
+  bool is_alive = 4;
+  NodeRole role = 5;
+  string node_id = 6;
 }
 
 message SendMetadataMessage {
@@ -121,6 +125,8 @@ message SendMetadataMessage {
   int32 server_num = 3;
   // the current cluster state.
   ClusterState cluster_state = 4;
+  // The rank id of the node that received this message.
+  uint32 rank_id = 5;
 }
 
 message FinishMessage {
@@ -159,4 +165,15 @@ message ScaleOutDoneMessage {
 // This message is sent to the scheduler to notify the completion of scale out
 message ScaleInDoneMessage {
   string node_id = 1;
+}
+
+// This message is sent by the worker/server to the scheduler, and the scheduler is broadcast the event to all other nodes.
+message EventMessage {
+  uint32 event = 1;
+  string node_id = 2;
+}
+
+// scheduler broadcasts the event to all other nodes through this message
+message EventRespMessage {
+  uint32 event = 1;
 }

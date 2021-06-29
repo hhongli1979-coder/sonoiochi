@@ -109,7 +109,15 @@ void TcpClient::Init() {
   if (!PSContext::instance()->enable_ssl()) {
     buffer_event_ = bufferevent_socket_new(event_base_, -1, BEV_OPT_CLOSE_ON_FREE | BEV_OPT_THREADSAFE);
   } else {
+    MS_LOG(INFO) << "Enable ssl support.";
+
     SSL *ssl = SSL_new(SSLWrapper::GetInstance().GetSSLCtx(false));
+
+    X509 *cert = SSLWrapper::GetInstance().ReadCertFromFile(kCertificateChain);
+    if (!SSLWrapper::GetInstance().VerifyCertTime(cert)) {
+      MS_LOG(EXCEPTION) << "Verify cert time failed.";
+    }
+
     if (!SSL_CTX_use_certificate_chain_file(SSLWrapper::GetInstance().GetSSLCtx(false), kCertificateChain)) {
       MS_LOG(EXCEPTION) << "SSL use certificate chain file failed!";
     }
@@ -235,7 +243,7 @@ void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void
     SetTcpNoDelay(fd);
     MS_LOG(INFO) << "Client connected!";
   } else if (events & BEV_EVENT_ERROR) {
-    MS_LOG(WARNING) << "Client connected BEV_EVENT_ERROR!";
+    MS_LOG(WARNING) << "The client will retry to connect to the server!";
     if (tcp_client->disconnected_callback_) {
       tcp_client->disconnected_callback_();
     }

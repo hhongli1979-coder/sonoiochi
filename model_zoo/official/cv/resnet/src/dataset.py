@@ -400,7 +400,6 @@ def create_dataset4(dataset_path, do_train, repeat_num=1, batch_size=32, target=
 
     return data_set
 
-
 def _get_rank_info():
     """
     get rank size and rank id

@@ -56,7 +56,8 @@ void DataSourceActor::FetchData(OpContext<DeviceTensor> *context) {
 void DataSourceActor::SendOutput(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   // No output.
-  if ((output_data_arrows_.size() == 0) && (output_result_arrows_.size() == 0)) {
+  if ((output_data_arrows_.size() == 0) && (output_control_arrows_.size() == 0) &&
+      (output_result_arrows_.size() == 0)) {
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
 
@@ -80,6 +81,14 @@ void DataSourceActor::SendOutput(OpContext<DeviceTensor> *context) {
 
   // Send graph output result.
   SendResult(context);
+
+  // Send output control.
+  if (output_control_arrows_.size() > 0) {
+    auto source_aid = const_cast<AID *>(&GetAID());
+    for (auto &output_control : output_control_arrows_) {
+      Async(output_control, &OpActor::RunOpControl, source_aid, context);
+    }
+  }
 
   // Send recorder info.
   if (recorder_aid_ != nullptr) {
@@ -140,10 +149,16 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
   }
 
   // Copy data from device queue by data kernel launching.
-  auto ret =
-    device_context_->LaunchKernel(data_kernel_, launch_info_.inputs_, launch_info_.workspaces_, launch_info_.outputs_);
-  if (!ret) {
-    std::string error_info = "Launch kernel failed: " + data_kernel_->ToString();
+  try {
+    auto ret = device_context_->LaunchKernel(data_kernel_, launch_info_.inputs_, launch_info_.workspaces_,
+                                             launch_info_.outputs_);
+    if (!ret) {
+      std::string error_info = "Launch kernel failed: " + data_kernel_->ToString();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+  } catch (const std::exception &e) {
+    MsException::Instance().SetException();
+    std::string error_info = "Launch kernel exception: " + data_kernel_->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
@@ -162,7 +177,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 }
 
 void DeviceQueueDataSourceActor::SendDebugReq(OpContext<DeviceTensor> *context) {
-  Async(*debug_aid_, &DebugActor::Debug, data_kernel_, device_context_, context, &GetAID());
+  Async(*debug_aid_, &DebugActor::Debug, data_kernel_, &launch_info_, device_context_, context, &GetAID());
 }
 
 void DeviceQueueDataSourceActor::OnDebugFinish(OpContext<DeviceTensor> *context) {
@@ -241,6 +256,14 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cont
     auto &device_tensor = device_tensors[i];
     MS_EXCEPTION_IF_NULL(host_tensor);
     MS_EXCEPTION_IF_NULL(device_tensor);
+    auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(host_tensor->device_address());
+    if (tensor_device_address != nullptr) {
+      if (tensor_device_address.get() != device_tensor) {
+        MS_LOG(EXCEPTION) << "The device tensor of host queue node should be equal to device address of input tensor";
+      }
+      continue;
+    }
+
     if (!device_tensor->SyncHostToDevice(trans::GetRuntimePaddingShape(data_nodes_[i], 0),
                                          LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
                                          host_tensor->data_c(), host_tensor->device_info().host_format_)) {

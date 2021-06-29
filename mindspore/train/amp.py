@@ -13,16 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """Auto mixed precision."""
-from easydict import EasyDict as edict
-
 from .. import nn
 from .._checkparam import Validator as validator
 from .._checkparam import Rel
 from ..common import dtype as mstype
 from ..nn import acc
-from ..nn.wrap.cell_wrapper import _VirtualDatasetCell
+from ..nn.wrap.cell_wrapper import _VirtualDatasetCell, _TrainPipelineAccuStepCell
 from ..ops import functional as F
-from ..parallel._utils import _get_parallel_mode
+from ..parallel._utils import _get_parallel_mode, _get_pipeline_stages
 from .loss_scale_manager import DynamicLossScaleManager, LossScaleManager
 from ..context import ParallelMode
 from .. import context
@@ -126,26 +124,26 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', **kwargs):
             - O0: Do not change.
             - O2: Cast network to float16, keep batchnorm and `loss_fn` (if set) run in float32,
               using dynamic loss scale.
-            - O3: Cast network to float16, with additional property `keep_batchnorm_fp32=False`.
+            - O3: Cast network to float16, with additional property `keep_batchnorm_fp32=False` .
             - auto: Set to level to recommended level in different devices. Set level to O2 on GPU, Set
               level to O3 Ascend. The recommended level is choose by the export experience, cannot
               always general. User should specify the level for special network.
 
             O2 is recommended on GPU, O3 is recommended on Ascend.Property of `keep_batchnorm_fp32` , `cast_model_type`
-            and `loss_scale_manager` determined by `level` setting may be overwritten by settings in `kwargs`.
+            and `loss_scale_manager` determined by `level` setting may be overwritten by settings in `kwargs` .
 
-        cast_model_type (:class:`mindspore.dtype`): Supports `mstype.float16` or `mstype.float32`.If set, the network
-            will be casted to `cast_model_type`(`mstype.float16` or `mstype.float32`), but not to be casted to the type
-            determined by `level` setting.
-        keep_batchnorm_fp32 (bool): Keep Batchnorm run in `float32` when the network is set to cast to `float16`.
-            If set, the `level` setting will take no effect on this property.
+        cast_model_type (:class: `mindspore.dtype` ): Supports `mstype.float16` or `mstype.float32` . If set, the
+            network will be casted to `cast_model_type` ( `mstype.float16` or `mstype.float32` ), but not to be casted
+            to the type determined by `level` setting.
+        keep_batchnorm_fp32 (bool): Keep Batchnorm run in `float32` when the network is set to cast to `float16` . If
+            set, the `level` setting will take no effect on this property.
         loss_scale_manager (Union[None, LossScaleManager]): If None, not scale the loss, otherwise scale the loss by
-        `LossScaleManager`. If set, the `level` setting will take no effect on this property.
+            `LossScaleManager` . If set, the `level` setting will take no effect on this property.
     Raises:
-        1.Auto mixed precision only supported on device GPU and Ascend.If device is CPU, a `ValueError` exception
-            will be raised.
-        2.If device is CPU, property `loss_scale_manager` only can be set as `None` or `FixedLossScaleManager`(with
-            property `drop_overflow_update=False`), or a `ValueError` exception will be raised.
+        ValueError: Auto mixed precision only supported on device GPU and Ascend. If device is CPU, a `ValueError`
+            exception will be raised.
+        ValueError: If device is CPU, property `loss_scale_manager` only can be set as `None` or `FixedLossScaleManager`
+            (with property `drop_overflow_update=False` ), or a `ValueError` exception will be raised.
     """
     validator.check_value_type('network', network, nn.Cell)
     validator.check_value_type('optimizer', optimizer, (nn.Optimizer, acc.FreezeOpt))
@@ -162,23 +160,22 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', **kwargs):
 
     _check_kwargs(kwargs)
     config = dict(_config_level[level], **kwargs)
-    config = edict(config)
 
-    if config.cast_model_type == mstype.float16:
+    if config["cast_model_type"] == mstype.float16:
         network.to_float(mstype.float16)
 
-        if config.keep_batchnorm_fp32:
+        if config["keep_batchnorm_fp32"]:
             _do_keep_batchnorm_fp32(network)
 
     if loss_fn:
-        network = _add_loss_network(network, loss_fn, config.cast_model_type)
+        network = _add_loss_network(network, loss_fn, config["cast_model_type"])
 
     if _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
         network = _VirtualDatasetCell(network)
 
     loss_scale = 1.0
-    if config.loss_scale_manager is not None:
-        loss_scale_manager = config.loss_scale_manager
+    if config["loss_scale_manager"] is not None:
+        loss_scale_manager = config["loss_scale_manager"]
         loss_scale = loss_scale_manager.get_loss_scale()
         update_cell = loss_scale_manager.get_update_cell()
         if update_cell is not None:
@@ -190,5 +187,8 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', **kwargs):
             network = nn.TrainOneStepWithLossScaleCell(network, optimizer,
                                                        scale_sense=update_cell).set_train()
             return network
-    network = nn.TrainOneStepCell(network, optimizer, loss_scale).set_train()
+    if _get_pipeline_stages() > 1:
+        network = _TrainPipelineAccuStepCell(network, optimizer).set_train()
+    else:
+        network = nn.TrainOneStepCell(network, optimizer, loss_scale).set_train()
     return network

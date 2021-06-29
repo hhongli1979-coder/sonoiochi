@@ -172,7 +172,7 @@ void DuplexPipe::SignalHandler::SetAlarm(unsigned int interval_secs) const {
   alarm(interval_secs);
 }
 
-void DuplexPipe::SignalHandler::CancelAlarm() const { alarm(0); }
+void DuplexPipe::SignalHandler::CancelAlarm() const { (void)alarm(0); }
 
 void DuplexPipe::SignalHandler::SigAlarmHandler(int sig) {
   DP_INFO << "Signal: " << sig << ", child_pid_: " << child_pid_;
@@ -196,8 +196,7 @@ void DuplexPipe::SignalHandler::SigPipeHandler(int sig) {
   }
 }
 
-void DuplexPipe::SignalHandler::SigChildHandler(int sig) {
-  DP_INFO << "Signal: " << sig << ", child_pid_: " << child_pid_;
+void DuplexPipe::SignalHandler::SigChildHandler(int) {
   int status;
   if (child_pid_ != nullptr) {
     (void)waitpid(*child_pid_, &status, WNOHANG | WUNTRACED);

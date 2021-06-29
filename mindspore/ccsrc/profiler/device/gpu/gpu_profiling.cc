@@ -25,6 +25,7 @@
 #include "pybind_api/api_register.h"
 #include "utils/log_adapter.h"
 #include "utils/utils.h"
+#include "runtime/framework/actor/actor_common.h"
 
 namespace mindspore {
 namespace profiler {
@@ -432,6 +433,8 @@ void GPUProfiler::OpDataProducerBegin(const std::string op_name, void *stream) {
     op_cupti_time_start_ = GetCUPTITimeStamp();
   }
   SetRunTimeData(op_name, stream);
+
+  if (IsMindRTUsed()) RecordOneStepStartEndInfo(op_name);
 }
 
 void GPUProfiler::OpDataProducerEnd() {
@@ -487,13 +490,36 @@ void GPUProfiler::SaveProfileData() {
   if (profile_data_path_.empty()) {
     MS_LOG(WARNING) << "Profile data path is empty, skip save profile data.";
   } else {
-    GpuDataSaver dataSaver;
-    dataSaver.SetStepTraceOpName(step_trace_op_name);
+    GpuDataSaver dataSaver(step_trace_op_name, all_step_start_end_info_);
     dataSaver.ParseOpInfo(op_info_map_);
     dataSaver.ParseEvent(events_);
     dataSaver.WriteFile(profile_data_path_, base_time_);
     SaveExtraProfileData();
   }
+}
+
+void GPUProfiler::RecordOneStepStartEndInfo() {
+  std::lock_guard<std::mutex> locker(record_mutex_);
+  step_start_end_info_.iter_end_timestamp = GetCUPTITimeStamp();
+  all_step_start_end_info_.push_back(step_start_end_info_);
+  step_start_end_info_.iter_start_op_name = "";
+  step_start_end_info_.fp_start_op_name = "";
+}
+
+void GPUProfiler::RecordOneStepStartEndInfo(const std::string op_name) {
+  std::lock_guard<std::mutex> locker(record_mutex_);
+  if (step_start_end_info_.iter_start_op_name.empty()) {
+    step_start_end_info_.iter_start_op_name = op_name;
+    step_start_end_info_.fp_start_op_name = op_name;
+  }
+
+  std::string fp_start_op_name = step_start_end_info_.fp_start_op_name;
+
+  auto op_type_begin_iter = fp_start_op_name.rfind('/') + 1;
+  auto op_type_end_iter = fp_start_op_name.rfind('-');
+  auto op_type = fp_start_op_name.substr(op_type_begin_iter, op_type_end_iter - op_type_begin_iter);
+  if (op_type == "InitDataSetQueue" || op_type == "GetNext") step_start_end_info_.fp_start_op_name = op_name;
+  step_start_end_info_.iter_end_op_name = op_name;
 }
 
 void GPUProfiler::ClearInst() {
@@ -520,7 +546,12 @@ void CUPTIAPI ActivityAllocBuffer(uint8_t **buffer, size_t *size, size_t *maxNum
 
 void CUPTIAPI ActivityProcessBuffer(CUcontext ctx, uint32_t streamId, uint8_t *buffer, size_t size, size_t validSize) {
   PROFILER_ERROR_IF_NULLPTR(buffer);
-  GPUProfiler::GetInstance()->ProcessBuffer(ctx, streamId, buffer, size, validSize);
+  auto gpu_profiler_inst = GPUProfiler::GetInstance();
+  if (gpu_profiler_inst == nullptr) {
+    MS_LOG(ERROR) << "GPU profiler instance is nullptr";
+    return;
+  }
+  gpu_profiler_inst->ProcessBuffer(ctx, streamId, buffer, size, validSize);
 }
 
 void ProcessActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record, CUpti_ActivityMemcpy *memcpy) {
@@ -673,6 +704,7 @@ void GPUProfiler::HandleActivityRecord(CUpti_Activity *record) {
 void GPUProfiler::SetStepTraceOpName(ProfilingTraceInfo trace_op_name) { step_trace_op_name = trace_op_name; }
 
 void GPUProfiler::RegisterProfilingOp(std::shared_ptr<ProfilingOp> node) {
+  PROFILER_ERROR_IF_NULLPTR(node);
   if (profiling_op_.find(node->Name()) != profiling_op_.end()) {
     return;
   }
@@ -681,6 +713,8 @@ void GPUProfiler::RegisterProfilingOp(std::shared_ptr<ProfilingOp> node) {
 }
 
 void CUPTIAPI GPUProfiler::AllocBuffer(uint8_t **buffer, size_t *size, size_t *maxNumRecords) {
+  PROFILER_ERROR_IF_NULLPTR(size);
+  PROFILER_ERROR_IF_NULLPTR(maxNumRecords);
   int stat = posix_memalign(reinterpret_cast<void **>(buffer), ALIGN_SIZE, BUF_SIZE);
   if (stat) {
     MS_LOG(ERROR) << "Out of memory, activity buffer alloc failed.";

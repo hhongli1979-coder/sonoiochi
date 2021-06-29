@@ -87,7 +87,7 @@ class DeviceContext {
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
 
   // Infer kernel shape and update abstract info for dynamic shape kernel.
-  virtual void UpdateKernelDynamicShape(const CNodePtr &kernel) const { AnfAlgo::InferShape(kernel); }
+  virtual void UpdateDynamicShape(const CNodePtr &kernel) const { AnfAlgo::InferShape(kernel); }
 
   // Launch a kernel via 'KernelMod' of the kernel.
   virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
@@ -101,6 +101,9 @@ class DeviceContext {
 
   // Get device_context_key_ to obtain device name and device id.
   const DeviceContextKey &device_context_key() const { return device_context_key_; }
+
+  // Get rank id for distributed training.
+  virtual uint32_t GetRankID() const { return 0; }
 
   // Create and initialize bucket for every allreduce operator. Bucket is used in PyNative distributed training mode,
   // one bucket handles all resource to launch and sync allreduce operator.

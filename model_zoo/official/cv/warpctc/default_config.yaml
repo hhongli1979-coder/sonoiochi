@@ -36,6 +36,10 @@ checkpoint_path: None
 file_name: "warpctc"
 ckpt_file: ""
 file_format: "MINDIR"
+#310infer-related
+dataset_path: ""
+result_path: ""
+label_path: ""
 
 ---
 
@@ -59,4 +63,5 @@ ckpt_file: "required, warpctc ckpt file."
 file_format: "file format, choose from AIR, MINDIR, and default is MINDIR"
 
 
-
+---
+device_target: ['Ascend', 'CPU', 'GPU']

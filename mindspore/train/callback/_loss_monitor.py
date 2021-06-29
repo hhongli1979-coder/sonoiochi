@@ -30,10 +30,10 @@ class LossMonitor(Callback):
         If per_print_times is 0, do not print loss.
 
     Args:
-        per_print_times (int): Print the loss each every time. Default: 1.
+        per_print_times (int): Print the loss each every seconds. Default: 1.
 
     Raises:
-        ValueError: If print_step is not an integer or less than zero.
+        ValueError: If per_print_times is not an integer or less than zero.
     """
 
     def __init__(self, per_print_times=1):

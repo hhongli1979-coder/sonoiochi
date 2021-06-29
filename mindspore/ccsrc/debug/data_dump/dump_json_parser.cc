@@ -127,10 +127,12 @@ void DumpJsonParser::CopyJsonToDir(uint32_t rank_id) {
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed in CopyJsonDir.";
     }
-    std::ofstream json_copy(realpath.value());
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_copy(file_path);
     json_copy << json_file.rdbuf();
     json_copy.close();
-    ChangeFileMode(realpath.value(), S_IRUSR);
+    ChangeFileMode(file_path, S_IRUSR);
   }
 }
 
@@ -151,10 +153,12 @@ void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed in CopyHcclJsonToDir.";
   } else {
-    std::ofstream json_copy(realpath.value());
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_copy(file_path);
     json_copy << json_file.rdbuf();
     json_copy.close();
-    ChangeFileMode(realpath.value(), S_IRUSR);
+    ChangeFileMode(file_path, S_IRUSR);
   }
 }
 
@@ -170,11 +174,13 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     ms_info["device_target"] = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    ms_info["ms_version"] = "1.2.0";
-    std::ofstream json_create(realpath.value());
+    ms_info["ms_version"] = "1.3.0";
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_create(file_path);
     json_create << ms_info;
     json_create.close();
-    ChangeFileMode(realpath.value(), S_IRUSR);
+    ChangeFileMode(file_path, S_IRUSR);
   }
 }
 
@@ -192,30 +198,24 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     MS_LOG(ERROR) << "Get real path failed.";
     return false;
   }
-  std::ofstream fd;
-  fd.open(realpath.value(), std::ios::binary | std::ios::out);
+  const std::string file_path = realpath.value();
+  ChangeFileMode(file_path, S_IWUSR);
+  std::ofstream fd(file_path, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
-    MS_LOG(ERROR) << "Open file " << realpath.value() << " fail.";
+    MS_LOG(ERROR) << "Open file " << file_path << " failed.";
     return false;
   }
   std::string npy_header = GenerateNpyHeader(shape, type);
-  fd << npy_header;
-  (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
-  fd.close();
+  if (!npy_header.empty()) {
+    fd << npy_header;
+    (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
+    fd.close();
+    ChangeFileMode(file_path, S_IRUSR);
+  }
   return true;
 }
 
 void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
-  auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
-  auto dump_mode = CheckJsonKeyExist(*common_dump_settings, kDumpMode);
-  auto path = CheckJsonKeyExist(*common_dump_settings, kPath);
-  auto net_name = CheckJsonKeyExist(*common_dump_settings, kNetName);
-  auto iteration = CheckJsonKeyExist(*common_dump_settings, kIteration);
-  auto input_output = CheckJsonKeyExist(*common_dump_settings, kInputOutput);
-  auto kernels = CheckJsonKeyExist(*common_dump_settings, kKernels);
-  auto support_device = CheckJsonKeyExist(*common_dump_settings, kSupportDevice);
-  auto op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
-
   // async_dump is enabled by default, if e2e dump is enabled it will override this
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -228,6 +228,20 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
     }
   }
 
+  auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
+  auto dump_mode = CheckJsonKeyExist(*common_dump_settings, kDumpMode);
+  auto path = CheckJsonKeyExist(*common_dump_settings, kPath);
+  auto net_name = CheckJsonKeyExist(*common_dump_settings, kNetName);
+  auto iteration = CheckJsonKeyExist(*common_dump_settings, kIteration);
+  auto input_output = CheckJsonKeyExist(*common_dump_settings, kInputOutput);
+  auto kernels = CheckJsonKeyExist(*common_dump_settings, kKernels);
+  auto support_device = CheckJsonKeyExist(*common_dump_settings, kSupportDevice);
+
+  nlohmann::detail::iter_impl<const nlohmann::json> op_debug_mode;
+  if (!e2e_dump_enabled_) {
+    op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
+  }
+
   ParseDumpMode(*dump_mode);
   ParseDumpPath(*path);
   ParseNetName(*net_name);
@@ -235,7 +249,9 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseInputOutput(*input_output);
   ParseKernels(*kernels);
   ParseSupportDevice(*support_device);
-  ParseOpDebugMode(*op_debug_mode);
+  if (!e2e_dump_enabled_) {
+    ParseOpDebugMode(*op_debug_mode);
+  }
 }
 
 void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
@@ -301,9 +317,9 @@ void DumpJsonParser::ParseDumpPath(const nlohmann::json &content) {
 void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
   CheckJsonStringType(content, kNetName);
   net_name_ = content;
-  if (!std::all_of(net_name_.begin(), net_name_.end(),
-                   [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_'; })) {
-    MS_LOG(EXCEPTION) << "Dump path only support alphabets, digit or {'-', '_'}, but got:" << net_name_;
+  if (net_name_.empty() || !std::all_of(net_name_.begin(), net_name_.end(),
+                                        [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_'; })) {
+    MS_LOG(EXCEPTION) << "net_name only supports alphabetic, digit, or {'-', '_'}, but got: " << net_name_;
   }
 }
 
@@ -311,8 +327,10 @@ void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   CheckJsonStringType(content, kIteration);
   if (e2e_dump_enabled_ || async_dump_enabled_) {
     iteration_ = content;
-    if (iteration_.empty()) {
-      MS_LOG(EXCEPTION) << "In async dump settings json file, iteration is empty";
+    if (iteration_.empty() || (!std::all_of(iteration_.begin(), iteration_.end(), [](char c) {
+          return ::isdigit(c) || c == '-' || c == '|';
+        }) && iteration_ != "all")) {
+      MS_LOG(EXCEPTION) << "iteration only supports digits, {'-', '|'}, or just \"all\" but got: " << iteration_;
     }
   } else {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. Async or E2E should be enabled. ";
@@ -450,14 +468,14 @@ void DumpJsonParser::JudgeDumpEnabled() {
   if (!async_dump_enabled_ && !e2e_dump_enabled_) {
     MS_LOG(WARNING) << "Dump json parse failed. Dump not enabled";
   }
-
-  auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  if (support_devices_.find(device_id) == support_devices_.end()) {
-    async_dump_enabled_ = false;
-    e2e_dump_enabled_ = false;
-    MS_LOG(WARNING) << "Dump not enabled. device_id:" << device_id << " not support";
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kCPUDevice) {
+    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    if (support_devices_.find(device_id) == support_devices_.end()) {
+      async_dump_enabled_ = false;
+      e2e_dump_enabled_ = false;
+      MS_LOG(WARNING) << "Dump not enabled. device_id:" << device_id << " not support";
+    }
   }
-
   JsonConfigToString();
 }
 

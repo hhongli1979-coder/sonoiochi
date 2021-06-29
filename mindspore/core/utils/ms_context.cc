@@ -61,7 +61,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   set_param<std::string>(MS_CTX_DEVICE_TARGET, target);
-  set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
+  set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
   set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
   set_param<bool>(MS_CTX_ENABLE_HCCL, false);
@@ -116,14 +116,13 @@ void MsContext::CreateTensorPrintThread(PrintThreadCrt ctr) {
   std::string kReceivePrefix = "TF_RECEIVE_";
   std::string channel_name = "_npu_log";
   acl_handle_ = acltdtCreateChannel(device_id, (kReceivePrefix + channel_name).c_str());
-  if (acl_handle_ != nullptr) {
-    MS_LOG(INFO) << "Success to create acltdt handle, tsd reference = " << get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
-    TdtHandle::AddHandle(&acl_handle_);
-  } else {
+  if (acl_handle_ == nullptr) {
     MS_LOG(EXCEPTION) << "Get acltdt handle failed";
   }
+  MS_LOG(INFO) << "Success to create acltdt handle, tsd reference = " << get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
   std::string print_file_path = get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
   acl_tdt_print_ = ctr(print_file_path, acl_handle_);
+  TdtHandle::AddHandle(&acl_handle_, &acl_tdt_print_);
 }
 
 static void JoinAclPrintThread(std::thread *thread) {

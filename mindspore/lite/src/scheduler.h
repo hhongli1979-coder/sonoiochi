@@ -19,32 +19,29 @@
 
 #include <utility>
 #include <vector>
+#include <memory>
 #include <map>
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"
-#if SUPPORT_NPU
-#include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
-#endif
+#include "src/scheduler_cb.h"
+
+#include "include/delegate.h"
 
 namespace mindspore::lite {
 class Scheduler {
  public:
-  Scheduler(const InnerContext *ctx, Model *src_model, std::vector<Tensor *> *src_tensors, bool is_train_session)
-      : context_(ctx), src_model_(src_model), src_tensors_(src_tensors), is_train_session_(is_train_session) {}
-#if SUPPORT_NPU
   Scheduler(const InnerContext *ctx, Model *src_model, std::vector<Tensor *> *src_tensors, bool is_train_session,
-            NPUManager *npu_manager = nullptr, NPUPassManager *npu_pass_manager = nullptr)
+            std::shared_ptr<Delegate> delegate = nullptr)
       : context_(ctx),
         src_model_(src_model),
         src_tensors_(src_tensors),
-        npu_manager_(npu_manager),
-        npu_pass_manager_(npu_pass_manager),
-        is_train_session_(is_train_session) {}
-#endif
+        is_train_session_(is_train_session),
+        delegate_(delegate) {}
   ~Scheduler() = default;
 
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
+  void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
 
  private:
   void FindNodeInoutTensors(const lite::Model::Node &node, std::vector<Tensor *> *inputs,
@@ -71,6 +68,9 @@ class Scheduler {
 
   int FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                          const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel);
+
+  int ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels);
+
   // schedule a partial node to a subgraph_kernel
   kernel::LiteKernel *SchedulePartialToKernel(const lite::Model::Node *src_node);
   // schedule a node to a kernel
@@ -107,19 +107,16 @@ class Scheduler {
 
   static kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteKernel *kernel);
 
-  int RunPass(std::vector<kernel::LiteKernel *> *dst_kernels);
-
  protected:
   const InnerContext *context_ = nullptr;
   Model *src_model_ = nullptr;
   std::vector<Tensor *> *src_tensors_;
-#if SUPPORT_NPU
-  NPUManager *npu_manager_ = nullptr;
-  NPUPassManager *npu_pass_manager_ = nullptr;
-#endif
   std::vector<size_t> graph_output_node_indexes_;
   std::map<int, OpParameter *> op_parameters_;
   bool is_train_session_ = false;
+  std::unique_ptr<SchedulerCb> sched_cb_;
+  std::map<kernel::Kernel *, const schema::Primitive *> primitives_;
+  std::shared_ptr<Delegate> delegate_ = nullptr;
 };
 }  // namespace mindspore::lite
 

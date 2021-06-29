@@ -40,19 +40,13 @@ class InnerKernel : public Kernel {
               const lite::Context *ctx)
       : op_parameter_(parameter), in_tensors_(std::move(in_tensors)), out_tensors_(std::move(out_tensors)) {
     context_ = ctx;
-    if (parameter != nullptr && parameter->thread_num_ == 0) {
-      if (ctx != nullptr) {
-        op_parameter_->thread_num_ = ctx->thread_num_;
-      } else {
-        op_parameter_->thread_num_ = 1;
-      }
-    }
   }
 
   virtual ~InnerKernel() {
     if (op_parameter_ != nullptr) {
       free(op_parameter_);
       op_parameter_ = nullptr;
+      FreeWorkspace();
     }
   }
 
@@ -84,7 +78,7 @@ class InnerKernel : public Kernel {
 
     ret = PostProcess();
     if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
+      MS_LOG(ERROR) << "run kernel PostProcess failed, name: " << this->name();
       return ret;
     }
     return lite::RET_OK;
@@ -130,7 +124,7 @@ class InnerKernel : public Kernel {
     return true;
   }
 
-  schema::PrimitiveType type() override {
+  schema::PrimitiveType type() const override {
     return (this->op_parameter_ != nullptr) ? schema::PrimitiveType(this->op_parameter_->type_)
                                             : schema::PrimitiveType_NONE;
   }
@@ -189,9 +183,9 @@ class InnerKernel : public Kernel {
 
   virtual bool IsEval() const { return !this->train_mode_; }
 
-  virtual void set_trainable(bool trainable = true) { this->trainable_ = trainable; }
+  virtual void SetTrainable(bool trainable = true) { this->trainable_ = trainable; }
 
-  virtual bool is_trainable() const { return this->trainable_; }
+  virtual bool IsTrainable() const { return this->trainable_; }
 
   TypeId registry_data_type(void) { return registry_data_type_; }
 
@@ -199,9 +193,15 @@ class InnerKernel : public Kernel {
 
   void set_workspace_size(size_t value) { workspace_size_ = value; }
   size_t workspace_size() { return workspace_size_; }
-  static void AllocWorkspace(size_t size);
-  static void FreeWorkspace();
+  void AllocWorkspace();
+  void FreeWorkspace();
   void *workspace() { return workspace_; }
+  void set_workspace(void *ws) {
+    if (ws_allocated_ == false) {
+      workspace_ = ws;
+    }
+  }
+  bool ws_allocated_ = false;
 
  protected:
   OpParameter *op_parameter_ = nullptr;
@@ -212,7 +212,7 @@ class InnerKernel : public Kernel {
   bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
   TypeId registry_data_type_ = kTypeUnknown;
   size_t workspace_size_ = 0;
-  static void *workspace_;
+  void *workspace_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

@@ -38,6 +38,8 @@ import threading
 
 import copy
 import weakref
+import platform
+import psutil
 import numpy as np
 
 import mindspore._c_dataengine as cde
@@ -45,6 +47,7 @@ from mindspore._c_expression import typing
 
 from mindspore import log as logger
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore.parallel._utils import _get_device_num
 
 import mindspore.dataset.transforms.py_transforms as py_transforms
 
@@ -60,7 +63,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
-    get_prefetch_size, get_dynamic_columns
+    get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
@@ -204,25 +207,24 @@ class Dataset:
         self.num_parallel_workers = num_parallel_workers
         self.cache = cache
 
-        # todo check the following:
         self._device_iter = 0
         self._input_indexs = ()
         self.saved_output_types = None
         self.saved_output_shapes = None
+        self.dynamic_setting = [False, None]
+        self.saved_min_shapes = None
+        self.saved_max_shapes = None
         self._col_names = None
         self.dataset_size = None
         self._batch_size = None
         self._num_classes = None
         self._repeat_count = None
         self._class_indexing = None
-        self.min_shapes = None
-        self.max_shapes = None
-        self.dynamic_shapes = None
         self._sync = False
 
     def create_ir_tree(self):
         """
-        Internal method to create an IR tree.
+        Internal method to build an IR tree.
 
         Returns:
             DatasetNode, the root node of the IR tree.
@@ -240,7 +242,8 @@ class Dataset:
 
     def close_pool(self):
         """
-        Close multiprocessing pool in dataset.
+        Close multiprocessing pool in dataset. If you are familiar with multiprocessing library, you can regard this
+        as a deconstructor for a processingPool object.
         """
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
@@ -346,10 +349,10 @@ class Dataset:
         they are full.
 
         A length function is called on each row in the dataset. The row is then
-        bucketed based on its length and bucket_boundaries. When a bucket reaches its
+        bucketed based on its length and bucket boundaries. When a bucket reaches its
         corresponding size specified in bucket_batch_sizes, the entire bucket will be
-        padded according to batch_info, and then batched. Each batch will be full,
-        except for maybe the last batch for each bucket.
+        padded according to batch_info, and then form a batch.
+        Each batch will be full, except one special case: the last batch for each bucket may not be full.
 
         Args:
             column_names (list[str]): Columns passed to element_length_function.
@@ -357,14 +360,14 @@ class Dataset:
                 of the buckets. Must be strictly increasing. If there are n boundaries,
                 n+1 buckets are created: One bucket for [0, bucket_boundaries[0]), one
                 bucket for [bucket_boundaries[i], bucket_boundaries[i+1]) for each
-                0<i<n, and one bucket for [bucket_boundaries[n-1], inf).
+                0<i<n-1, and last bucket for [bucket_boundaries[n-1], inf).
             bucket_batch_sizes (list[int]): A list consisting of the batch sizes for
                 each bucket. Must contain len(bucket_boundaries)+1 elements.
             element_length_function (Callable, optional): A function that takes in
-                len(column_names) arguments and returns an int. If no value is
-                provided, then len(column_names) must be 1, and the size of the first
+                M arguments where M = len(column_names) and returns an integer. If no value
+                provided, parameter M the len(column_names) must be 1, and the size of the first
                 dimension of that column will be taken as the length (default=None).
-            pad_info (dict, optional): Represents how to batch each column. The key
+            pad_info (dict, optional): The information about how to batch each column. The key
                 corresponds to the column name, and the value must be a tuple of 2 elements.
                 The first element corresponds to the shape to pad to, and the second
                 element corresponds to the value to pad with. If a column is not
@@ -421,16 +424,17 @@ class Dataset:
 
         Note:
             The order of using repeat and batch reflects the number of batches and per_batch_map.
-            It is recommended that the repeat operation be used after the batch operation.
+            It is recommended that the repeat operation applied after the batch operation finished.
 
         Args:
             batch_size (int or function): The number of rows each batch is created with. An
-                int or callable which takes exactly 1 parameter, BatchInfo.
-            drop_remainder (bool, optional): Determines whether or not to drop the last
-                possibly incomplete batch (default=False). If True, and if there are less
+                int or callable object which takes exactly 1 parameter, BatchInfo.
+            drop_remainder (bool, optional): Determines whether or not to drop the last block
+                whose data row number is less than batch size (default=False). If True, and if there are less
                 than batch_size rows available to make the last batch, then those rows will
                 be dropped and not propagated to the child node.
-            num_parallel_workers (int, optional): Number of workers to process the dataset in parallel (default=None).
+            num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
+                (default=None).
             per_batch_map (callable, optional): Per batch map callable. A callable which takes
                 (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represents a batch
                 of Tensors on a given column. The number of lists should match with number of entries in input_columns.
@@ -445,7 +449,7 @@ class Dataset:
                 columns of the last operation. (default=None, output columns will have the same
                 name as the input columns, i.e., the columns will be replaced).
             column_order (Union[str, list[str]], optional): List of all the desired columns to propagate to
-                the child node. This list must be a subset of all the columns in the dataset after
+                the child node. This list must be a permutation of all the columns in the dataset after
                 all operations are applied. The order of the columns in each row propagated to the
                 child node follow the order they appear in this list. The parameter is mandatory
                 if the len(input_columns) != len(output_columns). (default=None, all columns
@@ -453,8 +457,8 @@ class Dataset:
                 same).
             pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
                 would pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
-            python_multiprocessing (bool, optional): Parallelize Python function per_batch_map with multiple worker
-             processes. This option could be beneficial if the function is computational heavy (default=False).
+            python_multiprocessing (bool, optional): Parallelize Python function per_batch_map with multi-processing.
+                This option could be beneficial if the function is computational heavy (default=False).
 
         Returns:
             BatchDataset, dataset batched.
@@ -482,7 +486,7 @@ class Dataset:
     @check_sync_wait
     def sync_wait(self, condition_name, num_batch=1, callback=None):
         """
-        Add a blocking condition to the input Dataset.
+        Add a blocking condition to the input Dataset. A synchronize action will be applied.
 
         Args:
             condition_name (str): The condition name that is used to toggle sending next row.
@@ -530,7 +534,7 @@ class Dataset:
     @check_shuffle
     def shuffle(self, buffer_size):
         """
-        Randomly shuffles the rows of this dataset using the following algorithm:
+        Randomly shuffles the rows of this dataset using the following policy:
 
         1. Make a shuffle buffer that contains the first buffer_size rows.
         2. Randomly select an element from the shuffle buffer to be the next row
@@ -538,7 +542,7 @@ class Dataset:
         3. Get the next row (if any) from the parent node and put it in the shuffle buffer.
         4. Repeat steps 2 and 3 until there are no more rows left in the shuffle buffer.
 
-        A seed can be provided to be used on the first epoch. In every subsequent
+        A random seed can be provided to be used on the first epoch. In every subsequent
         epoch, the seed is changed to a new one, randomly generated value.
 
         Args:
@@ -654,7 +658,7 @@ class Dataset:
                 option could be beneficial if the Python operation is computational heavy (default=False).
             cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
                 (default=None, which means no cache is used).
-            callbacks: (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None).
+            callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None).
 
 
         Returns:
@@ -753,10 +757,10 @@ class Dataset:
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
         """
-        Filter dataset by predicate.
+        Filter dataset by prediction.
 
         Note:
-             If input_columns not provided or empty, all columns will be used.
+             If input_columns not provided or provided with empty, all columns will be used.
 
         Args:
             predicate (callable): Python callable which returns a boolean value. If False then filter the element.
@@ -778,7 +782,7 @@ class Dataset:
     @check_repeat
     def repeat(self, count=None):
         """
-        Repeat this dataset count times. Repeat indefinitely if the count is None or -1.
+        Repeat this dataset N times where N = count. Repeat stochastically if the count is None or -1.
 
         Note:
             The order of using repeat and batch reflects the number of batches. It is recommended that
@@ -788,7 +792,7 @@ class Dataset:
             errors could occur since the amount of data is not the amount training requires.
 
         Args:
-            count (int): Number of times the dataset is repeated (default=None).
+            count (int): Number of times the dataset is going to be repeated (default=None).
 
         Returns:
             RepeatDataset, dataset repeated.
@@ -919,18 +923,19 @@ class Dataset:
         Args:
             sizes (Union[list[int], list[float]]): If a list of integers [s1, s2, …, sn] is
                 provided, the dataset will be split into n datasets of size s1, size s2, …, size sn
-                respectively. If the sum of all sizes does not equal the original dataset size, an
-                error will occur.
+                respectively. If the sum of all input sizes does not equal the original dataset size, an
+                error will throw.
                 If a list of floats [f1, f2, …, fn] is provided, all floats must be between 0 and 1
-                and must sum to 1, otherwise an error will occur. The dataset will be split into n
+                and must sum to 1, otherwise an error will throw. The dataset will be split into n
                 Datasets of size round(f1*K), round(f2*K), …, round(fn*K) where K is the size of the
                 original dataset.
                 If after rounding:
 
                 - Any size equals 0, an error will occur.
-                - The sum of split sizes < K, the difference will be added to the first split.
-                - The sum of split sizes > K, the difference will be removed from the first large
-                  enough split such that it will have at least 1 row after removing the difference.
+                - The sum of split sizes < K, the difference of K - sigma(round(fi * k)) will be added to the first
+                  split.
+                - The sum of split sizes > K, the difference of sigma(round(fi * K)) - K will be removed from the first
+                  large enough split such that it will have at least 1 row after removing the difference.
 
             randomize (bool, optional): Determines whether or not to split the data randomly (default=True).
                 If True, the data will be randomly split. Otherwise, each split will be created with
@@ -990,7 +995,8 @@ class Dataset:
     @check_zip_dataset
     def zip(self, datasets):
         """
-        Zip the datasets in the input tuple of datasets. Columns in the input datasets must not have the same name.
+        Zip the datasets in the sense of input tuple of datasets. Columns in the input datasets must have different
+        name.
 
         Args:
             datasets (Union[tuple, class Dataset]): A tuple of datasets or a single class Dataset
@@ -1014,7 +1020,8 @@ class Dataset:
     @check_concat
     def concat(self, datasets):
         """
-        Concatenate the datasets in the input list of datasets. The "+" operator is also supported to concatenate.
+        Concatenate the datasets in the input list of datasets.
+        The "+" operator is overloaded to supported to concatenate.
 
         Note:
             The column name, and rank and type of the column data must be the same in the input datasets.
@@ -1070,8 +1077,8 @@ class Dataset:
         """
         Project certain columns in input dataset.
 
-        The specified columns will be selected from the dataset and passed down
-        the pipeline in the order specified. The other columns are discarded.
+        The specified columns will be selected from the dataset and passed into
+        the pipeline with the order specified. The other columns are discarded.
 
         Args:
             columns(Union[str, list[str]]): List of names of the columns to project.
@@ -1101,7 +1108,8 @@ class Dataset:
 
             columns(Union[str, list[str]]): Column names to get words from.
             freq_range(tuple[int]): A tuple of integers (min_frequency, max_frequency). Words within the frequency
-                range would be kept. 0 <= min_frequency <= max_frequency <= total_words. min_frequency/max_frequency
+                range will be stored.
+                Naturally 0 <= min_frequency <= max_frequency <= total_words. min_frequency/max_frequency
                 an be set to default, which corresponds to 0/total_words separately
             top_k(int): Number of words to be built into vocab. top_k most frequent words are
                 taken. The top_k is taken after freq_range. If not enough top_k, all words will be taken
@@ -1169,10 +1177,11 @@ class Dataset:
             vocab_size(int): Vocabulary size.
             character_coverage(int): Percentage of characters covered by the model, must be between
                         0.98 and 1.0 Good defaults are: 0.9995 for languages with rich character sets like
-                        Japanese or Chinese character sets, and 1.0 for other languages with small character sets.
+                        Japanese or Chinese character sets, and 1.0 for other languages with small character sets
+                        like English or Latin.
             model_type(SentencePieceModel): Model type. Choose from unigram (default), bpe, char, or word.
                                         The input sentence must be pretokenized when using word type.
-            params(dict): contains more optional parameters of sentencepiece library
+            params(dict): Any extra optional parameters of sentencepiece library according to your raw data
 
         Returns:
             SentencePieceVocab, vocab built from the dataset.
@@ -1272,16 +1281,16 @@ class Dataset:
     @check_device_send
     def to_device(self, send_epoch_end=True, create_data_info_queue=False):
         """
-        Transfer data through CPU, GPU or Ascend devices.
+        Transfer data from CPU to GPU or Ascend or other devices.
 
         Args:
-            send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
+            send_epoch_end (bool, optional): Whether to send the end of sequence to device or not (default=True).
             create_data_info_queue (bool, optional): Whether to create queue which stores
                 types and shapes of data or not(default=False).
 
         Note:
             If device is Ascend, features of data will be transferred one by one. The limitation
-            of data transmission per time is 256M.
+            of data transmission per second is 256M.
 
         Returns:
             TransferDataset, dataset for transferring.
@@ -1297,7 +1306,7 @@ class Dataset:
         Save the dynamic data processed by the dataset pipeline in common dataset format.
         Supported dataset formats: 'mindrecord' only
 
-        Implicit type casting exists when saving data as 'mindrecord'. The table below shows how to do type casting.
+        Implicit type casting exists when saving data as 'mindrecord'. The transform table shows how to do type casting.
 
         .. list-table:: Implicit Type Casting when Saving as 'mindrecord'
            :widths: 25 25 50
@@ -1376,10 +1385,10 @@ class Dataset:
     @check_tuple_iterator
     def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
         """
-        Create an iterator over the dataset. The data retrieved will be a list of ndarrays of data.
+        Create an iterator over the dataset. The datatype retrieved back will be a list of ndarrays.
 
         To specify which columns to list and the order needed, use columns_list. If columns_list
-        is not provided, the order of the columns will not be changed.
+        is not provided, the order of the columns will remain unchange.
 
         Args:
             columns (list[str], optional): List of columns to be used to specify the order of columns
@@ -1413,7 +1422,7 @@ class Dataset:
     @check_dict_iterator
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
         """
-        Create an iterator over the dataset. The data retrieved will be a dictionary.
+        Create an iterator over the dataset. The data retrieved will be a dictionary datatype.
 
         The order of the columns in the dictionary may not be the same as the original order.
 
@@ -1510,7 +1519,7 @@ class Dataset:
 
     def get_col_names(self):
         """
-        Get names of the columns in the dataset
+        Renturn the names of the columns in dataset
 
         Returns:
             list, list of column names in the dataset.
@@ -1533,6 +1542,8 @@ class Dataset:
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             self.close_pool()
+        if self.dynamic_setting[0]:
+            self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_shapes
 
     def output_types(self):
@@ -1547,11 +1558,13 @@ class Dataset:
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             self.close_pool()
+        if self.dynamic_setting[0]:
+            self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_types
 
     def get_dataset_size(self):
         """
-        Get the number of batches in an epoch.
+        Return the number of batches in an epoch.
 
         Returns:
             int, number of batches.
@@ -1562,24 +1575,48 @@ class Dataset:
             self.close_pool()
         return self.dataset_size
 
-    def get_dynamic_min_max_shape(self):
+    def set_dynamic_columns(self, columns=None):
+        """
+        Set dynamic shape information of source data, it should be set after the pipeline is defined.
+
+        Args:
+            columns (dict): A dict contains shape information of each column in dataset.
+                The value of shape[i] is :py:obj:`None` indicates that the data length of shape[i] is dynamic.
+        """
+        if not isinstance(columns, dict):
+            raise TypeError("Pass a dict to set dynamic shape, example: {\"data1\": [16, None, 256]}")
+        self.dynamic_setting[0] = True
+        self.dynamic_setting[1] = columns
+
+    def dynamic_min_max_shapes(self):
+        """
+        Get minimum and maximum data length of dynamic source data, for graph compilation of ME.
+
+        Returns:
+            lists, min_shapes, max_shapes of source data.
+        """
+        if self.saved_min_shapes is None or self.saved_max_shapes is None:
+            self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
+        return self.saved_min_shapes, self.saved_max_shapes
+
+    def _dynamic_output_shapes(self):
         """
         Get dynamic information of source data.
 
         Returns:
-            lists, min_shapes, max_shapes, dynamic_shapes of source data.
+            lists, dynamic_shapes, min_shapes, max_shapes of source data.
         """
-        # Assume data1 shape is dynamic, data2 shape is fix
-        # {"data1": [batch_size, None, feat_len], "data2": [batch_size, feat_len]}
-        dynamic_columns = get_dynamic_columns()
-        if not dynamic_columns:
-            raise RuntimeError("dynamic_columns is not set, call set_dynamic_columns() first.")
+        if not self.dynamic_setting[1]:
+            raise RuntimeError("dynamic_columns is not set, call set_dynamic_columns() by final Dataset Op.")
 
-        if self.min_shapes is not None and self.max_shapes is not None and self.dynamic_shapes is not None:
-            return self.min_shapes, self.max_shapes, self.dynamic_shapes
+        if self.saved_output_shapes is not None and self.saved_min_shapes is not None and \
+                self.saved_max_shapes is not None:
+            return self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes
 
         logger.warning("Calculating dynamic shape of input data, this will take a few minutes...")
-
+        # Assume data1 shape is dynamic, data2 shape is fix
+        # {"data1": [batch_size, None, feat_len], "data2": [batch_size, feat_len]}
+        dynamic_columns = self.dynamic_setting[1]
         # ["data1", "data2"]
         dataset_columns = self.get_col_names()
         for column in dynamic_columns:
@@ -1627,16 +1664,17 @@ class Dataset:
                 dynamic_shapes.append(dynamic_shape.tolist())
             else:
                 # Also append fix shape to keep order of column shape
-                if col in dynamic_columns:
-                    logger.warning("column [" + col + "] has no dynamic shape but set by set_dynamic_columns()")
                 fix_shape = list(list(shape_set)[0])
                 max_shapes.append(fix_shape)
                 min_shapes.append(fix_shape)
                 dynamic_shapes.append(fix_shape)
-        self.min_shapes = min_shapes
-        self.max_shapes = max_shapes
-        self.dynamic_shapes = dynamic_shapes
-        return self.min_shapes, self.max_shapes, self.dynamic_shapes
+                if col in dynamic_columns:
+                    logger.warning("column [" + col + "] has no dynamic shape but set by set_dynamic_columns()")
+                    # Set min shape to 1 due to unknown shuffle
+                    min_shapes[-1] = np.where(np.equal(dynamic_columns[col], None), 1, fix_shape).tolist()
+                    # Set dynamic dim to -1 for ME
+                    dynamic_shapes[-1] = np.where(np.equal(dynamic_columns[col], None), -1, fix_shape).tolist()
+        return dynamic_shapes, min_shapes, max_shapes
 
     def num_classes(self):
         """
@@ -1695,7 +1733,7 @@ class Dataset:
 
     def get_batch_size(self):
         """
-        Get the size of a batch.
+        Return the size of batch.
 
         Returns:
             int, the number of data in a batch.
@@ -1709,7 +1747,7 @@ class Dataset:
 
     def get_repeat_count(self):
         """
-        Get the replication times in RepeatDataset else 1.
+        Get the replication times in RepeatDataset (default is 1).
 
         Returns:
             int, the count of repeat.
@@ -1723,7 +1761,7 @@ class Dataset:
 
     def get_class_indexing(self):
         """
-        Get the class index.
+        Return the class index.
 
         Returns:
             dict, a str-to-int mapping from label name to index.
@@ -1738,6 +1776,7 @@ class Dataset:
         """Reset the dataset for next epoch."""
 
     def is_shuffled(self):
+        """Returns True if the dataset or its children is shuffled."""
         for input_dataset in self.children:
             if input_dataset.is_shuffled():
                 return True
@@ -1745,6 +1784,7 @@ class Dataset:
         return False
 
     def is_sharded(self):
+        """Returns True if the dataset or its children is sharded."""
         for input_dataset in self.children:
             if input_dataset.is_sharded():
                 return True
@@ -1862,7 +1902,7 @@ class MappableDataset(SourceDataset):
 
     def use_sampler(self, new_sampler):
         """
-        Will make the current dataset use the new_sampler provided.
+        Make the current dataset use the new_sampler provided by other API.
 
         Args:
             new_sampler (Sampler): The sampler to use for the current dataset.
@@ -2131,6 +2171,7 @@ class BatchDataset(Dataset):
                 num_parallel = get_num_parallel_workers()
 
             if get_enable_shared_mem():
+                _check_shm_usage(num_parallel, 1, self.max_rowsize * self.batch_size, 2)
                 for _ in range(num_parallel):
                     arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
                     res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
@@ -2441,7 +2482,10 @@ class _PythonCallable:
 
                 # This call will send the tensors along with Python callable index to the process pool.
                 # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+                if self._pool_is_running() and check_iterator_cleanup() is False:
+                    result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+                else:
+                    return self.py_callable(*args)
             else:
                 result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, -1, *args])
 
@@ -2522,7 +2566,7 @@ class MapDataset(Dataset):
             option could be beneficial if the Python operation is computational heavy (default=False).
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
-        callbacks: (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
+        callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True (default 16 MB).
 
@@ -2591,6 +2635,7 @@ class MapDataset(Dataset):
                 num_parallel = get_num_parallel_workers()
 
             if get_enable_shared_mem():
+                _check_shm_usage(num_parallel, 1, self.max_rowsize, 2)
                 for _ in range(num_parallel):
                     arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
                     res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
@@ -2904,7 +2949,6 @@ class _ToDevice:
         self._to_device.Init(ir_tree)
         self._runtime_context.AssignConsumer(self._to_device)
 
-        # todo remove next when ContextManager is done
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
 
@@ -2912,9 +2956,15 @@ class _ToDevice:
         self._to_device.Send()
 
     def stop_send(self):
+        """
+        send stop send signal to pipeline, it is used when end of sequence is sent at the epoch end.
+        """
         self._to_device.StopSend()
 
     def continue_send(self):
+        """
+        send continue send signal to pipeline, it is used when end of sequence is sent at the epoch end.
+        """
         self._to_device.ContinueSend()
 
     def get_data_info(self):
@@ -3056,40 +3106,11 @@ class RangeDataset(MappableDataset):
 class ImageFolderDataset(MappableDataset):
     """
     A source dataset that reads images from a tree of directories.
-
     All images within one folder have the same label.
-    The generated dataset has two columns ['image', 'label'].
-    The shape of the image column is [image_size] if decode flag is False, or [H,W,C]
-    otherwise.
-    The type of the image tensor is uint8. The label is a scalar int32 tensor.
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
 
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
-       :widths: 25 25 50
-       :header-rows: 1
-
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
-         - Expected Order Behavior
-       * - None
-         - None
-         - random order
-       * - None
-         - True
-         - random order
-       * - None
-         - False
-         - sequential order
-       * - Sampler object
-         - None
-         - order defined by sampler
-       * - Sampler object
-         - True
-         - not allowed
-       * - Sampler object
-         - False
-         - not allowed
+    The generated dataset has two columns: :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is of a scalar of uint32 type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -3109,14 +3130,16 @@ class ImageFolderDataset(MappableDataset):
             unique index starting from 0).
         decode (bool, optional): Decode the images after reading (default=False).
         num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -3124,47 +3147,12 @@ class ImageFolderDataset(MappableDataset):
         RuntimeError: If class_indexing is not a dictionary.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
-    Examples:
-        >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
-        >>>
-        >>> # 1) Read all samples (image files) in image_folder_dataset_dir with 8 threads
-        >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
-        ...                                 num_parallel_workers=8)
-        >>>
-        >>> # 2) Read all samples (image files) from folder cat and folder dog with label 0 and 1
-        >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
-        ...                                 class_indexing={"cat":0, "dog":1})
-        >>>
-        >>> # 3) Read all samples (image files) in image_folder_dataset_dir with extensions .JPEG and .png (case sensitive)
-        >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
-        ...                                 extensions=[".JPEG", ".png"])
-    """
+    Note:
+        - The shape of the image column is [image_size] if decode flag is False, or [H,W,C] otherwise.
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
 
-    @check_imagefolderdataset
-    def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
-                 extensions=None, class_indexing=None, decode=False, num_shards=None, shard_id=None, cache=None):
-        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
-                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
-
-        self.dataset_dir = dataset_dir
-        self.extensions = replace_none(extensions, [])
-        self.class_indexing = replace_none(class_indexing, {})
-        self.decode = replace_none(decode, False)
-
-    def parse(self, children=None):
-        return cde.ImageFolderNode(self.dataset_dir, self.decode, self.sampler, self.extensions, self.class_indexing)
-
-
-class MnistDataset(MappableDataset):
-    """
-    A source dataset for reading and parsing the MNIST dataset.
-
-    The generated dataset has two columns ['image', 'label'].
-    The type of the image tensor is uint8. The label is a scalar uint32 tensor.
-    This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
-
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
        :widths: 25 25 50
        :header-rows: 1
 
@@ -3190,26 +3178,69 @@ class MnistDataset(MappableDataset):
          - False
          - not allowed
 
-    Citation of Mnist dataset.
+    Examples:
+        >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
+        >>>
+        >>> # 1) Read all samples (image files) in image_folder_dataset_dir with 8 threads
+        >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
+        ...                                 num_parallel_workers=8)
+        >>>
+        >>> # 2) Read all samples (image files) from folder cat and folder dog with label 0 and 1
+        >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
+        ...                                 class_indexing={"cat":0, "dog":1})
+        >>>
+        >>> # 3) Read all samples (image files) in image_folder_dataset_dir with extensions .JPEG and .png (case sensitive)
+        >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
+        ...                                 extensions=[".JPEG", ".png"])
 
-    .. code-block::
+    About ImageFolderDataset:
+        | You can construct the following directory structure from your dataset files and read by MindSpore's API.
+        | .
+        | └── image_folder_dataset_directory
+        |      ├── class1
+        |      │    ├── 000000000001.jpg
+        |      │    ├── 000000000002.jpg
+        |      │    ├── ...
+        |      ├── class2
+        |      │    ├── 000000000001.jpg
+        |      │    ├── 000000000002.jpg
+        |      │    ├── ...
+        |      ├── class3
+        |      │    ├── 000000000001.jpg
+        |      │    ├── 000000000002.jpg
+        |      │    ├── ...
+        |      ├── classN
+        |      ├── ...
 
-        @article{lecun2010mnist,
-        title        = {MNIST handwritten digit database},
-        author       = {LeCun, Yann and Cortes, Corinna and Burges, CJ},
-        journal      = {ATT Labs [Online]},
-        volume       = {2},
-        year         = {2010},
-        howpublished = {http://yann.lecun.com/exdb/mnist},
-        description  = {The MNIST database of handwritten digits has a training set of 60,000 examples,
-                        and a test set of 10,000 examples. It is a subset of a larger set available from
-                        NIST. The digits have been size-normalized and centered in a fixed-size image.}
-        }
+    """
+
+    @check_imagefolderdataset
+    def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+                 extensions=None, class_indexing=None, decode=False, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.extensions = replace_none(extensions, [])
+        self.class_indexing = replace_none(class_indexing, {})
+        self.decode = replace_none(decode, False)
+
+    def parse(self, children=None):
+        return cde.ImageFolderNode(self.dataset_dir, self.decode, self.sampler, self.extensions, self.class_indexing)
+
+
+class MnistDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the MNIST dataset.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all" . "train" will read from 60,000
-            train samples, "test" will read from 10,000 test samples, "all" will read from all 70,000 samples.
+        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 60,000
+            train samples, `test` will read from 10,000 test samples, `all` will read from all 70,000 samples.
             (default=None, will read all samples)
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
@@ -3220,18 +3251,50 @@ class MnistDataset(MappableDataset):
         sampler (Sampler, optional): Object used to choose samples from the
             dataset (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
         RuntimeError: If shard_id is specified but num_shards is None.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
 
     Examples:
         >>> mnist_dataset_dir = "/path/to/mnist_dataset_directory"
@@ -3240,6 +3303,31 @@ class MnistDataset(MappableDataset):
         >>> dataset = ds.MnistDataset(dataset_dir=mnist_dataset_dir, num_samples=3)
         >>>
         >>> # Note: In mnist_dataset dataset, each dictionary has keys "image" and "label"
+
+    About MNIST dataset:
+        | The MNIST database of handwritten digits has a training set of 60,000 examples,
+          and a test set of 10,000 examples. It is a subset of a larger set available from
+          NIST. The digits have been size-normalized and centered in a fixed-size image.
+
+        | Here is the original MNIST dataset structure.
+        | You can unzip the dataset files into this directory structure and read by MindSpore's API.
+        | .
+        | └── mnist_dataset_dir
+        |      ├── t10k-images-idx3-ubyte
+        |      ├── t10k-labels-idx1-ubyte
+        |      ├── train-images-idx3-ubyte
+        |      └── train-labels-idx1-ubyte
+
+        .. code-block::
+
+            @article{lecun2010mnist,
+            title        = {MNIST handwritten digit database},
+            author       = {LeCun, Yann and Cortes, Corinna and Burges, CJ},
+            journal      = {ATT Labs [Online]},
+            volume       = {2},
+            year         = {2010},
+            howpublished = {http://yann.lecun.com/exdb/mnist}
+            }
     """
 
     @check_mnist_cifar_dataset
@@ -3258,6 +3346,8 @@ class MnistDataset(MappableDataset):
 class MindDataset(MappableDataset):
     """
     A source dataset for reading and parsing MindRecord dataset.
+
+    The columns of generated dataset depend on the source MindRecord files.
 
     Args:
         dataset_file (Union[str, list[str]]): If dataset_file is a str, it represents for
@@ -3279,7 +3369,7 @@ class MindDataset(MappableDataset):
             - Shuffle.INFILE: Keep the file sequence the same but shuffle the data within each file.
 
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            When this argument is specified, 'num_samples' reflects the max sample number of per shard.
+            When this argument is specified, 'num_samples' reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
         sampler (Sampler, optional): Object used to choose samples from the
@@ -3296,8 +3386,41 @@ class MindDataset(MappableDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        ValueError: If num_shards is specified but shard_id is None.
-        ValueError: If shard_id is specified but num_shards is None.
+        RuntimeError: If dataset_files are not valid or do not exist.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
 
     Examples:
         >>> mind_dataset_dir = ["/path/to/mind_dataset_file"] # contains 1 or multiple MindRecord files
@@ -3424,6 +3547,26 @@ def _fill_worker_indices(workers, indices, idx):
     return idx
 
 
+def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
+    """
+    Check sufficient shared memory is available for shared memory queues
+    when training in parallel mode.
+    """
+    threshold_ratio = 0.8
+    if platform.system() != "Windows" and _get_device_num() > 1:
+        shm_estimate_usage = _get_device_num() * num_worker * num_queues * \
+            (queue_size + 2) * max_rowsize * 1024 * 1024
+        try:
+            shm_available = psutil.disk_usage('/dev/shm').free
+            if shm_estimate_usage >= threshold_ratio * shm_available:
+                raise RuntimeError(
+                    "Insufficient shared memory available. Required: {}, Available: {}. "
+                    "Recommend to set_enable_shared_mem to False, reduce max_rowsize or reduce num_parallel_workers."
+                    .format(shm_estimate_usage, shm_available))
+        except FileNotFoundError:
+            logger.warning("Expected /dev/shm to exist.")
+
+
 class SamplerFn:
     """
     Multiprocessing or multithread generator function wrapper master process.
@@ -3438,7 +3581,11 @@ class SamplerFn:
         self.pid = []
         # Event for end of epoch
         if multi_process is True:
-            self.eof = multiprocessing.Event()
+            try:
+                self.eof = multiprocessing.Event()
+            except:
+                raise RuntimeError("Init multiprocessing.Event() failed, This might be caused by insufficient shm,"
+                                   + " and the recommended shm size is at least 5 GB.")
         else:
             self.eof = threading.Event()
         # Create workers
@@ -3448,9 +3595,15 @@ class SamplerFn:
         queue_size = min(queue_size, queue_size * 4 // num_worker)
         queue_size = max(2, queue_size)
 
+        if multi_process and get_enable_shared_mem():
+            _check_shm_usage(num_worker, queue_size, max_rowsize)
         for _ in range(num_worker):
             if multi_process is True:
-                worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
+                try:
+                    worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
+                except:
+                    raise RuntimeError("Init multiprocessing.Queue() failed, This might be caused by insufficient shm,"
+                                       + " and the recommended shm size is at least 5 GB.")
                 worker.daemon = True
                 # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
                 # which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.
@@ -3653,34 +3806,7 @@ class GeneratorDataset(MappableDataset):
     """
     A source dataset that generates data from Python by invoking Python data source each epoch.
 
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
-
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
-       :widths: 25 25 50
-       :header-rows: 1
-
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
-         - Expected Order Behavior
-       * - None
-         - None
-         - random order
-       * - None
-         - True
-         - random order
-       * - None
-         - False
-         - sequential order
-       * - Sampler object
-         - None
-         - order defined by sampler
-       * - Sampler object
-         - True
-         - not allowed
-       * - Sampler object
-         - False
-         - not allowed
+    The column names and column types of generated dataset depend on Python data defined by users.
 
     Args:
         source (Union[Callable, Iterable, Random Accessible]):
@@ -3704,14 +3830,54 @@ class GeneratorDataset(MappableDataset):
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
             input is required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            Random accessible input is required. When this argument is specified, 'num_samples' reflects the max sample
-            number of per shard.
+            Random accessible input is required. When this argument is specified, `num_samples` reflects the maximum
+            sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
             when num_shards is also specified. Random accessible input is required.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
             option could be beneficial if the Python operation is computational heavy (default=True).
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True (default 6 MB).
+
+    Raises:
+        RuntimeError: If source raises an exception during execution.
+        RuntimeError: If len of column_names does not match output len of source.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
 
     Examples:
         >>> import numpy as np
@@ -3812,6 +3978,8 @@ class GeneratorDataset(MappableDataset):
         if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
             # The reason why there is a try catch here is because when the new op is being constructed with shared
             # memory enabled, there will be an exception thrown if there is not enough shared memory available
+            if self.source_len == -1:
+                raise RuntimeError("Attempt to construct a random access dataset, '__len__' method is required!")
             try:
                 if new_op.num_parallel_workers > 1:
                     sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
@@ -3821,7 +3989,7 @@ class GeneratorDataset(MappableDataset):
                     new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
                 new_op.sample_fn = sample_fn
             except RuntimeError as e:
-                raise Exception("Init failed during deepcopy, reason is", e.message)
+                raise Exception(str(e))
         else:
             try:
                 new_op.sampler = None
@@ -3859,6 +4027,8 @@ class TFRecordDataset(SourceDataset):
     """
     A source dataset for reading and parsing datasets stored on disk in TFData format.
 
+    The columns of generated dataset depend on the source TFRecord files.
+
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search for a
             pattern of files. The list will be sorted in a lexicographical order.
@@ -3882,15 +4052,23 @@ class TFRecordDataset(SourceDataset):
             - Shuffle.FILES: Shuffle files only.
 
         num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
         shard_equal_rows (bool, optional): Get equal rows for all shards(default=False). If shard_equal_rows
-            is false, number of rows of each shard may be not equal. This
-            argument should only be specified when num_shards is also specified.
+            is false, number of rows of each shard may be not equal, and may lead to a failure in distributed training.
+            When the number of samples of per TFRecord file are not equal, it is suggested to set to true.
+            This argument should only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_files are not valid or do not exist.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
         >>> import mindspore.common.dtype as mstype
@@ -3916,7 +4094,6 @@ class TFRecordDataset(SourceDataset):
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
-        # todo push down to c++
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
 
@@ -3937,12 +4114,47 @@ class ManifestDataset(MappableDataset):
     """
     A source dataset for reading images from a Manifest file.
 
-    The generated dataset has two columns ['image', 'label'].
-    The shape of the image column is [image_size] if decode flag is False, or [H,W,C]
-    otherwise.
-    The type of the image tensor is uint8. The label is a scalar uint64 tensor.
-    This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
+    The generated dataset has two columns: :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is of a scalar of uint64 type.
+
+    Args:
+        dataset_file (str): File to be read.
+        usage (str, optional): Acceptable usages include `train`, `eval` and `inference` (default=`train`).
+        num_samples (int, optional): The number of images to be included in the dataset.
+            (default=None, will include all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        class_indexing (dict, optional): A str-to-int mapping from label name to index
+            (default=None, the folder names will be sorted alphabetically and each
+            class will be given a unique index starting from 0).
+        decode (bool, optional): decode the images after reading (default=False).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the max number of samples per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_files are not valid or do not exist.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        RuntimeError: If class_indexing is not a dictionary.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - The shape of the image column is [image_size] if decode flag is False, or [H,W,C] otherwise.
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
 
     .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
        :widths: 25 25 50
@@ -3969,37 +4181,6 @@ class ManifestDataset(MappableDataset):
        * - Sampler object
          - False
          - not allowed
-
-    Args:
-        dataset_file (str): File to be read.
-        usage (str, optional): Acceptable usages include "train", "eval" and "inference" (default="train").
-        num_samples (int, optional): The number of images to be included in the dataset.
-            (default=None, will include all images).
-        num_parallel_workers (int, optional): Number of workers to read the data
-            (default=None, will use value set in the config).
-        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
-            order behavior shown in the table).
-        sampler (Sampler, optional): Object used to choose samples from the
-            dataset (default=None, expected order behavior shown in the table).
-        class_indexing (dict, optional): A str-to-int mapping from label name to index
-            (default=None, the folder names will be sorted alphabetically and each
-            class will be given a unique index starting from 0).
-        decode (bool, optional): decode the images after reading (default=False).
-        num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, `num_samples` reflects
-            the max number of samples per shard.
-        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
-            argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-            (default=None, which means no cache is used).
-
-    Raises:
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        RuntimeError: If class_indexing is not a dictionary.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
         >>> manifest_dataset_dir = "/path/to/manifest_dataset_file"
@@ -4045,18 +4226,52 @@ class ManifestDataset(MappableDataset):
 class Cifar10Dataset(MappableDataset):
     """
     A source dataset for reading and parsing Cifar10 dataset.
+    This api only supports parsing Cifar10 file in binary version now.
 
-    The generated dataset has two columns ['image', 'label'].
-    The type of the image tensor is uint8. The label is a scalar uint32 tensor.
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
 
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 50,000
+            train samples, `test` will read from 10,000 test samples, `all` will read from all 60,000 samples.
+            (default=None, all samples)
+        num_samples (int, optional): The number of images to be included in the dataset.
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
        :widths: 25 25 50
        :header-rows: 1
 
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
+       * - Parameter `sampler`
+         - Parameter `shuffle`
          - Expected Order Behavior
        * - None
          - None
@@ -4077,48 +4292,6 @@ class Cifar10Dataset(MappableDataset):
          - False
          - not allowed
 
-    Citation of Cifar10 dataset.
-
-    .. code-block::
-
-        @techreport{Krizhevsky09,
-        author       = {Alex Krizhevsky},
-        title        = {Learning multiple layers of features from tiny images},
-        institution  = {},
-        year         = {2009},
-        howpublished = {http://www.cs.toronto.edu/~kriz/cifar.html},
-        description  = {The CIFAR-10 dataset consists of 60000 32x32 colour images in 10 classes,
-                        with 6000 images per class. There are 50000 training images and 10000 test images.}
-        }
-
-    Args:
-        dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all" . "train" will read from 50,000
-            train samples, "test" will read from 10,000 test samples, "all" will read from all 60,000 samples.
-            (default=None, all samples)
-        num_samples (int, optional): The number of images to be included in the dataset.
-            (default=None, all images).
-        num_parallel_workers (int, optional): Number of workers to read the data
-            (default=None, number set in the config).
-        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
-            order behavior shown in the table).
-        sampler (Sampler, optional): Object used to choose samples from the
-            dataset (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-            (default=None, which means no cache is used).
-
-    Raises:
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
-
     Examples:
         >>> cifar10_dataset_dir = "/path/to/cifar10_dataset_directory"
         >>>
@@ -4132,6 +4305,34 @@ class Cifar10Dataset(MappableDataset):
         >>> dataset = ds.Cifar10Dataset(dataset_dir=cifar10_dataset_dir, num_shards=2, shard_id=0)
         >>>
         >>> # In CIFAR10 dataset, each dictionary has keys "image" and "label"
+
+    About CIFAR-10 dataset:
+        | The CIFAR-10 dataset consists of 60000 32x32 colour images in 10 classes,
+          with 6000 images per class. There are 50000 training images and 10000 test images.
+          The 10 different classes represent airplanes, cars, birds, cats, deer, dogs, frogs, horses, ships, and trucks.
+
+        | Here is the original CIFAR-10 dataset structure.
+        | You can unzip the dataset files into the following directory structure and read by MindSpore's API.
+        | .
+        | └── cifar-10-batches-bin
+        |      ├── data_batch_1.bin
+        |      ├── data_batch_2.bin
+        |      ├── data_batch_3.bin
+        |      ├── data_batch_4.bin
+        |      ├── data_batch_5.bin
+        |      ├── test_batch.bin
+        |      ├── readme.html
+        |      └── batches.meta.txt
+
+        .. code-block::
+
+            @techreport{Krizhevsky09,
+            author       = {Alex Krizhevsky},
+            title        = {Learning multiple layers of features from tiny images},
+            institution  = {},
+            year         = {2009},
+            howpublished = {http://www.cs.toronto.edu/~kriz/cifar.html}
+            }
     """
 
     @check_mnist_cifar_dataset
@@ -4151,17 +4352,50 @@ class Cifar100Dataset(MappableDataset):
     """
     A source dataset for reading and parsing Cifar100 dataset.
 
-    The generated dataset has three columns ['image', 'coarse_label', 'fine_label'].
-    The type of the image tensor is uint8. The coarse and fine labels are each a scalar uint32 tensor.
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
+    The generated dataset has three columns :py:obj:`[image, coarse_label, fine_label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`coarse_label` and :py:obj:`fine_labels` are each a scalar of uint32 type.
 
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 50,000
+            train samples, `test` will read from 10,000 test samples, `all` will read from all 60,000 samples.
+            (default=None, all samples)
+        num_samples (int, optional): The number of images to be included in the dataset.
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, 'num_samples' reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and shuffle
        :widths: 25 25 50
        :header-rows: 1
 
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
+       * - Parameter `sampler`
+         - Parameter `shuffle`
          - Expected Order Behavior
        * - None
          - None
@@ -4182,50 +4416,6 @@ class Cifar100Dataset(MappableDataset):
          - False
          - not allowed
 
-    Citation of Cifar100 dataset.
-
-    .. code-block::
-
-        @techreport{Krizhevsky09,
-        author       = {Alex Krizhevsky},
-        title        = {Learning multiple layers of features from tiny images},
-        institution  = {},
-        year         = {2009},
-        howpublished = {http://www.cs.toronto.edu/~kriz/cifar.html},
-        description  = {This dataset is just like the CIFAR-10, except it has 100 classes containing 600 images
-                        each. There are 500 training images and 100 testing images per class. The 100 classes in
-                        the CIFAR-100 are grouped into 20 superclasses. Each image comes with a "fine" label (the
-                        class to which it belongs) and a "coarse" label (the superclass to which it belongs).}
-        }
-
-    Args:
-        dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all" . "train" will read from 50,000
-            train samples, "test" will read from 10,000 test samples, "all" will read from all 60,000 samples.
-            (default=None, all samples)
-        num_samples (int, optional): The number of images to be included in the dataset.
-            (default=None, all images).
-        num_parallel_workers (int, optional): Number of workers to read the data
-            (default=None, number set in the config).
-        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
-            order behavior shown in the table).
-        sampler (Sampler, optional): Object used to choose samples from the
-            dataset (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-            (default=None, which means no cache is used).
-
-    Raises:
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
-
     Examples:
         >>> cifar100_dataset_dir = "/path/to/cifar100_dataset_directory"
         >>>
@@ -4236,6 +4426,31 @@ class Cifar100Dataset(MappableDataset):
         >>> dataset = ds.Cifar100Dataset(dataset_dir=cifar100_dataset_dir, num_samples=350, shuffle=True)
         >>>
         >>> # In CIFAR100 dataset, each dictionary has 3 keys: "image", "fine_label" and "coarse_label"
+
+    About CIFAR-100 dataset:
+        | This dataset is just like the CIFAR-10, except it has 100 classes containing 600 images
+          each. There are 500 training images and 100 testing images per class. The 100 classes in
+          the CIFAR-100 are grouped into 20 superclasses. Each image comes with a "fine" label (the
+          class to which it belongs) and a "coarse" label (the superclass to which it belongs).
+
+        | Here is the original CIFAR-100 dataset structure.
+        | You can unzip the dataset files into the following directory structure and read by MindSpore's API.
+        | .
+        | └── cifar-100-binary
+        |      ├── train.bin
+        |      ├── test.bin
+        |      ├── fine_label_names.txt
+        |      └── coarse_label_names.txt
+
+        .. code-block::
+
+            @techreport{Krizhevsky09,
+            author       = {Alex Krizhevsky},
+            title        = {Learning multiple layers of features from tiny images},
+            institution  = {},
+            year         = {2009},
+            howpublished = {http://www.cs.toronto.edu/~kriz/cifar.html}
+            }
     """
 
     @check_mnist_cifar_dataset
@@ -4269,7 +4484,7 @@ class RandomDataset(SourceDataset):
             (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
+            the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
     """
@@ -4404,21 +4619,69 @@ class VOCDataset(MappableDataset):
     """
     A source dataset for reading and parsing VOC dataset.
 
-    The generated dataset has multiple columns :
+    The generated dataset with different task setting has different output columns:
 
-    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32],
-      ['label', dtype=uint32], ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
-    - task='Segmentation', column: [['image', dtype=uint8], ['target',dtype=uint8]].
+    - task = :py:obj:`Detection`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[bbox, dtype=float32]`, \
+        :py:obj:`[label, dtype=uint32]`, :py:obj:`[difficult, dtype=uint32]`, :py:obj:`[truncate, dtype=uint32]`.
+    - task = :py:obj:`Segmentation`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[target,dtype=uint8]`.
 
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        task (str): Set the task type of reading voc data, now only support `Segmentation` or `Detection`
+            (default=`Segmentation`).
+        usage (str): Set the task type of ImageSets(default=`train`). If task is `Segmentation`, image and annotation
+            list will be loaded in ./ImageSets/Segmentation/usage + ".txt"; If task is `Detection`, image and
+            annotation list will be loaded in ./ImageSets/Main/usage + ".txt"; if task and usage is not set, image and
+            annotation list will be loaded in ./ImageSets/Segmentation/train.txt as default.
+        class_indexing (dict, optional): A str-to-int mapping from label name to index, only valid in
+            `Detection` task (default=None, the folder names will be sorted alphabetically and each
+            class will be given a unique index starting from 0).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        decode (bool, optional): Decode the images after reading (default=False).
+        sampler (Sampler, optional): Object used to choose samples from the dataset
+            (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+        extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column named
+            :py:obj:`[_meta-filename, dtype=string]` will be output at the end (default=False).
 
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If xml of Annotations is an invalid format.
+        RuntimeError: If xml of Annotations loss attribution of `object`.
+        RuntimeError: If xml of Annotations loss attribution of `bndbox`.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If task is not equal 'Segmentation' or 'Detection'.
+        ValueError: If task equal 'Segmentation' but class_indexing is not None.
+        ValueError: If txt related to mode is not exist.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - Column '[_meta-filename, dtype=string]' won't be output unless an explicit rename dataset op
+          is added to remove the prefix('_meta-').
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
        :widths: 25 25 50
        :header-rows: 1
 
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
+       * - Parameter `sampler`
+         - Parameter `shuffle`
          - Expected Order Behavior
        * - None
          - None
@@ -4439,73 +4702,6 @@ class VOCDataset(MappableDataset):
          - False
          - not allowed
 
-    Citation of VOC dataset.
-
-    .. code-block::
-
-        @article{Everingham10,
-        author       = {Everingham, M. and Van~Gool, L. and Williams, C. K. I. and Winn, J. and Zisserman, A.},
-        title        = {The Pascal Visual Object Classes (VOC) Challenge},
-        journal      = {International Journal of Computer Vision},
-        volume       = {88},
-        year         = {2010},
-        number       = {2},
-        month        = {jun},
-        pages        = {303--338},
-        biburl       = {http://host.robots.ox.ac.uk/pascal/VOC/pubs/everingham10.html#bibtex},
-        howpublished = {http://host.robots.ox.ac.uk/pascal/VOC/voc{year}/index.html},
-        description  = {The PASCAL Visual Object Classes (VOC) challenge is a benchmark in visual
-                        object category recognition and detection, providing the vision and machine
-                        learning communities with a standard dataset of images and annotation, and
-                        standard evaluation procedures.}
-        }
-
-    Args:
-        dataset_dir (str): Path to the root directory that contains the dataset.
-        task (str): Set the task type of reading voc data, now only support "Segmentation" or "Detection"
-            (default="Segmentation").
-        usage (str): Set the task type of ImageSets(default="train"). If task is "Segmentation", image and annotation
-            list will be loaded in ./ImageSets/Segmentation/usage + ".txt"; If task is "Detection", image and
-            annotation list will be loaded in ./ImageSets/Main/usage + ".txt"; if task and usage is not set, image and
-            annotation list will be loaded in ./ImageSets/Segmentation/train.txt as default.
-        class_indexing (dict, optional): A str-to-int mapping from label name to index, only valid in
-            "Detection" task (default=None, the folder names will be sorted alphabetically and each
-            class will be given a unique index starting from 0).
-        num_samples (int, optional): The number of images to be included in the dataset
-            (default=None, all images).
-        num_parallel_workers (int, optional): Number of workers to read the data
-            (default=None, number set in the config).
-        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
-            order behavior shown in the table).
-        decode (bool, optional): Decode the images after reading (default=False).
-        sampler (Sampler, optional): Object used to choose samples from the dataset
-            (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-            (default=None, which means no cache is used).
-        extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
-            output at the end ['_meta-filename', dtype=string] (default=False).
-
-    Note:
-        '_meta-filename' won't be output unless an explicit rename dataset op is added to remove the prefix('_meta-').
-
-    Raises:
-        RuntimeError: If xml of Annotations is an invalid format.
-        RuntimeError: If xml of Annotations loss attribution of "object".
-        RuntimeError: If xml of Annotations loss attribution of "bndbox".
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If task is not equal 'Segmentation' or 'Detection'.
-        ValueError: If task equal 'Segmentation' but class_indexing is not None.
-        ValueError: If txt related to mode is not exist.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
-
     Examples:
         >>> voc_dataset_dir = "/path/to/voc_dataset_directory"
         >>>
@@ -4525,6 +4721,52 @@ class VOCDataset(MappableDataset):
         >>>
         >>> # In VOC dataset, if task='Segmentation', each dictionary has keys "image" and "target"
         >>> # In VOC dataset, if task='Detection', each dictionary has keys "image" and "annotation"
+
+    About VOC dataset.
+        | The PASCAL Visual Object Classes (VOC) challenge is a benchmark in visual
+          object category recognition and detection, providing the vision and machine
+          learning communities with a standard dataset of images and annotation, and
+          standard evaluation procedures.
+
+        | You can unzip the original VOC-2012 dataset files into this directory structure and read by MindSpore's API.
+        | .
+        | └── voc2012_dataset_dir
+        |      ├── Annotations
+        |      │    ├── 2007_000027.xml
+        |      │    ├── 2007_000032.xml
+        |      │    ├── ...
+        |      ├── ImageSets
+        |      │    ├── Action
+        |      │    ├── Layout
+        |      │    ├── Main
+        |      │    └── Segmentation
+        |      ├── JPEGImages
+        |      │    ├── 2007_000027.jpg
+        |      │    ├── 2007_000032.jpg
+        |      │    ├── ...
+        |      ├── SegmentationClass
+        |      │    ├── 2007_000032.png
+        |      │    ├── 2007_000033.png
+        |      │    ├── ...
+        |      └── SegmentationObject
+        |           ├── 2007_000032.png
+        |           ├── 2007_000033.png
+        |           ├── ...
+
+        .. code-block::
+
+            @article{Everingham10,
+            author       = {Everingham, M. and Van~Gool, L. and Williams, C. K. I. and Winn, J. and Zisserman, A.},
+            title        = {The Pascal Visual Object Classes (VOC) Challenge},
+            journal      = {International Journal of Computer Vision},
+            volume       = {88},
+            year         = {2010},
+            number       = {2},
+            month        = {jun},
+            pages        = {303--338},
+            biburl       = {http://host.robots.ox.ac.uk/pascal/VOC/pubs/everingham10.html#bibtex},
+            howpublished = {http://host.robots.ox.ac.uk/pascal/VOC/voc{year}/index.html}
+            }
     """
 
     @check_vocdataset
@@ -4567,29 +4809,70 @@ class CocoDataset(MappableDataset):
     """
     A source dataset for reading and parsing COCO dataset.
 
-    `CocoDataset` supports four kinds of tasks, which are Object Detection, Keypoint Detection, Stuff Segmentation and
+    CocoDataset supports four kinds of tasks, which are Object Detection, Keypoint Detection, Stuff Segmentation and
     Panoptic Segmentation of 2017 Train/Val/Test dataset.
 
-    The generated dataset has multi-columns :
+    The generated dataset with different task setting has different output columns:
 
-    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32],
-      ['category_id', dtype=uint32], ['iscrowd', dtype=uint32]].
-    - task='Stuff', column: [['image', dtype=uint8], ['segmentation',dtype=float32],
-      ['iscrowd',dtype=uint32]].
-    - task='Keypoint', column: [['image', dtype=uint8], ['keypoints', dtype=float32],
-      ['num_keypoints', dtype=uint32]].
-    - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32],
-      ['category_id', dtype=uint32], ['iscrowd', dtype=uint32], ['area', dtype=uint32]].
+    - task = :py:obj:`Detection`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[bbox, dtype=float32]`, \
+        :py:obj:`[category_id, dtype=uint32]`, :py:obj:`[iscrowd, dtype=uint32]`.
+    - task = :py:obj:`Stuff`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[segmentation,dtype=float32]`, \
+        :py:obj:`[iscrowd,dtype=uint32]`.
+    - task = :py:obj:`Keypoint`, output columns: :py:obj:`[image, dtype=uint8]`, \
+        :py:obj:`[keypoints, dtype=float32]`, :py:obj:`[num_keypoints, dtype=uint32]`.
+    - task = :py:obj:`Panoptic`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[bbox, dtype=float32]`, \
+        :py:obj:`[category_id, dtype=uint32]`, :py:obj:`[iscrowd, dtype=uint32]`, :py:obj:`[area, dtype=uint32]`.
 
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. CocoDataset doesn't support
-    PKSampler. The table below shows what input arguments are allowed and their expected behavior.
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        annotation_file (str): Path to the annotation JSON.
+        task (str): Set the task type for reading COCO data.  Supported task types:
+            `Detection`, `Stuff`, `Panoptic` and `Keypoint` (default=`Detection`).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the configuration file).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        decode (bool, optional): Decode the images after reading (default=False).
+        sampler (Sampler, optional): Object used to choose samples from the dataset
+            (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+        extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
+            output at the end :py:obj:`[_meta-filename, dtype=string]` (default=False).
 
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        RuntimeError: If parse JSON file failed.
+        ValueError: If task is not in [`Detection`, `Stuff`, `Panoptic`, `Keypoint`].
+        ValueError: If annotation_file is not exist.
+        ValueError: If dataset_dir is not exist.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - Column '[_meta-filename, dtype=string]' won't be output unless an explicit rename dataset op is added
+          to remove the prefix('_meta-').
+        - CocoDataset doesn't support PKSampler.
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
        :widths: 25 25 50
        :header-rows: 1
 
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
+       * - Parameter `sampler`
+         - Parameter `shuffle`
          - Expected Order Behavior
        * - None
          - None
@@ -4609,68 +4892,6 @@ class CocoDataset(MappableDataset):
        * - Sampler object
          - False
          - not allowed
-
-    Citation of Coco dataset.
-
-    .. code-block::
-
-        @article{DBLP:journals/corr/LinMBHPRDZ14,
-        author        = {Tsung{-}Yi Lin and Michael Maire and Serge J. Belongie and
-                         Lubomir D. Bourdev and  Ross B. Girshick and James Hays and
-                         Pietro Perona and Deva Ramanan and Piotr Doll{\'{a}}r and C. Lawrence Zitnick},
-        title         = {Microsoft {COCO:} Common Objects in Context},
-        journal       = {CoRR},
-        volume        = {abs/1405.0312},
-        year          = {2014},
-        url           = {http://arxiv.org/abs/1405.0312},
-        archivePrefix = {arXiv},
-        eprint        = {1405.0312},
-        timestamp     = {Mon, 13 Aug 2018 16:48:13 +0200},
-        biburl        = {https://dblp.org/rec/journals/corr/LinMBHPRDZ14.bib},
-        bibsource     = {dblp computer science bibliography, https://dblp.org},
-        description   = {COCO is a large-scale object detection, segmentation, and captioning dataset.
-                         It contains 91 common object categories with 82 of them having more than 5,000
-                         labeled instances. In contrast to the popular ImageNet dataset, COCO has fewer
-                         categories but more instances per category.}
-        }
-
-    Args:
-        dataset_dir (str): Path to the root directory that contains the dataset.
-        annotation_file (str): Path to the annotation JSON.
-        task (str): Set the task type for reading COCO data.  Supported task types:
-            'Detection', 'Stuff', 'Panoptic' and 'Keypoint' (default='Detection').
-        num_samples (int, optional): The number of images to be included in the dataset
-            (default=None, all images).
-        num_parallel_workers (int, optional): Number of workers to read the data
-            (default=None, number set in the configuration file).
-        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
-            order behavior shown in the table).
-        decode (bool, optional): Decode the images after reading (default=False).
-        sampler (Sampler, optional): Object used to choose samples from the dataset
-            (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided
-            into (default=None). When this argument is specified, 'num_samples' reflects
-            the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-            (default=None, which means no cache is used).
-        extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
-            output at the end ['_meta-filename', dtype=string] (default=False).
-
-    Note:
-        '_meta-filename' won't be output unless an explicit rename dataset op is added to remove the prefix('_meta-').
-
-    Raises:
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        RuntimeError: If parse JSON file failed.
-        ValueError: If task is not in ['Detection', 'Stuff', 'Panoptic', 'Keypoint'].
-        ValueError: If annotation_file is not exist.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
         >>> coco_dataset_dir = "/path/to/coco_dataset_directory/images"
@@ -4697,6 +4918,53 @@ class CocoDataset(MappableDataset):
         ...                          task='Keypoint')
         >>>
         >>> # In COCO dataset, each dictionary has keys "image" and "annotation"
+
+    About COCO dataset:
+        | COCO is a large-scale object detection, segmentation, and captioning dataset.
+          It contains 91 common object categories with 82 of them having more than 5,000
+          labeled instances. In contrast to the popular ImageNet dataset, COCO has fewer
+          categories but more instances per category.
+
+        | You can unzip the original COCO-2017 dataset files into this directory structure and read by MindSpore's API.
+        | .
+        | └── coco_dataset_directory
+        |      ├── train2017
+        |      │    ├── 000000000009.jpg
+        |      │    ├── 000000000025.jpg
+        |      │    ├── ...
+        |      ├── test2017
+        |      │    ├── 000000000001.jpg
+        |      │    ├── 000000058136.jpg
+        |      │    ├── ...
+        |      ├── val2017
+        |      │    ├── 000000000139.jpg
+        |      │    ├── 000000057027.jpg
+        |      │    ├── ...
+        |      └── annotations
+        |           ├── captions_train2017.json
+        |           ├── captions_val2017.json
+        |           ├── instances_train2017.json
+        |           ├── instances_val2017.json
+        |           ├── person_keypoints_train2017.json
+        |           └── person_keypoints_val2017.json
+
+        .. code-block::
+
+            @article{DBLP:journals/corr/LinMBHPRDZ14,
+            author        = {Tsung{-}Yi Lin and Michael Maire and Serge J. Belongie and
+                            Lubomir D. Bourdev and  Ross B. Girshick and James Hays and
+                            Pietro Perona and Deva Ramanan and Piotr Doll{\'{a}}r and C. Lawrence Zitnick},
+            title         = {Microsoft {COCO:} Common Objects in Context},
+            journal       = {CoRR},
+            volume        = {abs/1405.0312},
+            year          = {2014},
+            url           = {http://arxiv.org/abs/1405.0312},
+            archivePrefix = {arXiv},
+            eprint        = {1405.0312},
+            timestamp     = {Mon, 13 Aug 2018 16:48:13 +0200},
+            biburl        = {https://dblp.org/rec/journals/corr/LinMBHPRDZ14.bib},
+            bibsource     = {dblp computer science bibliography, https://dblp.org}
+            }
     """
 
     @check_cocodataset
@@ -4732,48 +5000,19 @@ class CocoDataset(MappableDataset):
 
 class CelebADataset(MappableDataset):
     """
-    A source dataset for reading and parsing CelebA dataset. Only support to read `list_attr_celeba.txt` currently,
-    which is the attribute annotations of the dataset.
+    A source dataset for reading and parsing CelebA dataset.
+    Only support to read `list_attr_celeba.txt` currently, which is the attribute annotations of the dataset.
 
-    Note:
-        The generated dataset has two columns ['image', 'attr'].
-        The image tensor is of the uint8 type. The attribute tensor is of the uint32 type and one hot encoded.
-
-    Citation of CelebA dataset.
-
-    .. code-block::
-
-        @article{DBLP:journals/corr/LiuLWT14,
-        author    = {Ziwei Liu and Ping Luo and Xiaogang Wang and Xiaoou Tang},
-        title     = {Deep Learning Face Attributes in the Wild},
-        journal   = {CoRR},
-        volume    = {abs/1411.7766},
-        year      = {2014},
-        url       = {http://arxiv.org/abs/1411.7766},
-        archivePrefix = {arXiv},
-        eprint    = {1411.7766},
-        timestamp = {Tue, 10 Dec 2019 15:37:26 +0100},
-        biburl    = {https://dblp.org/rec/journals/corr/LiuLWT14.bib},
-        bibsource = {dblp computer science bibliography, https://dblp.org},
-        howpublished = {http://mmlab.ie.cuhk.edu.hk/projects/CelebA.html},
-        description  = {CelebFaces Attributes Dataset (CelebA) is a large-scale face attributes dataset
-                        with more than 200K celebrity images, each with 40 attribute annotations.
-                        The images in this dataset cover large pose variations and background clutter.
-                        CelebA has large diversities, large quantities, and rich annotations, including
-                        * 10,177 number of identities,
-                        * 202,599 number of face images, and
-                        * 5 landmark locations, 40 binary attributes annotations per image.
-                        The dataset can be employed as the training and test sets for the following computer
-                        vision tasks: face attribute recognition, face detection, landmark (or facial part)
-                        localization, and face editing & synthesis.}
-        }
+    The generated dataset has two columns: :py:obj:`[image, attr]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`attr` is of the uint32 type and one hot encoded.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         num_parallel_workers (int, optional): Number of workers to read the data (default=None, will use value set in
             the config).
         shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None).
-        usage (str): one of 'all', 'train', 'valid' or 'test' (default='all', will read all samples).
+        usage (str): one of `all`, `train`, `valid` or `test` (default=`all`, will read all samples).
         sampler (Sampler, optional): Object used to choose samples from the dataset (default=None).
         decode (bool, optional): decode the images after reading (default=False).
         extensions (list[str], optional): List of file extensions to be included in the dataset (default=None).
@@ -4781,15 +5020,115 @@ class CelebADataset(MappableDataset):
             (default=None, will include all images).
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
-            the max sample number of per shard.
+            the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
     Examples:
         >>> celeba_dataset_dir = "/path/to/celeba_dataset_directory"
-        >>> dataset = ds.CelebADataset(dataset_dir=celeba_dataset_dir, usage='train')
+        >>>
+        >>> # Read 5 samples from CelebA dataset
+        >>> dataset = ds.CelebADataset(dataset_dir=celeba_dataset_dir, usage='train', num_samples=5)
+        >>>
+        >>> # Note: In celeba dataset, each data dictionary owns keys "image" and "attr"
+
+    About CelebA dataset:
+        | CelebFaces Attributes Dataset (CelebA) is a large-scale face attributes dataset
+          with more than 200K celebrity images, each with 40 attribute annotations.
+        |
+        | The images in this dataset cover large pose variations and background clutter.
+          CelebA has large diversities, large quantities, and rich annotations, including
+        |   * 10,177 number of identities,
+        |   * 202,599 number of face images, and
+        |   * 5 landmark locations, 40 binary attributes annotations per image.
+        |
+        | The dataset can be employed as the training and test sets for the following computer
+          vision tasks: face attribute recognition, face detection, landmark (or facial part)
+          localization, and face editing & synthesis.
+
+        | Original CelebA dataset structure:
+        | .
+        | └── CelebA
+        |      ├── README.md
+        |      ├── Img
+        |      │    ├── img_celeba.7z
+        |      │    ├── img_align_celeba_png.7z
+        |      │    └── img_align_celeba.zip
+        |      ├── Eval
+        |      │    └── list_eval_partition.txt
+        |      └── Anno
+        |           ├── list_landmarks_celeba.txt
+        |           ├── list_landmarks_align_celeba.txt
+        |           ├── list_bbox_celeba.txt
+        |           ├── list_attr_celeba.txt
+        |           └── identity_CelebA.txt
+
+        | You can unzip the dataset files into the following structure and read by MindSpore's API.
+        | .
+        | └── celeba_dataset_directory
+        |      ├── list_attr_celeba.txt
+        |      ├── 000001.jpg
+        |      ├── 000002.jpg
+        |      ├── 000003.jpg
+        |      ├── ...
+
+        .. code-block::
+
+            @article{DBLP:journals/corr/LiuLWT14,
+            author    = {Ziwei Liu and Ping Luo and Xiaogang Wang and Xiaoou Tang},
+            title     = {Deep Learning Face Attributes in the Wild},
+            journal   = {CoRR},
+            volume    = {abs/1411.7766},
+            year      = {2014},
+            url       = {http://arxiv.org/abs/1411.7766},
+            archivePrefix = {arXiv},
+            eprint    = {1411.7766},
+            timestamp = {Tue, 10 Dec 2019 15:37:26 +0100},
+            biburl    = {https://dblp.org/rec/journals/corr/LiuLWT14.bib},
+            bibsource = {dblp computer science bibliography, https://dblp.org},
+            howpublished = {http://mmlab.ie.cuhk.edu.hk/projects/CelebA.html},
+            }
     """
 
     @check_celebadataset
@@ -4814,32 +5153,67 @@ class CelebADataset(MappableDataset):
 class CLUEDataset(SourceDataset):
     """
     A source dataset that reads and parses CLUE datasets.
-    CLUE, the Chinese Language Understanding Evaluation Benchmark, is a collection of datasets, baselines,
-    pre-trained models, corpus and leaderboard. Supported CLUE classification tasks: 'AFQMC', 'TNEWS', 'IFLYTEK',
-    'CMNLI', 'WSC' and 'CSL'.
+    Supported CLUE classification tasks: `AFQMC`, `TNEWS`, `IFLYTEK`, `CMNLI`, `WSC` and `CSL`.
 
-    Citation of CLUE dataset.
+    The generated dataset with different task setting has different output columns:
 
-    .. code-block::
+    - task = :py:obj:`AFQMC`
+        - usage = :py:obj:`train`, output columns: :py:obj:`[sentence1, dtype=string]`, \
+            :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
+        - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint8]`, \
+            :py:obj:`[sentence1, dtype=string]`, :py:obj:`[sentence2, dtype=string]`.
+        - usage = :py:obj:`eval`, output columns: :py:obj:`[sentence1, dtype=string]`, \
+            :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
 
-        @article{CLUEbenchmark,
-        title   = {CLUE: A Chinese Language Understanding Evaluation Benchmark},
-        author  = {Liang Xu, Xuanwei Zhang, Lu Li, Hai Hu, Chenjie Cao, Weitang Liu, Junyi Li, Yudong Li,
-                   Kai Sun, Yechen Xu, Yiming Cui, Cong Yu, Qianqian Dong, Yin Tian, Dian Yu, Bo Shi, Jun Zeng,
-                   Rongzhao Wang, Weijian Xie, Yanting Li, Yina Patterson, Zuoyu Tian, Yiwen Zhang, He Zhou,
-                   Shaoweihua Liu, Qipeng Zhao, Cong Yue, Xinrui Zhang, Zhengliang Yang, Zhenzhong Lan},
-        journal = {arXiv preprint arXiv:2004.05986},
-        year    = {2020},
-        howpublished = {https://github.com/CLUEbenchmark/CLUE},
-        description  = {CLUE, a Chinese Language Understanding Evaluation benchmark. It contains eight different
-                        tasks, including single-sentence classification, sentence pair classification, and machine
-                        reading comprehension.}
-        }
+    - task = :py:obj:`TNEWS`
+        - usage = :py:obj:`train`, output columns: :py:obj:`[label, dtype=string]`, \
+            :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`, :py:obj:`[keywords, dtype=string]`.
+        - usage = :py:obj:`test`, output columns: :py:obj:`[label, dtype=string]`, \
+            :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`, :py:obj:`[keywords, dtype=string]`.
+        - usage = :py:obj:`eval`, output columns: :py:obj:`[label, dtype=string]`, \
+            :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`, :py:obj:`[keywords, dtype=string]`.
+
+    - task = :py:obj:`IFLYTEK`
+        - usage = :py:obj:`train`, output columns: :py:obj:`[label, dtype=string]`, \
+            :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`.
+        - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=string]`, \
+            :py:obj:`[sentence, dtype=string]`.
+        - usage = :py:obj:`eval`, output columns: :py:obj:`[label, dtype=string]`, \
+            :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`.
+
+    - task = :py:obj:`CMNLI`
+        - usage = :py:obj:`train`, output columns: :py:obj:`[sentence1, dtype=string]`, \
+            :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
+        - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint8]`, \
+            :py:obj:`[sentence1, dtype=string]`, :py:obj:`[sentence2, dtype=string]`.
+        - usage = :py:obj:`eval`, output columns: :py:obj:`[sentence1, dtype=string]`, \
+            :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
+
+    - task = :py:obj:`WSC`
+        - usage = :py:obj:`train`, output columns: :py:obj:`[span1_index, dtype=uint8]`, \
+            :py:obj:`[span2_index, dtype=uint8]`, :py:obj:`[span1_text, dtype=string]`, \
+            :py:obj:`[span2_text, dtype=string]`, :py:obj:`[idx, dtype=uint8]`, \
+            :py:obj:`[text, dtype=string]`, :py:obj:`[label, dtype=string]`.
+        - usage = output columns: :py:obj:`[span1_index, dtype=uint8]`, \
+            :py:obj:`[span2_index, dtype=uint8]`, :py:obj:`[span1_text, dtype=string]`, \
+            :py:obj:`[span2_text, dtype=string]`, :py:obj:`[idx, dtype=uint8]`, :py:obj:`[text, dtype=string]`.
+        - usage = :py:obj:`eval`, output columns: :py:obj:`[span1_index, dtype=uint8]`, \
+            :py:obj:`[span2_index, dtype=uint8]`, :py:obj:`[span1_text, dtype=string]`, \
+            :py:obj:`[span2_text, dtype=string]`, :py:obj:`[idx, dtype=uint8]`, \
+            :py:obj:`[text, dtype=string]`, :py:obj:`[label, dtype=string]`.
+
+    - task = :py:obj:`CSL`
+        - usage = :py:obj:`train`, output columns: :py:obj:`[id, dtype=uint8]`, \
+            :py:obj:`[abst, dtype=string]`, :py:obj:`[keyword, dtype=string]`, :py:obj:`[label, dtype=string]`.
+        - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint8]`, \
+            :py:obj:`[abst, dtype=string]`, :py:obj:`[keyword, dtype=string]`.
+        - usage = :py:obj:`eval`, output columns: :py:obj:`[id, dtype=uint8]`, \
+            :py:obj:`[abst, dtype=string]`, :py:obj:`[keyword, dtype=string]`, :py:obj:`[label, dtype=string]`.
 
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search for
             a pattern of files. The list will be sorted in a lexicographical order.
-        task (str, optional): The kind of task, one of 'AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC' and 'CSL'.
+        task (str, optional): The kind of task, one of `AFQMC`, `TNEWS`, `IFLYTEK`, `CMNLI`, `WSC` and `CSL`.
             (default=AFQMC).
         usage (str, optional): Need train, test or eval data (default="train").
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
@@ -4856,15 +5230,47 @@ class CLUEDataset(SourceDataset):
             - Shuffle.FILES: Shuffle files only.
 
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            When this argument is specified, 'num_samples' reflects the max sample number of per shard.
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
+    Raises:
+        RuntimeError: If dataset_files are not valid or do not exist.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+
     Examples:
         >>> clue_dataset_dir = ["/path/to/clue_dataset_file"] # contains 1 or multiple clue files
         >>> dataset = ds.CLUEDataset(dataset_files=clue_dataset_dir, task='AFQMC', usage='train')
+
+    About CLUE dataset.
+        | CLUE, a Chinese Language Understanding Evaluation benchmark. It contains eight different
+          tasks, including single-sentence classification, sentence pair classification, and machine
+          reading comprehension.
+
+        | You can unzip the dataset files into the following structure and read by MindSpore's API,
+          such as afqmc dataset:
+        | .
+        | └── afqmc_public
+        |      ├── train.json
+        |      ├── test.json
+        |      └── dev.json
+
+        .. code-block::
+
+            @article{CLUEbenchmark,
+            title   = {CLUE: A Chinese Language Understanding Evaluation Benchmark},
+            author  = {Liang Xu, Xuanwei Zhang, Lu Li, Hai Hu, Chenjie Cao, Weitang Liu, Junyi Li, Yudong Li,
+                    Kai Sun, Yechen Xu, Yiming Cui, Cong Yu, Qianqian Dong, Yin Tian, Dian Yu, Bo Shi, Jun Zeng,
+                    Rongzhao Wang, Weijian Xie, Yanting Li, Yina Patterson, Zuoyu Tian, Yiwen Zhang, He Zhou,
+                    Shaoweihua Liu, Qipeng Zhao, Cong Yue, Xinrui Zhang, Zhengliang Yang, Zhenzhong Lan},
+            journal = {arXiv preprint arXiv:2004.05986},
+            year    = {2020},
+            howpublished = {https://github.com/CLUEbenchmark/CLUE}
+            }
     """
 
     @check_cluedataset
@@ -4884,6 +5290,7 @@ class CLUEDataset(SourceDataset):
 class CSVDataset(SourceDataset):
     """
     A source dataset that reads and parses comma-separated values (CSV) datasets.
+    The columns of generated dataset depend on the source CSV files.
 
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search
@@ -4908,12 +5315,17 @@ class CSVDataset(SourceDataset):
             - Shuffle.FILES: Shuffle files only.
 
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            When this argument is specified, 'num_samples' reflects the max sample number of per shard.
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
+    Raises:
+        RuntimeError: If dataset_files are not valid or do not exist.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
 
     Examples:
         >>> csv_dataset_dir = ["/path/to/csv_dataset_file"] # contains 1 or multiple csv files
@@ -4939,7 +5351,7 @@ class CSVDataset(SourceDataset):
 class TextFileDataset(SourceDataset):
     """
     A source dataset that reads and parses datasets stored on disk in text format.
-    The generated dataset has one column ['text'].
+    The generated dataset has one column :py:obj:`[text]` with type string.
 
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search for a
@@ -4958,11 +5370,17 @@ class TextFileDataset(SourceDataset):
             - Shuffle.FILES: Shuffle files only.
 
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            When this argument is specified, 'num_samples' reflects the max sample number of per shard.
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_files are not valid or do not exist.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
 
     Examples:
         >>> text_file_dataset_dir = ["/path/to/text_file_dataset_file"] # contains 1 or multiple text files
@@ -5052,15 +5470,37 @@ class NumpySlicesDataset(GeneratorDataset):
     """
     Creates a dataset with given data slices, mainly for loading Python data into dataset.
 
-    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
-    below shows what input arguments are allowed and their expected behavior.
+    The column names and column types of generated dataset depend on Python data defined by users.
 
-    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+    Args:
+        data (Union[list, tuple, dict]) Input of given data. Supported data types include: list, tuple, dict and other
+            NumPy formats. Input data will be sliced along the first dimension and generate additional rows, if input is
+            list, there will be one column in each row, otherwise there tends to be multi columns. Large data is not
+            recommended to be loaded in this way as data is loading into memory.
+        column_names (list[str], optional): List of column names of the dataset (default=None). If column_names is not
+            provided, when data is dict, column_names will be its keys, otherwise it will be like column_0, column_1 ...
+        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all images).
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
+            (default=None, expected order behavior shown in the table).
+        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
+            input is required (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            Random accessible input is required. When this argument is specified, `num_samples` reflects the max
+            sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
+            when num_shards is also specified. Random accessible input is required.
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
        :widths: 25 25 50
        :header-rows: 1
 
-       * - Parameter 'sampler'
-         - Parameter 'shuffle'
+       * - Parameter `sampler`
+         - Parameter `shuffle`
          - Expected Order Behavior
        * - None
          - None
@@ -5081,24 +5521,14 @@ class NumpySlicesDataset(GeneratorDataset):
          - False
          - not allowed
 
-    Args:
-        data (Union[list, tuple, dict]) Input of given data. Supported data types include: list, tuple, dict and other
-            NumPy formats. Input data will be sliced along the first dimension and generate additional rows, if input is
-            list, there will be one column in each row, otherwise there tends to be multi columns. Large data is not
-            recommended to be loaded in this way as data is loading into memory.
-        column_names (list[str], optional): List of column names of the dataset (default=None). If column_names is not
-            provided, when data is dict, column_names will be its keys, otherwise it will be like column_0, column_1 ...
-        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all images).
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
-        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-            (default=None, expected order behavior shown in the table).
-        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
-            input is required (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            Random accessible input is required. When this argument is specified, 'num_samples' reflects the max
-            sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
-            when num_shards is also specified. Random accessible input is required.
+    Raises:
+        RuntimeError: If len of column_names does not match output len of data.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
         >>> # 1) Input data can be a list

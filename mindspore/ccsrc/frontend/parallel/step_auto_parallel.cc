@@ -16,8 +16,8 @@
 
 #include "frontend/parallel/step_auto_parallel.h"
 
-#include <inttypes.h>
-#include <sys/time.h>
+#include <cinttypes>
+#include <ctime>
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -78,7 +78,9 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     MS_LOG(INFO) << "Non-idicated strategy searching mode, using DP searching mode as default";
   }
 
-  struct timeval start_time, end_time;
+  struct timeval start_time {
+    0
+  }, end_time{0};
   (void)gettimeofday(&start_time, nullptr);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
@@ -156,7 +158,7 @@ bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
-     FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
+     FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, AVGPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
      REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, STACK,
      LOG, REDUCE_MEAN, REAL_DIV, SIGMOID, POW, MAXIMUM, MINIMUM, EQUAL, NOT_EQUAL, LOGICALNOT, GATHERV2, SQRT, CONCAT,
@@ -167,7 +169,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      BESSELI0E, BESSELI1E, FLOORMOD, ASSIGN, ASSIGN_ADD, ATAN2, DIVNONAN, LOGICALAND, LOGICALOR, ELU, RELU6, RELUV2,
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT,
-     UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT};
+     UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -492,7 +494,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
   StrategyMap stra_map;
   if (StrategyCheckpoint::GetInstance().LoadCheckPointOn() &&
       StrategyCheckpoint::GetInstance().Load(&stra_map) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Load strategy checkpoint failed";
+    MS_LOG(WARNING) << "Load strategy checkpoint failed";
     return FAILED;
   }
   for (auto &node : all_nodes) {
@@ -778,7 +780,6 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
     // Create edges between this TmpIdentityInfo instance and subsequent Operator instances
     for (auto &target : target_set) {
       auto target_cnode = target.first->cast<CNodePtr>();
-      auto prim = GetValueNode<PrimitivePtr>(target_cnode->input(0));
       auto input_index = target.second;
       auto target_op_info = target_cnode->user_data<OperatorInfo>();
 
@@ -830,10 +831,10 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     std::vector<std::shared_ptr<StrategyWithCost>> pre_stra_costs;
     auto operator_info = cnode->user_data<OperatorInfo>();
     if (pre_node->isa<Parameter>()) {
-      auto reshape_info = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
-      reshape_info->SetCostForReshapeWithParameter();
-      pre_operator_info = reshape_info;
-      pre_stra_costs = reshape_info->strategy_cost();
+      auto reshape_info1 = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
+      reshape_info1->SetCostForReshapeWithParameter();
+      pre_operator_info = reshape_info1;
+      pre_stra_costs = reshape_info1->strategy_cost();
     } else {
       if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &out_index, 0)) {
         MS_LOG(EXCEPTION) << "FindReshapePreNodeStraCosts for reshape failed";

@@ -48,6 +48,11 @@ def check_uint64(arg, arg_name=""):
     check_value(arg, [UINT64_MIN, UINT64_MAX])
 
 
+def check_iteration(arg, arg_name=""):
+    type_check(arg, (int,), arg_name)
+    check_value(arg, [-1, UINT64_MAX])
+
+
 def check_dir(dataset_dir):
     if not os.path.isdir(dataset_dir) or not os.access(dataset_dir, os.R_OK):
         raise ValueError("The folder {} does not exist or permission denied!".format(dataset_dir))
@@ -121,3 +126,7 @@ def type_check_list(args, types, arg_names):
         arg_names = ["{0}[{1}]".format(arg_names, i) for i in range(len(args))]
     for arg, arg_name in zip(args, arg_names):
         type_check(arg, types, arg_name)
+
+def replace_minus_one(value):
+    """ replace -1 with a default value """
+    return value if value != -1 else UINT32_MAX

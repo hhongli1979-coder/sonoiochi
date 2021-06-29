@@ -42,7 +42,7 @@ class MnistToMR:
                       train-images-idx3-ubyte.gz, t10k-labels-idx1-ubyte.gz
                       and train-labels-idx1-ubyte.gz.
         destination (str): the MindRecord file directory to transform into.
-        partition_number (int, optional): partition size (default=1).
+        partition_number (int, optional): partition size. Default: 1.
 
     Raises:
         ValueError: If `source`, `destination`, `partition_number` is invalid.
@@ -80,7 +80,8 @@ class MnistToMR:
 
     def _extract_images(self, filename):
         """Extract the images into a 4D tensor [image index, y, x, channels]."""
-        with gzip.open(filename) as bytestream:
+        real_file_path = os.path.realpath(filename)
+        with gzip.open(real_file_path) as bytestream:
             bytestream.read(16)
             buf = bytestream.read()
             data = np.frombuffer(buf, dtype=np.uint8)
@@ -89,7 +90,8 @@ class MnistToMR:
 
     def _extract_labels(self, filename):
         """Extract the labels into a vector of int64 label IDs."""
-        with gzip.open(filename) as bytestream:
+        real_file_path = os.path.realpath(filename)
+        with gzip.open(real_file_path) as bytestream:
             bytestream.read(8)
             buf = bytestream.read()
             labels = np.frombuffer(buf, dtype=np.uint8).astype(np.int64)

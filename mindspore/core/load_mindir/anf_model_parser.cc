@@ -35,10 +35,13 @@
 using std::string;
 
 namespace mindspore {
+std::map<std::string, tensor::TensorPtr> load_tensor_map;
 static constexpr char kConstantValueNode[] = "Constant";
 static constexpr char kCNodeShapeAttr[] = "shape";
 static constexpr char kCNodeShape1Attr[] = "shape1";
 static constexpr char kCNodeShape2Attr[] = "shape2";
+static constexpr char kDoSignaturePrimitivePrefix[] = "S-Prim-";
+
 enum ParseForm : int {
   FORM_PARSE_TYPE = 0,
   FORM_PARSE_SCALAR = 1,
@@ -256,6 +259,19 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
 
   tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(parameter_proto);
   MS_EXCEPTION_IF_NULL(tensor_info);
+  MS_LOG(DEBUG) << "Load parameter name: " << debug_info_name;
+  if (load_tensor_map.find(debug_info_name) == load_tensor_map.end()) {
+    load_tensor_map[debug_info_name] = tensor_info;
+  } else {
+    MS_LOG(DEBUG) << "Parameter: " << debug_info_name << " has been already loaded, use it again.";
+    tensor::TensorPtr load_tensor_info = load_tensor_map[debug_info_name];
+    auto tensor_abstract = load_tensor_info->ToAbstract();
+    MS_EXCEPTION_IF_NULL(tensor_abstract);
+    node->set_abstract(tensor_abstract);
+    node->set_default_param(load_tensor_info);
+    anfnode_build_map_[parameter_proto.name()] = node;
+    return true;
+  }
   ParamInfoPtr param_info = std::make_shared<ParamInfo>();
   param_info->set_name(debug_info_name);
   tensor_info->set_param_info(param_info);
@@ -291,12 +307,13 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
   node->set_debug_info(debug_info_ptr);
   node->set_name(debug_info_name);
 
-  const mind_ir::TensorProto &tensor_proto = value_proto.tensor(0);
-
-  tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(tensor_proto);
-  MS_EXCEPTION_IF_NULL(tensor_info);
-  auto tensor_abstract = tensor_info->ToAbstract();
-  node->set_abstract(tensor_abstract);
+  if (value_proto.tensor_size() > 0) {
+    const mind_ir::TensorProto &tensor_proto = value_proto.tensor(0);
+    tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(tensor_proto);
+    MS_EXCEPTION_IF_NULL(tensor_info);
+    auto tensor_abstract = tensor_info->ToAbstract();
+    node->set_abstract(tensor_abstract);
+  }
 
   anfnode_build_map_[value_proto.name()] = node;
   return true;
@@ -375,6 +392,14 @@ ValuePtr MSANFModelParser::ParseAttrInScalarForm(const mind_ir::AttributeProto &
     case mind_ir::AttributeProto_AttributeType_BOOL: {
       return ParseAttrInScalar_int32_t_bool(attr_proto, index);
     }
+    case mind_ir::AttributeProto_AttributeType_TENSORS: {
+      const int attr_tensor_type = attr_proto.tensors(index).data_type();
+      if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
+        MS_LOG(ERROR) << "Obtain attr in type-form has not support input type:" << attr_tensor_type;
+        return {};
+      }
+      return TypeIdToType(kDefaultValueSwitchMap[attr_tensor_type]);
+    }
     default:
       MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_type;
       return {};
@@ -401,6 +426,11 @@ void MSANFModelParser::ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto
     multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
   }
   for (int i = 0; i < attr_proto.strings_size(); i++) {
+    auto res = ParseAttrInScalarForm(attr_proto, i);
+    name = "value" + std::to_string(i + 1);
+    multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+  }
+  for (int i = 0; i < attr_proto.tensors_size(); i++) {
     auto res = ParseAttrInScalarForm(attr_proto, i);
     name = "value" + std::to_string(i + 1);
     multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
@@ -754,8 +784,14 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   if (op_primc_fns.find(node_type) != op_primc_fns.end()) {
     prim = op_primc_fns[node_type]();
   } else {
-    prim = std::make_shared<Primitive>(node_type);
-    prim->set_instance_name(node_type);
+    if (node_type.compare(0, strlen(kDoSignaturePrimitivePrefix), kDoSignaturePrimitivePrefix) == 0) {
+      auto op_name = node_type.substr(strlen(kDoSignaturePrimitivePrefix));
+      prim = std::make_shared<prim::DoSignaturePrimitive>(op_name, std::make_shared<Primitive>(op_name));
+      prim->set_instance_name(op_name);
+    } else {
+      prim = std::make_shared<Primitive>(node_type);
+      prim->set_instance_name(node_type);
+    }
   }
   MS_EXCEPTION_IF_NULL(prim);
 
@@ -787,7 +823,8 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
     inputs.push_back(anfnode_build_map_[input_name]);
   }
   prim->set_attr("is_load", MakeValue(true));
-  auto cnode_ptr = outputFuncGraph->NewCNode(prim, inputs);
+  CNodePtr cnode_ptr;
+  cnode_ptr = outputFuncGraph->NewCNode(prim, inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
 
   if (kv.size() == 0) {
@@ -795,12 +832,20 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
       const ValuePtr kUMonad = std::make_shared<UMonad>();
       auto monad_abs = kUMonad->ToAbstract();
       cnode_ptr->set_abstract(monad_abs);
+    } else if (node_type == "Depend") {
+      const ValuePtr kBool = std::make_shared<BoolImm>(true);
+      cnode_ptr->set_abstract(kBool->ToAbstract());
     } else {
       AbstractBasePtrList elem;
       for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
-        elem.push_back(cnode_ptr->input(index)->abstract());
+        auto abs = cnode_ptr->input(index)->abstract();
+        if (abs != nullptr) {
+          elem.push_back(abs);
+        }
       }
-      cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+      if (!elem.empty()) {
+        cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+      }
     }
   } else if (kv.size() == 1) {
     std::unordered_map<std::string, abstract::AbstractBasePtr>::iterator iter = kv.begin();
@@ -904,6 +949,9 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const
     debug_info_ptr->set_name(importProto.name());
   } else {
     MS_LOG(ERROR) << "FuncGraph under converting has not name!";
+  }
+  if (importProto.has_bprop_hash()) {
+    outputFuncGraph->set_bprop_hash(importProto.bprop_hash());
   }
 
   if (!ImportParametersForGraph(outputFuncGraph, importProto)) {

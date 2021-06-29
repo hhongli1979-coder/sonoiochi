@@ -16,9 +16,10 @@
 from types import FunctionType, MethodType
 
 from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
-                                       _get_parallel_mode)
+                                       _get_parallel_mode, _get_enable_parallel_optimizer)
 from mindspore.context import ParallelMode, get_auto_parallel_context
 from mindspore._checkparam import Validator as validator
+from mindspore import ops, nn
 from ...common import dtype as mstype
 from ...common.parameter import Parameter, ParameterTuple
 from ...common.tensor import Tensor
@@ -64,19 +65,7 @@ def _tensors_cast_datatype(datatype, param):
     """
     return F.cast(param, datatype)
 
-_gradient_accumulation_op = C.MultitypeFuncGraph("gradient_accumulation_op")
 
-@_gradient_accumulation_op.register("Int64", "Tensor", "Tensor")
-def _cumulative_grad(accumulation_step, cumulative_grad, grad):
-    """Apply gradient accumulation to cumulative grad."""
-    return P.AssignAdd()(cumulative_grad, grad / accumulation_step)
-
-_gradient_clear_op = C.MultitypeFuncGraph("gradient_clear_op")
-
-@_gradient_clear_op.register("Tensor")
-def  _clear_grad(cumulative_grad):
-    zero_grad = P.ZerosLike()(cumulative_grad)
-    return F.assign(cumulative_grad, zero_grad)
 
 class WithLossCell(Cell):
     r"""
@@ -94,13 +83,13 @@ class WithLossCell(Cell):
         - **label** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
 
     Outputs:
-        Tensor, a scalar tensor with shape :math:`()`.
+        Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
     Raises:
         TypeError: If dtype of `data` or `label` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = Net()
@@ -126,7 +115,7 @@ class WithLossCell(Cell):
     @property
     def backbone_network(self):
         """
-        Returns the backbone network.
+        Get the backbone network.
 
         Returns:
             Cell, the backbone network.
@@ -162,7 +151,7 @@ class WithGradCell(Cell):
         TypeError: If `sens` is not one of None, Tensor, Scalar or Tuple.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # For a defined network Net without loss function
@@ -293,32 +282,6 @@ class ForwardValueAndGrad(Cell):
         return loss, grads
 
 
-class _TrainFreezeCell(Cell):
-    """Gradient freezing training network."""
-    def __init__(self, net, sens, grad, grad_reducer, use_grad_accumulation, max_accumulation_step, optimizer):
-        super(_TrainFreezeCell, self).__init__(auto_prefix=False)
-        self.net = net
-        self.grad = grad
-        self.grad_reducer = grad_reducer
-        self.opt = optimizer
-        self.parameters = optimizer.parameters
-        self.sens = sens
-        self.use_grad_accumulation = use_grad_accumulation
-        if use_grad_accumulation:
-            self.grad_accumulation = GradientAccumulation(max_accumulation_step, optimizer)
-
-    def construct(self, *inputs):
-        loss = self.net(*inputs)
-        sens = F.fill(loss.dtype, loss.shape, self.sens)
-        grads = self.grad(self.net, self.parameters)(*inputs, sens)
-        grads = self.grad_reducer(grads)
-        if self.use_grad_accumulation:
-            loss = self.grad_accumulation(loss, grads)
-        else:
-            loss = F.depend(loss, self.opt(grads))
-        return loss
-
-
 class TrainOneStepCell(Cell):
     r"""
     Network training package class.
@@ -336,13 +299,13 @@ class TrainOneStepCell(Cell):
         - **(\*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
 
     Outputs:
-        Tensor, a scalar Tensor with shape :math:`()`.
+        Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
     Raises:
         TypeError: If `sens` is not a number.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = Net()
@@ -394,23 +357,20 @@ class TrainOneStepCell(Cell):
                 self.use_grad_accumulation = False
         self.grad_accumulation = None
         if self.use_grad_accumulation:
-            self.grad_accumulation = GradientAccumulation(self.max_accumulation_step, self.optimizer)
+            self.grad_accumulation = acc.GradientAccumulation(self.max_accumulation_step, self.optimizer)
         if self.reducer_flag:
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
             if self.freeze:
-                self.grad_reducers = (DistributedGradReducer(opt.parameters, self.mean, self.degree)
-                                      for opt in self.optimizer.opts)
-                self.freeze_nets = tuple(_TrainFreezeCell(self.network, self.sens, self.grad, reducer,
-                                                          self.use_grad_accumulation, self.max_accumulation_step, opt)
-                                         for reducer, opt in zip(self.grad_reducers, self.optimizer))
+                self.freeze_nets = acc.freeze_cell(self.reducer_flag, self.network, self.optimizer, self.sens,
+                                                   self.grad, self.use_grad_accumulation, self.mean, self.degree,
+                                                   self.max_accumulation_step)
             else:
                 self.grad_reducer = DistributedGradReducer(self.optimizer.parameters, self.mean, self.degree)
         else:
             if self.freeze:
-                self.freeze_nets = tuple(_TrainFreezeCell(self.network, self.sens, self.grad, self.grad_reducer,
-                                                          self.use_grad_accumulation, self.max_accumulation_step, opt)
-                                         for opt in self.optimizer.opts)
+                self.freeze_nets = acc.freeze_cell(self.reducer_flag, self.network, self.optimizer, self.sens,
+                                                   self.grad, self.use_grad_accumulation, self.max_accumulation_step)
         self.step = Parameter(Tensor(0, dtype=mstype.int32))
 
     def construct(self, *inputs):
@@ -448,6 +408,12 @@ class GetNextSingleOp(Cell):
         queue_name (str): Queue name to fetch the data.
 
     For detailed information, refer to `ops.operations.GetNext`.
+
+    Inputs:
+        No inputs.
+
+    Outputs:
+        tuple[Tensor], the data get from Dataset.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -501,6 +467,99 @@ class _VirtualDatasetCell(Cell):
     def construct(self, *inputs):
         output = self._virtual_dataset(*inputs)
         return self._backbone(*output)
+
+
+class _MicroBatch(Cell):
+    """
+    transform mini-batch to micro-batch in pipeline parallel.
+
+    Args:
+       params (micro_size): The number of micro-batch.
+    """
+    def __init__(self, micro_size):
+        super(_MicroBatch, self).__init__()
+        self.shape = P.Shape()
+        self.micro_size = micro_size
+
+    def construct(self, i, *inputs):
+        micro_inputs = ()
+        for each_input in inputs:
+            input_shape = self.shape(each_input)
+            micro_batch_begin = i * input_shape[0] // self.micro_size
+            micro_batch_end = (i + 1) * input_shape[0] // self.micro_size
+            micro_input = each_input[micro_batch_begin:micro_batch_end, :]
+            micro_inputs += (micro_input,)
+        return micro_inputs
+
+
+class PipelineCell(Cell):
+    """
+    Wrap the network with Micro Batch.
+
+    Note:
+        micro_size must be greater or equal to pipeline stages.
+
+    Args:
+        network (Cell): The target network to wrap.
+        micro_size (Int): MicroBatch size.
+
+    Examples:
+        >>> net = Net()
+        >>> net = PipelineCell(net, 4)
+    """
+    def __init__(self, network, micro_size):
+        super(PipelineCell, self).__init__()
+        self.network = network
+        self.micro_inputs = nn.CellList()
+        self.micro_size = micro_size
+        self.add_list = []
+        for i in range(micro_size):
+            micro_input = _MicroBatch(micro_size)
+            self.micro_inputs.append(micro_input)
+            self.add = P.Add().add_prim_attr("pipeline_end", i)
+            self.add_list.append(self.add)
+
+    def construct(self, *inputs):
+        ret = None
+        for i in range(self.micro_size):
+            micro_input = self.micro_inputs[i](i, *inputs)
+            output = self.network(*micro_input)
+            if ret is not None:
+                ret = self.add_list[i](ret, output)
+            else:
+                ret = output
+        return ret
+
+
+def _pipeline_clear_grad(accu_grad, grad):
+    accu_grad = F.depend(accu_grad, grad)
+    zeros = F.tensor_mul(accu_grad, 0.0)
+    return F.assign(accu_grad, zeros)
+
+
+class _TrainPipelineAccuStepCell(TrainOneStepCell):
+    """
+    Wraps the network with an optimizer in pipeline mode.
+    """
+    def __init__(self, network, optimizer, sens=1.0):
+        super(_TrainPipelineAccuStepCell, self).__init__(network, optimizer, sens)
+        self.accu_grads = self.weights.clone(prefix="accu_grads", init="zeros")
+        self.hyper_map = ops.HyperMap()
+        self.opt_shard = _get_enable_parallel_optimizer()
+
+    def construct(self, *inputs):
+        weights = self.weights
+        loss = self.network(*inputs)
+        sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
+        grads = self.grad(self.network, weights)(*inputs, sens)
+        accu_grads = ops.depend(self.accu_grads, grads)
+        if self.opt_shard:
+            succ = self.optimizer(grads)
+        else:
+            succ = self.optimizer(accu_grads)
+        clear = self.hyper_map(_pipeline_clear_grad, accu_grads, grads)
+        loss = ops.depend(loss, succ, clear)
+        return loss
 
 
 class VirtualDatasetCellTriple(Cell):
@@ -557,7 +616,7 @@ class WithEvalCell(Cell):
         TypeError: If `add_cast_fp32` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # For a defined network Net without loss function
@@ -583,18 +642,24 @@ class WithEvalCell(Cell):
 
 class ParameterUpdate(Cell):
     """
-    Cell that updates parameters.
+    Cell that updates parameter.
 
     With this Cell, one can manually update `param` with the input `Tensor`.
 
     Args:
         param (Parameter): The parameter to be updated manually.
 
+    Inputs:
+        - **x** (Tensor) - A tensor whose shape and type are the same with `param`.
+
+    Outputs:
+        Tensor, the input `x`.
+
     Raises:
         KeyError: If parameter with the specified name does not exist.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> network = nn.Dense(3, 4)
@@ -636,34 +701,3 @@ class _BroadCastCell(Cell):
         params = self.broadcast(params)
         new_params = self.map_(F.partial(_cast_datatype), datatypes, params)
         return new_params
-
-class GradientAccumulation(Cell):
-    """
-    After accumulating the gradients of multiple steps, call to optimize its update.
-
-    Args:
-       max_accumulation_step (int): Steps to accumulate gradients.
-       optimizer(Cell):Optimizer used.
-    """
-    def __init__(self, max_accumulation_step, optimizer):
-        super(GradientAccumulation, self).__init__()
-        self._max_accumulation_step = max_accumulation_step
-        self.optimizer = optimizer
-        self.weights = optimizer.parameters
-        self.hyper_map = C.HyperMap()
-        self._grad_accumulation = self.weights.clone(prefix="grad_accumulation", init='zeros')
-        self._accumulation_step = Parameter(Tensor(0, dtype=mstype.int32), name="accumulation_step")
-
-    def construct(self, loss, grads):
-        loss = F.depend(loss, self.hyper_map(F.partial(_gradient_accumulation_op, self._max_accumulation_step),
-                                             self._grad_accumulation, grads))
-        self._accumulation_step += 1
-
-        if self._accumulation_step >= self._max_accumulation_step:
-            loss = F.depend(loss, self.optimizer(self._grad_accumulation))
-            self._accumulation_step = 0
-
-        if self._accumulation_step == 0:
-            loss = F.depend(loss, self.hyper_map(F.partial(_gradient_clear_op), self._grad_accumulation))
-
-        return loss

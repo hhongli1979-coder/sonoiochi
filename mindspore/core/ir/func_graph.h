@@ -82,6 +82,7 @@ const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
+const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
@@ -257,25 +258,25 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     this->debug_info_ = info;
   }
   // Get all nodes belonging to this func graph.
-  const AnfNodeSet &nodes();
+  const AnfNodeSet &nodes() const;
   void CopyNodes(const FuncGraphPtr &source);
   void ClearNodes();
-  void AddNode(AnfNodePtr node);
-  void DropNode(AnfNodePtr node);
+  void AddNode(const AnfNodePtr &node);
+  void DropNode(const AnfNodePtr &node);
 
   // Get all value_nodes belonging to this func graph.
-  const AnfNodeCounterMap &value_nodes();
+  const AnfNodeCounterMap &value_nodes() const;
   void CopyValueNodes(const FuncGraphPtr &source);
   void ClearValueNodes();
-  void AddValueNode(AnfNodePtr node, int count = 1);
-  void DropValueNode(AnfNodePtr node);
+  void AddValueNode(const AnfNodePtr &node, int count = 1);
+  void DropValueNode(const AnfNodePtr &node);
 
   // Get all free vars directly used in this func graph.
-  const AnfNodeCounterMap &free_variables();
+  const AnfNodeCounterMap &free_variables() const;
   void CopyFreeVariables(const FuncGraphPtr &source);
   void ClearFreeVariables();
-  bool AddFreeVariable(AnfNodePtr node, int count = 1);
-  bool DropFreeVariable(AnfNodePtr node);
+  bool AddFreeVariable(const AnfNodePtr &node, int count = 1);
+  bool DropFreeVariable(const AnfNodePtr &node);
 
   // Get all vars required by this func graph.
   const BaseRefCounterMap &free_variables_total();
@@ -287,14 +288,14 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::vector<FuncGraphPtr> free_variables_func_graphs();
 
   // Get all value nodes of func graph directly used by this func graph.
-  const FuncGraphCounterMap &func_graphs_used();
+  const FuncGraphCounterMap &func_graphs_used() const;
   void CopyFuncGraphsUsed(const FuncGraphPtr &source);
   void ClearFuncGraphsUsed();
-  bool AddFuncGraphUsed(FuncGraphPtr fg, int count = 1);
-  bool DropFuncGraphUsed(FuncGraphPtr fg);
+  bool AddFuncGraphUsed(const FuncGraphPtr &fg, int count = 1);
+  bool DropFuncGraphUsed(const FuncGraphPtr &fg);
 
   // Get all value nodes in the inputs of J directly used by this func graph.
-  const std::unordered_map<AnfNodePtr, int> &j_value_nodes();
+  const std::unordered_map<AnfNodePtr, int> &j_value_nodes() const;
   void CopyJValueNodes(const FuncGraphPtr &source);
   void ClearJValueNodes();
   void AddJValueNode(const AnfNodePtr &value_node, int count = 1);
@@ -304,11 +305,11 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   const FuncGraphSet &func_graphs_used_total();
 
   // Get all user value nodes of this func graph, by CNode and its input's index.
-  const CNodeIndexCounterMap &func_graph_cnodes_index();
+  const CNodeIndexCounterMap &func_graph_cnodes_index() const;
   void CopyFuncGraphCNodesIndex(const FuncGraphPtr &source);
   void ClearFuncGraphCNodesIndex();
-  void AddFuncGraphCNodeIndex(CNodeIndexPairPtr node, int count = 1);
-  void DropFuncGraphCNodeIndex(CNodeIndexPairPtr node);
+  void AddFuncGraphCNodeIndex(const CNodeIndexPairPtr &node, int count = 1);
+  void DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &node);
 
   // Return the parent of this graph.
   FuncGraphPtr parent();
@@ -336,20 +337,21 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
       return false;
     }
   }
-  void GenerateVarParams(const FuncGraphPtr &specialized_graph, std::vector<AnfNodePtr> *specialized_parameter_list,
-                         std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes, int variable_args_count,
-                         int pos_args_input_count);
+  void GenerateVarParams(const FuncGraphPtr &specialized_graph, int variable_args_count, int pos_args_input_count,
+                         std::vector<AnfNodePtr> *specialized_parameter_list,
+                         std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
-  void GenerateKwParams(const FuncGraphPtr &specialized_graph, std::vector<AnfNodePtr> *specialized_parameter_list,
+  void GenerateKwParams(const FuncGraphPtr &specialized_graph,
                         const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list,
-                        std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes);
+                        std::vector<AnfNodePtr> *specialized_parameter_list,
+                        std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   void GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
                             const std::vector<AnfNodePtr> &specialized_parameter_list,
-                            std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes);
+                            std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
-  const std::vector<AnfNodePtr> &used_global_parameters() const { return used_global_parameters_; }
-  void add_used_global_parameters(const AnfNodePtr &p) { used_global_parameters_.push_back(p); }
+  const std::vector<AnfNodePtr> &paramter_obj_nodes() const { return paramter_obj_nodes_; }
+  void add_parameter_obj_node(const AnfNodePtr &p) { paramter_obj_nodes_.push_back(p); }
 
   std::unordered_map<std::string, ValuePtr> attrs_;
   std::vector<BaseShapePtr> joined_shapes_;
@@ -392,6 +394,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   bool dropped() const { return dropped_; }
   void set_dropped(bool dropped) { dropped_ = dropped; }
 
+  std::string bprop_hash() const { return bprop_hash_; }
+  void set_bprop_hash(const std::string &bprop_hash) { bprop_hash_ = bprop_hash; }
+
  private:
   // Only used for func_graph manager to control resource free.
   int attached_mng_cnt() const { return attached_mng_cnt_; }
@@ -423,9 +428,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // Parameters of this function.
   std::vector<AnfNodePtr> parameters_;
-
-  // Global parameters used by this function.
-  std::vector<AnfNodePtr> used_global_parameters_;
+  std::vector<AnfNodePtr> paramter_obj_nodes_;
 
   // Whether there is a *args and **kwargs, and count kwonlyargs'number.
   bool has_vararg_;
@@ -456,9 +459,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   GraphDebugInfoPtr debug_info_;
   void GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
-                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes,
                              const std::vector<AnfNodePtr> &kwarg_keys_tuple_nodes,
-                             const std::vector<AnfNodePtr> &kwarg_values_tuple_nodes);
+                             const std::vector<AnfNodePtr> &kwarg_values_tuple_nodes,
+                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   // CNode order which relates to origin code order.
   OrderedSet<CNodePtr> order_;
@@ -476,6 +479,8 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // If the graph was changed, it should be dropped in cache data_converter::object_map_
   // which used by ConvertToFuncGraph.
   bool dropped_ = false;
+  // If the graph is a bprop graph, it should has a hash of the bprop directory.
+  std::string bprop_hash_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

@@ -42,10 +42,10 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
 
 我们提供了4种不同的基础架构:
 
-- **ssd300**, 参考论文实现. 使用mobilenet-v2作为骨干网络, 并使用相同的bbox预测器.
-- ***ssd-mobilenet-v1-fpn**, 使用mobilenet-v1和FPN作为特征提取器, 并使用权重共享bbox预测器.
-- ***ssd-resnet50-fpn**, 使用resnet50和FPN作为特征提取器, 并使用权重共享bbox预测器.
-- **ssd-vgg16**, 参考论文实现. 使用vgg16作为骨干网络, 并使用相同的bbox预测器.
+- **ssd300**， 参考论文实现。 使用mobilenet-v2作为骨干网络， 并使用和论文相同的bbox预测器。
+- ***ssd-mobilenet-v1-fpn**， 使用mobilenet-v1和FPN作为特征提取器， 并使用权重共享box预测器。
+- ***ssd-resnet50-fpn**， 使用resnet50和FPN作为特征提取器， 并使用权重共享box预测器。
+- **ssd-vgg16**， 参考论文实现。 使用vgg16作为骨干网络， 并使用和论文相同的bbox预测器。
 
 # 数据集
 
@@ -108,6 +108,11 @@ SSD方法基于前向卷积网络，该网络产生固定大小的边界框集�
 ```shell script
 # Ascend分布式训练
 sh run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_FILE] [CONFIG_PATH]
+```
+
+```shell script
+# Ascend单卡训练
+bash run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [LR] [DATASET]
 ```
 
 ```shell script

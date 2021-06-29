@@ -36,6 +36,9 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr int kNumPrintMin = 5;
+}
 static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
@@ -376,7 +379,7 @@ int Benchmark::CompareStringData(const std::string &name, tensor::MSTensor *tens
     std::vector<std::string> calib_strings = iter->second->strings_data;
     std::vector<std::string> output_strings = MSTensorToStrings(tensor);
     size_t compare_num = std::min(calib_strings.size(), output_strings.size());
-    size_t print_num = std::min(compare_num, static_cast<size_t>(5));
+    size_t print_num = std::min(compare_num, static_cast<size_t>(kNumPrintMin));
 
     std::cout << "Data of node " << name << " : " << std::endl;
     for (size_t i = 0; i < compare_num; i++) {
@@ -703,8 +706,7 @@ void BenchmarkFlags::InitInputDataList() {
 }
 
 void BenchmarkFlags::InitResizeDimsList() {
-  std::string content;
-  content = this->resize_dims_in_;
+  std::string content = this->resize_dims_in_;
   std::vector<int> shape;
   auto shape_strs = StringSplit(content, std::string(DELIM_COLON));
   for (const auto &shape_str : shape_strs) {
@@ -930,7 +932,7 @@ std::string GenerateOutputFileName(tensor::MSTensor *tensor, const std::string &
   if (TYPE_ID_MAP.find(tensor->data_type()) != TYPE_ID_MAP.end()) {
     file_name += TYPE_ID_MAP.at(tensor->data_type());
   }
-  auto tensor_format = static_cast<lite::Tensor *>(tensor)->format();
+  auto tensor_format = static_cast<schema::Format>(static_cast<lite::Tensor *>(tensor)->format());
   if (TENSOR_FORMAT_MAP.find(tensor_format) != TENSOR_FORMAT_MAP.end()) {
     file_name += "_" + TENSOR_FORMAT_MAP.at(tensor_format) + ".bin";
   }

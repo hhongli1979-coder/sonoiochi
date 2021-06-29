@@ -26,6 +26,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "utils/config_manager.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -73,6 +74,21 @@ void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &d
     DumpJsonParser::GetInstance().MatchKernel(kernel_name);
     DumpOutputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
   }
+}
+
+void E2eDump::DumpOutputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.OutputNeedDump()) {
+    return;
+  }
+  bool trans_flag = dump_json_parser.trans_flag();
+  MS_EXCEPTION_IF_NULL(node);
+  std::string kernel_name = node->fullname_with_scope();
+  if (!dump_json_parser.NeedDump(kernel_name)) {
+    return;
+  }
+  DumpJsonParser::GetInstance().MatchKernel(kernel_name);
+  DumpOutputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
 }
 
 void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
@@ -127,6 +143,21 @@ void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &du
   }
 }
 
+void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.InputNeedDump()) {
+    return;
+  }
+  bool trans_flag = dump_json_parser.trans_flag();
+  MS_EXCEPTION_IF_NULL(node);
+  std::string kernel_name = node->fullname_with_scope();
+  if (!dump_json_parser.NeedDump(kernel_name)) {
+    return;
+  }
+  DumpJsonParser::GetInstance().MatchKernel(kernel_name);
+  DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
+}
+
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                             std::string *kernel_name, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(node);
@@ -176,7 +207,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
                                 bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
+  if ((!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) || IsValueNode<StringImm>(anf_node)) {
     return;
   }
   std::string node_name = anf_node->fullname_with_scope();
@@ -208,7 +239,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   uint32_t task_id = 0;
   uint32_t stream_id = 0;
   std::string file_path = dump_path + "/Parameter." + dump_name + '.' + std::to_string(task_id) + '.' +
-                          std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input.0";
+                          std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output.0";
   if (IsDeviceTargetGPU()) {
     DumpGPUMemToFile(file_path, node_name, *addr, int_shapes, type, device_type, trans_flag, 0, debugger);
   } else {
@@ -220,6 +251,9 @@ void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const st
                                      const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.OutputNeedDump()) {
+    return;
+  }
   MS_LOG(INFO) << "Start e2e dump parameters and Const values";
   bool trans_flag = dump_json_parser.trans_flag();
   std::map<std::string, size_t> const_map;
@@ -240,7 +274,19 @@ void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const st
 void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   uint32_t cur_iter = dump_json_parser.cur_dump_iter();
-  if (dump_json_parser.AsyncDumpEnabled() && dump_json_parser.IsDumpIter(cur_iter)) {
+  uint32_t graph_id = graph->graph_id();
+  bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
+
+  if (dump_json_parser.async_dump_enabled() || dump_json_parser.e2e_dump_enabled()) {
+    if (starting_graph_id == INT32_MAX) {
+      starting_graph_id = graph_id;
+    } else if (starting_graph_id == graph_id) {
+      dump_json_parser.UpdateDumpIter();
+    }
+    MS_LOG(DEBUG) << "sink_mode = " << sink_mode;
+  }
+
+  if (dump_json_parser.async_dump_enabled() && dump_json_parser.IsDumpIter(cur_iter) && !sink_mode) {
     auto zero_dir_dump_path =
       dump_json_parser.path() + "/rank_" + std::to_string(rank_id) + "/_/" + std::to_string(graph->graph_id()) + "/0";
 
@@ -281,6 +327,7 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   uint32_t graph_id = graph->graph_id();
+  bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
 
   if (dump_json_parser.GetIterDumpFlag()) {
     MS_LOG(INFO) << "Start e2e dump. Current iteration is " << dump_json_parser.cur_dump_iter();
@@ -291,7 +338,7 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
     DumpOutput(graph, dump_path, debugger);
     DumpParametersAndConst(graph, dump_path, debugger);
     success = true;
-  } else if (dump_json_parser.AsyncDumpEnabled()) {
+  } else if (dump_json_parser.async_dump_enabled() && !sink_mode) {
     uint32_t current_iter = dump_json_parser.cur_dump_iter();
 
     auto zero_dir_dump_path =
@@ -318,32 +365,78 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
         MS_LOG(EXCEPTION) << "failed at CreateNotExistDirs for " << cur_iter_dump_path;
       }
 
-      // move contents from active dump dir to final dump dir
-      command = "mv " + zero_dir_dump_path + "/* " + cur_iter_dump_path + "/.";
-      MS_LOG(INFO) << "mv command: " << command;
-      if (system(command.c_str())) {
-        MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+      // test if zero_dir_dump_path exists (may not if there was
+      // no data dumped, for example for an overflow dump)
+      command = "test -d " + zero_dir_dump_path;
+      MS_LOG(INFO) << "test command: " << command;
+      if (!system(command.c_str())) {
+        // move contents from active dump dir to final dump dir
+        command = "mv " + zero_dir_dump_path + "/* " + cur_iter_dump_path + "/.";
+        MS_LOG(INFO) << "mv command: " << command;
+        if (system(command.c_str())) {
+          MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+        }
+      } else {
+        MS_LOG(INFO) << "active dump dir, not created yet";
       }
     } else {
-      // delete contents from active dump dir
-      std::string command = "rm -f " + zero_dir_dump_path + "/*";
-      MS_LOG(INFO) << "rm command: " << command;
-      if (system(command.c_str())) {
-        MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+      // test if zero_dir_dump_path exists (may not if there was
+      // no data dumped, for example for an overflow dump)
+      std::string command = "test -d " + zero_dir_dump_path;
+      MS_LOG(INFO) << "test command: " << command;
+      if (!system(command.c_str())) {
+        // delete contents from active dump dir
+        command = "rm -f " + zero_dir_dump_path + "/*";
+        MS_LOG(INFO) << "rm command: " << command;
+        if (system(command.c_str())) {
+          MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+        }
+      } else {
+        MS_LOG(INFO) << "active dump dir, not created yet";
       }
     }
 
     success = true;
   }
 
-  if (starting_graph_id == INT32_MAX) {
-    starting_graph_id = graph_id;
-  } else {
-    if (starting_graph_id == graph_id) {
-      dump_json_parser.UpdateDumpIter();
+  return success;
+}
+
+bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id, const Debugger *debugger) {
+  bool success = false;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.GetIterDumpFlag()) {
+    std::string dump_path = GenerateDumpPath(graph_id, rank_id);
+    DumpInputSingleNode(node, dump_path, debugger);
+    DumpOutputSingleNode(node, dump_path, debugger);
+    success = true;
+  }
+  return success;
+}
+
+bool E2eDump::DumpParametersAndConstData(const session::KernelGraph *graph, uint32_t rank_id,
+                                         const Debugger *debugger) {
+  bool success = false;
+  uint32_t graph_id = graph->graph_id();
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.GetIterDumpFlag()) {
+    MS_LOG(INFO) << "DumpParametersAndConst. Current iteration is " << dump_json_parser.cur_dump_iter();
+    MS_LOG(INFO) << "Current graph id is " << graph_id;
+    std::string dump_path = GenerateDumpPath(graph_id, rank_id);
+    DumpParametersAndConst(graph, dump_path, debugger);
+    success = true;
+  }
+  return success;
+}
+bool E2eDump::isDatasetGraph(const session::KernelGraph *graph) {
+  // check if there is GetNext or InitDataSetQueue node
+  const auto &nodes = graph->execution_order();
+  for (const auto &node : nodes) {
+    auto node_name = AnfAlgo::GetCNodeName(node);
+    if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
+      return true;
     }
   }
-
-  return success;
+  return false;
 }
 }  // namespace mindspore

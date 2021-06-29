@@ -76,6 +76,9 @@ int ArithmeticCPUKernel::CheckDataType() {
                   << in0_dataType << " input 1 dataType: " << in1_dataType;
     return RET_ERROR;
   }
+  if (op_parameter_->is_train_session_) {
+    data_type_len_ = lite::DataTypeSize(in_tensors_.at(0)->data_type());
+  }
   return RET_OK;
 }
 
@@ -419,8 +422,7 @@ int ArithmeticCPUKernel::Run() {
     input1_ptr_ = in_tensors_[1]->data_c();
   }
   output_ptr_ = out_tensors_[0]->data_c();
-  return static_cast<const lite::InnerContext *>(this->context_)
-    ->thread_pool_->ParallelLaunch(ArithmeticsRun, this, op_parameter_->thread_num_);
+  return ParallelLaunch(this->context_, ArithmeticsRun, this, op_parameter_->thread_num_);
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)

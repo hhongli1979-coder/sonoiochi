@@ -75,8 +75,7 @@ int BatchnormCPUKernel::InitConstTensor() {
 }
 
 int BatchnormCPUKernel::Run() {
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(BatchNormRun, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
   }
@@ -111,7 +110,11 @@ float BatchnormCPUKernel::get_momentum() {
 }
 
 int BatchnormCPUKernel::RestoreDefaultMomentum() {
-  set_momentum(default_momentum_);
+  auto ret = set_momentum(default_momentum_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Restore Momentum Error";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

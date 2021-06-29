@@ -25,9 +25,6 @@
 #include "minddata/dataset/util/wait_post.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 
-#define TYPE_OFFSET 2
-#define UNI_MAX 255
-
 namespace mindspore {
 namespace dataset {
 // Constructor for RandomDataOp
@@ -71,6 +68,7 @@ void RandomDataOp::Print(std::ostream &out, bool show_all) const {
 
 // Helper function to produce a default/random schema if one didn't exist
 void RandomDataOp::GenerateSchema() {
+  const int32_t kTypeOffset = 2;
   // To randomly create a schema, we need to choose:
   // a) how many columns
   // b) the type of each column
@@ -86,7 +84,7 @@ void RandomDataOp::GenerateSchema() {
     // For each column:
     // - choose a datatype
     // - generate a shape that randomly chooses the number of dimensions and the dimension values.
-    DataType::Type newType = static_cast<DataType::Type>(GenRandomInt(1, DataType::NUM_OF_TYPES - TYPE_OFFSET));
+    DataType::Type newType = static_cast<DataType::Type>(GenRandomInt(1, DataType::NUM_OF_TYPES - kTypeOffset));
     int32_t rank = GenRandomInt(1, kMaxRank);
     std::vector<dsize_t> dims;
     for (int32_t d = 0; d < rank; d++) {
@@ -112,7 +110,7 @@ void RandomDataOp::GenerateSchema() {
 // provide the master loop that drives the logic for performing the work.
 Status RandomDataOp::operator()() {
   CHECK_FAIL_RETURN_UNEXPECTED(total_rows_ >= num_workers_,
-                               "RandomDataOp expects total_rows < num_workers. total_row=" +
+                               "RandomDataOp expects total_rows < num_workers. Try adjust num_workers, total_row=" +
                                  std::to_string(total_rows_) + ", num_workers=" + std::to_string(num_workers_) + " .");
 
   // If the amount of workers we have exceeds the number of rows to produce, then we'll have
@@ -265,7 +263,7 @@ Status RandomDataOp::WorkerEntry(int32_t worker_id) {
 // A helper function to create random data for the row
 Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
   if (new_row == nullptr) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Missing tensor row output");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "[Internal ERROR] Missing tensor row output.");
   }
 
   // Create a tensor for each column, then add the tensor to the row
@@ -289,7 +287,7 @@ Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
 
     // Generate a random byte of data.  This may cause some funny data for things like doubles,floats, bools
     // however the random data op is not too concerned about the physical data itself.
-    std::uniform_int_distribution<uint8_t> uniDist(0, UNI_MAX);
+    std::uniform_int_distribution<uint8_t> uniDist(0, UINT8_MAX);
     uint8_t random_byte = uniDist(rand_gen_);
 
     // Now, create a chunk of memory for the entire tensor and copy this byte in repeatedly.

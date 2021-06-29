@@ -26,10 +26,20 @@
 #include "src/train/train_populate_parameter.h"
 #include "include/registry/model_parser_registry.h"
 #include "src/common/dynamic_library_loader.h"
+#include "tools/converter/export_model.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/import/mindspore_importer.h"
 namespace mindspore {
 namespace lite {
+namespace {
+void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
+  converter_parameters->fmk_ = flag.fmk;
+  converter_parameters->quant_type_ = flag.quantType;
+  converter_parameters->model_file_ = flag.modelFile;
+  converter_parameters->weight_file_ = flag.weightFile;
+}
+}  // namespace
+
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
   FuncGraphPtr func_graph = nullptr;
   if (flag.fmk == converter::FmkType::FmkType_MS) {
@@ -37,19 +47,24 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
     MindsporeImporter ms_import;
     func_graph = ms_import.ImportMindIR(flag);
     if (func_graph == nullptr) {
-      MS_LOG(ERROR) << "get funcGraph failed for fmk:MINDIR";
       return nullptr;
     }
   } else {
-    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmkIn);
+    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmk);
     if (model_parser_ == nullptr) {
-      MS_LOG(ERROR) << "get funcGraph failed for fmk:" << flag.fmkIn;
       return nullptr;
     }
-    func_graph = model_parser_->Parse(flag);
+    converter::ConverterParameters converter_parameters;
+    InitConverterParameters(flag, &converter_parameters);
+    func_graph = model_parser_->Parse(converter_parameters);
+  }
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << flag.fmkIn;
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NOT_SUPPORT);
+    return nullptr;
   }
   if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "update graph inputs and outputs dtype failed.";
+    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed.";
     return nullptr;
   }
   return func_graph;
@@ -107,7 +122,7 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
 
 int RunConverter(int argc, const char **argv) {
   std::ostringstream oss;
-  std::unique_ptr<converter::Flags> flags(new (std::nothrow) converter::Flags);
+  auto flags = std::make_unique<converter::Flags>();
   if (flags == nullptr) {
     oss.clear();
     oss << "NEW FLAGS ERROR:" << RET_MEMORY_FAILED << " " << GetErrorInfo(RET_MEMORY_FAILED);
@@ -125,6 +140,8 @@ int RunConverter(int argc, const char **argv) {
     }
     return status;
   }
+  // Init dump graph func
+  ExportModelInit(flags.get());
   // Load graph
   MS_LOG(DEBUG) << "start reading model file";
   Converter cvt;

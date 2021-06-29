@@ -42,6 +42,7 @@ AbstractBasePtr InferImplArrayToScalar(const AnalysisEnginePtr &, const Primitiv
   CheckArgsSize(op_name, args_spec_list, 1);
   auto arg = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto a_shp = arg->shape();
+  MS_EXCEPTION_IF_NULL(a_shp);
   if (!a_shp->shape().empty()) {
     MS_LOG(EXCEPTION) << "array_to_scalar requires zero size shape.";
   }
@@ -56,15 +57,17 @@ AbstractBasePtr InferImplBroadCastShape(const AnalysisEnginePtr &, const Primiti
   CheckArgsSize(op_name, args_spec_list, args_size);
   auto xs = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
   auto ys = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
-
-  auto value_tuple_x = xs->BuildValue()->cast<ValueTuplePtr>();
+  auto x_value = xs->BuildValue();
+  MS_EXCEPTION_IF_NULL(x_value);
+  auto value_tuple_x = x_value->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(value_tuple_x);
   auto shp_tuple_x = value_tuple_x->value();
   ShapeVector shp_x;
   (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(shp_x),
                        [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
-
-  auto value_tuple_y = ys->BuildValue()->cast<ValueTuplePtr>();
+  auto tupe_value_y = ys->BuildValue();
+  MS_EXCEPTION_IF_NULL(tupe_value_y);
+  auto value_tuple_y = tupe_value_y->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(value_tuple_y);
   auto shp_tuple_y = value_tuple_y->value();
   ShapeVector shp_y;
@@ -97,7 +100,9 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
 
   size_t tuple_len = arg->elements().size();
   AbstractTensorPtr tensor_base = CheckArg<AbstractTensor>(op_name, arg->elements(), 0);
-  int64_t rank_base = SizeToLong(tensor_base->shape()->shape().size());
+  auto shape = tensor_base->shape();
+  MS_EXCEPTION_IF_NULL(shape);
+  int64_t rank_base = SizeToLong(shape->shape().size());
 
   ValuePtr axis = primitive->GetAttr("axis");
   // Axis value should be in [-(rank_base + 1), rank_base).
@@ -116,9 +121,11 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
 
   AbstractTensorPtr ret = dyn_cast<AbstractTensor>(tensor_base->Broaden());
   MS_EXCEPTION_IF_NULL(ret);
-  auto shape = ret->shape()->shape();
-  (void)shape.insert(shape.begin() + axis_value, tuple_len);
-  ret->set_shape(std::make_shared<Shape>(shape));
+  auto ret_shape_ptr = ret->shape();
+  MS_EXCEPTION_IF_NULL(ret_shape_ptr);
+  auto ret_shape = ret->shape()->shape();
+  (void)ret_shape.insert(ret_shape.begin() + axis_value, tuple_len);
+  ret->set_shape(std::make_shared<Shape>(ret_shape));
   return ret;
 }
 
@@ -170,7 +177,8 @@ AbstractBasePtr InferImplPadAndShift(const AnalysisEnginePtr &, const PrimitiveP
                                      const AbstractBasePtrList &args_spec_list) {
   // inputs: a 1-d Tensor
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t size_expected = 3;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input);
   auto shape = input->shape();
@@ -191,9 +199,10 @@ AbstractBasePtr InferImplUniqueGrad(const AnalysisEnginePtr &, const PrimitivePt
                                     const AbstractBasePtrList &args_spec_list) {
   // inputs: a 1-d Tensor
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   AbstractTuplePtr dout = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-  CheckArgsSize(op_name + " dout", dout->elements(), 2);
+  CheckArgsSize(op_name + " dout", dout->elements(), size_expected);
   auto ids = CheckArg<AbstractTensor>(op_name, dout->elements(), 0);
   auto ids_idx = CheckArg<AbstractTensor>(op_name, dout->elements(), 1);
   if (ids->shape()->shape().size() != 1) {
@@ -266,7 +275,8 @@ AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const Pri
 AbstractBasePtr InferImplUnsortedSegmentMax(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t size_expected = 3;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
@@ -317,7 +327,8 @@ AbstractBasePtr InferImplUnsortedSegmentMax(const AnalysisEnginePtr &, const Pri
 AbstractBasePtr InferImplUnsortedSegmentMin(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t size_expected = 3;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
@@ -397,7 +408,8 @@ AbstractBasePtr InferImplScatterUpdate(const AnalysisEnginePtr &, const Primitiv
 AbstractBasePtr InferImplMapCacheIdx(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 5);
+  const size_t size_expected = 5;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   auto hash_map = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(hash_map);
   MS_EXCEPTION_IF_NULL(hash_map->shape());
@@ -435,7 +447,8 @@ AbstractBasePtr InferImplMapCacheIdx(const AnalysisEnginePtr &, const PrimitiveP
 AbstractBasePtr InferImplCacheSwapTable(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t size_expected = 3;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   auto cache_table = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto cache_table_shp = cache_table->shape();
   MS_EXCEPTION_IF_NULL(cache_table);
@@ -518,7 +531,8 @@ AbstractBasePtr InferImplSubAndFilter(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   MS_EXCEPTION_IF_NULL(x);
@@ -534,7 +548,8 @@ AbstractBasePtr InferImplDiv(const AnalysisEnginePtr &, const PrimitivePtr &prim
 AbstractBasePtr InferImplRealDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   MS_EXCEPTION_IF_NULL(x);
@@ -613,7 +628,8 @@ AbstractBasePtr InferImplGatherV2(const AnalysisEnginePtr &, const PrimitivePtr 
 AbstractBasePtr InferImplDynamicAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor
-  CheckArgsSize(primitive->name(), args_spec_list, 2);
+  const size_t size_expected = 2;
+  CheckArgsSize(primitive->name(), args_spec_list, size_expected);
 
   MS_LOG(INFO) << "InferImplDynamicAssign " << args_spec_list[0];
   auto type = args_spec_list[0]->BuildType();
@@ -811,7 +827,8 @@ AbstractBasePtr InferImplMapUniform(const AnalysisEnginePtr &, const PrimitivePt
                                     const AbstractBasePtrList &args_spec_list) {
   // Inputs: one tensor.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  const size_t size_expected = 3;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   return args_spec_list[0]->Broaden();
 }
 
@@ -861,7 +878,8 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
 AbstractBasePtr InferImplSequenceMask(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const AbstractBasePtrList &args_spec_list) {
   const std::string &op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
 
   AbstractTensorPtr lengths = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   (void)CheckTensorDType(lengths, {kInt32, kInt64}, "Input 1 (lengths) for SequenceMask should be one of: %s");
@@ -1124,7 +1142,8 @@ AbstractBasePtr InferImplSort(const AnalysisEnginePtr &, const PrimitivePtr &pri
 AbstractBasePtr InferImplMaskedSelect(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t size_expected = 2;
+  CheckArgsSize(op_name, args_spec_list, size_expected);
   AbstractTensorPtr x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   AbstractTensorPtr mask = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
 
@@ -1175,8 +1194,8 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
   for (size_t i = 1; i < data.size(); ++i) {
     auto indicesi_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(indices[i]->BuildShape())[kShape];
     auto datai_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(data[i]->BuildShape())[kShape];
-    if (indicesi_shape.size() >= datai_shape.size()) {
-      MS_LOG(EXCEPTION) << "The rank of indices[i] must be < rank of data[i]!";
+    if (indicesi_shape.size() > datai_shape.size()) {
+      MS_LOG(EXCEPTION) << "The rank of indices[i] must be <= rank of data[i]!";
     }
     indices_total_size += indicesi_shape.size();
   }
