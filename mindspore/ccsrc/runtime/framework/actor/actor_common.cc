@@ -26,7 +26,7 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num) {
   MS_EXCEPTION_IF_NULL(OMP_thread_num);
   size_t cpu_core_num = std::thread::hardware_concurrency();
 
-  const size_t kActorThreadMaxNum = 5;
+  const size_t kActorThreadMaxNum = 2;
   // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
   const size_t kActorThreadMinNum = 2;
   auto context_ptr = MsContext::GetInstance();
@@ -39,7 +39,7 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num) {
     *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
   }
 
-  const size_t kOMPThreadMaxNum = 8;
+  const size_t kOMPThreadMaxNum = 1;
   *OMP_thread_num = cpu_core_num < kOMPThreadMaxNum ? cpu_core_num : kOMPThreadMaxNum;
 }
 
