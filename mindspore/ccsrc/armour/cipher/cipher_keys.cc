@@ -38,14 +38,14 @@ bool CipherKeys::GetKeys(const int cur_iterator, const std::string &next_req_tim
   std::string fl_id = get_exchange_keys_req->fl_id()->str();
 
   if (find(clients.begin(), clients.end(), fl_id) == clients.end()) {
-    BuildGetKeys(get_exchange_keys_resp_builder, schema::ResponseCode_RequestError, cur_iterator, next_req_time, false);
     MS_LOG(INFO) << "The fl_id is not in clients.";
+    BuildGetKeys(get_exchange_keys_resp_builder, schema::ResponseCode_RequestError, cur_iterator, next_req_time, false);
     return false;
   }
   if (cur_clients_num < cipher_init_->client_num_need_) {
-    BuildGetKeys(get_exchange_keys_resp_builder, schema::ResponseCode_SucNotReady, cur_iterator, next_req_time, false);
     MS_LOG(INFO) << "The server is not ready yet: cur_clients_num < client_num_need";
     MS_LOG(INFO) << "cur_clients_num : " << cur_clients_num << "cur_clients_num : " << cipher_init_->client_num_need_;
+    BuildGetKeys(get_exchange_keys_resp_builder, schema::ResponseCode_SucNotReady, cur_iterator, next_req_time, false);
     return false;
   }
 
@@ -95,17 +95,17 @@ bool CipherKeys::ExchangeKeys(const int cur_iterator, const std::string &next_re
   MS_LOG(INFO) << "client_num_need_ " << cipher_init_->client_num_need_ << ". cur_clients_num " << cur_clients_num;
   std::string fl_id = exchange_keys_req->fl_id()->str();
   if (cur_clients_num >= cipher_init_->client_num_need_) {  // the client num is enough, return false.
+    MS_LOG(ERROR) << "The server has received enough requests and refuse this request.";
     BuildExchangeKeysRsp(exchange_keys_resp_builder, schema::ResponseCode_OutOfTime,
                          "The server has received enough requests and refuse this request.", next_req_time,
                          cur_iterator);
-    MS_LOG(ERROR) << "The server has received enough requests and refuse this request.";
     return false;
   }
   if (record_public_keys.find(fl_id) != record_public_keys.end()) {  // the client already exists, return false.
+    MS_LOG(INFO) << "The server has received the request, please do not request again.";
     BuildExchangeKeysRsp(exchange_keys_resp_builder, schema::ResponseCode_SUCCEED,
                          "The server has received the request, please do not request again.", next_req_time,
                          cur_iterator);
-    MS_LOG(INFO) << "The server has received the request, please do not request again.";
     return false;
   }
 
@@ -135,9 +135,9 @@ bool CipherKeys::ExchangeKeys(const int cur_iterator, const std::string &next_re
   bool retcode_client =
     cipher_init_->cipher_meta_storage_.UpdateClientToServer(ps::server::kCtxExChangeKeysClientList, fl_id);
   if (retcode_key && retcode_client) {
+    MS_LOG(INFO) << "The client " << fl_id << " CipherMgr::ExchangeKeys Success";
     BuildExchangeKeysRsp(exchange_keys_resp_builder, schema::ResponseCode_SUCCEED,
                          "Success, but the server is not ready yet.", next_req_time, cur_iterator);
-    MS_LOG(INFO) << "The client " << fl_id << " CipherMgr::ExchangeKeys Success";
     return true;
   } else {
     MS_LOG(ERROR) << "update key or client failed";
