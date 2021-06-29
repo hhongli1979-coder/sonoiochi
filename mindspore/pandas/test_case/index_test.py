@@ -42,7 +42,7 @@ def CPUPandasLoc():
 @timer
 def CPUMindsporeLocSplit():
     """
-    operation: Split, Slice
+    operation: Split, Slice, Gather
     """
     data = CreateNumpyData()
     tensor = Tensor(input_data=data)
