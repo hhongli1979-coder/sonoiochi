@@ -28,7 +28,7 @@ class ConvolutionTensorRT : public TensorRTOp {
                       const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~ConvolutionTensorRT() override {}
+  ~ConvolutionTensorRT() override;
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
@@ -38,7 +38,7 @@ class ConvolutionTensorRT : public TensorRTOp {
  private:
   void SetAttributes(const schema::Conv2DFusion *ms_op, nvinfer1::IConvolutionLayer *current_layer_);
 
-  nvinfer1::Dims *DimsConverter(std::vector<int64_t> vetcor);
+  void *pack_weight_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_TENSORRT_OP_CONVOLUTION_TENSORRT_H_

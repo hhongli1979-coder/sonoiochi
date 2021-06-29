@@ -27,15 +27,12 @@ class GatherTensorRT : public TensorRTOp {
                  const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~GatherTensorRT() override {}
+  ~GatherTensorRT() override = default;
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
                 const std::vector<tensor::MSTensor *> &out_tensors) override;
-
- protected:
-  nvinfer1::ILayer *layer_ = nullptr;
 
  private:
   int axis_;

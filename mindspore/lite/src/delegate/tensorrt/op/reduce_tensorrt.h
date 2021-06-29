@@ -28,7 +28,7 @@ class ReduceTensorRT : public TensorRTOp {
                  const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~ReduceTensorRT() override {}
+  ~ReduceTensorRT() override = default;
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 

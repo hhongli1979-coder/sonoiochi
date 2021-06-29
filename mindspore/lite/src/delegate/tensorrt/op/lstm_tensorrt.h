@@ -26,7 +26,7 @@ class LstmTensorRTOp : public TensorRTOp {
                  const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name)
       : TensorRTOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~LstmTensorRTOp() override {}
+  ~LstmTensorRTOp() override = default;
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 

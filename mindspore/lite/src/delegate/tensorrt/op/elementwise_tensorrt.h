@@ -35,7 +35,7 @@ class ElementWiseTensorRT : public TensorRTOp {
     };
   }
 
-  ~ElementWiseTensorRT() override {}
+  ~ElementWiseTensorRT() override = default;
 
   int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
 
