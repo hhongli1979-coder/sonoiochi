@@ -40,6 +40,14 @@ void SwitchActor::Init() {
 
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (input_data->data_ == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "device address empty";
+  }
+  if (input_data->data_->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "addr empty";
+  }
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_data_[sequential_num];
   input_datas[input_data->index_].push(input_data->data_);
@@ -388,7 +396,16 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
-
+    if (data->data_ == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                        << "output device address empty, from index:" << from_output_index_
+                        << " to index:" << data->index_ << " to actor:" << data->op_id_;
+    }
+    if (data->data_->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* switch actor:" << GetAID()
+                        << "output addr empty, from index:" << from_output_index_
+                        << " to index:" << data->index_ << " to actor:" << data->op_id_;
+    }
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 

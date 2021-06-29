@@ -53,6 +53,14 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (input_data->data_ == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "device address empty";
+  }
+  if (input_data->data_->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
+                      << "input index:" << input_data->index_ << "addr empty";
+  }
   auto sequential_num = context->sequential_num_;
   input_data_[sequential_num][input_data->index_].push(input_data->data_);
 
@@ -126,6 +134,17 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
+    MS_EXCEPTION_IF_NULL(context);
+    if (output_data->data_ == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
+                        << "output device address empty, from index:" << from_output_index_
+                        << " to index:" << output_data->index_ << " to actor:" << output_data->op_id_;
+    }
+    if (output_data->data_->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "hello boy ********************************* gather actor:" << GetAID()
+                        << "output addr empty, from index:" << from_output_index_ << " to index:" << output_data->index_
+                        << " to actor:" << output_data->op_id_;
+    }
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
 
