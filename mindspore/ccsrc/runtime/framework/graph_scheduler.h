@@ -237,7 +237,7 @@ class GraphScheduler {
   void LinkDataArrowForSwitchActor(SwitchActor *from_actor, const size_t from_index, OpActor<DeviceTensor> *to_actor,
                                    const size_t to_index, const size_t branch_index = SIZE_MAX);
   void LinkControlArrowForGatherActor(std::vector<GatherActorPtr> *from_actors, LoopCountActor *to_actor,
-                                      const std::vector<KernelGraphPtr> &graphs);
+                                      const std::vector<KernelGraphPtr> &graphs, const ControlNodeParserPtr &parser);
   void LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors, LoopCountActor *to_actor,
                                       const KernelMapPosition &origin_outputs_order);
   // In control flow, there are scenarios where there are multi-branch outputs, and the gather actor needs to

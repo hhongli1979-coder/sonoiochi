@@ -450,6 +450,18 @@ std::vector<AnfNodePtr> FetchOutputBySwitchNode(const AnfNodePtr &switch_node,
 
   return outputs;
 }
+AnfNodePtr FetchSourceNodeByAutoMonad(const AnfNodePtr &node) {
+  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState)) {
+    const auto &cnode = node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    if (inputs.size() <= kUpdateStateRealInput) {
+      MS_LOG(EXCEPTION) << "Invalid updatestate node:" << AnfAlgo::GetNodeDebugString(node);
+    }
+
+    return FetchSourceNodeByAutoMonad(inputs[kUpdateStateRealInput]);
+  }
+  return node;
+}
 }  // namespace
 
 // Return true if the node has Ref abstract.
@@ -665,6 +677,8 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr>& control_nodes, cons
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 
   FetchBackendInputNode(control_nodes, graphs, device_contexts);
+
+  FetchAutoMonadNode(control_nodes);
   MS_LOG(WARNING) << "hello boy ************************************** parse";
 }
 
@@ -1518,7 +1532,41 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<AnfNodePtr> &con
       {front_to_backend_parameters.second.first, 0});
   }
 }
+void ControlNodeParser::FetchAutoMonadNode(const std::vector<AnfNodePtr> &control_nodes) {
+  for (const auto &control_node : control_nodes) {
+    MS_LOG(WARNING) << "hello boy **************************** pre pre pre pre add monad relation kernel node"
+                    << " for call node:" << AnfAlgo::GetNodeDebugString(control_node);
+    const auto &cnode = control_node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    if (inputs.empty()) {
+      MS_LOG(EXCEPTION) << "Invalid control node:" << AnfAlgo::GetNodeDebugString(control_node);
+    }
 
+    if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
+      MS_LOG(WARNING) << "hello boy **************************** pre pre pre add monad relation kernel node"
+                      << AnfAlgo::GetNodeDebugString(inputs[0])
+                      << " for call node:" << AnfAlgo::GetNodeDebugString(control_node);
+      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+        MS_LOG(WARNING) << "hello boy **************************** pre pre add monad relation kernel node"
+                        << AnfAlgo::GetNodeDebugString(inputs[i])
+                        << " for call node:" << AnfAlgo::GetNodeDebugString(control_node);
+        if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState)) {
+          const auto &node = FetchSourceNodeByAutoMonad(inputs[i]);
+          MS_LOG(WARNING) << "hello boy **************************** pre add monad relation kernel node"
+                          << AnfAlgo::GetNodeDebugString(node)
+                          << " for call node:" << AnfAlgo::GetNodeDebugString(control_node);
+          const auto &iter = front_to_backend_kernels_.find(node);
+          if (iter != front_to_backend_kernels_.end()) {
+            kernel_to_call_nodes_[iter->second.first] = control_node;
+            MS_LOG(WARNING) << "hello boy **************************** add monad relation kernel node"
+                            << AnfAlgo::GetNodeDebugString(iter->second.first)
+                            << " for call node:" << AnfAlgo::GetNodeDebugString(control_node);
+          }
+        }
+      }
+    }
+  }
+}
 
 }  // namespace runtime
 }  // namespace mindspore

@@ -164,7 +164,7 @@ class ControlNodeParser {
                                                                std::set<AnfNodePtr> *call_nodes,
                                                                std::set<AnfNodePtr> *switch_nodes,
                                                                std::set<KernelWithIndex> *results);
-
+  void FetchAutoMonadNode(const std::vector<AnfNodePtr> &control_nodes);
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
 
@@ -208,6 +208,7 @@ class ControlNodeParser {
   // is created for kernel graph which has a call input.
   FuncGraphPtr root_graph_;
   std::vector<AnfNodePtr> root_graph_parameters_;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> kernel_to_call_nodes_;
 };
 
 using ControlNodeParserPtr = std::shared_ptr<ControlNodeParser>;
