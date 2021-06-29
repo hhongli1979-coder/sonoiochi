@@ -59,10 +59,7 @@ if __name__ == '__main__':
                     'Top5-Acc': nn.Top5CategoricalAccuracy()}
     model = Model(net, loss, optimizer=None, metrics=eval_metrics)
 
-    if args_opt.platform != "CPU":
-        dataset_sink_mode = True
-    else:
-        dataset_sink_mode = False
+    dataset_sink_mode = args_opt.platform != "CPU"
 
     metrics = model.eval(dataset, dataset_sink_mode=dataset_sink_mode)
 

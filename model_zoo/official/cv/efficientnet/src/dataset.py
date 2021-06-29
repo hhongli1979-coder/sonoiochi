@@ -25,7 +25,7 @@ import mindspore.dataset.vision.c_transforms as C
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.dataset.vision import Inter
 
-from src.config import basic_config, dataset_config
+from src.config import basic_config, dataset_config, img_resized
 from src.transform import RandAugment
 
 ds.config.set_seed(basic_config.random_seed)
@@ -35,7 +35,7 @@ crop_pct = 0.875
 rescale = 1.0 / 255.0
 shift = 0.0
 inter_method = 'bilinear'
-resize_value = 224
+resize_value = img_resized
 scale = (0.08, 1.0)
 ratio = (3./4., 4./3.)
 inter_str = 'bicubic'

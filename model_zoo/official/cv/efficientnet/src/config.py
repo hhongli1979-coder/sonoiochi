@@ -17,6 +17,8 @@ network config setting
 """
 from easydict import EasyDict
 
+img_resized = 224
+
 basic_config = EasyDict({
     'random_seed': 1
 })
