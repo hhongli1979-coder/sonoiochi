@@ -57,8 +57,8 @@ void ActorWorker::RunWithWait() {
     if (!busy) {
       // wait until enqueue ActorTask or distribute KernelTask
       std::unique_lock<std::mutex> _l(mutex_);
-      status_ = kThreadIdle;
       cond_var_.wait(_l, [&] { return status_ == kThreadBusy || !alive_; });
+      status_ = kThreadIdle;
     }
   }
 }
