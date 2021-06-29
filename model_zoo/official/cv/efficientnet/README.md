@@ -6,14 +6,14 @@
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
 - [Script Description](#script-description)
-  - [Script and Sample Code](#script-and-sample-code)
-  - [Script Parameters](#script-parameters)
-  - [Training Process](#training-process)
-  - [Evaluation Process](#evaluation-process)
+    - [Script and Sample Code](#script-and-sample-code)
+    - [Script Parameters](#script-parameters)
+    - [Training Process](#training-process)
+    - [Evaluation Process](#evaluation-process)
 - [Model Description](#model-description)
-  - [Performance](#performance)
-    - [Training Performance](#evaluation-performance)
-    - [Inference Performance](#evaluation-performance)
+    - [Performance](#performance)
+        - [Training Performance](#evaluation-performance)
+        - [Inference Performance](#evaluation-performance)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
 # [EfficientNet-B0 Description](#contents)
@@ -31,27 +31,28 @@ The overall network architecture of EfficientNet-B0 is show below:
 Dataset used:
 
 1. [ImageNet](http://www.image-net.org/)
-  - Dataset size: ~125G, 133W colorful images in 1000 classes
+- Dataset size: ~125G, 133W colorful images in 1000 classes
     - Train: 120G, 128W images
     - Test: 5G, 5W images
-  - Data format: RGB images
+- Data format: RGB images
+
 2. [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html)
-  - Dataset size: ~180MB, 6W colorful images in 10 classes
+- Dataset size: ~180MB, 6W colorful images in 10 classes
     - Train: 150MB, 5W images
     - Test: 30MB, 1W images
-  - Data format: RGB images
+- Data format: RGB images
 
 Note: Data will be processed in src/dataset.py
 
 # [Environment Requirements](#contents)
 
 - Hardware CPU/GPU
-  - Prepare hardware environment with CPU/GPU processor.
+    - Prepare hardware environment with CPU/GPU processor.
 - Framework
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Script description](#contents)
 
