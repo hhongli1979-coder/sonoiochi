@@ -427,6 +427,13 @@ void ExecutorPy::DelNetRes(const std::string &id) {
     auto tmp_info = info_;
     for (auto &item : tmp_info) {
       if (item.first.find(id) != string::npos) {
+        // Before free the ExecutorInfo, broken the control flow loop first.
+        MS_EXCEPTION_IF_NULL(item.second);
+        MS_EXCEPTION_IF_NULL(item.second->resource);
+        auto switch_nodes = item.second->resource->manager()->switch_nodes();
+        auto manager = item.second->resource->manager();
+        auto new_manager = MakeManager({item.second->func_graph}, true);
+        manager->BreakControlLoop(switch_nodes);
         MS_LOG(DEBUG) << "Delete network res:" << item.first;
         item.second = nullptr;
         (void)info_.erase(item.first);
@@ -1318,6 +1325,9 @@ void ClearResAtexit() {
   parse::Parser::CleanParserResource();
   parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
+  BreakAllControlLoop();
+  ThrinkCNodesPool();
+  PrintAllCNode();
 }
 
 py::bytes PyEncrypt(char *plain_data, const size_t plain_len, char *key, const size_t key_len, std::string enc_mode) {

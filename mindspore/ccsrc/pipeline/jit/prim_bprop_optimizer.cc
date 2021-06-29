@@ -293,6 +293,8 @@ PrimBpropOptGraphLevel2InfoPtr PrimBpropOptimizer::PrimBpropOptStep2(
   resource->set_func_graph(bprop_fg);
   manager->AddFuncGraph(bprop_fg);
   auto opt_bprop_fg = PrimBpOptPassStep2(irpass, resource);
+  auto new_manager = MakeManager({opt_bprop_fg}, true);
+  manager->BreakControlLoop(new_manager->switch_nodes());
   auto level_2_graph_info = std::make_shared<PrimBpropOptGraphLevel2Info>(opt_bprop_fg);
   level_2_graph_info->AnalysisArgUsingInfo(manager);
   return level_2_graph_info;

@@ -71,18 +71,10 @@ FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrLis
                          return arg->BuildType();
                        });
   // filter unsafe characters in log print since name_ is from outside
-  auto iter = cache_.find(types);
-  if (iter == cache_.end()) {
-    FuncGraphPtr fg = GenerateFromTypes(types);
-    MS_EXCEPTION_IF_NULL(fg);
-    MS_LOG(INFO) << "MetaFuncgraph: cache miss for types: " << mindspore::ToString(args_spec_list)
-                 << ", g: " << fg->ToString();
-    cache_[types] = fg;
-    return fg;
-  } else {
-    MS_LOG(DEBUG) << "MetaFuncgraph: cache hit for types: " << mindspore::ToString(args_spec_list)
-                  << ", g: " << iter->second->ToString();
-    return iter->second;
-  }
+  FuncGraphPtr fg = GenerateFromTypes(types);
+  MS_EXCEPTION_IF_NULL(fg);
+  MS_LOG(INFO) << "MetaFuncgraph: cache miss for types: " << mindspore::ToString(args_spec_list)
+               << ", g: " << fg->ToString();
+  return fg;
 }
 }  // namespace mindspore

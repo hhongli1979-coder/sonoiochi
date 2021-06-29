@@ -84,6 +84,10 @@ class AnfIrVisitor;
 class ParamInfo;
 using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
+void ThrinkCNodesPool();
+void PrintAllCNode();
+void BreakAllControlLoop();
+
 // AnfNode is the basic class of the IR definition derived from Base.
 // Only two types of nodes are derived: CNode and ANode.
 // Methods:
@@ -236,17 +240,9 @@ class AnfNode : public Base {
 class CNode : public AnfNode, public EffectInfoHolder {
  public:
   CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph);
-  CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
-      : AnfNode(nullptr),
-        inputs_(inputs),
-        func_graph_as_var_(func_graph_as_var),
-        stop_gradient_(false),
-        input_tensor_num_(-1) {
-    primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
-    primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
-  }
+  CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var);
 
-  ~CNode() override = default;
+  ~CNode() override;
   MS_DECLARE_PARENT(CNode, AnfNode);
 
   void accept(AnfIrVisitor *v) override;
