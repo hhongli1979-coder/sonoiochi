@@ -154,6 +154,7 @@ class Parameter(Tensor_):
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
+        self._pipeline_stage_list = []
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, default_input.dtype, default_input.shape)
         elif isinstance(default_input, int):
@@ -452,6 +453,9 @@ class Parameter(Tensor_):
         new_param.param_info = self.param_info
         return new_param
 
+    def add_pipeline_stage(self, stage):
+        self._pipeline_stage_list.append(stage)
+
     def set_data(self, data, slice_shape=False):
         """
         Set Parameter's data.
@@ -530,6 +534,7 @@ class Parameter(Tensor_):
         Raises:
             RuntimeError: If it is from Initializer, and parallel mode has changed after the Initializer created.
             ValueError: If the length of the layout is less than 3.
+            TypeError: If `layout` is not tuple.
 
         Returns:
             Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
@@ -612,6 +617,9 @@ class ParameterTuple(tuple):
                 The definition of `init` is the same as in `Parameter` API. If `init` is 'same', the
                 parameters in the new parameter tuple are the same as those in the original parameter tuple.
                 Default: 'same'.
+
+        Raises:
+            RuntimeError: If parameter's name is not end with embedding_table.
 
         Returns:
             Tuple, the new Parameter tuple.
