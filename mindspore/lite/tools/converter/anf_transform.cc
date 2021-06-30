@@ -37,7 +37,7 @@
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_bidirection_gru_fusion.h"
-#include "tools/optimizer/fusion/tf_multi_head_attention_fusion.h"
+#include "tools/optimizer/fusion/multi_head_attention_fusion.h"
 #include "tools/optimizer/fusion/glu_fusion.h"
 #include "tools/optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
@@ -100,7 +100,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     fusion_pm->AddPass(std::make_shared<opt::TfBidirectionGruFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfGeLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
-    fusion_pm->AddPass(std::make_shared<opt::TfMultiHeadAttentionFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::MultiHeadAttentionFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
     fusion_pm->AddPass(std::make_shared<opt::GLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));

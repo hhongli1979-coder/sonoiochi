@@ -22,10 +22,10 @@
 #include "backend/optimizer/common/optimizer.h"
 #include "utils/utils.h"
 #include "include/errorcode.h"
-#include "tools/optimizer/fusion/tf_multi_head_attention_fusion.h"
+#include "tools/optimizer/fusion/multi_head_attention_fusion.h"
 
 namespace mindspore::opt {
-class TfliteRelPosMultiHeadAttentionFusion : public TfMultiHeadAttentionFusion {
+class TfliteRelPosMultiHeadAttentionFusion : public MultiHeadAttentionFusion {
  public:
   explicit TfliteRelPosMultiHeadAttentionFusion(const std::string &name = "tflite_rel_pos_multi_head_attention_fusion",
                                                 bool multigraph = true);

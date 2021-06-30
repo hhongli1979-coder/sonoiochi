@@ -62,7 +62,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tflite_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
-        ../optimizer/fusion/tf_multi_head_attention_fusion.cc
+        ../optimizer/fusion/multi_head_attention_fusion.cc
         ../optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.cc
         ../optimizer/fusion/glu_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc

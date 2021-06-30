@@ -25,7 +25,7 @@ const auto &p1 = std::placeholders::_1;
 }  // namespace
 
 TfliteRelPosMultiHeadAttentionFusion::TfliteRelPosMultiHeadAttentionFusion(const string &name, bool multigraph)
-    : TfMultiHeadAttentionFusion(name, multigraph) {
+    : MultiHeadAttentionFusion(name, multigraph) {
   query_u_ = std::make_shared<Var>();
   query_v_ = std::make_shared<Var>();
   input_p_ = std::make_shared<Var>();
