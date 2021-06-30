@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,23 +13,21 @@
 # limitations under the License.
 # ===========================================================================
 """
-convert resnet pretrain model to faster_rcnn backbone pretrain model
+convert resnet50 pretrain model to faster_rcnn backbone pretrain model
 """
-import argparse
 from mindspore.train.serialization import load_checkpoint, save_checkpoint
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
+from .model_utils.config import config
 
-parser = argparse.ArgumentParser(description='load_ckpt')
-parser.add_argument('--ckpt_file', type=str, default='', help='ckpt file path')
-args_opt = parser.parse_args()
+
 def load_weights(model_path, use_fp16_weight):
     """
-    load resnet pretrain checkpoint file.
+    load resnet50 pretrain checkpoint file.
 
     Args:
-        model_path (str): resnet pretrain checkpoint file .
+        model_path (str): resnet50 pretrain checkpoint file .
         use_fp16_weight(bool): whether save weight into float16.
 
     Returns:
@@ -60,5 +58,5 @@ def load_weights(model_path, use_fp16_weight):
     return param_list
 
 if __name__ == "__main__":
-    parameter_list = load_weights(args_opt.ckpt_file, use_fp16_weight=False)
-    save_checkpoint(parameter_list, "resnet_backbone.ckpt")
+    parameter_list = load_weights(config.ckpt_file, use_fp16_weight=False)
+    save_checkpoint(parameter_list, "resnet50_backbone.ckpt")
