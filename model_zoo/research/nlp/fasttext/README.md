@@ -11,6 +11,7 @@
     - [Dataset Preparation](#dataset-preparation)
     - [Configuration File](#configuration-file)
     - [Training Process](#training-process)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
@@ -58,17 +59,84 @@ architecture. In the following sections, we will introduce how to run the script
 
 After dataset preparation, you can start training and evaluation as follows:
 
-```bash
-# run training example
-cd ./scripts
-sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
+- Running on Ascend
 
-# run distributed training example
-sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+    ```bash
+    # run training example
+    cd ./scripts
+    sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
 
-# run evaluation example
-sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
-```
+    # run distributed training example
+    sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+
+    # run evaluation example
+    sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
+    ```
+
+- ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
+
+    ```python
+    # run standalone training example
+    # (1) Add "config_path='/path_to_code/[DATASET_NAME]_config.yaml'" on the website UI interface.
+    # (2) Perform a or b.
+    #       a. Set "enable_modelarts=True" on [DATASET_NAME]_config.yaml file.
+    #          Set "dataset_path='/cache/data/[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
+    #          Set "data_name='[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
+    #          (option)Set "device_target='GPU'" on [DATASET_NAME]_config.yaml file if run with GPU.
+    #          (option)Set other parameters on [DATASET_NAME]_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "dataset_path='/cache/data/[DATASET_NAME]'" on the website UI interface.
+    #          Add "data_name='[DATASET_NAME]'" on the website UI interface.
+    #          (option)Set "device_target='GPU'" on the website UI interface if run with GPU.
+    #          (option)Set other parameters on the website UI interface.
+    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (4) Set the code directory to "/path/fasttext" on the website UI interface.
+    # (5) Set the startup file to "train.py" on the website UI interface.
+    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (7) Create your job.
+    #
+    # run evaluation example
+    # (1) Add "config_path='/path_to_code/[DATASET_NAME]_config.yaml'" on the website UI interface.
+    # (2) Perform a or b.
+    #       a. Set "enable_modelarts=True" on [DATASET_NAME]_config.yaml file.
+    #          Set "dataset_path='/cache/data/[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
+    #          Set "data_name='[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
+    #          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on [DATASET_NAME]_config.yaml file.
+    #          Set "model_ckpt='/cache/checkpoint_path/model.ckpt'" on [DATASET_NAME]_config.yaml file.
+    #          (option)Set "device_target='GPU'" on [DATASET_NAME]_config.yaml file if run with GPU.
+    #          (option)Set other parameters on [DATASET_NAME]_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "dataset_path='/cache/data/[DATASET_NAME]'" on the website UI interface.
+    #          Add "data_name='[DATASET_NAME]'" on the website UI interface.
+    #          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
+    #          Add "model_ckpt='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+    #          (option)Set "device_target='GPU'" on the website UI interface if run with GPU.
+    #          (option)Set other parameters on the website UI interface.
+    # (3) Upload or copy your trained model to S3 bucket.
+    # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (5) Set the code directory to "/path/fasttext" on the website UI interface.
+    # (6) Set the startup file to "eval.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    #
+    # run export example
+    # (1) Add "config_path='/path_to_code/[DATASET_NAME]_config.yaml'" on the website UI interface.
+    # (2) Perform a or b.
+    #       a. Set "enable_modelarts=True" on [DATASET_NAME]_config.yaml file.
+    #          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on [DATASET_NAME]_config.yaml file.
+    #          Set "ckpt_file='/cache/checkpoint_path/model.ckpt'" on [DATASET_NAME]_config.yaml file.
+    #          Set other parameters on [DATASET_NAME]_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
+    #          Add "ckpt_file='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (3) Upload or copy your trained model to S3 bucket.
+    # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+    # (5) Set the code directory to "/path/fasttext" on the website UI interface.
+    # (6) Set the startup file to "export.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    ```
 
 ## [Script Description](#content)
 
@@ -77,8 +145,13 @@ The FastText network script and code result are as follows:
 ```text
 ├── fasttext
   ├── README.md                              // Introduction of FastText model.
+  ├── model_utils
+  │   ├──__init__.py                        // module init file
+  │   ├──config.py                          // Parse arguments
+  │   ├──device_adapter.py                  // Device adapter for ModelArts
+  │   ├──local_adapter.py                   // Local adapter
+  │   ├──moxing_adapter.py                  // Moxing adapter for ModelArts
   ├── src
-  │   ├──config.py                           // Configuration instance definition.
   │   ├──create_dataset.py                   // Dataset preparation.
   │   ├──fasttext_model.py                   // FastText model architecture.
   │   ├──fasttext_train.py                   // Use FastText model architecture.
@@ -88,7 +161,16 @@ The FastText network script and code result are as follows:
   │   ├──run_distributed_train.sh            // shell script for distributed train on ascend.
   │   ├──run_eval.sh                         // shell script for standalone eval on ascend.
   │   ├──run_standalone_train.sh             // shell script for standalone eval on ascend.
+  │   ├──run_distributed_train_gpu.sh        // shell script for distributed train on GPU.
+  │   ├──run_eval_gpu.sh                     // shell script for standalone eval on GPU.
+  │   ├──run_standalone_train_gpu.sh         // shell script for standalone train on GPU.
+  ├── ag_config.yaml                         // ag dataset arguments
+  ├── dbpedia_config.yaml                    // dbpedia dataset arguments
+  ├── yelpp_config.yaml                      // yelpp dataset arguments
+  ├── mindspore_hub_conf.py                  // mindspore hub scripts
+  ├── export.py                              // Export API entry.
   ├── eval.py                                // Infer API entry.
+  ├── requirements.txt                       // Requirements of third party package.
   ├── train.py                               // Train API entry.
 ```
 
@@ -127,6 +209,22 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 ### [Training Process](#content)
 
+- Running on Ascend
+
+    - Start task training on a single device and run the shell script
+
+        ```bash
+        cd ./scripts
+        sh run_standalone_train.sh [DATASET_PATH]
+        ```
+
+    - Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
+
+        ```bash
+        cd ./scripts
+        sh run_distributed_train.sh [DATASET_PATH] [RANK_TABLE_PATH]
+        ```
+
 - Running on GPU
 
     - Start task training on a single device and run the shell script
@@ -142,6 +240,29 @@ Parameters for both training and evaluation can be set in config.py. All the dat
         cd ./scripts
         sh run_distributed_train.sh [DATASET_PATH] [NUM_OF_DEVICES]
         ```
+### [Inference Process](#content)
+
+- Running on Ascend
+
+    - Running scripts for evaluation of FastText. The commdan as below.
+
+        ```bash
+        cd ./scripts
+        sh run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
+        ```
+
+  Note: The `DATASET_PATH` is path to mindrecord. eg. `/dataset_path/*.mindrecord`
+
+- Running on GPU
+
+    - Running scripts for evaluation of FastText. The commdan as below.
+
+        ```bash
+        cd ./scripts
+        sh run_eval_gpu.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
+        ```
+
+  Note: The `DATASET_PATH` is path to mindrecord. eg. `/dataset_path/*.mindrecord`
 
 ## [Model Description](#content)
 
@@ -149,64 +270,94 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 #### Training Performance
 
-| Parameters               | GPU                                                       |
-| ------------------------ | ------------------------------------------------------------ |
-| MindSpore Version        | 1.1.0                                                        |
-| Dataset                  | AG's News Topic Classification Dataset                       |
-| Training Parameters      | epoch=5, batch_size=512                                      |
-| Optimizer                | Adam                                                         |
-| Loss Function            | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  |
-| Loss                     | 0.0085                                                     |
-| Params (M)               | 22                                                           |
+| Parameters               | Ascend                                                       | GPU                                                    |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Resource                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
+| uploaded Date            | 11/21/2020 (month/day/year)                                  | 6/30/2021 (month/day/year)                                   |
+| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| Dataset                  | AG's News Topic Classification Dataset                       | AG's News Topic Classification Dataset                       |
+| Training Parameters      | epoch=5, batch_size=512                                      | epoch=5, batch_size=512                                      |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 10ms/step (1pcs)                                             | 8.556ms/step(1pcs)                                           |
+| Epoch Time               | 2.36s (1pcs)                                                 | 2.02s(1pcs)                                                 |
+| Loss                     | 0.0067                                                       | 0.0085                                                       |
+| Params (M)               | 22                                                           | 22                                                           |
+| Checkpoint for inference | 254M (.ckpt file)                                            | 254M (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
-| Parameters               | GPU                                                       |
-| ------------------------ | ------------------------------------------------------------ |
-| MindSpore Version        | 1.1.0                                                        |
-| Dataset                  | DBPedia Ontology Classification Dataset                       |
-| Training Parameters      | epoch=5, batch_size=4096                                       |
-| Optimizer                | Adam                                                         |
-| Loss Function            | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  |
-| Loss                     | 0.0022                                                     |
-| Params (M)               | 106                                                          |
+| Parameters               | Ascend                                                       | GPU                                                          |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Resource                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
+| uploaded Date            | 11/21/2020 (month/day/year)                                  | 6/30/2021 (month/day/year)                                   |
+| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| Dataset                  | DBPedia Ontology Classification Dataset                      | DBPedia Ontology Classification Dataset                      |
+| Training Parameters      | epoch=5, batch_size=4096                                     | epoch=5, batch_size=4096                                     |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 58ms/step (1pcs)                                             | 41.17ms/step(1pcs)                                           |
+| Epoch Time               | 8.15s (1pcs)                                                 | 3.96s(1pcs)                                                  |
+| Loss                     | 2.6e-4                                                       | 0.0004                                                       |
+| Params (M)               | 106                                                          | 106                                                          |
+| Checkpoint for inference | 1.2G (.ckpt file)                                            | 1.2G (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
-| Parameters               | GPU                                                       |
-| ------------------------ | ------------------------------------------------------------ |
-| MindSpore Version        | 1.1.0                                                        |
-| Dataset                  | Yelp Review Polarity Dataset                      |
-| Training Parameters      | epoch=5, batch_size=2048                                       |
-| Optimizer                | Adam                                                         |
-| Loss Function            | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  |
-| Loss                     | 0.062                                                     |
-| Params (M)               | 103                                                          |
+| Parameters               | Ascend                                                       | GPU                                                          |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Resource                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
+| uploaded Date            | 11/21/2020 (month/day/year)                                  | 6/30/2021 (month/day/year)                                   |
+| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| Dataset                  | Yelp Review Polarity Dataset                                 | Yelp Review Polarity Dataset                                 |
+| Training Parameters      | epoch=5, batch_size=2048                                     | epoch=5, batch_size=2048                                     |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 101ms/step (1pcs)                                            | 35.14ms/step(1pcs)                                           |
+| Epoch Time               | 28s (1pcs)                                                   | 7.68s(1pcs)                                                  |
+| Loss                     | 0.062                                                        | 0.002                                                        |
+| Params (M)               | 103                                                          | 103                                                          |
+| Checkpoint for inference | 1.2G (.ckpt file)                                            | 1.2G (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 #### Inference Performance
 
-| Parameters          | GPU                      |
-| ------------------- | --------------------------- |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | AG's News Topic Classification Dataset            |
-| batch_size          | 512                         |
-| outputs             | label index                 |
-| Accuracy            | 92.48                        |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- | ------------------- |
+| Resource            | Ascend 910; OS Euler2.8                 | A+K |
+| Uploaded Date       | 12/21/2020 (month/day/year) | 6/30/2021 (month/day/year) |
+| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| Dataset             | AG's News Topic Classification Dataset            | AG's News Topic Classification Dataset |
+| batch_size          | 512                         | 128 |
+| Epoch Time          | 2.36s                       | 2.815s(1pcs) |
+| outputs             | label index                 | label index |
+| Accuracy            | 92.53                        | 92.48 |
+| Model for inference | 254M (.ckpt file)           | 254M (.ckpt file) |
 
-| Parameters          | GPU                      |
-| ------------------- | --------------------------- |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | DBPedia Ontology Classification Dataset            |
-| batch_size          | 4096                                             |
-| outputs             | label index                 |
-| Accuracy            | 98.61                        |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- | ------------------- |
+| Resource            | Ascend 910; OS Euler2.8                | A+K |
+| Uploaded Date       | 12/21/2020 (month/day/year) | 6/30/2021 (month/day/year) |
+| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| Dataset             | DBPedia Ontology Classification Dataset            | DBPedia Ontology Classification Dataset |
+| batch_size          | 4096                         | 4096 |
+| Epoch Time          | 8.15s                          | 4.87s |
+| outputs             | label index                 | label index |
+| Accuracy            | 98.6                        | 98.61 |
+| Model for inference | 1.2G (.ckpt file)           | 1.2G (.ckpt file) |
 
-| Parameters          | GPU                      |
-| ------------------- | --------------------------- |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | Yelp Review Polarity Dataset            |
-| batch_size          | 2048                                              |
-| outputs             | label index                 |
-| Accuracy            | 95.89                        |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- | ------------------- |
+| Resource            | Ascend 910; OS Euler2.8                 | A+K |
+| Uploaded Date       | 12/21/2020 (month/day/year) | 6/30/2021 (month/day/year) |
+| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| Dataset             | Yelp Review Polarity Dataset            | Yelp Review Polarity Dataset |
+| batch_size          | 2048                         | 2048 |
+| Epoch Time          | 28s                         | 8.46s |
+| outputs             | label index                 | label index |
+| Accuracy            | 95.7                        | 95.89 |
+| Model for inference | 1.2G (.ckpt file)           | 1.2G (.ckpt file) |
 
 ## [Random Situation Description](#content)
 
