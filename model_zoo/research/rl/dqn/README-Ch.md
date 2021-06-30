@@ -80,6 +80,7 @@ pip install gym
 
 ```shell
   python
+
       python train.py --device_target GPU --ckpt_path ckpt > log.txt 2>&1 &  
 
   shell:
@@ -90,10 +91,12 @@ pip install gym
 
 ```shell
   python
-      python eval.py --device_target GPU --ckpt_path .ckpt/checkpoint_dqn.ckpt
+      Ascend: python eval.py --device_target Ascend --ckpt_path .ckpt/checkpoint_dqn.ckpt
+      GPU: python eval.py --device_target GPU --ckpt_path .ckpt/checkpoint_dqn.ckpt
 
   shell:
-      sh run_standalone_eval_gpu.sh .ckpt/checkpoint_dqn.ckpt
+      Ascend: sh run_standalone_eval_ascend.sh .ckpt/checkpoint_dqn.ckpt
+      GPU: sh run_standalone_eval_gpu.sh .ckpt/checkpoint_dqn.ckpt
 ```
 
 # 性能
