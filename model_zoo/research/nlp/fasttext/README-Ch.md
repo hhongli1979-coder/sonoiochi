@@ -47,44 +47,63 @@ Yelp Review Polarity Dataset
 - 在Ascend上运行
 
     ```bash
-    # run training example
+    # 单卡训练
     cd ./scripts
     sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
 
-    # run distributed training example
+    # 多卡训练
     sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
 
-    # run evaluation example
+    # 推理
     sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
     ```
 
-```bash
-#单卡训练
-cd ./scripts
-sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
-#多卡训练
-sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
-#推理
-sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
-```
+- Running on GPU
+
+    ```bash
+    # 单卡训练
+    cd ./scripts
+    sh run_standalone_train_gpu.sh [TRAIN_DATASET] [DEVICEID]
+
+    # 多卡训练
+    sh run_distributed_train_gpu.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+
+    # 推理
+    sh run_eval_gpu.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
+    ```
 
 # 代码目录结构说明
 
 ```text
 ├── fasttext
   ├── README.md                              // FastText模型介绍
+  ├── README-Ch.md                           // 中文FastText模型介绍  
+  ├── model_utils
+  │   ├──__init__.py                        // 模型初始化文件
+  │   ├──config.py                          // 项目相关参数
+  │   ├──device_adapter.py                  // ModelArts的设备调试
+  │   ├──local_adapter.py                   // 本地调试
+  │   ├──moxing_adapter.py                  // ModelArts的moxing adapter
   ├── src
-  │   ├──config.py                           // 项目相关参数
   │   ├──create_dataset.py                   // 准备数据集
   │   ├──fasttext_model.py                   // FastText模型信息
   │   ├──fasttext_train.py                   // 使用FastText模型架构
   │   ├──load_dataset.py                     // 加载提供给模型的数据集
   │   ├──lr_scheduler.py                     // 调整学习率
   ├── scripts
-  │   ├──run_distributed_train.sh            // 分布式训练的shell脚本
-  │   ├──run_eval.sh                         // 独立推理的shell脚本
-  │   ├──run_standalone_train.sh             // 独立训练的shell脚本
+  │   ├──run_distributed_train.sh            // ascend分布式训练的shell脚本
+  │   ├──run_eval.sh                         // ascend推理的shell脚本
+  │   ├──run_standalone_train.sh             // ascend单卡训练的shell脚本
+  │   ├──run_distributed_train_gpu.sh        // GPU分布式训练的shell脚本
+  │   ├──run_eval_gpu.sh                     // GPU推理的shell脚本
+  │   ├──run_standalone_train_gpu.sh         // GPU单卡训练的shell脚本
+  ├── ag_config.yaml                         // ag数据集
+  ├── dbpedia_config.yaml                    // dbpedia数据集
+  ├── yelpp_config.yaml                      // yelpp数据集
+  ├── mindspore_hub_conf.py                  // mindspore hub scripts
+  ├── export.py                              // Export文件.
   ├── eval.py                                // 推理文件.
+  ├── requirements.txt                       // 第三方库要求
   ├── train.py                               // 训练文件
 ```
 
@@ -120,70 +139,118 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 
 # 训练过程
 
-1P训练用法
+- Ascend上运行
 
-```bash
-  train.py [--data_path DATASET] [--data_name DATANAME][--is_distributed 0]
-```
+    - 单卡运行sh脚本文件
 
-选项
+        ```bash
+        cd ./scripts
+        sh run_standalone_train.sh [DATASET_PATH]
+        ```
 
-```text
-  data_path                     #输入数据的文件路径
-  data_name                     #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
-  is_distributed        #是否进行多卡训练，默认为0表示进行单卡训练
-```
+    - 为FastText的分布式训练运行脚本。在多个设备上进行任务训练，并在bash中执行以下命令，在scripts/中执行:
 
-或
+        ```bash
+        cd ./scripts
+        sh run_distributed_train.sh [DATASET_PATH] [RANK_TABLE_PATH]
+        ```
 
-```bash
-  运行/scripts/run_standalone_train.sh [DATASET_PATH] [DEVICEID]
-```
+- Running on GPU
 
-多GPU环境下8P训练用法
+    - 单卡运行
 
-```bash
-  mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
-```
+        ```bash
+        train.py [--data_path DATASET] [--data_name DATANAME][--is_distributed 0]
+        ```
 
-选项
+        选项
 
-```text
-  data_path                            #输入数据的文件路径
-  data_name                            #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
-  is_distributed               #是否进行多卡训练，默认为0表示进行单卡训练
-```
+        ```text
+        data_path                     #输入数据的文件路径
+        data_name                     #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
+        is_distributed        #是否进行多卡训练，默认为0表示进行单卡训练
+        ```
 
-或
+    - 单卡运行sh脚本文件
 
-```bash
-  运行/scripts/run_distributed_train.sh
-```
+        ```bash
+        cd ./scripts
+        sh run_standalone_train_gpu.sh [DATASET_PATH]
+        ```
+    - 多GPU环境下8P训练用法
+
+        ```bash
+        mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
+        ```
+
+        选项
+
+        ```text
+        data_path                            #输入数据的文件路径
+        data_name                            #数据集的名称，默认为dbpedia”，可选项为dbpedia、ag、yelp_p
+        is_distributed               #是否进行多卡训练，默认为0表示进行单卡训练
+        ```
+
+    - 为FastText的分布式训练运行脚本。在多个设备上进行任务训练，并在bash中执行以下命令，在scripts/中执行:
+
+        ```bash
+        cd ./scripts
+        sh run_distributed_train_gpu.sh [DATASET_PATH] [NUM_OF_DEVICES]
+        ```
 
 # 推理过程
 
-eval.py启动
+-Ascend推理
 
-```bash
-  eval.py [--data_path DATASET][ --data_name DATANAME]
-           [--model_ckpt MODEL_CKPT]
-```
+    - 运行脚本评估FastText,命令如下
 
-选项
+        ```bash
+        cd ./scripts
+        sh run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
+        ```
 
-```text
-  data_path          #用于推理的数据集的路径
-  data_name          #用于推理的数据集的名称
-  model_ckpt         #checkpoint 文件地址
-```
+- GPU推理
 
-run_eval.sh启动
+    - eval.py启动命令如下
 
-```bash
-  运行/scripts/run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
-```
+        ```bash
+        eval.py [--data_path DATASET][ --data_name DATANAME]
+                [--model_ckpt MODEL_CKPT]
+        ```
+
+        选项
+
+        ```text
+        data_path          #用于推理的数据集的路径
+        data_name          #用于推理的数据集的名称
+        model_ckpt         #checkpoint 文件地址
+        ```
+
+    - 运行脚本评估FastText,命令如下
+
+        ```bash
+        cd ./scripts
+        sh run_eval_gpu.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
+        ```
 
 # 训练性能
+
+| 参数               | Ascend                                                       | GPU                                                    |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| 硬件资源                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
+| 更新日期            | 11/21/2020 (月/日/年)                                  | 6/30/2021 (月/日/年)                                   |
+| MindSpore Version        | 1.1.0                                                        | 1.0.1                                                         |
+| Dataset                  | AG's News Topic Classification Dataset                       | AG's News Topic Classification Dataset                       |
+| Training Parameters      | epoch=5, batch_size=512                                      | epoch=5, batch_size=512                                      |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 10ms/step (1pcs)                                             | 8.556ms/step(1pcs)                                           |
+| Epoch Time               | 2.36s (1pcs)                                                 | 2.02s(1pcs)                                                 |
+| Loss                     | 0.0067                                                       | 0.0085                                                       |
+| Params (M)               | 22                                                           | 22                                                           |
+| Checkpoint for inference | 254M (.ckpt file)                                            | 254M (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 | 参数                       | 值|
 | -------------------------- | -------------------------------------------------------------- |
