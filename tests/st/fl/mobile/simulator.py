@@ -270,3 +270,6 @@ while True:
         if duration >= 0:
             time.sleep(duration / 1000)
         continue
+
+    print("")
+    sys.stdout.flush()
