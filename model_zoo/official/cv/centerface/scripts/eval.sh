@@ -16,7 +16,7 @@
 
 root=$PWD
 save_path=$root/output/centerface/
-ground_truth_path=$root/dataset/centerface/ground_truth
+ground_truth_path=$1
 echo "start eval"
 python ../dependency/evaluate/eval.py --pred=$save_path --gt=$ground_truth_path
 echo "end eval"
