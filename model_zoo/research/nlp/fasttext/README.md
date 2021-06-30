@@ -73,6 +73,20 @@ After dataset preparation, you can start training and evaluation as follows:
     sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
     ```
 
+- Running on GPU
+
+    ```bash
+    # run training example
+    cd ./scripts
+    sh run_standalone_train_gpu.sh [TRAIN_DATASET] [DEVICEID]
+
+    # run distributed training example
+    sh run_distributed_train_gpu.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+
+    # run evaluation example
+    sh run_eval_gpu.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
+    ```
+
 - ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
 
     ```python
