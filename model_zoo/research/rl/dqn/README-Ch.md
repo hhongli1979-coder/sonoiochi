@@ -52,8 +52,10 @@ pip install gym
 ├── dqn
   ├── README.md              # DQN相关描述
   ├── script
-  │   ├──run_standalone_eval_gpu.sh         # 推理的shell脚本文件
-  │   ├──run_standalone_train_gpu.sh         # 单卡训练的shell脚本文件
+  │   ├──run_standalone_eval_ascend.sh        # Ascend的推理shell脚本文件
+  │   ├──run_standalone_train_ascend.sh        # Ascend的训练脚本文件
+  │   ├──run_standalone_eval_gpu.sh         # GPU的推理shell脚本文件
+  │   ├──run_standalone_train_gpu.sh         # GPU的训练shell脚本文件
   ├── src
   │   ├──agent.py             # 模型代理
   │   ├──config.py           # 相关参数设置
@@ -80,10 +82,11 @@ pip install gym
 
 ```shell
   python
-
-      python train.py --device_target GPU --ckpt_path ckpt > log.txt 2>&1 &  
+      Ascend: python train.py --device_target Ascend --ckpt_path ckpt > log.txt 2>&1 &
+      GPU: python train.py --device_target GPU --ckpt_path ckpt > log.txt 2>&1 &
 
   shell:
+      Ascend: sh run_standalone_train_ascend.sh ckpt
       GPU: sh run_standalone_train_gpu.sh ckpt
 ```
 
