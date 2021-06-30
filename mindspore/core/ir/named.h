@@ -22,26 +22,27 @@
 #include <functional>
 
 #include "ir/anf.h"
+#include "utils/string_intern.h"
 
 namespace mindspore {
 class Named : public Value {
  public:
-  explicit Named(const std::string &name) : name_(name) { hash_id_ = std::hash<std::string>{}(name); }
-  Named(const Named &other) : Value(other) {
-    this->name_ = other.name_;
-    hash_id_ = std::hash<std::string>{}(other.name_);
+  explicit Named(const std::string &name) : name_(utils::StringIntern::get(name)) {
+    constexpr int kHashShift = 3;
+    hash_id_ = (reinterpret_cast<size_t>(name_) >> kHashShift);
   }
+  Named(const Named &other) : Value(other), name_(other.name_), hash_id_(other.hash_id_) {}
   ~Named() override = default;
   MS_DECLARE_PARENT(Named, Value);
 
-  const std::string &name() const { return name_; }
-  virtual bool operator==(const Named &other) const { return name_ == other.name(); }
+  const std::string &name() const { return *name_; }
+  virtual bool operator==(const Named &other) const { return name_ == other.name_; }
   bool operator==(const Value &other) const override;
   Named &operator=(const Named &other) {
     if (&other != this) {
       this->type_ = other.type_;
       this->name_ = other.name_;
-      hash_id_ = std::hash<std::string>{}(name_);
+      this->hash_id_ = other.hash_id_;
     }
     return *this;
   }
@@ -57,16 +58,13 @@ class Named : public Value {
   std::string ToString() const override { return name(); }
 
  private:
-  std::string name_;
+  const std::string *name_;
   std::size_t hash_id_;
 };
 using NamedPtr = std::shared_ptr<Named>;
 
 struct NamedHasher {
-  std::size_t operator()(NamedPtr const &name) const {
-    std::size_t hash = name->Hash();
-    return hash;
-  }
+  std::size_t operator()(NamedPtr const &name) const { return name->Hash(); }
 };
 
 struct NamedEqual {

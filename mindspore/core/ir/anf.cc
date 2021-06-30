@@ -46,14 +46,10 @@ bool CNode::IsApply(const PrimitivePtr &value) const {
   if (value == nullptr) {
     return false;
   }
-
-  if (inputs_.size() != 0 && IsValueNode<Primitive>(inputs_[0])) {
-    PrimitivePtr fn_value = GetValueNode<PrimitivePtr>(inputs_[0]);
-    if (fn_value->Hash() == value->Hash() && fn_value->name() == value->name()) {
-      return true;
-    }
+  if (inputs_.size() != 0) {
+    PrimitivePtr fn_value = GetValueNode<PrimitivePtr>(inputs_.at(0));
+    return (fn_value != nullptr) && (&fn_value->name() == &value->name());
   }
-
   return false;
 }
 
@@ -207,21 +203,16 @@ FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node) {
 }
 
 bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value) {
-  if (IsValueNode<Primitive>(node)) {
-    PrimitivePtr fn_value = GetValueNode<PrimitivePtr>(node);
-    MS_EXCEPTION_IF_NULL(value);
-    if (fn_value->Hash() == value->Hash() && fn_value->name() == value->name()) {
-      return true;
-    }
-  }
-  return false;
+  MS_EXCEPTION_IF_NULL(value);
+  PrimitivePtr fn_value = GetValueNode<PrimitivePtr>(node);
+  return (fn_value != nullptr) && (&fn_value->name() == &value->name());
 }
 
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2) {
   if (prim1 == nullptr || prim2 == nullptr) {
     return false;
   }
-  return (prim1 == prim2) || (prim1->Hash() == prim2->Hash() && prim1->name() == prim2->name());
+  return (prim1 == prim2) || (&prim1->name() == &prim2->name());
 }
 
 size_t GetAbstractMonadNum(const AbstractBasePtrList &args) {
