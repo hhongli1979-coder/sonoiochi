@@ -33,7 +33,7 @@ DQN网络的模型结构见论文：
 # 环境要求
 
 - 硬件
-    - GPU
+    - Ascend或GPU处理器
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 通过下面网址可以获得更多信息：
