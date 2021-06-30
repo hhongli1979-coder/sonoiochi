@@ -246,6 +246,7 @@ void printNode(int idx, NodeProto const &node) {
           std::cout << "no tensor";
         }
         break;
+      case AttributeProto_AttributeType_UINT64:
       case AttributeProto_AttributeType_INT64:
         if (attr.ints_size() == 0) {
           std::cout << attr.i() << " ";

@@ -7,7 +7,6 @@ OBJ:=$(SRC:.cc=.o)
 CFLAGS = -g
 
 CFLAGS += -I $(BASE)/mindspore/lite  \
-          -I $(BASE)/third_party/protobuf/src \
 		  -I $(BASE)/mindspore/lite/build/_deps/protobuf-src/src/
 
 LDFLAGS += $(BASE)/mindspore/lite/build/_deps/protobuf-src/_build/libprotobuf.a
