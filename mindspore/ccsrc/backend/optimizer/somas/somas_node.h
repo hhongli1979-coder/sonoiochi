@@ -56,7 +56,7 @@ class SomasNode {
   std::unordered_map<int64_t, size_t> anc_stream_max_order_;
 
   // Constructors/Destructors
-  SomasNode(size_t id, NodeType type, SomasStreamPtr stream) : id_(id), stream_(stream), type_(type) {}
+  SomasNode(size_t id, NodeType type, SomasStreamPtr stream) : id_(id), stream_(stream), type_(type) { breadth_ = 0; }
   SomasNode(const SomasNode &) = delete;
   SomasNode &operator=(const SomasNode &) = delete;
   ~SomasNode() = default;
@@ -65,6 +65,9 @@ class SomasNode {
   const size_t &GetId() { return id_; }
   SomasStreamPtr GetStream() { return stream_; }
   const NodeType &GetType() { return type_; }
+
+  // Breadth
+  size_t breadth_;
 
  private:
   const size_t id_{0};

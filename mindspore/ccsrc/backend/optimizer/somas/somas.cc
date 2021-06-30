@@ -39,6 +39,8 @@
 #include "common/thread_pool.h"
 #include "profiler/device/common/memory_profiling.h"
 
+#define SOMAS_DEBUG
+
 using mindspore::profiler::MemoryProfiling;
 using mindspore::profiler::NodeMemory;
 using mindspore::profiler::TensorMemory;
@@ -410,6 +412,7 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(node);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
+    somas_nodes_map_[node_index] = node;
     stream->nodes_.push_back(node);
     auto key = kernel.get();
     auto &nodes = nodes_map_[key];
@@ -1194,6 +1197,11 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   }
 #endif
 
+  // Compute Breadth
+  MS_LOG(INFO) << "Start Compute Breadth";
+  CalcBreadth();
+  MS_LOG(INFO) << "End Compute Breadth";
+
   // Prepare solver info
   MS_LOG(INFO) << "Start Loop to create solver info";
   for (auto tensor : tensors_list_) {
@@ -1694,6 +1702,27 @@ size_t Somas::CalcLowerBound() const {
     }
   }
   return max_lifetime;
+}
+
+void Somas::CalcBreadth() {
+  // Calculate breadth for each node, keep info for each tensor
+  for (auto &tensor : tensors_list_) {
+    for (size_t node_id = tensor->lifetime_.start_; node_id <= tensor->lifetime_.end_; node_id++) {
+      if (somas_nodes_map_.find(node_id) != somas_nodes_map_.end()) {
+        somas_nodes_map_[node_id]->breadth_ += tensor->GetAlignedSize();
+        tensor->in_operators_profile_.push_back(somas_nodes_map_[node_id]);
+      }
+    }
+  }
+  // Calculate max operator breadth and id for each tensor
+  for (auto &tensor : tensors_list_) {
+    for (const auto &node : tensor->in_operators_profile_) {
+      if (tensor->max_operator_breadth_ < node->breadth_) {
+        tensor->max_operator_breadth_ = node->breadth_;
+        tensor->breadth_id_ = node->GetId();
+      }
+    }
+  }
 }
 
 void Somas::GenGraphStatisticInfo() {

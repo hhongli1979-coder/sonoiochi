@@ -40,13 +40,17 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   between_streams_ = false;
   contiguous_ = false;
   num_constraints_ = 0;
+  max_operator_breadth_ = 0;
+  breadth_id_ = 0;
 }
 
 SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
   if (contiguous_) {
-    solver_tensor_desc_->Update(id_, aligned_size_, offset_, false, num_constraints_);
+    solver_tensor_desc_->Update(id_, aligned_size_, offset_, false, num_constraints_, max_operator_breadth_,
+                                breadth_id_, this->GetSourceNode()->GetId());
   } else {
-    solver_tensor_desc_->Update(id_, aligned_size_, offset_, lifelong_value_ == kLifeLongGraphAll, num_constraints_);
+    solver_tensor_desc_->Update(id_, aligned_size_, offset_, lifelong_value_ == kLifeLongGraphAll, num_constraints_,
+                                max_operator_breadth_, breadth_id_, this->GetSourceNode()->GetId());
   }
   if (aligned_size_ == 0) {  // ignore zero-size tensors for solver
     return nullptr;

@@ -79,6 +79,10 @@ class SomasTensor {
   size_t offset_{0};
   size_t num_constraints_{0};
 
+  size_t max_operator_breadth_{0};
+  size_t breadth_id_{0};
+  std::vector<SomasNodePtr> in_operators_profile_;
+
   std::set<SomasNodePtr> destinations_;
   std::set<SomasStreamPtr> destinationStreams_;
   unordered_map<SomasStreamPtr, size_t> max_destination_id_;

@@ -232,6 +232,25 @@ static bool GreaterSizeSmallerIndex(const BlockTensor &t1, const BlockTensor &t2
   return t1.m_size_ > t2.m_size_ ||
          (t1.m_size_ == t2.m_size_ && t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
 }
+static bool GreaterBreadthGreaterSize(const BlockTensor &t1, const BlockTensor &t2) {
+  return t1.m_start_tensor_->max_operator_breadth_ > t2.m_start_tensor_->max_operator_breadth_ ||
+         (t1.m_start_tensor_->max_operator_breadth_ == t2.m_start_tensor_->max_operator_breadth_ &&
+          t1.m_size_ > t2.m_size_) ||
+         (t1.m_start_tensor_->max_operator_breadth_ == t2.m_start_tensor_->max_operator_breadth_ &&
+          t1.m_size_ == t2.m_size_ && t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
+}
+static bool SmallerSourceIdGreaterSize(const BlockTensor &t1, const BlockTensor &t2) {
+  return t1.m_start_tensor_->source_id_ < t2.m_start_tensor_->source_id_ ||
+         (t1.m_start_tensor_->source_id_ == t2.m_start_tensor_->source_id_ && t1.m_size_ > t2.m_size_) ||
+         (t1.m_start_tensor_->source_id_ == t2.m_start_tensor_->source_id_ && t1.m_size_ == t2.m_size_ &&
+          t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
+}
+static bool GreaterConstraintsGreaterSize(const BlockTensor &t1, const BlockTensor &t2) {
+  return t1.m_start_tensor_->constraints_ > t2.m_start_tensor_->constraints_ ||
+         (t1.m_start_tensor_->constraints_ == t2.m_start_tensor_->constraints_ && t1.m_size_ > t2.m_size_) ||
+         (t1.m_start_tensor_->constraints_ == t2.m_start_tensor_->constraints_ && t1.m_size_ == t2.m_size_ &&
+          t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
+}
 #ifdef SOMAS_DEBUG
 static bool GreaterSizeGreaterIndex(const BlockTensor &t1, const BlockTensor &t2) {
   return t1.m_size_ > t2.m_size_ ||
@@ -268,6 +287,9 @@ void SomasSolverCore::SortTensors() {  // need to sort the tensors for Fast Heur
   typedef bool (*SortingFunction)(const BlockTensor &, const BlockTensor &);
   std::unordered_map<SortingType, SortingFunction> sort_map;
   sort_map[kGreaterSizeSmallerIndex] = &GreaterSizeSmallerIndex;
+  sort_map[kGreaterBreadthGreaterSize] = &GreaterBreadthGreaterSize;
+  sort_map[kSmallerSourceIdGreaterSize] = &SmallerSourceIdGreaterSize;
+  sort_map[kGreaterConstraintsGreaterSize] = &GreaterConstraintsGreaterSize;
 #ifdef SOMAS_DEBUG
   sort_map[kGreaterSizeGreaterIndex] = &GreaterSizeGreaterIndex;
   sort_map[kGreaterSizeSmallerConstraintsSmallerIndex] = &GreaterSizeSmallerConstraintsSmallerIndex;
