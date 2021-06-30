@@ -51,7 +51,9 @@ pip install gym
 ├── dqn
   ├── README.md              # descriptions about DQN
   ├── scripts
+  │   ├──run_standalone_eval_ascend.sh        # shell script for evaluation with Ascend
   │   ├──run_standalone_eval_gpu.sh         # shell script for evaluation with GPU
+  │   ├──run_standalone_train_ascend.sh        # shell script for train with Ascend
   │   ├──run_standalone_train_gpu.sh         # shell script for train with GPU
   ├── src
   │   ├──agent.py             # model agent
