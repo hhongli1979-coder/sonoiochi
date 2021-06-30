@@ -23,7 +23,6 @@ import time
 from src.bert_for_finetune import BertFinetuneCell, BertNER
 from src.finetune_eval_config import optimizer_cfg, bert_net_cfg
 from src.dataset import create_ner_dataset
-from src.modelarts import modelarts_ner_preposs, modelarts_ner_postposs
 from src.utils import make_directory, LossCallBack, LoadNewestCkpt, BertLearningRate, convert_labels_to_index
 from src.assessment_method import Accuracy, F1, MCC, Spearman_Correlation
 import mindspore.common.dtype as mstype
@@ -168,7 +167,6 @@ def parse_args():
                         help="Enable eval data shuffle, default is false")
     parser.add_argument("--train_batch_size", type=int, default=32, help="Train batch size, default is 32")
     parser.add_argument("--eval_batch_size", type=int, default=1, help="Eval batch size, default is 1")
-    parser.add_argument("--batch_size", type=int, default=1, help="export batch size, default is 1")
     parser.add_argument("--vocab_file_path", type=str, default="", help="Vocab file path, used in clue benchmark")
     parser.add_argument("--label_file_path", type=str, default="", help="label file path, used in clue benchmark")
     parser.add_argument("--save_finetune_checkpoint_path", type=str, default="", help="Save checkpoint path")
@@ -182,10 +180,6 @@ def parse_args():
                         help="Dataset format, support mindrecord or tfrecord")
     parser.add_argument("--schema_file_path", type=str, default="",
                         help="Schema path, it is better to use absolute path")
-    parser.add_argument("--data_url", type=str, default="",
-                        help="obs input data path.")
-    parser.add_argument("--train_url", type=str, default="",
-                        help="obs path of model output.")
     args_opt = parser.parse_args()
     if args_opt.do_train.lower() == "false" and args_opt.do_eval.lower() == "false":
         raise ValueError("At least one of 'do_train' or 'do_eval' must be true")
@@ -201,8 +195,6 @@ def parse_args():
         raise ValueError("'label_file_path' must be set to do clue benchmark")
     if args_opt.assessment_method.lower() == "clue_benchmark":
         args_opt.eval_batch_size = 1
-    if args_opt.data_url and args_opt.train_url:
-        modelarts_ner_preposs(args_opt)
     return args_opt
 
 
@@ -261,8 +253,6 @@ def run_ner():
                 load_finetune_checkpoint_dir = make_directory(save_finetune_checkpoint_path)
             load_finetune_checkpoint_path = LoadNewestCkpt(load_finetune_checkpoint_dir,
                                                            ds.get_dataset_size(), epoch_num, "ner")
-        if args_opt.data_url and args_opt.train_url:
-            modelarts_ner_postposs(args_opt, number_labels, tag_to_index)
 
     if args_opt.do_eval.lower() == "true":
         ds = create_ner_dataset(batch_size=args_opt.eval_batch_size, repeat_count=1,

@@ -39,7 +39,6 @@ from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithL
                 AdamWeightDecayForBert, AdamWeightDecayOp
 from src.dataset import create_bert_dataset
 from src.config import cfg, bert_net_cfg
-from src.modelarts import modelarts_preposs, modelarts_postposs
 from src.utils import LossCallBack, BertLearningRate
 _current_dir = os.path.dirname(os.path.realpath(__file__))
 
@@ -184,9 +183,6 @@ def argparse_init():
     parser.add_argument("--schema_dir", type=str, default="", help="Schema path, it is better to use absolute path")
     parser.add_argument("--enable_graph_kernel", type=str, default="auto", choices=["auto", "true", "false"],
                         help="Accelerate by graph kernel, default is auto.")
-    parser.add_argument("--data_url", type=str, default="", help="obs input data path.")
-    parser.add_argument("--train_url", type=str, default="", help="obs path of model output.")
-
     return parser
 
 
@@ -194,9 +190,6 @@ def run_pretrain():
     """pre-train bert_clue"""
     parser = argparse_init()
     args_opt = parser.parse_args()
-    if args_opt.data_url and args_opt.train_url:
-        modelarts_preposs(args_opt)
-
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
     context.set_context(reserve_class_name_in_scope=False)
     is_auto_enable_graph_kernel = _auto_enable_graph_kernel(args_opt.device_target, args_opt.enable_graph_kernel)
@@ -285,8 +278,6 @@ def run_pretrain():
     model = ConvertModelUtils().convert_to_thor_model(model, network=net_with_grads, optimizer=optimizer)
     model.train(new_repeat_count, ds, callbacks=callback,
                 dataset_sink_mode=(args_opt.enable_data_sink == "true"), sink_size=args_opt.data_sink_steps)
-    if args_opt.data_url and args_opt.train_url:
-        modelarts_postposs(args_opt)
 
 
 if __name__ == '__main__':
