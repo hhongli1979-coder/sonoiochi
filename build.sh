@@ -117,7 +117,6 @@ checkopts()
   DEVICE_VERSION=""
   DEVICE=""
   ENABLE_HIDDEN="on"
-  TENSORRT_HOME=""
   # Process the options
   while getopts 'drvj:c:t:hsb:a:g:p:ie:m:l:I:RP:D:zM:V:K:B:En:A:S:k:W:H:L:' opt
   do
