@@ -44,6 +44,20 @@ Yelp Review Polarity Dataset
 
 准备好数据集后，可以通过以下方式进行训练和推理：
 
+- 在Ascend上运行
+
+    ```bash
+    # run training example
+    cd ./scripts
+    sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
+
+    # run distributed training example
+    sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+
+    # run evaluation example
+    sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
+    ```
+
 ```bash
 #单卡训练
 cd ./scripts
