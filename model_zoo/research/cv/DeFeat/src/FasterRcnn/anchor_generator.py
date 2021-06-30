@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -32,10 +32,6 @@ class AnchorGenerator():
         w = self.base_size
         h = self.base_size
         if self.ctr is None:
-            # original mindspore
-            # x_ctr = 0.5 * (w - 1)
-            # y_ctr = 0.5 * (h - 1)
-            # use mmdetection-v2.11 base_anchors
             x_ctr = 0 * w
             y_ctr = 0 * h
         else:
@@ -50,15 +46,6 @@ class AnchorGenerator():
             ws = (w * self.scales[:, None] * w_ratios[None, :]).reshape(-1)
             hs = (h * self.scales[:, None] * h_ratios[None, :]).reshape(-1)
 
-        # original mindspore
-        # base_anchors = np.stack(
-        #     [
-        #         x_ctr - 0.5 * (ws - 1), y_ctr - 0.5 * (hs - 1),
-        #         x_ctr + 0.5 * (ws - 1), y_ctr + 0.5 * (hs - 1)
-        #     ],
-        #     axis=-1).round()
-
-        # use mmdetection-v2.11 base_anchors
         base_anchors = np.stack(
             [
                 x_ctr - 0.5 * ws, y_ctr - 0.5 * hs,
