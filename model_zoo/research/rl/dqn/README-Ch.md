@@ -107,6 +107,7 @@ pip install gym
 | 参数                 | 值                                                         |
 | -------------------------- | ----------------------------------------------------------- |
 | MindSpore版本                    | 1.0.1           |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8             |
 | 训练参数        | batch_size = 512, lr=0.001                                  |
 | 优化器                  | RMSProp                                                     |
 | 损失函数              | MSELoss                                                     |
