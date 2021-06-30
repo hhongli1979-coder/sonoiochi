@@ -159,6 +159,7 @@ The FastText network script and code result are as follows:
 ```text
 ├── fasttext
   ├── README.md                              // Introduction of FastText model.
+  ├── README-Ch.md                           // Introduction of FastText model in Chinese
   ├── model_utils
   │   ├──__init__.py                        // module init file
   │   ├──config.py                          // Parse arguments
@@ -288,7 +289,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | Resource                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
 | uploaded Date            | 11/21/2020 (month/day/year)                                  | 6/30/2021 (month/day/year)                                   |
-| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| MindSpore Version        | 1.1.0                                                        | 1.0.1                                                         |
 | Dataset                  | AG's News Topic Classification Dataset                       | AG's News Topic Classification Dataset                       |
 | Training Parameters      | epoch=5, batch_size=512                                      | epoch=5, batch_size=512                                      |
 | Optimizer                | Adam                                                         | Adam                                                         |
@@ -305,7 +306,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | Resource                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
 | uploaded Date            | 11/21/2020 (month/day/year)                                  | 6/30/2021 (month/day/year)                                   |
-| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| MindSpore Version        | 1.1.0                                                        | 1.0.1                                                         |
 | Dataset                  | DBPedia Ontology Classification Dataset                      | DBPedia Ontology Classification Dataset                      |
 | Training Parameters      | epoch=5, batch_size=4096                                     | epoch=5, batch_size=4096                                     |
 | Optimizer                | Adam                                                         | Adam                                                         |
@@ -322,7 +323,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | Resource                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
 | uploaded Date            | 11/21/2020 (month/day/year)                                  | 6/30/2021 (month/day/year)                                   |
-| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| MindSpore Version        | 1.1.0                                                        | 1.0.1                                                       |
 | Dataset                  | Yelp Review Polarity Dataset                                 | Yelp Review Polarity Dataset                                 |
 | Training Parameters      | epoch=5, batch_size=2048                                     | epoch=5, batch_size=2048                                     |
 | Optimizer                | Adam                                                         | Adam                                                         |
@@ -341,7 +342,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | ------------------- | --------------------------- | ------------------- |
 | Resource            | Ascend 910; OS Euler2.8                 | A+K |
 | Uploaded Date       | 12/21/2020 (month/day/year) | 6/30/2021 (month/day/year) |
-| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| MindSpore Version   | 1.1.0                       | 1.0.1  |
 | Dataset             | AG's News Topic Classification Dataset            | AG's News Topic Classification Dataset |
 | batch_size          | 512                         | 128 |
 | Epoch Time          | 2.36s                       | 2.815s(1pcs) |
@@ -353,7 +354,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | ------------------- | --------------------------- | ------------------- |
 | Resource            | Ascend 910; OS Euler2.8                | A+K |
 | Uploaded Date       | 12/21/2020 (month/day/year) | 6/30/2021 (month/day/year) |
-| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| MindSpore Version   | 1.1.0                       | 1.0.1  |
 | Dataset             | DBPedia Ontology Classification Dataset            | DBPedia Ontology Classification Dataset |
 | batch_size          | 4096                         | 4096 |
 | Epoch Time          | 8.15s                          | 4.87s |
@@ -365,7 +366,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | ------------------- | --------------------------- | ------------------- |
 | Resource            | Ascend 910; OS Euler2.8                 | A+K |
 | Uploaded Date       | 12/21/2020 (month/day/year) | 6/30/2021 (month/day/year) |
-| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| MindSpore Version   | 1.1.0                       | 1.0.1 |
 | Dataset             | Yelp Review Polarity Dataset            | Yelp Review Polarity Dataset |
 | batch_size          | 2048                         | 2048 |
 | Epoch Time          | 28s                         | 8.46s |
