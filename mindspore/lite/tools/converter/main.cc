@@ -17,7 +17,11 @@
 #include "tools/converter/converter.h"
 namespace mindspore {
 extern "C" {
+#if defined(_WIN32) || defined(_WIN64)
+extern void common_log_init() __attribute__((dllexport));
+#else
 extern void common_log_init();
+#endif
 }
 }  // namespace mindspore
 int main(int argc, const char **argv) {

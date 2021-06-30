@@ -90,9 +90,11 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
         MS_LOG(ERROR) << "Graph cycle exists. Circle is: ";
         auto circle_len = DumpSortingCircleList(todo, next, seen);
         MS_LOG(EXCEPTION) << "Graph cycle exists, size: " << circle_len << ", strike node: " << next->DebugString(2);
+        return false;
       });
     } else if (incl > EXCLUDE) {  // Not NOFOLLOW or EXCLUDE
       MS_LOG(EXCEPTION) << "The result of include(node) must be one of: \"follow\", \"nofollow\", \"exclude\"";
+      return res;
     }
   }
   return res;

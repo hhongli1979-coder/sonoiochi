@@ -31,7 +31,11 @@ extern const int RET_FAILED;
 extern const int RET_CONTINUE;
 extern const int RET_BREAK;
 
-// demangle the name to make it human reablable.
+// demangle the name to make it human readable.
+#if defined(_WIN32) || defined(_WIN64)
+extern std::string demangle(const char *name) __attribute__((dllexport));
+#else
 extern std::string demangle(const char *name);
+#endif
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_MISC_H_

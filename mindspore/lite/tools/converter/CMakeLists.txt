@@ -1,5 +1,6 @@
 add_definitions(-DPRIMITIVE_WRITEABLE)
 add_definitions(-DUSE_GLOG)
+set(USE_GLOG on)
 
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
@@ -151,10 +152,13 @@ set(LITE_SRC
         ${SRC_DIR}/train/train_populate_parameter.cc
         )
 
+file(GLOB MINDIR_SRC ${CORE_DIR}/load_mindir/*.cc)
+
 file(GLOB PROTO_FILE ""
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf/proto/*.proto
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto)
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto
+        ${CORE_DIR}/proto/mind_ir.proto)
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 add_library(proto_mid OBJECT ${PROTO_SRCS})
@@ -172,6 +176,7 @@ add_executable(converter_lite
         main.cc
         ${CCSRC_SRC}
         ${CONVERTER_SRC}
+        ${MINDIR_SRC}
         ${LITE_SRC}
         )
 add_dependencies(converter_lite fbs_src)
@@ -192,10 +197,9 @@ target_link_libraries(converter_lite PRIVATE
         fusion_mid
         quantizer_mid
         proto_mid
-        ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen
-        -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+        mindspore_core
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers

@@ -48,40 +48,40 @@
 // CNode: Complex Node
 namespace mindspore {
 namespace abstract {
-class BaseShape;
-class AbstractBase;
+class MS_EXPORT BaseShape;
+class MS_EXPORT AbstractBase;
 }  // namespace abstract
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
 
-class Value;
+class MS_EXPORT Value;
 using ValuePtr = std::shared_ptr<Value>;
 using ValuePtrList = std::vector<ValuePtr>;
 
-class ValueNode;
+class MS_EXPORT ValueNode;
 using ValueNodePtr = std::shared_ptr<ValueNode>;
 
-class CNode;
+class MS_EXPORT CNode;
 using CNodePtr = std::shared_ptr<CNode>;
 using CNodePtrList = std::vector<CNodePtr>;
 using CNodeWeakPtr = std::weak_ptr<CNode>;
 
-class FuncGraph;
+class MS_EXPORT FuncGraph;
 using FuncGraphSet = OrderedSet<FuncGraphPtr>;
 using FuncGraphVector = std::vector<FuncGraphPtr>;
 
-class Primitive;
+class MS_EXPORT Primitive;
 using PrimitivePtr = std::shared_ptr<Primitive>;
 
-class BaseRef;
+class MS_EXPORT BaseRef;
 
-class Var;
+class MS_EXPORT Var;
 using VarPtr = std::shared_ptr<Var>;
 
-class AnfIrVisitor;
+class MS_EXPORT AnfIrVisitor;
 
-class ParamInfo;
+class MS_EXPORT ParamInfo;
 using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
 // AnfNode is the basic class of the IR definition derived from Base.
@@ -451,7 +451,10 @@ class Value : public Base {
   MS_DECLARE_PARENT(Value, Base)
 
   TypePtr type() const { return type_; }
-  virtual abstract::AbstractBasePtr ToAbstract() { MS_LOG(EXCEPTION) << "ToAbstract error"; }
+  virtual abstract::AbstractBasePtr ToAbstract() {
+    MS_LOG(EXCEPTION) << "ToAbstract error";
+    return nullptr;
+  }
 
   virtual bool operator==(const Value &rhs) const = 0;
   virtual Value &operator=(const Value &other) {

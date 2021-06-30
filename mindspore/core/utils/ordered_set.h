@@ -160,6 +160,7 @@ class OrderedSet {
       return res;
     }
     MS_LOG(EXCEPTION) << "pop() on empty OrderedSet";
+    return nullptr;
   }
 
   T &back() {
@@ -174,6 +175,7 @@ class OrderedSet {
       return ordered_data_.front();
     }
     MS_LOG(EXCEPTION) << "front() on empty OrderedSet";
+    return ordered_data_.front();
   }
 
   // Return true if there are no common elements

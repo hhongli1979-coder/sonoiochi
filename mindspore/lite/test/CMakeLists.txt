@@ -310,6 +310,8 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         )
 
+file(GLOB MINDIR_SRC ${CORE_DIR}/load_mindir/*.cc)
+
 if(MSLITE_ENABLE_CONVERTER)
     set(TEST_SRC
             ${TEST_SRC}
@@ -323,6 +325,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_scale_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/constant_folding_fusion_test.cc
+            ${MINDIR_SRC}
             )
 endif()
 
@@ -407,7 +410,7 @@ if(MSLITE_ENABLE_CONVERTER)
             mindspore::protobuf
             mindspore::eigen
             mindspore::json
-            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+            mindspore_core
             mindspore::glog
             )
 endif()

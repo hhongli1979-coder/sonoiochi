@@ -359,6 +359,7 @@ std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const
   buffer << " }"
          << " but got " << arg_value;
   MS_EXCEPTION(ValueError) << buffer.str();
+  return "";
 }
 
 int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
@@ -383,6 +384,7 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
   }
   buffer << iter_to_string->second << match_value << " , but got " << arg_value;
   MS_EXCEPTION(ValueError) << buffer.str();
+  return 0;
 }
 
 ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &shape) {
@@ -489,6 +491,7 @@ TypePtr CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const 
     }
     buffer << " but got " << type_str << ".";
     MS_EXCEPTION(TypeError) << buffer.str();
+    return nullptr;
   }
 }
 

@@ -100,6 +100,7 @@ TypeId IntBitsToTypeId(const int nbits) {
       return kNumberTypeInt64;
     default:
       MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      return kTypeUnknown;
   }
 }
 
@@ -115,6 +116,7 @@ TypeId UIntBitsToTypeId(const int nbits) {
       return kNumberTypeUInt64;
     default:
       MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      return kTypeUnknown;
   }
 }
 
@@ -128,6 +130,7 @@ TypeId FloatBitsToTypeId(const int nbits) {
       return kNumberTypeFloat64;
     default:
       MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      return kTypeUnknown;
   }
 }
 
