@@ -30,7 +30,7 @@ get_real_path() {
 DATASET_NAME=$1
 PLATFORM=$3
 
-export DEVICE_NUM=2
+export DEVICE_NUM=8
 export RANK_SIZE=8
 
 PATH2=$(get_real_path $2)
@@ -41,15 +41,20 @@ fi
 
 
 if [ "GPU" == $PLATFORM ]; then
-  rm -rf ./train_parallel
-  mkdir ./train_parallel
-  cp ../*.py ./train_parallel
-  cp *.sh ./train_parallel
-  cp -r ../src ./train_parallel
-  cd ./train_parallel || exit
+  if [ -d "train" ]; then
+    rm -rf ./train
+  fi
+  WORKDIR=./train_parallel
+  rm -rf $WORKDIR
+  mkdir $WORKDIR
+  cp ./*.py $WORKDIR
+  cp -r ./src $WORKDIR
+  cp -r ./scripts $WORKDIR
+  cp ./*yaml $WORKDIR
+  cd $WORKDIR || exit
   echo "start distributed training with $DEVICE_NUM GPUs."
   env >env.log
-  mpirun --allow-run-as-root -n $DEVICE_NUM python train.py --train_dataset=$DATASET_NAME --train_dataset_path=$1 --device_target=GPU --run_distribute=True > log.txt 2>&1 &
+  mpirun --allow-run-as-root -n $DEVICE_NUM python train.py --train_dataset=$DATASET_NAME --train_dataset_path=$PATH2 --device_target=GPU --run_distribute=True > log.txt 2>&1 &
   cd ..
 elif [ "Ascend" == $PLATFORM ]; then
   PATH1=$(get_real_path $4)
@@ -66,9 +71,10 @@ elif [ "Ascend" == $PLATFORM ]; then
     export RANK_ID=$i
     rm -rf ./train_parallel$i
     mkdir ./train_parallel$i
-    cp ../*.py ./train_parallel$i
-    cp *.sh ./train_parallel$i
-    cp -r ../src ./train_parallel$i
+    cp ./*.py ./train_parallel$i
+    cp -r scripts/ ./train_parallel$i
+    cp -r ./src ./train_parallel$i
+    cp ./*yaml ./train_parallel$i
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env >env.log
@@ -78,4 +84,7 @@ elif [ "Ascend" == $PLATFORM ]; then
 else
   echo "error: PLATFORM=$PLATFORM is not support, only support Ascend and GPU."
 fi
+
+
+
 
