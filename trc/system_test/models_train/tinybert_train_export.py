@@ -15,7 +15,7 @@ sys.path.append('../utils')
 model_zoo_path = os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path)
 
-from train_utils import saveInOut, TrainWrap, saveT
+from train_utils import saveInOut, TrainWrap, saveT, setupBertGradPrint
 from official.nlp.tinybert.src.gd_config import bert_student_net_cfg
 from official.nlp.tinybert.src.tinybert_model import TinyBertModel
 
@@ -156,7 +156,7 @@ optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=0, beta1=0.5,
                       eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 net = BertTrainCell(nloss, optimizer)
 input_data = [input_ids, token_type_id, input_mask]
-
+#setupBertGradPrint(net)
 net.set_train(True)
 y = net(input_ids, token_type_id, input_mask, label)
 net.set_train(False)
