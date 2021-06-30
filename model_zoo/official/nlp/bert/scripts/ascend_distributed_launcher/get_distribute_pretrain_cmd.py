@@ -181,9 +181,7 @@ def distribute_pretrain():
             raise ValueError("hyper_parameter_config.ini can not setting 'device_id',"
                              " 'device_num' or 'data_dir'! ")
         run_cmd += opt
-        run_cmd += " --data_dir=" + data_dir
-        run_cmd += ' --device_id=' + str(logic_id) + ' --device_num=' \
-               + str(rank_size) + ' >./pretraining_log.txt 2>&1 &'
+        run_cmd += " --data_dir=" + data_dir + ' >./pretraining_log.txt 2>&1 &'
 
         cmd = append_cmd(cmd, run_cmd)
         cmd = append_cmd(cmd, "cd -")

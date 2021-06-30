@@ -18,8 +18,6 @@ Bert evaluation script.
 """
 
 import os
-from src import BertModel, GetMaskedLMOutput
-from src.config import cfg, bert_net_cfg
 import mindspore.common.dtype as mstype
 from mindspore import context
 from mindspore.common.tensor import Tensor
@@ -31,6 +29,12 @@ import mindspore.nn as nn
 from mindspore.nn.metrics import Metric
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
+
+from src import BertModel, GetMaskedLMOutput
+from src.model_utils.config import config as cfg, bert_net_cfg
+from src.model_utils.moxing_adapter import moxing_wrapper
+from src.model_utils.device_adapter import get_device_id
+
 
 class myMetric(Metric):
     '''
@@ -129,7 +133,7 @@ def bert_predict():
     '''
     Predict function
     '''
-    devid = int(os.getenv('DEVICE_ID'))
+    devid = get_device_id()
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=devid)
     dataset = get_enwiki_512_dataset(cfg.batch_size, 1)
     net_for_pretraining = BertPretrainEva(bert_net_cfg)
@@ -139,7 +143,13 @@ def bert_predict():
     model = Model(net_for_pretraining)
     return model, dataset, net_for_pretraining
 
+def modelarts_pre_process():
+    '''modelarts pre process function.'''
+    cfg.da = cfg.data_path
+    cfg.finetune_ckpt = os.path.join(os.path.dirname(os.path.abspath(__file__)), cfg.finetune_ckpt)
 
+
+@moxing_wrapper(pre_process=modelarts_pre_process)
 def MLM_eval():
     '''
     Evaluate function
