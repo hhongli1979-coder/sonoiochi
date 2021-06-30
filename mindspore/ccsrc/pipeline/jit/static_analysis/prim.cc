@@ -414,6 +414,128 @@ void ConvertAbstractFunctionToPython(const AbstractBasePtr &abs_base, py::dict *
     }
   }
 }
+template <typename T>
+void inline CheckInfOrNanData(const string &prim_name, T data, const string &type_name) {
+  if (isinf(data)) {
+    MS_LOG(EXCEPTION) << prim_name << " overflow encountered in " << type_name;
+  }
+  if (isnan(data)) {
+    MS_LOG(EXCEPTION) << prim_name << " calculated result has a none value";
+  }
+}
+
+using CheckFunction = std::function<void(const string &prim_name, void *const, const int)>;
+void CheckInt64Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_int64 = static_cast<int64_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_int64[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt64));
+  }
+}
+void CheckInt32Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_int32 = static_cast<int *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_int32[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckInt16Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_int16 = static_cast<int16_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_int16[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+void CheckInt8Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_int8 = static_cast<int8_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_int8[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckUInt8Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_uint8 = static_cast<uint8_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_uint8[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckUInt16Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_uint16 = static_cast<uint16_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_uint16[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckUInt32Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_uint32 = static_cast<uint32_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_uint32[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckUInt64Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_uint64 = static_cast<uint64_t *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_uint64[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckFloat64Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_float64 = static_cast<double *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_float64[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckFloat32Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_float32 = static_cast<float *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_float32[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+void CheckFloat16Data(const string &prim_name, void *const data, const int data_size) {
+  auto data_float16 = static_cast<float16 *>(data);
+  for (auto i = 0; i <= data_size; ++i) {
+    auto item = data_float16[i];
+    CheckInfOrNanData(prim_name, item, TypeIdLabel(kNumberTypeInt32));
+  }
+}
+
+const std::map<TypeId, CheckFunction> check_map = {
+  {kNumberTypeInt64, CheckInt64Data},   {kNumberTypeInt32, CheckInt32Data},     {kNumberTypeInt, CheckInt32Data},
+  {kNumberTypeInt16, CheckInt16Data},   {kNumberTypeInt8, CheckInt8Data},       {kNumberTypeUInt8, CheckUInt8Data},
+  {kNumberTypeUInt16, CheckUInt16Data}, {kNumberTypeUInt32, CheckUInt32Data},   {kNumberTypeUInt, CheckUInt32Data},
+  {kNumberTypeUInt64, CheckUInt64Data}, {kNumberTypeFloat64, CheckFloat64Data}, {kNumberTypeFloat32, CheckFloat32Data},
+  {kNumberTypeFloat, CheckFloat32Data}, {kNumberTypeFloat16, CheckFloat16Data},
+};
+
+void CheckInferValueValid(const string &prim_name, const ValuePtr &value) {
+  if (!value->isa<tensor::Tensor>()) {
+    MS_LOG(INFO) << "The ops " << prim_name << " inferred result is not a tensor , value :[" << value->ToString()
+                 << "]";
+    return;
+  }
+  auto tensor = value->cast<tensor::TensorPtr>();
+  auto tensor_data = tensor->data_c();
+  auto tensor_data_size = tensor->DataSize();
+  auto data_type_id = tensor->data_type();
+  auto iter = check_map.find(data_type_id);
+  if (iter == check_map.end()) {
+    MS_LOG(INFO) << "Not supported check the data type " << TypeIdLabel(data_type_id);
+    return;
+  }
+  iter->second(prim_name, tensor_data, tensor_data_size);
+}
 }  // end anonymous namespace
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
@@ -652,6 +774,8 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abs
   auto added_attrs = prim_py_->evaluate_added_attrs();
   MS_LOG(DEBUG) << "Output type is " << (std::string)py::str(output);
   auto res_spec = PyInferRes2Abstract(prim_py_, output);
+  MS_EXCEPTION_IF_NULL(res_spec);
+  CheckInferValueValid(prim_py_->name(), res_spec->BuildValue());
   MS_LOG(DEBUG) << "Python InferTensor result spec: " << res_spec->ToString() << ".";
   auto infer_result = std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
   evaluator_cache_mgr_->SetValue(args, infer_result);
