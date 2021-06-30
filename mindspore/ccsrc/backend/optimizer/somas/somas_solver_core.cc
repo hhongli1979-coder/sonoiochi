@@ -46,7 +46,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
     size_t worst = 0;
     BuildBlocks();
     Clean();
-    MS_LOG(INFO) << "time\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy";
+    MS_LOG(ERROR) << "time\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy";
     for (size_t algorithm = 0; algorithm < kNumAlgorithmTypes; algorithm++) {
       algorithm_ = static_cast<AlgorithmType>(algorithm);
       for (size_t sort_strategy = 0; sort_strategy < kNumSortingTypes; sort_strategy++) {
@@ -58,7 +58,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
           auto start_upper = std::chrono::system_clock::now();
           upperbound_ = FindSolutions();
-          MS_LOG(DEBUG) << "Elapsed time of upper bound testing: "
+          MS_LOG(ERROR) << "Elapsed time of upper bound testing: "
                         << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() -
                                                                                  start_upper)
                              .count()
@@ -84,26 +84,26 @@ Status SomasSolverCore::MemoryAllocationSolver() {
     size_t total_time = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     const double giga = 1024. * 1024. * 1024.;
     const double cent = 100.;
-    MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
-    MS_LOG(INFO) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
-    MS_LOG(INFO) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
-                 << (best - lifelong_memory_) / (giga) << " GB + " << lifelong_memory_ / (giga)
-                 << " GB from lifelong tensors)";
+    MS_LOG(ERROR) << "SOMAS SOLVER RESUME:";
+    MS_LOG(ERROR) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
+    MS_LOG(ERROR) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
+                  << (best - lifelong_memory_) / (giga) << " GB + " << lifelong_memory_ / (giga)
+                  << " GB from lifelong tensors)";
 
-    MS_LOG(INFO) << "Best timing:" << best_timing << " ms";
-    MS_LOG(INFO) << "Best algorithm: " << algorithmTypeNames[best_algorithm];
-    MS_LOG(INFO) << "Best sorting strategy: " << sortingNames[best_sorting];
-    MS_LOG(INFO) << "Best offset strategy: " << branchingNames[best_branching];
-    MS_LOG(INFO) << "Time elapsed: " << total_time << " ms";
-    MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * cent)) << " %%";
+    MS_LOG(ERROR) << "Best timing:" << best_timing << " ms";
+    MS_LOG(ERROR) << "Best algorithm: " << algorithmTypeNames[best_algorithm];
+    MS_LOG(ERROR) << "Best sorting strategy: " << sortingNames[best_sorting];
+    MS_LOG(ERROR) << "Best offset strategy: " << branchingNames[best_branching];
+    MS_LOG(ERROR) << "Time elapsed: " << total_time << " ms";
+    MS_LOG(ERROR) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * cent)) << " %%";
     best_sol_ = best_sol;
     SetBestSolution();
   } else {
     // print only for single heuristic no multi thread
     if (!is_multi_thread_valid_) {
-      MS_LOG(INFO) << "Algorithm strategy: " << algorithmTypeNames[algorithm_];
-      MS_LOG(INFO) << "Sorting strategy: " << sortingNames[sort_strategy_];
-      MS_LOG(INFO) << "Offset strategy: " << branchingNames[branching_strategy_];
+      MS_LOG(ERROR) << "Algorithm strategy: " << algorithmTypeNames[algorithm_];
+      MS_LOG(ERROR) << "Sorting strategy: " << sortingNames[sort_strategy_];
+      MS_LOG(ERROR) << "Offset strategy: " << branchingNames[branching_strategy_];
     }
     BuildBlocks();
     SortTensors();
@@ -213,7 +213,7 @@ void SomasSolverCore::BuildBlocks() {
   }
 
   if (tensors_block_count != tensors_.size())
-    MS_LOG(INFO) << static_cast<int>(tensors_.size() - tensors_block_count) << " lifelong tensors found";
+    MS_LOG(ERROR) << static_cast<int>(tensors_.size() - tensors_block_count) << " lifelong tensors found";
 }
 
 void SomasSolverCore::Clean() {
@@ -328,13 +328,13 @@ size_t SomasSolverCore::Search(const std::shared_ptr<FootPrint> &pFootprint) {
     // print for serial all_ or multi thread solver
     if (all_ || is_multi_thread_valid_) {
       const double giga = 1073741824.;
-      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/"
-                   << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
-                   << result / giga << " GB)\t" << algorithmTypeNames[algorithm_] << "\t"
-                   << sortingNames[sort_strategy_] << "\t" << branchingNames[branching_strategy_];
+      MS_LOG(ERROR) << timing_ << " ms\t" << sol_count_ + 1 << "/"
+                    << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
+                    << result / giga << " GB)\t" << algorithmTypeNames[algorithm_] << "\t"
+                    << sortingNames[sort_strategy_] << "\t" << branchingNames[branching_strategy_];
     }
   } else {
-    MS_LOG(INFO) << "FastSolver could not find solution";
+    MS_LOG(ERROR) << "FastSolver could not find solution";
   }
 
   if (result < upperbound_) {

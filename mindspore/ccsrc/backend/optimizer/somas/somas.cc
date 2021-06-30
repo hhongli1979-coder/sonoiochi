@@ -103,9 +103,9 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
   }
 
   // Computing Conflict pairs
-  MS_LOG(INFO) << "Start Computing Conflict Pairs";
+  MS_LOG(ERROR) << "Start Computing Conflict Pairs";
   ComputeConflictPairs();
-  MS_LOG(INFO) << "End Computing Conflict Pairs";
+  MS_LOG(ERROR) << "End Computing Conflict Pairs";
 
   ret = Assign(graph);
   if (!ret) {
@@ -353,9 +353,9 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
     return true;
   }
 
-  MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
-               << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
-               << contiguous_tensors_list_.size() << " contiguous lists";
+  MS_LOG(ERROR) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
+                << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
+                << contiguous_tensors_list_.size() << " contiguous lists";
 
 #ifdef ENABLE_DUMP_IR
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
@@ -1013,8 +1013,9 @@ void Somas::ComputeConflictPairs() {
   }
   MS_LOG(INFO) << "End Tensor Relation Computing";
   auto end_conflict = std::chrono::system_clock::now();
-  MS_LOG(INFO) << "End Conflict Computing (Bitset Model)(time taken "
-               << std::chrono::duration_cast<std::chrono::milliseconds>(end_conflict - start_conflict).count() << "ms)";
+  MS_LOG(ERROR) << "End Conflict Computing (Bitset Model)(time taken "
+                << std::chrono::duration_cast<std::chrono::milliseconds>(end_conflict - start_conflict).count()
+                << "ms)";
 }
 
 void Somas::UpdateTensorDestinations() {
@@ -1190,17 +1191,19 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
 #ifdef SOMAS_DEBUG
   // Compute number of constraints for each tensor
+  MS_LOG(ERROR) << "Start Compute Num Constraints";
   auto tensors_num = tensors_list_.size();
   for (auto tensor1 : tensors_list_) {
     auto ones_num = reuse_matrix_[tensor1->GetId()].CountOnesNum();
     tensor1->num_constraints_ = tensors_num - ones_num;
   }
+  MS_LOG(ERROR) << "End Compute Num Constraints";
 #endif
 
-  // Compute Breadth
-  MS_LOG(INFO) << "Start Compute Breadth";
+  // Calculate Breadth
+  MS_LOG(ERROR) << "Start Compute Breadth";
   CalcBreadth();
-  MS_LOG(INFO) << "End Compute Breadth";
+  MS_LOG(ERROR) << "End Compute Breadth";
 
   // Prepare solver info
   MS_LOG(INFO) << "Start Loop to create solver info";
@@ -1549,6 +1552,7 @@ void Somas::DumpSomasInfoIR(const string filename) const { (void)Common::SaveStr
 
 std::string Somas::Offline() const {
   std::ostringstream oss;
+  MS_LOG(ERROR) << "Start somas offline log print";
 
   for (auto tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -1559,6 +1563,12 @@ std::string Somas::Offline() const {
           << ", workspace=0, size=" << tensor->GetOriginalSize()
           << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
           << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_ << std::endl;
+      MS_LOG(ERROR) << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
+                    << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
+                    << ", dststm=nc"
+                    << ", workspace=0, size=" << tensor->GetOriginalSize()
+                    << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
+                    << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_;
     } else {
       std::map<size_t, size_t> dest_infos;
       for (SomasNodePtr dest_node : tensor->destinations_) {
@@ -1572,23 +1582,39 @@ std::string Somas::Offline() const {
             << ", size=" << tensor->GetOriginalSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
             << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
             << ", end=" << tensor->lifetime_.end_ << std::endl;
+        MS_LOG(ERROR) << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
+                      << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << dest_info.first
+                      << ", dststm=" << dest_info.second
+                      << ", workspace=" << static_cast<int>(tensor->type_ == kWorkspace)
+                      << ", size=" << tensor->GetOriginalSize()
+                      << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
+                      << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_;
       }
     }
   }
   for (vector<size_t> tList : contiguous_tensors_list_) {
+    std::ostringstream oss_error;
     oss << "Somas CONTIGUOUS";
+    oss_error << "Somas CONTIGUOUS";
     for (size_t tid : tList) {
       oss << " " << tid;
+      oss_error << " " << tid;
     }
     oss << std::endl;
+    MS_LOG(ERROR) << oss_error.str();
   }
   for (const auto &group : streams_groups_) {
+    std::ostringstream oss_error;
     oss << "Somas GROUP";
+    oss_error << "Somas GROUP";
     for (int64_t sid : group) {
       oss << " " << sid;
+      oss_error << " " << sid;
     }
     oss << std::endl;
+    MS_LOG(ERROR) << oss_error.str();
   }
+  MS_LOG(ERROR) << "End somas offline log print";
   return oss.str();
 }
 
@@ -1743,18 +1769,18 @@ void Somas::GenGraphStatisticInfo() {
   }
 
   const double giga = 1024. * 1024. * 1024.;
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
-               << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
+  MS_LOG(ERROR) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
+                << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
 
-  MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
-               << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
-               << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
-               << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
-               << "Total Communication Output Tensor Size:\t" << comm_output_total_size_ << "\n"
-               << "Total LifeLong All Tensor Size:\t" << lifelong_all_total_size_ << "\n"
-               << "Total LifeLong Start Tensor Size:\t" << lifelong_start_total_size_ << "\n"
-               << "Total LifeLong End Tensor Size:\t" << lifelong_end_total_size_ << "\n"
-               << "Reused Size(Allocate Size):\t" << GetTotalMemSize() << "\n\n\n";
+  MS_LOG(ERROR) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
+                << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
+                << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
+                << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
+                << "Total Communication Output Tensor Size:\t" << comm_output_total_size_ << "\n"
+                << "Total LifeLong All Tensor Size:\t" << lifelong_all_total_size_ << "\n"
+                << "Total LifeLong Start Tensor Size:\t" << lifelong_start_total_size_ << "\n"
+                << "Total LifeLong End Tensor Size:\t" << lifelong_end_total_size_ << "\n"
+                << "Reused Size(Allocate Size):\t" << GetTotalMemSize() << "\n\n\n";
 }
 
 uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
