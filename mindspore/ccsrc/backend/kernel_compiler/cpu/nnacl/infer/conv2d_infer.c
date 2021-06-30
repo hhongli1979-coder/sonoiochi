@@ -86,6 +86,9 @@ int Conv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   if (param->stride_h_ == 0 || param->stride_w_ == 0) {
     return NNACL_PARAM_INVALID;
   }
+  const int *kernel_shape = weight_tensor->shape_;
+  param->kernel_w_ = kernel_shape[2];
+  param->kernel_h_ = kernel_shape[1];
   ConvInferShape(input_h, input_w, &output_h, &output_w, param);
 
   int out_shape[MAX_SHAPE_SIZE];

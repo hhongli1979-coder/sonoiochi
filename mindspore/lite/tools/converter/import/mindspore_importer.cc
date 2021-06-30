@@ -23,6 +23,7 @@
 #include "tools/converter/import/mindir_adjust.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/tensor_util.h"
+#include "tools/optimizer/graph/unify_format_pass.h"
 
 namespace mindspore::lite {
 namespace {
@@ -201,6 +202,12 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
   if ((status = WeightFormatTransform(func_graph)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(lite::converter::FmkType_MS, flag.trainModel);
+  if (!format_pass->RunOnlyForBasicProcess(func_graph, true)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
     return nullptr;
   }
   return func_graph;

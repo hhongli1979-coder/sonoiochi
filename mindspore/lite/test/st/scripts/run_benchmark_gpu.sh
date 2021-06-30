@@ -62,7 +62,7 @@ function Run_mindrt_parallel() {
         if [ $? = 0 ]; then
             run_result='mindrt_parallel_CPU_CPU: '${model_name}' pass'; echo ${run_result} >> ${run_parallel_result_file}
         else
-            run_result='mindrt_parallel_CPU_CPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file}; return 1
+            run_result='mindrt_parallel_CPU_CPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file}
         fi
 
         ########## RUN CPU-GPU parallel
@@ -76,7 +76,7 @@ function Run_mindrt_parallel() {
         if [ $? = 0 ]; then
             run_result='mindrt_parallel_CPU_GPU: '${model_name}' pass'; echo ${run_result} >> ${run_parallel_result_file}
         else
-            run_result='mindrt_parallel_CPU_GPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file}; return 1
+            run_result='mindrt_parallel_CPU_GPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file}
         fi
     done < ${models_mindrt_parallel_config}
 }
@@ -106,7 +106,6 @@ while getopts "r:m:d:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
     esac
 done
 
@@ -145,7 +144,6 @@ else
     echo "Run converter failed"
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
-    exit 1
 fi
 
 # Write benchmark result to temp file
@@ -182,7 +180,6 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
     if [[ ${Run_gpu_status} != 0 ]];then
         echo "Run_gpu failed"
         cat ${run_gpu_log_file}
-        isFailed=1
     fi
 fi
 
@@ -194,8 +191,6 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
     if [[ ${Run_cropper_status} != 0 ]];then
         echo "Run cropper failed"
         cat ${run_gpu_log_file}
-        isFailed=1
-        exit 1
     fi
 fi
 
@@ -224,10 +219,6 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
 
     echo "Run_parallel is ended"
     Print_Parallel_Result $run_parallel_result_file
-
-    if [[ ${Run_mindrt_parallel_status} != 0 ]];then
-        exit 1
-    fi
 fi
 ########## mindrt parallel test end ##############
 

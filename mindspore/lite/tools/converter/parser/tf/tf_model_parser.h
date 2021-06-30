@@ -45,6 +45,7 @@ class TFModelParser : public ModelParser {
   static int TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
  private:
+  STATUS TransposeFormat();
   static STATUS ConvertConstVariant(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info);
   static STATUS ConvertConstTensor(const tensorflow::NodeDef &node_def, const tensorflow::AttrValue &attr_value,
                                    const TypeId &type, const ParameterPtr &parameter,

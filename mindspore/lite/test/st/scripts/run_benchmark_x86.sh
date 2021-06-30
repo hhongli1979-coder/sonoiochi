@@ -28,7 +28,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter 1_1_parallel_split '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter 1_1_parallel_split '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter 1_1_parallel_split '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
 
         echo './converter_lite  --fmk=TFLITE --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}_1_2_parallel_split' --config_file='${models_path}'/offline_parallel_split/1_2_parallel_split.config' >> "${run_converter_log_file}"
@@ -36,7 +36,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter 1_2_parallel_split '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter 1_2_parallel_split '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter 1_2_parallel_split '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
 
         echo './converter_lite  --fmk=TFLITE --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}_1_3_parallel_split' --config_file='${models_path}'/offline_parallel_split/1_3_parallel_split.config' >> "${run_converter_log_file}"
@@ -44,7 +44,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter 1_3_parallel_split '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter 1_3_parallel_split '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter 1_3_parallel_split '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
 
     done < ${models_tflite_parallel_split_config}
@@ -80,7 +80,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}_1_1_parallel_split' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}_1_1_parallel_split' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}_1_1_parallel_split' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
 
         echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'_1_2_parallel_split.ms --inDataFile='${models_path}'/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile='${models_path}'/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
@@ -88,7 +88,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}_1_2_parallel_split' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}_1_2_parallel_split' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}_1_2_parallel_split' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
 
         echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'_1_3_parallel_split.ms --inDataFile='${models_path}'/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile='${models_path}'/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
@@ -96,7 +96,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}_1_3_parallel_split' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}_1_3_parallel_split' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}_1_3_parallel_split' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_parallel_split_config}
 
@@ -125,7 +125,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -171,7 +171,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -217,7 +217,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -260,7 +260,7 @@ function Run_x86_java() {
         if [ $? = 0 ]; then
             run_result='x86_java: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_java: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_java: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_config}
 }
@@ -290,7 +290,7 @@ function Run_x86_codegen() {
         if [ $? = 0 ]; then
             run_result='x86_codegen: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_codegen: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_codegen: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_codegen_config}
 
@@ -322,7 +322,7 @@ function Run_x86_codegen_parallel() {
         if [ $? = 0 ]; then
             run_result='x86_codegen_parallel: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_codegen_parallel: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_codegen_parallel: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_codegen_parallel_config}
 
@@ -350,7 +350,6 @@ while getopts "r:m:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
     esac
 done
 
@@ -405,7 +404,6 @@ else
     echo "Run converter failed"
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
-    exit 1
 fi
 
 # Write benchmark result to temp file
@@ -483,7 +481,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-avx" ]]; th
     if [[ ${Run_x86_avx_status} != 0 ]];then
         echo "Run_x86 avx failed"
         cat ${run_x86_avx_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-sse" ]]; then
@@ -493,7 +490,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-sse" ]]; th
     if [[ ${Run_x86_sse_status} != 0 ]];then
         echo "Run_x86 sse failed"
         cat ${run_x86_sse_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" ]]; then
@@ -504,7 +500,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" ]]; then
     if [[ ${Run_x86_status} != 0 ]];then
         echo "Run_x86 failed"
         cat ${run_x86_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-java" ]]; then
@@ -514,7 +509,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-java" ]]; t
     if [[ ${Run_x86_java_status} != 0 ]];then
         echo "Run_x86 java failed"
         cat ${run_x86_java_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-codegen" ]]; then
@@ -524,7 +518,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-codegen" ]]
     if [[ ${Run_x86_codegen_status} != 0 ]];then
         echo "Run_x86 codegen failed"
         cat ${run_x86_codegen_log_file}
-        isFailed=1
+
     fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-codegen" ]]; then
@@ -534,7 +528,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-codegen" ]]
     if [[ ${Run_x86_codegen_parallel_status} != 0 ]];then
         echo "Run_x86 codegen parallel failed"
         cat ${run_x86_codegen_log_file}
-        isFailed=1
+
     fi
 fi
 

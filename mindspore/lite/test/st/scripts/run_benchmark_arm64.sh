@@ -58,7 +58,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -69,7 +69,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -171,7 +171,7 @@ function Run_arm64_codegen() {
         if [ $? = 0 ]; then
             run_result='arm64_codegen: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_codegen: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_codegen: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_codegen_config}
 
@@ -203,7 +203,6 @@ while getopts "r:m:d:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
     esac
 done
 
@@ -262,7 +261,6 @@ else
     echo "Run converter failed"
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
-    exit 1
 fi
 
 # Write benchmark result to temp file
@@ -304,7 +302,6 @@ if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" ]
     if [[ ${Run_arm64_fp32_status} != 0 ]];then
         echo "Run_arm64_fp32 failed"
         cat ${run_arm64_fp32_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" || $backend == "arm64_codegen" ]]; then
@@ -316,7 +313,6 @@ if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" |
     if [[ ${Run_arm64_codegen_status} != 0 ]];then
         echo "Run_arm64_codegen failed"
         cat ${run_arm64_fp32_codegen_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp16" ]]; then
@@ -328,7 +324,6 @@ if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp16" ]
     if [[ ${Run_arm64_fp16_status} != 0 ]];then
         echo "Run_arm64_fp16 failed"
         cat ${run_arm64_fp16_log_file}
-        isFailed=1
     fi
 fi
 

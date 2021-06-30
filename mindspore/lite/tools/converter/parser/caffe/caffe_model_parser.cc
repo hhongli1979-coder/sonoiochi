@@ -31,6 +31,7 @@
 #include "tools/converter/quant_param_holder.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/optimizer/graph/unify_format_pass.h"
 
 using mindspore::lite::converter::FmkType_CAFFE;
 namespace mindspore::lite {
@@ -106,6 +107,12 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
   if ((status = WeightFormatTransform(res_graph_)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(lite::converter::FmkType_CAFFE, false);
+  if (!format_pass->RunOnlyForBasicProcess(res_graph_, true)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
     return nullptr;
   }
   return res_graph_;

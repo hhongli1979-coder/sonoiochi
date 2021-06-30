@@ -33,6 +33,7 @@
 #include "tools/converter/parser/tf/functionalize_control_op_pass.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/common/tensor_util.h"
+#include "tools/optimizer/graph/unify_format_pass.h"
 
 using mindspore::lite::converter::FmkType_TF;
 namespace mindspore {
@@ -574,9 +575,25 @@ FuncGraphPtr TFModelParser::Parse(const converter::ConverterParameters &flag) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+
+  if ((status = TransposeFormat()) != RET_OK) {
+    MS_LOG(ERROR) << "WeightFormatTransform failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
   res_graph_->set_manager(nullptr);
   static auto root_func_manager = Manage(res_graph_);
   return res_graph_;
+}
+
+STATUS TFModelParser::TransposeFormat() {
+  auto format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(lite::converter::FmkType_TF, false);
+  if (!format_pass->RunOnlyForBasicProcess(res_graph_, true)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 STATUS TFModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {

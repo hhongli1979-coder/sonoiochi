@@ -68,7 +68,7 @@ function Run_Hi3516() {
   if [ $? = 0 ]; then
     run_result='hi3516: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file};
   else
-    run_result='hi3516: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; exit 1
+    run_result='hi3516: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
   fi
 }
 
@@ -97,7 +97,6 @@ while getopts "r:m:d:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
     esac
 done
 
@@ -151,7 +150,6 @@ else
     echo "Run converter for NNIE models failed"
     cat ${run_converter_log_file}
     Print_Converter_Result
-    exit 1
 fi
 
 # Write benchmark result to temp file
@@ -183,14 +181,9 @@ if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
     # Check benchmark result and return value
     if [[ ${Run_hi3516_status} != 0 ]];then
         echo "Run_hi3516 failed"
-        isFailed=1
     else
         echo "Run_hi3516 success"
-        isFailed=0
     fi
 fi
 
-if [[ $isFailed == 1 ]]; then
-    exit 1
-fi
 exit 0

@@ -43,11 +43,14 @@ class UnifyFormatPass : public Pass {
   }
   bool Run(const FuncGraphPtr &func_graph) override;
   bool RunOnlyForShape(const FuncGraphPtr &func_graph);
+  bool RunOnlyForBasicProcess(const FuncGraphPtr &func_graph, bool main_graph);
 
  private:
+  bool RunNodeInferShape(const FuncGraphPtr &func_graph);
   bool JudgeAllOpsCanInfer(const FuncGraphPtr &func_graph);
   bool ResetFuncGraph(const FuncGraphPtr &func_graph);
   bool BasicProcess(const FuncGraphPtr &func_graph, bool main_graph);
+  bool DecreaseTransposeForBNAndRelu(const FuncGraphPtr &func_graph);
   bool DecreaseTransposeForSingleOp(const FuncGraphPtr &func_graph);
   bool DecreaseTransposeForMultiOp(const FuncGraphPtr &func_graph);
   bool TransTransFusion(const FuncGraphPtr &func_graph, const CNodePtr &cnode);

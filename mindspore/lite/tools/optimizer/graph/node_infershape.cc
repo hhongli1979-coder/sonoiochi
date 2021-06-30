@@ -31,6 +31,13 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t INITIAL_SIZE = 1024;
+bool IsRemoveType(const CNodePtr &cnode) {
+  if (CheckPrimitiveType(cnode, prim::kPrimDropout) || CheckPrimitiveType(cnode, prim::kPrimLoad) ||
+      CheckPrimitiveType(cnode, opt::kPrimIdentity)) {
+    return true;
+  }
+  return false;
+}
 void FreeTensors(std::vector<lite::Tensor *> *tensors) {
   if (tensors == nullptr) {
     return;
@@ -98,12 +105,33 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   return true;
 }
 
+STATUS NodeInferShape::InferForNodeToRemove(const CNodePtr &cnode, std::vector<lite::Tensor *> *inputs,
+                                            std::vector<lite::Tensor *> *outputs) {
+  if (IsRemoveType(cnode)) {
+    RectifyFormat(cnode, *inputs, fmk_type_);
+    for (size_t i = 0; i < inputs->size(); i++) {
+      outputs->at(i)->set_format(inputs->at(i)->format());
+      outputs->at(i)->set_shape(inputs->at(i)->shape());
+    }
+    auto set_status = SetCNodeAbstract(cnode, *outputs, RET_OK);
+    if (set_status != RET_OK) {
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
 STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (anf_prim == nullptr) {
     MS_LOG(DEBUG) << "primitive is nullptr";
     return lite::RET_ERROR;
+  }
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimUpdateState)) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope();
+    anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
+    return RET_OK;
   }
   anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
   std::vector<lite::Tensor *> inputs;
@@ -119,6 +147,17 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
     FreeTensors(&outputs);
     MS_LOG(ERROR) << "get outputs failed.";
     return lite::RET_ERROR;
+  }
+  if (IsRemoveType(cnode)) {
+    auto set_status = SetCNodeAbstract(cnode, inputs, RET_OK);
+    if (set_status != RET_OK) {
+      MS_LOG(DEBUG) << "prim_t is nullptr";
+      FreeTensors(&inputs);
+      FreeTensors(&outputs);
+      return lite::RET_ERROR;
+    }
+    anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
+    return RET_OK;
   }
   auto prim_t = lite::GetPrimitiveT(cnode->input(0));
   if (prim_t == nullptr) {
@@ -269,6 +308,9 @@ STATUS NodeInferShape::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
   bool input_valid = true;
   for (size_t i = 1; i < cnode->size(); ++i) {
     if (utils::isa<CNodePtr>(cnode->input(i))) {
+      if (opt::CheckPrimitiveType(cnode->input(i), prim::kPrimUpdateState)) {
+        continue;
+      }
       if (var_index >= var_inputs.size()) {
         MS_LOG(ERROR) << "var inputs size invalid.";
         input_valid = false;
@@ -324,6 +366,9 @@ STATUS NodeInferShape::GetCNodeVarInput(const CNodePtr &cnode, std::vector<lite:
   MS_ASSERT(var_ms_inputs != nullptr);
   for (size_t i = 1; i < cnode->size(); ++i) {
     if (!utils::isa<CNodePtr>(cnode->input(i))) {
+      continue;
+    }
+    if (opt::CheckPrimitiveType(cnode->input(i), prim::kPrimUpdateState)) {
       continue;
     }
     lite::DataInfo data_info;

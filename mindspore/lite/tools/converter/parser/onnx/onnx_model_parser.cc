@@ -34,7 +34,7 @@
 #include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
 #include "tools/converter/parser/onnx/onnx_pad_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
-#include "ops/transpose.h"
+#include "tools/optimizer/graph/unify_format_pass.h"
 
 using mindspore::lite::converter::FmkType_ONNX;
 namespace mindspore {
@@ -93,6 +93,12 @@ FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) 
   if ((status = WeightFormatTransform(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(lite::converter::FmkType_ONNX, false);
+  if (!format_pass->RunOnlyForBasicProcess(res_graph_, true)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
     return nullptr;
   }
   return res_graph_;

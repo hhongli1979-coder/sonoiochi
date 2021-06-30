@@ -26,6 +26,7 @@
 #include "tools/converter/quant_param_holder.h"
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/optimizer/fusion/squeeze_fusion.h"
 
 namespace mindspore::lite {
 void GetAllFuncGraph(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
@@ -81,6 +82,16 @@ int CommonAnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
     if (!conv1d_adjust->Run(func_graph)) {
       MS_LOG(ERROR) << "adjust conv1d failed.";
       return RET_ERROR;
+    }
+    {
+      auto optimizer = std::make_shared<opt::GraphOptimizer>();
+      auto fusion_pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
+      fusion_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
+      optimizer->AddPassManager(fusion_pm);
+      if (optimizer->Optimize(func_graph) == nullptr) {
+        MS_LOG(ERROR) << "run op fusion failed.";
+        return RET_ERROR;
+      }
     }
   }
   return RET_OK;

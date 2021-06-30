@@ -332,6 +332,13 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     }
   }
 
+  format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(config->fmk, config->trainModel);
+  if (!format_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
+    return nullptr;
+  }
+
   for (auto &fg : func_graphs_) {
     if (!config->disableFusion) {
       status = RunFusionPass(fg, config);
@@ -340,13 +347,6 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
         return nullptr;
       }
     }
-  }
-
-  format_pass = std::make_shared<opt::UnifyFormatPass>();
-  format_pass->Init(config->fmk, config->trainModel);
-  if (!format_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Run format pass failed.";
-    return nullptr;
   }
 
   status = RunPluginPass(old_graph, opt::POSITION_END);

@@ -57,7 +57,6 @@ while getopts "r:m:d:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
     esac
 done
 
@@ -94,7 +93,6 @@ else
     echo "Run converter failed"
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
-    exit 1
 fi
 
 # Write benchmark result to temp file
@@ -129,7 +127,6 @@ if [[ $backend == "all" || $backend == "npu" ]]; then
     if [[ ${Run_npu_status} != 0 ]];then
         echo "Run_npu failed"
         cat ${run_npu_log_file}
-        isFailed=1
     fi
 fi
 

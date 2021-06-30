@@ -43,6 +43,8 @@ class NodeInferShape {
   std::vector<int> GetIntVecInput(const CNodePtr &cnode, size_t index);
 
  private:
+  STATUS InferForNodeToRemove(const CNodePtr &cnode, std::vector<lite::Tensor *> *inputs,
+                              std::vector<lite::Tensor *> *outputs);
   STATUS GetCNodeInputTensors(const CNodePtr &cnode, std::vector<lite::Tensor *> *inputs);
   STATUS GetCNodeConstInput(const CNodePtr &cnode, std::vector<lite::Tensor *> *const_ms_inputs);
   STATUS GetCNodeVarInput(const CNodePtr &cnode, std::vector<lite::Tensor *> *var_ms_inputs);

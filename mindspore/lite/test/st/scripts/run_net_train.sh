@@ -78,7 +78,6 @@ function Run_Converter() {
             converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
             converter_result='converter mindspore '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
-            fail=1
         fi
         # If Transfer sesstion  convert backbone model
         if [[ $enable_transfer == 1 ]]; then
@@ -91,7 +90,6 @@ function Run_Converter() {
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
             else
                 converter_result='converter mindspore '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
-                fail=1
             fi
         fi
 
@@ -162,7 +160,6 @@ function Run_x86() {
             run_result='x86_train: '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
             run_result='x86_train: '${model_name}''${suffix_print}' failed'; echo ${run_result} >> ${run_benchmark_train_result_file}
-            fail=1
         fi
     done < ${models_ms_train_config}
     return ${fail}
@@ -315,7 +312,6 @@ ENDM
             run_result=$1': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
             run_result=$1': '${model_name}''${suffix_print}' failed'; echo ${run_result} >> ${run_benchmark_train_result_file};
-            fail=1
         fi
         
     done < ${models_ms_train_config}
@@ -529,21 +525,18 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-train" ]]; 
     if [[ ${Run_x86_status} != 0 ]];then
         echo "Run_x86 train failed"
         cat ${run_x86_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" || $backend == "arm64_train" ]]; then
     if [[ ${Run_arm64_status} != 0 ]];then
         echo "Run_arm64 train failed"
         cat ${run_arm64_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" || $backend == "arm32_train" ]]; then
     if [[ ${Run_arm32_status} != 0 ]];then
         echo "Run_arm32 train failed"
         cat ${run_arm32_log_file}
-        isFailed=1
     fi
 fi
 

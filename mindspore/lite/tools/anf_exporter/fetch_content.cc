@@ -356,7 +356,7 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
     return RET_ERROR;
   }
   if (!utils::isa<abstract::AbstractTensorPtr>(abstract)) {
-    MS_LOG(ERROR) << "Abstract should be anstract tensor.";
+    MS_LOG(ERROR) << "Abstract should be abstract tensor.";
     return RET_ERROR;
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
@@ -421,6 +421,8 @@ void RemoveIfDepend(const CNodePtr &cnode) {
           }
         }
       }
+    } else if (opt::CheckPrimitiveType(depend_node, prim::kPrimUpdateState)) {
+      continue;
     } else {
       inputs.emplace_back(cnode->input(i));
     }
