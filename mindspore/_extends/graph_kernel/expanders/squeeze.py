@@ -13,6 +13,7 @@
 # limitations under the License.
 # ===========================================================================
 """generate json desc for squeeze"""
+from functools import reduce
 from ._utils import Expander, ExpanderInfoValidator as VLD
 
 
@@ -23,8 +24,12 @@ class Squeeze(Expander):
     def _expand(self, graph_builder):
         input_x = self.inputs[0]
         out_shape = self.infer_shape(input_x.shape, self.attrs['axis'])
-        result = graph_builder.emit('Reshape', [input_x], attrs={'shape': out_shape})
-
+        if reduce(lambda x, y: x*y, out_shape) == 1:
+            # the frontend op "Squeeze" has not `infer_value`, so this input may be a constant value,
+            # but the "Reshape" in akg does not support constant input.
+            result = graph_builder.emit('BroadcastTo', [input_x], attrs={'shape': out_shape})
+        else:
+            result = graph_builder.emit('Reshape', [input_x], attrs={'shape': out_shape})
         return result
 
     @staticmethod
