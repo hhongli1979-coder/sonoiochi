@@ -44,8 +44,8 @@ class DenseGradAccumKernel : public AggregationKernel {
       return;
     }
     size_t cnode_grad_idx = kNameToIdxMap.at(cnode_name).at("inputs").at("grad");
-    std::vector<size_t> grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, cnode_grad_idx);
-    size_t grad_size = std::accumulate(grad_shape.begin(), grad_shape.end(), sizeof(T), std::multiplies<size_t>());
+    ShapeVector grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, cnode_grad_idx);
+    int64_t grad_size = std::accumulate(grad_shape.begin(), grad_shape.end(), sizeof(T), std::multiplies<int64_t>());
     input_size_list_.push_back(grad_size);
     size_t new_grad_size = grad_size;
     input_size_list_.push_back(new_grad_size);

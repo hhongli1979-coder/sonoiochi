@@ -44,8 +44,8 @@ class PadCPUKernel : public CPUKernel {
   uint64_t tensor_size_ = 1;
   size_t shape_size_ = 1;
   uint64_t output_size_ = 1;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_;
+  ShapeVector output_shape_;
 };
 
 MS_REG_CPU_KERNEL(Pad, KernelAttr(), PadCPUKernel);

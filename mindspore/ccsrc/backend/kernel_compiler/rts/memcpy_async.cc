@@ -90,11 +90,12 @@ void MemCpyAsyncKernel::GetInputOutputTotalCount(const AnfNodePtr &anf_node) {
     MS_LOG(EXCEPTION) << "MemCpyAsync input size is not 1";
   }
   size_t type_size = abstract::TypeIdSize(input_type_id_);
-  std::vector<size_t> shape_i = AnfAlgo::GetInputDeviceShape(anf_node, 0);
-  size_t total_size = 1;
+  ShapeVector shape_i = AnfAlgo::GetInputDeviceShape(anf_node, 0);
+  int64_t shape_size = 1;
   for (size_t i = 0; i < shape_i.size(); i++) {
-    total_size = total_size * shape_i[i];
+    shape_size = LongMulWithOverflowCheck(shape_size, shape_i[i]);
   }
+  auto total_size = static_cast<size_t>(shape_size);
   total_size *= type_size;
   MS_LOG(INFO) << "MemCpyAsync size[" << total_size << "]";
   input_size_list_.emplace_back(total_size);

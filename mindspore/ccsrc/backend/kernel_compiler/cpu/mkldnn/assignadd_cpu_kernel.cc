@@ -22,8 +22,8 @@ namespace mindspore {
 namespace kernel {
 void AssignAddCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src0_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> src1_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto src0_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto src1_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   if (src1_shape.size() == 0 && src0_shape.size() == 0) {
     src0_shape.insert(src0_shape.begin(), 1);
     src1_shape.insert(src1_shape.begin(), 1);

@@ -276,7 +276,7 @@ void CTCLossCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const
     }
   }
 
-  for (size_t i = 0; i < indice_dims_[0]; ++i) {
+  for (size_t i = 0; i < LongToSize(indice_dims_[0]); ++i) {
     each_label_length[labels_indices_addr[i * 2]]++;
   }
 

@@ -50,7 +50,7 @@ void LookUpTableTask(const float *input_addr, const T *indices_addr, float *outp
 void EmbeddingLookUpCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CheckParam(kernel_node);
   node_wpt_ = kernel_node;
-  std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (input_shape.empty()) {
     MS_LOG(EXCEPTION) << "Param must be at least 1D";
   }
@@ -60,7 +60,7 @@ void EmbeddingLookUpCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     outer_dim_size_ *= input_shape[i];
   }
   indices_lens_ = 1;
-  std::vector<size_t> indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   for (const auto &shape : indices_shape) {
     indices_lens_ *= shape;
   }
@@ -78,7 +78,7 @@ void EmbeddingLookUpCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr
     if (!node_) {
       MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
     }
-    std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 0);
+    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 0);
     if (input_shape.empty()) {
       MS_LOG(EXCEPTION) << "Param must be at least 1D";
     }
@@ -89,7 +89,7 @@ void EmbeddingLookUpCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr
     }
 
     indices_lens_ = 1;
-    std::vector<size_t> indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 1);
+    auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 1);
     for (const auto &shape : indices_shape) {
       indices_lens_ *= shape;
     }

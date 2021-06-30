@@ -44,7 +44,7 @@ bool BiasAddGradCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const s
     size_t c_size = input_shape_[1];
     for (size_t c = 0; c < c_size; ++c) {
       output_addr[c] = 0;
-      for (size_t n = 0; n < input_shape_[0]; ++n) {
+      for (size_t n = 0; n < LongToSize(input_shape_[0]); ++n) {
         size_t offset = n * c_size * hw_size + c * hw_size;
         for (size_t hw = 0; hw < hw_size; ++hw) {
           output_addr[c] += input_addr[offset + hw];
@@ -52,10 +52,10 @@ bool BiasAddGradCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const s
       }
     }
   } else if (input_shape_.size() == 2) {
-    for (size_t c = 0; c < input_shape_[1]; ++c) {
+    for (size_t c = 0; c < LongToSize(input_shape_[1]); ++c) {
       output_addr[c] = 0;
       size_t n_offset = 0;
-      for (size_t n = 0; n < input_shape_[0]; ++n) {
+      for (size_t n = 0; n < LongToSize(input_shape_[0]); ++n) {
         output_addr[c] += input_addr[c + n_offset];
         n_offset += input_shape_[1];
       }

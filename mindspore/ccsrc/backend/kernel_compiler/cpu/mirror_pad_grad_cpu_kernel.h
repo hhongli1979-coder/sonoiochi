@@ -74,8 +74,8 @@ class MirrorPadGradCPUKernel : public CPUKernel {
   size_t shape_size_;
   size_t output_size_ = 1;
   size_t workspace_size_ = 1;
-  std::vector<int64_t> input_shape_;
-  std::vector<int64_t> output_shape_;
+  ShapeVector input_shape_;
+  ShapeVector output_shape_;
   int64_t mode_;
   int64_t num_paddings_;
 };

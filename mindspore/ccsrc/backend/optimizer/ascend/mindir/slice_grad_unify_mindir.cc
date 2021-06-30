@@ -32,14 +32,6 @@ namespace opt {
 namespace {
 constexpr size_t kSliceGradInputTensorNum = 4;
 
-std::vector<int64_t> GetInputXShape(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  std::vector<int64_t> shapes;
-  auto shape_size_t = AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
-  std::transform(shape_size_t.begin(), shape_size_t.end(), std::back_inserter(shapes), SizeToLong);
-  return shapes;
-}
-
 std::vector<int64_t> GetTupleValue(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto value_node = node->cast<ValueNodePtr>();
@@ -71,7 +63,7 @@ const AnfNodePtr SliceGradUnifyMindIR::Process(const FuncGraphPtr &graph, const 
   pad->set_abstract(slice_grad->abstract());
 
   // set attr paddings
-  auto x_shape = GetInputXShape(slice_grad);
+  auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(slice_grad, 1);
   auto begins = GetTupleValue(slice_grad->input(kIndex3));
   auto sizes = GetTupleValue(slice_grad->input(kIndex4));
   if (x_shape.size() != begins.size() || begins.size() != sizes.size()) {

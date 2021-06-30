@@ -92,7 +92,7 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, c
     // Calculate transpose axes and stride
     int dimension = input_shape_.size();
     size_t stride = 1;
-    std::vector<size_t> axes(input_shape_.size());
+    ShapeVector axes(input_shape_.size());
     size_t j = 0;
     size_t k = 0;
     for (int i = 0; i < dimension; ++i) {
@@ -109,7 +109,7 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, c
       ++k;
     }
     // Calculate transpose shape
-    std::vector<size_t> transpose_shape(input_shape_.size());
+    ShapeVector transpose_shape(input_shape_.size());
     for (int i = 0; i < dimension; ++i) {
       transpose_shape[i] = input_shape_[axes[i]];
     }

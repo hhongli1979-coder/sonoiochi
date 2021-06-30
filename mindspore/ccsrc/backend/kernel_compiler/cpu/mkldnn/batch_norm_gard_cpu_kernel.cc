@@ -26,7 +26,7 @@ void BatchNormGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   CPUKernel::InitInputOutputSize(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_node);
   size_t type_size = sizeof(float);
-  std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   size_t tensor_size = shape[1] * 2 * type_size;
   input_size_list_.pop_back();
   // [2, c] to store scale and bias
@@ -37,7 +37,7 @@ void BatchNormGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
 
 void BatchNormGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   if (x_shape.size() == 2) {
     x_shape.insert(x_shape.end(), 2, 1);
   } else if (x_shape.size() != 4) {
@@ -48,7 +48,7 @@ void BatchNormGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   hw_size = x_shape[2] * x_shape[3];
   nhw_size = x_shape[0] * hw_size;
   dnnl::memory::desc x_desc = GetDefaultMemDesc(x_shape);
-  dnnl::memory::desc scale_bias_desc = GetDefaultMemDesc({2, channel});
+  dnnl::memory::desc scale_bias_desc = GetDefaultMemDesc({2, SizeToLong(channel)});
   auto epsilon = AnfAlgo::GetNodeAttr<float>(kernel_node, "epsilon");
   auto prop_kind = dnnl::prop_kind::forward_training;
   auto normalization_flags = dnnl::normalization_flags::use_scale_shift;

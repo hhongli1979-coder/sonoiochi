@@ -26,7 +26,7 @@ void CPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     TypeId type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, input_index);
     size_t type_size = GetTypeByte(TypeIdToType(type_id));
-    std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, input_index);
+    auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, input_index);
     size_t tensor_size =
       shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
     tensor_size = std::max(tensor_size, type_size);
@@ -36,7 +36,7 @@ void CPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
     TypeId type_id = AnfAlgo::GetOutputDeviceDataType(kernel_node, output_index);
     size_t type_size = GetTypeByte(TypeIdToType(type_id));
-    std::vector<size_t> shape = AnfAlgo::GetOutputDeviceShape(kernel_node, output_index);
+    auto shape = AnfAlgo::GetOutputDeviceShape(kernel_node, output_index);
     size_t tensor_size =
       shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
     tensor_size = std::max(tensor_size, type_size);
@@ -49,7 +49,14 @@ void CPUKernel::Init(const CNodePtr &kernel_node) {
   InitInputOutputSize(kernel_node);
 }
 
-void CPUKernelUtils::ExpandDimsTo4(std::vector<size_t> *shape) {
+std::vector<size_t> CPUKernelUtils::ConvertShapeType(const ShapeVector shape) {
+  std::vector<size_t> new_shape;
+  std::transform(shape.begin(), shape.end(), std::back_inserter(new_shape),
+                 [](int64_t i) -> size_t { return LongToSize(i); });
+  return new_shape;
+}
+
+void CPUKernelUtils::ExpandDimsTo4(ShapeVector *shape) {
   auto len = shape->size();
   if (len < 4) {
     for (size_t i = 0; i < 4 - len; ++i) {
@@ -58,13 +65,12 @@ void CPUKernelUtils::ExpandDimsTo4(std::vector<size_t> *shape) {
   }
 }
 
-size_t CPUKernelUtils::CalcOffset(const std::vector<size_t> &shape, size_t dim0, size_t dim1, size_t dim2,
-                                  size_t dim3) {
+size_t CPUKernelUtils::CalcOffset(const ShapeVector &shape, size_t dim0, size_t dim1, size_t dim2, size_t dim3) {
   size_t offset = dim0 * shape[1] * shape[2] * shape[3] + dim1 * shape[2] * shape[3] + dim2 * shape[3] + dim3;
   return offset;
 }
 
-size_t CPUKernelUtils::GetElementNumOnAxis(const std::vector<size_t> &shape, int axis) {
+size_t CPUKernelUtils::GetElementNumOnAxis(const ShapeVector &shape, int axis) {
   if (axis < 0) {
     axis = axis + SizeToInt(shape.size());
   }
@@ -75,7 +81,7 @@ size_t CPUKernelUtils::GetElementNumOnAxis(const std::vector<size_t> &shape, int
   return result;
 }
 
-void CPUKernelUtils::GetElementNumEveryDim(const std::vector<size_t> &shape, std::vector<size_t> *element_num) {
+void CPUKernelUtils::GetElementNumEveryDim(const ShapeVector &shape, ShapeVector *element_num) {
   size_t accumulation = 1;
   element_num->emplace_back(1);
   for (size_t i = shape.size() - 1; i > 0; --i) {
@@ -104,13 +110,13 @@ void CPUKernelUtils::ParallelFor(const CTask &task, size_t count) {
   common::ThreadPool::GetInstance().SyncRun(tasks);
 }
 
-std::vector<size_t> CPUKernelUtils::FlatShapeByAxis(const std::vector<size_t> &shape, int axis) {
+ShapeVector CPUKernelUtils::FlatShapeByAxis(const ShapeVector &shape, int axis) {
   if (axis < 0) {
     axis = axis + SizeToInt(shape.size());
   }
   size_t dim_row = 1;
   size_t dim_col = 1;
-  std::vector<size_t> flat_shape;
+  ShapeVector flat_shape;
   for (size_t i = 0; i < shape.size(); ++i) {
     if (SizeToInt(i) < axis) {
       dim_row *= shape[i];
@@ -123,8 +129,7 @@ std::vector<size_t> CPUKernelUtils::FlatShapeByAxis(const std::vector<size_t> &s
   return flat_shape;
 }
 
-BroadcastIterator::BroadcastIterator(std::vector<size_t> input_shape_a, std::vector<size_t> input_shape_b,
-                                     std::vector<size_t> output_shape)
+BroadcastIterator::BroadcastIterator(ShapeVector input_shape_a, ShapeVector input_shape_b, ShapeVector output_shape)
     : input_shape_a_(std::move(input_shape_a)),
       input_shape_b_(std::move(input_shape_b)),
       output_shape_(std::move(output_shape)) {
@@ -194,8 +199,7 @@ void BroadcastIterator::InitStrides() {
                  [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
 }
 
-TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes,
-                                     const std::vector<size_t> &input_shape)
+TransposeIterator::TransposeIterator(ShapeVector output_shape, ShapeVector axes, const ShapeVector &input_shape)
     : shape_(std::move(output_shape)), axes_(std::move(axes)) {
   // Calculate strides
   dimension_ = shape_.size();
@@ -237,12 +241,12 @@ void TransposeIterator::GenNextPos() {
   }
 }
 
-std::vector<size_t> CPUKernelUtils::GetBroadcastShape(const std::vector<size_t> &x, const std::vector<size_t> &y) {
+ShapeVector CPUKernelUtils::GetBroadcastShape(const ShapeVector &x, const ShapeVector &y) {
   size_t x_len = x.size();
   size_t y_len = y.size();
   size_t length = x_len < y_len ? x_len : y_len;
-  std::vector<size_t> broadcast_shape;
-  std::vector<size_t> broadcast_shape_back;
+  ShapeVector broadcast_shape;
+  ShapeVector broadcast_shape_back;
   for (int i = -length; i < 0; ++i) {
     if (x[x_len + i] == 1) {
       broadcast_shape_back.push_back(y[y_len + i]);

@@ -26,7 +26,7 @@ namespace mindspore {
 class AnfUtils {
  public:
   static bool IsShapeDynamic(const abstract::ShapePtr &shape);
-  static bool IsShapeDynamic(const std::vector<size_t> &shape);
+  static bool IsShapeDynamic(const ShapeVector &shape);
   static bool IsNodeOutputDynamicShape(const CNodePtr &node);
 };
 }  // namespace mindspore

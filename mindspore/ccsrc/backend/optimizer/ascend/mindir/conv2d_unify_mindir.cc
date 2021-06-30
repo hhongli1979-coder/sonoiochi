@@ -43,9 +43,9 @@ constexpr auto kAttrInputSize = "input_size";
 constexpr auto kIndex2 = 2;
 constexpr auto kIndex3 = 3;
 
-bool NeedUpdate(const CNodePtr &conv2d, std::vector<size_t> in_shape, std::vector<size_t> out_shape) {
+bool NeedUpdate(const CNodePtr &conv2d, ShapeVector in_shape, ShapeVector out_shape) {
   MS_EXCEPTION_IF_NULL(conv2d);
-  auto group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(conv2d, kAttrGroup));
+  auto group = AnfAlgo::GetNodeAttr<int64_t>(conv2d, kAttrGroup);
   if (group == 1) {
     return false;
   }
@@ -199,7 +199,7 @@ CNodePtr CreateDepthwiseConv2DBackpropFilter(const FuncGraphPtr &graph, const CN
   depth_conv_backfil->set_scope(conv2d_backfil->scope());
 
   auto types = {AnfAlgo::GetOutputInferDataType(conv2d_backfil, 0)};
-  std::vector<size_t> out_shape = AnfAlgo::GetOutputInferShape(conv2d_backfil, 0);
+  auto out_shape = AnfAlgo::GetOutputInferShape(conv2d_backfil, 0);
   if (out_shape.size() != kConv2DAxisNum) {
     MS_LOG(EXCEPTION) << "Conv2DBackpropFilter's output axis number should be " << kConv2DAxisNum << ", but got "
                       << out_shape.size();

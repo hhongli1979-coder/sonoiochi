@@ -55,10 +55,10 @@ void AdamDeltaCPUKernel::LaunchAdamDelta(T *delta, T *m, T *v, float lr, float b
 
 void AdamDeltaCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> delta_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  std::vector<size_t> m_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> v_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> grad_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 8);
+  auto delta_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto m_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto v_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto grad_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 8);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (!IsSameShape(delta_shape, m_shape)) {
     MS_LOG(EXCEPTION) << "Delta and m should have the same shape";
@@ -75,9 +75,6 @@ void AdamDeltaCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   elem_num_ = 1;
   for (size_t i = 0; i < delta_shape.size(); ++i) {
     elem_num_ *= delta_shape[i];
-  }
-  if (elem_num_ < 1) {
-    MS_LOG(EXCEPTION) << "Invalid delta shape";
   }
   if (AnfAlgo::HasNodeAttr(USE_NESTEROV, kernel_node)) {
     use_nesterov_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "use_nesterov");

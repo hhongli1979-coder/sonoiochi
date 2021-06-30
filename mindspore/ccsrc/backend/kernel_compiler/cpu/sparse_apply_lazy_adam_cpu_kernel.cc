@@ -76,11 +76,11 @@ void SparseApplyLazyAdamCPUKernel::InitInputOutputSize(const CNodePtr &kernel_no
 
 void SparseApplyLazyAdamCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  std::vector<size_t> m_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  std::vector<size_t> v_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-  std::vector<size_t> grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 9);
-  std::vector<size_t> indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 10);
+  ShapeVector var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  ShapeVector m_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  ShapeVector v_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+  ShapeVector grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 9);
+  ShapeVector indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 10);
   if (!IsSameShape(var_shape, m_shape)) {
     MS_LOG(EXCEPTION) << "var and m should have the same shape";
   }
@@ -101,7 +101,7 @@ void SparseApplyLazyAdamCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "Indices must be 1D!";
   }
   indices_size_ = indices_shape[0];
-  if (grad_shape[0] != indices_size_) {
+  if (grad_shape[0] != SizeToLong(indices_size_)) {
     MS_LOG(EXCEPTION) << "The first dimension of grad shape must be equal to indices";
   }
   if (AnfAlgo::HasNodeAttr(USE_NESTEROV, kernel_node)) {

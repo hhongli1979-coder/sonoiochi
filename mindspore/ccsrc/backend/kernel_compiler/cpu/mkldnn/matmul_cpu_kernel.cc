@@ -135,15 +135,15 @@ void MatMulCPUKernel::InitMatrixB(const float *src_ptr) {
   }
 }
 
-void MatMulCPUKernel::InitArmKernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape,
-                                    const std::vector<size_t> &o_shape) {
+void MatMulCPUKernel::InitArmKernel(bool trans_a, bool trans_b, const ShapeVector &a_shape,
+                                    const ShapeVector &o_shape) {
   InitTile();
-  param_.batch = SizeToInt(batch_);
+  param_.batch = LongToInt(batch_);
   param_.a_transpose_ = trans_a;
   param_.b_transpose_ = trans_b;
-  param_.row_ = SizeToInt(o_shape[rank_ - kIndexOffset]);
-  param_.deep_ = SizeToInt(trans_a ? a_shape[rank_ - kIndexOffset] : a_shape[rank_ - 1]);
-  param_.col_ = SizeToInt(o_shape[rank_ - 1]);
+  param_.row_ = LongToInt(o_shape[rank_ - kIndexOffset]);
+  param_.deep_ = LongToInt(trans_a ? a_shape[rank_ - kIndexOffset] : a_shape[rank_ - 1]);
+  param_.col_ = LongToInt(o_shape[rank_ - 1]);
   vec_matmul_ = (param_.row_ == 1);
   param_.row_align_ = vec_matmul_ ? 1 : UP_ROUND(param_.row_, row_tile_);
   param_.col_align_ = vec_matmul_ ? param_.col_ : UP_ROUND(param_.col_, col_tile_);
@@ -152,8 +152,8 @@ void MatMulCPUKernel::InitArmKernel(bool trans_a, bool trans_b, const std::vecto
   thread_stride_ = UP_DIV(UP_DIV(param_.col_align_, col_tile_), thread_count_);
 }
 
-void MatMulCPUKernel::InitX64Kernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape,
-                                    const std::vector<size_t> &b_shape, const std::vector<size_t> &o_shape) {
+void MatMulCPUKernel::InitX64Kernel(bool trans_a, bool trans_b, const ShapeVector &a_shape,
+                                    const ShapeVector &b_shape, const ShapeVector &o_shape) {
   size_mat_a_ = a_shape[rank_ - kIndexOffset] * a_shape[rank_ - 1];
   size_mat_b_ = b_shape[rank_ - kIndexOffset] * b_shape[rank_ - 1];
   size_mat_o_ = o_shape[rank_ - kIndexOffset] * o_shape[rank_ - 1];
@@ -172,9 +172,9 @@ void MatMulCPUKernel::InitX64Kernel(bool trans_a, bool trans_b, const std::vecto
 
 void MatMulCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> b_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> o_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto b_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto o_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   const size_t rank_min = 2;
   if (a_shape.size() < rank_min || b_shape.size() < rank_min || o_shape.size() < rank_min) {
     MS_LOG(EXCEPTION) << "The tensor rank of MatMul should be greater than or equal to 2.";
@@ -247,7 +247,7 @@ void MatMulCPUKernel::LaunchX64(const float *input_a, const float *input_b, floa
   dnnl_dim_t ldc = dim_n_;
   float alpha = 1.0;
   float beta = 0.0;
-  for (size_t i = 0; i < batch_; i++) {
+  for (auto i = 0; i < batch_; i++) {
     (void)dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, alpha, input_a + i * size_mat_a_, lda,
                      input_b + i * size_mat_b_, ldb, beta, output + i * size_mat_o_, ldc);
   }

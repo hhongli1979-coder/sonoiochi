@@ -36,7 +36,7 @@ class L2NormalizeGradCPUKernel : public CPUKernel {
   void InitKernel(const CNodePtr &kernel_node) override;
 
  private:
-  void CheckInputShape(const std::vector<size_t> &output_shape);
+  void CheckInputShape(const ShapeVector &output_shape);
   void CheckIONumber(const CNodePtr &kernel_node);
   void OneDimIndexToHighDimIndex(size_t one_dim_index, std::vector<size_t> *high_dim_index);
   void HighDimIndexToOneDimIndex(size_t *one_dim_index, const std::vector<size_t> &high_dim_index);
@@ -44,7 +44,7 @@ class L2NormalizeGradCPUKernel : public CPUKernel {
   void GetSumOfProduct(const std::vector<T> &x_vector, const std::vector<T> &y_vector, T *ss);
   void GetOutput(const std::vector<T> &input_x_vector, const std::vector<T> &y_vector,
                  const std::vector<T> &dout_vector, const std::vector<size_t> &high_dim_index, T *output);
-  std::vector<std::vector<size_t>> input_shape_list_;
+  std::vector<ShapeVector> input_shape_list_;
   std::vector<size_t> dim_elem_num_list_;
   int axis_{0};
   T epsilon_{0};

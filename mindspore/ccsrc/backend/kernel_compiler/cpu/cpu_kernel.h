@@ -147,19 +147,19 @@ class CPUKernel : public kernel::KernelMod {
 
 class CPUKernelUtils {
  public:
-  static void ExpandDimsTo4(std::vector<size_t> *shape);
-  static size_t CalcOffset(const std::vector<size_t> &shape, size_t dim0, size_t dim1, size_t dim2, size_t dim3);
-  static size_t GetElementNumOnAxis(const std::vector<size_t> &shape, int axis);
-  static void GetElementNumEveryDim(const std::vector<size_t> &shape, std::vector<size_t> *element_num);
+  static void ExpandDimsTo4(ShapeVector *shape);
+  static size_t CalcOffset(const ShapeVector &shape, size_t dim0, size_t dim1, size_t dim2, size_t dim3);
+  static size_t GetElementNumOnAxis(const ShapeVector &shape, int axis);
+  static void GetElementNumEveryDim(const ShapeVector &shape, ShapeVector *element_num);
   static void ParallelFor(const CTask &task, size_t count);
-  static std::vector<size_t> FlatShapeByAxis(const std::vector<size_t> &shape, int axis);
-  static std::vector<size_t> GetBroadcastShape(const std::vector<size_t> &x, const std::vector<size_t> &y);
+  static ShapeVector FlatShapeByAxis(const ShapeVector &shape, int axis);
+  static ShapeVector GetBroadcastShape(const ShapeVector &x, const ShapeVector &y);
+  static std::vector<size_t> ConvertShapeType(const ShapeVector shape);
 };
 
 class BroadcastIterator {
  public:
-  BroadcastIterator(std::vector<size_t> input_shape_a, std::vector<size_t> input_shape_b,
-                    std::vector<size_t> output_shape);
+  BroadcastIterator(ShapeVector input_shape_a, ShapeVector input_shape_b, ShapeVector output_shape);
   virtual ~BroadcastIterator() = default;
   inline size_t GetInputPosA() const { return input_pos_[0]; }
   inline size_t GetInputPosB() const { return input_pos_[1]; }
@@ -170,21 +170,21 @@ class BroadcastIterator {
   void BroadcastShape();
   void InitStrides();
 
-  std::vector<size_t> coordinates_;
-  std::vector<size_t> input_shape_a_;
-  std::vector<size_t> input_shape_b_;
-  std::vector<size_t> output_shape_;
-  std::vector<size_t> input_strides_a_;
-  std::vector<size_t> input_strides_b_;
-  std::vector<size_t> input_back_strides_a_;
-  std::vector<size_t> input_back_strides_b_;
+  ShapeVector coordinates_;
+  ShapeVector input_shape_a_;
+  ShapeVector input_shape_b_;
+  ShapeVector output_shape_;
+  ShapeVector input_strides_a_;
+  ShapeVector input_strides_b_;
+  ShapeVector input_back_strides_a_;
+  ShapeVector input_back_strides_b_;
   std::array<size_t, 2> input_pos_{0};
   int output_dimension_{0};
 };
 
 class TransposeIterator {
  public:
-  TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, const std::vector<size_t> &input_shape);
+  TransposeIterator(ShapeVector output_shape, ShapeVector axes, const ShapeVector &input_shape);
   virtual ~TransposeIterator() = default;
   inline size_t GetPos() const { return pos_; }
   void SetPos(size_t pos);
@@ -192,11 +192,11 @@ class TransposeIterator {
 
  private:
   int dimension_{0};
-  std::vector<size_t> coordinates_;
-  std::vector<size_t> shape_;
-  std::vector<size_t> strides_;
-  std::vector<size_t> back_strides_;
-  std::vector<size_t> axes_;
+  ShapeVector coordinates_;
+  ShapeVector shape_;
+  ShapeVector strides_;
+  ShapeVector back_strides_;
+  ShapeVector axes_;
   size_t pos_{0};
 };
 }  // namespace kernel

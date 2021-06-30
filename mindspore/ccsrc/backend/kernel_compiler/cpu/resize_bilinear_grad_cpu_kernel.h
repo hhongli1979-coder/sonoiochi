@@ -44,8 +44,8 @@ class ResizeBilinearGradCPUKernel : public CPUKernel {
   bool align_corners_ = false;
   float height_scale;
   float width_scale;
-  std::vector<size_t> size_;
-  std::vector<size_t> shape_;
+  ShapeVector size_;
+  ShapeVector shape_;
 };
 
 MS_REG_CPU_KERNEL(

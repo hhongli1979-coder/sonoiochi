@@ -68,7 +68,7 @@ bool MaskedSelectCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inp
     if (!node_) {
       MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
     }
-    std::vector<size_t> out_shape;
+    ShapeVector out_shape;
     out_shape.emplace_back(j);
     std::vector<TypeId> dtypes;
     size_t output_num = AnfAlgo::GetOutputTensorNum(node_);

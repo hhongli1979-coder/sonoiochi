@@ -120,10 +120,10 @@ class AkgKernelJsonGenerator {
   std::string GetTensorName(const nlohmann::json &node_json, const std::string &tag,
                             const std::pair<size_t, size_t> &position) const;
   TypeId GetInputDataType(const AnfNodePtr &anf_node, size_t real_index) const;
-  std::vector<size_t> GetInputShape(const AnfNodePtr &anf_node, size_t real_index) const;
+  ShapeVector GetInputShape(const AnfNodePtr &anf_node, size_t real_index) const;
   std::string GetInputFormat(const AnfNodePtr &anf_node, size_t real_index) const;
   TypeId GetOutputDataType(const AnfNodePtr &anf_node, size_t index) const;
-  std::vector<size_t> GetOutputShape(const AnfNodePtr &anf_node, size_t index) const;
+  ShapeVector GetOutputShape(const AnfNodePtr &anf_node, size_t index) const;
   std::string GetOutputFormat(const AnfNodePtr &anf_node, size_t index) const;
   void SaveNodeAddress(const AnfNodePtr &anf_node, nlohmann::json *node_json);
   OpInfoPtr ExtractOpInfo(const AnfNodePtr &anf_node) const;

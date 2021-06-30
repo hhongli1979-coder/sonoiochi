@@ -66,12 +66,12 @@ class MinimumCPUKernel : public CPUKernel {
   size_t input_x_num_{1};
   size_t input_y_num_{1};
   size_t output_num_{1};
-  std::vector<size_t> input_x_shape_;
-  std::vector<size_t> input_y_shape_;
-  std::vector<size_t> output_shape_;
-  std::vector<size_t> broadcast_input_x_shape_;
-  std::vector<size_t> broadcast_input_y_shape_;
-  std::vector<size_t> broadcast_output_shape_;
+  ShapeVector input_x_shape_;
+  ShapeVector input_y_shape_;
+  ShapeVector output_shape_;
+  ShapeVector broadcast_input_x_shape_;
+  ShapeVector broadcast_input_y_shape_;
+  ShapeVector broadcast_output_shape_;
   const size_t max_dims{7};
 };
 

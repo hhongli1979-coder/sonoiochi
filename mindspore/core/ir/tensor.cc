@@ -625,9 +625,7 @@ void Tensor::data_sync(bool need_wait) const {
   if (device_sync_ == nullptr) {
     return;
   }
-  std::vector<size_t> shape_tmp;
-  (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
-  auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
+  auto size = abstract::ShapeSize(shape()) * abstract::TypeIdSize(data_type());
   auto address = device_sync_;
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";

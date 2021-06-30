@@ -70,22 +70,6 @@ bool IsRealKernelCNode(const CNodePtr &cnode) {
   return !is_virtual_node;
 }
 
-std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
-  MS_EXCEPTION_IF_NULL(shape);
-  std::vector<size_t> shape_size_t;
-  if (AnfUtils::IsShapeDynamic(shape)) {
-    if (std::all_of(shape->max_shape().begin(), shape->max_shape().end(), [](int64_t s) { return s >= 0; })) {
-      std::transform(shape->max_shape().begin(), shape->max_shape().end(), std::back_inserter(shape_size_t),
-                     LongToSize);
-    } else {
-      MS_LOG(EXCEPTION) << "Invalid Max Shape";
-    }
-  } else {
-    std::transform(shape->shape().begin(), shape->shape().end(), std::back_inserter(shape_size_t), LongToSize);
-  }
-  return shape_size_t;
-}
-
 enum class ShapeType { kMaxShape, kMinShape };
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index,
@@ -595,7 +579,7 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_
     output_type_id = AnfAlgo::GetOutputInferDataType(node, output_index);
   }
   size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-  std::vector<size_t> shape = AnfAlgo::GetOutputDeviceShape(node, output_index);
+  ShapeVector shape = AnfAlgo::GetOutputDeviceShape(node, output_index);
   auto format = AnfAlgo::GetOutputFormat(node, output_index);
   if (shape.empty() && format != kOpFormat_DEFAULT) {
     shape = trans::PaddingShape(shape, format, AnfAlgo::GetOutputReshapeType(node, output_index));
@@ -754,14 +738,13 @@ std::string AnfRuntimeAlgorithm::GetPrevNodeOutputReshapeType(const AnfNodePtr &
   return GetOutputReshapeType(kernel_with_index.first, kernel_with_index.second);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &node,
-                                                             const abstract::BaseShapePtr &base_shape,
-                                                             size_t output_idx) {
+ShapeVector AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
+                                                     size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(base_shape);
   if (base_shape->isa<abstract::Shape>()) {
     if (output_idx == 0) {
-      return TransShapeToSizet(base_shape->cast<abstract::ShapePtr>());
+      return base_shape->cast<abstract::ShapePtr>()->shape();
     }
     MS_LOG(EXCEPTION) << "The node " << node->DebugString() << "is a single output node but got index [" << output_idx
                       << "."
@@ -776,9 +759,9 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &n
     }
     auto b_shp = (*tuple_shape)[output_idx];
     if (b_shp->isa<abstract::Shape>()) {
-      return TransShapeToSizet(b_shp->cast<abstract::ShapePtr>());
+      return b_shp->cast<abstract::ShapePtr>()->shape();
     } else if (b_shp->isa<abstract::NoShape>()) {
-      return std::vector<size_t>();
+      return ShapeVector();
     } else {
       MS_LOG(EXCEPTION) << "The output type of ApplyKernel index:" << output_idx
                         << " should be a NoShape , ArrayShape or a TupleShape, but it is " << base_shape->ToString()
@@ -786,28 +769,32 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &n
                         << " trace: " << trace::DumpSourceLines(node);
     }
   } else if (base_shape->isa<abstract::NoShape>()) {
-    return std::vector<size_t>();
+    return ShapeVector();
   }
   MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
                     << base_shape->ToString() << " node : " << node->DebugString()
                     << " trace: " << trace::DumpSourceLines(node);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
+ShapeVector AnfRuntimeAlgorithm::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   return GetOutputInferShape(node, node->Shape(), output_idx);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx) {
+ShapeVector AnfRuntimeAlgorithm::GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx) {
   KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, input_idx);
   return AnfRuntimeAlgorithm::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
+ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
   auto format = GetOutputFormat(node, output_idx);
   auto infer_shape = GetOutputInferShape(node, output_idx);
+  auto max_shape = GetOutputMaxShape(node, output_idx);
   if (infer_shape.empty()) {
     return infer_shape;
+  }
+  if (std::any_of(infer_shape.begin(), infer_shape.end(), [](int64_t s) { return s < 0; })) {
+    infer_shape = max_shape;
   }
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
   if (trans::IsNeedPadding(format, infer_shape.size())) {
@@ -816,11 +803,15 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &
   return trans::TransShapeToDevice(infer_shape, format, node, output_idx);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
+ShapeVector AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
   auto format = GetInputFormat(node, input_idx);
   auto infer_shape = GetPrevNodeOutputInferShape(node, input_idx);
+  auto max_shape = GetInputMaxShape(node, input_idx);
   if (infer_shape.empty()) {
     return infer_shape;
+  }
+  if (std::any_of(infer_shape.begin(), infer_shape.end(), [](int64_t s) { return s < 0; })) {
+    infer_shape = max_shape;
   }
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
   if (trans::IsNeedPadding(format, infer_shape.size())) {
@@ -1162,7 +1153,7 @@ void AnfRuntimeAlgorithm::SetOutputTypeAndDetailShape(const std::vector<TypeId> 
 
 // set infer shapes and types of anf node
 void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
-                                                     const std::vector<std::vector<size_t>> &shapes, AnfNode *node) {
+                                                     const std::vector<ShapeVector> &shapes, AnfNode *node) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_ptr = node->cast<AnfNodePtr>();
   std::string node_name = "";
@@ -1184,9 +1175,8 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
     if (abstract_ptr != nullptr) {
       auto max_shape0 = GetOutputMaxShape(node_ptr, 0);
       auto min_shape0 = GetOutputMinShape(node_ptr, 0);
-      std::transform(shapes[0].begin(), shapes[0].end(), std::back_inserter(shape_int), SizeToLong);
       abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]),
-                                                  std::make_shared<abstract::Shape>(shape_int, min_shape0, max_shape0));
+                                                  std::make_shared<abstract::Shape>(shapes[0], min_shape0, max_shape0));
     } else {
       abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shape_int);
     }
@@ -1200,9 +1190,8 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
       if (abstract_ptr != nullptr) {
         auto max_shape = GetOutputMaxShape(node_ptr, i);
         auto min_shape = GetOutputMinShape(node_ptr, i);
-        std::transform(shapes[i].begin(), shapes[i].end(), std::back_inserter(shape_int), SizeToLong);
         abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[i]),
-                                                    std::make_shared<abstract::Shape>(shape_int, min_shape, max_shape));
+                                                    std::make_shared<abstract::Shape>(shapes[i], min_shape, max_shape));
       } else {
         abstract =
           std::make_shared<AbstractTensor>(TypeIdToType(types[i]), std::make_shared<abstract::Shape>(shape_int));
@@ -1848,17 +1837,6 @@ bool AnfRuntimeAlgorithm::IsDynamicShape(const AnfNodePtr &node) {
          GetBooleanAttr(node, kAttrIsDynamicShape);
 }
 
-void AnfRuntimeAlgorithm::GetRealDynamicShape(const std::vector<size_t> &shape,
-                                              NotNull<std::vector<int64_t> *> dynamic_shape) {
-  for (auto size : shape) {
-    if (size == SIZE_MAX) {
-      dynamic_shape->push_back(-1);
-    } else {
-      dynamic_shape->push_back(SizeToLong(size));
-    }
-  }
-}
-
 std::vector<int64_t> GetShapeFromSequeueShape(const abstract::SequeueShapePtr &sequeue_shape_ptr, size_t index,
                                               ShapeType type) {
   MS_EXCEPTION_IF_NULL(sequeue_shape_ptr);
@@ -1985,7 +1963,7 @@ bool AnfRuntimeAlgorithm::IsNodeDynamicShape(const AnfNodePtr &node) {
   return in_dynamic || out_dynamic;
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetInputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index) {
+ShapeVector AnfRuntimeAlgorithm::GetInputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index) {
   auto device_shape = GetInputDeviceShape(anf_node, index);
   // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
   if (AnfUtils::IsShapeDynamic(device_shape)) {
@@ -1998,7 +1976,7 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetInputRealDeviceShapeIfExist(const An
   return device_shape;
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index) {
+ShapeVector AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index) {
   auto device_shape = GetOutputDeviceShape(anf_node, index);
   // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
   if (AnfUtils::IsShapeDynamic(device_shape)) {

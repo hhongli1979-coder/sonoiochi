@@ -22,9 +22,9 @@ namespace mindspore {
 namespace kernel {
 void MulCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src0_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> src1_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto src0_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto src1_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   need_swap_ = BinaryBroadCast(&src0_shape, &src1_shape, &dst_shape);
   dnnl::memory::desc src0_desc;
   dnnl::memory::desc src1_desc;

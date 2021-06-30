@@ -36,10 +36,10 @@ class MaskedSelectGradCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> input_shape_a_;
-  std::vector<size_t> input_shape_b_;
-  std::vector<size_t> grad_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_a_;
+  ShapeVector input_shape_b_;
+  ShapeVector grad_shape_;
+  ShapeVector output_shape_;
   uint64_t tensor_size_ = 1;
 };
 

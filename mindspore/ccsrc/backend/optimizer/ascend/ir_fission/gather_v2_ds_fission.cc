@@ -29,7 +29,7 @@ constexpr size_t kGatherInputNum = 4;
 constexpr size_t kGatherInputIndicesIndex = 2;
 constexpr size_t kGatherInputAxisIndex = 3;
 // only pad operator can run in dynamic shape.
-CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const size_t &pad_dim_size) {
+CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const int64_t &pad_dim_size) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(origin_node);
   std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>(kPadOpName)), origin_node->input(1)};
@@ -50,7 +50,7 @@ CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const
   if (shape[shape.size() - 1] == -1) {
     MS_LOG(EXCEPTION) << "Dim needs pad should not be dynamic";
   }
-  shape[shape.size() - 1] = SizeToLong(pad_dim_size);
+  shape[shape.size() - 1] = pad_dim_size;
   auto type_id = AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, 0);
   auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type_id), shape);
   MS_EXCEPTION_IF_NULL(abstract);
@@ -59,8 +59,8 @@ CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const
     ShapeVector max_shape(param_dyn_shape->max_shape());
     ShapeVector min_shape(param_dyn_shape->min_shape());
     ShapeVector new_shape(shape);
-    max_shape[max_shape.size() - 1] = SizeToLong(pad_dim_size);
-    min_shape[min_shape.size() - 1] = SizeToLong(pad_dim_size);
+    max_shape[max_shape.size() - 1] = pad_dim_size;
+    min_shape[min_shape.size() - 1] = pad_dim_size;
     abstract->set_shape(std::make_shared<abstract::Shape>(new_shape, min_shape, max_shape));
   }
   pad->set_abstract(abstract);
@@ -71,7 +71,7 @@ CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const
     auto padding_value = MakeValue(padding_vector);
     elements.push_back(padding_value);
   }
-  ShapeVector last_padding_vector = {0, SizeToLong(pad_dim_size - 1)};
+  ShapeVector last_padding_vector = {0, pad_dim_size - 1};
   auto last_padding_value = MakeValue(last_padding_vector);
   elements.push_back(last_padding_value);
   ValueTuplePtr paddings = std::make_shared<ValueTuple>(elements);
@@ -83,7 +83,7 @@ CNodePtr CreatePad(const FuncGraphPtr &graph, const CNodePtr &origin_node, const
 }
 
 CNodePtr CreateGatherV2Ds(const FuncGraphPtr &graph, const CNodePtr &origin_node, const CNodePtr &pad,
-                          const size_t &pad_dim_size) {
+                          const int64_t &pad_dim_size) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(pad);
@@ -121,7 +121,7 @@ CNodePtr CreateSlice(const FuncGraphPtr &graph, const CNodePtr &gather_v2, const
   auto gather_v2_shape = AnfAlgo::GetOutputInferShape(gather_v2, 0);
   std::vector<size_t> offsets(gather_v2_shape.size(), 0);
   AnfAlgo::SetNodeAttr(kAttrBegin, MakeValue(Convert2Long(offsets)), slice);
-  AnfAlgo::SetNodeAttr(kAttrSize, MakeValue(Convert2Long(gather_v2_shape)), slice);
+  AnfAlgo::SetNodeAttr(kAttrSize, MakeValue(gather_v2_shape), slice);
   return slice;
 }
 
@@ -161,7 +161,7 @@ const AnfNodePtr GatherV2DsFission::Process(const FuncGraphPtr &graph, const Anf
   if (!CheckInputs(origin_node)) {
     return nullptr;
   }
-  size_t pad_dim_size;
+  int64_t pad_dim_size;
   auto input_dtype = AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, 0);
   constexpr auto PADSIZE32 = 8;
   constexpr auto PADSIZE16 = 16;

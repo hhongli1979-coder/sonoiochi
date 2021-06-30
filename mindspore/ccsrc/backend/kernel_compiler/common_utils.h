@@ -80,13 +80,13 @@ TypeId DtypeToTypeId(const std::string &dtypes);
 std::string Dtype2ShortType(const std::string &dtypes);
 std::string TypeId2String(TypeId type_id, bool unknown_as_default = false);
 size_t GetDtypeNbyte(const std::string &dtypes);
-bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int64_t *size_i);
+bool GetShapeSize(const ShapeVector &shape, const TypePtr &type_ptr, int64_t *size_i);
 bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpInfo> &op_info_ptr, Processor processor,
                    std::vector<std::shared_ptr<KernelBuildInfo>> *const kernel_info_list);
 void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path = kCceKernelMeta);
 std::string GetProcessor(const AnfNodePtr &anf_node);
 Processor GetProcessor(const string &processor);
-bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b);
+bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b);
 int Sign(float x);
 std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t index);
 std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(const std::vector<AnfNodePtr> &node_list,
@@ -134,7 +134,6 @@ inline T ComputeLerp(T top_left, T top_right, T bottom_left, T bottom_right, T x
   return top + (bottom - top) * y_lerp;
 }
 
-void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape);
 void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
                      const std::vector<int64_t> &step, const std::vector<int64_t> &input_shape);
 size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop, const std::vector<int64_t> &step,

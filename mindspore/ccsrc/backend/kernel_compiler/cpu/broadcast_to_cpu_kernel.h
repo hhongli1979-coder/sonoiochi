@@ -36,8 +36,8 @@ class BroadcastToCPUKernel : public CPUKernel {
   void InitKernel(const CNodePtr &kernel_node) override;
 
  private:
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_;
+  ShapeVector output_shape_;
   BroadcastShapeInfo shape_info_;
 };
 

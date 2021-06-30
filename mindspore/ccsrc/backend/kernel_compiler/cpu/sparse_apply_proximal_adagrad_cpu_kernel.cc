@@ -76,13 +76,13 @@ void SparseApplyProximalAdagradCPUKernel::InitInputOutputSize(const CNodePtr &ke
 
 void SparseApplyProximalAdagradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  std::vector<size_t> accum_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  std::vector<size_t> lr_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-  std::vector<size_t> l1_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
-  std::vector<size_t> l2_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 4);
-  std::vector<size_t> grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 5);
-  std::vector<size_t> indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 6);
+  ShapeVector var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  ShapeVector accum_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  ShapeVector lr_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+  ShapeVector l1_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
+  ShapeVector l2_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 4);
+  ShapeVector grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 5);
+  ShapeVector indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 6);
   if (!IsSameShape(var_shape, accum_shape)) {
     MS_LOG(EXCEPTION) << "var and accum should have the same shape";
   }
@@ -100,7 +100,7 @@ void SparseApplyProximalAdagradCPUKernel::InitKernel(const CNodePtr &kernel_node
     MS_LOG(EXCEPTION) << "indices must be a 1D vector";
   }
   indices_size_ = indices_shape[0];
-  if (grad_shape[0] != indices_size_) {
+  if (grad_shape[0] != SizeToLong(indices_size_)) {
     MS_LOG(EXCEPTION) << "The first dimension of grad shape must be equal to indices";
   }
   if (!lr_shape.empty()) {

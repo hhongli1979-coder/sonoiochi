@@ -55,11 +55,11 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
-  std::vector<size_t> logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
+  auto logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
   int64_t depth = 0;
   if (!logits_shape.empty()) {
     size_t index = logits_shape.size() - 1;
-    depth = SizeToLong(logits_shape[index]);
+    depth = logits_shape[index];
   } else {
     MS_LOG(EXCEPTION) << "logits's shape of sparse_softmax_cross_entropy_with_logits is empty.";
   }
@@ -98,7 +98,7 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   auto one_hot_node = graph->NewCNode(one_hot_inputs);
   MS_EXCEPTION_IF_NULL(one_hot_node);
   one_hot_node->set_scope(sparse_softmax_node->scope());
-  std::vector<size_t> labels_shape = AnfAlgo ::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
+  auto labels_shape = AnfAlgo ::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
   labels_shape.emplace_back(depth);
   AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {labels_shape}, one_hot_node.get());
   if (is_convert_const_to_attr) {
@@ -119,8 +119,8 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   MS_EXCEPTION_IF_NULL(softmax_node);
   softmax_node->set_scope(sparse_softmax_node->scope());
 
-  std::vector<size_t> labels_shape = AnfAlgo::GetOutputInferShape(one_hot_node, 0);
-  std::vector<size_t> loss_shape;
+  auto labels_shape = AnfAlgo::GetOutputInferShape(one_hot_node, 0);
+  ShapeVector loss_shape;
   if (!labels_shape.empty()) {
     loss_shape.emplace_back(labels_shape[0]);
   } else {
@@ -136,7 +136,7 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
 
 std::vector<int64_t> GetAxis(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<size_t> output_shape = AnfAlgo::GetOutputInferShape(node, 0);
+  auto output_shape = AnfAlgo::GetOutputInferShape(node, 0);
   if (output_shape.empty()) {
     MS_LOG(EXCEPTION) << node->fullname_with_scope() << "'s output shape is empty";
   }
@@ -216,7 +216,7 @@ CNodePtr CreateExpandDims(const FuncGraphPtr &graph, const CNodePtr &real_div_no
   MS_EXCEPTION_IF_NULL(expand_dims_node);
 
   expand_dims_node->set_scope(real_div_node->scope());
-  std::vector<size_t> y_shape = AnfAlgo::GetOutputInferShape(real_div_node, 0);
+  auto y_shape = AnfAlgo::GetOutputInferShape(real_div_node, 0);
   y_shape.emplace_back(1);
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(real_div_node, 0)}, {y_shape},
                                       expand_dims_node.get());
@@ -239,7 +239,7 @@ CNodePtr CreateExpandDimsPynative(const FuncGraphPtr &graph, const CNodePtr &rea
   MS_EXCEPTION_IF_NULL(expand_dims_node);
 
   expand_dims_node->set_scope(real_div_node->scope());
-  std::vector<size_t> y_shape = AnfAlgo::GetOutputInferShape(real_div_node, 0);
+  auto y_shape = AnfAlgo::GetOutputInferShape(real_div_node, 0);
   y_shape.emplace_back(1);
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(real_div_node, 0)}, {y_shape},
                                       expand_dims_node.get());
@@ -301,7 +301,7 @@ CNodePtr CreateRealDiv(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   MS_EXCEPTION_IF_NULL(tile_node);
   CheckCNodeInputSize(sparse_softmax_node, kSparseSoftmaxCrossEntropyWithLogitsInputTensorNum);
-  std::vector<size_t> labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
+  auto labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
   if (labels_shape.size() != 1) {
     MS_LOG(EXCEPTION) << "label's shape should be 1-D.";
   }

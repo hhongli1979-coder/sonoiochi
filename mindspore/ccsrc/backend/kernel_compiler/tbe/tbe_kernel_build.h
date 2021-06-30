@@ -123,10 +123,10 @@ class TbeKernelJsonCreator {
   void GenValidInputDescJson(const std::shared_ptr<AnfNode> &anf_node, size_t real_input_index, bool value,
                              const std::shared_ptr<OpIOInfo> &input_ptr, const string &op_input_name, size_t input_i,
                              std::vector<nlohmann::json> *input_list);
-  std::vector<size_t> GetDeviceInputShape(const AnfNodePtr &anf_node, size_t real_index) const;
+  ShapeVector GetDeviceInputShape(const AnfNodePtr &anf_node, size_t real_index) const;
   std::string GetDeviceInputType(const AnfNodePtr &anf_node, size_t real_index) const;
   std::string GetDeviceInputFormat(const AnfNodePtr &anf_node, size_t real_index) const;
-  std::vector<size_t> GetDeviceOutputShape(const AnfNodePtr &anf_node, size_t real_index) const;
+  ShapeVector GetDeviceOutputShape(const AnfNodePtr &anf_node, size_t real_index) const;
   std::string GetDeviceOutputType(const AnfNodePtr &anf_node, size_t real_index) const;
   std::string GetDeviceOutputFormat(const AnfNodePtr &anf_node, size_t real_index) const;
 

@@ -59,14 +59,13 @@ class AscendDeviceAddress : public DeviceAddress {
  private:
   bool SyncDeviceToHostAndConvertFormat(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const;
   bool ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const;
-  bool SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape,
-                                                        const std::vector<size_t> &device_shape, size_t size,
-                                                        mindspore::TypeId type, void *host_ptr) const;
+  bool SyncDeviceToHostAndConvertFormatBasedOnTransData(const ShapeVector &host_shape, const ShapeVector &device_shape,
+                                                        size_t size, mindspore::TypeId type, void *host_ptr) const;
   void SyncStream() const;
 
   void LaunchTransData(const kernel::KernelModPtr &kernel_mod_ptr, void *output_address_ptr, size_t output_size,
                        const std::vector<size_t> &workspace_size_list) const;
-  std::vector<size_t> GetDeviceShape(std::vector<size_t> *host_shape) const;
+  ShapeVector GetDeviceShape(ShapeVector *host_shape) const;
   std::vector<size_t> GetWorkspaceSizeList(const nlohmann::json &kernel_json) const;
   kernel::KernelModPtr CompileTransDataAndObtainKernelMod(const nlohmann::json &kernel_json) const;
 };

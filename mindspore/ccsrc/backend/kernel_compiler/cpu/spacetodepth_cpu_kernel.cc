@@ -40,8 +40,8 @@ bool SpaceToDepthCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inp
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   size_t size = IntToSize(inputs[0]->size / sizeof(T));
 
-  std::vector<size_t> input_shape = input_shape_;
-  std::vector<size_t> output_shape = output_shape_;
+  ShapeVector input_shape = input_shape_;
+  ShapeVector output_shape = output_shape_;
   size_t block_size = block_size_;
   size_t input_dimension = input_shape.size();
   size_t input_strides[3] = {1, 1, 1};
@@ -53,7 +53,7 @@ bool SpaceToDepthCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inp
   }
 
   auto task = [&, input_addr, output_addr](size_t start, size_t end) {
-    std::vector<size_t> input_pos_array(input_dimension, 0);
+    ShapeVector input_pos_array(input_dimension, 0);
     for (size_t i = start; i < end; ++i) {
       size_t tmp_pos = i;
       for (size_t j = 0; j < input_dimension - 1; ++j) {

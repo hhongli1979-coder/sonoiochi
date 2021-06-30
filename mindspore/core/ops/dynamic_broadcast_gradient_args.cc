@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-size_t CheckInputsAndGetShape(const AbstractBasePtr &input_arg, const string &prim_name) {
+int64_t CheckInputsAndGetShape(const AbstractBasePtr &input_arg, const string &prim_name) {
   MS_EXCEPTION_IF_NULL(input_arg);
   if (input_arg->isa<abstract::AbstractTensor>()) {
     auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_arg->BuildShape())[kShape];
@@ -46,7 +46,7 @@ size_t CheckInputsAndGetShape(const AbstractBasePtr &input_arg, const string &pr
   } else if (input_arg->isa<abstract::AbstractTuple>()) {
     auto x_shape = dyn_cast<abstract::AbstractTuple>(input_arg);
     auto x_shape_data = x_shape->elements();
-    return x_shape_data.size();
+    return SizeToLong(x_shape_data.size());
   } else {
     MS_EXCEPTION(TypeError) << prim_name << " input must be a tuple or Tensor.";
   }
@@ -61,8 +61,8 @@ abstract::TupleShapePtr Infer(const PrimitivePtr &primitive, const std::vector<A
 
   ShapeVector shape{abstract::Shape::SHP_ANY};
   ShapeVector min_shape{1L};
-  size_t max_size = x_shape > y_shape ? x_shape : y_shape;
-  ShapeVector max_shape{SizeToLong(max_size)};
+  int64_t max_size = x_shape > y_shape ? x_shape : y_shape;
+  ShapeVector max_shape{max_size};
   auto out_shape = std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
 }

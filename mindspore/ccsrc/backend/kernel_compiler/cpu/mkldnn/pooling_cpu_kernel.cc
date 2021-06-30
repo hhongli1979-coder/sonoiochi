@@ -29,8 +29,8 @@ void PoolingCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
 
 void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
   dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
   std::vector<int> origin_kernel_sizes;
@@ -48,13 +48,13 @@ void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   std::vector<int> stride;
   dnnl::memory::dims kernels_dims;
   dnnl::memory::dims strides_dims;
-  std::vector<size_t> kernel_size;
+  ShapeVector kernel_size;
   std::vector<int> dummy_dilation;
   for (size_t i = 2; i < dim; ++i) {
     stride.emplace_back(strides[i]);
     kernels_dims.emplace_back(origin_kernel_sizes[i]);
     strides_dims.emplace_back(strides[i]);
-    kernel_size.emplace_back(IntToSize(origin_kernel_sizes[i]));
+    kernel_size.emplace_back(static_cast<int64_t>(origin_kernel_sizes[i]));
     dummy_dilation.emplace_back(1);
   }
 

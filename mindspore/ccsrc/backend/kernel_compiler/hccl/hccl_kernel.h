@@ -44,8 +44,8 @@ class HcclKernel : public AscendKernelMod {
   device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
 
  protected:
-  std::vector<std::vector<size_t>> hccl_kernel_input_shape_list_;
-  std::vector<std::vector<size_t>> hccl_kernel_output_shape_list_;
+  std::vector<std::vector<int64_t>> hccl_kernel_input_shape_list_;
+  std::vector<std::vector<int64_t>> hccl_kernel_output_shape_list_;
   std::vector<HcclDataType> hccl_data_type_list_;
   std::vector<std::string> hccl_format_list_;
   uint64_t hccl_count_;

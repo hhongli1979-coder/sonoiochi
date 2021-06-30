@@ -34,8 +34,8 @@ class BiasAddCPUKernel : public CPUKernel {
 
  private:
   size_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> bias_shape_;
+  ShapeVector input_shape_;
+  ShapeVector bias_shape_;
 };
 MS_REG_CPU_KERNEL(BiasAdd, KernelAttr(), BiasAddCPUKernel);
 }  // namespace kernel

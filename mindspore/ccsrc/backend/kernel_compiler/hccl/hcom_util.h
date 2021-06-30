@@ -56,13 +56,13 @@ static map<HcclDataType, uint32_t> CONST_OP_HCOM_DATA_TYPE_SIZE_MAP = {
 
 class HcomUtil {
  public:
-  static bool GetKernelInputShape(const AnfNodePtr &anf_node, vector<vector<size_t>> *hccl_kernel_shape_list);
-  static bool GetKernelOutputShape(const AnfNodePtr &anf_node, vector<vector<size_t>> *hccl_kernel_shape_list);
+  static bool GetKernelInputShape(const AnfNodePtr &anf_node, vector<vector<int64_t>> *hccl_kernel_shape_list);
+  static bool GetKernelOutputShape(const AnfNodePtr &anf_node, vector<vector<int64_t>> *hccl_kernel_shape_list);
   static bool GetHcomDataType(const AnfNodePtr &anf_node, vector<HcclDataType> *data_type_list);
-  static bool GetHcclOpSize(const HcclDataType &data_type, const vector<size_t> &shape, size_t *size);
+  static bool GetHcclOpSize(const HcclDataType &data_type, const vector<int64_t> &shape, size_t *size);
   static bool GetHcomTypeSize(const HcclDataType &data_type, uint32_t *size);
   static bool GetHcomCount(const AnfNodePtr &anf_node, const vector<HcclDataType> &data_type_list,
-                           const vector<vector<size_t>> &shape_list, uint64_t *total_count);
+                           const vector<vector<int64_t>> &shape_list, uint64_t *total_count);
   static bool GetHcomOperationType(const AnfNodePtr &anf_node, HcclReduceOp *op_type);
   static bool GetHcomRootId(const AnfNodePtr &anf_node, uint32_t *root_id);
   static void GetHcomGroup(NotNull<const AnfNodePtr &> anf_node, NotNull<std::string *> group);

@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
-CNodePtr CreatePadding(const FuncGraphPtr &graph, const CNodePtr &origin_node, const size_t &pad_dim_size) {
+CNodePtr CreatePadding(const FuncGraphPtr &graph, const CNodePtr &origin_node, const int64_t &pad_dim_size) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(origin_node);
   std::vector<AnfNodePtr> padding_inputs = {NewValueNode(std::make_shared<Primitive>(kPaddingOpName)),
@@ -35,12 +35,12 @@ CNodePtr CreatePadding(const FuncGraphPtr &graph, const CNodePtr &origin_node, c
   shape[shape.size() - 1] = pad_dim_size;
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, 0)}, {shape},
                                       padding.get());
-  AnfAlgo::SetNodeAttr(kAttrPadDimSize, MakeValue(SizeToLong(pad_dim_size)), padding);
+  AnfAlgo::SetNodeAttr(kAttrPadDimSize, MakeValue(pad_dim_size), padding);
   return padding;
 }
 
 CNodePtr CreateUnsortedSegmentSum(const FuncGraphPtr &graph, const CNodePtr &origin_node, const CNodePtr &padding,
-                                  const size_t &pad_dim_size) {
+                                  const int64_t &pad_dim_size) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(padding);
@@ -54,7 +54,7 @@ CNodePtr CreateUnsortedSegmentSum(const FuncGraphPtr &graph, const CNodePtr &ori
   shape[shape.size() - 1] = pad_dim_size;
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(origin_node, 0)}, {shape},
                                       unsorted_segment_sum.get());
-  AnfAlgo::SetNodeAttr(kAttrNumSegments, MakeValue(SizeToLong(shape[0])), unsorted_segment_sum);
+  AnfAlgo::SetNodeAttr(kAttrNumSegments, MakeValue(shape[0]), unsorted_segment_sum);
   return unsorted_segment_sum;
 }
 
@@ -72,7 +72,7 @@ CNodePtr CreateSlice(const FuncGraphPtr &graph, const CNodePtr &unsort_segment_s
   auto unsort_segment_sum_shape = AnfAlgo::GetOutputInferShape(unsort_segment_sum, 0);
   std::vector<size_t> offsets(unsort_segment_sum_shape.size(), 0);
   AnfAlgo::SetNodeAttr(kAttrBegin, MakeValue(Convert2Long(offsets)), slice);
-  AnfAlgo::SetNodeAttr(kAttrSize, MakeValue(Convert2Long(unsort_segment_sum_shape)), slice);
+  AnfAlgo::SetNodeAttr(kAttrSize, MakeValue(unsort_segment_sum_shape), slice);
   return slice;
 }
 
@@ -112,7 +112,7 @@ const AnfNodePtr UnsortSegmentSumFission::Process(const FuncGraphPtr &graph, con
   if (!CheckInputs(origin_node)) {
     return nullptr;
   }
-  size_t pad_dim_size;
+  int64_t pad_dim_size;
   auto input_dtype = AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, 0);
   constexpr auto PADSIZE32 = 8;
   constexpr auto PADSIZE16 = 16;

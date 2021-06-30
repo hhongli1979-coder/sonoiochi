@@ -98,7 +98,7 @@ const std::set<std::string> kOpNeedTransFormat = {
   kOpFormat_NHWC,    kOpFormat_HWCN,        kOpFormat_NC1HWC0,       kOpFormat_FRAC_Z,   kOpFormat_C1HWNCoC0,
   kOpFormat_FRAC_NZ, kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D};
 
-void SyncMemory(void *dst, const void *src, uint64_t size, rtMemcpyKind_t kind) {
+void SyncMemory(void *dst, const void *src, size_t size, rtMemcpyKind_t kind) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -196,7 +196,7 @@ nlohmann::json ConstructAttrs(const std::string &format) {
   return real_attr;
 }
 
-nlohmann::json ConstructInputs(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape,
+nlohmann::json ConstructInputs(const ShapeVector &input_shape, const ShapeVector &output_shape,
                                const std::string &format, mindspore::TypeId type) {
   nlohmann::json input;
   nlohmann::json input_json;
@@ -223,7 +223,7 @@ nlohmann::json ConstructInputs(const std::vector<size_t> &input_shape, const std
   return input;
 }
 
-nlohmann::json ConstructOutputs(const std::vector<size_t> &output_shape, mindspore::TypeId type) {
+nlohmann::json ConstructOutputs(const ShapeVector &output_shape, mindspore::TypeId type) {
   nlohmann::json output;
   nlohmann::json output_json;
   nlohmann::json real_output;
@@ -245,9 +245,8 @@ nlohmann::json ConstructOutputs(const std::vector<size_t> &output_shape, mindspo
   return output;
 }
 
-nlohmann::json ConstructTransDataKernelJson(const std::vector<size_t> &host_shape,
-                                            const std::vector<size_t> &device_shape, const std::string &format,
-                                            mindspore::TypeId type) {
+nlohmann::json ConstructTransDataKernelJson(const ShapeVector &host_shape, const ShapeVector &device_shape,
+                                            const std::string &format, mindspore::TypeId type) {
   // generate kernel json
   nlohmann::json kernel_json;
   kernel_json[gen_model_str] = gen_model_single;
@@ -314,11 +313,6 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
                << ", size:" << size_ << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   SyncStream();
   bool sync_ok = false;
-  std::vector<size_t> host_shape;
-  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), LongToSize);
-  if (host_shape.empty()) {
-    host_shape.emplace_back(1);
-  }
   if (format_ == kOpFormat_NCHW || format_ == kOpFormat_DEFAULT || format_ == kOpFormat_NCDHW) {
     if (type_id_ == type) {
       SyncMemory(host_ptr, ptr_, size, RT_MEMCPY_DEVICE_TO_HOST);
@@ -326,7 +320,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
     } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
       sync_ok = SyncDeviceToHostAndFloatToFloat64(host_ptr, size, ptr_, size_);
     } else {
-      auto shape_size = abstract::ShapeSize(host_shape);
+      auto shape_size = abstract::ShapeSize(shape);
       auto host = std::vector<uint8_t>(size_);
       SyncMemory(host.data(), ptr_, size_, RT_MEMCPY_DEVICE_TO_HOST);
       const trans::TypeIdArgs type_args{host.data(), shape_size, type_id_, type, size_};
@@ -428,9 +422,9 @@ kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(con
   return kernel_mod_ptr;
 }
 
-bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape,
-                                                                           const std::vector<size_t> &device_shape,
-                                                                           size_t size, mindspore::TypeId type,
+bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const ShapeVector &host_shape,
+                                                                           const ShapeVector &device_shape, size_t size,
+                                                                           mindspore::TypeId type,
                                                                            void *host_ptr) const {
   bool sync_ok = true;
   // construct trans data kernel json
@@ -478,8 +472,8 @@ std::vector<size_t> AscendDeviceAddress::GetWorkspaceSizeList(const nlohmann::js
   return kernel_json_info.workspaces;
 }
 
-std::vector<size_t> AscendDeviceAddress::GetDeviceShape(std::vector<size_t> *host_shape) const {
-  std::vector<size_t> device_shape;
+ShapeVector AscendDeviceAddress::GetDeviceShape(ShapeVector *host_shape) const {
+  ShapeVector device_shape;
   auto node_index = GetNodeIndex();
   if (format_ == kOpFormat_FRAC_NZ || format_ == kOpFormat_NCDHW) {
     device_shape = trans::TransShapeToDevice(*host_shape, format_, node_index.first, node_index.second);
@@ -500,12 +494,12 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
   MS_LOG(INFO) << "SyncDeviceToHostAndConvertFormat, Device(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
                << ", size:" << size_ << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   bool sync_ok = false;
-  std::vector<size_t> host_shape;
+  ShapeVector host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), LongToSize);
   if (host_shape.empty()) {
     host_shape.emplace_back(1);
   }
-  std::vector<size_t> device_shape = GetDeviceShape(&host_shape);
+  ShapeVector device_shape = GetDeviceShape(&host_shape);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode &&
@@ -558,7 +552,7 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
   }
 
   bool sync_ok = false;
-  std::vector<size_t> host_shape;
+  ShapeVector host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), LongToSize);
   if (host_shape.empty()) {
     host_shape.emplace_back(1);
@@ -601,13 +595,13 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
   bool sync_ok = false;
   MS_LOG(INFO) << "ConvertFormatAndSyncHostToDevice, Device(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
                << ", size:" << size_ << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
-  std::vector<size_t> host_shape;
+  ShapeVector host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), LongToSize);
   if (host_shape.empty()) {
     host_shape.emplace_back(1);
   }
   auto node_index = GetNodeIndex();
-  std::vector<size_t> device_shape;
+  ShapeVector device_shape;
   if (format_ == kOpFormat_FRAC_NZ) {
     device_shape = trans::TransShapeToDevice(host_shape, format_, node_index.first, node_index.second);
   } else {
@@ -673,7 +667,7 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
     std::string path = filepath + '.' + host_fmt;
     MS_LOG(INFO) << "E2E Dump path is " << path;
     mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
-    size_t host_size = out_tensor->data().nbytes();
+    int64_t host_size = out_tensor->data().nbytes();
     ret = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
     if (!ret) {
       MS_LOG(ERROR) << "Copy device mem to host failed";
@@ -710,7 +704,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   tensor_data->SetSlot(slot);
 
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
-  size_t host_size = out_tensor->data().nbytes();
+  int64_t host_size = out_tensor->data().nbytes();
   auto ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
   if (!ret_sync) {
     MS_LOG(ERROR) << "Copy device mem to host failed";

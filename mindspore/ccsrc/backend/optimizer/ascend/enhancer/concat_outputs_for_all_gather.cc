@@ -23,11 +23,11 @@
 namespace mindspore::opt {
 namespace {
 using OutputInfo =
-  std::tuple<std::vector<TypeId>, std::vector<std::vector<size_t>>, std::vector<std::string>, std::vector<TypeId>>;
+  std::tuple<std::vector<TypeId>, std::vector<ShapeVector>, std::vector<std::string>, std::vector<TypeId>>;
 OutputInfo GetNodeOutputInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<TypeId> output_infer_dtype;
-  std::vector<std::vector<size_t>> output_infer_shape;
+  std::vector<ShapeVector> output_infer_shape;
   std::vector<std::string> output_format;
   std::vector<TypeId> output_device_dtype;
   auto type_ptr = node->Type();
@@ -103,7 +103,7 @@ AnfNodePtr InsertConcatForOutput(const FuncGraphPtr &func_graph, const AnfNodePt
     MS_EXCEPTION_IF_NULL(new_tuple_getitems[i]);
     const std::vector<TypeId> &dtypes = {std::get<0>(output_info)[i]};
     const auto &shape = std::get<1>(output_info)[i];
-    std::vector<std::vector<size_t>> shapes = {shape};
+    std::vector<ShapeVector> shapes = {shape};
     shapes[0][0] *= rank_size;
     AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, concat.get());
     AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(static_cast<int64_t>(0)), concat);

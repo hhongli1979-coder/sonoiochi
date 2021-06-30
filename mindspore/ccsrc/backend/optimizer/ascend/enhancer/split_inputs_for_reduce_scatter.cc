@@ -26,18 +26,18 @@ std::vector<AnfNodePtr> SplitInputsForReduceScatter::InsertSplitForInput(const F
   MS_EXCEPTION_IF_NULL(func_graph);
   size_t inputs_size = AnfAlgo::GetInputTensorNum(node);
   std::vector<AnfNodePtr> split_outputs;
-  size_t rank_size_t = LongToSize(rank_size);
+  //  size_t rank_size_t = LongToSize(rank_size);
   for (size_t i = 0; i < inputs_size; i++) {
     std::vector<AnfNodePtr> split_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
     split_inputs.push_back(AnfAlgo::GetInputNode(node, i));
     auto split = func_graph->NewCNode(split_inputs);
     MS_EXCEPTION_IF_NULL(split);
     std::vector<TypeId> dtypes(rank_size, AnfAlgo::GetPrevNodeOutputInferDataType(node, i));
-    std::vector<std::vector<size_t>> shapes;
+    std::vector<ShapeVector> shapes;
     std::vector<int> size_splits;
-    for (size_t j = 0; j < rank_size_t; j++) {
-      std::vector<size_t> output_node_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, i);
-      output_node_shape[0] /= rank_size_t;
+    for (auto j = 0; j < rank_size; j++) {
+      auto output_node_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, i);
+      output_node_shape[0] /= rank_size;
       shapes.push_back(output_node_shape);
       size_splits.push_back(output_node_shape[0]);
     }

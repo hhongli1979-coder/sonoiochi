@@ -44,12 +44,12 @@ class ArithmeticLogicCPUKernel : public CPUKernel {
   void LessEqual(const T *input1, const T *input2, bool *out);
   void LogicalAnd(const T *input1, const T *input2, bool *out);
   void LogicalOr(const T *input1, const T *input2, bool *out);
-  std::vector<size_t> input_shape1_;
-  std::vector<size_t> input_shape2_;
-  std::vector<size_t> input_element_num1_;
-  std::vector<size_t> input_element_num2_;
-  std::vector<size_t> output_shape_;
-  std::vector<size_t> output_element_num_;
+  ShapeVector input_shape1_;
+  ShapeVector input_shape2_;
+  ShapeVector input_element_num1_;
+  ShapeVector input_element_num2_;
+  ShapeVector output_shape_;
+  ShapeVector output_element_num_;
   size_t output_size_;
   OperateType operate_type_{ADD};
   TypeId dtype_{kTypeUnknown};

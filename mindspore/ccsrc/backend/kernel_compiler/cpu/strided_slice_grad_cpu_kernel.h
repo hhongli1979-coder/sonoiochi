@@ -41,7 +41,7 @@ class StridedSliceGradCPUKernel : public CPUKernel {
   std::vector<int> end_;
   std::vector<int> strides_;
   std::vector<int> input_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector output_shape_;
   TypeId dtype_{kTypeUnknown};
   StridedSliceParameter *param_;
 };

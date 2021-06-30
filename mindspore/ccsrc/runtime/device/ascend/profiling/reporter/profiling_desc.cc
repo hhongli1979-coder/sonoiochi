@@ -72,11 +72,11 @@ std::string PointDesc::ToString() {
   return desc;
 }
 
-std::string GraphDesc::DataShapeToString(const std::vector<size_t> &shape) {
+std::string GraphDesc::DataShapeToString(const std::vector<int64_t> &shape) {
   std::ostringstream oss;
   oss << "\"";
   if (!shape.empty()) {
-    std::copy(shape.begin(), shape.end() - 1, std::ostream_iterator<size_t>(oss, ","));
+    std::copy(shape.begin(), shape.end() - 1, std::ostream_iterator<int64_t>(oss, ","));
     oss << shape.back();
   }
   oss << "\"";

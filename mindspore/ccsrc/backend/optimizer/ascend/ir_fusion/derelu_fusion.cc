@@ -53,7 +53,7 @@ CNodePtr CreateReluV2(const FuncGraphPtr &graph, const CNodePtr &relu) {
   if (AnfAlgo::IsDynamicShape(relu)) {
     return nullptr;
   }
-  std::vector<size_t> mask_shape = AnfAlgo::GetOutputInferShape(relu, 0);
+  ShapeVector mask_shape = AnfAlgo::GetOutputInferShape(relu, 0);
   if (mask_shape.size() != kMaskShapeSize) {
     MS_LOG(DEBUG) << "relu's infer shape size not equal 4";
     return nullptr;

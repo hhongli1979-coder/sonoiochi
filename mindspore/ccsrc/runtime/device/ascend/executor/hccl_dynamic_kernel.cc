@@ -60,7 +60,7 @@ void HcclDynamicKernel::UpdateArgs() {
   input_ptr_ = input0->addr;
   output_ptr_ = output0->addr;
 
-  std::vector<std::vector<size_t>> hccl_kernel_input_shape_list;
+  std::vector<std::vector<int64_t>> hccl_kernel_input_shape_list;
   if (!HcomUtil::GetKernelInputShape(cnode, &hccl_kernel_input_shape_list)) {
     MS_LOG(EXCEPTION) << "GetKernelInputShape fail!";
   }

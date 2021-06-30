@@ -79,7 +79,7 @@ bool MemSwapManager::InitSwapThreshold(size_t swap_mem_size) {
   while (accumulation < swap_mem_size) {
     accumulation = 0;
     for (const auto &tensor_info : ordered_tensors_) {
-      size_t tensor_size = tensor_info.tensor_size_;
+      auto tensor_size = tensor_info.tensor_size_;
       if (tensor_size < tensor_size_threshold_) {
         break;
       }
@@ -259,7 +259,7 @@ void MemSwapManager::SaveUserKernelTopoOrder() {
 
 void MemSwapManager::AddSwapInfo() {
   for (const auto &tensor : ordered_tensors_) {
-    size_t tensor_size = tensor.tensor_size_;
+    auto tensor_size = tensor.tensor_size_;
     if (tensor_size < tensor_size_threshold_) {
       break;
     }

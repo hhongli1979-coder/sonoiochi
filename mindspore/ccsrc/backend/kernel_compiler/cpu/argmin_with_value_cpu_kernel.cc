@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-size_t get_element_num(const std::vector<size_t> &shape) {
+size_t get_element_num(const ShapeVector &shape) {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
     size *= shape[i];
@@ -28,7 +28,7 @@ size_t get_element_num(const std::vector<size_t> &shape) {
 }
 
 template <typename T>
-bool check_validation(const std::vector<size_t> &shape, const size_t num_before_axis, const size_t num_after_axis,
+bool check_validation(const ShapeVector &shape, const size_t num_before_axis, const size_t num_after_axis,
                       const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
   if (inputs.size() != 1 || outputs.size() != 2) {
     MS_LOG(EXCEPTION) << "Wrong number of inputs or outputs!";

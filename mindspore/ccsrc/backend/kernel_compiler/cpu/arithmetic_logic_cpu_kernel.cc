@@ -198,7 +198,7 @@ template <typename T>
 void ArithmeticLogicCPUKernel<T>::GenIndex(size_t num, std::vector<size_t> *idx) {
   std::vector<size_t> tmp;
   for (size_t i = 0; i < output_shape_.size() - 1; ++i) {
-    if (output_element_num_[i] > num) {
+    if (output_element_num_[i] > SizeToLong(num)) {
       tmp.push_back(0);
     } else {
       tmp.push_back(num / output_element_num_[i]);

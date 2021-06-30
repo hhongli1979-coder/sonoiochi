@@ -41,7 +41,7 @@ void CreateOutputsOfSquareSumAll(const FuncGraphPtr &graph, const CNodePtr &lars
   square_sum_all->set_scope(lars_v2->scope());
 
   auto types = {kNumberTypeFloat32, kNumberTypeFloat32};
-  std::vector<size_t> shape;
+  ShapeVector shape;
   auto shapes = {shape, shape};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, square_sum_all.get());
   CreateMultipleOutputsOfAnfNode(graph, square_sum_all, kSquareSumOutputNum, square_sum_all_outputs);

@@ -137,7 +137,7 @@ AnfNodePtr ConstructFilter(const FuncGraphPtr &func_graph, const std::vector<int
   // assist tensor 1
   int64_t c1 = (fc + kC0 - 1) / kC0;
   std::vector<int64_t> assist_shape = {c1 * kd * kh * kw, 1, kC0, kC0};  // frac_z_3d
-  auto infer_shape = {IntToSize(1), LongToSize(fc), LongToSize(kd), LongToSize(kh), LongToSize(kw)};
+  auto infer_shape = {int64_t(1), fc, kd, kh, kw};
   float val = 1.0 / (kd * kh * kw);
   if (divisor_override) {
     val = 1.0 / divisor_override;
@@ -177,7 +177,7 @@ AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, int64_t fn, int64
   MS_EXCEPTION_IF_NULL(func_graph);
   //  assist tensor 2
   std::vector<int64_t> assist_shape = {fn, fc, dd, dh, dw};  // NCDHW
-  auto infer_shape = {LongToSize(fn), LongToSize(fc), LongToSize(dd), LongToSize(dh), LongToSize(dw)};
+  auto infer_shape = {fn, fc, dd, dh, dw};
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, assist_shape);
   auto tensor_data = reinterpret_cast<float16 *>(tensor->data_c());
   auto pad_d = pad_list[kDim0] + pad_list[kDim1];
@@ -244,14 +244,14 @@ const AnfNodePtr AvgPool3DFusion::Process(const FuncGraphPtr &func_graph, const 
   if (dims_in.size() < k5DInferDims || dims_out.size() < k5DInferDims) {
     MS_LOG(EXCEPTION) << "AvgPool3D's in_out infer shape dims can not be less " << k5DInferDims;
   }
-  auto fn = SizeToLong(dims_in[kDim0]);
-  auto fc = SizeToLong(dims_in[kDim1]);
-  auto fd = SizeToLong(dims_in[kDim2]);
-  auto fh = SizeToLong(dims_in[kDim3]);
-  auto fw = SizeToLong(dims_in[kDim4]);
-  auto dout = SizeToLong(dims_out[kDim2]);
-  auto dh = SizeToLong(dims_out[kDim3]);
-  auto dw = SizeToLong(dims_out[kDim4]);
+  auto fn = dims_in[kDim0];
+  auto fc = dims_in[kDim1];
+  auto fd = dims_in[kDim2];
+  auto fh = dims_in[kDim3];
+  auto fw = dims_in[kDim4];
+  auto dout = dims_out[kDim2];
+  auto dh = dims_out[kDim3];
+  auto dw = dims_out[kDim4];
   // kernel size
   int64_t kd;
   int64_t kh;

@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
-using vec = std::vector<size_t>;
+using vec = std::vector<int64_t>;
 
 // M,N pad 32, K pad 16
 auto GetPadShape = [](size_t K, size_t M, size_t N) {

@@ -55,7 +55,7 @@ void ScatterNdUpdateCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   auto updates_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
   auto indices_unit_rank = indices_shape.back();
-  if (indices_unit_rank > shape.size()) {
+  if (indices_unit_rank > SizeToLong(shape.size())) {
     MS_LOG(EXCEPTION) << "Value of last dimension of indices is greater than shape rank";
   }
   if (indices_shape.size() < 2) {

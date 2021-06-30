@@ -73,7 +73,7 @@ int64_t MemReuseChecker::CalculOriInput(const KernelGraph *graph) const {
         ou_type = AnfAlgo::GetOutputInferDataType(item, index);
       }
       size_t type_size = GetTypeByte(TypeIdToType(ou_type));
-      std::vector<size_t> shape = AnfAlgo::GetOutputDeviceShape(item, index);
+      ShapeVector shape = AnfAlgo::GetOutputDeviceShape(item, index);
       size_t tensor_size =
         shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
       auto checker_size = SizeToLong(tensor_size);

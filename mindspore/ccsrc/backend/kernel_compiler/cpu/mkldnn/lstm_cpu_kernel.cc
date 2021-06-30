@@ -29,12 +29,12 @@ void LstmCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   auto output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   auto output_type = AnfAlgo::GetOutputInferDataType(kernel_node, 0);
   auto output_types = std::vector<TypeId>(output_num, output_type);
-  std::vector<std::vector<size_t>> output_shapes;
+  std::vector<ShapeVector> output_shapes;
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
-    std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(kernel_node, output_index);
+    auto shape = AnfAlgo::GetOutputInferShape(kernel_node, output_index);
     output_shapes.emplace_back(shape);
   }
-  size_t len = reserve_size_ / 4;
+  int64_t len = reserve_size_ / 4;
   output_shapes[kOutputWorkSpaceIndex] = {len, 1};
   AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, kernel_node.get());
 }
@@ -101,9 +101,9 @@ void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 void LstmCPUKernel::CheckParam(const CNodePtr &kernel_node) {
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> src_h_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> src_c_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
+  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto src_h_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto src_c_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
   bidirectional_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "bidirectional");
   input_size_ = static_cast<int>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "input_size"));
   hidden_size_ = static_cast<int>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "hidden_size"));

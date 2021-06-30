@@ -102,7 +102,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
   }
 }
 
-bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
+bool CanConvertDefaultShapeToNZ(const ShapeVector &shape) {
   for (size_t i = 1; i <= shape.size(); ++i) {
     if (i > 2) {
       break;
@@ -114,7 +114,7 @@ bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
   return true;
 }
 
-std::vector<int64_t> DefaultToFracNZAxis(const std::vector<size_t> &ori_shape, const std::vector<int64_t> &axis) {
+std::vector<int64_t> DefaultToFracNZAxis(const ShapeVector &ori_shape, const std::vector<int64_t> &axis) {
   std::vector<int64_t> frac_nz_axis = axis;
   auto shape_len = ori_shape.size();
   for (size_t i = 0; i < axis.size(); ++i) {
@@ -132,9 +132,8 @@ std::vector<int64_t> DefaultToFracNZAxis(const std::vector<size_t> &ori_shape, c
   return frac_nz_axis;
 }
 
-std::vector<size_t> GetReducedFracNZShape(const std::vector<size_t> &ori_shape, const std::vector<int64_t> &axis,
-                                          bool keep_dims) {
-  std::vector<size_t> result;
+ShapeVector GetReducedFracNZShape(const ShapeVector &ori_shape, const std::vector<int64_t> &axis, bool keep_dims) {
+  ShapeVector result;
   std::set<size_t> positive_idx;
   for (const auto &a : axis) {
     positive_idx.insert(a >= 0 ? a : ori_shape.size() + a);

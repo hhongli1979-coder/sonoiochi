@@ -34,7 +34,7 @@ class AvgPoolingGradCPUKernel : public MKLCPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> kernel_size_;
+  ShapeVector kernel_size_;
 };
 
 MS_REG_CPU_KERNEL(AvgPoolGrad,

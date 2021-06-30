@@ -74,7 +74,7 @@ void PadAndShiftCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
   }
-  std::vector<size_t> out_shape;
+  ShapeVector out_shape;
   out_shape.emplace_back(output_size);
   std::vector<TypeId> dtypes;
   auto node_ = node_wpt_.lock();

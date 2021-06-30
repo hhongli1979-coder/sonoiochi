@@ -145,14 +145,9 @@ bool AscendInferenceSession::CompareInput(const tensor::TensorPtr &input, const 
 
   // compare shape
   auto input_shape = input->shape();
-  vector<size_t> trans_input;
-  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(trans_input),
-                       [](const int64_t dim) { return static_cast<size_t>(dim); });
-  auto is_scalar_shape = [](const vector<size_t> &shape) {
-    return shape.empty() || (shape.size() == 1 && shape[0] == 1);
-  };
-  if ((!is_scalar_shape(trans_input) || !is_scalar_shape(parameter_shape)) && (trans_input != parameter_shape)) {
-    MS_LOG(ERROR) << "Input shape is inconsistent. The actual shape is " << PrintInputShape(trans_input)
+  auto is_scalar_shape = [](const ShapeVector &shape) { return shape.empty() || (shape.size() == 1 && shape[0] == 1); };
+  if ((!is_scalar_shape(input_shape) || !is_scalar_shape(parameter_shape)) && (input_shape != parameter_shape)) {
+    MS_LOG(ERROR) << "Input shape is inconsistent. The actual shape is " << PrintInputShape(input_shape)
                   << ", but the parameter shape is " << PrintInputShape(parameter_shape)
                   << ". parameter : " << parameter->DebugString();
     return false;

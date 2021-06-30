@@ -52,14 +52,6 @@ TypeId GetInputXDataType(const AnfNodePtr &node) {
   return dropout_input_type;
 }
 
-std::vector<int64_t> GetInputXShape(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  std::vector<int64_t> shapes;
-  auto shape_size_t = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
-  std::transform(shape_size_t.begin(), shape_size_t.end(), std::back_inserter(shapes), SizeToLong);
-  return shapes;
-}
-
 ValueNodePtr CreateKeepPorbValueNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, TypeId type_id) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
@@ -369,7 +361,7 @@ const AnfNodePtr DropoutGradUnifyMindIR::Process(const FuncGraphPtr &func_graph,
   MS_EXCEPTION_IF_NULL(dropout_grad_cnode);
 
   auto grad_input_type_id = GetInputXDataType(dropout_grad_cnode);
-  auto grad_input_shape = GetInputXShape(dropout_grad_cnode);
+  auto grad_input_shape = AnfAlgo::GetPrevNodeOutputInferShape(dropout_grad_cnode, 0);
   auto keep_prob_value = CreateKeepPorbValueNode(func_graph, dropout_grad_cnode, grad_input_type_id);
 
   // DropoutGrad may not in the same graph with Dropout in heterogeneous scene, and mask input which is a parameter

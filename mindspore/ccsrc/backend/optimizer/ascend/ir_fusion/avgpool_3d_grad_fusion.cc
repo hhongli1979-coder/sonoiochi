@@ -105,7 +105,7 @@ AnfNodePtr ConstructFilter(const FuncGraphPtr &func_graph, const std::vector<int
   //  assist tensor 1
   int64_t c1 = (fc + kC0 - 1) / kC0;
   std::vector<int64_t> assist_shape = {c1 * kd * kh * kw, 1, kC0, kC0};  // frac_z_3d
-  auto infer_shape = {IntToSize(1), LongToSize(fc), LongToSize(kd), LongToSize(kh), LongToSize(kw)};
+  auto infer_shape = {int64_t(1), fc, kd, kh, kw};
   float val = 1.0;
   if (divisor_override) {
     val = 1.0 / divisor_override;
@@ -137,14 +137,12 @@ AnfNodePtr ConstructFilter(const FuncGraphPtr &func_graph, const std::vector<int
   return value_node;
 }
 
-AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, const std::vector<size_t> &ori_shape,
+AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, const ShapeVector &grad_shape,
                                const std::vector<int64_t> &ori_input_shape, const std::vector<int64_t> &kernel_size,
                                const std::vector<int64_t> &strides, const std::vector<int64_t> &pad_list,
                                bool ceil_mode, bool count_include_pad) {
   MS_EXCEPTION_IF_NULL(func_graph);
   //  assist tensor 2
-  std::vector<int64_t> grad_shape;
-  (void)std::transform(ori_shape.begin(), ori_shape.end(), std::back_inserter(grad_shape), SizeToLong);
   std::vector<int64_t> assist_shape = grad_shape;  // NCDHW
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, assist_shape);
   auto tensor_data = reinterpret_cast<float16 *>(tensor->data_c());
@@ -194,7 +192,7 @@ AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, const std::vector
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto value_node = kernel_graph->NewValueNode(x_abstract, tensor);
   kernel_graph->AddValueNodeToGraph(value_node);
-  AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat16}, {ori_shape}, value_node.get());
+  AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat16}, {grad_shape}, value_node.get());
   return value_node;
 }
 }  // namespace
@@ -255,7 +253,7 @@ const AnfNodePtr AvgPool3DGradFusion::Process(const FuncGraphPtr &func_graph, co
   new_3d_grad->set_scope(avg_pool_3d_grad_node->scope());
   new_3d_grad->set_abstract(avg_pool_3d_grad_node->abstract());
   AnfAlgo::CopyNodeAttrs(avg_pool_3d_grad_node, new_3d_grad);
-  const int64_t dim_one = SizeToLong(1);
+  const auto dim_one = int64_t(1);
   AnfAlgo::SetNodeAttr("kernel_size", MakeValue(std::vector<int64_t>{dim_one, dim_one, kd, kh, kw}), new_3d_grad);
   AnfAlgo::SetNodeAttr(
     "strides", MakeValue(std::vector<int64_t>{dim_one, dim_one, strides[kDim0], strides[kDim1], strides[kDim2]}),

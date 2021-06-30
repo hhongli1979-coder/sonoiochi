@@ -51,7 +51,7 @@ struct DataElement {
   size_t index_;
   std::string data_format_;
   int data_type_;
-  std::vector<size_t> data_shape_;
+  std::vector<int64_t> data_shape_;
 };
 
 class GraphDesc : public ProfDesc {
@@ -69,7 +69,7 @@ class GraphDesc : public ProfDesc {
   std::string op_type_;
   std::vector<DataElement> input_data_list_;
   std::vector<DataElement> output_data_list_;
-  [[nodiscard]] static std::string DataShapeToString(const std::vector<size_t> &shape);
+  [[nodiscard]] static std::string DataShapeToString(const std::vector<int64_t> &shape);
 };
 
 class PointDesc : public ProfDesc {

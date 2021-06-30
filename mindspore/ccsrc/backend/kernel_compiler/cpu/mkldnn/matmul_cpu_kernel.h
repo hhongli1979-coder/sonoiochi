@@ -38,10 +38,10 @@ class MatMulCPUKernel : public MKLCPUKernel {
   void InitTile();
   void InitMatrixA(const float *src_ptr);
   void InitMatrixB(const float *src_ptr);
-  void InitArmKernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape,
-                     const std::vector<size_t> &o_shape);
-  void InitX64Kernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape, const std::vector<size_t> &b_shape,
-                     const std::vector<size_t> &o_shape);
+  void InitArmKernel(bool trans_a, bool trans_b, const ShapeVector &a_shape,
+                     const ShapeVector &o_shape);
+  void InitX64Kernel(bool trans_a, bool trans_b, const ShapeVector &a_shape, const ShapeVector &b_shape,
+                     const ShapeVector &o_shape);
   void LaunchX64(const float *input_a, const float *input_b, float *output);
   void LaunchARM(const float *input_a, const float *input_b, float *output);
   void ParallelRun(float *output);
@@ -53,15 +53,15 @@ class MatMulCPUKernel : public MKLCPUKernel {
   dnnl_dim_t dim_m_{0};
   dnnl_dim_t dim_n_{0};
   dnnl_dim_t dim_k_{0};
-  size_t batch_{0};
+  int64_t batch_{0};
   size_t rank_{0};
   size_t row_tile_{0};
   size_t col_tile_{0};
   size_t thread_count_{0};
   size_t thread_stride_{0};
-  size_t size_mat_a_{0};
-  size_t size_mat_b_{0};
-  size_t size_mat_o_{0};
+  int64_t size_mat_a_{0};
+  int64_t size_mat_b_{0};
+  int64_t size_mat_o_{0};
   bool vec_matmul_{false};
   float *a_pack_ptr_{nullptr};
   float *b_pack_ptr_{nullptr};

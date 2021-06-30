@@ -35,8 +35,8 @@ class SparseTensorDenseMatmulCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> output_shape_;
-  std::vector<size_t> b_shape_;
+  ShapeVector output_shape_;
+  ShapeVector b_shape_;
   size_t output_size_{0};
   size_t values_size_{0};
   bool adj_st_{false};

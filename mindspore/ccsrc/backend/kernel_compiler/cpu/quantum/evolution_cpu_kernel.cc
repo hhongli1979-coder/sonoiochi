@@ -46,8 +46,8 @@ void EvolutionCPUKernel::InitPQCStructure(const CNodePtr &kernel_node) {
 
 void EvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> param_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> result_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto param_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto result_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   if (param_shape.size() != 1 || result_shape.size() != 2) {
     MS_LOG(EXCEPTION) << "evolution invalid input size";
   }

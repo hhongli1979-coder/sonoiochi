@@ -47,7 +47,7 @@ void TopKCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const st
     MS_LOG(EXCEPTION) << "Error output data size!";
   }
   for (size_t i = 0; i < outer_size_; ++i) {
-    std::vector<size_t> idx(inner_size_);
+    ShapeVector idx(inner_size_);
     auto base_input = i * inner_size_;
     std::iota(idx.begin(), idx.end(), base_input);
     std::stable_sort(idx.begin(), idx.end(),

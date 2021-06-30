@@ -51,12 +51,12 @@ bool CreateOutputsOfBNTrainingReduce(const FuncGraphPtr &graph, const CNodePtr &
   auto kernel_info = std::make_shared<device::KernelInfo>();
   MS_EXCEPTION_IF_NULL(kernel_info);
   bn_training_reduce->set_kernel_info(kernel_info);
-  std::vector<size_t> bn_shape_i0 = AnfAlgo::GetPrevNodeOutputInferShape(bn_cnode, 0);
+  ShapeVector bn_shape_i0 = AnfAlgo::GetPrevNodeOutputInferShape(bn_cnode, 0);
   if (bn_shape_i0.size() < kShape2dDims) {
     MS_LOG(INFO) << "The BatchNorm's first input's shape dims less than " << kShape2dDims;
     return false;
   }
-  std::vector<size_t> bn_training_reduce_shape = {bn_shape_i0[kDim1]};
+  ShapeVector bn_training_reduce_shape = {bn_shape_i0[kDim1]};
   auto types = {kNumberTypeFloat32, kNumberTypeFloat32};
   auto shapes = {bn_training_reduce_shape, bn_training_reduce_shape};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, bn_training_reduce.get());

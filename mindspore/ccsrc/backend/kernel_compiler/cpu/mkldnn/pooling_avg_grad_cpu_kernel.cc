@@ -25,8 +25,8 @@ namespace mindspore {
 namespace kernel {
 void AvgPoolingGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> dst_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto dst_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
   dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
   std::vector<int> origin_kernel_sizes;
@@ -46,7 +46,7 @@ void AvgPoolingGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   const std::string pad_mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
   std::vector<int> int_padding_l;
   std::vector<int> int_padding_r;
-  std::vector<size_t> kernel_size({IntToSize(origin_kernel_sizes[2]), IntToSize(origin_kernel_sizes[3])});
+  ShapeVector kernel_size({static_cast<int64_t>(origin_kernel_sizes[2]), static_cast<int64_t>(origin_kernel_sizes[3])});
   std::vector<int> dummy_dilation{1, 1};
   GetPadding(kernel_node, pad_mode, src_shape, kernel_size, stride, &int_padding_l, &int_padding_r, dummy_dilation);
   if (int_padding_l.size() != 2 || int_padding_r.size() != 2) {

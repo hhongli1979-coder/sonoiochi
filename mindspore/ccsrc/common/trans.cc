@@ -30,19 +30,24 @@
 namespace mindspore {
 namespace trans {
 enum kAxis : int { kN = 0, kC, kH, kW, kNchwDims, kNcdhw };
-inline void SetData(size_t size, bool pad_zero, size_t src_idx, size_t dst_idx, const FormatArgs &args, void *result) {
+inline void SetData(size_t size, bool pad_zero, int64_t src_idx, int64_t dst_idx, const FormatArgs &args,
+                    void *result) {
   switch (size) {
     case 1:
-      static_cast<uint8_t *>(result)[dst_idx] = pad_zero ? 0 : static_cast<const uint8_t *>(args.data)[src_idx];
+      static_cast<uint8_t *>(result)[dst_idx] =
+        pad_zero ? uint8_t(0) : static_cast<const uint8_t *>(args.data)[src_idx];
       break;
     case 2:
-      static_cast<uint16_t *>(result)[dst_idx] = pad_zero ? 0 : static_cast<const uint16_t *>(args.data)[src_idx];
+      static_cast<uint16_t *>(result)[dst_idx] =
+        pad_zero ? uint16_t(0) : static_cast<const uint16_t *>(args.data)[src_idx];
       break;
     case 4:
-      static_cast<uint32_t *>(result)[dst_idx] = pad_zero ? 0 : static_cast<const uint32_t *>(args.data)[src_idx];
+      static_cast<uint32_t *>(result)[dst_idx] =
+        pad_zero ? uint32_t(0) : static_cast<const uint32_t *>(args.data)[src_idx];
       break;
     case 8:
-      static_cast<uint64_t *>(result)[dst_idx] = pad_zero ? 0 : static_cast<const uint64_t *>(args.data)[src_idx];
+      static_cast<uint64_t *>(result)[dst_idx] =
+        pad_zero ? uint64_t(0) : static_cast<const uint64_t *>(args.data)[src_idx];
       break;
     default:
       MS_LOG(EXCEPTION) << "Trans data not support size " << size;
@@ -50,11 +55,11 @@ inline void SetData(size_t size, bool pad_zero, size_t src_idx, size_t dst_idx, 
 }
 
 // greatest common divsor
-size_t Gcd(size_t a, size_t b) {
+int64_t Gcd(int64_t a, int64_t b) {
   if (b == 0) {
     return 0;
   }
-  size_t c = b;
+  int64_t c = b;
   while (a % b != 0) {
     c = a % b;
     a = b;
@@ -64,11 +69,11 @@ size_t Gcd(size_t a, size_t b) {
 }
 
 // least common  multiple
-size_t Lcm(size_t a, size_t b) {
+int64_t Lcm(int64_t a, int64_t b) {
   if (b == 0) {
     return 0;
   }
-  size_t ret = (a * b) / (Gcd(a, b));
+  int64_t ret = (a * b) / (Gcd(a, b));
   return ret;
 }
 
@@ -80,8 +85,12 @@ T DivCeil(T n1, T n2) {
   return 0;
 }
 
-size_t GetShapeSize(const std::vector<size_t> &shape) {
-  return std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
+size_t GetShapeSize(const ShapeVector &shape) {
+  int64_t base_size = 1;
+  for (size_t j = 0; j < shape.size(); j++) {
+    base_size = LongMulWithOverflowCheck(base_size, shape[j]);
+  }
+  return LongToSize(base_size);
 }
 
 enum DataTypeTransMode {
@@ -214,7 +223,7 @@ bool CastKernel(const TypeIdArgs &args, void *dst, const size_t data_size, const
 }
 
 namespace {
-bool CheckDims(const std::vector<size_t> &shape) {
+bool CheckDims(const ShapeVector &shape) {
   if (shape.size() != kNchwDims) {
     MS_LOG(ERROR) << "Host shape dims should be 4";
     return false;
@@ -222,18 +231,18 @@ bool CheckDims(const std::vector<size_t> &shape) {
   return true;
 }
 
-std::vector<size_t> NchwDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector NchwDeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
   return shape;
 }
 
-std::vector<size_t> NhwcDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector NhwcDeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Ccheck dims failed.";
   }
-  std::vector<size_t> device_shape;
+  ShapeVector device_shape;
   device_shape.push_back(shape[kN]);
   device_shape.push_back(shape[kH]);
   device_shape.push_back(shape[kW]);
@@ -241,11 +250,11 @@ std::vector<size_t> NhwcDeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> HwchDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector HwchDeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  std::vector<size_t> device_shape;
+  ShapeVector device_shape;
   device_shape.push_back(shape[kH]);
   device_shape.push_back(shape[kW]);
   device_shape.push_back(shape[kC]);
@@ -253,13 +262,13 @@ std::vector<size_t> HwchDeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> FracZDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector FracZDeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  std::vector<size_t> device_shape;
-  const size_t cout16 = ((shape[kN] + kCubeSize - 1) / kCubeSize) * kCubeSize;
-  const size_t cin16 = ((shape[kC] + kCubeSize - 1) / kCubeSize) * kCubeSize;
+  ShapeVector device_shape;
+  const int64_t cout16 = ((shape[kN] + kCubeSize - 1) / kCubeSize) * kCubeSize;
+  const int64_t cin16 = ((shape[kC] + kCubeSize - 1) / kCubeSize) * kCubeSize;
   device_shape.push_back(shape[kH] * shape[kW] * cin16 / kCubeSize);
   device_shape.push_back(cout16 / kCubeSize);
   device_shape.push_back(kCubeSize);
@@ -267,13 +276,13 @@ std::vector<size_t> FracZDeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> Nc1hwc0DeviceShape(const std::vector<size_t> &shape) {
+ShapeVector Nc1hwc0DeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  std::vector<size_t> device_shape;
-  const size_t C1 = (shape[kC] + kCubeSize - 1) / kCubeSize;
-  const size_t C0 = kCubeSize;
+  ShapeVector device_shape;
+  const int64_t C1 = (shape[kC] + kCubeSize - 1) / kCubeSize;
+  const int64_t C0 = kCubeSize;
   device_shape.push_back(shape[kN]);
   device_shape.push_back(C1);
   device_shape.push_back(shape[kH]);
@@ -282,14 +291,14 @@ std::vector<size_t> Nc1hwc0DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> Ndc1hwc0DeviceShape(const std::vector<size_t> &shape) {
+ShapeVector Ndc1hwc0DeviceShape(const ShapeVector &shape) {
   // NCDHW
   if (shape.size() != 5) {
     MS_LOG(EXCEPTION) << "Check dims failed, expect shape dim 5, but got shape dim : " << shape.size();
   }
-  std::vector<size_t> device_shape;
-  const size_t C1 = (shape[1] + kCubeSize - 1) / kCubeSize;
-  const size_t C0 = kCubeSize;
+  ShapeVector device_shape;
+  const int64_t C1 = (shape[1] + kCubeSize - 1) / kCubeSize;
+  const int64_t C0 = kCubeSize;
   device_shape.push_back(shape[0]);
   device_shape.push_back(shape[2]);
   device_shape.push_back(C1);
@@ -299,14 +308,14 @@ std::vector<size_t> Ndc1hwc0DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> Fracz3DDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector Fracz3DDeviceShape(const ShapeVector &shape) {
   // NCDHW -> Frac_Z_3D
   if (shape.size() != 5) {
     MS_LOG(EXCEPTION) << "Check dims failed, expect shape dim 5, but got shape dim : " << shape.size();
   }
-  std::vector<size_t> device_shape;
-  const size_t C1 = (shape[1] + kCubeSize - 1) / kCubeSize;
-  const size_t N1 = (shape[0] + kCubeSize - 1) / kCubeSize;
+  ShapeVector device_shape;
+  const int64_t C1 = (shape[1] + kCubeSize - 1) / kCubeSize;
+  const int64_t N1 = (shape[0] + kCubeSize - 1) / kCubeSize;
   device_shape.push_back(shape[2] * C1 * shape[3] * shape[4]);
   device_shape.push_back(N1);
   device_shape.push_back(kCubeSize);
@@ -314,11 +323,11 @@ std::vector<size_t> Fracz3DDeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> C1hwncoc0DeviceShape(const std::vector<size_t> &shape) {
+ShapeVector C1hwncoc0DeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  std::vector<size_t> device_shape;
+  ShapeVector device_shape;
   device_shape.push_back((shape[kC] - 1) / kCubeSize + 1);
   device_shape.push_back(shape[kH]);
   device_shape.push_back(shape[kW]);
@@ -328,12 +337,12 @@ std::vector<size_t> C1hwncoc0DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> FracZc04DeviceShape(const std::vector<size_t> &shape) {
+ShapeVector FracZc04DeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  std::vector<size_t> device_shape;
-  const size_t c0 = 4;
+  ShapeVector device_shape;
+  const int64_t c0 = 4;
   auto first_dim = DivCeil(c0 * shape[kH] * shape[kW], kCubeSize);
   auto no = DivCeil(shape.at(kN), kCubeSize);
   device_shape.push_back(first_dim);
@@ -343,13 +352,13 @@ std::vector<size_t> FracZc04DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> Nc1hwc04DeviceShape(const std::vector<size_t> &shape) {
+ShapeVector Nc1hwc04DeviceShape(const ShapeVector &shape) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  std::vector<size_t> device_shape;
-  const size_t C1 = 1;
-  const size_t C0 = 4;
+  ShapeVector device_shape;
+  const int64_t C1 = 1;
+  const int64_t C0 = 4;
   device_shape.push_back(shape[kN]);
   device_shape.push_back(C1);
   device_shape.push_back(shape[kH]);
@@ -358,7 +367,7 @@ std::vector<size_t> Nc1hwc04DeviceShape(const std::vector<size_t> &shape) {
   return device_shape;
 }
 
-std::vector<size_t> NcdhwDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector NcdhwDeviceShape(const ShapeVector &shape) {
   if (shape.size() < kNcdhw) {
     MS_LOG(EXCEPTION) << "Shape dims must be 5 when format is ndhwc.";
   }
@@ -367,32 +376,31 @@ std::vector<size_t> NcdhwDeviceShape(const std::vector<size_t> &shape) {
 
 // change channel-first shape to channel-last shape.
 // eg. [2,3,4] => [2,4,3]; [2,3,4,5] => [2,4,5,3]
-std::vector<size_t> ChannelLastDeviceShape(const std::vector<size_t> &shape) {
+ShapeVector ChannelLastDeviceShape(const ShapeVector &shape) {
   auto dim = shape.size();
   std::vector<int64_t> axis;
   axis.resize(dim);
   std::iota(axis.begin() + 1, axis.end(), 2);
   axis[dim - 1] = 1;
 
-  std::vector<size_t> device_shape;
+  ShapeVector device_shape;
   std::transform(axis.begin(), axis.end(), std::back_inserter(device_shape), [&shape](int n) { return shape[n]; });
 
   return device_shape;
 }
 
-std::vector<size_t> FracZDeviceShapeWithGroups(const std::vector<size_t> &shape, const int64_t groups = 1) {
+ShapeVector FracZDeviceShapeWithGroups(const ShapeVector &shape, const int64_t groups = 1) {
   if (!CheckDims(shape)) {
     MS_LOG(EXCEPTION) << "Check dims failed.";
   }
-  size_t group_size = LongToSize(groups);
-  size_t cin_ori = shape[kC];
-  size_t cout_ori = shape[kN] / group_size;
-  size_t e_mult = std::min(Lcm(Lcm(cin_ori, kCubeSize) / cin_ori, Lcm(cout_ori, kCubeSize) / cout_ori), group_size);
-  size_t cin_opt = DivCeil(e_mult * cin_ori, kCubeSize) * kCubeSize;
-  size_t c1_dim = cin_opt / kCubeSize;
-  size_t g_dim = DivCeil(group_size, e_mult);
-  size_t n1 = DivCeil(cout_ori * e_mult, kCubeSize);
-  std::vector<size_t> device_shape;
+  int64_t cin_ori = shape[kC];
+  int64_t cout_ori = shape[kN] / groups;
+  int64_t e_mult = std::min(Lcm(Lcm(cin_ori, kCubeSize) / cin_ori, Lcm(cout_ori, kCubeSize) / cout_ori), groups);
+  int64_t cin_opt = DivCeil(e_mult * cin_ori, kCubeSize) * kCubeSize;
+  int64_t c1_dim = cin_opt / kCubeSize;
+  int64_t g_dim = DivCeil(groups, e_mult);
+  int64_t n1 = DivCeil(cout_ori * e_mult, kCubeSize);
+  ShapeVector device_shape;
   device_shape.push_back(g_dim * c1_dim * shape[kH] * shape[kW]);
   device_shape.push_back(n1);
   device_shape.push_back(kNiSize);
@@ -439,9 +447,8 @@ bool IsNeedPadding(const std::string &format, const size_t shape_size) {
   return false;
 }
 
-std::vector<size_t> PaddingShape(const std::vector<size_t> &shape, const std::string &format,
-                                 const std::string &pad_index) {
-  std::vector<size_t> host_shape;
+ShapeVector PaddingShape(const ShapeVector &shape, const std::string &format, const std::string &pad_index) {
+  ShapeVector host_shape;
   if (k3DFormatSet.find(format) != k3DFormatSet.end()) {
     if (shape.size() >= kNcdhw) {
       return shape;
@@ -455,8 +462,7 @@ std::vector<size_t> PaddingShape(const std::vector<size_t> &shape, const std::st
 
 ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
-  ShapeVector shape;
-  std::vector<size_t> host_shape;
+  ShapeVector host_shape;
   if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
@@ -466,8 +472,7 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
     if (tensor == nullptr) {
       MS_LOG(EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
     }
-    auto shape_temp = tensor->shape();
-    (void)std::transform(shape_temp.begin(), shape_temp.end(), std::back_inserter(host_shape), LongToSize);
+    host_shape = tensor->shape();
     if (host_shape.empty()) {
       host_shape.push_back(1);
     }
@@ -478,8 +483,7 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
   if (trans::IsNeedPadding(format, host_shape.size())) {
     host_shape = trans::PaddingShape(host_shape, format, AnfAlgo::GetOutputReshapeType(node, index));
   }
-  std::transform(host_shape.begin(), host_shape.end(), std::back_inserter(shape), SizeToLong);
-  return shape;
+  return host_shape;
 }
 
 void StringToAxisVector4D(const std::string &reshape_type_str, std::vector<Axis> *reshape_type_vec) {
@@ -536,37 +540,37 @@ void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5
   }
 }
 
-std::vector<size_t> PaddingShapeTo5d(const std::vector<size_t> &shape, const std::string &padding_str) {
+ShapeVector PaddingShapeTo5d(const ShapeVector &shape, const std::string &padding_str) {
   std::vector<Axis5D> padding_axis;
   StringToAxisVector5D(padding_str, &padding_axis);
   if (padding_axis.empty() || shape.size() != padding_axis.size()) {
     return PaddingShapeTo5dDefault(shape);
   }
-  std::vector<size_t> shape_5d(kNcdhw, 1);
+  ShapeVector shape_5d(kNcdhw, 1);
   for (size_t index = 0; index < padding_axis.size(); index++) {
     shape_5d[padding_axis[index]] = shape[index];
   }
   return shape_5d;
 }
 
-std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape, const std::string &padding_str) {
+ShapeVector PaddingShapeTo4d(const ShapeVector &shape, const std::string &padding_str) {
   std::vector<Axis> padding_axis;
   StringToAxisVector4D(padding_str, &padding_axis);
   if (padding_axis.empty() || shape.size() != padding_axis.size()) {
     return PaddingShapeTo4dDefault(shape);
   }
-  std::vector<size_t> shape_4d(kNchwDims, 1);
+  ShapeVector shape_4d(kNchwDims, 1);
   for (size_t index = 0; index < padding_axis.size(); index++) {
     shape_4d[padding_axis[index]] = shape[index];
   }
   return shape_4d;
 }
 
-std::vector<size_t> PaddingShapeTo5dDefault(const std::vector<size_t> &shape) {
+ShapeVector PaddingShapeTo5dDefault(const ShapeVector &shape) {
   if (shape.size() >= kNcdhw) {
     return shape;
   }
-  std::vector<size_t> shape_5d(kNcdhw, 1);
+  ShapeVector shape_5d(kNcdhw, 1);
   switch (shape.size()) {
     case 0:
       return shape_5d;
@@ -594,8 +598,8 @@ std::vector<size_t> PaddingShapeTo5dDefault(const std::vector<size_t> &shape) {
   return shape_5d;
 }
 
-std::vector<size_t> PaddingShapeTo4dDefault(const std::vector<size_t> &shape) {
-  std::vector<size_t> shape_4d(kNchwDims, 1);
+ShapeVector PaddingShapeTo4dDefault(const ShapeVector &shape) {
+  ShapeVector shape_4d(kNchwDims, 1);
   switch (shape.size()) {
     case 0:
       return shape_4d;
@@ -620,9 +624,9 @@ std::vector<size_t> PaddingShapeTo4dDefault(const std::vector<size_t> &shape) {
   return shape_4d;
 }
 
-std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
-                                       const int64_t groups) {
-  using DeviceShapeTransfer = std::function<std::vector<size_t>(const std::vector<size_t> &)>;
+ShapeVector TransShapeToDevice(const ShapeVector &shape, const std::string &format,
+                               const int64_t groups) {
+  using DeviceShapeTransfer = std::function<ShapeVector(const ShapeVector &)>;
   const std::map<std::string, DeviceShapeTransfer> device_shape_map{{kOpFormat_NCHW, NchwDeviceShape},
                                                                     {kOpFormat_NHWC, NhwcDeviceShape},
                                                                     {kOpFormat_HWCN, HwchDeviceShape},
@@ -643,7 +647,7 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
     return FracZDeviceShapeWithGroups(shape, groups);
   }
   auto temp_shape = shape;
-  std::vector<size_t> device_shape;
+  ShapeVector device_shape;
   if (format == kOpFormat_FRAC_NZ) {
     if (shape.size() == 1 && (shape[0] == 1 || shape[0] % kCubeSize == 0)) {
       // For [1] and [1024] shape we can trait it as NZ shape
@@ -662,11 +666,11 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
     device_shape.push_back(kCubeSize);
     return device_shape;
   } else if (format == kOpFormat_FRACTAL_ZN_LSTM) {
-    const size_t c0 = 4;
-    const size_t h = shape.at(kN) / c0;
-    const size_t i = shape.at(kC) - h;
-    const size_t first = DivCeil(i, kCubeSize) + DivCeil(h, kCubeSize);
-    const size_t second = c0 * DivCeil(h, kCubeSize);
+    const int64_t c0 = 4;
+    const int64_t h = shape.at(kN) / c0;
+    const int64_t i = shape.at(kC) - h;
+    const int64_t first = DivCeil(i, kCubeSize) + DivCeil(h, kCubeSize);
+    const int64_t second = c0 * DivCeil(h, kCubeSize);
     device_shape.push_back(first);
     device_shape.push_back(second);
     device_shape.push_back(kCubeSize);
@@ -687,7 +691,7 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
   return iter->second(temp_shape);
 }
 
-std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
+ShapeVector TransShapeToDevice(const ShapeVector &shape, const std::string &format,
                                        const AnfNodePtr &node, const size_t index) {
   int64_t groups = 1;
   if (format == kOpFormat_FRAC_Z) {
@@ -809,10 +813,10 @@ bool NchwTo4D(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-  for (size_t ni = 0; ni < n; ni++) {
-    for (size_t ci = 0; ci < c; ci++) {
-      for (size_t hi = 0; hi < h; hi++) {
-        for (size_t wi = 0; wi < w; wi++) {
+  for (int64_t ni = 0; ni < n; ni++) {
+    for (int64_t ci = 0; ci < c; ci++) {
+      for (int64_t hi = 0; hi < h; hi++) {
+        for (int64_t wi = 0; wi < w; wi++) {
           auto src_idx = ni * c * h * w + ci * h * w + hi * w + wi;
           auto dst_idx = 0;
           if (args.device_format == kOpFormat_NHWC) {
@@ -841,12 +845,12 @@ bool ToNchw(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-  for (size_t ni = 0; ni < n; ni++) {
-    for (size_t ci = 0; ci < c; ci++) {
-      for (size_t hi = 0; hi < h; hi++) {
-        for (size_t wi = 0; wi < w; wi++) {
+  for (int64_t ni = 0; ni < n; ni++) {
+    for (int64_t ci = 0; ci < c; ci++) {
+      for (int64_t hi = 0; hi < h; hi++) {
+        for (int64_t wi = 0; wi < w; wi++) {
           auto dst_idx = ni * c * h * w + ci * h * w + hi * w + wi;
-          auto src_idx = 0;
+          int64_t src_idx = 0;
           if (args.device_format == kOpFormat_NHWC) {
             src_idx = ni * h * w * c + hi * w * c + wi * c + ci;
           } else if (args.device_format == kOpFormat_HWCN) {
@@ -876,7 +880,7 @@ bool NchwToFracZ(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-  const size_t c0 = 16;
+  const int64_t c0 = 16;
   auto c1 = DivCeil(c, c0);
   auto hw = h * w;
   auto chw = c * hw;
@@ -887,23 +891,23 @@ bool NchwToFracZ(const FormatArgs &args, void *result) {
   auto vf_cnt = c1 * hw;
   auto fractal_ele_cnt = c0 * kCubeSize;
   auto total_ele_cnt = hf_cnt * vf_cnt * fractal_ele_cnt;
-  auto dst_size = total_ele_cnt * size;
+  auto dst_size = LongToSize(total_ele_cnt) * size;
   if (dst_size != args.device_size) {
     MS_LOG(ERROR) << "Illegal total data size."
                   << "dst size is :" << dst_size << "device size is :" << args.device_size;
     return false;
   }
 
-  for (size_t vfi = 0; vfi < vf_cnt; vfi++) {
+  for (int64_t vfi = 0; vfi < vf_cnt; vfi++) {
     auto vf_base_i = vfi * hf_cnt;  // vertical fractal matrix base index
-    for (size_t hfi = 0; hfi < hf_cnt; hfi++) {
+    for (int64_t hfi = 0; hfi < hf_cnt; hfi++) {
       auto gfi = vf_base_i + hfi;  // global fractal matrix index
       auto src_n_offset = hfi * chw * kCubeSize;
       auto src_f_offset = src_n_offset + vfi % hw + vfi / hw * hwc0;
-      for (size_t row = 0; row < c0; row++) {
+      for (int64_t row = 0; row < c0; row++) {
         auto src_ci = vfi / hw * c0 + row;
         auto src_row_offset = src_f_offset + row * hw;
-        for (size_t col = 0; col < kCubeSize; col++) {
+        for (int64_t col = 0; col < kCubeSize; col++) {
           auto src_ni = hfi * kCubeSize + col;
           auto src_idx = src_row_offset + chw * col;
           auto dst_idx = gfi * fractal_ele_cnt + col * c0 + row;
@@ -948,18 +952,18 @@ bool FracZToNchw(const FormatArgs &args, void *result) {
   auto hw = h * w;
   auto chw = c * hw;
 
-  for (size_t n_idx = 0; n_idx < n; n_idx++) {
-    size_t n_head_addr = n_idx * chw;
-    for (size_t c_idx = 0; c_idx < c; c_idx++) {
-      size_t c_head_addr = n_head_addr + c_idx * hw;
-      for (size_t h_idx = 0; h_idx < h; h_idx++) {
-        size_t h_head_addr = c_head_addr + h_idx * w;
-        for (size_t w_idx = 0; w_idx < w; w_idx++) {
-          size_t dst_idx = h_head_addr + w_idx;
-          size_t c1_idx = c_idx / c0;
-          size_t c0_idx = c_idx % c0;
-          size_t nc_idx = n_idx;
-          size_t src_idx = c1_idx * hwncc0 + h_idx * wncc0 + w_idx * ncc0 + nc_idx * c0 + c0_idx;
+  for (int64_t n_idx = 0; n_idx < n; n_idx++) {
+    int64_t n_head_addr = n_idx * chw;
+    for (int64_t c_idx = 0; c_idx < c; c_idx++) {
+      int64_t c_head_addr = n_head_addr + c_idx * hw;
+      for (int64_t h_idx = 0; h_idx < h; h_idx++) {
+        int64_t h_head_addr = c_head_addr + h_idx * w;
+        for (int64_t w_idx = 0; w_idx < w; w_idx++) {
+          int64_t dst_idx = h_head_addr + w_idx;
+          int64_t c1_idx = c_idx / c0;
+          int64_t c0_idx = c_idx % c0;
+          int64_t nc_idx = n_idx;
+          int64_t src_idx = c1_idx * hwncc0 + h_idx * wncc0 + w_idx * ncc0 + nc_idx * c0 + c0_idx;
           SetData(size, false, src_idx, dst_idx, args, result);
         }
       }
@@ -983,21 +987,21 @@ bool NchwToFracZc04(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-  const size_t c0 = 4;
+  const int64_t c0 = 4;
   auto c1 = DivCeil(c, c0);
   auto hwc0 = h * w * c0;
   auto hwc = h * w * c;
   auto nhwc = n * h * w * c;
   auto n_cnt = DivCeil(n, cube);
   auto v_cnt = DivCeil(h * w * c0 * c1, cube);
-  size_t dst_idx = 0;
+  int64_t dst_idx = 0;
 
-  for (size_t vi = 0; vi < v_cnt; vi++) {
-    for (size_t ni = 0; ni < n_cnt; ni++) {
-      for (size_t col = 0; col < cube; col++) {
-        for (size_t row = 0; row < cube; row++) {
-          size_t cur_cube_n = cube * ni + col;
-          size_t cur_cube_c1hwc0 = cube * vi + row;
+  for (int64_t vi = 0; vi < v_cnt; vi++) {
+    for (int64_t ni = 0; ni < n_cnt; ni++) {
+      for (int64_t col = 0; col < cube; col++) {
+        for (int64_t row = 0; row < cube; row++) {
+          int64_t cur_cube_n = cube * ni + col;
+          int64_t cur_cube_c1hwc0 = cube * vi + row;
           auto desc_g = cur_cube_n / n;
           auto desc_n = cur_cube_n % n;
           auto desc_c1 = cur_cube_c1hwc0 / hwc0;
@@ -1025,7 +1029,7 @@ bool Nc1hwc04ToNchw(const FormatArgs &args, void *result) {
   return Nc1hwc0ToNchw(args, result);
 }
 
-bool TransShapeToNz(const std::vector<size_t> &host_shape, std::vector<size_t> *hw_shape) {
+bool TransShapeToNz(const ShapeVector &host_shape, ShapeVector *hw_shape) {
   MS_EXCEPTION_IF_NULL(hw_shape);
   if (host_shape.empty()) {
     MS_LOG(ERROR) << "Size of vector is 0.";
@@ -1043,7 +1047,7 @@ bool TransShapeToNz(const std::vector<size_t> &host_shape, std::vector<size_t> *
         MS_LOG(ERROR) << "Illegal size.";
         return false;
       }
-      size_t times = 1;
+      int64_t times = 1;
       for (size_t i = 0; i != size - 2; i++) {
         times *= host_shape[i];
       }
@@ -1057,7 +1061,7 @@ bool TransShapeToNz(const std::vector<size_t> &host_shape, std::vector<size_t> *
 bool NchwToFracNz(const FormatArgs &args, void *result) {
   MS_LOG(DEBUG) << "Trans format from nchw to frac_nz.";
   MS_EXCEPTION_IF_NULL(result);
-  std::vector<size_t> hw_shape;
+  ShapeVector hw_shape;
   if (!TransShapeToNz(args.host_shape, &hw_shape)) {
     MS_LOG(ERROR) << "Trans shape failed..";
     return false;
@@ -1091,24 +1095,24 @@ bool NchwToFracNz(const FormatArgs &args, void *result) {
   auto w1h1h0w0 = w1 * h1h0w0;
   auto num_w1 = w / w0;
 
-  for (size_t times_idx = 0; times_idx < times; times_idx++) {
+  for (int64_t times_idx = 0; times_idx < times; times_idx++) {
     auto times_head = times_idx * w1h1h0w0;
     auto src_times_head = times_idx * hw;
-    for (size_t h1h0_idx = 0; h1h0_idx < h; h1h0_idx++) {
+    for (int64_t h1h0_idx = 0; h1h0_idx < h; h1h0_idx++) {
       auto h1h0_head = times_head + h1h0_idx * w0;
       auto src_h_head = src_times_head + h1h0_idx * w;
-      for (size_t w1_idx = 0; w1_idx < num_w1; w1_idx++) {
-        for (size_t i = 0; i < w0; ++i) {
-          size_t src_idx = src_h_head + w1_idx * w0 + i;
-          size_t dst_idx = h1h0_head + w1_idx * h1h0w0 + i;
+      for (int64_t w1_idx = 0; w1_idx < num_w1; w1_idx++) {
+        for (int64_t i = 0; i < w0; ++i) {
+          int64_t src_idx = src_h_head + w1_idx * w0 + i;
+          int64_t dst_idx = h1h0_head + w1_idx * h1h0w0 + i;
           SetData(size, false, src_idx, dst_idx, args, result);
         }
       }
       auto w1_head = num_w1 * w0;
-      for (size_t w0_idx = 0; w1_head + w0_idx < w; w0_idx++) {
+      for (int64_t w0_idx = 0; w1_head + w0_idx < w; w0_idx++) {
         auto src_w_idx = w1_head + w0_idx;
-        size_t dst_idx = h1h0_head + num_w1 * h1h0w0 + w0_idx;
-        size_t src_idx = src_h_head + src_w_idx;
+        int64_t dst_idx = h1h0_head + num_w1 * h1h0w0 + w0_idx;
+        int64_t src_idx = src_h_head + src_w_idx;
         SetData(size, false, src_idx, dst_idx, args, result);
       }
     }
@@ -1119,7 +1123,7 @@ bool NchwToFracNz(const FormatArgs &args, void *result) {
 bool FracNzToNchw(const FormatArgs &args, void *result) {
   MS_LOG(DEBUG) << "Trans format from frac_nz to nchw";
   MS_EXCEPTION_IF_NULL(result);
-  std::vector<size_t> hw_shape;
+  ShapeVector hw_shape;
   if (!TransShapeToNz(args.host_shape, &hw_shape)) {
     MS_LOG(ERROR) << "Trans shape failed..";
     return false;
@@ -1153,24 +1157,24 @@ bool FracNzToNchw(const FormatArgs &args, void *result) {
   auto w1h1h0w0 = w1 * h1h0w0;
   auto num_w1 = w / w0;
 
-  for (size_t times_idx = 0; times_idx < times; times_idx++) {
+  for (int64_t times_idx = 0; times_idx < times; times_idx++) {
     auto times_head = times_idx * w1h1h0w0;
     auto src_times_head = times_idx * hw;
-    for (size_t h1h0_idx = 0; h1h0_idx < h; h1h0_idx++) {
+    for (int64_t h1h0_idx = 0; h1h0_idx < h; h1h0_idx++) {
       auto h1h0_head = times_head + h1h0_idx * w0;
       auto src_h_head = src_times_head + h1h0_idx * w;
-      for (size_t w1_idx = 0; w1_idx < num_w1; w1_idx++) {
-        for (size_t i = 0; i < w0; ++i) {
-          size_t src_idx = h1h0_head + w1_idx * h1h0w0 + i;
-          size_t dst_idx = src_h_head + w1_idx * w0 + i;
+      for (int64_t w1_idx = 0; w1_idx < num_w1; w1_idx++) {
+        for (int64_t i = 0; i < w0; ++i) {
+          int64_t src_idx = h1h0_head + w1_idx * h1h0w0 + i;
+          int64_t dst_idx = src_h_head + w1_idx * w0 + i;
           SetData(size, false, src_idx, dst_idx, args, result);
         }
       }
       auto w1_head = num_w1 * w0;
-      for (size_t w0_idx = 0; w1_head + w0_idx < w; w0_idx++) {
+      for (int64_t w0_idx = 0; w1_head + w0_idx < w; w0_idx++) {
         auto src_w_idx = w1_head + w0_idx;
-        size_t src_idx = h1h0_head + num_w1 * h1h0w0 + w0_idx;
-        size_t dst_idx = src_h_head + src_w_idx;
+        int64_t src_idx = h1h0_head + num_w1 * h1h0w0 + w0_idx;
+        int64_t dst_idx = src_h_head + src_w_idx;
         SetData(size, false, src_idx, dst_idx, args, result);
       }
     }
@@ -1200,7 +1204,7 @@ bool NchwToNc1hwc0(const FormatArgs &args, void *result) {
   auto c = args.host_shape[kC];
   auto h = args.host_shape[kH];
   auto w = args.host_shape[kW];
-  size_t c0 = 16;
+  int64_t c0 = 16;
   if (args.device_format == kOpFormat_NC1HWC0_C04) {
     c0 = 4;
   }
@@ -1210,18 +1214,18 @@ bool NchwToNc1hwc0(const FormatArgs &args, void *result) {
   auto c1hwc0 = c1 * hw * c0;
   auto wc0 = w * c0;
 
-  for (size_t n_idx = 0; n_idx < n; n_idx++) {
-    size_t n_head_addr = n_idx * c1hwc0;
-    for (size_t c1_idx = 0; c1_idx < c1; c1_idx++) {
-      size_t c1_head_addr = n_head_addr + c1_idx * hw * c0;
-      for (size_t h_idx = 0; h_idx < h; h_idx++) {
-        size_t h_head_addr = c1_head_addr + h_idx * wc0;
-        for (size_t w_idx = 0; w_idx < w; w_idx++) {
-          size_t w_head_addr = h_head_addr + w_idx * c0;
-          for (size_t c0_idx = 0; c0_idx < c0; c0_idx++) {
-            size_t dst_idx = c0_idx + w_head_addr;
-            size_t c_idx = c0_idx + c1_idx * c0;
-            size_t src_idx = n_idx * chw + c_idx * hw + h_idx * w + w_idx;
+  for (int64_t n_idx = 0; n_idx < n; n_idx++) {
+    int64_t n_head_addr = n_idx * c1hwc0;
+    for (int64_t c1_idx = 0; c1_idx < c1; c1_idx++) {
+      int64_t c1_head_addr = n_head_addr + c1_idx * hw * c0;
+      for (int64_t h_idx = 0; h_idx < h; h_idx++) {
+        int64_t h_head_addr = c1_head_addr + h_idx * wc0;
+        for (int64_t w_idx = 0; w_idx < w; w_idx++) {
+          int64_t w_head_addr = h_head_addr + w_idx * c0;
+          for (int64_t c0_idx = 0; c0_idx < c0; c0_idx++) {
+            int64_t dst_idx = c0_idx + w_head_addr;
+            int64_t c_idx = c0_idx + c1_idx * c0;
+            int64_t src_idx = n_idx * chw + c_idx * hw + h_idx * w + w_idx;
             auto pad_zero = c_idx >= c;
             SetData(size, pad_zero, src_idx, dst_idx, args, result);
           }
@@ -1263,17 +1267,17 @@ bool Nc1hwc0ToNchw(const FormatArgs &args, void *result) {
   auto hwc0 = h * wc0;
   auto c1hwc0 = c1 * hwc0;
 
-  for (size_t n_idx = 0; n_idx < n; n_idx++) {
-    size_t n_head_addr = n_idx * chw;
-    for (size_t c_idx = 0; c_idx < c; c_idx++) {
-      size_t c_head_addr = n_head_addr + c_idx * hw;
-      for (size_t h_idx = 0; h_idx < h; h_idx++) {
-        size_t h_head_addr = c_head_addr + h_idx * w;
-        for (size_t w_idx = 0; w_idx < w; w_idx++) {
-          size_t dst_idx = h_head_addr + w_idx;
-          size_t c1_idx = c_idx / c0;
-          size_t c0_idx = c_idx % c0;
-          size_t src_idx = n_idx * c1hwc0 + c1_idx * hwc0 + h_idx * wc0 + w_idx * c0 + c0_idx;
+  for (int64_t n_idx = 0; n_idx < n; n_idx++) {
+    int64_t n_head_addr = n_idx * chw;
+    for (int64_t c_idx = 0; c_idx < c; c_idx++) {
+      int64_t c_head_addr = n_head_addr + c_idx * hw;
+      for (int64_t h_idx = 0; h_idx < h; h_idx++) {
+        int64_t h_head_addr = c_head_addr + h_idx * w;
+        for (int64_t w_idx = 0; w_idx < w; w_idx++) {
+          int64_t dst_idx = h_head_addr + w_idx;
+          int64_t c1_idx = c_idx / c0;
+          int64_t c0_idx = c_idx % c0;
+          int64_t src_idx = n_idx * c1hwc0 + c1_idx * hwc0 + h_idx * wc0 + w_idx * c0 + c0_idx;
           SetData(size, false, src_idx, dst_idx, args, result);
         }
       }
@@ -1302,16 +1306,16 @@ bool NchwToC1hwncoc0(const FormatArgs &args, void *result) {
   auto co = args.device_shape[co_idx];
   auto c0 = args.device_shape[c0_idx];
 
-  for (size_t c1_i = 0; c1_i < c1; c1_i++) {
-    for (size_t h_i = 0; h_i < h; h_i++) {
-      for (size_t w_i = 0; w_i < w; w_i++) {
-        for (size_t n_i = 0; n_i < n; n_i++) {
-          for (size_t co_i = 0; co_i < co; co_i++) {
-            for (size_t c0_i = 0; c0_i < c0; c0_i++) {
-              size_t dst_idx = c1_i * h * w * n * co * c0 + h_i * w * n * co * c0 + w_i * n * co * c0 + n_i * co * c0 +
-                               co_i * c0 + c0_i;
-              size_t c_i = c0_i + c1_i * c0;
-              size_t src_idx = n_i * c * h * w + c_i * h * w + h_i * w + w_i;
+  for (int64_t c1_i = 0; c1_i < c1; c1_i++) {
+    for (int64_t h_i = 0; h_i < h; h_i++) {
+      for (int64_t w_i = 0; w_i < w; w_i++) {
+        for (int64_t n_i = 0; n_i < n; n_i++) {
+          for (int64_t co_i = 0; co_i < co; co_i++) {
+            for (int64_t c0_i = 0; c0_i < c0; c0_i++) {
+              int64_t dst_idx = c1_i * h * w * n * co * c0 + h_i * w * n * co * c0 + w_i * n * co * c0 + n_i * co * c0 +
+                                co_i * c0 + c0_i;
+              int64_t c_i = c0_i + c1_i * c0;
+              int64_t src_idx = n_i * c * h * w + c_i * h * w + h_i * w + w_i;
               auto pad_zero = !(c_i < c && c0_i == co_i);
               SetData(size, pad_zero, src_idx, dst_idx, args, result);
             }
@@ -1341,15 +1345,15 @@ bool C1hwncoc0ToNchw(const FormatArgs &args, void *result) {
   const int c0_idx = 5;
   auto co = args.device_shape[co_idx];
   auto c0 = args.device_shape[c0_idx];
-  for (size_t n_i = 0; n_i < n; n_i++) {
-    for (size_t c_i = 0; c_i < c; c_i++) {
-      for (size_t h_i = 0; h_i < h; h_i++) {
-        for (size_t w_i = 0; w_i < w; w_i++) {
-          size_t dst_idx = n_i * c * h * w + c_i * h * w + h_i * w + w_i;
-          size_t c1_i = c_i / kCubeSize;
-          size_t c0_i = c_i % kCubeSize;
-          size_t co_i = c0_i;
-          size_t src_idx =
+  for (int64_t n_i = 0; n_i < n; n_i++) {
+    for (int64_t c_i = 0; c_i < c; c_i++) {
+      for (int64_t h_i = 0; h_i < h; h_i++) {
+        for (int64_t w_i = 0; w_i < w; w_i++) {
+          int64_t dst_idx = n_i * c * h * w + c_i * h * w + h_i * w + w_i;
+          int64_t c1_i = c_i / kCubeSize;
+          int64_t c0_i = c_i % kCubeSize;
+          int64_t co_i = c0_i;
+          int64_t src_idx =
             c1_i * h * w * n * co * c0 + h_i * w * n * co * c0 + w_i * n * co * c0 + n_i * co * c0 + co_i * c0 + c0_i;
           SetData(size, false, src_idx, dst_idx, args, result);
         }
@@ -1384,26 +1388,26 @@ bool Ndc1hwc0ToNcdhw(const FormatArgs &args, void *result) {
   auto w = args.host_shape[4];
   auto c1 = args.device_shape[2];
   auto c0 = args.device_shape[5];
-  const size_t cdhw = c * d * h * w;
-  const size_t dhw = d * h * w;
-  const size_t hw = h * w;
-  const size_t dc1hwc0 = d * c1 * h * w * c0;
-  const size_t c1hwc0 = c1 * h * w * c0;
-  const size_t hwc0 = h * w * c0;
-  const size_t wc0 = w * c0;
+  const int64_t cdhw = c * d * h * w;
+  const int64_t dhw = d * h * w;
+  const int64_t hw = h * w;
+  const int64_t dc1hwc0 = d * c1 * h * w * c0;
+  const int64_t c1hwc0 = c1 * h * w * c0;
+  const int64_t hwc0 = h * w * c0;
+  const int64_t wc0 = w * c0;
 
-  for (size_t n_i = 0; n_i < n; n_i++) {
-    size_t n_head = n_i * cdhw;
-    for (size_t c_i = 0; c_i < c; c_i++) {
-      size_t c_head = n_head + c_i * dhw;
-      for (size_t d_i = 0; d_i < d; d_i++) {
-        size_t d_head = c_head + d_i * hw;
-        for (size_t h_i = 0; h_i < h; h_i++) {
-          size_t h_head = d_head + h_i * w;
-          for (size_t w_i = 0; w_i < w; w_i++) {
-            size_t dst_i = h_head + w_i;
-            size_t c1_i = c_i / c0;
-            size_t c0_i = c_i % c0;
+  for (int64_t n_i = 0; n_i < n; n_i++) {
+    int64_t n_head = n_i * cdhw;
+    for (int64_t c_i = 0; c_i < c; c_i++) {
+      int64_t c_head = n_head + c_i * dhw;
+      for (int64_t d_i = 0; d_i < d; d_i++) {
+        int64_t d_head = c_head + d_i * hw;
+        for (int64_t h_i = 0; h_i < h; h_i++) {
+          int64_t h_head = d_head + h_i * w;
+          for (int64_t w_i = 0; w_i < w; w_i++) {
+            int64_t dst_i = h_head + w_i;
+            int64_t c1_i = c_i / c0;
+            int64_t c0_i = c_i % c0;
             auto src_idx = n_i * dc1hwc0 + d_i * c1hwc0 + c1_i * hwc0 + h_i * wc0 + w_i * c0 + c0_i;
             SetData(size, false, src_idx, dst_i, args, result);
           }
@@ -1440,28 +1444,28 @@ bool NcdhwToNdc1hwc0(const FormatArgs &args, void *result) {
   auto w = args.host_shape[4];
   auto c0 = kCubeSize;
   auto c1 = DivCeil(c, c0);
-  const size_t cdhw = c * d * h * w;
-  const size_t dhw = d * h * w;
-  const size_t hw = h * w;
-  const size_t dc1hwc0 = d * c1 * h * w * c0;
-  const size_t c1hwc0 = c1 * h * w * c0;
-  const size_t hwc0 = h * w * c0;
-  const size_t wc0 = w * c0;
+  const int64_t cdhw = c * d * h * w;
+  const int64_t dhw = d * h * w;
+  const int64_t hw = h * w;
+  const int64_t dc1hwc0 = d * c1 * h * w * c0;
+  const int64_t c1hwc0 = c1 * h * w * c0;
+  const int64_t hwc0 = h * w * c0;
+  const int64_t wc0 = w * c0;
 
-  for (size_t n_i = 0; n_i < n; n_i++) {
-    size_t n_head = n_i * dc1hwc0;
-    for (size_t d_i = 0; d_i < d; d_i++) {
-      size_t d_head = n_head + d_i * c1hwc0;
-      for (size_t c1_i = 0; c1_i < c1; c1_i++) {
-        size_t c1_head = d_head + c1_i * hwc0;
-        for (size_t h_i = 0; h_i < h; h_i++) {
-          size_t h_head = c1_head + h_i * wc0;
-          for (size_t w_i = 0; w_i < w; w_i++) {
-            size_t w_head = h_head + w_i * c0;
-            for (size_t c0_i = 0; c0_i < c0; c0_i++) {
-              size_t dst_i = c0_i + w_head;
-              size_t c_i = c0_i + c1_i * c0;
-              size_t src_i = n_i * cdhw + c_i * dhw + d_i * hw + h_i * w + w_i;
+  for (int64_t n_i = 0; n_i < n; n_i++) {
+    int64_t n_head = n_i * dc1hwc0;
+    for (int64_t d_i = 0; d_i < d; d_i++) {
+      int64_t d_head = n_head + d_i * c1hwc0;
+      for (int64_t c1_i = 0; c1_i < c1; c1_i++) {
+        int64_t c1_head = d_head + c1_i * hwc0;
+        for (int64_t h_i = 0; h_i < h; h_i++) {
+          int64_t h_head = c1_head + h_i * wc0;
+          for (int64_t w_i = 0; w_i < w; w_i++) {
+            int64_t w_head = h_head + w_i * c0;
+            for (int64_t c0_i = 0; c0_i < c0; c0_i++) {
+              int64_t dst_i = c0_i + w_head;
+              int64_t c_i = c0_i + c1_i * c0;
+              int64_t src_i = n_i * cdhw + c_i * dhw + d_i * hw + h_i * w + w_i;
               auto pad_zero = c_i >= c;
               SetData(size, pad_zero, src_i, dst_i, args, result);
             }
@@ -1499,7 +1503,7 @@ bool NcdhwToFracZ3D(const FormatArgs &args, void *result) {
   auto w = args.host_shape[4];
 
   auto n1n0 = DivCeil(n, kCubeSize) * kCubeSize;
-  const size_t c0 = 16;
+  const int64_t c0 = 16;
   auto c1 = DivCeil(c, c0);
   auto hw = h * w;
   auto dhw = d * hw;
@@ -1509,15 +1513,15 @@ bool NcdhwToFracZ3D(const FormatArgs &args, void *result) {
   auto hwn1n0c0 = h * wn1n0c0;
   auto c1hwn1n0c0 = c1 * hwn1n0c0;
 
-  for (size_t d_i = 0; d_i < d; d_i++) {
-    for (size_t c1_i = 0; c1_i < c1; c1_i++) {
-      for (size_t h_i = 0; h_i < h; h_i++) {
-        for (size_t w_i = 0; w_i < w; w_i++) {
-          for (size_t n1n0_i = 0; n1n0_i < n1n0; n1n0_i++) {
-            for (size_t c0_i = 0; c0_i < c0; c0_i++) {
+  for (int64_t d_i = 0; d_i < d; d_i++) {
+    for (int64_t c1_i = 0; c1_i < c1; c1_i++) {
+      for (int64_t h_i = 0; h_i < h; h_i++) {
+        for (int64_t w_i = 0; w_i < w; w_i++) {
+          for (int64_t n1n0_i = 0; n1n0_i < n1n0; n1n0_i++) {
+            for (int64_t c0_i = 0; c0_i < c0; c0_i++) {
               auto dst_i = d_i * c1hwn1n0c0 + c1_i * hwn1n0c0 + h_i * wn1n0c0 + w_i * n1n0c0 + n1n0_i * c0 + c0_i;
               // ncdhw
-              size_t src_i = n1n0_i * cdhw + (c1_i * c0 + c0_i) * dhw + d_i * hw + h_i * w + w_i;
+              int64_t src_i = n1n0_i * cdhw + (c1_i * c0 + c0_i) * dhw + d_i * hw + h_i * w + w_i;
               auto pad_zero = ((c1_i * c0 + c0_i) >= c) || (n1n0_i >= n);
               SetData(size, pad_zero, src_i, dst_i, args, result);
             }
@@ -1563,20 +1567,20 @@ bool FracZ3DToNcdhw(const FormatArgs &args, void *result) {
   auto dhw = d * hw;
   auto cdhw = c * dhw;
 
-  for (size_t n_i = 0; n_i < n; n_i++) {
-    size_t n_head = n_i * cdhw;
-    for (size_t c_i = 0; c_i < c; c_i++) {
-      size_t c_head = n_head + c_i * dhw;
-      for (size_t d_i = 0; d_i < d; d_i++) {
-        size_t d_head = c_head + d_i * hw;
-        for (size_t h_i = 0; h_i < h; h_i++) {
-          size_t h_head = d_head + h_i * w;
-          for (size_t w_i = 0; w_i < w; w_i++) {
-            size_t dst_i = h_head + w_i;
-            size_t c1_i = c_i / c0;
-            size_t c0_i = c_i % c0;
-            size_t nc_i = n_i;
-            size_t src_i = d_i * c1hwn1n0c0 + c1_i * hwn1n0c0 + h_i * wn1n0c0 + w_i * n1n0c0 + nc_i * c0 + c0_i;
+  for (int64_t n_i = 0; n_i < n; n_i++) {
+    int64_t n_head = n_i * cdhw;
+    for (int64_t c_i = 0; c_i < c; c_i++) {
+      int64_t c_head = n_head + c_i * dhw;
+      for (int64_t d_i = 0; d_i < d; d_i++) {
+        int64_t d_head = c_head + d_i * hw;
+        for (int64_t h_i = 0; h_i < h; h_i++) {
+          int64_t h_head = d_head + h_i * w;
+          for (int64_t w_i = 0; w_i < w; w_i++) {
+            int64_t dst_i = h_head + w_i;
+            int64_t c1_i = c_i / c0;
+            int64_t c0_i = c_i % c0;
+            int64_t nc_i = n_i;
+            int64_t src_i = d_i * c1hwn1n0c0 + c1_i * hwn1n0c0 + h_i * wn1n0c0 + w_i * n1n0c0 + nc_i * c0 + c0_i;
             SetData(size, false, src_i, dst_i, args, result);
           }
         }
@@ -1601,18 +1605,17 @@ bool NchwFracZTransWithGroups(const FormatArgs &args, void *result, bool to_devi
   auto c_dim = args.host_shape[kC];
   auto h_dim = args.host_shape[kH];
   auto w_dim = args.host_shape[kW];
-  size_t d_dim = 1;
-  size_t group_size = LongToSize(groups);
+  int64_t d_dim = 1;
   auto cin_ori = c_dim;
-  auto cout_ori = n_dim / group_size;
+  auto cout_ori = n_dim / groups;
   if (cin_ori == 0 || cout_ori == 0) {
     MS_LOG(ERROR) << "cin_ori, cout_ori must not equal to 0";
     return false;
   }
-  size_t e_mult = std::min(Lcm(Lcm(cin_ori, kCubeSize) / cin_ori, Lcm(cout_ori, kCubeSize) / cout_ori), group_size);
-  size_t cin_opt = DivCeil(e_mult * cin_ori, kCubeSize) * kCubeSize;
-  size_t cout_opt = DivCeil(e_mult * cout_ori, kCubeSize) * kCubeSize;
-  size_t c1_dim = cin_opt / kCubeSize;
+  int64_t e_mult = std::min(Lcm(Lcm(cin_ori, kCubeSize) / cin_ori, Lcm(cout_ori, kCubeSize) / cout_ori), groups);
+  int64_t cin_opt = DivCeil(e_mult * cin_ori, kCubeSize) * kCubeSize;
+  int64_t cout_opt = DivCeil(e_mult * cout_ori, kCubeSize) * kCubeSize;
+  int64_t c1_dim = cin_opt / kCubeSize;
   size_t dst_size = to_device ? GetShapeSize(args.device_shape) * size : GetShapeSize(args.host_shape) * size;
   if (dst_size == 0) {
     return true;
@@ -1622,23 +1625,23 @@ bool NchwFracZTransWithGroups(const FormatArgs &args, void *result, bool to_devi
     MS_LOG(ERROR) << "memset failed";
     return false;
   }
-  for (size_t g = 0; g < group_size; ++g) {
-    for (size_t d = 0; d < d_dim; ++d) {
-      for (size_t c = 0; c < c_dim; ++c) {
-        for (size_t h = 0; h < h_dim; ++h) {
-          for (size_t w = 0; w < w_dim; ++w) {
-            for (size_t n = 0; n < cout_ori; ++n) {
-              size_t e_val = g % e_mult;
-              size_t dst_ci = e_val * cin_ori + c;
-              size_t dst_co = e_val * cout_ori + n;
-              size_t src_co = g * cout_ori + n;
-              size_t temporary = dst_ci % kCubeSize;
-              size_t dev_idx = (g / e_mult) * d_dim * c1_dim * h_dim * w_dim * cout_opt * kCubeSize +
+  for (int64_t g = 0; g < groups; ++g) {
+    for (int64_t d = 0; d < d_dim; ++d) {
+      for (int64_t c = 0; c < c_dim; ++c) {
+        for (int64_t h = 0; h < h_dim; ++h) {
+          for (int64_t w = 0; w < w_dim; ++w) {
+            for (int64_t n = 0; n < cout_ori; ++n) {
+              int64_t e_val = g % e_mult;
+              int64_t dst_ci = e_val * cin_ori + c;
+              int64_t dst_co = e_val * cout_ori + n;
+              int64_t src_co = g * cout_ori + n;
+              int64_t temporary = dst_ci % kCubeSize;
+              int64_t dev_idx = (g / e_mult) * d_dim * c1_dim * h_dim * w_dim * cout_opt * kCubeSize +
                                d * c1_dim * h_dim * w_dim * cout_opt * kCubeSize +
                                (dst_ci / kCubeSize) * h_dim * w_dim * cout_opt * kCubeSize +
                                h * w_dim * cout_opt * kCubeSize + w * cout_opt * kCubeSize + dst_co * kCubeSize +
                                temporary;
-              size_t hst_idx =
+              int64_t hst_idx =
                 src_co * c_dim * d_dim * h_dim * w_dim + c * d_dim * h_dim * w_dim + d * h_dim * w_dim + h * w_dim + w;
               if (to_device) {
                 SetData(size, false, hst_idx, dev_idx, args, result);

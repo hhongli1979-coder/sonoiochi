@@ -45,7 +45,7 @@ void SetAttrForSplitVNode(const AnfNodePtr &splitv, const std::vector<int64_t> &
   AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue(num_split), splitv);
 }
 
-size_t GetSmallSplitSize(const AnfNodePtr &split_node, int64_t split_dim, int64_t num_split) {
+int64_t GetSmallSplitSize(const AnfNodePtr &split_node, int64_t split_dim, int64_t num_split) {
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(split_node, 0);
   if (split_dim < 0) {
     split_dim += SizeToLong(input_shape.size());
@@ -56,7 +56,7 @@ size_t GetSmallSplitSize(const AnfNodePtr &split_node, int64_t split_dim, int64_
   if (num_split == 0) {
     MS_LOG(EXCEPTION) << "Divisor 'num_split' should not be 0.";
   }
-  return input_shape[LongToSize(split_dim)] / LongToSize(num_split);
+  return input_shape[LongToSize(split_dim)] / num_split;
 }
 
 void AddNewOutputs(const FuncGraphPtr &func_graph, const AnfNodePtr &new_splitv, int64_t outputs_num,
@@ -79,15 +79,14 @@ AnfNodePtr CreateTupleGetItem(const FuncGraphPtr &func_graph, const AnfNodePtr &
 }
 
 void CreateOutputShapeAndTypeId(const CNodePtr &origin_cnode, int64_t split_dim, int64_t split_size, int64_t num_split,
-                                std::vector<TypeId> *new_type_ids,
-                                std::vector<std::vector<size_t>> *new_output_shapes) {
+                                std::vector<TypeId> *new_type_ids, std::vector<ShapeVector> *new_output_shapes) {
   MS_EXCEPTION_IF_NULL(new_type_ids);
   MS_EXCEPTION_IF_NULL(new_output_shapes);
   auto output_shape = AnfAlgo::GetOutputInferShape(origin_cnode, 0);
   if (split_dim < 0) {
     split_dim += SizeToLong(output_shape.size());
   }
-  output_shape[LongToSize(split_dim)] = LongToSize(split_size);
+  output_shape[LongToSize(split_dim)] = split_size;
   TypeId type_id = AnfAlgo::GetOutputInferDataType(origin_cnode, 0);
   for (int64_t i = 0; i < num_split; ++i) {
     new_type_ids->emplace_back(type_id);
@@ -103,7 +102,7 @@ void SetAttrAndAbstractForBaseSplitv(const CNodePtr &origin_cnode, const CNodePt
   auto output_shape = AnfAlgo::GetOutputInferShape(origin_cnode, 0);
   TypeId type_id = AnfAlgo::GetOutputInferDataType(origin_cnode, 0);
   std::vector<TypeId> base_type_ids(num_split, type_id);
-  std::vector<std::vector<size_t>> base_output_shapes_base;
+  std::vector<ShapeVector> base_output_shapes_base;
   if (split_dim < 0) {
     split_dim += SizeToLong(output_shape.size());
   }
@@ -127,11 +126,11 @@ AnfNodePtr SplitFission::DoFission(const FuncGraphPtr &func_graph, const CNodePt
   CNodePtr base_splitv = CreateBaseSplitVNode(func_graph, cnode);
 
   // Create new size_splits for "size_splits" attr of each new Splitv node which has full inputs.
-  auto small_split_size = SizeToLong(GetSmallSplitSize(cnode, split_dim, num_split));
+  auto small_split_size = GetSmallSplitSize(cnode, split_dim, num_split);
   std::vector<int64_t> size_splits_new(divisor, small_split_size);
   // Create new output shape and new output type id for each new Splitv node which has full inputs.
   std::vector<TypeId> new_type_ids;
-  std::vector<std::vector<size_t>> new_output_shapes;
+  std::vector<ShapeVector> new_output_shapes;
   CreateOutputShapeAndTypeId(cnode, split_dim, small_split_size, divisor, &new_type_ids, &new_output_shapes);
 
   // Create make_tuple input to create a make_tuple for replacing the old Split node.
@@ -163,7 +162,7 @@ AnfNodePtr SplitFission::DoFission(const FuncGraphPtr &func_graph, const CNodePt
       SetAttrForSplitVNode(new_splitv, size_splits_new_last, split_dim, last_node_num_split);
       // Create new output shape and new output type id for the last Splitv node
       std::vector<TypeId> last_new_type_ids;
-      std::vector<std::vector<size_t>> last_new_output_shapes;
+      std::vector<ShapeVector> last_new_output_shapes;
       CreateOutputShapeAndTypeId(cnode, split_dim, small_split_size, last_node_num_split, &last_new_type_ids,
                                  &last_new_output_shapes);
       AnfAlgo::SetOutputInferTypeAndShape(last_new_type_ids, last_new_output_shapes, new_splitv.get());

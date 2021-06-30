@@ -42,7 +42,7 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &co
   std::vector<std::string> outputs_device_format;
   std::vector<TypeId> inputs_device_type;
   std::vector<TypeId> outputs_device_type;
-  std::vector<std::vector<size_t>> outputs_shape;
+  std::vector<ShapeVector> outputs_shape;
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
   for (size_t idx = start_index; idx <= end_index; ++idx) {
     auto cnode = communication_op_info.communication_op_nodes[idx];
@@ -62,7 +62,7 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &co
       for (size_t output_index = 0; output_index < output_num; ++output_index) {
         outputs_device_format.push_back(AnfAlgo::GetOutputFormat(cnode, output_index));
         outputs_device_type.push_back(AnfAlgo::GetOutputDeviceDataType(cnode, output_index));
-        std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(cnode, output_index);
+        ShapeVector shape = AnfAlgo::GetOutputInferShape(cnode, output_index);
         if (!shape.empty()) {
           shape[0] /= rank_size_t;
         }
@@ -323,12 +323,12 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   size_t rank_size_t = LongToSize(rank_size);
   size_t output_num = node_num * rank_size_t;
   std::vector<TypeId> dtypes(output_num, AnfAlgo::GetOutputInferDataType(final_node, 0));
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<ShapeVector> shapes;
   for (size_t i = 0; i < rank_size_t; ++i) {
     for (size_t idx = start_index; idx <= end_index; ++idx) {
       auto input_node = communication_op_info.communication_op_nodes[idx];
       MS_EXCEPTION_IF_NULL(input_node);
-      std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(input_node, 0);
+      ShapeVector shape = AnfAlgo::GetOutputInferShape(input_node, 0);
       if (!shape.empty()) {
         shape[0] /= rank_size_t;
       }

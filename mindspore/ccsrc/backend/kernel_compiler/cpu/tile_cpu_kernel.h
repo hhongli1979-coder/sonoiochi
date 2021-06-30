@@ -44,8 +44,8 @@ class TileCPUKernel : public CPUKernel {
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
-  std::vector<size_t> x_shape_;
-  std::vector<size_t> y_shape_;
+  ShapeVector x_shape_;
+  ShapeVector y_shape_;
   std::vector<int> multiples_;
   TypeId dtype_{kTypeUnknown};
   using TypeKernel =

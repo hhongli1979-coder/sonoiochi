@@ -71,8 +71,8 @@ class CumSumCPUKernel : public CPUKernel {
   void CumSumKernel(const T *input, T *output, size_t dim0, size_t dim1, size_t dim2, size_t stride, size_t stride2,
                     size_t start, size_t end);
 
-  std::vector<size_t> shape_;
-  std::vector<size_t> dst_shape;
+  ShapeVector shape_;
+  ShapeVector dst_shape;
   size_t input_size_0_;
   size_t stride_;
   size_t stride2_;

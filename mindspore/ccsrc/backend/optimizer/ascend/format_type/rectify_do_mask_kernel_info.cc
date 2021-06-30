@@ -60,7 +60,7 @@ const AnfNodePtr RectifyDoMaskKernelInfo::Process(const FuncGraphPtr &graph, con
       do_mask_node_list.push_back(output_cnode);
     }
   }
-  std::vector<size_t> input_shape;
+  ShapeVector input_shape;
   for (const auto &output_node : do_mask_node_list) {
     if (input_shape.empty()) {
       input_shape = AnfAlgo::GetPrevNodeOutputInferShape(output_node, 0);

@@ -506,7 +506,7 @@ bool UbPatternFusion::ReplaceFusionOp(std::unordered_map<int64_t, BufferFusionIn
   AnfAlgo::SetSelectKernelBuildInfo(buffer_fusion_info.kernel_build_info, buffer_fusion.get());
   // Set abstract of fusion_op node
   std::vector<TypeId> types;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<ShapeVector> shapes;
   for (const auto &out_node : buffer_fusion_info.outputs_list) {
     size_t out_num = AnfAlgo::GetOutputTensorNum(out_node);
     for (size_t idx = 0; idx < out_num; ++idx) {

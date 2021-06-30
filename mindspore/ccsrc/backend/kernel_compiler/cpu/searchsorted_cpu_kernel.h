@@ -39,9 +39,9 @@ class SearchSortedCPUKernel : public CPUKernel {
   void CheckParam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   bool right_{false};
-  std::vector<size_t> sequence_shape_;
-  std::vector<size_t> values_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector sequence_shape_;
+  ShapeVector values_shape_;
+  ShapeVector output_shape_;
   size_t search_len;
 };
 

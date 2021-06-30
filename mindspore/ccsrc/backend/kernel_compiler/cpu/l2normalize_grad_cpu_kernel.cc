@@ -68,7 +68,7 @@ bool L2NormalizeGradCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs,
 }
 
 template <typename T>
-void L2NormalizeGradCPUKernel<T>::CheckInputShape(const std::vector<size_t> &output_shape) {
+void L2NormalizeGradCPUKernel<T>::CheckInputShape(const ShapeVector &output_shape) {
   for (const auto &shape : input_shape_list_) {
     if (output_shape != shape) {
       MS_LOG(EXCEPTION) << "Input shape and output shape should be same.";
@@ -116,7 +116,7 @@ template <typename T>
 void L2NormalizeGradCPUKernel<T>::GetVector(std::vector<T> *x_vector, const std::vector<size_t> &high_dim_index,
                                             const T *x) {
   auto x_shape = input_shape_list_[0];
-  for (size_t i = 0; i < x_shape[axis_]; i++) {
+  for (size_t i = 0; i < LongToSize(x_shape[axis_]); i++) {
     size_t oneDimIndex = 0;
     std::vector<size_t> tmp_high_dim_index = high_dim_index;
     tmp_high_dim_index[axis_] = i;

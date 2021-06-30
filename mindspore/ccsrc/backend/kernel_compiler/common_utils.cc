@@ -481,7 +481,7 @@ std::string GetProcessor(const AnfNodePtr &anf_node) {
   return device;
 }
 
-bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b) {
+bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) {
   if (shape_a.size() != shape_b.size()) {
     return false;
   }
@@ -844,7 +844,7 @@ void ComputeInterpolationWeights(const size_t out_size, const size_t in_size, co
   }
 }
 
-bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int64_t *size_i) {
+bool GetShapeSize(const ShapeVector &shape, const TypePtr &type_ptr, int64_t *size_i) {
   MS_EXCEPTION_IF_NULL(type_ptr);
   size_t type_byte = GetTypeByte(type_ptr);
   if (type_byte == 0) {
@@ -855,11 +855,6 @@ bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int
   }
   size_i[0] = LongMulWithOverflowCheck(size_i[0], SizeToInt(type_byte));
   return true;
-}
-
-void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape) {
-  MS_EXCEPTION_IF_NULL(long_shape);
-  std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
 }
 
 void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,

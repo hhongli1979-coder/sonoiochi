@@ -54,10 +54,10 @@ class FedAvgKernel : public AggregationKernel {
       return;
     }
     cnode_weight_idx_ = kNameToIdxMap.at(cnode_name).at("inputs").at("weight");
-    std::vector<size_t> weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, cnode_weight_idx_);
-    size_t weight_size =
-      std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::multiplies<size_t>());
-    size_t new_weight_size = weight_size;
+    ShapeVector weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, cnode_weight_idx_);
+    int64_t weight_size =
+      std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::multiplies<int64_t>());
+    int64_t new_weight_size = weight_size;
 
     input_size_list_.push_back(weight_size);
     input_size_list_.push_back(sizeof(size_t));

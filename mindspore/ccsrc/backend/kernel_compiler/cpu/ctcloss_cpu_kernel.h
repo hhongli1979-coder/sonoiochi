@@ -55,9 +55,9 @@ class CTCLossCPUKernel : public CPUKernel {
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
-  std::vector<size_t> probs_shape_;
-  std::vector<size_t> indice_dims_;
-  std::vector<size_t> labels_dims_;
+  ShapeVector probs_shape_;
+  ShapeVector indice_dims_;
+  ShapeVector labels_dims_;
   size_t num_class_;
   size_t max_time_;
   size_t batch_size_;

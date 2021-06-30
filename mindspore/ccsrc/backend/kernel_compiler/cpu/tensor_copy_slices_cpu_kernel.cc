@@ -29,10 +29,6 @@ void TensorCopySlicesCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   auto update_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
 
-  CastShapeSizeToLong(input_shape, &input_shape_);
-  CastShapeSizeToLong(update_shape, &update_shape_);
-  CastShapeSizeToLong(output_shape, &output_shape_);
-
   auto begin = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
   auto end = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
   auto stride = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);

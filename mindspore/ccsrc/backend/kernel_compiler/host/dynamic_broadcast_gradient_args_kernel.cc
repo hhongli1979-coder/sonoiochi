@@ -125,8 +125,8 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
     MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but " << shape_x.size() << "-D.";
   }
 
-  size_t x_num = shape_x[0];
-  std::vector<int64_t> x{SizeToLong(x_num)};
+  auto x_num = shape_x[0];
+  std::vector<int64_t> x{x_num};
 
   auto x_shape_value = std::make_shared<tensor::Tensor>(type_x, x);
   x_shape_value->set_device_address(address_x);
@@ -138,7 +138,7 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
   return input_shape;
 }
 
-size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64_t>> &grad_reduce_idx, size_t index,
+int64_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64_t>> &grad_reduce_idx, size_t index,
                       size_t input_num) {
   std::vector<int64_t> output;
   size_t idx_num = grad_reduce_idx[index].size();
@@ -150,7 +150,7 @@ size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64
   auto out_addr = AnfAlgo::GetOutputAddr(cnode, index);
   MS_EXCEPTION_IF_NULL(out_addr);
 
-  size_t out_size = idx_num;
+  int64_t out_size = SizeToLong(idx_num);
   if (idx_num == 0) {
     out_size = input_num;
     for (size_t k = 0; k < input_num; ++k) {
@@ -158,12 +158,12 @@ size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64
     }
   }
 
-  std::vector<int64_t> out_shape{SizeToLong(out_size)};
+  std::vector<int64_t> out_shape{out_size};
   auto output_type = TypeId::kNumberTypeInt64;
   auto tensor_for_sync = std::make_shared<tensor::Tensor>(output_type, out_shape);
 
   auto data_ptr = static_cast<int64_t *>(tensor_for_sync->data_c());
-  for (size_t i = 0; i < out_size; ++i) {
+  for (auto i = 0; i < out_size; ++i) {
     MS_LOG(DEBUG) << "DEBUG r" << index << "_output_shape[" << i << "]:" << output[i];
     *(data_ptr + i) = output[i];
   }
@@ -191,8 +191,8 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
   auto r0_size = SetOutputValue(cnode, grad_reduce_idx, 0, input_shapes[0].size());
   auto r1_size = SetOutputValue(cnode, grad_reduce_idx, 1, input_shapes[1].size());
 
-  std::vector<size_t> r0_shp{r0_size};
-  std::vector<size_t> r1_shp{r1_size};
+  ShapeVector r0_shp{r0_size};
+  ShapeVector r1_shp{r1_size};
   auto output_type = TypeId::kNumberTypeInt64;
   AnfAlgo::SetOutputInferTypeAndShape({output_type, output_type}, {r0_shp, r1_shp}, cnode.get());
   MS_LOG(INFO) << "Execute DynamicBroadcastGradientArgsKernel End";

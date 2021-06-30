@@ -24,9 +24,9 @@ namespace kernel {
 namespace ps {
 void EmbeddingLookUpProxyKernel::InitKernel(const CNodePtr &kernel_node) {
   EmbeddingLookUpCPUKernel::InitKernel(kernel_node);
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  auto input_shape = CPUKernelUtils::ConvertShapeType(AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
+  auto indices_shape = CPUKernelUtils::ConvertShapeType(AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1));
+  auto output_shape = CPUKernelUtils::ConvertShapeType(AnfAlgo::GetOutputInferShape(kernel_node, 0));
   size_t axis = kShape2dDims - input_shape.size();
   for (auto dim : input_shape) {
     input_dims_ *= dim;

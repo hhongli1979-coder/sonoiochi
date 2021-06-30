@@ -52,7 +52,7 @@ const std::string ToShortString(const TypeId &typeId) {
 }
 
 void PrintKernelFormatAndType(std::ostringstream &buffer, const std::string &fmt, const TypeId &type,
-                              const std::vector<size_t> &shape) {
+                              const ShapeVector &shape) {
   buffer << "<" << ToShortString(type);
   if (!fmt.empty()) {
     buffer << "x" << fmt << shape;

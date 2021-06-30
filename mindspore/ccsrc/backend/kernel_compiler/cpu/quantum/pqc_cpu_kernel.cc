@@ -154,11 +154,11 @@ void PQCCPUKernel::InitPQCStructure(const CNodePtr &kernel_node) {
 
 void PQCCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> encoder_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> ansatz_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> result_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  std::vector<size_t> encoder_g_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 1);
-  std::vector<size_t> ansatz_g_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 2);
+  auto encoder_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto ansatz_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto result_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto encoder_g_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 1);
+  auto ansatz_g_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 2);
 
   if (encoder_shape.size() != 2 || ansatz_shape.size() != 1 || result_shape.size() != 2 ||
       encoder_g_shape.size() != 3 || ansatz_g_shape.size() != 3) {

@@ -40,7 +40,7 @@ void MaxPoolingGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
   std::vector<int> padding_r;
   const std::string pad_mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
-  kernel_size_ = {IntToSize(kernel_sizes[2]), IntToSize(kernel_sizes[3])};
+  kernel_size_ = {static_cast<int64_t>(kernel_sizes[2]), static_cast<int64_t>(kernel_sizes[3])};
   stride_.push_back(strides[2]);
   stride_.push_back(strides[3]);
   std::vector<int> dummy_dilation{1, 1};
@@ -77,21 +77,21 @@ void MaxPoolingGradCPUKernel::RowPoolingGrad(const float *input, float *output, 
 }
 
 void MaxPoolingGradCPUKernel::ChannelPoolingGrad(const float *input, const float *diff, float *output) {
-  int src_width = SizeToInt(src_shape_[3]);
-  int src_height = SizeToInt(src_shape_[2]);
+  int src_width = LongToInt(src_shape_[3]);
+  int src_height = LongToInt(src_shape_[2]);
   std::vector<std::pair<size_t, float>> row_max_pair(src_shape_[3]);
   std::vector<std::pair<size_t, size_t>> box(2);
   int h_start = -padding_l_[0];
   size_t diff_index = 0;
-  for (size_t h = 0; h < dst_shape_[2]; ++h) {
+  for (int64_t h = 0; h < dst_shape_[2]; ++h) {
     box[0].first = IntToSize(std::max(h_start, 0));
     box[0].second = IntToSize(std::min(h_start + SizeToInt(kernel_size_[0]), src_height));
-    for (size_t w = 0; w < src_shape_[3]; ++w) {
+    for (size_t w = 0; w < LongToSize(src_shape_[3]); ++w) {
       row_max_pair[w].first = 0;
       row_max_pair[w].second = 0;
     }
     int w_start = -padding_l_[1];
-    for (size_t w = 0; w < dst_shape_[3]; ++w) {
+    for (int64_t w = 0; w < dst_shape_[3]; ++w) {
       box[1].first = IntToSize(std::max(w_start, 0));
       box[1].second = IntToSize(std::min(w_start + SizeToInt(kernel_size_[1]), src_width));
       RowPoolingGrad(input, output, diff[diff_index], box, &row_max_pair);
@@ -118,8 +118,8 @@ bool MaxPoolingGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inpu
   }
   size_t src_wh = src_shape_[2] * src_shape_[3];
   size_t dst_wh = dst_shape_[2] * dst_shape_[3];
-  for (size_t n = 0; n < src_shape_[0]; ++n) {
-    for (size_t c = 0; c < src_shape_[1]; ++c) {
+  for (int64_t n = 0; n < src_shape_[0]; ++n) {
+    for (int64_t c = 0; c < src_shape_[1]; ++c) {
       ChannelPoolingGrad(input, diff, output);
       input = input + src_wh;
       output = output + src_wh;

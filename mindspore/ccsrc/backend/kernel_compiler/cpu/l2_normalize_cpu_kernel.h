@@ -39,12 +39,12 @@ class L2NormalizeCPUKernel : public CPUKernel {
   void CalcDenominator(const T *input_addr, const size_t reduce_size, const int dims,
                        std::unique_ptr<T[]> *denominator_addr);
 
-  void CalcOutput(const T *input_addr, const std::vector<size_t> reduce_shape, const size_t output_size, T *output_addr,
+  void CalcOutput(const T *input_addr, const ShapeVector reduce_shape, const size_t output_size, T *output_addr,
                   std::unique_ptr<T[]> const &denominator_addr);
 
  private:
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_;
+  ShapeVector output_shape_;
   T epsilon_;
   int axis_;
   void CheckParam(const CNodePtr &kernel_node);

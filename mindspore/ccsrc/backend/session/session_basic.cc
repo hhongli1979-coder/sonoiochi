@@ -428,7 +428,7 @@ void CheckInputTensorShape(const TensorPtr &tensor, const CNodePtr &kernel, size
                       << "] of kernel: " << AnfAlgo::GetCNodeName(kernel);
   }
   for (size_t i = 0; i < tensor_shape.size(); i++) {
-    if (tensor_shape[i] < 0 || static_cast<size_t>(tensor_shape[i]) != input_shape[i]) {
+    if (tensor_shape[i] < 0 || tensor_shape[i] != input_shape[i]) {
       MS_LOG(EXCEPTION) << "The input tensor's shape: " << tensor_shape
                         << " is not equal to expected shape: " << input_shape << " for input[" << input_index
                         << "] of kernel: " << AnfAlgo::GetCNodeName(kernel);
@@ -1199,7 +1199,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
                           << ", parameter: " << param->fullname_with_scope();
       }
       for (size_t i = 0; i < input_shape.size(); i += 1) {
-        if (input_shape[i] < 0 || static_cast<size_t>(input_shape[i]) != param_shape[i]) {
+        if (input_shape[i] < 0 || input_shape[i] != param_shape[i]) {
           MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
                             << ", parameter: " << param->fullname_with_scope();
         }
@@ -1650,13 +1650,10 @@ void SessionBasic::GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::Ten
     }
     auto parameter = kernel_graph_inputs[i]->cast<ParameterPtr>();
     if (!AnfAlgo::IsParameterWeight(parameter)) {
-      vector<int64_t> input_shape;
       auto parameter_shape = AnfAlgo::GetOutputDeviceShape(parameter, 0);
-      (void)std::transform(parameter_shape.begin(), parameter_shape.end(), std::back_inserter(input_shape),
-                           [](const size_t dim) { return SizeToLong(dim); });
       auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(parameter);
       auto data_type = kernel_build_info->GetOutputDeviceType(0);
-      auto ms_tensor = std::make_shared<tensor::Tensor>(data_type, input_shape);
+      auto ms_tensor = std::make_shared<tensor::Tensor>(data_type, parameter_shape);
       inputs->push_back(ms_tensor);
       inputs_name->push_back(parameter->name());
     }
@@ -1989,7 +1986,7 @@ void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr
       idx->set_abstract(std::make_shared<abstract::AbstractScalar>(imm));
       auto getitem = graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx});
       std::vector<TypeId> types = {AnfAlgo::GetOutputInferDataType(cnode, output_index)};
-      std::vector<std::vector<size_t>> shapes = {AnfAlgo::GetOutputInferShape(cnode, output_index)};
+      std::vector<ShapeVector> shapes = {AnfAlgo::GetOutputInferShape(cnode, output_index)};
       AnfAlgo::SetOutputInferTypeAndShape(types, shapes, getitem.get());
       make_tuple_inputs.push_back(getitem);
     }

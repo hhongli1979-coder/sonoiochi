@@ -53,7 +53,7 @@ void SetAkgAttrsForFive2Four(const AnfNodePtr &anf_node) {
   std::vector<std::string> output_names = {"output"};
   AnfAlgo::SetNodeAttr("input_names", MakeValue(input_names), anf_node);
   AnfAlgo::SetNodeAttr("output_names", MakeValue(output_names), anf_node);
-  std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(anf_node, 0);
+  ShapeVector origin_shape = AnfAlgo::GetOutputInferShape(anf_node, 0);
   if (origin_shape.size() != kShape4dDims) {
     MS_LOG(EXCEPTION) << "The dim of origin_shape is not equal to 4, but it's dim is " << origin_shape.size() << ".";
   }
@@ -115,8 +115,8 @@ void SetAkgAttrsForBNGrad2(const AnfNodePtr &anf_node) {
     MS_LOG(EXCEPTION) << "The inputs size of tuple_getitem is less then " << kTupleGetItemInputSize;
   }
   auto bn_grad1 = tuple_getitem->input(kRealInputNodeIndexInTupleGetItem);
-  std::vector<size_t> data_shape = AnfAlgo::GetInputDeviceShape(bn_grad1, 0);
-  AnfAlgo::SetNodeAttr(kAttrDataShape, MakeValue(opt::Convert2Int(data_shape)), anf_node);
+  ShapeVector data_shape = AnfAlgo::GetInputDeviceShape(bn_grad1, 0);
+  AnfAlgo::SetNodeAttr(kAttrDataShape, MakeValue(data_shape), anf_node);
 }
 
 void SetAkgAttrsForBNGrad3(const AnfNodePtr &anf_node) {

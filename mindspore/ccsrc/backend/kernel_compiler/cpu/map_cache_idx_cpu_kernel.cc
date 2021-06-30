@@ -44,7 +44,7 @@ int Compress(HashmapEntry<T> *entry_p, const size_t &length, T entry) {
 }
 
 void UpdateShape(size_t miss_count, const CNodePtr &node_) {
-  std::vector<size_t> out_shape;
+  ShapeVector out_shape;
   out_shape.emplace_back(miss_count);
   std::vector<TypeId> dtypes;
   size_t output_num = AnfAlgo::GetOutputTensorNum(node_);

@@ -49,10 +49,10 @@ AnfNodePtr CreateNewPack(const FuncGraphPtr &func_graph, const CNodePtr &origin_
     MS_LOG(EXCEPTION) << "The concat_dim value " << axis << "is out of range"
                       << " trace: " << trace::DumpSourceLines(origin_pack_cnode);
   }
-  std::vector<size_t> new_shape = output_shape;
+  ShapeVector new_shape = output_shape;
   auto axis_l = LongToSize(axis);
   if (axis_l < new_shape.size()) {
-    new_shape[axis_l] = offset;
+    new_shape[axis_l] = SizeToLong(offset);
   }
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(origin_pack_cnode, 0)}, {new_shape},
                                       new_pack.get());

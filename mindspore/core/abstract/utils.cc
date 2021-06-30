@@ -316,8 +316,12 @@ size_t TypeIdSize(const TypeId data_type) {
   return unsupported_type_error;
 }
 
-size_t ShapeSize(const std::vector<size_t> &shape) {
-  return std::accumulate(shape.begin(), shape.end(), IntToSize(1), std::multiplies<size_t>());
+size_t ShapeSize(const ShapeVector &shape) {
+  int64_t size_total = 1;
+  for (auto shp : shape) {
+    size_total = IntMulWithOverflowCheck(size_total, shp);
+  }
+  return LongToSize(size_total);
 }
 
 void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape) {

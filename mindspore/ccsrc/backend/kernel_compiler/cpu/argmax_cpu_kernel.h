@@ -34,7 +34,7 @@ class ArgmaxCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> shape_;
+  ShapeVector shape_;
   size_t num_before_axis_;
   size_t num_after_axis_;
   size_t dim_axis_;

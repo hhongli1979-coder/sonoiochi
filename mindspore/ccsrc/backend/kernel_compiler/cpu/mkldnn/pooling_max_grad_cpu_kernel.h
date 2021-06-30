@@ -38,10 +38,10 @@ class MaxPoolingGradCPUKernel : public MKLCPUKernel {
                       std::vector<std::pair<size_t, float>> *row_max_pair);
   void ChannelPoolingGrad(const float *input, const float *diff, float *output);
   std::vector<int> stride_;
-  std::vector<size_t> kernel_size_;
+  ShapeVector kernel_size_;
   std::vector<int> padding_l_;
-  std::vector<size_t> src_shape_;
-  std::vector<size_t> dst_shape_;
+  ShapeVector src_shape_;
+  ShapeVector dst_shape_;
 };
 
 MS_REG_CPU_KERNEL(MaxPoolGrad,

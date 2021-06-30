@@ -35,7 +35,7 @@ class ReduceCPUKernel : public CPUKernel {
 
  private:
   enum ReduceType { kReduceAll, kReduceAny, kReduceMax, kReduceMin, kReduceSum, kReduceMean };
-  std::vector<size_t> input_shape_;
+  ShapeVector input_shape_;
   std::vector<int64_t> axis_;
   ReduceType reduce_type_{kReduceAll};
   std::function<void(const T *, size_t, T *)> reduce_func_;

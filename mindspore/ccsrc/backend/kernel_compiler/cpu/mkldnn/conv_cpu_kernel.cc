@@ -29,19 +29,19 @@ constexpr size_t kKernelStartAxis = 2;
 
 void ConvCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   size_t src_dim = src_shape.size();
   size_t weight_dim = weight_shape.size();
   if (src_dim < kShapeSize4D || src_dim > kShapeSize5D || src_dim != weight_dim) {
     MS_LOG(EXCEPTION) << "Conv only supports 4D/5D input!";
   }
-  std::vector<size_t> kernel_size;
+  ShapeVector kernel_size;
   for (size_t i = kKernelStartAxis; i < src_dim; ++i) {
     kernel_size.emplace_back(weight_shape[i]);
   }
-  size_t group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
+  auto group = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP);
   if (group != 1) {
     if (src_shape[1] % group != 0) {
       MS_LOG(EXCEPTION) << "Conv channels should be divided by group!";

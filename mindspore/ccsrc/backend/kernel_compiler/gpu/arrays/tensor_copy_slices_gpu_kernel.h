@@ -77,10 +77,6 @@ class TensorCopySlicesGpuKernel : public GpuKernel {
     auto update_shapes = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     auto output_shapes = AnfAlgo::GetOutputInferShape(kernel_node, 0);
 
-    CastShapeSizeToLong(input_shapes, &input_shapes_);
-    CastShapeSizeToLong(update_shapes, &update_shapes_);
-    CastShapeSizeToLong(output_shapes, &output_shapes_);
-
     GetSize();
     InitSizeLists();
 

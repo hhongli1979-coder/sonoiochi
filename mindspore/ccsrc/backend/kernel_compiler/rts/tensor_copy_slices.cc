@@ -97,9 +97,6 @@ void TensorCopySlices::GetInputOutputInfo(const AnfNodePtr &anf_node) {
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, 0);
   auto update_shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, 1);
   auto output_shape = AnfAlgo::GetOutputDeviceShape(anf_node, 0);
-  CastShapeSizeToLong(input_shape, &input_shape_);
-  CastShapeSizeToLong(update_shape, &update_shape_);
-  CastShapeSizeToLong(output_shape, &output_shape_);
 }
 
 void *TensorCopySlices::VoidPointerOffset(void *ptr, size_t offset) {

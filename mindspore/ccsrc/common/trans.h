@@ -50,25 +50,25 @@ struct FormatArgs {
   const size_t device_size;
   std::string host_format;
   std::string device_format;
-  std::vector<size_t> host_shape;
-  std::vector<size_t> device_shape;
+  ShapeVector host_shape;
+  ShapeVector device_shape;
   TypeId src_data_type;
 };
 
-std::vector<size_t> PaddingShape(const std::vector<size_t> &shape, const std::string &format,
+ShapeVector PaddingShape(const ShapeVector &shape, const std::string &format,
                                  const std::string &pad_index = {""});
-std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape, const std::string &padding_axis = {""});
-std::vector<size_t> PaddingShapeTo5d(const std::vector<size_t> &shape, const std::string &padding_axis = {""});
-std::vector<size_t> PaddingShapeTo5dDefault(const std::vector<size_t> &shape);
-std::vector<size_t> PaddingShapeTo4dDefault(const std::vector<size_t> &shape);
+ShapeVector PaddingShapeTo4d(const ShapeVector &shape, const std::string &padding_axis = {""});
+ShapeVector PaddingShapeTo5d(const ShapeVector &shape, const std::string &padding_axis = {""});
+ShapeVector PaddingShapeTo5dDefault(const ShapeVector &shape);
+ShapeVector PaddingShapeTo4dDefault(const ShapeVector &shape);
 void StringToAxisVector4D(const std::string &reshape_type_str, std::vector<Axis> *reshape_type_vec);
 void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5D> *reshape_type_vec);
 ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index);
 bool IsNeedPadding(const std::string &format, const size_t shape_size);
 int64_t GetNodeGroups(const AnfNodePtr &node);
-std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
+ShapeVector TransShapeToDevice(const ShapeVector &shape, const std::string &format,
                                        const int64_t groups = 1);
-std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
+ShapeVector TransShapeToDevice(const ShapeVector &shape, const std::string &format,
                                        const AnfNodePtr &node, const size_t index);
 bool TransDataType(const TypeIdArgs &args, void *result);
 bool TransFormat(const FormatArgs &args, void *result, int64_t groups = 1);

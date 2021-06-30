@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-void GetCargo(std::vector<size_t> *cargo, const std::vector<size_t> &shape, const std::vector<size_t> &dout_shape) {
+void GetCargo(ShapeVector *cargo, const ShapeVector &shape, const ShapeVector &dout_shape) {
   int i = dout_shape.size() - 1;
   int j = shape.size() - 1;
   (*cargo)[i] = 1;
@@ -33,7 +33,7 @@ void GetCargo(std::vector<size_t> *cargo, const std::vector<size_t> &shape, cons
   }
 }
 
-size_t GetTensorLen(const std::vector<size_t> &shape) {
+size_t GetTensorLen(const ShapeVector &shape) {
   size_t len = 1;
   for (size_t i = 0; i < shape.size(); i++) {
     len *= shape[i];
@@ -41,7 +41,7 @@ size_t GetTensorLen(const std::vector<size_t> &shape) {
   return len;
 }
 
-void GetShape(std::vector<size_t> *shape, const std::vector<size_t> &shape_, const std::vector<size_t> &dout_shape) {
+void GetShape(ShapeVector *shape, const ShapeVector &shape_, const ShapeVector &dout_shape) {
   int k = dout_shape.size() - 1;
   int i = shape_.size() - 1;
   for (; i >= 0; i--, k--) {
@@ -49,7 +49,7 @@ void GetShape(std::vector<size_t> *shape, const std::vector<size_t> &shape_, con
   }
 }
 
-void CheckShape(std::vector<size_t> *shape) {
+void CheckShape(ShapeVector *shape) {
   MS_EXCEPTION_IF_NULL(shape);
   if (shape->empty()) {
     shape->push_back(1);
@@ -91,11 +91,10 @@ bool MinimumGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
 template <typename T>
 void MinimumGradRecTask(const T *x, const T *y, const T *dout, T *dx, T *dy, const size_t dim, const size_t x_index,
-                        const size_t y_index, const size_t dout_index, const std::vector<size_t> &x_cargo,
-                        const std::vector<size_t> &y_cargo, const std::vector<size_t> &dout_cargo,
-                        const std::vector<size_t> &x_shape, const std::vector<size_t> &y_shape,
-                        const std::vector<size_t> &dout_shape) {
-  for (size_t i = 0; i < dout_shape[dim]; i++) {
+                        const size_t y_index, const size_t dout_index, const ShapeVector &x_cargo,
+                        const ShapeVector &y_cargo, const ShapeVector &dout_cargo, const ShapeVector &x_shape,
+                        const ShapeVector &y_shape, const ShapeVector &dout_shape) {
+  for (size_t i = 0; i < LongToSize(dout_shape[dim]); i++) {
     size_t x_i = x_shape[dim] == dout_shape[dim] ? i * x_cargo[dim] : 0;
     size_t y_i = y_shape[dim] == dout_shape[dim] ? i * y_cargo[dim] : 0;
     size_t dout_i = i * dout_cargo[dim];
@@ -130,11 +129,11 @@ void MinimumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
     MS_LOG(EXCEPTION) << "Memset Failed!";
   }
 
-  std::vector<size_t> x_shape(dout_shape.size(), 1);
-  std::vector<size_t> y_shape(dout_shape.size(), 1);
-  std::vector<size_t> x_cargo(dout_shape.size(), 0);
-  std::vector<size_t> y_cargo(dout_shape.size(), 0);
-  std::vector<size_t> dout_cargo(dout_shape.size(), 0);
+  ShapeVector x_shape(SizeToLong(dout_shape.size()), 1);
+  ShapeVector y_shape(SizeToLong(dout_shape.size()), 1);
+  ShapeVector x_cargo(SizeToLong(dout_shape.size()), 0);
+  ShapeVector y_cargo(SizeToLong(dout_shape.size()), 0);
+  ShapeVector dout_cargo(SizeToLong(dout_shape.size()), 0);
 
   GetShape(&x_shape, x_shape_, dout_shape);
   GetShape(&y_shape, y_shape_, dout_shape);

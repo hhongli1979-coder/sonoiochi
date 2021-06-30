@@ -37,7 +37,7 @@ class SparseToDenseCPUKernel : public CPUKernel {
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
-  std::vector<size_t> output_shape_;
+  ShapeVector output_shape_;
   size_t values_size_{0};
 };
 

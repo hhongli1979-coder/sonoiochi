@@ -136,7 +136,7 @@ void CPUKernelRuntime::AssignInputNodeAddress(const session::KernelGraph *kernel
         if (output_type_id == kTypeUnknown) {
           output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
         }
-        std::vector<size_t> fmt_shape = AnfAlgo::GetOutputDeviceShape(item, index);
+        ShapeVector fmt_shape = AnfAlgo::GetOutputDeviceShape(item, index);
         size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
         size_t tensor_size =
           fmt_shape.empty() ? type_size
@@ -337,9 +337,7 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
     auto input_param = item->cast<ParameterPtr>();
     if (input_param != nullptr && input_param->IsUsedByRealKernelInGraph(kernel_graph.graph_id())) {
       auto tensor_shape = tensor->shape();
-      std::vector<size_t> shape_tmp;
-      (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), IntToSize);
-      AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(item, 0)}, {shape_tmp}, item.get());
+      AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(item, 0)}, {tensor_shape}, item.get());
     }
     address->ref_count_ = INIT_NODE_REF;
     tensor->set_device_address(address);

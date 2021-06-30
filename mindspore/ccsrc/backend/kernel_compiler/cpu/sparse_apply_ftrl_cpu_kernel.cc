@@ -80,11 +80,11 @@ void SparseApplyFtrlCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) 
 
 void SparseApplyFtrlCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  std::vector<size_t> accum_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  std::vector<size_t> linear_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-  std::vector<size_t> grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
-  std::vector<size_t> indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 4);
+  ShapeVector var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  ShapeVector accum_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  ShapeVector linear_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+  ShapeVector grad_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
+  ShapeVector indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 4);
   if (!IsSameShape(var_shape, accum_shape)) {
     MS_LOG(EXCEPTION) << "var and accum should have the same shape";
   }
@@ -105,7 +105,7 @@ void SparseApplyFtrlCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "Indices must be a 1D vector!";
   }
   indices_size_ = indices_shape[0];
-  if (grad_shape[0] != indices_size_) {
+  if (grad_shape[0] != SizeToLong(indices_size_)) {
     MS_LOG(EXCEPTION) << "The first dimension of grad shape must be equal to indices";
   }
   lr_ = AnfAlgo::GetNodeAttr<float>(kernel_node, "lr");

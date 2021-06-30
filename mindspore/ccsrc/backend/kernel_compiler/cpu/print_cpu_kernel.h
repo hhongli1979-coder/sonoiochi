@@ -38,8 +38,8 @@ class PrintCPUKernel : public CPUKernel {
   TypeId CheckType();
 
  private:
-  std::vector<std::vector<size_t>> input_shapes_;
-  std::vector<size_t> input_sizes_;
+  std::vector<ShapeVector> input_shapes_;
+  ShapeVector input_sizes_;
 };
 
 MS_REG_CPU_KERNEL_T(Print,

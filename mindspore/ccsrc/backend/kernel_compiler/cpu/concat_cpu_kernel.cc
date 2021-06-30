@@ -39,7 +39,7 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, c
     MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
   }
   size_t input_num = AnfAlgo::GetInputTensorNum(node_);
-  std::vector<std::vector<size_t>> input_flat_shape_list;
+  std::vector<ShapeVector> input_flat_shape_list;
   for (size_t i = 0; i < input_num; i++) {
     auto input_shape_i = AnfAlgo::GetPrevNodeOutputInferShape(node_, i);
     auto flat_shape = CPUKernelUtils::FlatShapeByAxis(input_shape_i, axis_);
@@ -49,7 +49,7 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, c
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   // each input's row of shape after flat are same
   auto before_axis = input_flat_shape_list[0][0];
-  for (size_t i = 0; i < before_axis; ++i) {
+  for (size_t i = 0; i < LongToSize(before_axis); ++i) {
     for (size_t j = 0; j < input_num; ++j) {
       if (input_flat_shape_list[j][1] == 0) {
         continue;

@@ -43,9 +43,9 @@ class TransposeCPUFwdKernel : public CPUKernel {
   void ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count);
 
   TransposeParameter transpose_param_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
-  std::vector<size_t> axes_;
+  ShapeVector input_shape_;
+  ShapeVector output_shape_;
+  ShapeVector axes_;
   TypeId dtype_{kTypeUnknown};
   using TypeKernel =
     std::function<void(TransposeCPUFwdKernel *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;

@@ -37,9 +37,9 @@ class GatherV2CPUKernel : public CPUKernel {
  private:
   void CheckParam(const CNodePtr &kernel_node);
   void ParallelRun(int8_t *input_addr, int8_t *output_addr, int thread_num);
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> indices_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_;
+  ShapeVector indices_shape_;
+  ShapeVector output_shape_;
   int *indices_data_ = nullptr;
   int64_t axis_{0};
 };

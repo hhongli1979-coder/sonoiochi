@@ -34,11 +34,19 @@ void SparseApplyAdamPSKernel::InitKernel(
   Shard(&var_shape, 0);
   Shard(&m_shape, 0);
   Shard(&v_shape, 0);
-
-  if (!IsSameShape(var_shape, m_shape)) {
+  ShapeVector var_shape1;
+  ShapeVector m_shape1;
+  ShapeVector v_shape1;
+  std::transform(var_shape.begin(), var_shape.end(), std::back_inserter(var_shape1),
+                 [](size_t i) -> int64_t { return SizeToLong(i); });
+  std::transform(m_shape.begin(), m_shape.end(), std::back_inserter(m_shape1),
+                 [](size_t i) -> int64_t { return SizeToLong(i); });
+  std::transform(v_shape.begin(), v_shape.end(), std::back_inserter(v_shape1),
+                 [](size_t i) -> int64_t { return SizeToLong(i); });
+  if (!IsSameShape(var_shape1, m_shape1)) {
     MS_LOG(EXCEPTION) << "var and m should have the same shape";
   }
-  if (!IsSameShape(var_shape, v_shape)) {
+  if (!IsSameShape(var_shape1, v_shape1)) {
     MS_LOG(EXCEPTION) << "var and v should have the same shape";
   }
   var_first_dim_size_ = var_shape[0];

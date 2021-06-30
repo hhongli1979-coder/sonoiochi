@@ -30,13 +30,11 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-ge::Tensor MakeTempGeTensor(const TypeId &type_id, const std::vector<size_t> &shape, const std::string &format) {
+ge::Tensor MakeTempGeTensor(const TypeId &type_id, const ShapeVector &shape, const std::string &format) {
   auto ge_type = GeTypesConvert::TransTypeIdToGeDataType(type_id);
-  std::vector<int64_t> int_shape;
-  std::transform(shape.begin(), shape.end(), std::back_inserter(int_shape), SizeToLong);
   auto ge_format = GeTypesConvert::GetGeFormat(format, shape.size());
   ge::Tensor ge_tensor;
-  ge_tensor.SetTensorDesc(ge::TensorDesc(ge::Shape(int_shape), ge_format, ge_type));
+  ge_tensor.SetTensorDesc(ge::TensorDesc(ge::Shape(shape), ge_format, ge_type));
   return ge_tensor;
 }
 

@@ -28,8 +28,8 @@ constexpr size_t kDynamicGRUV2GradInputNum = 12;
 constexpr size_t kDynamicGRUV2GradOutputNum = 6;
 constexpr size_t kSplitVOutputNum = 2;
 constexpr size_t kGRUV2HiddenGradOutputNum = 3;
-constexpr size_t kConcatNum = 2;
-constexpr size_t kGateNum = 3;
+constexpr int64_t kConcatNum = 2;
+constexpr int64_t kGateNum = 3;
 constexpr size_t k3Dims = 3;
 
 AnfNodePtr CreateGRUV2HiddenGradNode(const FuncGraphPtr &graph, const AnfNodePtr &node) {
@@ -56,12 +56,11 @@ AnfNodePtr CreateGRUV2HiddenGradNode(const FuncGraphPtr &graph, const AnfNodePtr
   MS_EXCEPTION_IF_NULL(gru_v2_hidden_grad_op);
   auto h_dtype = AnfAlgo::GetOutputInferDataType(dynamic_gru_v2_grad_inputs[kIndex6], 0);
   auto types = {h_dtype, h_dtype, h_dtype};
-  std::vector<size_t> dh_preh_shape = AnfAlgo::GetOutputInferShape(ori_outputs[kIndex5], 0);
-  std::vector<size_t> dgate_h_shape = {
-    AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0)[kDim0],
-    AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0)[kDim1],
-    kGateNum * AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0)[kDim2]};
-  std::vector<size_t> dnx_t_shape = AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0);
+  ShapeVector dh_preh_shape = AnfAlgo::GetOutputInferShape(ori_outputs[kIndex5], 0);
+  ShapeVector dgate_h_shape = {AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0)[kDim0],
+                               AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0)[kDim1],
+                               kGateNum * AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0)[kDim2]};
+  ShapeVector dnx_t_shape = AnfAlgo::GetOutputInferShape(dynamic_gru_v2_grad_inputs[kIndex6], 0);
   auto shapes = {dh_preh_shape, dgate_h_shape, dnx_t_shape};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, gru_v2_hidden_grad_op.get());
   auto gate_order = AnfAlgo::GetNodeAttr<std::string>(cnode, "gate_order");
@@ -77,16 +76,16 @@ AnfNodePtr CreateHSplitVDNode(const FuncGraphPtr &graph, const AnfNodePtr &node)
   auto split_vd = graph->NewCNode(splitvd_input);
   MS_EXCEPTION_IF_NULL(split_vd);
   auto dtypes = {AnfAlgo::GetOutputInferDataType(node, 0), AnfAlgo::GetOutputInferDataType(node, 0)};
-  size_t t_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim0];
-  size_t batch = AnfAlgo::GetOutputInferShape(node, 0)[kDim1];
-  size_t hidden_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim2];
-  std::vector<size_t> shape = {t_size - IntToSize(1), batch, hidden_size};
-  std::vector<size_t> shape2 = {IntToSize(1), batch, hidden_size};
-  std::vector<std::vector<size_t>> shapes = {shape, shape2};
+  auto t_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim0];
+  auto batch = AnfAlgo::GetOutputInferShape(node, 0)[kDim1];
+  auto hidden_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim2];
+  ShapeVector shape = {t_size - 1, batch, hidden_size};
+  ShapeVector shape2 = {int64_t(1), batch, hidden_size};
+  std::vector<ShapeVector> shapes = {shape, shape2};
   AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, split_vd.get());
   AnfAlgo::SetNodeAttr("split_dim", MakeValue(SizeToLong(kDim0)), split_vd);
   AnfAlgo::SetNodeAttr("num_split", MakeValue(SizeToLong(kSplitVOutputNum)), split_vd);
-  std::vector<int64_t> size_splits = {SizeToLong(t_size - 1), SizeToLong(1)};
+  std::vector<int64_t> size_splits = {t_size - 1, int64_t(1)};
   AnfAlgo::SetNodeAttr("size_splits", MakeValue(size_splits), split_vd);
   AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_vd);
   return split_vd;
@@ -96,11 +95,11 @@ AnfNodePtr CreateHReshape(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto ori_shape = AnfAlgo::GetOutputInferShape(node, 0);
-  std::vector<std::vector<size_t>> shape_tmp;
+  std::vector<ShapeVector> shape_tmp;
   if (ori_shape.size() == k3Dims) {
     shape_tmp = {ori_shape};
   } else {
-    shape_tmp = {{IntToSize(1), ori_shape[kDim0], ori_shape[kDim1]}};
+    shape_tmp = {{int64_t(1), ori_shape[kDim0], ori_shape[kDim1]}};
   }
   auto ori_dtype = {AnfAlgo::GetOutputInferDataType(node, 0)};
   // reshape
@@ -124,14 +123,13 @@ AnfNodePtr CreateHConcatDNode(const FuncGraphPtr &graph, const AnfNodePtr &node1
   auto concat_op = graph->NewCNode(concat_inputs);
   MS_EXCEPTION_IF_NULL(concat_op);
 
-  std::vector<size_t> shape = {AnfAlgo::GetOutputInferShape(node2, 0)[kDim0] + 1,
-                               AnfAlgo::GetOutputInferShape(node2, 0)[kDim1],
-                               AnfAlgo::GetOutputInferShape(node2, 0)[kDim2]};
+  ShapeVector shape = {AnfAlgo::GetOutputInferShape(node2, 0)[kDim0] + 1, AnfAlgo::GetOutputInferShape(node2, 0)[kDim1],
+                       AnfAlgo::GetOutputInferShape(node2, 0)[kDim2]};
   auto types = {AnfAlgo::GetOutputInferDataType(node2, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, concat_op.get());
-  AnfAlgo::SetNodeAttr(kAttrN, MakeValue(SizeToLong(kConcatNum)), concat_op);
+  AnfAlgo::SetNodeAttr(kAttrN, MakeValue(kConcatNum), concat_op);
   AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{2}), concat_op);
-  AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(SizeToLong(0)), concat_op);
+  AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(int64_t(0)), concat_op);
   AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), concat_op);
   return concat_op;
 }
@@ -144,16 +142,16 @@ AnfNodePtr CreateDgateHSplitVDNode(const FuncGraphPtr &graph, const AnfNodePtr &
   auto split_vd = graph->NewCNode(splitvd_input);
   MS_EXCEPTION_IF_NULL(split_vd);
   auto dtypes = {AnfAlgo::GetOutputInferDataType(node, 0), AnfAlgo::GetOutputInferDataType(node, 0)};
-  size_t t_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim0];
-  size_t batch = AnfAlgo::GetOutputInferShape(node, 0)[kDim1];
-  size_t hidden_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim2] / kGateNum;
-  std::vector<size_t> shape = {t_size, batch, hidden_size << 1};
-  std::vector<size_t> shape2 = {t_size, batch, hidden_size};
-  std::vector<std::vector<size_t>> shapes = {shape, shape2};
+  auto t_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim0];
+  auto batch = AnfAlgo::GetOutputInferShape(node, 0)[kDim1];
+  auto hidden_size = AnfAlgo::GetOutputInferShape(node, 0)[kDim2] / kGateNum;
+  ShapeVector shape = {t_size, batch, hidden_size << 1};
+  ShapeVector shape2 = {t_size, batch, hidden_size};
+  std::vector<ShapeVector> shapes = {shape, shape2};
   AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, split_vd.get());
   AnfAlgo::SetNodeAttr("split_dim", MakeValue(SizeToLong(kDim2)), split_vd);
   AnfAlgo::SetNodeAttr("num_split", MakeValue(SizeToLong(kSplitVOutputNum)), split_vd);
-  std::vector<int64_t> size_splits = {SizeToLong(hidden_size + hidden_size), SizeToLong(hidden_size)};
+  std::vector<int64_t> size_splits = {hidden_size + hidden_size, hidden_size};
   AnfAlgo::SetNodeAttr("size_splits", MakeValue(size_splits), split_vd);
   AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), split_vd);
   return split_vd;
@@ -173,12 +171,11 @@ AnfNodePtr CreateDgateXConcatDNode(const FuncGraphPtr &graph, const AnfNodePtr &
                                            ori_outputs[kIndex0], node2};
   auto concat_op = graph->NewCNode(concat_inputs);
   MS_EXCEPTION_IF_NULL(concat_op);
-  std::vector<size_t> shape = {
-    AnfAlgo::GetOutputInferShape(node2, 0)[kDim0], AnfAlgo::GetOutputInferShape(node2, 0)[kDim1],
-    AnfAlgo::GetOutputInferShape(node1, 0)[kDim2] + AnfAlgo::GetOutputInferShape(node2, 0)[kDim2]};
+  ShapeVector shape = {AnfAlgo::GetOutputInferShape(node2, 0)[kDim0], AnfAlgo::GetOutputInferShape(node2, 0)[kDim1],
+                       AnfAlgo::GetOutputInferShape(node1, 0)[kDim2] + AnfAlgo::GetOutputInferShape(node2, 0)[kDim2]};
   auto types = {AnfAlgo::GetOutputInferDataType(node2, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, concat_op.get());
-  AnfAlgo::SetNodeAttr(kAttrN, MakeValue(SizeToLong(kConcatNum)), concat_op);
+  AnfAlgo::SetNodeAttr(kAttrN, MakeValue(kConcatNum), concat_op);
   AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{2}), concat_op);
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(SizeToLong(kDim2)), concat_op);
   AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), concat_op);
@@ -195,14 +192,14 @@ AnfNodePtr CreateWBroadcastToDNode(const FuncGraphPtr &graph, const AnfNodePtr &
   std::vector<AnfNodePtr> braodcast_to_input = {NewValueNode(std::make_shared<Primitive>(kBroadcastToOpName)), node1};
   auto broadcast_to_d = graph->NewCNode(braodcast_to_input);
   MS_EXCEPTION_IF_NULL(broadcast_to_d);
-  size_t t_size = AnfAlgo::GetOutputInferShape(node2, 0)[kDim0];
-  size_t batch = AnfAlgo::GetOutputInferShape(node1, 0)[kDim0];
-  size_t gate_size = AnfAlgo::GetOutputInferShape(node1, 0)[kDim1];
-  std::vector<size_t> shape = {t_size, batch, gate_size};
+  auto t_size = AnfAlgo::GetOutputInferShape(node2, 0)[kDim0];
+  auto batch = AnfAlgo::GetOutputInferShape(node1, 0)[kDim0];
+  auto gate_size = AnfAlgo::GetOutputInferShape(node1, 0)[kDim1];
+  ShapeVector shape = {t_size, batch, gate_size};
   auto type = {AnfAlgo::GetOutputInferDataType(node1, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(type, {shape}, broadcast_to_d.get());
 
-  std::vector<int64_t> attr_shape = {SizeToLong(t_size), SizeToLong(batch), SizeToLong(gate_size)};
+  std::vector<int64_t> attr_shape = {t_size, batch, gate_size};
   AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(attr_shape), broadcast_to_d);
   AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), broadcast_to_d);
   return broadcast_to_d;
@@ -217,9 +214,8 @@ AnfNodePtr CreateDhxBatchMatMul(const FuncGraphPtr &graph, const AnfNodePtr &nod
                                            node1, node2};
   auto batch_matmul = graph->NewCNode(matmul_inputs);
   MS_EXCEPTION_IF_NULL(batch_matmul);
-  std::vector<size_t> shape = {AnfAlgo::GetOutputInferShape(node1, 0)[kDim0],
-                               AnfAlgo::GetOutputInferShape(node1, 0)[kDim2],
-                               AnfAlgo::GetOutputInferShape(node2, 0)[kDim2]};
+  ShapeVector shape = {AnfAlgo::GetOutputInferShape(node1, 0)[kDim0], AnfAlgo::GetOutputInferShape(node1, 0)[kDim2],
+                       AnfAlgo::GetOutputInferShape(node2, 0)[kDim2]};
   AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat16}, {shape}, batch_matmul.get());
   AnfAlgo::SetNodeAttr("transpose_x1", MakeValue(true), batch_matmul);
   AnfAlgo::SetNodeAttr("transpose_x2", MakeValue(false), batch_matmul);
@@ -236,9 +232,8 @@ AnfNodePtr CreateDwhBatchMatMul(const FuncGraphPtr &graph, const AnfNodePtr &nod
                                            node1, node2};
   auto batch_matmul = graph->NewCNode(matmul_inputs);
   MS_EXCEPTION_IF_NULL(batch_matmul);
-  std::vector<size_t> shape = {AnfAlgo::GetOutputInferShape(node1, 0)[kDim0],
-                               AnfAlgo::GetOutputInferShape(node1, 0)[kDim1],
-                               AnfAlgo::GetOutputInferShape(node2, 0)[kDim1]};
+  ShapeVector shape = {AnfAlgo::GetOutputInferShape(node1, 0)[kDim0], AnfAlgo::GetOutputInferShape(node1, 0)[kDim1],
+                       AnfAlgo::GetOutputInferShape(node2, 0)[kDim1]};
   AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat16}, {shape}, batch_matmul.get());
   AnfAlgo::SetNodeAttr("transpose_x1", MakeValue(false), batch_matmul);
   AnfAlgo::SetNodeAttr("transpose_x2", MakeValue(true), batch_matmul);
@@ -274,7 +269,7 @@ AnfNodePtr CreateDbReduceSumDNode(const FuncGraphPtr &graph, const AnfNodePtr &n
   MS_EXCEPTION_IF_NULL(reduce_sumd);
 
   auto types = {AnfAlgo::GetOutputInferDataType(node, 0)};
-  std::vector<size_t> shape = {kGateNum * AnfAlgo::GetOutputInferShape(node2, 0)[kDim1]};
+  ShapeVector shape = {kGateNum * AnfAlgo::GetOutputInferShape(node2, 0)[kDim1]};
   AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, reduce_sumd.get());
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0, 1}), reduce_sumd);
   AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sumd);

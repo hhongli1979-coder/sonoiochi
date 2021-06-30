@@ -34,11 +34,11 @@ class GatherNdCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> indices_shapes_;
-  std::vector<size_t> output_shapes_;
+  ShapeVector input_shapes_;
+  ShapeVector indices_shapes_;
+  ShapeVector output_shapes_;
 
-  std::vector<size_t> dims_;
+  ShapeVector dims_;
   std::vector<int> batch_indices_;
   std::vector<int> batch_strides_;
 

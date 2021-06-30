@@ -27,15 +27,15 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::InitInputOutputSize(const CNo
   CPUKernel::InitInputOutputSize(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_node);
   size_t type_size = sizeof(float);
-  std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<int64_t>());
   workspace_size_list_.emplace_back(tensor_size);
 }
 
 void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> label_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto label_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   if (label_shape.size() > 1) {
     MS_LOG(EXCEPTION) << "Labels shape length should be equal to Logits shape length minus 1";
   }

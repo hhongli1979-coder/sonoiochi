@@ -618,7 +618,7 @@ CNodePtr KernelAdjust::CreatTupleGetItemNode(const std::shared_ptr<session::Kern
   CNodePtr tuple_getitem = kernel_graph_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
   MS_EXCEPTION_IF_NULL(tuple_getitem);
   tuple_getitem->set_scope(node->scope());
-  std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(node, output_idx);
+  ShapeVector origin_shape = AnfAlgo::GetOutputInferShape(node, output_idx);
   TypeId origin_type = AnfAlgo::GetOutputInferDataType(node, output_idx);
   AnfAlgo::SetOutputInferTypeAndShape({origin_type}, {origin_shape}, tuple_getitem.get());
   return tuple_getitem;

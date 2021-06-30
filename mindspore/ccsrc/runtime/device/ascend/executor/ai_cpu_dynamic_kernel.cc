@@ -176,7 +176,7 @@ bool AiCpuDynamicKernel::UpdateOutputShapeFromExtInfo() {
   MS_LOG(INFO) << "rtMemcpy from device to host success";
 
   std::vector<TypeId> type_ids;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<ShapeVector> shapes;
 
   for (size_t i = 0; i < output_num_; ++i) {
     MS_LOG(INFO) << "Get output:" << output_num_ << " Shape";
@@ -189,9 +189,7 @@ bool AiCpuDynamicKernel::UpdateOutputShapeFromExtInfo() {
     }
 
     type_ids.emplace_back(type_id);
-    std::vector<size_t> size_t_shape;
-    std::transform(shape.begin(), shape.end(), std::back_inserter(size_t_shape), LongToSize);
-    shapes.emplace_back(size_t_shape);
+    shapes.emplace_back(shape);
   }
 
   AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode_ptr_.lock().get());

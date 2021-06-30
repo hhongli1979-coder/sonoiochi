@@ -34,9 +34,9 @@ class GatherDCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> index_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_;
+  ShapeVector index_shape_;
+  ShapeVector output_shape_;
 };
 
 MS_REG_CPU_KERNEL_T_S(GatherD, KernelAttr(), GatherDCPUKernel, float, int32_t);

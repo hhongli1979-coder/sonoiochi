@@ -97,9 +97,9 @@ void LSTMGradCPUKernel::AddArgumentOp(const dnnl::memory::desc &src_desc, const 
 }
 
 void LSTMGradCPUKernel::CheckParam(const CNodePtr &kernel_node) {
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> src_h_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> src_c_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
+  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto src_h_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto src_c_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
   bidirectional_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "bidirectional");
   input_size_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "input_size");
   hidden_size_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "hidden_size");

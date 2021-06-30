@@ -22,9 +22,9 @@
 
 namespace mindspore {
 namespace kernel {
-void MKLCPUKernel::GetPadding(const CNodePtr &kernel_node, const std::string &pad_mode,
-                              const std::vector<size_t> &src_shape, const std::vector<size_t> &kernel_size,
-                              const std::vector<int> &stride, std::vector<int> *padding_l, std::vector<int> *padding_r,
+void MKLCPUKernel::GetPadding(const CNodePtr &kernel_node, const std::string &pad_mode, const ShapeVector &src_shape,
+                              const ShapeVector &kernel_size, const std::vector<int> &stride,
+                              std::vector<int> *padding_l, std::vector<int> *padding_r,
                               const std::vector<int> &dilation) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto dim = src_shape.size();
@@ -33,7 +33,7 @@ void MKLCPUKernel::GetPadding(const CNodePtr &kernel_node, const std::string &pa
   }
   std::vector<int> weight_height;
   for (size_t i = 2; i < dim; ++i) {
-    weight_height.emplace_back(src_shape[i]);
+    weight_height.emplace_back(static_cast<int>(src_shape[i]));
   }
 
   MS_LOG(INFO) << "pad mode: " << pad_mode;
@@ -41,7 +41,7 @@ void MKLCPUKernel::GetPadding(const CNodePtr &kernel_node, const std::string &pa
     for (size_t i = 0; i < weight_height.size(); ++i) {
       auto wh = weight_height[i];
       int out = (wh + stride[i] - 1) / stride[i];
-      int effective_k = (SizeToInt(kernel_size[i]) - 1) * dilation[i] + 1;
+      int effective_k = (LongToInt(kernel_size[i]) - 1) * dilation[i] + 1;
       int pad_along = std::max(0, (out - 1) * stride[i] + effective_k - wh);
       int pad = pad_along / 2;
       padding_l->emplace_back(pad);
@@ -65,8 +65,7 @@ void MKLCPUKernel::GetPadding(const CNodePtr &kernel_node, const std::string &pa
   }
 }
 
-bool MKLCPUKernel::BinaryBroadCast(std::vector<size_t> *src0_shape, std::vector<size_t> *src1_shape,
-                                   std::vector<size_t> *dst_shape) {
+bool MKLCPUKernel::BinaryBroadCast(ShapeVector *src0_shape, ShapeVector *src1_shape, ShapeVector *dst_shape) {
   MS_EXCEPTION_IF_NULL(src0_shape);
   MS_EXCEPTION_IF_NULL(src1_shape);
   MS_EXCEPTION_IF_NULL(dst_shape);
@@ -130,7 +129,7 @@ dnnl::memory::format_tag MKLCPUKernel::GetDefaultFormatTag(const dnnl::memory::d
   return mem_tag;
 }
 
-dnnl::memory::desc MKLCPUKernel::GetDefaultMemDesc(const std::vector<size_t> &shape) {
+dnnl::memory::desc MKLCPUKernel::GetDefaultMemDesc(const ShapeVector &shape) {
   dnnl::memory::dims dims;
   if (shape.size() == 0) {
     dims.insert(dims.end(), 1);

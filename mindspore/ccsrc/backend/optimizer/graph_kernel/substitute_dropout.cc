@@ -42,8 +42,6 @@ AnfNodePtr DropoutExpander::PreProcess(const FuncGraphPtr &func_graph, const Anf
   MS_EXCEPTION_IF_NULL(cnode);
   CheckCNodeInputSize(cnode, kDropoutInputTensorNum);
   auto shape = AnfAlgo::GetInputDeviceShape(cnode, 0);
-  ShapeVector shape_i64;
-  std::transform(shape.begin(), shape.end(), std::back_inserter(shape_i64), [](size_t x) { return SizeToLong(x); });
 
   // Create a uniform_real kernel to generate random value.
   auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, ShapeVector(1, SizeToLong(shape.size())),
@@ -54,7 +52,7 @@ AnfNodePtr DropoutExpander::PreProcess(const FuncGraphPtr &func_graph, const Anf
   auto uniform_real_node = func_graph->NewCNode(uniform_real_input);
   SetNodeAttrSafely("seed", MakeValue(seed_++), uniform_real_node);
   AnfAlgo::SetNodeAttr("seed2", MakeValue(seed_++), uniform_real_node);
-  uniform_real_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, shape_i64));
+  uniform_real_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, shape));
   // Set kernel_info for uniform_real node
   auto uniform_real_kernel_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   uniform_real_kernel_info_builder->SetInputsFormat({kOpFormat_DEFAULT});

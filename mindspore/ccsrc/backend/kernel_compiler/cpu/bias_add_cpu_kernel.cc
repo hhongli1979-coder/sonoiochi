@@ -58,7 +58,7 @@ bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     }
 
     size_t c_size = input_shape_[1];
-    for (size_t n = 0; n < input_shape_[0]; ++n) {
+    for (size_t n = 0; n < LongToSize(input_shape_[0]); ++n) {
       for (size_t c = 0; c < c_size; ++c) {
         size_t offset = n * c_size * hw_size + c * hw_size;
         size_t hw = 0;
@@ -84,8 +84,8 @@ bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     }
   } else {
     size_t n_offset = 0;
-    for (size_t n = 0; n < input_shape_[0]; ++n) {
-      for (size_t c = 0; c < input_shape_[1]; ++c) {
+    for (int64_t n = 0; n < input_shape_[0]; ++n) {
+      for (int64_t c = 0; c < input_shape_[1]; ++c) {
         output_addr[n_offset + c] = src_addr[n_offset + c] + bias_addr[c];
       }
       n_offset += input_shape_[1];

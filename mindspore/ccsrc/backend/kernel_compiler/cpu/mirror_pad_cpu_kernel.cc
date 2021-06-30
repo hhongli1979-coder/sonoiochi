@@ -30,7 +30,7 @@ void MirrorPadCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "For mirror pad, only REFLECT and SYMMETRIC are supported.";
   }
 
-  std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   shape_size_ = input_shape.size();
   if (shape_size_ == 4) {  // shape adjustment from 2d/3d to 4d
   } else if (shape_size_ == 3) {
@@ -48,13 +48,13 @@ void MirrorPadCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     input_shape_.push_back(SizeToLong(input_shape[i]));
   }
 
-  std::vector<size_t> padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  num_paddings_ = SizeToLong(padding_shape[0]);
+  auto padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  num_paddings_ = padding_shape[0];
 
   auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   for (auto x : output_shape) {
     output_size_ *= x;
-    output_shape_.push_back(SizeToLong(x));
+    output_shape_.push_back(x);
   }
 
   int64_t max_width = input_shape_[3];

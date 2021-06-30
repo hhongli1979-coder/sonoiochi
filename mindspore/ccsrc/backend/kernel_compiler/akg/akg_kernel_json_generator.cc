@@ -148,7 +148,7 @@ TypeId AkgKernelJsonGenerator::GetInputDataType(const AnfNodePtr &anf_node, size
                                               : AnfAlgo::GetInputDeviceDataType(anf_node, real_index);
 }
 
-std::vector<size_t> AkgKernelJsonGenerator::GetInputShape(const AnfNodePtr &anf_node, size_t real_index) const {
+ShapeVector AkgKernelJsonGenerator::GetInputShape(const AnfNodePtr &anf_node, size_t real_index) const {
   return dump_option_.is_before_select_kernel ? AnfAlgo::GetPrevNodeOutputInferShape(anf_node, real_index)
                                               : AnfAlgo::GetInputDeviceShape(anf_node, real_index);
 }
@@ -162,7 +162,7 @@ TypeId AkgKernelJsonGenerator::GetOutputDataType(const AnfNodePtr &anf_node, siz
                                               : AnfAlgo::GetOutputDeviceDataType(anf_node, index);
 }
 
-std::vector<size_t> AkgKernelJsonGenerator::GetOutputShape(const AnfNodePtr &anf_node, size_t index) const {
+ShapeVector AkgKernelJsonGenerator::GetOutputShape(const AnfNodePtr &anf_node, size_t index) const {
   return dump_option_.is_before_select_kernel ? AnfAlgo::GetOutputInferShape(anf_node, index)
                                               : AnfAlgo::GetOutputDeviceShape(anf_node, index);
 }

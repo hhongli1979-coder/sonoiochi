@@ -34,7 +34,7 @@ void StridedSliceGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     default:
       MS_LOG(ERROR) << "Not supported data type: " << dtype_;
   }
-  std::vector<size_t> input_shape_me = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  ShapeVector input_shape_me = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   (void)std::transform(input_shape_me.begin(), input_shape_me.end(), std::back_inserter(input_shape_),
                        [](const int64_t &value) { return static_cast<int>(value); });
   param_->num_axes_ = input_shape_me.size();

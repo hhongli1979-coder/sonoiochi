@@ -37,7 +37,7 @@ class HSigmoidGradCPUKernel : public CPUKernel {
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
-  std::vector<size_t> x_shape_;
+  ShapeVector x_shape_;
   uint64_t tensor_size_ = 1;
 };
 

@@ -446,11 +446,9 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
     auto dtype = GetDeviceOutputType(anf_node, *output_idx);
     auto format = GetDeviceOutputFormat(anf_node, *output_idx);
 
-    std::vector<int64_t> shape;
-    AnfAlgo::GetRealDynamicShape(GetDeviceOutputShape(anf_node, *output_idx), NOT_NULL(&shape));
+    std::vector<int64_t> shape = GetDeviceOutputShape(anf_node, *output_idx);
 
-    std::vector<int64_t> ori_shape;
-    AnfAlgo::GetRealDynamicShape(AnfAlgo::GetOutputInferShape(anf_node, *output_idx), NOT_NULL(&ori_shape));
+    std::vector<int64_t> ori_shape = AnfAlgo::GetOutputInferShape(anf_node, *output_idx);
     if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
       format = kOpFormat_NCDHW;
     }
@@ -669,9 +667,9 @@ void TbeKernelJsonCreator::ParseAttrDefaultValue(const std::string &type, const 
   }
 }
 
-std::vector<size_t> TbeKernelJsonCreator::GetDeviceInputShape(const AnfNodePtr &anf_node, size_t real_index) const {
+ShapeVector TbeKernelJsonCreator::GetDeviceInputShape(const AnfNodePtr &anf_node, size_t real_index) const {
   MS_EXCEPTION_IF_NULL(anf_node);
-  std::vector<size_t> shape;
+  ShapeVector shape;
   if (creater_type_ == OP_SELECT_FORMAT || creater_type_ == CHECK_SUPPORTED) {
     shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, real_index);
   } else {
@@ -711,9 +709,9 @@ std::string TbeKernelJsonCreator::GetDeviceInputFormat(const AnfNodePtr &anf_nod
   return format;
 }
 
-std::vector<size_t> TbeKernelJsonCreator::GetDeviceOutputShape(const AnfNodePtr &anf_node, size_t real_index) const {
+ShapeVector TbeKernelJsonCreator::GetDeviceOutputShape(const AnfNodePtr &anf_node, size_t real_index) const {
   MS_EXCEPTION_IF_NULL(anf_node);
-  std::vector<size_t> shape;
+  ShapeVector shape;
   if (creater_type_ == OP_SELECT_FORMAT || creater_type_ == CHECK_SUPPORTED) {
     shape = AnfAlgo::GetOutputInferShape(anf_node, real_index);
   } else {
@@ -973,14 +971,14 @@ void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_
   constexpr size_t DIM4 = 4;
   constexpr size_t C0 = 16;
   if ((fusion_data_type == kFusionAddN || fusion_data_type == kFusionAdd) && shape.size() == 5) {
-    std::vector<size_t> spec_shape = {};
+    ShapeVector spec_shape = {};
     (void)spec_shape.emplace_back(shape[DIM0]);
     (void)spec_shape.emplace_back(shape[DIM1]);
     (void)spec_shape.emplace_back(shape[DIM2] * shape[DIM3]);
     (void)spec_shape.emplace_back(shape[DIM4]);
     (*output_desc)[kJShape] = spec_shape;
   } else if (fusion_data_type == kFusionReLUGradV2) {
-    std::vector<size_t> spec_shape = {};
+    ShapeVector spec_shape = {};
     (void)spec_shape.emplace_back(shape[DIM0]);
     (void)spec_shape.emplace_back(shape[DIM1]);
     (void)spec_shape.emplace_back(shape[DIM2] * shape[DIM3]);

@@ -24,14 +24,14 @@ namespace mindspore {
 namespace kernel {
 void Conv2dGradFilterCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> weight_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  std::vector<size_t> dst_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  auto weight_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto dst_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   if (src_shape.size() != 4 || weight_shape.size() != 4) {
     MS_LOG(EXCEPTION) << ("Conv2d grad filter only support nchw input!");
   }
-  std::vector<size_t> kernel_size({weight_shape[2], weight_shape[3]});
-  size_t group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
+  ShapeVector kernel_size({weight_shape[2], weight_shape[3]});
+  auto group = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP);
   if (group != 1) {
     if (src_shape[1] % group != 0) {
       MS_LOG(EXCEPTION) << "Conv2d channels should be divided by group!";

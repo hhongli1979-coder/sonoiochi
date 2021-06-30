@@ -22,7 +22,7 @@ bool AnfUtils::IsShapeDynamic(const abstract::ShapePtr &shape) {
   return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < 0; });
 }
 
-bool AnfUtils::IsShapeDynamic(const std::vector<size_t> &shape) {
+bool AnfUtils::IsShapeDynamic(const ShapeVector &shape) {
   return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
 }
 

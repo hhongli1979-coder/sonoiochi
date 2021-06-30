@@ -37,7 +37,7 @@ void L2NormalizeCPUKernel<T>::CalcDenominator(const T *input_addr, const size_t 
                                               std::unique_ptr<T[]> *denominator_addr) {
   // Calculate transpose axes and stride
   size_t stride = 1;
-  std::vector<size_t> axes(input_shape_.size());
+  ShapeVector axes(input_shape_.size());
   int k = 0;
   for (int i = 0; i < dims; ++i) {
     if (i != axis_) {
@@ -49,7 +49,7 @@ void L2NormalizeCPUKernel<T>::CalcDenominator(const T *input_addr, const size_t 
   }
   axes[k] = axis_;
 
-  std::vector<size_t> transpose_shape(input_shape_.size());
+  ShapeVector transpose_shape(input_shape_.size());
   for (int i = 0; i < dims; ++i) {
     transpose_shape[i] = input_shape_[axes[i]];
   }
@@ -78,9 +78,8 @@ void L2NormalizeCPUKernel<T>::CalcDenominator(const T *input_addr, const size_t 
 }
 
 template <typename T>
-void L2NormalizeCPUKernel<T>::CalcOutput(const T *input_addr, const std::vector<size_t> reduce_shape,
-                                         const size_t output_size, T *output_addr,
-                                         std::unique_ptr<T[]> const &denominator_addr) {
+void L2NormalizeCPUKernel<T>::CalcOutput(const T *input_addr, const ShapeVector reduce_shape, const size_t output_size,
+                                         T *output_addr, std::unique_ptr<T[]> const &denominator_addr) {
   BroadcastIterator broad_base_iter(input_shape_, reduce_shape, output_shape_);
   auto task = [&](size_t start, size_t end) {
     auto iter = broad_base_iter;
@@ -115,7 +114,7 @@ bool L2NormalizeCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inpu
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
   int dims = input_shape_.size();
-  std::vector<size_t> reduce_shape = input_shape_;
+  ShapeVector reduce_shape = input_shape_;
   size_t reduce_size = 1;
   reduce_shape[axis_] = 1;
   for (int i = 0; i < dims; ++i) {

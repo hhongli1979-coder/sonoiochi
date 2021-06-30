@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-size_t get_element_num(const std::vector<size_t> &shape) {
+size_t get_element_num(const ShapeVector &shape) {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
     size *= shape[i];
@@ -28,10 +28,10 @@ size_t get_element_num(const std::vector<size_t> &shape) {
 }
 
 template <typename T, typename I>
-void CopyTask(size_t cur, std::vector<size_t> *pos, T *input, const I *index, const int &dim, T *output,
-              const std::vector<size_t> &output_shape, const std::vector<size_t> &out_cargo_size,
-              const std::vector<size_t> &input_cargo_size, bool reverse) {
-  for (size_t i = 0; i < output_shape[cur]; ++i) {
+void CopyTask(size_t cur, ShapeVector *pos, T *input, const I *index, const int &dim, T *output,
+              const ShapeVector &output_shape, const ShapeVector &out_cargo_size, const ShapeVector &input_cargo_size,
+              bool reverse) {
+  for (int64_t i = 0; i < output_shape[cur]; ++i) {
     (*pos)[cur] = i;
     if (cur == output_shape.size() - 1) {
       size_t input_offset = 0;
@@ -113,17 +113,17 @@ bool GatherDCPUKernel<T, I>::Launch(const std::vector<kernel::AddressPtr> &input
   }
 
   // out_cargo_size
-  std::vector<size_t> out_cargo_size = std::vector<size_t>(output_shape_.size(), 1);
+  ShapeVector out_cargo_size = std::vector<int64_t>(SizeToLong(output_shape_.size()), 1);
   for (int i = out_cargo_size.size() - 2; i >= 0; --i) {
     out_cargo_size[i] = output_shape_[i + 1] * out_cargo_size[i + 1];
   }
   // input_cargo_size
-  std::vector<size_t> input_cargo_size = std::vector<size_t>(input_shape_.size(), 1);
+  ShapeVector input_cargo_size = std::vector<int64_t>(SizeToLong(input_shape_.size()), 1);
   for (int i = input_cargo_size.size() - 2; i >= 0; --i) {
     input_cargo_size[i] = input_shape_[i + 1] * input_cargo_size[i + 1];
   }
   // copy task
-  std::vector<size_t> pos(index_shape_.size(), 0);
+  ShapeVector pos(SizeToLong(index_shape_.size()), 0);
   int copy_dim = *dim;
   CopyTask<T, I>(0, &pos, input, index, copy_dim, output, output_shape_, out_cargo_size, input_cargo_size, false);
   return true;

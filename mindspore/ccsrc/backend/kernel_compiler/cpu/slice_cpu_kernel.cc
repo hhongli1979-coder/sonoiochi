@@ -57,7 +57,7 @@ void SliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   data_size_ = size_pair->second;
 }
 
-void SliceCPUKernel::InitSliceParam(const std::vector<size_t> &input_shape, const std::vector<int64_t> &begin,
+void SliceCPUKernel::InitSliceParam(const ShapeVector &input_shape, const std::vector<int64_t> &begin,
                                     const std::vector<int64_t> &size) {
   for (size_t i = 0; i < DIMENSION_8D; i++) {
     if (i < input_shape.size()) {
