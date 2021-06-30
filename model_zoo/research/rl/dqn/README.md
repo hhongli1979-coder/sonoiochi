@@ -108,11 +108,12 @@ pip install gym
 | Parameters                 | DQN                                                         |
 | -------------------------- | ----------------------------------------------------------- |
 | MindSpore Version          | 1.0.1                                                       |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8 |
 | Training Parameters        | batch_size = 512, lr=0.001                                  |
 | Optimizer                  | RMSProp                                                     |
 | Loss Function              | MSELoss                                                     |
 | outputs                    | probability                                                 |
-| Params (M)                 | 7.3k                                                       |
+| Params (M)                 | 7.3k                                                        |
 
 ## [Description of Random Situation](#content)
 
