@@ -117,6 +117,11 @@ class InnerKernel : public Kernel {
   OpParameter *op_parameter() const { return op_parameter_; }
 
   bool InferShapeDone() const {
+    for (auto input : in_tensors_) {
+      if (input->data_type() == kObjectTypeTensorType) {
+        return false;
+      }
+    }
     auto shape = out_tensors_.front()->shape();
     if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
       return false;
