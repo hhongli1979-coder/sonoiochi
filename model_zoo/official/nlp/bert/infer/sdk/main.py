@@ -13,6 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
+"""
+sample script of CLUE infer using SDK run in docker
+"""
+
 import argparse
 import glob
 import os
@@ -41,7 +45,7 @@ def parse_args():
     return args_opt
 
 
-def send_source_data(id, filename, stream_name, stream_manager):
+def send_source_data(appsrc_id, filename, stream_name, stream_manager):
     """
     Construct the input of the stream,
     send inputs data to a specified stream based on streamName.
@@ -64,7 +68,7 @@ def send_source_data(id, filename, stream_name, stream_manager):
     tensor_vec.dataStr = data_input.data
     tensor_vec.tensorDataSize = len(array_bytes)
 
-    key = "appsrc{}".format(id).encode('utf-8')
+    key = "appsrc{}".format(appsrc_id).encode('utf-8')
     protobuf_vec = InProtobufVector()
     protobuf = MxProtobufIn()
     protobuf.key = key
@@ -72,7 +76,7 @@ def send_source_data(id, filename, stream_name, stream_manager):
     protobuf.protobuf = tensor_package_list.SerializeToString()
     protobuf_vec.push_back(protobuf)
 
-    ret = stream_manager.SendProtobuf(stream_name, id, protobuf_vec)
+    ret = stream_manager.SendProtobuf(stream_name, appsrc_id, protobuf_vec)
     if ret < 0:
         print("Failed to send data to stream.")
         return False
@@ -226,6 +230,9 @@ def post_process(args, file_name, infer_result, max_seq_length=128):
 
 
 def run():
+    """
+    read pipeline and do infer
+    """
     args = parse_args()
     # init stream manager
     stream_manager_api = StreamManagerApi()

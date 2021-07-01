@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+#include <unistd.h>
+#include <dirent.h>
 #include <iostream>
 #include <fstream>
 #include <vector>
-#include <unistd.h>
-#include <dirent.h>
 #include "BertNerBase.h"
 #include "MxBase/Log/Log.h"
 
@@ -27,16 +27,14 @@ uint32_t g_TP = 0;
 uint32_t g_FP = 0;
 uint32_t g_FN = 0;
 
-void InitBertParam(InitParam &initParam)
-{
-    initParam.deviceId = 0;
-    initParam.labelPath = "../data/config/infer_label.txt";
-    initParam.modelPath = "../data/model/cluner.om";
-    initParam.classNum = 41;
+void InitBertParam(InitParam* initParam) {
+    initParam->deviceId = 0;
+    initParam->labelPath = "../data/config/infer_label.txt";
+    initParam->modelPath = "../data/model/cluner.om";
+    initParam->classNum = 41;
 }
 
-APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &files)
-{
+APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &files) {
     DIR *dir = NULL;
     struct dirent *ptr = NULL;
 
@@ -58,15 +56,14 @@ APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &f
     return APP_ERR_OK;
 }
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]) {
     if (argc <= 1) {
         LogWarn << "Please input image path, such as './bert /input/data 0'.";
         return APP_ERR_OK;
     }
 
     InitParam initParam;
-    InitBertParam(initParam);
+    InitBertParam(&initParam);
     auto bertBase = std::make_shared<BertNerBase>();
     APP_ERROR ret = bertBase->Init(initParam);
     if (ret != APP_ERR_OK) {

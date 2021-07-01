@@ -13,21 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "BertNerBase.h"
-#include "MxBase/DeviceManager/DeviceManager.h"
-#include "MxBase/Log/Log.h"
-#include <fstream>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <map>
+#include <fstream>
+#include "MxBase/DeviceManager/DeviceManager.h"
+#include "MxBase/Log/Log.h"
 
-using namespace MxBase;
 const uint32_t EACH_LABEL_LENGTH = 4;
 const uint32_t MAX_LENGTH = 128;
 const uint32_t CLASS_NUM = 41;
 
-APP_ERROR BertNerBase::LoadLabels(const std::string &labelPath, std::vector<std::string> &labelMap)
-{
+APP_ERROR BertNerBase::LoadLabels(const std::string &labelPath, std::vector<std::string> &labelMap) {
     std::ifstream infile;
     // open label file
     infile.open(labelPath, std::ios_base::in);
@@ -40,7 +38,7 @@ APP_ERROR BertNerBase::LoadLabels(const std::string &labelPath, std::vector<std:
     labelMap.clear();
     // construct label vector 
     while (std::getline(infile, s)) {
-        if (s.find('#') <= 1) {
+        if (s.size() == 0 || s.find('#') <= 1) {
             continue;
         }
         size_t eraseIndex = s.find_last_not_of("\r\n\t");
@@ -53,26 +51,25 @@ APP_ERROR BertNerBase::LoadLabels(const std::string &labelPath, std::vector<std:
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::Init(const InitParam &initParam)
-{
+APP_ERROR BertNerBase::Init(const InitParam &initParam) {
     deviceId_ = initParam.deviceId;
-    APP_ERROR ret = DeviceManager::GetInstance()->InitDevices();
+    APP_ERROR ret = MxBase::DeviceManager::GetInstance()->InitDevices();
     if (ret != APP_ERR_OK) {
         LogError << "Init devices failed, ret=" << ret << ".";
         return ret;
     }
-    ret = TensorContext::GetInstance()->SetContext(initParam.deviceId);
+    ret = MxBase::TensorContext::GetInstance()->SetContext(initParam.deviceId);
     if (ret != APP_ERR_OK) {
         LogError << "Set context failed, ret=" << ret << ".";
         return ret;
     }
-    dvppWrapper_ = std::make_shared<DvppWrapper>();
+    dvppWrapper_ = std::make_shared<MxBase::DvppWrapper>();
     ret = dvppWrapper_->Init();
     if (ret != APP_ERR_OK) {
         LogError << "DvppWrapper init failed, ret=" << ret << ".";
         return ret;
     }
-    model_ = std::make_shared<ModelInferenceProcessor>();
+    model_ = std::make_shared<MxBase::ModelInferenceProcessor>();
     ret = model_->Init(initParam.modelPath, modelDesc_);
     if (ret != APP_ERR_OK) {
         LogError << "ModelInferenceProcessor init failed, ret=" << ret << ".";
@@ -89,16 +86,14 @@ APP_ERROR BertNerBase::Init(const InitParam &initParam)
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::DeInit()
-{
+APP_ERROR BertNerBase::DeInit() {
     dvppWrapper_->DeInit();
     model_->DeInit();
-    DeviceManager::GetInstance()->DestroyDevices();
+    MxBase::DeviceManager::GetInstance()->DestroyDevices();
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::ReadTensorFromFile(const std::string &file, uint32_t *data)
-{
+APP_ERROR BertNerBase::ReadTensorFromFile(const std::string &file, uint32_t *data) {
     if (data == NULL) {
         LogError << "input data is invalid.";
         return APP_ERR_COMM_INVALID_POINTER;
@@ -116,8 +111,7 @@ APP_ERROR BertNerBase::ReadTensorFromFile(const std::string &file, uint32_t *dat
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::ReadInputTensor(const std::string &fileName, uint32_t index, std::vector<TensorBase> &inputs)
-{
+APP_ERROR BertNerBase::ReadInputTensor(const std::string &fileName, uint32_t index, std::vector<MxBase::TensorBase> &inputs) {
     uint32_t data[MAX_LENGTH] = {0};
     APP_ERROR ret = ReadTensorFromFile(fileName, data);
     if (ret != APP_ERR_OK) {
@@ -126,30 +120,29 @@ APP_ERROR BertNerBase::ReadInputTensor(const std::string &fileName, uint32_t ind
     }
 
     const uint32_t dataSize = modelDesc_.inputTensors[index].tensorSize;
-    MemoryData memoryDataDst(dataSize, MemoryData::MEMORY_DEVICE, deviceId_);
-    MemoryData memoryDataSrc((void*)data, dataSize, MemoryData::MEMORY_HOST_MALLOC);
-    ret = MemoryHelper::MxbsMallocAndCopy(memoryDataDst, memoryDataSrc);
+    MxBase::MemoryData memoryDataDst(dataSize, MxBase::MemoryData::MEMORY_DEVICE, deviceId_);
+    MxBase::MemoryData memoryDataSrc((void*)data, dataSize, MxBase::MemoryData::MEMORY_HOST_MALLOC);
+    ret = MxBase::MemoryHelper::MxbsMallocAndCopy(memoryDataDst, memoryDataSrc);
     if (ret != APP_ERR_OK) {
         LogError << GetError(ret) << "Memory malloc and copy failed.";
         return ret;
     }
 
     std::vector<uint32_t> shape = {1, MAX_LENGTH};
-    inputs.push_back(TensorBase(memoryDataDst, false, shape, TENSOR_DTYPE_UINT32));
+    inputs.push_back(MxBase::TensorBase(memoryDataDst, false, shape, MxBase::TENSOR_DTYPE_UINT32));
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::Inference(const std::vector<TensorBase> &inputs,
-    std::vector<TensorBase> &outputs)
-{
+APP_ERROR BertNerBase::Inference(const std::vector<MxBase::TensorBase> &inputs,
+    std::vector<MxBase::TensorBase> &outputs) {
     auto dtypes = model_->GetOutputDataType();
     for (size_t i = 0; i < modelDesc_.outputTensors.size(); ++i) {
         std::vector<uint32_t> shape = {};
         for (size_t j = 0; j < modelDesc_.outputTensors[i].tensorDims.size(); ++j) {
             shape.push_back((uint32_t)modelDesc_.outputTensors[i].tensorDims[j]);
         }
-        TensorBase tensor(shape, dtypes[i], MemoryData::MemoryType::MEMORY_DEVICE, deviceId_);
-        APP_ERROR ret = TensorBase::TensorBaseMalloc(tensor);
+        MxBase::TensorBase tensor(shape, dtypes[i], MemoryData::MemoryType::MEMORY_DEVICE, deviceId_);
+        APP_ERROR ret = MxBase::TensorBase::TensorBaseMalloc(tensor);
         if (ret != APP_ERR_OK) {
             LogError << "TensorBaseMalloc failed, ret=" << ret << ".";
             return ret;
@@ -157,8 +150,8 @@ APP_ERROR BertNerBase::Inference(const std::vector<TensorBase> &inputs,
         outputs.push_back(tensor);
     }
 
-    DynamicInfo dynamicInfo = {};
-    dynamicInfo.dynamicType = DynamicType::STATIC_BATCH;
+    MxBase::DynamicInfo dynamicInfo = {};
+    dynamicInfo.dynamicType = MxBase::DynamicType::STATIC_BATCH;
     auto startTime = std::chrono::high_resolution_clock::now();
      APP_ERROR ret = model_->ModelInference(inputs, outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
@@ -171,9 +164,8 @@ APP_ERROR BertNerBase::Inference(const std::vector<TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::PostProcess(std::vector<TensorBase> &outputs, std::vector<uint32_t>& argmax)
-{
-    TensorBase &tensor = outputs[0];
+APP_ERROR BertNerBase::PostProcess(std::vector<MxBase::TensorBase> &outputs, std::vector<uint32_t>& argmax) {
+    MxBase::TensorBase &tensor = outputs[0];
     APP_ERROR ret = tensor.ToHost();
     if (ret != APP_ERR_OK) {
         LogError << GetError(ret) << "Tensor deploy to host failed.";
@@ -201,8 +193,7 @@ APP_ERROR BertNerBase::PostProcess(std::vector<TensorBase> &outputs, std::vector
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::CountPredictResult(const std::string &labelFile, const std::vector<uint32_t> &argmax)
-{
+APP_ERROR BertNerBase::CountPredictResult(const std::string &labelFile, const std::vector<uint32_t> &argmax) {
     uint32_t data[MAX_LENGTH] = {0};
     APP_ERROR ret = ReadTensorFromFile(labelFile, data);
     if (ret != APP_ERR_OK) {
@@ -239,8 +230,7 @@ APP_ERROR BertNerBase::CountPredictResult(const std::string &labelFile, const st
     return APP_ERR_OK;
 }
 
-void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multimap<std::string, std::vector<uint32_t>>& clunerMap)
-{
+void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multimap<std::string, std::vector<uint32_t>>& clunerMap) {
     bool findCluner = false;
     uint32_t start = 0;
     std::string clunerName;
@@ -269,8 +259,7 @@ void BertNerBase::GetClunerLabel(const std::vector<uint32_t> &argmax, std::multi
     return ;
 }
 
-APP_ERROR BertNerBase::WriteResult(const std::string &fileName, const std::vector<uint32_t> &argmax)
-{
+APP_ERROR BertNerBase::WriteResult(const std::string &fileName, const std::vector<uint32_t> &argmax) {
     std::string resultPathName = "result";
     // create result directory when it does not exit
     if (access(resultPathName.c_str(), 0) != 0) {
@@ -303,9 +292,8 @@ APP_ERROR BertNerBase::WriteResult(const std::string &fileName, const std::vecto
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &fileName, bool eval)
-{
-    std::vector<TensorBase> inputs = {};
+APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &fileName, bool eval) {
+    std::vector<MxBase::TensorBase> inputs = {};
     std::string inputIdsFile = inferPath + "00_data/" + fileName;
     APP_ERROR ret = ReadInputTensor(inputIdsFile, INPUT_IDS, inputs);
     if (ret != APP_ERR_OK) {
@@ -325,7 +313,7 @@ APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &
         return ret;
     }
 
-    std::vector<TensorBase> outputs = {};
+    std::vector<MxBase::TensorBase> outputs = {};
     ret = Inference(inputs, outputs);
     if (ret != APP_ERR_OK) {
         LogError << "Inference failed, ret=" << ret << ".";
