@@ -77,6 +77,7 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   auto evaluator = new_stack_frame->evaluator();
   MS_EXCEPTION_IF_NULL(evaluator);
   trace::TraceGraphEvalEnter(evaluator, call_conf);
+  trace::TraceEvalCNodeEnter(call_conf);
 
   // Increase & Check the func graph call depth.
   engine->IncreaseFunctionCallDepth();
@@ -99,6 +100,7 @@ void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &engine,
   auto evaluator = current_stack_frame->evaluator();
   MS_EXCEPTION_IF_NULL(evaluator);
   trace::TraceGraphEvalLeave(evaluator);
+  trace::TraceEvalCNodeLeave();
 
   // Decrease the func graph call depth.
   engine->DecreaseFunctionCallDepth();
@@ -408,6 +410,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
   args_spec_list = NormalizeArgs(args_spec_list);
   args_spec_list = BroadenUndeterminedArgs(args_spec_list);
   trace::TraceGraphEvalEnter(shared_from_base<Evaluator>(), out_conf);
+  trace::TraceEvalCNodeEnter(out_conf);
   MS_LOG(DEBUG) << EvalEntryLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
   const std::string &evaluator_name = ToString();
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
@@ -428,6 +431,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
     MS_LOG(DEBUG) << evaluator_name << " cache hit. return: " << eval_result->abstract()->ToString() << ".";
   }
   trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
+  trace::TraceEvalCNodeLeave();
   return eval_result;
 }
 
