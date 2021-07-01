@@ -1370,6 +1370,7 @@ class SortedLoss(Loss):
         return x
 
     def _get_distributed(self, base, target):
+        """The function used to calculate the difference between sorted arrays."""
         input_dtype = base.dtype
         base = self.cast(base, mstype.float32)
         target = self.cast(target, mstype.float32)
