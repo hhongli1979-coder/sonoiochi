@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 2 ]
+if [[ $# != 2 ]] && [[ $# != 3 ]]
 then
-    echo "Usage: sh scripts/run_train.sh [device_num][RANK_TABLE_FILE]"
+    echo "Usage: sh scripts/run_train.sh [device_num][RANK_TABLE_FILE][config_path]"
 exit 1
 fi
 
@@ -48,6 +48,10 @@ do
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     cd ./train_parallel$i ||exit
     env > env.log
-    python train.py > log 2>&1 &
+    if [ -n "$3" ]; then
+        python train.py --config_path=$3 > log 2>&1 &
+    else
+        python train.py > log 2>&1 &
+    fi
     cd ..
 done

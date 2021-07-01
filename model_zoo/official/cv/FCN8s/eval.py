@@ -15,6 +15,7 @@
 """eval FCN8s."""
 
 
+import os
 import numpy as np
 import cv2
 from PIL import Image
@@ -152,8 +153,14 @@ def net_eval():
         img_path = data_root + '/JPEGImages/' + str(img_name) + '.jpg'
         msk_path = data_root + '/SegmentationClass/' + str(img_name) + '.png'
 
+        # update value if line is: "1.jpg 2.jpg"
+        names = img_name.split()
+        if len(names) > 1:
+            img_path = os.path.join(os.path.dirname(config.data_lst), names[0])
+            msk_path = os.path.join(os.path.dirname(config.data_lst), names[1])
+
         img_ = np.array(Image.open(img_path), dtype=np.uint8)
-        msk_ = np.array(Image.open(msk_path), dtype=np.uint8)
+        msk_ = np.array(Image.open(msk_path).convert('L'), dtype=np.uint8)
 
         batch_img_lst.append(img_)
         batch_msk_lst.append(msk_)

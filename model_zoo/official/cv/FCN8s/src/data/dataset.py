@@ -13,10 +13,37 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import cv2
 import mindspore.dataset as de
 cv2.setNumThreads(0)
+
+
+class BaseDataset:
+    def __init__(self, data_file_lst):
+        self.samples = []
+        self._load_samples(data_file_lst)
+        print(">>> load sample success. <<< size is:", len(self.samples))
+
+    def __getitem__(self, index):
+        sample = self.samples[index]
+        img = np.fromfile(sample[0], dtype=np.uint8)
+        lbl = np.fromfile(sample[1], dtype=np.uint8)
+        return img, lbl
+
+    def _load_samples(self, data_file_lst):
+        with open(data_file_lst) as f:
+            lines = f.readlines()
+            for line in lines:
+                names = line.split()
+                assert len(names) > 1
+                img_path = os.path.join(os.path.dirname(data_file_lst), names[0])
+                lbl_path = os.path.join(os.path.dirname(data_file_lst), names[1])
+                self.samples.append([img_path, lbl_path])
+
+    def __len__(self):
+        return len(self.samples)
 
 
 class SegDataset:
@@ -81,9 +108,14 @@ class SegDataset:
         return image_out, label_out
 
     def get_dataset(self, repeat=1):
-        data_set = de.MindDataset(dataset_file=self.data_file, columns_list=["data", "label"],
-                                  shuffle=True, num_parallel_workers=self.num_readers,
-                                  num_shards=self.shard_num, shard_id=self.shard_id)
+        if self.data_file.endswith(".txt"):
+            data_set = de.GeneratorDataset(BaseDataset(self.data_file), column_names=["data", "label"],
+                                           shuffle=True, num_parallel_workers=self.num_readers,
+                                           num_shards=self.shard_num, shard_id=self.shard_id)
+        else:
+            data_set = de.MindDataset(dataset_file=self.data_file, columns_list=["data", "label"],
+                                      shuffle=True, num_parallel_workers=self.num_readers,
+                                      num_shards=self.shard_num, shard_id=self.shard_id)
         transforms_list = self.preprocess_
         data_set = data_set.map(operations=transforms_list, input_columns=["data", "label"],
                                 output_columns=["data", "label"],
