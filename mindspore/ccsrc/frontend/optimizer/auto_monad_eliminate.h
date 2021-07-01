@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace opt {
-class AutoMonadEliminator {
+class MS_API AutoMonadEliminator {
  public:
   AutoMonadEliminator() = default;
   virtual ~AutoMonadEliminator() = default;

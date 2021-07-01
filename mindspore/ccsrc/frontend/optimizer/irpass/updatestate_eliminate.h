@@ -24,7 +24,7 @@ namespace mindspore::opt::irpass {
 //
 // UpdatestateEliminater eliminates redundant UpdateState related nodes.
 //
-class UpdatestateEliminater : public AnfVisitor {
+class MS_API UpdatestateEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };

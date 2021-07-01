@@ -518,6 +518,19 @@ bool PynativeOptPass(const ResourcePtr &res) {
   return true;
 }
 
+bool OptPassesCallInterface(const FuncGraphPtr &graphPtr, const OptPassGroupMap &optPassMap) {
+  MS_EXCEPTION_IF_NULL(graphPtr);
+  MS_EXCEPTION_IF_NULL(graphPtr->manager());
+  auto res = std::make_shared<pipeline::Resource>();
+  res->set_func_graph(graphPtr);
+  res->set_manager(graphPtr->manager());
+
+  // Call opt passes according to optPassMap.
+  auto optimizer_opt = opt::Optimizer::MakeOptimizer("ms_optimizer_opt", res, optPassMap);
+  (void)optimizer_opt->step(graphPtr, false);
+  return true;
+}
+
 std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_after_opta", CleanAfterOptAPass},

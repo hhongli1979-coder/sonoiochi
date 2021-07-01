@@ -27,6 +27,14 @@
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/operator/ops.h"
 
+#ifndef MS_API
+#ifdef _WIN32
+#define MS_API __declspec(dllexport)
+#else
+#define MS_API __attribute__((visibility("default")))
+#endif
+#endif
+
 namespace mindspore {
 /* namespace to support opt */
 namespace opt {
@@ -52,8 +60,8 @@ class Substitution {
 
 using SubstitutionPtr = std::shared_ptr<Substitution>;
 
-SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name, const PrimitivePtr &prim,
-                                 const RenormAction &action_renorm = CHECK_RENORM);
+SubstitutionPtr MS_API MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name,
+                                        const PrimitivePtr &prim, const RenormAction &action_renorm = CHECK_RENORM);
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name,
                                  const std::vector<PrimitivePtr> &prims,
                                  const RenormAction &action_renorm = CHECK_RENORM);
