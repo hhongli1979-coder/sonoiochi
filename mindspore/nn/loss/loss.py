@@ -1293,7 +1293,7 @@ class SortedLoss(Loss):
     the unreduced loss (i.e. with argument reduction set to 'none') of :math:`x` and :math:`y` is given as:
 
     .. math::
-        SL(x, y) = \{l_1,\dots,l_N\}, \quad \text{with} \quad l_n = (x_n - y_n)^2 + \lambda[sorted(x)_n - 
+        SL(x, y) = \{l_1,\dots,l_N\}, \quad \text{with} \quad l_n = (x_n - y_n)^2 + \lambda[sorted(x)_n -
         sorted(y)_n]^2.
 
     where :math:`N` is the batch size and :math:`\lambda` is a user-defined parameter. If `reduction` is not
@@ -1355,8 +1355,8 @@ class SortedLoss(Loss):
         _check_input_type('logits', base, Tensor, self.cls_name)
         _check_input_type('labels', target, Tensor, self.cls_name)
         x = self.square(base - target)
-        return self.get_loss(x) + self.lbd * self.get_distributed(base, target)
-    
+        return self.get_loss(x) + self.lbd * self._get_distributed(base, target)
+
     def get_loss(self, x, weights=1.0):
         input_dtype = x.dtype
         x = self.cast(x, mstype.float32)
@@ -1368,8 +1368,8 @@ class SortedLoss(Loss):
             x = self.reduce_sum(x, self.get_axis(x))
         x = self.cast(x, input_dtype)
         return x
-    
-    def get_distributed(self, base, target):
+
+    def _get_distributed(self, base, target):
         input_dtype = base.dtype
         base = self.cast(base, mstype.float32)
         target = self.cast(target, mstype.float32)
