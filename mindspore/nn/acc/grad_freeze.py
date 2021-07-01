@@ -233,7 +233,8 @@ class GradientFreeze:
         train_para_groups = self.split_parameters_groups(
             network, self._param_groups)
         for i in range(self._param_groups):
-            train_para_groups[i] = self._param_processer.generate_group_params(train_para_groups[i])
+            train_para_groups[i] = self._param_processer.generate_group_params(train_para_groups[i],
+                                                                               optimizer.init_params['params'])
         train_strategy = self.generate_freeze_index_sequence(
             self._param_groups, self._freeze_type, self._freeze_p, self._total_steps)
         optimizer = FreezeOpt(optimizer, train_para_groups, train_strategy)
