@@ -19,8 +19,9 @@
 
 #include <memory>
 #include <utility>
-#inlucde <vector>
+#include <vector>
 #include <string>
+#include <map>
 #include <opencv2/opencv.hpp>
 #include "MxBase/DvppWrapper/DvppWrapper.h"
 #include "MxBase/ModelInfer/ModelInferenceProcessor.h"
@@ -48,17 +49,18 @@ class BertNerBase {
  public:
     APP_ERROR Init(const InitParam &initParam);
     APP_ERROR DeInit();
-    APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> &outputs);
+    APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> *outputs);
     APP_ERROR Process(const std::string &inferPath, const std::string &fileName, bool eval);
-    APP_ERROR PostProcess(std::vector<MxBase::TensorBase> &outputs, std::vector<uint32_t>& argmax);
+    APP_ERROR PostProcess(std::vector<MxBase::TensorBase> &outputs, std::vector<uint32_t> *argmax);
  protected:
     APP_ERROR ReadTensorFromFile(const std::string &file, uint32_t *data);
-    APP_ERROR ReadInputTensor(const std::string &fileName, uint32_t index, std::vector<MxBase::TensorBase> &inputs);
-    APP_ERROR LoadLabels(const std::string &labelPath, std::vector<std::string> &labelMap);
+    APP_ERROR ReadInputTensor(const std::string &fileName, uint32_t index, std::vector<MxBase::TensorBase> *inputs);
+    APP_ERROR LoadLabels(const std::string &labelPath, std::vector<std::string> *labelMap);
     APP_ERROR ReadInputTensor(const std::string &fileName, const std::vector<uint32_t> &argmax);
     APP_ERROR WriteResult(const std::string &fileName, const std::vector<uint32_t> &argmax);
     APP_ERROR CountPredictResult(const std::string &labelFile, const std::vector<uint32_t> &argmax);
-    void GetClunerLabel(const std::vector<uint32_t> &argmax, std::multimap<std::string, std::vector<uint32_t>>& clunerMap);
+    void GetClunerLabel(const std::vector<uint32_t> &argmax,
+                        std::multimap<std::string, std::vector<uint32_t>> *clunerMap);
  private:
     std::shared_ptr<MxBase::DvppWrapper> dvppWrapper_;
     std::shared_ptr<MxBase::ModelInferenceProcessor> model_;

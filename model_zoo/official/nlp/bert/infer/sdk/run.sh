@@ -28,5 +28,5 @@ export GST_PLUGIN_PATH=${MX_SDK_HOME}/opensource/lib/gstreamer-1.0:${MX_SDK_HOME
 #to set PYTHONPATH, import the StreamManagerApi.py
 export PYTHONPATH=$PYTHONPATH:${MX_SDK_HOME}/python
 
-python3.7 main.py --pipeline=../data/bert_base.pipeline --data_dir=../preprocess_Result --label_file=../data/config/infer_label.txt --output_file=./output.txt --do_eval=True --f1_method=MF1
+python3.7 main.py --pipeline=../data/config/bert_base.pipeline --data_dir=../data/input --label_file=../data/config/infer_label.txt --output_file=./output.txt --do_eval=True --f1_method=MF1
 exit 0

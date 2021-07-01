@@ -33,7 +33,6 @@ else()
     set(OPENSOURCE_DIR ${MXBASE_ROOT_DIR}/opensource)
 endif()
 
-message(WARNING ${OPENSOURCE_DIR})
 include_directories(${ACL_INC_DIR})
 include_directories(${OPENSOURCE_DIR}/include)
 include_directories(${OPENSOURCE_DIR}/include/opencv4)

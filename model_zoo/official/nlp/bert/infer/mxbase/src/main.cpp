@@ -43,8 +43,7 @@ APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &f
         return APP_ERR_COMM_OPEN_FAIL;
     }
 
-    while ((ptr=readdir(dir)) != NULL)
-    {
+    while ((ptr=readdir(dir)) != NULL) {
         // d_type == 8 is file
         if (ptr->d_type == 8) {
             files.push_back(ptr->d_name);
