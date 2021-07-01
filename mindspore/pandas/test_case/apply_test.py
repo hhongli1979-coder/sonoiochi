@@ -13,15 +13,18 @@ coverage:
 apply
 """
 
+context.set_context(mode=context.GRAPH_MODE)
+context.set_context(device_target="CPU")
+
 
 class ApplyProfiler():
     @timer
     def __init__(self):
         data = CreateNumpyData()
         self.df: pd.DataFrame = pd.DataFrame(
-            data=data, index=range(0, data.shape[0]), columns=list("abcd")
+            data=data[:,0], index=range(0, data.shape[0]), columns=list("a")
         )
-        self.tensor = Tensor(input_data=data)
+        self.tensor = Tensor(input_data=data[:,0])
 
     @timer
     def mindspore_sin(self):
@@ -51,12 +54,12 @@ class ApplyProfiler():
         self.df.apply(np.log)
 
     def profile(self):
-        self.pandas_apply_pow()
-        PrintResult(self.df.shape, "df shape")
-        self.mindspore_pow()
-
-        self.pandas_apply_sin()
-        self.mindspore_sin()
+        # self.pandas_apply_pow()
+        # PrintResult(self.df.shape, "df shape")
+        # self.mindspore_pow()
+        #
+        # self.pandas_apply_sin()
+        # self.mindspore_sin()
 
         self.pandas_apply_log()
         self.mindspore_log()
