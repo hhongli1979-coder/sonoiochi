@@ -14,7 +14,7 @@
 # limitations under the License.
 # ============================================================================
 
-if [[ $# -lt 3 || $# -gt 4 ]]; then # 如果脚本文件的参数少于3或者大于4 退出
+if [[ $# -lt 3 || $# -gt 4 ]]; then
   echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
     NEED_PREPROCESS means weather need preprocess or not, it's value is 'y' or 'n'.
     DEVICE_ID is optional, it can be set by environment variable device_id, otherwise the value is zero"
@@ -22,7 +22,7 @@ if [[ $# -lt 3 || $# -gt 4 ]]; then # 如果脚本文件的参数少于3或者�
 fi
 
 get_real_path() {
-  if [ "${1:0:1}" == "/" ]; then # ${0:0:1}的意思表示提取shell脚本名字的第一个字符，变量$0表示的就是shell脚本的名字，变量${0:0:1}的第二个0表示从shell脚本的名字的第一个字符开始截取，最后面的1表示只截取一个字符。
+  if [ "${1:0:1}" == "/" ]; then
     echo "$1"
   else
     echo "$(realpath -m $PWD/$1)"
@@ -96,7 +96,7 @@ function cal_acc() {
 
 if [ $need_preprocess == "y" ]; then
   preprocess_data
-  if [ $? -ne 0 ]; then #$?  最后运行的命令的结束代码（返回值）即执行上一个指令的返回值 (显示最后命令的退出状态。0表示没有错误，其他任何值表明有错误)
+  if [ $? -ne 0 ]; then
     echo "preprocess dataset failed"
     exit 1
   fi
