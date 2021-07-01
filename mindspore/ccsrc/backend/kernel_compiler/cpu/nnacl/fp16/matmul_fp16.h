@@ -47,6 +47,19 @@ void MatMul12x8Fp16(const float16_t *a, const float16_t *b, float16_t *dst, cons
 #ifdef ENABLE_ARM64
 void MatMul12x16Fp16Opt(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
                         int deep, int row, int col, size_t stride, size_t out_type);
+
+void MatMulRow12xColFp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias,
+                         ActType act_type, int deep, int row, int col, size_t stride);
+
+void MatMulRow8xColFp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                        int deep, int row, int col, size_t stride);
+
+void MatMulRow4xColFp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                        int deep, int row, int col, size_t stride);
+
+void MatMulRow1xColFp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                        int deep, int row, int col, size_t stride);
+
 void MatmulFp16Neon64(const float16_t *a, const float16_t *b, float16_t *c, const float16_t *bias, int act_type,
                       size_t depth, size_t row, size_t col, size_t stride, bool write_nhwc);
 
@@ -93,6 +106,7 @@ void RowMajor2Row12MajorFp16(const void *src, float16_t *dst, int row, int col, 
 void RowMajor2Row8MajorFp16(const void *src, float16_t *dst, int row, int col, bool is_fp32_src);
 
 void RowMajor2Col8MajorFp16(const void *src, float16_t *dst, int row, int col, bool is_fp32_src);
+void RowMajor2Col4MajorFp16(const void *src, float16_t *dst, int row, int col, bool is_fp32_src);
 
 void RowMajor2ColMajorFp16(const void *src, float16_t *dst, int row, int col, bool is_fp32_src);
 

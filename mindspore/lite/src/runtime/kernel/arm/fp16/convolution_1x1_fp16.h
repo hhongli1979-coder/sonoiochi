@@ -26,6 +26,10 @@
 #include "nnacl/fp16/matmul_fp16.h"
 
 namespace mindspore::kernel {
+using RowMajor2ColMajorFun = void (*)(const float16_t *src_ptr, float16_t *dst_ptr, size_t src_stride,
+                                      size_t dst_stride);
+using MatMulRowxColFun void (*)(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias,
+                                ActType act_type, int deep, int row, int col, size_t stride);
 class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution1x1FP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
@@ -47,9 +51,12 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
 
  private:
   void FreeTmpBuffer();
+  void FreeRunBuffer();
   int InitConv1x1Param();
   int InitMatmulParam();
   int InitWeightBias();
+  void RowMajor2ColMajor(float16_t *origin_input, float16_t *input, int row, int col);
+  int RunMatMul(float16_t *input, float16_t *weight_ptr, float16_t *output, float16_t *bias, int row, int col);
 
  private:
   bool pre_trans_input_ = false;
@@ -65,6 +72,9 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
   MatMulParameter *matmul_param_ = nullptr;
   int col_tile_;
   int row_tile_;
+#ifdef ENABLE_ARM64
+  int oc_res_ = 0;
+#endif
 };
 }  // namespace mindspore::kernel
 
