@@ -338,17 +338,17 @@ def add_training_params(opt):
                      default=2,
                      help="The sink size of the training. default is 2")
     opt.add_argument("--full_batch",
-                     default=1,
+                     default=0,
                      type=int,
-                     help="Import the full size of a batch for each card, default is 1")
+                     help="Import the full size of a batch for each card, default is 0")
     opt.add_argument("--optimizer_shard",
                      type=int,
                      default=1,
                      help="Enable optimizer parallel, default is 1")
     opt.add_argument("--per_batch_size",
                      type=int,
-                     default=6,
-                     help="The batch size for each data parallel way. default 6")
+                     default=8,
+                     help="The batch size for each data parallel way. default 8")
     opt.add_argument("--start_lr",
                      type=float,
                      default=5e-5,
