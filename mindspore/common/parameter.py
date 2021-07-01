@@ -551,6 +551,9 @@ class Parameter(Tensor_):
         obj.sliced = set_sliced
         return obj
 
+    def __del__(self):
+        self.param_info = None
+
 
 class ParameterTuple(tuple):
     """
