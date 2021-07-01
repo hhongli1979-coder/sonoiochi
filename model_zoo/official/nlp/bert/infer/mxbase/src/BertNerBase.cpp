@@ -179,7 +179,7 @@ APP_ERROR BertNerBase::PostProcess(std::vector<TensorBase> &outputs, std::vector
         LogError << GetError(ret) << "Tensor deploy to host failed.";
         return ret;
     }
-    // check tensor is avilable
+    // check tensor is available
     auto outputShape = tensor.GetShape();
     uint32_t length = outputShape[0];
     uint32_t classNum = outputShape[1];
