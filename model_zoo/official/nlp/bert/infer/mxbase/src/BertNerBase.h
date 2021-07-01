@@ -51,7 +51,7 @@ class BertNerBase {
     APP_ERROR DeInit();
     APP_ERROR Inference(const std::vector<MxBase::TensorBase> &inputs, std::vector<MxBase::TensorBase> *outputs);
     APP_ERROR Process(const std::string &inferPath, const std::string &fileName, bool eval);
-    APP_ERROR PostProcess(std::vector<MxBase::TensorBase> &outputs, std::vector<uint32_t> *argmax);
+    APP_ERROR PostProcess(std::vector<MxBase::TensorBase> *outputs, std::vector<uint32_t> *argmax);
  protected:
     APP_ERROR ReadTensorFromFile(const std::string &file, uint32_t *data);
     APP_ERROR ReadInputTensor(const std::string &fileName, uint32_t index, std::vector<MxBase::TensorBase> *inputs);

@@ -164,8 +164,8 @@ APP_ERROR BertNerBase::Inference(const std::vector<MxBase::TensorBase> &inputs,
     return APP_ERR_OK;
 }
 
-APP_ERROR BertNerBase::PostProcess(std::vector<MxBase::TensorBase> &outputs, std::vector<uint32_t> *argmax) {
-    MxBase::TensorBase &tensor = outputs[0];
+APP_ERROR BertNerBase::PostProcess(std::vector<MxBase::TensorBase> *outputs, std::vector<uint32_t> *argmax) {
+    MxBase::TensorBase &tensor = outputs->at(0);
     APP_ERROR ret = tensor.ToHost();
     if (ret != APP_ERR_OK) {
         LogError << GetError(ret) << "Tensor deploy to host failed.";
@@ -282,15 +282,10 @@ APP_ERROR BertNerBase::WriteResult(const std::string &fileName, const std::vecto
     tfile << "file name is: " << fileName << std::endl;
     std::multimap<std::string, std::vector<uint32_t>> clunerMap;
     GetClunerLabel(argmax, &clunerMap);
-    std::multimap<std::string, std::vector<uint32_t>>::iterator itr;
-    for(auto &item : clunerMap){
+    for (auto &item : clunerMap) {
         LogInfo << item.first << ": " << item.second[0] << ", " << item.second[1];
         tfile << item.first << ": " << item.second[0] << ", " << item.second[1] << std::endl;
     }
-    //for (itr = clunerMap.begin(); itr != clunerMap.end(); itr++) {
-    //    LogInfo << itr->first << ": " << itr->second[0] << ", " << itr->second[1];
-    //    tfile << itr->first << ": " << itr->second[0] << ", " << itr->second[1] << std::endl;
-    //}
     LogInfo << "==============================================================";
     tfile.close();
     return APP_ERR_OK;
@@ -325,7 +320,7 @@ APP_ERROR BertNerBase::Process(const std::string &inferPath, const std::string &
     }
 
     std::vector<uint32_t> argmax;
-    ret = PostProcess(outputs, &argmax);
+    ret = PostProcess(&outputs, &argmax);
     if (ret != APP_ERR_OK) {
         LogError << "PostProcess failed, ret=" << ret << ".";
         return ret;

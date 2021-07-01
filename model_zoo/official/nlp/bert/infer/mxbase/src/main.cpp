@@ -34,7 +34,7 @@ void InitBertParam(InitParam* initParam) {
     initParam->classNum = 41;
 }
 
-APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &files) {
+APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> *files) {
     DIR *dir = NULL;
     struct dirent *ptr = NULL;
 
@@ -46,12 +46,12 @@ APP_ERROR ReadFilesFromPath(const std::string &path, std::vector<std::string> &f
     while ((ptr=readdir(dir)) != NULL) {
         // d_type == 8 is file
         if (ptr->d_type == 8) {
-            files.push_back(ptr->d_name);
+            files->push_back(ptr->d_name);
         }
     }
     closedir(dir);
     // sort ascending order
-    sort(files.begin(), files.end());
+    sort(files->begin(), files->end());
     return APP_ERR_OK;
 }
 
@@ -72,7 +72,7 @@ int main(int argc, char* argv[]) {
 
     std::string inferPath = argv[1];
     std::vector<std::string> files;
-    ret = ReadFilesFromPath(inferPath + "00_data", files);
+    ret = ReadFilesFromPath(inferPath + "00_data", &files);
     if (ret != APP_ERR_OK) {
         LogError << "Read files from path failed, ret=" << ret << ".";
         return ret;
