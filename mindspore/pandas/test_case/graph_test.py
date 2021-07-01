@@ -61,10 +61,7 @@ class MeanComplicated(nn.Cell):
         )
         ret = 2 * self.arctan2(self.sqrt(temp), self.sqrt(1 - temp))
         ret = P.Cast()(ret, mstype.float32)
-        start = time.time()
         mean = self.reducemean(ret)
-        end = time.time()
-        PrintCostTime(start, end)
         return mean
 
 
@@ -74,10 +71,15 @@ def CPUMindSporeMathGraph():
     input = Tensor(input_data=data, dtype=mstype.float32)
     model = MeanComplicated()
     start = time.time()
-    output = model(input)
+    times = []
+    for _ in range(10):
+        s = time.time()
+        output = model(input)
+        times.append(time.time() - s)
     end = time.time()
+    print(times)
     PrintCostTime(start, end)
-    PrintResult(output)
+    # PrintResult(output)
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ class MergeProfiler(Profiler):
 
     @timer
     def pandas_run(self):
-        self.df1 = self.df1.merge(self.df2, how="left", on="a")
+        self.df1 = self.df1.merge(self.df2, on="a")
 
     def profile(self):
         self.pandas_run()
