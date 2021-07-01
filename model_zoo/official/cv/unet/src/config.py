@@ -65,7 +65,8 @@ cfg_unet_nested = {
     'transfer_training': False,
     'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight'],
     'eval_activate': 'Softmax',
-    'eval_resize': False
+    'eval_resize': False,
+    'multiclass': True
 }
 
 cfg_unet_nested_cell = {
@@ -95,7 +96,8 @@ cfg_unet_nested_cell = {
     'transfer_training': False,
     'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight'],
     'eval_activate': 'Softmax',
-    'eval_resize': False
+    'eval_resize': False,
+    'multiclass': True
 }
 
 cfg_unet_simple = {
