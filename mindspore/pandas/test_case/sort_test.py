@@ -32,30 +32,32 @@ class SortProfiler(Profiler):
 
     @timer
     def pandas_sort_value(self, df: pd.DataFrame) -> pd.DataFrame:
-        return df.sort_values()
+        return df.sort_values("one")
 
     @timer
-    def mindspore_sort_value(self, tensor: Tensor) -> Tensor:
-        return P.TopK(sorted=True)(tensor, tensor.size)
+    def mindspore_sort_value(self, tensor: Tensor, sort_index=0) -> Tensor:
+        col = tensor[:, sort_index]
+        values, indices = P.TopK(sorted=True)(col, col.size)
+        return P.Gather()(tensor, indices, 0)
+        
 
     def profile(self):
         random.shuffle(self.index)
         df = pd.DataFrame(data=self.data, index=self.index, columns=["one", "two", "three", "four"])
-        df = self.pandas_sort_index(df["one"])
+        df = self.pandas_sort_index(df)
         print(df.head())
         del df
 
         index = list(range(self.data.shape[0]))
         df = pd.DataFrame(data=self.data, index=index, columns=["one", "two", "three", "four"])
-        df = self.pandas_sort_value(df["one"])
+        df = self.pandas_sort_value(df)
         print(df.head())
         del df
 
-        tensor = Tensor(input_data=self.data[:, 0], dtype=mstype.float32)
-        for _ in range(10):
-            values, indices = self.mindspore_sort_value(tensor)
-
-        print(values)
+        tensor = Tensor(input_data=self.data, dtype=mstype.float32)
+        for _ in range(3):
+            result = self.mindspore_sort_value(tensor)
+        print(result)
 
 
 if __name__ == "__main__":
