@@ -100,7 +100,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
       new_device_tensor->ResetRefCount();
       MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
                       << AnfAlgo::GetNodeDebugString(output_node);
-      AnfAlgo::SetOutputAddr(new_device_tensor, output_node, output_node.get());
+      AnfAlgo::SetOutputAddr(new_device_tensor, output_index, output_node.get());
       MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
                       << AnfAlgo::GetNodeDebugString(output_node);
     }
