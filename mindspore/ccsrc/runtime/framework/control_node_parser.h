@@ -38,7 +38,7 @@ constexpr int kMainBranchID = 0;
 constexpr int kSubBranchStartID = 1;
 
 using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
-using FrontToBackendNodeKernelContext = std::unordered_map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
+using FrontToBackendKernelWithContext = std::unordered_map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
 using FuncGraphToParameter = std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>>;
 using HostParameterToWeight = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
 using NodeWithDeviceContext = std::vector<std::pair<AnfNodePtr, DeviceContext *>>;
@@ -194,7 +194,7 @@ class ControlNodeParser {
   std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> formal_to_real_parameters_;
 
   // Relationship between the front and backend of the executable kernel in all kernel graphs.
-  FrontToBackendNodeWithContext front_to_backend_kernels_;
+  FrontToBackendKernelWithContext front_to_backend_kernels_;
 
   // The funcgraph to parameters map records the input parameters of funcgraph and is used to initialize
   // the input node of gather.
