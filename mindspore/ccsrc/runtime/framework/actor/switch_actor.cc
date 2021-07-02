@@ -466,6 +466,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     const auto &input_node = input_nodes_[i].first;
     if (!(input_node->isa<Parameter>() && HasAbstractRef(input_node))) {
       backend_parameters_[i] = parser->FetchBackendInputNodeByFrontNode(input_node);
+      MS_LOG(WARNING) << "hello boy ***************************actor:" << GetAID();
       MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
       for (const auto &node : backend_parameters_[i]) {
         MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first);
@@ -479,6 +480,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
     backend_parameters_[i].insert({backend_weight, 0});
+    MS_LOG(WARNING) << "hello boy ***************************actor:" << GetAID();
     MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
     for (const auto &node : backend_parameters_[i]) {
       MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first);
