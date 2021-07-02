@@ -197,6 +197,8 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 }
 
 void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t branch) {
+  MS_LOG(WARNING) << "hello boy ************************************** node:"
+                  << AnfAlgo::GetNodeDebugString(node_with_index.first)<<" index:"<<node_with_index.second;
   const auto &node = node_with_index.first;
 
   // Add weight and value node.
@@ -219,6 +221,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
 
   // Output of updatestate node is U, need to be skipped.
   if (node->isa<Parameter>() && HasAbstractRef(node)) {
+    MS_LOG(WARNING) << "hello boy ************************************** release";
     return;
   }
 
@@ -252,11 +255,13 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   } else if (IsCallNode(real_input.first)) {
     std::vector<AnfNodePtr> call_nodes;
     const auto call_output_num = FetchOutputSizebyCallNode(real_input.first, &call_nodes);
-
+    MS_LOG(WARNING) << "hello boy ************************************* output num:" << call_output_num;
     if (call_output_num <= 0) {
       MS_LOG(EXCEPTION) << "Invalid output num for call input:" << AnfAlgo::GetNodeDebugString(real_input.first);
     }
     for (size_t i = 0; i < call_output_num; ++i) {
+      MS_LOG(WARNING) << "hello boy ************************************* add outputt node:"
+                      << AnfAlgo::GetNodeDebugString(real_input.first) << " index:" << real_input.second;
       AddInput({real_input.first, i}, branch);
     }
   } else {
