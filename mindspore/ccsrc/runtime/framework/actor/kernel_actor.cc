@@ -70,6 +70,9 @@ void KernelActor::Init() {
       std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, device_address, data_arrow->to_input_index_);
     output_data_.emplace_back(data.get());
     output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(std::move(data));
+    MS_LOG(WARNING) << "hello boy ********************************** kernel actor:" << GetAID() << " init, send addr"
+                    << device_address << " index:" << data_arrow->from_output_index_
+                    << " to actor:" << data_arrow->to_op_id_ << " to index:" << data_arrow->to_input_index_;
   }
 }
 
@@ -330,6 +333,9 @@ void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // Send output data.
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
+    MS_LOG(WARNING) << "hello boy ****************************************** kernel actor:" << GetAID()
+                    << " send addr:" << output_data->data_ << " to actor:" << output_data->op_id_
+                    << " to index:" << output_data->index_;
     Async(output_data->op_id_, &OpActor::RunOpData, output_data, context);
   }
 
