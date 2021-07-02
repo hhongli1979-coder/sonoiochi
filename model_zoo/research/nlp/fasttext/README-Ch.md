@@ -78,12 +78,6 @@ Yelp Review Polarity Dataset
 ├── fasttext
   ├── README.md                              // FastText模型介绍
   ├── README-Ch.md                           // 中文FastText模型介绍  
-  ├── model_utils
-  │   ├──__init__.py                        // 模型初始化文件
-  │   ├──config.py                          // 项目相关参数
-  │   ├──device_adapter.py                  // ModelArts的设备调试
-  │   ├──local_adapter.py                   // 本地调试
-  │   ├──moxing_adapter.py                  // ModelArts的moxing adapter
   ├── src
   │   ├──create_dataset.py                   // 准备数据集
   │   ├──fasttext_model.py                   // FastText模型信息
@@ -91,19 +85,11 @@ Yelp Review Polarity Dataset
   │   ├──load_dataset.py                     // 加载提供给模型的数据集
   │   ├──lr_scheduler.py                     // 调整学习率
   ├── scripts
-  │   ├──run_distributed_train.sh            // ascend分布式训练的shell脚本
-  │   ├──run_eval.sh                         // ascend推理的shell脚本
-  │   ├──run_standalone_train.sh             // ascend单卡训练的shell脚本
   │   ├──run_distributed_train_gpu.sh        // GPU分布式训练的shell脚本
   │   ├──run_eval_gpu.sh                     // GPU推理的shell脚本
   │   ├──run_standalone_train_gpu.sh         // GPU单卡训练的shell脚本
-  ├── ag_config.yaml                         // ag数据集
-  ├── dbpedia_config.yaml                    // dbpedia数据集
-  ├── yelpp_config.yaml                      // yelpp数据集
-  ├── mindspore_hub_conf.py                  // mindspore hub scripts
   ├── export.py                              // Export文件.
   ├── eval.py                                // 推理文件.
-  ├── requirements.txt                       // 第三方库要求
   ├── train.py                               // 训练文件
 ```
 
