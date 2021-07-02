@@ -1222,6 +1222,9 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
           auto output_sizes = kernel_mod->GetOutputSizeList();
           for (size_t i = 0; i < output_sizes.size(); ++i) {
             front_to_backend_kernels_[{front_node, i}] = {{kernel, i}, device_context};
+            MS_LOG(WARNING) << "hello boy ********************************** add front to backend kernel, front:"
+                            << AnfAlgo::GetNodeDebugString(front_node) << " addr:" << front_node
+                            << " second:" << AnfAlgo::GetNodeDebugString(kernel) << " addr:" << kernel;
           }
         }
       }
@@ -1230,6 +1233,10 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
     const auto graph_output_map = graph->graph_output_map();
     for (const auto &output_pair : graph_output_map) {
       front_to_backend_kernels_[output_pair.second] = {output_pair.first, device_context};
+      MS_LOG(WARNING) << "hello boy ********************************** add front to backend kernel, front:"
+                      << AnfAlgo::GetNodeDebugString(output_pair.second.first) << " addr:" << output_pair.second.first
+                      << " second:" << AnfAlgo::GetNodeDebugString(output_pair.first.first)
+                      << " addr:" << output_pair.first.first;
     }
   }
 }

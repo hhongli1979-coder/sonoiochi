@@ -2095,7 +2095,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     // The actor input is a cnode.
     if (front_node_to_actor_.find(input_node) == front_node_to_actor_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find actor:" << to_actor->GetAID()
-                        << " input_node:" << AnfAlgo::GetNodeDebugString(input_node);
+                        << " input_node:" << AnfAlgo::GetNodeDebugString(input_node) << " addr:" << input_node;
     }
 
     auto op_arrow = std::make_shared<DataArrow>(input_with_index.second, to_actor->GetAID(), to_index);
