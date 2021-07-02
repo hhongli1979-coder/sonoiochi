@@ -1275,7 +1275,7 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     }
   } else if (front_output->isa<CNode>()) {
     // Output is a kernel.
-    const auto iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(front_output));
+    const auto iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(front_output, 0));
 
     if (iter != front_to_backend_kernels_.end()) {
       (*results).insert(iter->second.first);
@@ -1311,7 +1311,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(
         if (iter == front_to_backend_kernels_.end()) {
           MS_LOG(EXCEPTION) << "Cannot find actor of front node:" << AnfAlgo::GetNodeDebugString(node_with_index.first);
         }
-        formal_to_real_parameters_[formal_parameter].push_back({iter->second.first, node_with_index.second});
+        formal_to_real_parameters_[formal_parameter].emplace_back(iter->second);
       }
     }
   } else if (real_parameter->isa<ValueNode>()) {
@@ -1328,7 +1328,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(
     if (iter == front_to_backend_kernels_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find backend node of node:" << AnfAlgo::GetNodeDebugString(node_with_index.first);
     }
-    formal_to_real_parameters_[formal_parameter].push_back({iter->second.first, node_with_index.second});
+    formal_to_real_parameters_[formal_parameter].emplace_back(iter->second);
   }
 }
 
@@ -1427,7 +1427,7 @@ void ControlNodeParser::FetchAutoMonadNode(const std::vector<AnfNodePtr> &contro
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState)) {
           const auto &node = FetchSourceNodeByAutoMonad(inputs[i]);
-          const auto &iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(node));
+          const auto &iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(node, 0));
           if (iter != front_to_backend_kernels_.end()) {
             kernel_to_call_nodes_.[iter->second.first.first] = control_node;
             MS_LOG(INFO) << "Add auto monad control arrow for node:" << AnfAlgo::GetNodeDebugString(node);
