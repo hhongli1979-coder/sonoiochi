@@ -1257,6 +1257,9 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
                                                         std::set<KernelWithIndex> *results) {
   if (front_output->isa<ValueNode>()) {
     (*results).insert({front_output, 0});
+    MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
+    MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(front_output);
+    MS_LOG(WARNING) << "hello boy *************************** print end";
   } else if (front_output->isa<Parameter>()) {
     // Output is a parameter.
     const auto iter = formal_to_real_parameters_.find(front_output);
@@ -1264,6 +1267,10 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     if (iter != formal_to_real_parameters_.end()) {
       for (const auto &node : iter->second) {
         (*results).insert(node);
+        MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
+        MS_LOG(WARNING) << "hello boy ******************************* node:"
+                        << AnfAlgo::GetNodeDebugString(node.first);
+        MS_LOG(WARNING) << "hello boy *************************** print end";
       }
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front parameter:" << AnfAlgo::GetNodeDebugString(front_output);
@@ -1295,6 +1302,9 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     const auto iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(front_output, 0));
 
     if (iter != front_to_backend_kernels_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
+      MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(iter->second.first.first));
+      MS_LOG(WARNING) << "hello boy *************************** print end";
       (*results).insert(iter->second.first);
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front kernel:" << AnfAlgo::GetNodeDebugString(front_output);
