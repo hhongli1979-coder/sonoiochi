@@ -20,8 +20,55 @@ from mindspore import Tensor
 from mindspore import nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
-
+from mindspore.ops import functional as F
+import torch
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
+
+class IndexNet(nn.Cell):
+    def __init__(self):
+        super(IndexNet, self).__init__()
+        self.sparse_to_dense = P.SparseToDense()
+        self.relu = P.ReLU()
+
+    def construct(self, x):
+        y = x[[True, False, True]]
+        z = self.relu(y)
+        return z
+
+
+class GradIndexNet(nn.Cell):
+    def __init__(self, network):
+        super(GradIndexNet, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, x, sens):
+        return self.grad(self.network)(x, sens)
+
+
+def test_index():
+    net = IndexNet()
+    grad = GradIndexNet(net)
+    data = np.random.randn(3, 2).astype(np.float32)
+
+    x = Tensor(data)
+    forward = net(x)
+    print(forward)
+    ret = grad(x, forward)[0].asnumpy()
+    print(ret)
+
+    x_t = torch.tensor(data)
+    x_t.requires_grad = True
+    y = x_t[[True, False, True]]
+    z = torch.relu(y)
+    print(z)
+    z.backward(gradient=z)
+    print(x_t.grad)
+    ret_t = np.array(x_t.grad)
+
+    assert ret.shape == ret_t.shape
+    assert np.allclose(ret, ret_t)
 
 
 class SparseToDenseNet(nn.Cell):
