@@ -557,7 +557,8 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
   }
 
   // 3.Prepare the data which belongs to control node.
-  PrepareDataForControlNode(graph_compiler_info.control_node_parser_, graph_compiler_info.origin_parameters_order_,
+  PrepareDataForControlNode(actor_set, graph_compiler_info.control_node_parser_,
+                            graph_compiler_info.origin_parameters_order_,
                             input_tensors.back(), host_data_source_actor->data_node_position_map_, &host_tensors);
 
   // 4.Prepare the data of host tensor queue(non weighted parameters of graph).
@@ -568,7 +569,8 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
   }
 }
 
-void GraphScheduler::PrepareDataForControlNode(const ControlNodeParserPtr &control_node_parser,
+void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
+                                               const ControlNodeParserPtr &control_node_parser,
                                                const std::vector<AnfNodePtr> &origin_parameters,
                                                const std::vector<TensorPtr> &tensors,
                                                const std::unordered_map<AnfNodePtr, size_t> &data_node_position_map,

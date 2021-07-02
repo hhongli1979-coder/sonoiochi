@@ -254,7 +254,7 @@ class GraphScheduler {
   void LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
   void LinkOutputResultArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
   void LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
-  void PrepareDataForControlNode(const ControlNodeParserPtr &control_node_parser,
+  void PrepareDataForControlNode(const ActorSet *actor_set, const ControlNodeParserPtr &control_node_parser,
                                  const std::vector<AnfNodePtr> &origin_parameters,
                                  const std::vector<TensorPtr> &tensors,
                                  const std::unordered_map<AnfNodePtr, size_t> &data_node_position_map,
