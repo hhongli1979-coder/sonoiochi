@@ -406,6 +406,10 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(result_arrow);
     size_t from_index = result_arrow->from_output_index_;
     MS_LOG(WARNING) << "hello boy ************************ print start index:" << from_index;
+    if (from_index >= backend_parameters_.size()) {
+      MS_LOG(EXCEPTION) << "Invalid from index in switch actor, from index:" << from_index
+                        << " total:" << backend_parameters_.size();
+    }
     for (const auto &backend_node : backend_parameters_[from_index]) {
       MS_LOG(WARNING) << "hello boy ************************ print start";
       MS_LOG(WARNING) << "hello boy ************************ backend node:"
