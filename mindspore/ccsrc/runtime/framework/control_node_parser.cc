@@ -569,7 +569,7 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
             break;
           }
           total_num += call_output_num;
-        } else {
+        } else if (!HasAbstractMonad(inputs[i]))){
           ++total_num;
         }
       }
