@@ -594,7 +594,7 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
     } else if (find(origin_parameters.begin(), origin_parameters.end(), input_node) != origin_parameters.end()) {
       const auto &iter = data_node_position_map.find(input_node);
       if (iter == data_node_position_map.end()) {
-        MS_LOG(EXCEPTION) << "aaaaaaa";
+        MS_LOG(EXCEPTION) << "Cannot find node" << AnfAlgo::GetNodeDebugString(input_node) << " in data source actor";
       }
 
       std::string actor_name = actor_set->name_ + "_HostDSActor";
