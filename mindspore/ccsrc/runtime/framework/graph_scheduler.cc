@@ -1773,6 +1773,13 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
   // the funcgraph called by the call node.
   const auto &outputs = graph_compiler_info.origin_outputs_order_;
   for (const auto &output : outputs) {
+    for (size_t pos : output.second) {
+      MS_LOG(WARNING) << "hello boy ******************************* output node:"
+                      << AnfAlgo::GetNodeDebugString(output.first.first) << " index:" << output.first.second << " pos"
+                      << pos;
+    }
+  }
+  for (const auto &output : outputs) {
     const auto &output_node = output.first.first;
     const auto &output_index = output.first.second;
     const auto output_poses = output.second;
@@ -1796,6 +1803,9 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
         // Link output result arrow.
         for (const auto output_pos : output_poses) {
           auto op_arrow = std::make_shared<DataArrow>(output_index, to_actor->GetAID(), output_pos);
+          MS_LOG(WARNING) << "hello boy **************************************** link result arrow from actor:"
+                          << switch_actor->GetAID() << " from index:" << output_index
+                          << " to actor:" << to_actor->GetAID() << "to index:" << output_pos;
           to_actor->device_contexts_[output_pos] = switch_actor->device_context_;
           switch_actor->output_branch_result_arrows_[branch_index].emplace_back(op_arrow);
         }
@@ -1827,6 +1837,9 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
       for (const auto pos : iter->second) {
         auto op_arrow = std::make_shared<DataArrow>(input_pos[0], to_actor->GetAID(), pos);
         from_actor->output_branch_result_arrows_[i].emplace_back(op_arrow);
+        MS_LOG(WARNING) << "hello boy **************************************** link result arrow from actor:"
+                        << from_actor->GetAID() << " from index:" << input_pos[0] << " to actor:" << to_actor->GetAID()
+                        << "to index:" << pos;
       }
 
       from_actor->output_branch_control_arrows_[i].emplace_back(loop_count_actor->GetAID());
