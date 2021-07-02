@@ -299,7 +299,7 @@ void PrepareDataForHostDataSourceActor(const std::unordered_map<AnfNodePtr, size
   if (iter == data_node_position_map.end()) {
     return;
   }
-
+  MS_LOG(WARNING) << "hello boy ************************************ add host tensor for index:" << iter->second;
   (*host_tensors)[iter->second] = tensor;
   auto device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   if (device_address != nullptr) {
@@ -601,6 +601,7 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
       const auto &host_data_source_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
       const AnfNodePtr &backend_node = host_data_source_actor->data_nodes_[pos];
       (*host_tensors)[pos] = input_tensor;
+      MS_LOG(WARNING) << "hello boy ************************************* set tensor to host tensors:" << pos;
       auto device_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
       if (device_address != nullptr) {
         MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
@@ -907,6 +908,15 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
     }
   }
+  for (const auto &node : host_queue_ds_actor->data_nodes_) {
+    MS_LOG(WARNING) << "hello boy ************************************ data source node:"
+                    << AnfAlgo::GetNodeDebugString(node);
+  }
+  for (const auto &node : host_queue_ds_actor->data_node_position_map_) {
+    MS_LOG(WARNING) << "hello boy ************************************ data source node map:"
+                    << AnfAlgo::GetNodeDebugString(node.first) << " pos" << node.second;
+  }
+
   return data_source_actors;
 }
 
