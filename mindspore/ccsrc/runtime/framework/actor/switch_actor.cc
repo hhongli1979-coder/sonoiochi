@@ -480,7 +480,8 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
       MS_LOG(WARNING) << "hello boy ***************************actor:" << GetAID();
       MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
       for (const auto &node : backend_parameters_[i]) {
-        MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first);
+        MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first)
+                        << " index:" << node.second;
       } 
       MS_LOG(WARNING) << "hello boy *************************** print end";
       continue;
@@ -494,7 +495,8 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     MS_LOG(WARNING) << "hello boy ***************************actor:" << GetAID();
     MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
     for (const auto &node : backend_parameters_[i]) {
-      MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first);
+      MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first)
+                      << " index:" << node.second;
     }
     MS_LOG(WARNING) << "hello boy *************************** print end";
   }
