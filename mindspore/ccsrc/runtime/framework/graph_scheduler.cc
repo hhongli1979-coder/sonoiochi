@@ -185,7 +185,11 @@ void PrepareDataForWeightNode(const AnfNodePtr &backend_node, const AnfNodePtr &
       UpdateRefCount(host_tensor_address.get(), true);
     }
     MS_EXCEPTION_IF_NULL(host_tensor_address);
+    MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
+                    << AnfAlgo::GetNodeDebugString(backend_node);
     AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
+    MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
+                    << AnfAlgo::GetNodeDebugString(backend_node);
     DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
   }
 
@@ -299,7 +303,11 @@ void PrepareDataForHostDataSourceActor(const std::unordered_map<AnfNodePtr, size
   (*host_tensors)[iter->second] = tensor;
   auto device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   if (device_address != nullptr) {
+    MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
+                    << AnfAlgo::GetNodeDebugString(node);
     AnfAlgo::SetOutputAddr(device_address, 0, node.get());
+    MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
+                    << AnfAlgo::GetNodeDebugString(node);
     return;
   }
 

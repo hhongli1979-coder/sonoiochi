@@ -166,7 +166,11 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
   device::DeviceAddressPtr address =
     device_context->CreateDeviceAddress(nullptr, tensor_size, output_format, output_type_id);
   MS_EXCEPTION_IF_NULL(address);
+  MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
+                  << AnfAlgo::GetNodeDebugString(front_node);
   AnfAlgo::SetOutputAddr(address, 0, front_node.get());
+  MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
+                  << AnfAlgo::GetNodeDebugString(front_node);
 }
 
 // Create a device tensor for front parameter.
@@ -190,7 +194,11 @@ void CreateDeviceTensorForFrontParameter(const AnfNodePtr &node, const DeviceCon
   // Create device tensor.
   device::DeviceAddressPtr address = device_context->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id);
   MS_EXCEPTION_IF_NULL(address);
+  MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
+                  << AnfAlgo::GetNodeDebugString(node);
   AnfAlgo::SetOutputAddr(address, 0, node.get());
+  MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
+                  << AnfAlgo::GetNodeDebugString(node);
 }
 
 // Find the corresponding backend parameter for the front_node. If the front_node does not have the corresponding
