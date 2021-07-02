@@ -400,18 +400,25 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     auto &result_arrow = output_branch_result_arrow[i];
     MS_EXCEPTION_IF_NULL(result_arrow);
     size_t from_index = result_arrow->from_output_index_;
+    MS_LOG(WARNING) << "hello boy ************************ print start index:" << from_index;
     for (const auto &backend_node : backend_parameters_[from_index]) {
-  //    MS_LOG(WARNING) << "hello boy ************************ backend node:"
-    //                  << AnfAlgo::GetNodeDebugString(backend_node.first) << " index:" << backend_node.second;
+      MS_LOG(WARNING) << "hello boy ************************ print start";
+      MS_LOG(WARNING) << "hello boy ************************ backend node:"
+                      << AnfAlgo::GetNodeDebugString(backend_node.first) << " index:" << backend_node.second;
+      MS_LOG(WARNING) << "hello boy ************************ print end";
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second, false).get() ==
           input_device_tensors_[from_index]) {
+        MS_LOG(WARNING) << "hello boy ************************ print end";
         Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
               result_arrow->to_input_index_, context);
+        MS_LOG(WARNING) << "hello boy ************************ print end";
         break;
       }
+      MS_LOG(WARNING) << "hello boy ************************ print end";
     }
+    MS_LOG(WARNING) << "hello boy ************************ print end index:" << from_index;
   }
-
+  MS_LOG(WARNING) << "hello boy ************************ print end";
   // Send output control.
   auto source_aid = const_cast<AID *>(&GetAID());
   for (auto &output_control : output_branch_control_arrows_[index]) {
