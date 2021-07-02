@@ -402,7 +402,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_LOG(WARNING) << "hello boy ************************ print start index:" << from_index;
     if (from_index >= backend_parameters_.size()) {
       MS_LOG(EXCEPTION) << "Invalid from index in switch actor, from index:" << from_index
-                        << " total:" << backend_parameters_.size();
+                        << " total:" << backend_parameters_.size() << " actor:" << GetAID();
     }
     for (const auto &backend_node : backend_parameters_[from_index]) {
       MS_LOG(WARNING) << "hello boy ************************ print start";
