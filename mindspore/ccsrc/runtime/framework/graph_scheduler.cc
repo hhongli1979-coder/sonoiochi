@@ -599,9 +599,8 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
       std::vector<TensorPtr> host_tensors;
       std::string actor_name = actor_set->name_ + "_HostDSActor";
       const auto &host_data_source_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
-      PrepareDataForHostDataSourceActor(data_node_position_map,
-                                        host_data_source_actor->data_nodes_[data_node_position_map.at(input_node)],
-                                        input_tensor, host_tensors);
+      const AnfNodePtr &backend_node = host_data_source_actor->data_nodes_[data_node_position_map.at(input_node)];
+      PrepareDataForHostDataSourceActor(data_node_position_map, backend_node, input_tensor, host_tensors);
     }
   }
 
