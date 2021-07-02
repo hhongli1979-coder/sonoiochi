@@ -1217,8 +1217,20 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
       if (IsKernelActor(kernel) && (!IsSkippedKernelActor(kernel))) {
         auto front_node = graph->GetFrontAnfByBackendAnf(kernel);
         if (front_node != nullptr) {
-          front_to_backend_kernels_[front_node] = {kernel, device_context};
+          auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+          MS_EXCEPTION_IF_NULL(kernel_mod);
+          auto output_sizes = kernel_mod->GetOutputSizeList();
+          for (size_t i = 0; i < output_sizes.size(); ++i) {
+            front_to_backend_kernels_[{front_node, i}] = {{kernel, i}, device_context};
+          }
         }
+      }
+    }
+
+    const auto graph_output_map = graph->graph_output_map();
+    for (const auto &output_pair : graph_output_map) {
+      for (const auto &backend_node_with_index : output_pair.second) {
+        front_to_backend_kernels_[output_pair.first] = {backend_node_with_index, device_context};
       }
     }
   }
@@ -1265,11 +1277,10 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     }
   } else if (front_output->isa<CNode>()) {
     // Output is a kernel.
-    const auto iter = front_to_backend_kernels_.find(front_output);
+    const auto iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(front_output));
 
     if (iter != front_to_backend_kernels_.end()) {
-      const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(iter->second.first, 0);
-      (*results).insert(output_with_index);
+      (*results).insert(iter->second.first);
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front kernel:" << AnfAlgo::GetNodeDebugString(front_output);
     }
@@ -1298,7 +1309,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(
         }
         formal_to_real_parameters_[formal_parameter].push_back({iter->second.first, 0});
       } else {
-        const auto iter = front_to_backend_kernels_.find(node_with_index.first);
+        const auto iter = front_to_backend_kernels_.find(node_with_index);
         if (iter == front_to_backend_kernels_.end()) {
           MS_LOG(EXCEPTION) << "Cannot find actor of front node:" << AnfAlgo::GetNodeDebugString(node_with_index.first);
         }
@@ -1315,7 +1326,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(
   } else {
     // Input node is a cnode.
     const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(real_parameter, 0);
-    const auto iter = front_to_backend_kernels_.find(node_with_index.first);
+    const auto iter = front_to_backend_kernels_.find(node_with_index);
     if (iter == front_to_backend_kernels_.end()) {
       MS_LOG(EXCEPTION) << "Cannot find backend node of node:" << AnfAlgo::GetNodeDebugString(node_with_index.first);
     }
@@ -1418,9 +1429,10 @@ void ControlNodeParser::FetchAutoMonadNode(const std::vector<AnfNodePtr> &contro
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (AnfAlgo::CheckPrimitiveType(inputs[i], prim::kPrimUpdateState)) {
           const auto &node = FetchSourceNodeByAutoMonad(inputs[i]);
-          const auto &iter = front_to_backend_kernels_.find(node);
+          const auto &iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(node));
           if (iter != front_to_backend_kernels_.end()) {
-            kernel_to_call_nodes_[iter->second.first] = control_node;
+            kernel_to_call_nodes_.[iter->second.first.first] = control_node;
+            MS_LOG(INFO) << "Add auto monad control arrow for node:" << AnfAlgo::GetNodeDebugString(node);
           }
         }
       }
