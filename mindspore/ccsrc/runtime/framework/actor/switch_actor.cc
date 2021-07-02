@@ -411,12 +411,12 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   for (size_t i = 0; i < output_branch_result_arrow.size(); ++i) {
     auto &result_arrow = output_branch_result_arrow[i];
     MS_EXCEPTION_IF_NULL(result_arrow);
-    size_t from_index = result_arrow->from_output_index_;
-    MS_LOG(WARNING) << "hello boy ************************ print start index:" << from_index;
-    if (from_index >= backend_parameters_.size()) {
-      MS_LOG(EXCEPTION) << "Invalid from index in switch actor, from index:" << from_index
-                        << " total:" << backend_parameters_.size() << " actor:" << GetAID();
+    if (result_arrow->from_output_index_ >= branch_inputs_pos_[index].size()) {
+      MS_LOG(EXCEPTION) << "Invalid from index in switch actor, from index:" << result_arrow->from_output_index_
+                        << " total:" << branch_inputs_pos_[index].size() << " actor:" << GetAID();
     }
+    size_t from_index = branch_inputs_pos_[index][result_arrow->from_output_index_];
+    MS_LOG(WARNING) << "hello boy ************************ print start index:" << from_index;
     for (const auto &backend_node : backend_parameters_[from_index]) {
       MS_LOG(WARNING) << "hello boy ************************ print start";
       MS_LOG(WARNING) << "hello boy ************************ backend node:"
