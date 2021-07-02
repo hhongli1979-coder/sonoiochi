@@ -433,12 +433,12 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
         for (size_t i = 0; i < output_sizes.size(); ++i) {
           MS_LOG(WARNING) << "hello boy ************************************ node:"
                           << AnfAlgo::GetNodeDebugString(backend_node.first) << " index:" << i
-                          << " addr:" << AnfAlgo::GetMutableOutputAddr(backend_node.first,i, false);
+                          << " addr:" << AnfAlgo::GetMutableOutputAddr(backend_node.first, i, false);
         }
         for (size_t i = 0; i < output_sizes.size(); ++i) {
           if (AnfAlgo::GetMutableOutputAddr(backend_node.first, i, false).get() == input_device_tensors_[from_index]) {
             MS_LOG(WARNING) << "hello boy ************************ print end";
-            Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, backend_node.second,
+            Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, i,
                   result_arrow->to_input_index_, context);
             MS_LOG(WARNING) << "hello boy ************************ print end";
             break;
