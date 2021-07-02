@@ -421,7 +421,9 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
       MS_LOG(WARNING) << "hello boy ************************ print start";
       MS_LOG(WARNING) << "hello boy ************************ backend node:"
                       << AnfAlgo::GetNodeDebugString(backend_node.first) << " index:" << backend_node.second;
-      MS_LOG(WARNING) << "hello boy ************************ print end";
+      MS_LOG(WARNING) << "hello boy ************************switch actor send result, src addr:"
+                      << input_device_tensors_[from_index]
+                      << " dst addr:" << AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second, false);
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second, false).get() ==
           input_device_tensors_[from_index]) {
         MS_LOG(WARNING) << "hello boy ************************ print end";

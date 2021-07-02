@@ -168,6 +168,8 @@ void CreateDeviceTensorForValueNode(const AnfNodePtr &front_node, const AnfNodeP
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
                   << AnfAlgo::GetNodeDebugString(front_node);
+  MS_LOG(WARNING) << "hello boy ******************************** create addr for node:"
+                  << AnfAlgo::GetNodeDebugString(front_node) << " addr:" << address;
   AnfAlgo::SetOutputAddr(address, 0, front_node.get());
   MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
                   << AnfAlgo::GetNodeDebugString(front_node);
@@ -194,6 +196,8 @@ void CreateDeviceTensorForFrontParameter(const AnfNodePtr &node, const DeviceCon
   // Create device tensor.
   device::DeviceAddressPtr address = device_context->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id);
   MS_EXCEPTION_IF_NULL(address);
+  MS_LOG(WARNING) << "hello boy ******************************** create addr for node:"
+                  << AnfAlgo::GetNodeDebugString(node) << " addr:" << address;
   MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
                   << AnfAlgo::GetNodeDebugString(node);
   AnfAlgo::SetOutputAddr(address, 0, node.get());
