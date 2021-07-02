@@ -1229,7 +1229,7 @@ void ControlNodeParser::FetchFrontToBackendKernel(const std::vector<KernelGraphP
 
     const auto graph_output_map = graph->graph_output_map();
     for (const auto &output_pair : graph_output_map) {
-      front_to_backend_kernels_[output_pair.first] = {output_pair.second, device_context};
+      front_to_backend_kernels_[output_pair.second] = {output_pair.first, device_context};
     }
   }
 }
