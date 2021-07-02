@@ -411,7 +411,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   for (size_t i = 0; i < output_branch_result_arrow.size(); ++i) {
     auto &result_arrow = output_branch_result_arrow[i];
     MS_EXCEPTION_IF_NULL(result_arrow);
-    if (result_arrow->from_output_index_ >= branch_inputs_pos_[index].size()) {
+    if (result_arrow->from_output_index_ >=SizeToInt(branch_inputs_pos_[index].size())) {
       MS_LOG(EXCEPTION) << "Invalid from index in switch actor, from index:" << result_arrow->from_output_index_
                         << " total:" << branch_inputs_pos_[index].size() << " actor:" << GetAID();
     }
