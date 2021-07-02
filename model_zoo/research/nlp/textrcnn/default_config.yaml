@@ -39,6 +39,10 @@ ckpt_file: ''
 file_name: 'textrcnn'
 file_format: "MINDIR"
 
+# postprocess and result_path related
+label_path: "./preprocess_Result/label_ids.npy"
+result_path: "./result_Files"
+
 ---
 
 # Help description for each configuration
