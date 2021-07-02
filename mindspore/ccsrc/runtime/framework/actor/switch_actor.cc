@@ -205,12 +205,14 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
-      MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID() << " add input:"
-                      << " ";
+      MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                      << " add input, branch:" << branch << " index:" << iter - input_nodes_.begin();
       return;
     }
     device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
+    MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                    << " add input, branch:" << branch << " index:" << input_nodes_.size();
     input_nodes_.push_back(node_with_index);
     return;
   }
@@ -224,10 +226,14 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
   if (iter == input_nodes_.end()) {
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
+    MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                    << " add input, branch:" << branch << " index:" << input_nodes_.size();
     input_nodes_.push_back(node_with_index);
     ++input_datas_num_;
   } else {
     branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
+    MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                    << " add input, branch:" << branch << " index:" << iter - input_nodes_.begin();
   }
 }
 
