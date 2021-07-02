@@ -305,7 +305,7 @@ void PrepareDataForHostDataSourceActor(const std::unordered_map<AnfNodePtr, size
   if (device_address != nullptr) {
     MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
                     << AnfAlgo::GetNodeDebugString(node);
-    AnfAlgo::SetOutputAddr(device_address, 0, node.get());
+    AnfAlgo::SetOutputAddr(device_address, 0, data_nodes_[].get());
     MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
                     << AnfAlgo::GetNodeDebugString(node);
     return;
@@ -596,11 +596,20 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
       if (iter == data_node_position_map.end()) {
         MS_LOG(EXCEPTION) << "Cannot find node" << AnfAlgo::GetNodeDebugString(input_node) << " in data source actor";
       }
-
+      const size_t pos = data_node_position_map.at(input_node);
       std::string actor_name = actor_set->name_ + "_HostDSActor";
       const auto &host_data_source_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
-      const AnfNodePtr &backend_node = host_data_source_actor->data_nodes_[data_node_position_map.at(input_node)];
-      PrepareDataForHostDataSourceActor(data_node_position_map, backend_node, input_tensor, host_tensors);
+      const AnfNodePtr &backend_node = host_data_source_actor->data_nodes_[pos];
+      (*host_tensors)[pos] = input_tensor;
+      auto device_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
+      if (device_address != nullptr) {
+        MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
+                        << AnfAlgo::GetNodeDebugString(backend_node);
+        AnfAlgo::SetOutputAddr(device_address, 0, backend_node.get());
+        MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
+                        << AnfAlgo::GetNodeDebugString(backend_node);
+        return;
+      }
     }
   }
 

@@ -1399,6 +1399,17 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<KernelGraphPtr> 
   FetchBackendParameterNode(graphs, device_contexts, real_to_formal_front_parameters, formal_to_real_front_parameters,
                             &front_to_backend_parameters);
 
+  for (size_t i = 0; i < graphs.size(); ++i) {
+    const auto &graph = graphs[i];
+    for (const auto &value_node : graph->graph_value_nodes()) {
+      auto front_node = graph->GetFrontAnfByBackendAnf(value_node);
+
+      if (front_node != nullptr) {
+        formal_to_real_parameters_[front_node].push_back({value_node, 0});
+      }
+    }
+  }
+
   for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
     const auto &func_graph = func_graph_to_parameters.first;
     std::vector<AnfNodePtr> graph_inputs;
