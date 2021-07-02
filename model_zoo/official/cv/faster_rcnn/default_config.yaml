@@ -1,18 +1,16 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ===========================================================================
+# Builtin Configurations(DO NOT CHANGE THESE CONFIGURATIONS unless you know exactly what you are doing)
+enable_modelarts: False
+data_url: ""
+train_url: ""
+checkpoint_url: ""
+data_path: "/cache/data"
+output_path: "/cache/train"
+load_path: "/cache/checkpoint_path"
+device_target: Ascend
+enable_profiling: False
 
+# ==============================================================================
+# config
 img_width: 1280
 img_height: 768
 keep_ratio: True
@@ -20,19 +18,14 @@ flip_ratio: 0.5
 expand_ratio: 1.0
 
 # anchor
-feature_shapes: 
-- [192, 320]
-- [96, 160]
-- [48, 80]
-- [24, 40]
-- [12, 20]
+feature_shapes: [(192, 320), (96, 160), (48, 80), (24, 40), (12, 20)]
 anchor_scales: [8]
 anchor_ratios: [0.5, 1.0, 2.0]
 anchor_strides: [4, 8, 16, 32, 64]
 num_anchors: 3
 
 # resnet
-resnet_block: [3, 4, 23, 3]
+resnet_block: [3, 4, 6, 3]
 resnet_in_channels: [64, 256, 512, 1024]
 resnet_out_channels: [256, 512, 1024, 2048]
 
@@ -64,7 +57,7 @@ activate_num_classes: 2
 use_sigmoid_cls: True
 
 # roi_align
-roi_layer: {type: 'RoIAlign', out_size: 7, sample_num: 2}
+roi_layer: dict(type='RoIAlign', out_size=7, sample_num=2)
 roi_align_out_channels: 256
 roi_align_featmap_strides: [4, 8, 16, 32]
 roi_align_finest_scale: 56
@@ -112,9 +105,9 @@ rpn_head_use_sigmoid: True
 rpn_head_weight: 1.0
 
 # LR
-base_lr: 0.02
+base_lr: 0.04
 warmup_step: 500
-warmup_ratio: 0.0625
+warmup_ratio: 1/16.0
 sgd_step: [8, 11]
 sgd_momentum: 0.9
 
@@ -122,23 +115,23 @@ sgd_momentum: 0.9
 batch_size: 2
 loss_scale: 256
 momentum: 0.91
-weight_decay: 0.00001
-epoch_size: 20
+weight_decay: 0.00001 # 1e-5,
+epoch_size: 12
 save_checkpoint: True
 save_checkpoint_epochs: 1
-keep_checkpoint_max: 20
+keep_checkpoint_max: 10
 save_checkpoint_path: "./"
 
 # Number of threads used to process the dataset in parallel
 num_parallel_workers: 8
 # Parallelize Python operations with multiple worker processes
 python_multiprocessing: True
-mindrecord_dir: "/disk2/dataset/COCO2017/MindRecord_COCO_TRAIN"
-coco_root: "/disk2/dataset/COCO2017"
+mindrecord_dir: "/cache/data/MindRecord_COCO_TRAIN"
+coco_root: '/cache/data'
 train_data_type: "train2017"
 val_data_type: "val2017"
 instance_set: "annotations/instances_{}.json"
-coco_classes: ['background', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',
+coco_classes: ('background', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',
                      'train', 'truck', 'boat', 'traffic light', 'fire hydrant',
                      'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',
                      'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra',
@@ -152,5 +145,65 @@ coco_classes: ['background', 'person', 'bicycle', 'car', 'motorcycle', 'airplane
                      'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote',
                      'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',
                      'refrigerator', 'book', 'clock', 'vase', 'scissors',
-                     'teddy bear', 'hair drier', 'toothbrush']
+                     'teddy bear', 'hair drier', 'toothbrush')
 num_classes: 81
+
+# train.py FasterRcnn training
+run_distribute: False
+dataset: "coco"
+pre_trained: "/cache/train/fasterrcnn/faster_rcnn-12_7393.ckpt"
+device_id: 0
+device_num: 1
+rank_id: 0
+image_dir: ''
+anno_path: ''
+
+# eval.py FasterRcnn evaluation
+ann_file: '/cache/data/annotations/instances_val2017.json'
+checkpoint_path: "/cache/train/fasterrcnn/faster_rcnn-12_7393.ckpt"
+
+# export.py fasterrcnn_export
+file_name: "faster_rcnn"
+file_format: "AIR"
+ckpt_file: "/cache/train/fasterrcnn/faster_rcnn-12_7393.ckpt"
+
+# src/postprocess FasterRcnn inference
+#ann_file: ''
+result_path: ''
+
+
+---
+# Config description for each option
+enable_modelarts: 'Whether training on modelarts, default: False'
+data_url: 'Dataset url for obs'
+train_url: 'Training output url for obs'
+data_path: 'Dataset path for local'
+output_path: 'Training output path for local'
+result_dir: "result files path."
+label_dir: "image file path."
+
+device_target: "device where the code will be implemented, default is Ascend"
+file_name: "output file name."
+dataset: "Dataset, either cifar10 or imagenet2012"
+parameter_server: 'Run parameter server train'
+width: 'input width'
+height: 'input height'
+enable_profiling: 'Whether enable profiling while training, default: False'
+only_create_dataset: 'If set it true, only create Mindrecord, default is false.'
+run_distribute: 'Run distribute, default is false.'
+do_train: 'Do train or not, default is true.'
+do_eval: 'Do eval or not, default is false.'
+pre_trained: 'Pretrained checkpoint path'
+device_id: 'Device id, default is 0.'
+device_num: 'Use device nums, default is 1.'
+rank_id: 'Rank id, default is 0.'
+file_format: 'file format'
+ann_file: "Ann file, default is val.json."
+checkpoint_path: "Checkpoint file path."
+ckpt_file: 'fasterrcnn ckpt file.'
+result_path: "result file path."
+
+---
+device_target: ['Ascend', 'GPU', 'CPU']
+file_format: ["AIR", "ONNX", "MINDIR"]
+dataset_name: ["cifar10", "imagenet2012"]

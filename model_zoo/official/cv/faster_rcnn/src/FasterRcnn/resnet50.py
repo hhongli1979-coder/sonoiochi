@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Resnet backbone."""
+"""Resnet50 backbone."""
 
 import numpy as np
 import mindspore.nn as nn
@@ -139,15 +139,6 @@ class ResNetFea(nn.Cell):
         return nn.SequentialCell(layers)
 
     def construct(self, x):
-        """
-        construct the ResNet Network
-
-        Args:
-            x: input feature data.
-
-        Returns:
-        Tensor, output tensor.
-        """
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)
@@ -230,15 +221,6 @@ class ResidualBlockUsing(nn.Cell):
         self.add = P.Add()
 
     def construct(self, x):
-        """
-        construct the ResNet V1 residual block
-
-        Args:
-            x: input feature data.
-
-        Returns:
-        Tensor, output tensor.
-        """
         identity = x
 
         out = self.conv1(x)
