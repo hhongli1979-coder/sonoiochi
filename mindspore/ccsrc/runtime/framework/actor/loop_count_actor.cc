@@ -84,6 +84,7 @@ void LoopCountActor::Init() {
 
 void LoopCountActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
   auto sequential_num = context->sequential_num_;
   input_op_controls_[sequential_num].emplace_back(input_control);
   if (CheckLoopCountIncreaseCondition(context)) {
