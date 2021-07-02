@@ -160,12 +160,6 @@ The FastText network script and code result are as follows:
 ├── fasttext
   ├── README.md                              // Introduction of FastText model.
   ├── README-Ch.md                           // Introduction of FastText model in Chinese
-  ├── model_utils
-  │   ├──__init__.py                        // module init file
-  │   ├──config.py                          // Parse arguments
-  │   ├──device_adapter.py                  // Device adapter for ModelArts
-  │   ├──local_adapter.py                   // Local adapter
-  │   ├──moxing_adapter.py                  // Moxing adapter for ModelArts
   ├── src
   │   ├──create_dataset.py                   // Dataset preparation.
   │   ├──fasttext_model.py                   // FastText model architecture.
@@ -173,19 +167,11 @@ The FastText network script and code result are as follows:
   │   ├──load_dataset.py                     // Dataset loader to feed into model.
   │   ├──lr_scheduler.py                     // Learning rate scheduler.
   ├── scripts
-  │   ├──run_distributed_train.sh            // shell script for distributed train on ascend.
-  │   ├──run_eval.sh                         // shell script for standalone eval on ascend.
-  │   ├──run_standalone_train.sh             // shell script for standalone eval on ascend.
-  │   ├──run_distributed_train_gpu.sh        // shell script for distributed train on GPU.
+  │   ├──run_distributed_train_8p_GPU.sh     // shell script for distributed train on GPU.
   │   ├──run_eval_gpu.sh                     // shell script for standalone eval on GPU.
-  │   ├──run_standalone_train_gpu.sh         // shell script for standalone train on GPU.
-  ├── ag_config.yaml                         // ag dataset arguments
-  ├── dbpedia_config.yaml                    // dbpedia dataset arguments
-  ├── yelpp_config.yaml                      // yelpp dataset arguments
-  ├── mindspore_hub_conf.py                  // mindspore hub scripts
+  │   ├──run_standalone_train_gpu_GPU.sh     // shell script for standalone train on GPU.
   ├── export.py                              // Export API entry.
   ├── eval.py                                // Infer API entry.
-  ├── requirements.txt                       // Requirements of third party package.
   ├── train.py                               // Train API entry.
 ```
 
