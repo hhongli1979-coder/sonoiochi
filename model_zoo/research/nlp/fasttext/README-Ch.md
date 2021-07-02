@@ -85,9 +85,9 @@ Yelp Review Polarity Dataset
   │   ├──load_dataset.py                     // 加载提供给模型的数据集
   │   ├──lr_scheduler.py                     // 调整学习率
   ├── scripts
-  │   ├──run_distributed_train_gpu.sh        // GPU分布式训练的shell脚本
+  │   ├──run_distributed_train_8p_GPU.sh        // GPU分布式训练的shell脚本
   │   ├──run_eval_gpu.sh                     // GPU推理的shell脚本
-  │   ├──run_standalone_train_gpu.sh         // GPU单卡训练的shell脚本
+  │   ├──run_standalone_train_gpu_GPU.sh         // GPU单卡训练的shell脚本
   ├── export.py                              // Export文件.
   ├── eval.py                                // 推理文件.
   ├── train.py                               // 训练文件
