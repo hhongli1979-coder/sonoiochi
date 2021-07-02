@@ -40,7 +40,7 @@ void SwitchActor::Init() {
 
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
-  MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
+  MS_LOG(WARNING) << "hello boy *************************** print start:";
   for (const auto &node : backend_parameters_[37]) {
     MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first);
   }
