@@ -1311,7 +1311,7 @@ void ControlNodeParser::FetchBackendInputNodebyFrontNode(
         if (iter == front_to_backend_kernels_.end()) {
           MS_LOG(EXCEPTION) << "Cannot find actor of front node:" << AnfAlgo::GetNodeDebugString(node_with_index.first);
         }
-        formal_to_real_parameters_[formal_parameter].emplace_back(iter->second);
+        formal_to_real_parameters_[formal_parameter].emplace_back(iter->second.first);
       }
     }
   } else if (real_parameter->isa<ValueNode>()) {
