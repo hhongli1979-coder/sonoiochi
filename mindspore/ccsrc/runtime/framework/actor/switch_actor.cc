@@ -39,12 +39,6 @@ void SwitchActor::Init() {
 }
 
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
-  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
-  MS_LOG(WARNING) << "hello boy *************************** print start:";
-  for (const auto &node : backend_parameters_[37]) {
-    MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(node.first);
-  }
-  MS_LOG(WARNING) << "hello boy *************************** print end";
   MS_EXCEPTION_IF_NULL(context);
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_data_[sequential_num];
