@@ -118,6 +118,9 @@ class ControlNodeParser {
   // Get the backend node corresponding to the weight node in the subgraph.
   AnfNodePtr FetchBackendNodebyWeightNode(const AnfNodePtr &node);
 
+  KernelWithIndex GetBackendKernelByFrontKernel(const KernelWithIndex& front_node_with_index) {
+    return front_to_backend_kernels_[front_node_with_index].first;
+  }
  private:
   friend class GraphScheduler;
 

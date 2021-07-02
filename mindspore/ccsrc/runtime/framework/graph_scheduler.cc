@@ -2094,8 +2094,21 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
   } else if (IsKernelActor(input_node)) {
     // The actor input is a cnode.
     if (front_node_to_actor_.find(input_node) == front_node_to_actor_.end()) {
-      MS_LOG(EXCEPTION) << "Cannot find actor:" << to_actor->GetAID()
-                        << " input_node:" << AnfAlgo::GetNodeDebugString(input_node) << " addr:" << input_node;
+      const auto &kernel_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      const auto &backend_node =
+        graph_compiler_info.control_node_parser_->GetBackendKernelByFrontKernel(kernel_with_index);
+      if (backend_node.first == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot find actor:" << to_actor->GetAID()
+                          << " input_node:" << AnfAlgo::GetNodeDebugString(input_node) << " addr:" << input_node;
+      }
+      const auto &actor_name = backend_node.first->fullname_with_scope();
+      const auto &actor = FetchActor(actor_name);
+      MS_EXCEPTION_IF_NULL(actor);
+      auto op_arrow = std::make_shared<DataArrow>(backend_node.second, to_actor->GetAID(), to_index);
+      auto from_actor = dynamic_cast<KernelActor *>(actor);
+      from_actor->output_data_arrows_.emplace_back(op_arrow);
+      auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, backend_node.second, false);
+      UpdateRefCount(device_tensor.get(), true);
     }
 
     auto op_arrow = std::make_shared<DataArrow>(input_with_index.second, to_actor->GetAID(), to_index);
