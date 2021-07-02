@@ -609,7 +609,6 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
         AnfAlgo::SetOutputAddr(device_address, 0, backend_node.get());
         MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
                         << AnfAlgo::GetNodeDebugString(backend_node);
-        return;
       }
     }
   }
