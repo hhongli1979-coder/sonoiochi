@@ -590,7 +590,16 @@ void GraphScheduler::PrepareDataForControlNode(const ControlNodeParserPtr &contr
       PrepareDataForControlWeightNode(node_with_context.first, input_node, input_tensor, node_with_context.second,
                                       control_node_parser->host_parameter_to_weights_);
     } else if (find(origin_parameters.begin(), origin_parameters.end(), input_node) != origin_parameters.end()) {
-      PrepareDataForHostDataSourceActor(data_node_position_map, input_node, input_tensor, host_tensors);
+      const auto &iter = data_node_position_map.find(input_node);
+      if (iter == data_node_position_map.end()) {
+        MS_LOG(EXCEPTION) << "aaaaaaa";
+      }
+      std::vector<TensorPtr> host_tensors;
+      std::string actor_name = actor_set->name_ + "_HostDSActor";
+      const auto &host_data_source_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(actor_name));
+      PrepareDataForHostDataSourceActor(data_node_position_map,
+                                        host_data_source_actor->data_nodes_[data_node_position_map[input_node]],
+                                        input_tensor, host_tensors);
     }
   }
 
