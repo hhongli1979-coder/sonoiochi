@@ -570,6 +570,8 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
           }
           total_num += call_output_num;
         } else if (!HasAbstractMonad(inputs[i])){
+          MS_LOG(WARNING) << "hello boy ************************************* calll output node:"
+                          << AnfAlgo::GetNodeDebugString(inputs[i]) << " index:" << i;
           ++total_num;
         }
       }

@@ -205,6 +205,8 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
+      MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID() << " add input:"
+                      << " ";
       return;
     }
     device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
