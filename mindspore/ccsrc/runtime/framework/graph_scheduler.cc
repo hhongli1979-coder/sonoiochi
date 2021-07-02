@@ -2095,6 +2095,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     // The actor input is a cnode.
     if (front_node_to_actor_.find(input_node) == front_node_to_actor_.end()) {
       const auto &kernel_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      MS_LOG(WARNING) << "hello boy ********************************************";
       const auto &backend_node =
         graph_compiler_info.control_node_parser_->GetBackendKernelByFrontKernel(kernel_with_index);
       if (backend_node.first == nullptr) {
@@ -2109,6 +2110,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
       from_actor->output_data_arrows_.emplace_back(op_arrow);
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, backend_node.second, false);
       UpdateRefCount(device_tensor.get(), true);
+      return;
     }
 
     auto op_arrow = std::make_shared<DataArrow>(input_with_index.second, to_actor->GetAID(), to_index);
