@@ -39,6 +39,7 @@ using mindspore::kernel::KernelKey;
 
 namespace mindspore::lite {
 namespace {
+const char *const kArchCPU = "CPU";
 void KernelKeyToKernelDesc(const KernelKey &key, kernel::KernelDesc *desc) {
   MS_ASSERT(desc != nullptr);
   desc->data_type = key.data_type;
@@ -148,7 +149,7 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
   } else {
     kernel::KernelDesc desc;
     KernelKeyToKernelDesc(key, &desc);
-    auto creator = kernel::RegisterKernel::GetCreator(desc, static_cast<const schema::Primitive *>(primitive));
+    auto creator = kernel::RegisterKernel::GetCreator(static_cast<const schema::Primitive *>(primitive), &desc);
     if (creator == nullptr) {
       return RET_NOT_SUPPORT;
     }
@@ -158,7 +159,13 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
     if (base_kernel != nullptr) {
       auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(base_kernel);
       if (lite_kernel != nullptr) {
-        lite_kernel->set_desc(key);
+        kernel::KernelKey tmp_key = key;
+        if (desc.arch == kArchCPU) {
+          tmp_key.arch = kernel::kCPU;
+        } else {
+          tmp_key.arch = kernel::kCustom;
+        }
+        lite_kernel->set_desc(tmp_key);
         *kernel = lite_kernel;
         return RET_OK;
       }

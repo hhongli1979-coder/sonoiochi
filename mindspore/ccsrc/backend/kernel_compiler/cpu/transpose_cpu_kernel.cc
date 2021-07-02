@@ -31,13 +31,10 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   auto tmp = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "perm");
   axes_ = {tmp.begin(), tmp.end()};
-  dtype_ = AnfAlgo ::GetPrevNodeOutputDeviceDataType(kernel_node, 0);
-  if (dtype_ == kTypeUnknown) {
-    dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
-  }
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
-    MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_SHAPE_SIZE << "D, but got " << axes_.size()
-                      << "D.";
+    MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_TRANSPOSE_DIM_SIZE << "D, but got "
+                      << axes_.size() << "D.";
   }
 
   for (size_t i = 0; i < axes_.size(); ++i) {
@@ -52,7 +49,6 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
     transpose_param_.strides_[i] = input_shape_[i + 1] * transpose_param_.strides_[i + 1];
     transpose_param_.out_strides_[i] = output_shape_[i + 1] * transpose_param_.out_strides_[i + 1];
   }
-
   launch_map_[kNumberTypeInt8] = &TransposeCPUFwdKernel::LaunchKernel<int8_t>;
   launch_map_[kNumberTypeInt16] = &TransposeCPUFwdKernel::LaunchKernel<int16_t>;
   launch_map_[kNumberTypeInt32] = &TransposeCPUFwdKernel::LaunchKernel<int>;
@@ -84,13 +80,13 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
   const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  transpose_param_.data_size_ = IntToSize(inputs[0]->size);
+  transpose_param_.data_num_ = inputs[0]->size / sizeof(T);
   int output_shape[SizeToInt(output_shape_.size())];
   for (size_t i = 0; i < output_shape_.size(); ++i) {
     output_shape[i] = SizeToInt(output_shape_[i]);
   }
-
-  if (axes_.size() <= DIMENSION_6D) {
+  size_t data_count = (inputs[0]->size) / sizeof(T);
+  if (axes_.size() <= DIMENSION_6D && data_count < MAX_TRANSPOSE_SERIAL_SIZE) {
     int res = NNACL_OK;
     if constexpr (std::is_same_v<T, int8_t>) {
       res = DoTransposeInt8(input_addr, output_addr, output_shape, &transpose_param_);
@@ -117,7 +113,6 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
       MS_LOG(ERROR) << "Transpose run failed";
     }
   } else {
-    size_t data_count = (inputs[0]->size) / sizeof(T);
     ParallelRun(input_addr, output_addr, output_shape, data_count);
   }
 }

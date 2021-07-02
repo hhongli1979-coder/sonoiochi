@@ -41,7 +41,7 @@ Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-r
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
+- Hardware（Ascend/CPU）
     - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
@@ -53,18 +53,20 @@ Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-r
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
 
-- running on Ascend
+- running on Ascend/CPU
 
   ```python
   # run training example
+  # need set config_path in config.py file and set data_path in yaml file
   python train.py > train.log 2>&1 &
   OR
-  sh scripts/run_train.sh
+  sh scripts/run_train.sh dataset
 
   # run evaluation example
+  # need set config_path in config.py file and set data_path, checkpoint_file_path in yaml file
   python eval.py > eval.log 2>&1 &
   OR
-  sh scripts/run_eval.sh ckpt_path
+  sh scripts/run_eval.sh checkpoint_file_path dataset
   ```
 
 If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
@@ -76,22 +78,26 @@ If you want to run in modelarts, please check the official documentation of [mod
 #          Set other parameters on yaml file you need.
 #       b. Add "enable_modelarts=True" on the website UI interface.
 #          Add other parameters on the website UI interface.
-# (2) Set the code directory to "/path/textcnn" on the website UI interface.
-# (3) Set the startup file to "train.py" on the website UI interface.
-# (4) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-# (5) Create your job.
+# (2) Set the config_path="/path/yaml" on the website UI interface.
+# (3) Set the code directory to "/path/textcnn" on the website UI interface.
+# (4) Set the startup file to "train.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
 
 # run evaluation on modelarts example
 # (1) Copy or upload your trained model to S3 bucket.
 # (2) Perform a or b.
-#       a. Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#       a.Set "enable_modelarts=True" on yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
 #          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
-#       b. Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
 #          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
-# (3) Set the code directory to "/path/textcnn" on the website UI interface.
-# (4) Set the startup file to "eval.py" on the website UI interface.
-# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-# (6) Create your job.
+# (3) Set the config_path="/path/yaml" on the website UI interface
+# (4) Set the code directory to "/path/textcnn" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
 ```
 
 # [Script Description](#contents)
@@ -106,6 +112,8 @@ If you want to run in modelarts, please check the official documentation of [mod
         ├──scripts
         │   ├── run_train.sh              // shell script for distributed on Ascend
         │   ├── run_eval.sh               // shell script for evaluation on Ascend
+        │   ├── run_train_cpu.sh          // shell script for training on CPU
+        │   ├── run_eval_cpu.sh           // shell script for evaluation on CPU
         ├── src
         │   ├── dataset.py                // Processing dataset
         │   ├── textcnn.py                // textcnn architecture
@@ -115,6 +123,7 @@ If you want to run in modelarts, please check the official documentation of [mod
         │   ├──moxing_adapter.py          // moxing adapter
         │   ├──config.py                  // parameter analysis
         ├── mr_config.yaml                 // parameter configuration
+        ├── mr_config_cpu.yaml             // parameter configuration
         ├── sst2_config.yaml               // parameter configuration
         ├── subj_config.yaml               // parameter configuration
         ├── train.py                       // training script
@@ -144,16 +153,17 @@ Parameters for both training and evaluation can be set in config.py
   'base_lr': 1e-3          # The base learning rate
   ```
 
-For more configuration details, please refer the script `config.py`.
+For more configuration details, please refer the script `*.yaml`.
 
 ## [Training Process](#contents)
 
-- running on Ascend
+- running on Ascend/CPU
 
   ```python
+  # need set config_path in config.py file and set data_path in yaml file
   python train.py > train.log 2>&1 &
   OR
-  sh scripts/run_train.sh
+  sh scripts/run_train.sh dataset
   ```
 
   The python command above will run in the background, you can view the results through the file `train.log`.
@@ -171,14 +181,15 @@ For more configuration details, please refer the script `config.py`.
 
 ## [Evaluation Process](#contents)
 
-- evaluation on movie review dataset when running on Ascend
+- evaluation on movie review dataset when running on Ascend/CPU
 
   Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/textcnn/ckpt/train_textcnn.ckpt".
 
   ```python
-  python eval.py --checkpoint_path=ckpt_path > eval.log 2>&1 &
+  # need set config_path and set data_path in yaml file, checkpoint_file_path in yaml file
+  python eval.py > eval.log 2>&1 &
   OR
-  sh scripts/run_eval.sh ckpt_path
+  sh scripts/run_eval.sh checkpoint_file_path dataset
   ```
 
   The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
@@ -190,12 +201,40 @@ For more configuration details, please refer the script `config.py`.
 
 ## [Export MindIR](#contents)
 
+Export on local
+
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT] --config_path [CONFIG_FILE]
 ```
 
-The ckpt_file parameter is required,
+The checkpoint_file_path parameter is required,
 `EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start as follows)
+
+```python
+# Export on ModelArts
+# (1) Perform a or b.
+#       a. Set "enable_modelarts=True" on default_config.yaml file.
+#          Set "data_path='/cache/data/' " on default_config.yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on default_config.yaml file.
+#          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on default_config.yaml file.
+#          Set "file_name='./textcnn'" on default_config.yaml file.
+#          Set "file_format='AIR'" on default_config.yaml file.
+#          Set other parameters on default_config.yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "data_path='/cache/data/' " on default_config.yaml file.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
+#          Add "file_name='./textcnn'" on the website UI interface.
+#          Add "file_format='AIR'" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the config_path="/path/yaml file" on the website UI interface.
+# (3) Set the code directory to "/path/textcnn" on the website UI interface.
+# (4) Set the startup file to "export.py" on the website UI interface.
+# (5) Set the "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+```
 
 ## [Inference Process](#contents)
 

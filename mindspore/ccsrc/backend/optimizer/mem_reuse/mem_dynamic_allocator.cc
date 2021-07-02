@@ -117,6 +117,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size) {
                     << "].";
     return nullptr;
   }
+  mem_alloc_unit_size_ = DYNAMIC_MEM_ALLOC_UNIT_SIZE;
   auto mem_block = std::make_shared<DynamicMemBlock>(device_addr, real_alloc_size);
   MS_EXCEPTION_IF_NULL(mem_block);
   auto iter = std::upper_bound(global_mem_block_list_.begin(), global_mem_block_list_.end(), device_addr, CmpMemBlock);
@@ -148,8 +149,9 @@ size_t DynamicMemPoolBestFit::CalMemBlockAllocSize(size_t size) {
   }
   auto alloc_mem_size = mem_alloc_unit_size();
   // Growing at twice of alloc size
+  constexpr size_t kDouble = 2;
   while (alloc_mem_size < size) {
-    alloc_mem_size = alloc_mem_size * 2;
+    alloc_mem_size = alloc_mem_size * kDouble;
   }
   alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
   return alloc_mem_size;

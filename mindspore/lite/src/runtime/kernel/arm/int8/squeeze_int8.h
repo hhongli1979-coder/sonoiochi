@@ -21,7 +21,6 @@
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "src/inner_kernel.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/int8/squeeze_int8.h"
 #include "nnacl/squeeze_parameter.h"
 
@@ -40,10 +39,10 @@ class SqueezeInt8CPUKernel : public InnerKernel {
   int DoExecute(int tId);
 
  private:
-  SqueezeQuantArg *quant_squeeze_param_;
+  SqueezeQuantArg *quant_squeeze_param_{nullptr};
 };
 
-int SqueezeInt8Run(void *cdata, int task_id);
+int SqueezeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_SQUEEZE_INT8_H_

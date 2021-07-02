@@ -23,6 +23,7 @@
 #include "utils/trace_base.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/common/pass_manager.h"
+#include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/cpu/insert_cast_cpu.h"
 #include "backend/optimizer/cpu/insert_format_transform_op.h"
 #include "backend/optimizer/pass/replace_node_by_proxy.h"
@@ -75,6 +76,9 @@ void CPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   SetOperatorInfo(graph->execution_order());
   OptimizeGraphImpl(graph);
 
+  // Run final optimization.
+  opt::CommonFinalOptimization(graph);
+
   // Remove reorder after PS feature finish adapting push/pull in auto_monad.
   auto execution_order = graph->execution_order();
   AnfAlgo::ReorderPosteriorExecList(NOT_NULL(&execution_order));
@@ -90,7 +94,7 @@ void CPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
 void CPUDeviceContext::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::InsertCastCPU>());
+  pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast_cpu"));
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOpCPU>("insert_format_transform_op_cpu"));
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
   optimizer->AddPassManager(pm);
@@ -129,11 +133,12 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 }
 
 bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &workspace,
-                                    const std::vector<AddressPtr> &outputs) const {
+                                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                    bool) const {
   MS_EXCEPTION_IF_NULL(kernel);
+  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
 
-  auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
+  const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag()) {
     return LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);

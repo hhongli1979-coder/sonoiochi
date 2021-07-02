@@ -45,7 +45,7 @@ void PSContext::SetPSEnable(bool enabled) {
     } else if (ms_role == kEnvRoleOfScheduler) {
       is_sched_ = true;
     } else {
-      MS_LOG(WARNING) << "MS_ROLE is " << ms_role << ", which is invalid.";
+      MS_LOG(INFO) << "MS_ROLE is " << ms_role;
     }
 
     worker_num_ = std::strtol(common::GetEnv(kEnvWorkerNum).c_str(), nullptr, 10);
@@ -99,7 +99,7 @@ std::string PSContext::ms_role() const {
 
 bool PSContext::is_worker() const {
   if (server_mode_ == kServerModeFL || server_mode_ == kServerModeHybrid) {
-    return role_ == kRoleOfWorker;
+    return role_ == kEnvRoleOfWorker;
   }
   return is_worker_;
 }
@@ -124,9 +124,9 @@ uint32_t PSContext::initial_server_num() const { return server_num_; }
 
 std::string PSContext::scheduler_host() const { return scheduler_host_; }
 
-void PSContext::SetPSRankId(int rank_id) { rank_id_ = rank_id; }
+void PSContext::SetPSRankId(uint32_t rank_id) { rank_id_ = rank_id; }
 
-int PSContext::ps_rank_id() const { return rank_id_; }
+uint32_t PSContext::ps_rank_id() const { return rank_id_; }
 
 void PSContext::InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
                                     size_t vocab_size) const {
@@ -166,7 +166,7 @@ void PSContext::set_cache_enable(bool cache_enable) const {
 #endif
 }
 
-void PSContext::set_rank_id(int rank_id) const {
+void PSContext::set_rank_id(uint32_t rank_id) const {
 #if (ENABLE_CPU && !_WIN32)
   ps_cache_instance.set_rank_id(rank_id);
 #endif
@@ -178,6 +178,7 @@ void PSContext::set_server_mode(const std::string &server_mode) {
                       << " or " << kServerModeHybrid;
     return;
   }
+  MS_LOG(INFO) << "Server mode: " << server_mode << " is used for Server and Worker. Scheduler will ignore it.";
   server_mode_ = server_mode;
 }
 
@@ -185,7 +186,7 @@ const std::string &PSContext::server_mode() const { return server_mode_; }
 
 void PSContext::set_ms_role(const std::string &role) {
   if (server_mode_ != kServerModeFL && server_mode_ != kServerModeHybrid) {
-    MS_LOG(EXCEPTION) << "Only federated learning supports to set role by ps context.";
+    MS_LOG(EXCEPTION) << "Only federated learning supports to set role by fl context.";
     return;
   }
   if (role != kEnvRoleOfWorker && role != kEnvRoleOfServer && role != kEnvRoleOfScheduler) {
@@ -199,6 +200,10 @@ void PSContext::set_worker_num(uint32_t worker_num) {
   // Hybrid training mode only supports one worker for now.
   if (server_mode_ == kServerModeHybrid && worker_num != 1) {
     MS_LOG(EXCEPTION) << "The worker number should be set to 1 in hybrid training mode.";
+    return;
+  }
+  if (server_mode_ == kServerModeFL && worker_num != 0) {
+    MS_LOG(EXCEPTION) << "The worker number should be 0 in federated learning mode.";
     return;
   }
   worker_num_ = worker_num;
@@ -273,7 +278,13 @@ void PSContext::set_start_fl_job_time_window(uint64_t start_fl_job_time_window) 
 
 uint64_t PSContext::start_fl_job_time_window() const { return start_fl_job_time_window_; }
 
-void PSContext::set_update_model_ratio(float update_model_ratio) { update_model_ratio_ = update_model_ratio; }
+void PSContext::set_update_model_ratio(float update_model_ratio) {
+  if (update_model_ratio > 1.0) {
+    MS_LOG(EXCEPTION) << "update_model_ratio must be between 0 and 1.";
+    return;
+  }
+  update_model_ratio_ = update_model_ratio;
+}
 
 float PSContext::update_model_ratio() const { return update_model_ratio_; }
 
@@ -282,6 +293,20 @@ void PSContext::set_update_model_time_window(uint64_t update_model_time_window) 
 }
 
 uint64_t PSContext::update_model_time_window() const { return update_model_time_window_; }
+
+void PSContext::set_share_secrets_ratio(float share_secrets_ratio) { share_secrets_ratio_ = share_secrets_ratio; }
+
+float PSContext::share_secrets_ratio() const { return share_secrets_ratio_; }
+
+void PSContext::set_get_model_ratio(float get_model_ratio) { get_model_ratio_ = get_model_ratio; }
+
+float PSContext::get_model_ratio() const { return get_model_ratio_; }
+
+void PSContext::set_reconstruct_secrets_threshhold(uint64_t reconstruct_secrets_threshhold) {
+  reconstruct_secrets_threshhold_ = reconstruct_secrets_threshhold;
+}
+
+uint64_t PSContext::reconstruct_secrets_threshhold() const { return reconstruct_secrets_threshhold_; }
 
 void PSContext::set_fl_name(const std::string &fl_name) { fl_name_ = fl_name; }
 
@@ -303,6 +328,12 @@ void PSContext::set_client_learning_rate(float client_learning_rate) { client_le
 
 float PSContext::client_learning_rate() const { return client_learning_rate_; }
 
+void PSContext::set_worker_step_num_per_iteration(uint64_t worker_step_num_per_iteration) {
+  worker_step_num_per_iteration_ = worker_step_num_per_iteration;
+}
+
+uint64_t PSContext::worker_step_num_per_iteration() const { return worker_step_num_per_iteration_; }
+
 bool PSContext::enable_ssl() const { return enable_ssl_; }
 
 void PSContext::set_enable_ssl(bool enabled) { enable_ssl_ = enabled; }
@@ -317,5 +348,9 @@ core::ClusterConfig &PSContext::cluster_config() {
 void PSContext::set_scheduler_manage_port(uint16_t sched_port) { scheduler_manage_port_ = sched_port; }
 
 uint16_t PSContext::scheduler_manage_port() const { return scheduler_manage_port_; }
+
+void PSContext::set_config_file_path(const std::string &path) { config_file_path_ = path; }
+
+std::string PSContext::config_file_path() const { return config_file_path_; }
 }  // namespace ps
 }  // namespace mindspore

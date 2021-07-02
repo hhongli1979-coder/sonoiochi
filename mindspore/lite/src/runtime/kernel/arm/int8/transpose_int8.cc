@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/int8/transpose_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -31,7 +30,7 @@ int TransposeInt8CPUKernel::Init() {
   return ReSize();
 }
 
-int TransposeInt8Run(void *cdata, int task_id) {
+int TransposeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto transpose_int8 = reinterpret_cast<TransposeInt8CPUKernel *>(cdata);
   auto ret = transpose_int8->DoTranspose(task_id);
   if (ret != RET_OK) {
@@ -47,7 +46,7 @@ int TransposeInt8CPUKernel::ReSize() {
   auto in_shape = in_tensor->shape();
   auto out_shape = out_tensor->shape();
 
-  transpose_param_->data_size_ = in_tensor->Size();
+  transpose_param_->data_num_ = in_tensor->ElementsNum();
 
   // get perm data
   auto perm_tensor = in_tensors_.at(1);
@@ -80,15 +79,15 @@ int TransposeInt8CPUKernel::DoTranspose(int task_id) {
 void TransposeInt8CPUKernel::GetNHNCTransposeFunc(lite::Tensor *in_tensor, lite::Tensor *out_tensor,
                                                   TransposeParameter *param) {
   auto out_shape = out_tensor->shape();
-  if (in_tensor->shape().size() == 4 && param->perm_[0] == 0 && param->perm_[1] == 2 && param->perm_[2] == 3 &&
-      param->perm_[3] == 1) {
+  if (in_tensor->shape().size() == DIMENSION_4D && param->perm_[0] == 0 && param->perm_[1] == 2 &&
+      param->perm_[2] == 3 && param->perm_[3] == 1) {
     nhnc_param_[0] = out_shape[0];
     nhnc_param_[1] = out_shape[1] * out_shape[2];
     nhnc_param_[2] = out_shape[3];
     NHNCTransposeFunc_ = PackNCHWToNHWCInt8;
   }
-  if (in_tensor->shape().size() == 4 && param->perm_[0] == 0 && param->perm_[1] == 3 && param->perm_[2] == 1 &&
-      param->perm_[3] == 2) {
+  if (in_tensor->shape().size() == DIMENSION_4D && param->perm_[0] == 0 && param->perm_[1] == 3 &&
+      param->perm_[2] == 1 && param->perm_[3] == 2) {
     nhnc_param_[0] = out_shape[0];
     nhnc_param_[1] = out_shape[2] * out_shape[3];
     nhnc_param_[2] = out_shape[1];
@@ -114,8 +113,7 @@ int TransposeInt8CPUKernel::Run() {
   memcpy(out_shape_, out_dims.data(), out_dims.size() * sizeof(int));
 
   if (out_tensor->shape().size() > DIMENSION_6D) {
-    return static_cast<const lite::InnerContext *>(this->context_)
-      ->thread_pool_->ParallelLaunch(TransposeInt8Run, this, op_parameter_->thread_num_);
+    return ParallelLaunch(this->context_, TransposeInt8Run, this, op_parameter_->thread_num_);
   } else {
     return DoTransposeInt8(in_ptr_, out_ptr_, out_shape_, transpose_param_);
   }

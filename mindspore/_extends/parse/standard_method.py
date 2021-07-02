@@ -38,8 +38,8 @@ shape_ = P.Shape()
 dtype_ = P.DType()
 abs_ = P.Abs()
 ndim_ = P.Rank()
-size_ = P.Size()
 cumsum_ = P.CumSum()
+size_op_ = P.Size()
 _reduce_sum_default = P.ReduceSum()
 _reduce_sum_keepdims = P.ReduceSum(True)
 _mean_keepdims = P.ReduceMean(True)
@@ -56,14 +56,23 @@ def mean(x, axis=(), keep_dims=False):
     Reduces a dimension of a tensor by averaging all elements in the dimension.
 
     Args:
-        axis (Union[None, int, tuple(int)]): Dimensions of reduction,
-            when axis is None or empty tuple, reduce all dimensions.
-            Default: (), reduce all dimensions.
-        keep_dims (bool): Whether to keep the reduced dimensions.
-            Default : False, don't keep these reduced dimensions.
+        axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction,
+            when axis is None or empty tuple, reduce all dimensions. Default: ().
+        keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
 
     Returns:
-        Tensor, has the same data type as x.
+        Tensor, has the same data type as input tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+        >>> output = input_x.mean()
+        >>> print(output)
+        2.0
     """
     if axis is None:
         axis = ()
@@ -106,6 +115,24 @@ def any_(x, axis=(), keep_dims=False):
         axis = ()
     reduce_any = P.ReduceAny(keep_dims)
     return reduce_any(x, axis)
+
+
+def size_(x):
+    """
+    Return the number of elements in tensor `x`.
+
+    Note:
+        To strictly follow Numpy's behaviour, return 1 for tensor scalar.
+
+    Args:
+        x (Tensor): Input tensor.
+
+    Returns:
+        size(int).
+    """
+    if not shape_(x):
+        return size_op_(x) + 1
+    return size_op_(x)
 
 
 def itemsize_(x):
@@ -501,7 +528,7 @@ def cumsum(x, axis=None, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>> a = Tensor(np.ones((3,3)).astype("float32"))
-        >>> output = a.cumsum()
+        >>> output = a.cumsum(axis=0)
         >>> print(output)
         [[1. 1. 1.]
         [2. 2. 2.]
@@ -768,7 +795,7 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     last_dim_end = min_(
         shape[-2], max_(0, shape[-1] - offset)) - last_dim_begin
     if last_dim_end <= 0:
-        return Tensor([])
+        return empty_compile(dtype, (0,))
     size += (last_dim_end,)
     res = F.tensor_slice(res, begin, size)
     return res.astype(dtype)
@@ -909,8 +936,7 @@ def choose(x, choices, mode='clip'):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13],
-            [20, 21, 22, 23], [30, 31, 32, 33]]
+        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13], [20, 21, 22, 23], [30, 31, 32, 33]]
         >>> x = np.array([2, 3, 1, 0])
         >>> print(x.choose(choices))
         [20 31 12  3]
@@ -1298,7 +1324,7 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None): # pylint: disab
     if x.dtype == mstype.bool_:
         x = x.astype("int32")
     if 0 in x.shape:
-        x = Tensor([0], x.dtype)
+        x = const_utils.make_tensor([0], x.dtype)
     if keepdims:
         res = _reduce_sum_keepdims(x, axis)
     else:
@@ -1620,6 +1646,7 @@ infer_out_shape = constexpr(validator.infer_out_shape)
 get_log2_size = constexpr(validator.get_log2_size)
 check_axis_type = constexpr(validator.check_axis_type)
 check_and_canonicalize_axes = constexpr(validator.check_and_canonicalize_axes)
+empty_compile = constexpr(validator.empty_compile)
 
 def tensor_bool(x):
     """tensor as condition, if is constant, return immediate bool value"""

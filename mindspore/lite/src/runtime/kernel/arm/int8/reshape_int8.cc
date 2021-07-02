@@ -21,7 +21,7 @@
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
@@ -29,7 +29,6 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Reshape;
 
 namespace mindspore::kernel {
-
 int ReshapeInt8CPUKernel::Init() {
   auto *input_tensor = in_tensors_.at(kInputIndex);
   auto in_quant_args = input_tensor->quant_params();
@@ -58,12 +57,11 @@ int ReshapeInt8CPUKernel::Run() {
   elements_num_ = in_tensors_.at(kInputIndex)->ElementsNum();
   count_unit_ = op_parameter_->thread_num_ > 1 ? UP_DIV(elements_num_, op_parameter_->thread_num_) : elements_num_;
 
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(ReshapeInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, ReshapeInt8Run, this, op_parameter_->thread_num_);
   return ret;
 }
 
-int ReshapeInt8Run(void *cdata, int task_id) {
+int ReshapeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto reshape = reinterpret_cast<ReshapeInt8CPUKernel *>(cdata);
   reshape->DoExecute(task_id);
   return lite::RET_OK;

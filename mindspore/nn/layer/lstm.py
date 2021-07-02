@@ -90,17 +90,17 @@ class LSTM(Cell):
         hidden_size (int):  Number of features of hidden layer.
         num_layers (int): Number of layers of stacked LSTM . Default: 1.
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
-        batch_first (bool): Specifies whether the first dimension of input is batch_size. Default: False.
+        batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.
         dropout (float, int): If not 0, append `Dropout` layer on the outputs of each
             LSTM layer except the last layer. Default 0. The range of dropout is [0.0, 1.0].
         bidirectional (bool): Specifies whether it is a bidirectional LSTM. Default: False.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`) or
+        - **x** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`) or
           (batch_size, seq_len, `input_size`).
         - **hx** (tuple) - A tuple of two Tensors (h_0, c_0) both of data type mindspore.float32 or
           mindspore.float16 and shape (num_directions * `num_layers`, batch_size, `hidden_size`).
-          Data type of `hx` must be the same as `input`.
+          Data type of `hx` must be the same as `x`.
 
     Outputs:
         Tuple, a tuple contains (`output`, (`h_n`, `c_n`)).
@@ -120,10 +120,10 @@ class LSTM(Cell):
 
     Examples:
         >>> net = nn.LSTM(10, 16, 2, has_bias=True, batch_first=True, bidirectional=False)
-        >>> input = Tensor(np.ones([3, 5, 10]).astype(np.float32))
+        >>> x = Tensor(np.ones([3, 5, 10]).astype(np.float32))
         >>> h0 = Tensor(np.ones([1 * 2, 3, 16]).astype(np.float32))
         >>> c0 = Tensor(np.ones([1 * 2, 3, 16]).astype(np.float32))
-        >>> output, (hn, cn) = net(input, (h0, c0))
+        >>> output, (hn, cn) = net(x, (h0, c0))
         >>> print(output.shape)
         (3, 5, 16)
     """
@@ -136,6 +136,7 @@ class LSTM(Cell):
                  batch_first=False,
                  dropout=0,
                  bidirectional=False):
+        """Initialize LSTM."""
         super(LSTM, self).__init__()
         validator.check_value_type("batch_first", batch_first, [bool], self.cls_name)
         validator.check_positive_int(hidden_size, "hidden_size", self.cls_name)
@@ -317,25 +318,26 @@ class LSTMCell(Cell):
     `Long Short-Term Memory Recurrent Neural Network Architectures for Large Scale Acoustic Modeling
     <https://static.googleusercontent.com/media/research.google.com/zh-CN//pubs/archive/43905.pdf>`_.
 
-    LSTMCell is a single-layer RNN, you can achieve multi-layer RNN by stacking LSTMCell.
+    Note:
+        LSTMCell is a single-layer RNN, you can achieve multi-layer RNN by stacking LSTMCell.
 
     Args:
         input_size (int): Number of features of input.
         hidden_size (int):  Number of features of hidden layer.
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
-        batch_first (bool): Specifies whether the first dimension of input is batch_size. Default: False.
+        batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.
         dropout (float, int): If not 0, append `Dropout` layer on the outputs of each
             LSTM layer except the last layer. Default 0. The range of dropout is [0.0, 1.0].
         bidirectional (bool): Specifies whether this is a bidirectional LSTM. If set True,
             number of directions will be 2 otherwise number of directions is 1. Default: False.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`).
+        - **x** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`).
         - **h** - data type mindspore.float32 or
           mindspore.float16 and shape (num_directions, batch_size, `hidden_size`).
         - **c** - data type mindspore.float32 or
           mindspore.float16 and shape (num_directions, batch_size, `hidden_size`).
-          Data type of `h' and 'c' must be the same of `input`.
+          Data type of `h' and 'c' must be the same of `x`.
         - **w** - data type mindspore.float32 or
           mindspore.float16 and shape (`weight_size`, 1, 1).
           The value of `weight_size` depends on `input_size`, `hidden_size` and `bidirectional`
@@ -360,11 +362,11 @@ class LSTMCell(Cell):
 
     Examples:
         >>> net = nn.LSTMCell(10, 12, has_bias=True, batch_first=True, bidirectional=False)
-        >>> input = Tensor(np.ones([3, 5, 10]).astype(np.float32))
+        >>> x = Tensor(np.ones([3, 5, 10]).astype(np.float32))
         >>> h = Tensor(np.ones([1, 3, 12]).astype(np.float32))
         >>> c = Tensor(np.ones([1, 3, 12]).astype(np.float32))
         >>> w = Tensor(np.ones([1152, 1, 1]).astype(np.float32))
-        >>> output, h, c, _, _ = net(input, h, c, w)
+        >>> output, h, c, _, _ = net(x, h, c, w)
         >>> print(output.shape)
         (3, 5, 12)
     """
@@ -376,6 +378,7 @@ class LSTMCell(Cell):
                  batch_first=False,
                  dropout=0,
                  bidirectional=False):
+        """Initialize LSTMCell."""
         super(LSTMCell, self).__init__()
         self.batch_first = validator.check_value_type("batch_first", batch_first, [bool], self.cls_name)
         self.transpose = P.Transpose()

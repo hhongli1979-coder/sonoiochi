@@ -24,13 +24,10 @@
 #include "schema/model_generated.h"
 #include "include/context.h"
 #include "include/ms_tensor.h"
-#include "src/kernel.h"
+#include "include/kernel.h"
 
 namespace mindspore {
 namespace kernel {
-static const char *const kArchCPU __attribute__((unused)) = "CPU";
-static const char *const kArchGPU __attribute__((unused)) = "GPU";
-
 /// \brief KernelDesc defined kernel's basic attribute.
 struct MS_API KernelDesc {
   TypeId data_type;     /**< kernel data type argument */
@@ -59,7 +56,7 @@ struct MS_API KernelDesc {
 /// \param[in] ctx Define for holding environment variables during runtime.
 ///
 /// \return Smart Pointer of kernel.
-using CreateKernel MS_API = std::function<std::shared_ptr<kernel::Kernel>(
+using CreateKernel = std::function<std::shared_ptr<kernel::Kernel>(
   const std::vector<tensor::MSTensor *> &inputs, const std::vector<tensor::MSTensor *> &outputs,
   const schema::Primitive *primitive, const lite::Context *ctx)>;
 
@@ -96,7 +93,7 @@ class MS_API RegisterKernel {
   /// \param[in] primitive Define the attributes of op.
   ///
   /// \return Function pointer to create a kernel.
-  static CreateKernel GetCreator(const kernel::KernelDesc &desc, const schema::Primitive *primitive);
+  static CreateKernel GetCreator(const schema::Primitive *primitive, kernel::KernelDesc *desc);
 };
 
 /// \brief KernelReg Defined registration class of kernel.
@@ -138,7 +135,8 @@ class MS_API KernelReg {
 /// \param[in] creator Define a function pointer to create a kernel.
 #define REGISTER_KERNEL(arch, provider, data_type, op_type, creator)                                                 \
   namespace {                                                                                                        \
-  static KernelReg g_##arch##provider##data_type##op_type##kernelReg(#arch, #provider, data_type, op_type, creator); \
+  static mindspore::kernel::KernelReg g_##arch##provider##data_type##op_type##kernelReg(#arch, #provider, data_type, \
+                                                                                        op_type, creator);           \
   }  // namespace
 
 /// \brief Defined registering macro to register custom op kernel, which called by user directly.
@@ -148,9 +146,10 @@ class MS_API KernelReg {
 /// \param[in] data_type Define kernel's input data type.
 /// \param[in] op_type Define the concrete type of a custom op.
 /// \param[in] creator Define a function pointer to create a kernel.
-#define REGISTER_CUSTOM_KERNEL(arch, provider, data_type, op_type, creator)                                           \
-  namespace {                                                                                                         \
-  static KernelReg g_##arch##provider##data_type##op_type##kernelReg(#arch, #provider, data_type, #op_type, creator); \
+#define REGISTER_CUSTOM_KERNEL(arch, provider, data_type, op_type, creator)                                          \
+  namespace {                                                                                                        \
+  static mindspore::kernel::KernelReg g_##arch##provider##data_type##op_type##kernelReg(#arch, #provider, data_type, \
+                                                                                        #op_type, creator);          \
   }  // namespace
 }  // namespace kernel
 }  // namespace mindspore

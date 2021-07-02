@@ -26,7 +26,6 @@
 #include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
-#include "src/runtime/runtime_api.h"
 #include "src/tensor.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
@@ -37,6 +36,9 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr int kNumPrintMin = 5;
+}
 static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
@@ -291,6 +293,7 @@ void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
   }
 
   context->thread_num_ = flags_->num_threads_;
+  context->enable_parallel_ = flags_->enable_parallel_;
 }
 
 int Benchmark::CompareOutput() {
@@ -376,7 +379,7 @@ int Benchmark::CompareStringData(const std::string &name, tensor::MSTensor *tens
     std::vector<std::string> calib_strings = iter->second->strings_data;
     std::vector<std::string> output_strings = MSTensorToStrings(tensor);
     size_t compare_num = std::min(calib_strings.size(), output_strings.size());
-    size_t print_num = std::min(compare_num, static_cast<size_t>(5));
+    size_t print_num = std::min(compare_num, static_cast<size_t>(kNumPrintMin));
 
     std::cout << "Data of node " << name << " : " << std::endl;
     for (size_t i = 0; i < compare_num; i++) {
@@ -703,8 +706,7 @@ void BenchmarkFlags::InitInputDataList() {
 }
 
 void BenchmarkFlags::InitResizeDimsList() {
-  std::string content;
-  content = this->resize_dims_in_;
+  std::string content = this->resize_dims_in_;
   std::vector<int> shape;
   auto shape_strs = StringSplit(content, std::string(DELIM_COLON));
   for (const auto &shape_str : shape_strs) {
@@ -930,7 +932,7 @@ std::string GenerateOutputFileName(tensor::MSTensor *tensor, const std::string &
   if (TYPE_ID_MAP.find(tensor->data_type()) != TYPE_ID_MAP.end()) {
     file_name += TYPE_ID_MAP.at(tensor->data_type());
   }
-  auto tensor_format = static_cast<lite::Tensor *>(tensor)->format();
+  auto tensor_format = static_cast<schema::Format>(static_cast<lite::Tensor *>(tensor)->format());
   if (TENSOR_FORMAT_MAP.find(tensor_format) != TENSOR_FORMAT_MAP.end()) {
     file_name += "_" + TENSOR_FORMAT_MAP.at(tensor_format) + ".bin";
   }
@@ -1011,6 +1013,23 @@ int Benchmark::InitDumpTensorDataCallbackParameter() {
     }
     return true;
   };
+  return RET_OK;
+}
+
+int Benchmark::CheckThreadNumValid() {
+  if (this->flags_->num_threads_ < 1) {
+    MS_LOG(ERROR) << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0";
+    std::cerr << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0" << std::endl;
+    return RET_ERROR;
+  }
+
+  if (flags_->enable_parallel_) {
+    if (flags_->num_threads_ < 2) {
+      MS_LOG(ERROR) << "enable parallel need more than 1 thread.";
+      std::cerr << "enable parallel need more than 1 thread." << std::endl;
+      return RET_ERROR;
+    }
+  }
   return RET_OK;
 }
 
@@ -1106,6 +1125,7 @@ int Benchmark::Init() {
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
   MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
+  MS_LOG(INFO) << "EnableParallel = " << this->flags_->enable_parallel_;
   MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
   std::cout << "ModelPath = " << this->flags_->model_file_ << std::endl;
   std::cout << "InDataPath = " << this->flags_->in_data_file_ << std::endl;
@@ -1116,6 +1136,7 @@ int Benchmark::Init() {
   std::cout << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_ << std::endl;
   std::cout << "NumThreads = " << this->flags_->num_threads_ << std::endl;
   std::cout << "Fp16Priority = " << this->flags_->enable_fp16_ << std::endl;
+  std::cout << "EnableParallel = " << this->flags_->enable_parallel_ << std::endl;
   std::cout << "calibDataPath = " << this->flags_->benchmark_data_file_ << std::endl;
   if (this->flags_->loop_count_ < 1) {
     MS_LOG(ERROR) << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0";
@@ -1123,9 +1144,10 @@ int Benchmark::Init() {
     return RET_ERROR;
   }
 
-  if (this->flags_->num_threads_ < 1) {
-    MS_LOG(ERROR) << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0";
-    std::cerr << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0" << std::endl;
+  auto thread_ret = CheckThreadNumValid();
+  if (thread_ret != RET_OK) {
+    MS_LOG(ERROR) << "Invalid numThreads.";
+    std::cerr << "Invalid numThreads." << std::endl;
     return RET_ERROR;
   }
   static std::vector<std::string> CPU_BIND_MODE_MAP = {"NO_BIND", "HIGHER_CPU", "MID_CPU"};

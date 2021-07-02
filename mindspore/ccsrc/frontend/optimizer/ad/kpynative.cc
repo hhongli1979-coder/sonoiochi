@@ -36,9 +36,9 @@
 
 namespace mindspore {
 namespace ad {
-extern KPrim g_k_prims;
 using CacheKey = std::pair<std::string, size_t>;
 
+static KPrim g_k_prims_pynative;
 static ValuePtr add_ops;
 static ValuePtr ones_like_ops;
 static ValuePtr zeros_like_ops;
@@ -47,9 +47,6 @@ static std::map<CacheKey, FuncGraphPtr> bprop_func_graph_cache;
 static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                           abstract::AbstractBasePtrListEqual>
   zeros_like_funcgraph_cache;
-static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
-                          abstract::AbstractBasePtrListEqual>
-  add_backward_funcgraph_cache;
 static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                           abstract::AbstractBasePtrListEqual>
   ones_like_funcgraph_cache;
@@ -101,11 +98,6 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_spec) {
   if (add_ops == nullptr) {
     add_ops = prim::GetPythonOps("hyper_add");
   }
-  auto iter = add_backward_funcgraph_cache.find(args_spec);
-  if (iter != add_backward_funcgraph_cache.end()) {
-    MS_LOG(DEBUG) << "Cache hit for hyper_add: " << mindspore::ToString(args_spec);
-    return BasicClone(iter->second);
-  }
   if (!add_ops->isa<MetaFuncGraph>()) {
     MS_LOG(EXCEPTION) << "add is not a MetaFuncGraph";
   }
@@ -115,8 +107,7 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_spec) {
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
   auto specialized_add_fg = pipeline::Renormalize(resource, add_fg, args_spec);
   MS_EXCEPTION_IF_NULL(specialized_add_fg);
-  add_backward_funcgraph_cache[args_spec] = specialized_add_fg;
-  return BasicClone(specialized_add_fg);
+  return specialized_add_fg;
 }
 
 AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) {
@@ -396,7 +387,7 @@ bool KPynativeCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &o
   } else if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
     bprop_fg = BuildMakeSequenceBprop(prim, cnode);
   } else {
-    bprop_fg = g_k_prims.GetPossibleBprop(prim);
+    bprop_fg = g_k_prims_pynative.GetPossibleBprop(prim);
     if (bprop_fg == nullptr) {
       MS_LOG(DEBUG) << "Cannot find defined bprop for cnode prim: " << cnode->DebugString();
       bprop_fg = BuildFakeBProp(prim, cnode->size() - 1);
@@ -458,7 +449,7 @@ void KPynativeCellImpl::UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node)
       anfnode_to_adjoin_.insert(std::make_pair(output_node, v_node_pynative_adjoint));
       return;
     }
-    MS_LOG(EXCEPTION) << "BackPropagate adjoint does not exist for input: " << last_node_->ToString();
+    MS_LOG(EXCEPTION) << "BackPropagate adjoint does not exist for input: " << last_node_->DebugString();
   }
 }
 
@@ -665,8 +656,8 @@ bool KPynativeCellImpl::BackPropagate(const CNodePtr &cnode_primal, const CNodeP
   if (bprop_app_abstract != nullptr) {
     abstract_tuple = bprop_app_abstract->cast<abstract::AbstractTuplePtr>();
     if (abstract_tuple->size() != (cnode_primal->size() - 1)) {
-      MS_LOG(WARNING) << "AbstractTuple size: " << abstract_tuple->ToString()
-                      << " not match primal cnode input size: " << cnode_primal->DebugString();
+      MS_LOG(EXCEPTION) << "AbstractTuple size: " << abstract_tuple->ToString()
+                        << " not match primal cnode input size: " << cnode_primal->DebugString();
     }
   }
   for (size_t i = 1; i < cnode_primal->size(); i++) {
@@ -677,13 +668,13 @@ bool KPynativeCellImpl::BackPropagate(const CNodePtr &cnode_primal, const CNodeP
     }
     auto cnode_input = input->cast<CNodePtr>();
     if (cnode_input != nullptr && cnode_input->stop_gradient()) {
-      MS_LOG(DEBUG) << "Bypass accumulate dout to cnode with stop_gradient flag, cnode: " << input->ToString();
+      MS_LOG(DEBUG) << "Bypass accumulate dout to cnode with stop_gradient flag, cnode: " << input->DebugString();
       continue;
     }
     // Backprop sens wrt inputs.
     auto input_adjoint_iter = anfnode_to_adjoin_.find(input);
     if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
-      MS_LOG(EXCEPTION) << "BackPropagate adjoint does not exist input[" << i << "] " << input->ToString();
+      MS_LOG(EXCEPTION) << "BackPropagate adjoint does not exist input[" << i << "] " << input->DebugString();
     }
     AnfNodePtr din;
     if (abstract_tuple != nullptr) {
@@ -783,7 +774,7 @@ bool KPynativeCellImpl::BackPropagateOneCNodeWithBPropFuncGraph(const CNodePtr &
 bool KPynativeCellImpl::BackPropagateOneCNodeWithFPropFuncGraph(const CNodePtr &cnode,
                                                                 const PynativeAdjointPtr &adjoint,
                                                                 const FuncGraphPtr &fprop_fg, bool by_value) {
-  MS_LOG(DEBUG) << "BackPropagate for CNode: " << cnode->ToString();
+  MS_LOG(DEBUG) << "BackPropagate for CNode: " << cnode->DebugString();
 
   AnfNodePtrList node_list;
   CNodePtr bprop_cnode;
@@ -830,10 +821,10 @@ bool KPynativeCellImpl::BackPropagate(bool by_value) {
     }
     auto cnode = iter->first->cast<CNodePtr>();
     if (cnode->stop_gradient()) {
-      MS_LOG(DEBUG) << "Bypass backpropagate for cnode with stop_gradient flag: " << cnode->ToString();
+      MS_LOG(DEBUG) << "Bypass backpropagate for cnode with stop_gradient flag: " << cnode->DebugString();
       continue;
     }
-    MS_LOG(DEBUG) << "BackPropagate for CNode: " << cnode->ToString();
+    MS_LOG(DEBUG) << "BackPropagate for CNode: " << cnode->DebugString();
     auto fg = iter->second->fg();
     auto fg_type = iter->second->fg_type();
 
@@ -876,7 +867,7 @@ void KPynativeCellImpl::PropagateStopGradient() {
           // Cut off the cnode only when it's not referred any more
           if (IsPrimitiveCNode(cnode, prim::kPrimStopGradient) || IsPrimitiveCNode(cnode, prim::kPrimUpdateState) ||
               AllReferencesStopped(cnode)) {
-            MS_LOG(DEBUG) << "Set stop_gradient flag for " << cnode->ToString();
+            MS_LOG(DEBUG) << "Set stop_gradient flag for " << cnode->DebugString();
             cnode->set_stop_gradient(true);
           }
         }
@@ -964,7 +955,7 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
   MS_LOG(DEBUG) << "Last node info " << last_node_->DebugString();
   auto last_node_adjoint_iter = anfnode_to_adjoin_.find(last_node_);
   if (last_node_adjoint_iter == anfnode_to_adjoin_.end()) {
-    MS_LOG(EXCEPTION) << "BackPropagate adjoint does not exist for input: " << last_node_->ToString();
+    MS_LOG(EXCEPTION) << "BackPropagate adjoint does not exist for input: " << last_node_->DebugString();
   }
   // Add sens parameter
   if (has_sens_arg) {
@@ -1130,9 +1121,9 @@ void ClearKPynativeCellStaticRes() {
   add_ops = nullptr;
   ones_like_ops = nullptr;
   zeros_like_ops = nullptr;
+  g_k_prims_pynative.clear();
   bprop_func_graph_cache.clear();
   zeros_like_funcgraph_cache.clear();
-  add_backward_funcgraph_cache.clear();
   ones_like_funcgraph_cache.clear();
 }
 }  // namespace ad

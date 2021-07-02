@@ -18,12 +18,12 @@ using mindspore::schema::PrimitiveType_While;
 
 namespace mindspore {
 namespace lite {
-typedef struct WhileParemeter {
+struct WhileParemeter {
   OpParameter op_parameter_;
-  int body_subgraph_index;
-  int cond_subgraph_index;
-} WhileParemeter;
-
+  int body_subgraph_index = 0;
+  int cond_subgraph_index = 0;
+};
+using WhileParemeter = WhileParemeter;
 OpParameter *PopulateWhileParemeter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
   MS_ASSERT(primitive != nullptr);
@@ -38,7 +38,7 @@ OpParameter *PopulateWhileParemeter(const void *prim) {
     MS_LOG(ERROR) << "malloc WhileParemeter failed.";
     return nullptr;
   }
-  memset(param, 0, sizeof(WhileParemeter));
+  memset(reinterpret_cast<void *>(param), 0, sizeof(WhileParemeter));
 
   param->op_parameter_.type_ = primitive->value_type();
   param->body_subgraph_index = value->body_subgraph_index();

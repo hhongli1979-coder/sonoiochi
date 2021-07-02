@@ -32,19 +32,21 @@
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
-#include "src/kernel.h"
+#include "include/kernel.h"
 #include "src/inner_kernel.h"
+#include "include/delegate.h"
 
 namespace mindspore::kernel {
-enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kKernelArch_MIN = kCPU, kKernelArch_MAX = kNPU };
+enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
 static const char *const kBuiltin = "Builtin";
 
 struct KernelKey {
-  KERNEL_ARCH arch;
-  TypeId data_type;
-  int type;
+  KERNEL_ARCH arch = kCPU;
+  TypeId data_type = kTypeUnknown;
+  int type = 0;
   std::string kernel_arch;
   std::string provider{kBuiltin};
+  std::shared_ptr<Delegate> delegate = nullptr;
 
   bool operator<(const KernelKey &dst) const {
     if (provider != dst.provider) {
@@ -61,7 +63,15 @@ struct KernelKey {
   }
 };
 
-enum SubGraphType { kNotSubGraph = 0, kCpuFP32SubGraph, kCpuFP16SubGraph, kGpuSubGraph, kNpuSubGraph, kApuSubGraph };
+enum SubGraphType {
+  kNotSubGraph = 0,
+  kCpuFP32SubGraph,
+  kCpuFP16SubGraph,
+  kGpuSubGraph,
+  kNpuSubGraph,
+  kApuSubGraph,
+  kCustomSubGraph
+};
 
 class LiteKernel {
  public:
@@ -117,7 +127,13 @@ class LiteKernel {
     return kernel_->Prepare();
   }
 
-  virtual int Init() { return mindspore::lite::RET_OK; }
+  virtual int Init() {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->Init();
+    }
+    return mindspore::lite::RET_OK;
+  }
 
   virtual int ReSize() {
     MS_ASSERT(kernel_ != nullptr);
@@ -128,7 +144,10 @@ class LiteKernel {
 
   OpParameter *op_parameter() const {
     MS_ASSERT(kernel_ != nullptr);
-    return std::static_pointer_cast<InnerKernel>(kernel_)->op_parameter();
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->op_parameter();
+    }
+    return nullptr;
   }
 
   std::string name() const {
@@ -143,32 +162,49 @@ class LiteKernel {
 
   virtual int Train() {
     MS_ASSERT(kernel_ != nullptr);
-    return std::static_pointer_cast<InnerKernel>(kernel_)->Train();
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->Train();
+    }
+    return mindspore::lite::RET_OK;
   }
 
   virtual bool IsTrain() const {
     MS_ASSERT(kernel_ != nullptr);
-    return std::static_pointer_cast<InnerKernel>(kernel_)->IsTrain();
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->IsTrain();
+    }
+    return false;
   }
 
   virtual int Eval() {
     MS_ASSERT(kernel_ != nullptr);
-    return std::static_pointer_cast<InnerKernel>(kernel_)->Eval();
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->Eval();
+    }
+    return mindspore::lite::RET_OK;
   }
 
   virtual bool IsEval() const {
     MS_ASSERT(kernel_ != nullptr);
-    return std::static_pointer_cast<InnerKernel>(kernel_)->IsEval();
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->IsEval();
+    }
+    return false;
   }
 
-  virtual void set_trainable(bool trainable = true) {
+  virtual void SetTrainable(bool trainable = true) {
     MS_ASSERT(kernel_ != nullptr);
-    std::static_pointer_cast<InnerKernel>(kernel_)->set_trainable(trainable);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->SetTrainable(trainable);
+    }
   }
 
-  virtual bool is_trainable() const {
+  virtual bool IsTrainable() const {
     MS_ASSERT(kernel_ != nullptr);
-    return std::static_pointer_cast<InnerKernel>(kernel_)->is_trainable();
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->IsTrainable();
+    }
+    return false;
   }
 
   void set_is_model_output(bool is_model_output) { this->is_model_output_ = is_model_output; }
@@ -205,6 +241,7 @@ class LiteKernel {
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<InnerKernel>(kernel_)->set_in_tensor(in_tensor, index);
     } else {
+      MS_ASSERT(index < kernel_->inputs().size());
       mindspore::tensor::MSTensor *ms_tensors(in_tensor);
       kernel_->set_input(ms_tensors, index);
     }
@@ -217,6 +254,17 @@ class LiteKernel {
     } else {
       std::vector<mindspore::tensor::MSTensor *> ms_tensors(out_tensors.begin(), out_tensors.end());
       kernel_->set_outputs(ms_tensors);
+    }
+  }
+
+  virtual void set_out_tensor(lite::Tensor *out_tensor, int index) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->set_out_tensor(out_tensor, index);
+    } else {
+      MS_ASSERT(index < kernel_->outputs().size());
+      mindspore::tensor::MSTensor *ms_tensors(out_tensor);
+      kernel_->set_output(ms_tensors, index);
     }
   }
 
@@ -306,17 +354,14 @@ template <class T>
 kernel::InnerKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                        const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
                                        const lite::Context *ctx, const kernel::KernelKey &desc) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "parameter is nullptr.";
+    return nullptr;
+  }
   auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
     free(parameter);
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_;
-    delete kernel;
     return nullptr;
   }
   return kernel;

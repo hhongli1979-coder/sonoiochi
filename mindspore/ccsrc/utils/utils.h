@@ -35,6 +35,7 @@ constexpr auto kUniqueOpName = "Unique";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
 constexpr auto kCTCGreedyDecoderOpName = "CTCGreedyDecoder";
+constexpr auto kDynamicStitchOpName = "DynamicStitch";
 constexpr auto kFour2FiveOpName = "Four2Five";
 constexpr auto kFive2FourOpName = "Five2Four";
 constexpr auto kConv3DOpName = "Conv3D";
@@ -192,6 +193,7 @@ constexpr auto kCallOpName = "call";
 constexpr auto kPartialOpName = "partial";
 constexpr auto kSwitchOpName = "Switch";
 constexpr auto kReturnOpName = "Return";
+constexpr auto kBpropCutOpName = "bprop_cut";
 constexpr auto kLarsV2OpName = "LarsV2";
 constexpr auto kLarsV2UpdateOpName = "LarsV2Update";
 constexpr auto kSquareSumAllOpName = "SquareSumAll";
@@ -213,10 +215,15 @@ constexpr auto kSparseApplyRMSPropOpName = "SparseApplyRMSProp";
 constexpr auto kSparseApplyAdadeltaOpName = "SparseApplyAdadelta";
 constexpr auto kApplyAdamWithAmsgradOpName = "ApplyAdamWithAmsgrad";
 constexpr auto kTensorMoveOpName = "TensorMove";
+constexpr auto kTensorCopySlicesOpName = "TensorCopySlices";
 constexpr auto kTensorScatterUpdateOpName = "TensorScatterUpdate";
 constexpr auto kScatterNdUpdateOpName = "ScatterNdUpdate";
 constexpr auto kPushOpName = "Push";
 constexpr auto kPullOpName = "Pull";
+constexpr auto kPushWeightOpName = "PushWeight";
+constexpr auto kPullWeightOpName = "PullWeight";
+constexpr auto kFusedPushWeightOpName = "FusedPushWeight";
+constexpr auto kFusedPullWeightOpName = "FusedPullWeight";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kCacheSwapTableOpName = "CacheSwapTable";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
@@ -352,6 +359,9 @@ constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active
 constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrGroup = "group";
+constexpr auto kAttrGroups = "groups";
+constexpr auto kAttrFracZGroup = "fracz_group";
+constexpr auto kAttrFracZGroupIdx = "fracz_group_idx";
 constexpr auto kAttrOp = "op";
 constexpr auto kAttrDestRank = "dest_rank";
 constexpr auto kAttrSrcRank = "src_rank";
@@ -397,6 +407,7 @@ constexpr auto kAttrPaddings = "paddings";
 constexpr auto kAttrNumSegments = "num_segments";
 constexpr auto kAttrStackOpName = "stack_op_name";
 constexpr auto kAttrBegin = "begin";
+constexpr auto kAttrEnd = "end";
 constexpr auto kAttrSize = "size";
 constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
 constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
@@ -444,6 +455,7 @@ const size_t kShape2dDims = 2;
 const size_t kShape5dDims = 5;
 const size_t kShape1dDims = 1;
 const size_t kCubeSize = 16;
+const size_t kNiSize = 16;
 const size_t kMemAlignSize = 512;
 const size_t kBNChannelMultipleFactor = 4;
 const int kParameterDataTensorMask = 0;
@@ -462,9 +474,11 @@ constexpr auto kCallKernelGraphIndex = 1;
 constexpr auto kSwitchTrueKernelGraphIndex = 2;
 constexpr auto kSwitchFalseKernelGraphIndex = 3;
 constexpr auto kMakeTupleInSwitchLayerIndex = 2;
+constexpr auto kSwitchLayerInputSize = 3;
 // index define of control depend
 constexpr auto kControlDependPriorIndex = 1;
 constexpr auto kControlDependBehindIndex = 2;
+constexpr auto kControlDependInputSize = 3;
 constexpr auto kControlDependMode = "depend_mode";
 // index define of depend
 constexpr auto kRealInputIndexInDepend = 1;
@@ -476,6 +490,35 @@ constexpr auto kUpdateStateRealInput = 2;
 // index define of Load
 constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
+// index of input or output
+enum Index : size_t {
+  kIndex0 = 0,
+  kIndex1,
+  kIndex2,
+  kIndex3,
+  kIndex4,
+  kIndex5,
+  kIndex6,
+  kIndex7,
+  kIndex8,
+  kIndex9,
+  kIndex10,
+  kIndex11,
+  kIndex12,
+  kIndex13,
+  kIndex14,
+  kIndex15,
+  kIndex16,
+};
+// dim of shape
+enum Dim : size_t {
+  kDim0 = 0,
+  kDim1,
+  kDim2,
+  kDim3,
+  kDim4,
+  kDim5,
+};
 
 // format
 constexpr auto kOpFormat_DEFAULT = "DefaultFormat";
@@ -528,9 +571,12 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kApplyProximalAdagradOpName,
                                                kApplyProximalGradientDescentOpName,
                                                kApplyRMSPropOpName,
+                                               kAdamApplyOneWithDecayOpName,
+                                               kAdamApplyOneWithDecayAssignOpName,
                                                kFusedAdamWeightDecayName,
                                                kFusedAdamName,
                                                kFusedSparseAdamName,
+                                               kFusedMulApplyMomentumOpName,
                                                kFusedWeightScaleApplyMomentum,
                                                kFusedScaleApplyMomentum,
                                                kApplyCenteredRMSPropOpName,
@@ -547,7 +593,7 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
 
 const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
 
-const std::set<std::string> kOpCacheAllowList = {kUniformCandidateSamplerOpName, kInitDatasetQueueOpName,
+const std::set<std::string> kOpCacheBlackList = {kUniformCandidateSamplerOpName, kInitDatasetQueueOpName,
                                                  kGetNextOpName};
 
 const std::set<std::string> kHWSpecialFormatSet = {
@@ -556,9 +602,9 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
-const std::set<std::string> kComputeDepend = {kUniqueOpName,      kComputeAccidentalHitsOpName, kSubAndFilterOpName,
-                                              kPadAndShiftOpName, kCTCGreedyDecoderOpName,      kDropoutGenMaskOpName,
-                                              kMaskedSelectOpName};
+const std::set<std::string> kComputeDepend = {kUniqueOpName,       kComputeAccidentalHitsOpName, kSubAndFilterOpName,
+                                              kPadAndShiftOpName,  kCTCGreedyDecoderOpName,      kDropoutGenMaskOpName,
+                                              kMaskedSelectOpName, kDynamicStitchOpName,         kGetNextOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -568,12 +614,15 @@ const std::set<std::string> DynamicShapeConstInputToAttr = {
   kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
 
 static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
+  if (access(file_name.c_str(), F_OK) == -1) {
+    return;
+  }
   try {
-    if (chmod(file_name.c_str(), mode) != 0) {
-      MS_LOG(DEBUG) << "Change file `" << file_name << "` to mode " << std::oct << mode << " fail.";
+    if (chmod(common::SafeCStr(file_name), mode) != 0) {
+      MS_LOG(WARNING) << "Change file `" << file_name << "` to mode " << std::oct << mode << " fail.";
     }
   } catch (std::exception &e) {
-    MS_LOG(DEBUG) << "File `" << file_name << "` change mode failed! May be not exist.";
+    MS_LOG(WARNING) << "File `" << file_name << "` change mode failed! May be not exist.";
   }
 }
 

@@ -39,7 +39,7 @@ from src.eval_callback import EvalCallBack
 from src.metric import DistAccuracy, ClassifyCorrectCell
 
 parser = argparse.ArgumentParser(description='Image classification')
-parser.add_argument('--net', type=str, default=None, help='Resnet Model, resnet18, resnet50 or resnet101')
+parser.add_argument('--net', type=str, default=None, help='Resnet Model, resnet18, resnet34, resnet50 or resnet101')
 parser.add_argument('--dataset', type=str, default=None, help='Dataset, either cifar10 or imagenet2012')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Run distribute')
 parser.add_argument('--device_num', type=int, default=1, help='Device num.')
@@ -69,9 +69,11 @@ args_opt = parser.parse_args()
 
 set_seed(1)
 
-if args_opt.net in ("resnet18", "resnet50"):
+if args_opt.net in ("resnet18", "resnet34", "resnet50"):
     if args_opt.net == "resnet18":
         from src.resnet import resnet18 as resnet
+    if args_opt.net == "resnet34":
+        from src.resnet import resnet34 as resnet
     if args_opt.net == "resnet50":
         from src.resnet import resnet50 as resnet
     if args_opt.dataset == "cifar10":
@@ -83,7 +85,6 @@ if args_opt.net in ("resnet18", "resnet50"):
             from src.dataset import create_dataset2 as create_dataset
         else:
             from src.dataset import create_dataset_pynative as create_dataset
-
 elif args_opt.net == "resnet101":
     from src.resnet import resnet101 as resnet
     from src.config import config3 as config
@@ -118,7 +119,8 @@ def apply_eval(eval_param):
 
 def set_graph_kernel_context(run_platform, net_name):
     if run_platform == "GPU" and net_name == "resnet101":
-        context.set_context(enable_graph_kernel=True, graph_kernel_flags="--enable_parallel_fusion")
+        context.set_context(enable_graph_kernel=True)
+        context.set_context(graph_kernel_flags="--enable_parallel_fusion --enable_expand_ops=Conv2D")
 
 if __name__ == '__main__':
     target = args_opt.device_target
@@ -189,7 +191,7 @@ if __name__ == '__main__':
         from src.lr_generator import get_thor_lr
         lr = get_thor_lr(0, config.lr_init, config.lr_decay, config.lr_end_epoch, step_size, decay_epochs=39)
     else:
-        if args_opt.net in ("resnet18", "resnet50", "se-resnet50"):
+        if args_opt.net in ("resnet18", "resnet34", "resnet50", "se-resnet50"):
             lr = get_lr(lr_init=config.lr_init, lr_end=config.lr_end, lr_max=config.lr_max,
                         warmup_epochs=config.warmup_epochs, total_epochs=config.epoch_size, steps_per_epoch=step_size,
                         lr_decay_mode=config.lr_decay_mode)
@@ -223,7 +225,7 @@ if __name__ == '__main__':
     metrics = {"acc"}
     if args_opt.run_distribute:
         metrics = {'acc': DistAccuracy(batch_size=config.batch_size, device_num=args_opt.device_num)}
-    if (args_opt.net not in ("resnet18", "resnet50", "resnet101", "se-resnet50")) or \
+    if (args_opt.net not in ("resnet18", "resnet34", "resnet50", "resnet101", "se-resnet50")) or \
         args_opt.parameter_server or target == "CPU":
         ## fp32 training
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)

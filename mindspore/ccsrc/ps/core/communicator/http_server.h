@@ -27,6 +27,7 @@
 #include <event2/util.h>
 #include <event2/thread.h>
 #include <fcntl.h>
+#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -64,7 +65,7 @@ class HttpServer {
   // Return: true if success, false if failed, check log to find failure reason
   bool RegisterRoute(const std::string &url, OnRequestReceive *func);
 
-  bool Start();
+  bool Start(bool is_detach = true);
   bool Wait();
   bool Stop();
 

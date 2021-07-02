@@ -14,7 +14,7 @@
 # ============================================================================
 """hub config."""
 from src.vgg import vgg16 as VGG16
-
+from model_utils.moxing_adapter import config
 
 def vgg16(*args, **kwargs):
     return VGG16(*args, **kwargs)
@@ -22,5 +22,5 @@ def vgg16(*args, **kwargs):
 
 def create_network(name, *args, **kwargs):
     if name == "vgg16":
-        return vgg16(*args, **kwargs)
+        return vgg16(args=config, *args, **kwargs)
     raise NotImplementedError(f"{name} is not implemented in the repo")

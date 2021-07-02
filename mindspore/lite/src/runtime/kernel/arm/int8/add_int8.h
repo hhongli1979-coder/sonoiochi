@@ -22,7 +22,6 @@
 #include "src/inner_kernel.h"
 #include "nnacl/int8/add_int8.h"
 #include "nnacl/arithmetic.h"
-#include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
 class QuantizedAddCPUKernel : public InnerKernel {
@@ -40,7 +39,7 @@ class QuantizedAddCPUKernel : public InnerKernel {
   int DoExecute(int tId);
 
  private:
-  void BroadcastRun(int task_id);
+  int BroadcastRun(int task_id);
 
  private:
   AddQuantParameter *para_ = nullptr;
@@ -55,7 +54,7 @@ class QuantizedAddCPUKernel : public InnerKernel {
   int8_t *output_data_ = nullptr;
 };
 
-int AddInt8Run(void *cdata, int task_id);
+int AddInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H_

@@ -44,7 +44,14 @@ enum class TcpUserCommand {
   kResetCount,
   kGetMetadata,
   kUpdateMetadata,
-  kCounterEvent
+  kCounterEvent,
+  kPullWeight,
+  kPushWeight,
+  kSyncIteration,
+  kNotifyLeaderToNextIter,
+  kPrepareForNextIter,
+  kProceedToNextIter,
+  kEndLastIter
 };
 
 const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
@@ -56,13 +63,18 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kGetMetadata, "getMetadata"},
   {TcpUserCommand::kUpdateMetadata, "updateMetadata"},
   {TcpUserCommand::kCounterEvent, "counterEvent"},
-};
+  {TcpUserCommand::kPullWeight, "pullWeight"},
+  {TcpUserCommand::kPushWeight, "pushWeight"},
+  {TcpUserCommand::kSyncIteration, "syncIteration"},
+  {TcpUserCommand::kNotifyLeaderToNextIter, "notifyLeaderToNextIter"},
+  {TcpUserCommand::kPrepareForNextIter, "prepareForNextIter"},
+  {TcpUserCommand::kProceedToNextIter, "proceedToNextIter"},
+  {TcpUserCommand::kEndLastIter, "endLastIter"}};
 
 class TcpCommunicator : public CommunicatorBase {
  public:
   explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, ServerNode *node)
       : task_executor_(task_executor),
-        running_(false),
         server_num_(0),
         worker_num_(0),
         scheduler_ip_(""),
@@ -92,12 +104,12 @@ class TcpCommunicator : public CommunicatorBase {
 
     if (output != nullptr) {
       if (!server_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command), output)) {
-        MS_LOG(ERROR) << "Query leader server whether count is enough failed.";
+        MS_LOG(ERROR) << "Sending protobuffer message to server " << rank_id << " failed.";
         return false;
       }
     } else {
       if (!server_node_->Send(NodeRole::SERVER, rank_id, msg, msg_str.size(), static_cast<int>(command))) {
-        MS_LOG(ERROR) << "Query leader server whether count is enough failed.";
+        MS_LOG(ERROR) << "Sending protobuffer message to server " << rank_id << " failed.";
         return false;
       }
     }
@@ -106,7 +118,6 @@ class TcpCommunicator : public CommunicatorBase {
 
  private:
   std::shared_ptr<TaskExecutor> task_executor_;
-  bool running_;
 
   TcpMsgCallback tcp_msg_callback_;
   OnNodeEventCallback event_callback_;

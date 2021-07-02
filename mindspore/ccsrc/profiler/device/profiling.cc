@@ -16,9 +16,9 @@
 
 #include "profiler/device/profiling.h"
 
-#include <time.h>
 #include <cxxabi.h>
 #include <cmath>
+#include <ctime>
 #include "profiler/device/cpu/cpu_data_saver.h"
 #include "pybind_api/api_register.h"
 #include "utils/log_adapter.h"
@@ -26,12 +26,18 @@
 
 namespace mindspore {
 namespace profiler {
-uint64_t Profiler::GetHostMonoTimeStamp() {
+uint64_t Profiler::GetHostMonoTimeStamp() const {
   struct timespec ts;
 #if defined(_WIN32) || defined(_WIN64)
-  clock_gettime(CLOCK_MONOTONIC, &ts);
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+    MS_LOG(ERROR) << "Get host timestamp failed";
+    return 0;
+  }
 #else
-  clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
+  if (clock_gettime(CLOCK_MONOTONIC_RAW, &ts) != 0) {
+    MS_LOG(ERROR) << "Get host timestamp failed";
+    return 0;
+  }
 #endif
   constexpr uint64_t kNSecondInSecond = 1000000000;
   uint64_t cur_time_stamp = ts.tv_sec * kNSecondInSecond + ts.tv_nsec;

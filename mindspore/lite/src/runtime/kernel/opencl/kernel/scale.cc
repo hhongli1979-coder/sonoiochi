@@ -22,9 +22,7 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp32/common_func_fp32.h"
 #include "src/runtime/kernel/opencl/utils.h"
-#ifndef PROGRAM_WITH_IL
 #include "src/runtime/kernel/opencl/cl/scale.cl.inc"
-#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -35,7 +33,6 @@ using mindspore::lite::opencl::MemType;
 using mindspore::schema::PrimitiveType_ScaleFusion;
 
 namespace mindspore::kernel {
-
 int ScaleOpenCLKernel::CheckSpecs() {
   auto *param = reinterpret_cast<const ScaleParameter *>(op_parameter_);
   if (param->activation_type_ != ActType_No && param->activation_type_ != ActType_Relu &&
@@ -114,7 +111,7 @@ int ScaleOpenCLKernel::InitWeights() {
                     << in_tensor->data_type();
       return RET_ERROR;
     }
-  } else if (in_tensor->format() == schema::Format_NHWC && scale_tensor->format() == schema::Format_NHWC) {
+  } else if (in_tensor->format() == mindspore::NHWC && scale_tensor->format() == mindspore::NHWC) {
     if (scale_dtype == kNumberTypeFloat32 || scale_dtype == kNumberTypeFloat16) {
       auto image2d_info = GpuTensorInfo(scale_tensor);
       int pack_weight_size = image2d_info.ElementsC4Num;
@@ -152,12 +149,12 @@ int ScaleOpenCLKernel::Prepare() {
     if (scale_tensor->ElementsNum() == 1) {
       weight_vector_flag_ = false;
       kernel_name = "BoardcastScale";
-    } else if (scale_shape.size() == 1) {
+    } else if (scale_shape.size() == DIMENSION_1D) {
       weight_vector_flag_ = true;
       broadcast_flag_ = true;
-      if ((in_shape.size() == 4 && axis_ == 3) || (in_shape.size() == 2 && axis_ == 1)) {
+      if ((in_shape.size() == DIMENSION_4D && axis_ == 3) || (in_shape.size() == DIMENSION_2D && axis_ == 1)) {
         kernel_name = "Scale_C";
-      } else if (in_shape.size() == 4 && axis_ == 1) {
+      } else if (in_shape.size() == DIMENSION_4D && axis_ == 1) {
         kernel_name = "Scale_H";
         broadcast_H_flag_ = true;
       } else {
@@ -173,10 +170,6 @@ int ScaleOpenCLKernel::Prepare() {
     weight_vector_flag_ = true;
     kernel_name = "Scale";
   }
-  lite::STATUS error_code;
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
   if (out_mem_type_ == MemType::IMG) {
     kernel_name += "_IMG";
   } else {
@@ -184,14 +177,16 @@ int ScaleOpenCLKernel::Prepare() {
   }
   std::string program_name = "Scale";
   std::string source = GetActDefines() + scale_source;
-  ocl_runtime_->LoadSource(program_name, source);
-  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
-  error_code = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
-#endif
-  if (error_code != RET_OK) {
-    return error_code;
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
   }
-
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
   Image2dGetWorkGroupSize();
   InitWeights();
   MS_LOG(DEBUG) << kernel_name << " Init Done!";

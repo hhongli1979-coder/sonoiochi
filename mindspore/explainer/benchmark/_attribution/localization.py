@@ -57,6 +57,12 @@ class Localization(LabelSensitiveMetric):
         num_labels (int): Number of classes in the dataset.
         metric (str, optional): Specific metric to calculate localization capability.
             Options: "PointingGame", "IoSR". Default: "PointingGame".
+
+    Raises:
+        TypeError: Be raised for any argument type problem.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
 
     def __init__(self,
@@ -102,6 +108,9 @@ class Localization(LabelSensitiveMetric):
 
         Returns:
             numpy.ndarray, 1D array of shape :math:`(N,)`, result of localization evaluated on `explainer`.
+
+        Raises:
+            ValueError: Be raised for any argument value problem.
 
         Examples:
             >>> import numpy as np
@@ -149,8 +158,7 @@ class Localization(LabelSensitiveMetric):
             result = 1 if (mask_np.astype(bool) & max_region).any() else 0
 
         elif self._metric == "IoSR":
-            mask_out = _mask_out_saliency(saliency, self._metric_arg)
-            mask_out_np = format_tensor_to_ndarray(mask_out)
+            mask_out_np = format_tensor_to_ndarray(_mask_out_saliency(saliency, self._metric_arg))
             overlap = np.sum(mask_np.astype(bool) & mask_out_np.astype(bool))
             saliency_area = np.sum(mask_out_np)
             result = overlap / saliency_area.clip(min=1e-10)

@@ -88,14 +88,17 @@ Status ModelImpl::Build() {
     MS_LOG(ERROR) << "Invalid thread affinity.";
     return kLiteInputParamInvalid;
   }
-  lite::DeviceInfo cpu_info = {.cpu_device_info_ = {cpu_context->GetEnableFP16(), mode}};
-  model_context.device_list_.push_back({lite::DT_CPU, cpu_info});
+  lite::DeviceInfo cpu_info = {0};
+  cpu_info.cpu_device_info_ = {cpu_context->GetEnableFP16(), mode};
+  model_context.device_list_.push_back({lite::DT_CPU, cpu_info, cpu_context->GetProvider(),
+                                        cpu_context->GetProviderDevice(), cpu_context->GetAllocator()});
   if (device_list.size() == 2) {
-    lite::DeviceInfo device_info;
+    lite::DeviceInfo device_info = {0};
     if (device_list[1]->GetDeviceType() == kMaliGPU) {
       auto gpu_context = device_list[1]->Cast<MaliGPUDeviceInfo>();
       device_info.gpu_device_info_ = {gpu_context->GetEnableFP16()};
-      model_context.device_list_.push_back({lite::DT_GPU, device_info});
+      model_context.device_list_.push_back({lite::DT_GPU, device_info, gpu_context->GetProvider(),
+                                            gpu_context->GetProviderDevice(), gpu_context->GetAllocator()});
     } else if (device_list[1]->GetDeviceType() == kKirinNPU) {
       auto npu_context = device_list[1]->Cast<KirinNPUDeviceInfo>();
       device_info.npu_device_info_ = {npu_context->GetFrequency()};
@@ -128,6 +131,10 @@ static void ResetTensorData(std::vector<void *> old_data, std::vector<tensor::MS
 }
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+  if (outputs == nullptr) {
+    MS_LOG(ERROR) << "outputs is nullptr.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Run graph failed.";
     return kLiteError;

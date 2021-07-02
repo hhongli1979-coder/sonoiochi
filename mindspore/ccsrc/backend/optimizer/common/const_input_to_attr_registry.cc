@@ -27,6 +27,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimCast->name(), {1});
   Register(prim::kPrimAvgPoolGradVm->name(), {0});
   Register(prim::kPrimAvgPool3DGrad->name(), {0});
+  Register(kConv2DTransposeOpName, {2});
   Register(prim::kPrimConv2DBackpropInput->name(), {2});
   Register(prim::kPrimConv2DBackpropFilter->name(), {2});
   Register(prim::kPrimConv3DBackpropInput->name(), {2});
@@ -65,6 +66,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kStridedSliceAssignOpName, {1, 2, 3});
   Register(kStridedSliceOpName, {1, 2, 3});
   Register(kStridedSliceGradOpName, {1, 2, 3, 4});
+  Register(kTensorCopySlicesOpName, {2, 3, 4});
   Register(kFlattenGradOpName, {1});
   Register(kExpandDimsOpName, {1});
   Register(kSplitOpName, {0});
@@ -81,6 +83,8 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kBatchToSpaceOpName, {1});
   Register(kPadOpName, {1});
   Register(kPushOpName, {1});
+  Register(kPullWeightOpName, {1, 2});
+  Register(kPushWeightOpName, {1, 2});
 }
 
 ConstInputToAttrInfoRegistry &ConstInputToAttrInfoRegistry::Instance() {

@@ -301,12 +301,50 @@ cd ./scripts
 sh run_export.sh [BATCH_SIZE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
 ```
 
+- `BATCH_SIZE`  should be 0.
+- `PRETRAINED_BACKBONE` is mandatory, and must specify MINDIR path including file name.
+- `USE_DEVICE_ID` is mandatory, default value is 0.
+
 for example:
 
 ```bash
 cd ./scripts
-sh run_export.sh 16 0 ./0-1_1.ckpt
+sh run_export.sh 1 0 ./0-1_1.ckpt
 ```
+
+```python
+# run export on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Add "config_path='/path_to_code/inference_config.yaml'" on the website UI interface.
+# (3) Perform a or b.
+#       a. Set "pretrained='/cache/checkpoint_path/model.ckpt'" on inference_config.yaml file.
+#          Set "checkpoint_url='/The path of checkpoint in S3/'" on inference_config.yaml file.
+#          Set "batch_size=1" on inference_config.yaml file.
+#       b. Add "pretrained=/cache/checkpoint_path/model.ckpt" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+#          Add "batch_size=1" on the website UI interface.
+# (4) Set the code directory to "/path/FaceRecognition" on the website UI interface.
+# (5) Set the startup file to "export.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+```
+
+### Inference
+
+```bash
+cd ./scripts
+sh run_infer_310.sh [MINDIR_PATH] [USE_DEVICE_ID]
+```
+
+for example:
+
+```bash
+cd ./scripts
+sh run_infer_310.sh ../facerecognition.mindir 0
+```
+
+You will get the result as following in "./scripts/acc.log" if 'dis_dataset' ranges from folder '68680' to '68725':
+[test_dataset]: zj2jk=0.9863, jk2zj=0.9851, avg=0.9857
 
 # [Model Description](#contents)
 

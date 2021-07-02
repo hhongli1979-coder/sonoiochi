@@ -19,6 +19,11 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "ps/server/model_store.h"
+#include "ps/server/iteration.h"
+#ifdef ENABLE_ARMOUR
+#include "armour/cipher/cipher_init.h"
+#endif
 
 namespace mindspore {
 namespace ps {
@@ -58,13 +63,23 @@ bool StartFLJobKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     return false;
   }
 
-  if (ReachThresholdForStartFLJob(fbb)) {
+  flatbuffers::Verifier verifier(reinterpret_cast<uint8_t *>(req_data), inputs[0]->size);
+  if (!verifier.VerifyBuffer<schema::RequestFLJob>()) {
+    std::string reason = "The schema of startFLJob is invalid.";
+    BuildStartFLJobRsp(fbb, schema::ResponseCode_RequestError, reason, false, "");
+    MS_LOG(ERROR) << reason;
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-    return false;
+    return true;
   }
 
   const schema::RequestFLJob *start_fl_job_req = flatbuffers::GetRoot<schema::RequestFLJob>(req_data);
   DeviceMeta device_meta = CreateDeviceMetadata(start_fl_job_req);
+
+  if (ReachThresholdForStartFLJob(fbb)) {
+    GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+    return true;
+  }
+
   if (!ReadyForStartFLJob(fbb, device_meta)) {
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
     return false;
@@ -91,6 +106,8 @@ bool StartFLJobKernel::Reset() {
 void StartFLJobKernel::OnFirstCountEvent(const std::shared_ptr<core::MessageHandler> &) {
   iter_next_req_timestamp_ = CURRENT_TIME_MILLI.count() + iteration_time_window_;
   LocalMetaStore::GetInstance().put_value(kCtxIterationNextRequestTimestamp, iter_next_req_timestamp_);
+  // The first startFLJob request means a new iteration starts running.
+  Iteration::GetInstance().SetIterationRunning();
 }
 
 bool StartFLJobKernel::ReachThresholdForStartFLJob(const std::shared_ptr<FBBuilder> &fbb) {
@@ -99,7 +116,7 @@ bool StartFLJobKernel::ReachThresholdForStartFLJob(const std::shared_ptr<FBBuild
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_OutOfTime, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-    MS_LOG(ERROR) << reason;
+    MS_LOG(WARNING) << reason;
     return true;
   }
   return false;
@@ -137,7 +154,7 @@ bool StartFLJobKernel::ReadyForStartFLJob(const std::shared_ptr<FBBuilder> &fbb,
 bool StartFLJobKernel::CountForStartFLJob(const std::shared_ptr<FBBuilder> &fbb,
                                           const schema::RequestFLJob *start_fl_job_req) {
   if (!DistributedCountService::GetInstance().Count(name_, start_fl_job_req->fl_id()->str())) {
-    std::string reason = "startFLJob counting failed.";
+    std::string reason = "Counting start fl job request failed. Please retry later.";
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_OutOfTime, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
@@ -158,7 +175,11 @@ void StartFLJobKernel::StartFLJob(const std::shared_ptr<FBBuilder> &fbb, const D
     return;
   }
 
-  std::map<std::string, AddressPtr> feature_maps = executor_->GetModel();
+  size_t last_iteration = LocalMetaStore::GetInstance().curr_iter_num() - 1;
+  auto feature_maps = ModelStore::GetInstance().GetModelByIterNum(last_iteration);
+  if (feature_maps.empty()) {
+    MS_LOG(WARNING) << "The feature map for startFLJob is empty.";
+  }
   BuildStartFLJobRsp(fbb, schema::ResponseCode_SUCCEED, "success", true,
                      std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)),
                      feature_maps);
@@ -174,6 +195,21 @@ void StartFLJobKernel::BuildStartFLJobRsp(const std::shared_ptr<FBBuilder> &fbb,
   auto fbs_server_mode = fbb->CreateString(PSContext::instance()->server_mode());
   auto fbs_fl_name = fbb->CreateString(PSContext::instance()->fl_name());
 
+#ifdef ENABLE_ARMOUR
+  auto *param = armour::CipherInit::GetInstance().GetPublicParams();
+  auto prime = fbb->CreateVector(param->prime, PRIME_MAX_LEN);
+  auto p = fbb->CreateVector(param->p, SECRET_MAX_LEN);
+  int32_t t = param->t;
+  int32_t g = param->g;
+  float dp_eps = param->dp_eps;
+  float dp_delta = param->dp_delta;
+  float dp_norm_clip = param->dp_norm_clip;
+  auto encrypt_type = fbb->CreateString(param->encrypt_type);
+
+  auto cipher_public_params =
+    schema::CreateCipherPublicParams(*fbb.get(), t, p, g, prime, dp_eps, dp_delta, dp_norm_clip, encrypt_type);
+#endif
+
   schema::FLPlanBuilder fl_plan_builder(*(fbb.get()));
   fl_plan_builder.add_fl_name(fbs_fl_name);
   fl_plan_builder.add_server_mode(fbs_server_mode);
@@ -181,6 +217,9 @@ void StartFLJobKernel::BuildStartFLJobRsp(const std::shared_ptr<FBBuilder> &fbb,
   fl_plan_builder.add_epochs(PSContext::instance()->client_epoch_num());
   fl_plan_builder.add_mini_batch(PSContext::instance()->client_batch_size());
   fl_plan_builder.add_lr(PSContext::instance()->client_learning_rate());
+#ifdef ENABLE_ARMOUR
+  fl_plan_builder.add_cipher(cipher_public_params);
+#endif
   auto fbs_fl_plan = fl_plan_builder.Finish();
 
   std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;

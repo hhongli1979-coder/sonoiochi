@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/int8/sub_int8.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
@@ -122,7 +121,7 @@ int SubInt8CPUKernel::DoExecute(int task_id) {
   return RET_OK;
 }
 
-int SubInt8Run(void *cdata, int task_id) {
+int SubInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto sub_kernel = reinterpret_cast<SubInt8CPUKernel *>(cdata);
   auto ret = sub_kernel->DoExecute(task_id);
   if (ret != RET_OK) {
@@ -156,8 +155,7 @@ int SubInt8CPUKernel::Run() {
                        static_cast<int8_t *>(in_tensors_.at(1)->data_c()), reinterpret_cast<int8_t *>(tile0_data_),
                        reinterpret_cast<int8_t *>(tile1_data_), &tile_para);
   }
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(SubInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, SubInt8Run, this, op_parameter_->thread_num_);
   if (broadcast_) {
     context_->allocator->Free(tile0_data_);
     context_->allocator->Free(tile1_data_);

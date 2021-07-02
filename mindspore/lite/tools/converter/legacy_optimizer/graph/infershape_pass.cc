@@ -40,6 +40,9 @@ void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *ou
     return;
   }
   for (auto &tensor : *input_tensors) {
+    if (tensor->data_type() != kObjectTypeString && tensor->data_type() != kObjectTypeTensorType) {
+      tensor->set_data(nullptr);
+    }
     delete tensor;
     tensor = nullptr;
   }
@@ -47,6 +50,9 @@ void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *ou
     return;
   }
   for (auto &tensor : *output_tensors) {
+    if (tensor->data_type() != kObjectTypeString && tensor->data_type() != kObjectTypeTensorType) {
+      tensor->set_data(nullptr);
+    }
     delete tensor;
     tensor = nullptr;
   }
@@ -87,7 +93,7 @@ void ConvertString(MetaGraphT *graph, uint32_t index, bool *convert_succ, std::v
   auto &tensorT = graph->allTensors.at(index);
   auto tensor_shape = tensorT->dims;
   lite_tensor = std::make_unique<Tensor>(
-    TypeId(tensorT->dataType), tensor_shape, tensorT->format,
+    TypeId(tensorT->dataType), tensor_shape, static_cast<mindspore::Format>(tensorT->format),
     TensorCategory(tensorT->nodeType, tensorT->dims.size(), TypeId(tensorT->dataType), tensorT->data.size()));
   if (lite_tensor == nullptr) {
     MS_LOG(ERROR) << "lite tensor is nullptr";
@@ -115,7 +121,7 @@ void ConvertOtherTensor(MetaGraphT *graph, uint32_t index, bool *convert_succ, s
   auto &tensorT = graph->allTensors.at(index);
   auto tensor_shape = tensorT->dims;
   lite_tensor = std::make_unique<Tensor>(
-    TypeId(tensorT->dataType), tensor_shape, tensorT->format,
+    TypeId(tensorT->dataType), tensor_shape, static_cast<mindspore::Format>(tensorT->format),
     TensorCategory(tensorT->nodeType, tensorT->dims.size(), TypeId(tensorT->dataType), tensorT->data.size()));
   if (lite_tensor == nullptr) {
     MS_LOG(ERROR) << "lite tensor is nullptr";
@@ -128,16 +134,10 @@ void ConvertOtherTensor(MetaGraphT *graph, uint32_t index, bool *convert_succ, s
     lite_tensors->emplace_back(lite_tensor.release());
     return;
   }
-  auto ret = lite_tensor->MallocData();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Malloc tensor data failed";
-    *convert_succ = false;
-    return;
-  }
-  if (memcpy_s(lite_tensor->data_c(), lite_tensor->Size(), tensorT->data.data(), tensorT->data.size()) != EOK) {
-    MS_LOG(ERROR) << "memcpy_s failed";
-    *convert_succ = false;
-    return;
+  if (lite_tensor->root_tensor() != nullptr) {
+    lite_tensor->root_tensor()->set_data(tensorT->data.data());
+  } else {
+    lite_tensor->set_data(tensorT->data.data());
   }
   lite_tensors->emplace_back(lite_tensor.release());
 }
@@ -225,7 +225,7 @@ void SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors,
                  uint32_t i, uint32_t infer_node_index) {
   auto &node = graph->nodes.at(infer_node_index);
   auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
-  output_tensor->format = output_tensors[i]->format();
+  output_tensor->format = static_cast<schema::Format>(output_tensors[i]->format());
   output_tensor->dataType = output_tensors[i]->data_type();
   if (output_tensors[i]->data_type() == kObjectTypeTensorType) {
     auto tensor_list = reinterpret_cast<TensorList *>(output_tensors[i]);

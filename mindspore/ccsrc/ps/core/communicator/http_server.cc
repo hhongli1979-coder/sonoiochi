@@ -44,6 +44,14 @@ namespace core {
 HttpServer::~HttpServer() { Stop(); }
 
 bool HttpServer::InitServer() {
+  if (server_address_ == "") {
+    MS_LOG(INFO) << "The server ip is empty.";
+    std::string interface;
+    std::string server_ip;
+    CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
+    server_address_ = server_ip;
+  }
+
   if (!CommUtil::CheckIp(server_address_)) {
     MS_LOG(ERROR) << "The http server ip:" << server_address_ << " is illegal!";
     return false;
@@ -66,6 +74,8 @@ bool HttpServer::InitServer() {
   result = setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<char *>(&one), sizeof(int));
   if (result < 0) {
     MS_LOG(ERROR) << "Set sock opt error!";
+    close(fd_);
+    fd_ = -1;
     return false;
   }
 
@@ -82,18 +92,24 @@ bool HttpServer::InitServer() {
   result = ::bind(fd_, (struct sockaddr *)&addr, sizeof(addr));
   if (result < 0) {
     MS_LOG(ERROR) << "Bind ip:" << server_address_ << " port:" << server_port_ << "failed!";
+    close(fd_);
+    fd_ = -1;
     return false;
   }
 
   result = ::listen(fd_, backlog_);
   if (result < 0) {
     MS_LOG(ERROR) << "Listen ip:" << server_address_ << " port:" << server_port_ << "failed!";
+    close(fd_);
+    fd_ = -1;
     return false;
   }
 
   int flags = 0;
   if ((flags = fcntl(fd_, F_GETFL, 0)) < 0 || fcntl(fd_, F_SETFL, flags | O_NONBLOCK) < 0) {
     MS_LOG(ERROR) << "Set fcntl O_NONBLOCK failed!";
+    close(fd_);
+    fd_ = -1;
     return false;
   }
 
@@ -115,19 +131,26 @@ bool HttpServer::RegisterRoute(const std::string &url, OnRequestReceive *functio
   return true;
 }
 
-bool HttpServer::Start() {
+bool HttpServer::Start(bool is_detach) {
   MS_LOG(INFO) << "Start http server!";
   for (size_t i = 0; i < thread_num_; i++) {
     auto http_request_handler = std::make_shared<HttpRequestHandler>();
-    http_request_handler->Initialize(fd_, request_handlers_);
+    if (!http_request_handler->Initialize(fd_, request_handlers_)) {
+      MS_LOG(ERROR) << "Http initialize failed.";
+      return false;
+    }
     http_request_handlers.push_back(http_request_handler);
-    worker_threads_.emplace_back(std::make_shared<std::thread>(&HttpRequestHandler::Run, http_request_handler));
+    auto thread = std::make_shared<std::thread>(&HttpRequestHandler::Run, http_request_handler);
+    if (is_detach) {
+      thread->detach();
+    }
+    worker_threads_.emplace_back(thread);
   }
   return true;
 }
 
 bool HttpServer::Wait() {
-  for (size_t i = 0; i < thread_num_; i++) {
+  for (size_t i = 0; i < worker_threads_.size(); i++) {
     worker_threads_[i]->join();
     worker_threads_[i].reset();
   }
@@ -139,7 +162,7 @@ bool HttpServer::Stop() {
   bool result = true;
 
   if (!is_stop_.load()) {
-    for (size_t i = 0; i < thread_num_; i++) {
+    for (size_t i = 0; i < http_request_handlers.size(); i++) {
       bool res = http_request_handlers[i]->Stop();
       if (res == false) {
         result = false;

@@ -33,7 +33,9 @@ struct HuffmanNode {
   int key;
   unsigned int freq;
   std::string code;
-  HuffmanNode *left, *right, *parent;
+  HuffmanNode *left = nullptr;
+  HuffmanNode *right = nullptr;
+  HuffmanNode *parent = nullptr;
 };
 
 using HuffmanNodePtr = HuffmanNode *;
@@ -42,7 +44,7 @@ class HuffmanDecode {
  public:
   virtual ~HuffmanDecode() = default;
 
-  static STATUS DoHuffmanDecode(const std::string &input_str, void *decoded_data);
+  static STATUS DoHuffmanDecode(const std::string &input_str, void *decoded_data, size_t data_len);
 
  private:
   HuffmanDecode() = default;

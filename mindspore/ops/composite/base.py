@@ -77,7 +77,7 @@ def core(fn=None, **flags):
                       other flag. Default: None.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = Net()
@@ -271,9 +271,9 @@ class GradOperation(GradOperation_):
         >>> print(output)
         (Tensor(shape=[2, 3], dtype=Float32, value=
         [[ 2.21099997e+00,  5.09999990e-01,  1.49000001e+00],
-         [ 5.58799982e+00,  2.68000007e+00,  4.07000017e+00]]), Tensor(shape=[3, 3], dtype=Float32, value=
+         [ 5.58800030e+00,  2.68000007e+00,  4.07000017e+00]]), Tensor(shape=[3, 3], dtype=Float32, value=
         [[ 1.51999998e+00,  2.81999993e+00,  2.14000010e+00],
-         [ 1.09999990e+00,  2.04999971e+00,  1.54999995e+00],
+         [ 1.09999990e+00,  2.04999995e+00,  1.54999995e+00],
          [ 9.00000036e-01,  1.54999995e+00,  1.25000000e+00]]))
         >>>
         >>> class GradNetWithWrtParams(nn.Cell):
@@ -316,6 +316,7 @@ class GradOperation(GradOperation_):
     """
 
     def __init__(self, get_all=False, get_by_list=False, sens_param=False):
+        """Initialize GradOperation."""
         if not isinstance(get_all, bool):
             raise TypeError(f'get_all should be bool, but got {type(get_all)}')
         if not isinstance(get_by_list, bool):
@@ -354,29 +355,30 @@ class GradOperation(GradOperation_):
                 fn(*args, **new_kwargs)
 
     def __call__(self, fn, weights=None):
+        if self.grad_fn is not None and self.fn == fn:
+            return self.grad_fn
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
-        if self.grad_fn is None or self.fn != fn:
-            if context.get_context("mode") == context.GRAPH_MODE:
-                if self.get_by_list:
-                    @ms_function(obj=fn)
-                    def after_grad(*args):
-                        return grad_(fn, weights)(*args)
-                else:
-                    @ms_function(obj=fn)
-                    def after_grad(*args):
-                        return grad_(fn)(*args)
+        if context.get_context("mode") == context.GRAPH_MODE:
+            if self.get_by_list:
+                @ms_function(obj=fn)
+                def after_grad(*args):
+                    return grad_(fn, weights)(*args)
             else:
-                @_wrap_func
-                def after_grad(*args, **kwargs):
-                    if _pynative_exec.check_graph(fn, *args, **kwargs):
-                        print("Another grad step is running")
-                    self._pynative_forward_run(args, kwargs, fn)
-                    _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
-                    out = _pynative_exec(fn, *args, **kwargs)
-                    _pynative_exec.clear_grad(fn, *args, **kwargs)
-                    return out
-            self.grad_fn = after_grad
-            self.fn = fn
+                @ms_function(obj=fn)
+                def after_grad(*args):
+                    return grad_(fn)(*args)
+        else:
+            @_wrap_func
+            def after_grad(*args, **kwargs):
+                if _pynative_exec.check_graph(fn, *args, **kwargs):
+                    print("Another grad step is running")
+                self._pynative_forward_run(args, kwargs, fn)
+                _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
+                out = _pynative_exec(fn, *args, **kwargs)
+                _pynative_exec.clear_grad(fn, *args, **kwargs)
+                return out
+        self.grad_fn = after_grad
+        self.fn = fn
         return self.grad_fn
 
 
@@ -424,6 +426,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
     """
 
     def __init__(self, name, read_value=False):
+        """Initialize MultitypeFuncGraph."""
         MultitypeFuncGraph_.__init__(self, name)
         self.entries = list()
         if read_value:
@@ -480,12 +483,13 @@ class HyperMap(HyperMap_):
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
             the operations should be put in the first input of the instance.
+        reverse (bool): `reverse` is the flag to decide if apply the operation reversely. Only supported in graph mode.
 
     Inputs:
-        - **args** (Tuple[sequence]) - If `ops` is `None`, all the inputs should be sequences with the same length.
+        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be sequences with the same length.
           And each row of the sequences will be the inputs of the operation.
 
-          If `ops` is not `None`, the first input is the operation, and the others are inputs.
+          If `ops` is `None`, the first input is the operation, and the others are inputs.
 
     Outputs:
         Sequence or nested sequence, the sequence of output after applying the function.
@@ -514,19 +518,20 @@ class HyperMap(HyperMap_):
         >>> print(output)
         ((Tensor(shape=[], dtype=Float32, value= 1), Tensor(shape=[], dtype=Float32, value= 4)),
         (Tensor(shape=[], dtype=Float32, value= 9), Tensor(shape=[], dtype=Float32, value= 16)))
-        >>> square_map = HyperMap(square)
+        >>> square_map = HyperMap(square, False)
         >>> output = square_map(nest_tensor_list)
         >>> print(output)
         ((Tensor(shape=[], dtype=Float32, value= 1), Tensor(shape=[], dtype=Float32, value= 4)),
         (Tensor(shape=[], dtype=Float32, value= 9), Tensor(shape=[], dtype=Float32, value= 16)))
     """
 
-    def __init__(self, ops=None):
+    def __init__(self, ops=None, reverse=False):
+        """Initialize HyperMap."""
         self.ops = ops
         if ops:
-            HyperMap_.__init__(self, ops)
+            HyperMap_.__init__(self, reverse, ops)
         else:
-            HyperMap_.__init__(self)
+            HyperMap_.__init__(self, reverse)
 
     def __call__(self, *args):
         func = self.ops
@@ -551,13 +556,14 @@ class Map(Map_):
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
             the operations should be put in the first input of the instance. Default: None
+        reverse (bool): `reverse` is the flag to decide if apply the operation reversely. Only supported in graph mode.
 
     Inputs:
         - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be the same length sequences,
           and each row of the sequences. e.g. If args length is 2, and for `i` in length of each sequence
           `(args[0][i], args[1][i])` will be the input of the operation.
 
-          If `ops` is not `None`, the first input is the operation, and the other is inputs.
+          If `ops` is `None`, the first input is the operation, and the other is inputs.
 
     Outputs:
         Sequence, the sequence of output after applying the function. e.g. `operation(args[0][i], args[1][i])`.
@@ -577,19 +583,20 @@ class Map(Map_):
         >>> print(output)
         (Tensor(shape=[], dtype=Float32, value= 1), Tensor(shape=[], dtype=Float32, value= 4),
         Tensor(shape=[], dtype=Float32, value= 9))
-        >>> square_map = Map(square)
+        >>> square_map = Map(square, False)
         >>> output = square_map(tensor_list)
         >>> print(output)
         (Tensor(shape=[], dtype=Float32, value= 1), Tensor(shape=[], dtype=Float32, value= 4),
         Tensor(shape=[], dtype=Float32, value= 9))
     """
 
-    def __init__(self, ops=None):
+    def __init__(self, ops=None, reverse=False):
+        """Initialize Map."""
         self.ops = ops
         if ops:
-            Map_.__init__(self, ops)
+            Map_.__init__(self, reverse, ops)
         else:
-            Map_.__init__(self)
+            Map_.__init__(self, reverse)
 
     def __call__(self, *args):
         func = self.ops
@@ -609,6 +616,7 @@ class _ListAppend(ListAppend_):
     """
 
     def __init__(self, name):
+        """Initialize _ListAppend."""
         ListAppend_.__init__(self, name)
 
     def __call__(self, *args):
@@ -627,6 +635,7 @@ class _Tail(Tail_):
     """
 
     def __init__(self, name):
+        """Initialize _Tail."""
         Tail_.__init__(self, name)
 
     def __call__(self, *args):
@@ -640,6 +649,7 @@ class _ZipOperation(ZipOperation_):
     """Generates a tuple of zip iterations for inputs."""
 
     def __init__(self, name):
+        """Initialize _ZipOperation."""
         ZipOperation_.__init__(self, name)
 
     def __call__(self, *args):

@@ -14,8 +14,9 @@
 # ============================================================================
 """constexpr util"""
 
-from itertools import compress
+from itertools import compress, zip_longest
 from functools import partial
+from collections import deque
 import operator
 
 import numpy as np
@@ -505,7 +506,6 @@ def generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_ind
         tensor_index_continue_tag = _judge_order_continuous(tensor_positions)
         fancy_position = tensor_positions[0] if tensor_index_continue_tag else 0
     broadcast_shape = generate_broadcast_shape(tensor_indexes_shapes, op_name)
-    index_tensor_new_shape, final_shape = [], []
 
     final_shape = slice_shapes[:fancy_position] + broadcast_shape + slice_shapes[fancy_position:]
     index_tensor_new_shape = (1,) * len(slice_shapes[:fancy_position]) + \
@@ -619,14 +619,14 @@ def get_stride_info_from_tuple(data_shape, tuple_index):
             if ellipsis_count > 1:
                 raise IndexError("An index can have only one ellipsis (...)")
             ellipsis_range_size = data_dim - tuple_index_len + 1
-            begin_strides.extend([0] * (ellipsis_range_size))
+            begin_strides.extend([0] * ellipsis_range_size)
             end_strides.extend(
                 [shape for shape in data_shape[index_count: index_count + ellipsis_range_size]])
-            step_strides.extend([1] * (ellipsis_range_size))
+            step_strides.extend([1] * ellipsis_range_size)
             index_count = index_count + ellipsis_range_size
         else:
             raise IndexError("Not supported index data type, got ",
-                             index, " type is ", type(item))
+                             index, " type is ", type(index))
     for index in range(index_count, data_dim):
         begin_strides.append(0)
         end_strides.append(data_shape[index])
@@ -810,3 +810,27 @@ def compute_slice_shape(slice_shape, broadcast_shape_len, slice_cnt, fancy_posit
     shape[slice_cnt] = slice_shape[slice_cnt]
     shape = shape[:fancy_position] + [1] * broadcast_shape_len + shape[fancy_position:]
     return shape
+
+
+@constexpr
+def infer_out_shape(*shapes):
+    """
+    Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
+    """
+    shape_out = deque()
+    reversed_shapes = map(reversed, shapes)
+    for items in zip_longest(*reversed_shapes, fillvalue=1):
+        max_size = 0 if 0 in items else max(items)
+        if any(item not in (1, max_size) for item in items):
+            raise ValueError(f'operands could not be broadcast together with shapes {*shapes,}')
+        shape_out.appendleft(max_size)
+    return tuple(shape_out)
+
+
+@constexpr
+def use_copy_slice(tuple_index):
+    if tuple_index is not None and len(tuple_index) >= 2:
+        return (isinstance(tuple_index[0], int) and
+                isinstance(tuple_index[1], slice) and tuple_index[1].step in (1, None) and
+                all(x == slice(None, None, None) for x in tuple_index[2:]))
+    return False

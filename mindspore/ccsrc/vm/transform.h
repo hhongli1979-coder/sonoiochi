@@ -43,6 +43,7 @@ extern const char kGeVm[];
 // A sub namespace in ME to support compile related definition.
 namespace compile {
 extern std::vector<PrimitivePtr> nonlinear_ops;
+extern std::vector<PrimitivePtr> control_ops;
 const std::vector<PrimitivePtr> &GetMsNonlinearOps();
 FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
 using VmEvalFunc = std::function<BaseRef(const VectorRef &)>;
@@ -131,10 +132,10 @@ class CompileGraphs {
   BackendPtr backend_;
 };
 
-// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
-bool IsMindRTUsed();
-
 BackendPtr CreateBackend();
+
+// Set mindRT whether enable. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
+void SetMindRTEnable();
 
 }  // namespace compile
 }  // namespace mindspore

@@ -60,6 +60,8 @@ std::vector<size_t> GetLinkedPreIdx(const schema::MetaGraphT &graphT, const size
 
 std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx);
 
+void ReplaceOutput(const uint32_t &old_index, const uint32_t &new_index, schema::MetaGraphT *graphT);
+
 STATUS IsolateNode(schema::MetaGraphT *subGraph, schema::CNodeT *node);
 
 STATUS IsolateOneWayNode(schema::MetaGraphT *graphT, size_t nodeIdx, bool removeTensor = true);
@@ -222,7 +224,7 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   tensor->data.resize(new_data_str.size());
 
   tensor->weightQunatCompressType = schema::WeightQunatCompressType_SPARSE;
-  MS_LOG(ERROR) << "set WeightQunatCompressType_SPARSITY";
+  MS_LOG(INFO) << "set WeightQunatCompressType_SPARSITY";
   return true;
 }
 

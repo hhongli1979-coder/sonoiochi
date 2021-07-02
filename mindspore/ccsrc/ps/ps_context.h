@@ -35,6 +35,9 @@ constexpr char kEnvRoleOfServer[] = "MS_SERVER";
 constexpr char kEnvRoleOfWorker[] = "MS_WORKER";
 constexpr char kEnvRoleOfScheduler[] = "MS_SCHED";
 constexpr char kEnvRoleOfNotPS[] = "MS_NOT_PS";
+constexpr char kDPEncryptType[] = "DPEncrypt";
+constexpr char kPWEncryptType[] = "PWEncrypt";
+constexpr char kNotEncryptType[] = "NotEncrypt";
 
 // Use binary data to represent federated learning server's context so that we can judge which round resets the
 // iteration. From right to left, each bit stands for:
@@ -43,11 +46,11 @@ constexpr char kEnvRoleOfNotPS[] = "MS_NOT_PS";
 // 2: Server is in mixed training mode.
 // 3: Server enables sucure aggregation.
 // For example: 1010 stands for that the server is in federated learning mode and sucure aggregation  is enabled.
-enum class ResetterRound { kNoNeedToReset, kUpdateModel, kReconstructSeccrets, kWorkerUploadWeights };
+enum class ResetterRound { kNoNeedToReset, kUpdateModel, kReconstructSeccrets, kPushWeight };
 const std::map<uint32_t, ResetterRound> kServerContextToResetRoundMap = {{0b0010, ResetterRound::kUpdateModel},
                                                                          {0b1010, ResetterRound::kReconstructSeccrets},
-                                                                         {0b1100, ResetterRound::kWorkerUploadWeights},
-                                                                         {0b0100, ResetterRound::kWorkerUploadWeights},
+                                                                         {0b1100, ResetterRound::kPushWeight},
+                                                                         {0b0100, ResetterRound::kPushWeight},
                                                                          {0b0100, ResetterRound::kUpdateModel}};
 
 class PSContext {
@@ -67,8 +70,8 @@ class PSContext {
   uint32_t initial_worker_num() const;
   uint32_t initial_server_num() const;
   std::string scheduler_host() const;
-  void SetPSRankId(int rank_id);
-  int ps_rank_id() const;
+  void SetPSRankId(uint32_t rank_id);
+  uint32_t ps_rank_id() const;
   void InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
                            size_t vocab_size) const;
   void ReInsertHashTableSize(const std::string &new_param_name, const std::string &cur_param_name,
@@ -77,7 +80,7 @@ class PSContext {
   void InsertAccumuInitInfo(const std::string &param_name, float init_val) const;
   void CloneHashTable(const std::string &dest_param_name, const std::string &src_param_name) const;
   void set_cache_enable(bool cache_enable) const;
-  void set_rank_id(int rank_id) const;
+  void set_rank_id(uint32_t rank_id) const;
   bool enable_ssl() const;
   void set_enable_ssl(bool enabled);
 
@@ -125,6 +128,15 @@ class PSContext {
   void set_update_model_time_window(uint64_t update_model_time_window);
   uint64_t update_model_time_window() const;
 
+  void set_share_secrets_ratio(float share_secrets_ratio);
+  float share_secrets_ratio() const;
+
+  void set_get_model_ratio(float get_model_ratio);
+  float get_model_ratio() const;
+
+  void set_reconstruct_secrets_threshhold(uint64_t reconstruct_secrets_threshhold);
+  uint64_t reconstruct_secrets_threshhold() const;
+
   void set_fl_name(const std::string &fl_name);
   const std::string &fl_name() const;
 
@@ -143,10 +155,16 @@ class PSContext {
   void set_client_learning_rate(float client_learning_rate);
   float client_learning_rate() const;
 
+  void set_worker_step_num_per_iteration(uint64_t worker_step_num_per_iteration);
+  uint64_t worker_step_num_per_iteration() const;
+
   core::ClusterConfig &cluster_config();
 
   void set_scheduler_manage_port(uint16_t sched_port);
   uint16_t scheduler_manage_port() const;
+
+  void set_config_file_path(const std::string &path);
+  std::string config_file_path() const;
 
  private:
   PSContext()
@@ -155,34 +173,39 @@ class PSContext {
         is_pserver_(false),
         is_sched_(false),
         enable_ssl_(false),
-        rank_id_(-1),
+        rank_id_(0),
         worker_num_(0),
         server_num_(0),
-        scheduler_host_(""),
-        scheduler_port_(0),
+        scheduler_host_("0.0.0.0"),
+        scheduler_port_(6667),
         role_(kEnvRoleOfNotPS),
         server_mode_(""),
         resetter_round_(ResetterRound::kNoNeedToReset),
-        fl_server_port_(0),
+        fl_server_port_(6668),
         fl_client_enable_(false),
         fl_name_(""),
         start_fl_job_threshold_(0),
         start_fl_job_time_window_(3000),
         update_model_ratio_(1.0),
         update_model_time_window_(3000),
+        share_secrets_ratio_(1.0),
+        get_model_ratio_(1.0),
+        reconstruct_secrets_threshhold_(2000),
         fl_iteration_num_(20),
         client_epoch_num_(25),
         client_batch_size_(32),
         client_learning_rate_(0.001),
+        worker_step_num_per_iteration_(65),
         secure_aggregation_(false),
         cluster_config_(nullptr),
-        scheduler_manage_port_(0) {}
+        scheduler_manage_port_(11202),
+        config_file_path_("") {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
   bool is_sched_;
   bool enable_ssl_;
-  int rank_id_;
+  uint32_t rank_id_;
   uint32_t worker_num_;
   uint32_t server_num_;
   std::string scheduler_host_;
@@ -218,6 +241,15 @@ class PSContext {
   // The time window of updateModel round in millisecond.
   uint64_t update_model_time_window_;
 
+  // Share model threshold is a certain ratio of share secrets threshold which is set as share_secrets_ratio_.
+  float share_secrets_ratio_;
+
+  // Get model threshold is a certain ratio of get model threshold which is set as get_model_ratio_.
+  float get_model_ratio_;
+
+  // The threshold count of reconstruct secrets round. Used in federated learning for now.
+  uint64_t reconstruct_secrets_threshhold_;
+
   // Iteration number of federeated learning, which is the number of interactions between client and server.
   uint64_t fl_iteration_num_;
 
@@ -230,6 +262,9 @@ class PSContext {
   // Client training learning rate. Used in federated learning for now.
   float client_learning_rate_;
 
+  // The worker standalone training step number before communicating with server.
+  uint64_t worker_step_num_per_iteration_;
+
   // Whether to use secure aggregation algorithm. Used in federated learning for now.
   bool secure_aggregation_;
 
@@ -238,6 +273,9 @@ class PSContext {
 
   // The port used by scheduler to receive http requests for scale out or scale in.
   uint16_t scheduler_manage_port_;
+
+  // The path of the configuration file, used to configure the certification path and persistent storage type, etc.
+  std::string config_file_path_;
 };
 }  // namespace ps
 }  // namespace mindspore

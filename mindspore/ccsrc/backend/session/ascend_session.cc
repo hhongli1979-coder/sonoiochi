@@ -192,93 +192,9 @@ void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr
   }
 }
 
-bool IsBackward(const CNodePtr &cnode) {
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  return prim->HasAttr(BACKWARD);
-}
-
-// compare the value of send/recv sr_tag
-bool comp(const CNodePtr &node1, const CNodePtr &node2) {
-  auto prim1 = GetValueNode<PrimitivePtr>(node1->input(0));
-  MS_EXCEPTION_IF_NULL(prim1);
-  auto prim2 = GetValueNode<PrimitivePtr>(node1->input(0));
-  MS_EXCEPTION_IF_NULL(prim2);
-  auto sr_tag_value1 = prim1->GetAttr(SR_TAG);
-  MS_EXCEPTION_IF_NULL(sr_tag_value1);
-  auto sr_tag_value2 = prim2->GetAttr(SR_TAG);
-  MS_EXCEPTION_IF_NULL(sr_tag_value2);
-  auto sr_tag1 = GetValue<int64_t>(sr_tag_value1);
-  auto sr_tag2 = GetValue<int64_t>(sr_tag_value2);
-  return sr_tag1 < sr_tag2;
-}
-
-// Reorder the execution order of send
-void ReorderSend(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> op_v) {
-  auto last_node = op_v.back();
-  for (auto &node : op_v) {
-    if (node == last_node) {
-      continue;
-    }
-    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(iter);
-  }
-  std::sort(op_v.begin(), op_v.end(), comp);
-  auto last_node_iter = std::find(execution_order->begin(), execution_order->end(), last_node);
-  auto node_iter = execution_order->erase(last_node_iter);
-  // all send will insert the end of the last node
-  execution_order->insert(node_iter, op_v.begin(), op_v.end());
-}
-
-// Reorder the execution order of receive
-void ReorderRecv(std::vector<CNodePtr> *execution_order, std::vector<CNodePtr> op_v) {
-  auto begin_node = op_v.front();
-  for (auto &node : op_v) {
-    if (node == begin_node) {
-      continue;
-    }
-    auto iter = std::find(execution_order->begin(), execution_order->end(), node);
-    (void)execution_order->erase(iter);
-  }
-  std::sort(op_v.begin(), op_v.end(), comp);
-  auto begin_node_iter = std::find(execution_order->begin(), execution_order->end(), begin_node);
-  auto node_iter = execution_order->erase(begin_node_iter);
-  // all receive will insert before the begin node
-  execution_order->insert(node_iter, op_v.begin(), op_v.end());
-}
-
-void ReorderSendRecv(std::vector<CNodePtr> *execution_order) {
-  std::vector<CNodePtr> forward_send, forward_recv, backward_send, backward_recv;
-  for (auto &cnode : *execution_order) {
-    if (IsPrimitiveCNode(cnode, prim::kPrimSend) && IsBackward(cnode)) {
-      backward_send.push_back(cnode);
-      continue;
-    } else if (IsPrimitiveCNode(cnode, prim::kPrimSend)) {
-      forward_send.push_back(cnode);
-      continue;
-    }
-    if (IsPrimitiveCNode(cnode, prim::kPrimReceive) && IsBackward(cnode)) {
-      backward_recv.push_back(cnode);
-    } else if (IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
-      forward_recv.push_back(cnode);
-    }
-  }
-  if (!forward_send.empty()) {
-    ReorderSend(execution_order, forward_send);
-  }
-  if (!backward_send.empty()) {
-    ReorderSend(execution_order, backward_send);
-  }
-  if (!forward_recv.empty()) {
-    ReorderRecv(execution_order, forward_recv);
-  }
-  if (!backward_recv.empty()) {
-    ReorderRecv(execution_order, backward_recv);
-  }
-}
-
 size_t LoadCtrlInputTensor(const std::shared_ptr<KernelGraph> &graph, std::vector<tensor::TensorPtr> *inputs) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Load kInputCtrlTensors";
+  MS_LOG(DEBUG) << "Load kInputCtrlTensors";
   auto inputs_params = graph->input_ctrl_tensors();
   if (inputs_params == nullptr) {
     return 0;
@@ -315,7 +231,7 @@ size_t LoadCtrlInputTensor(const std::shared_ptr<KernelGraph> &graph, std::vecto
   *epoch_val = graph->current_epoch();
   epoch_tensor->set_sync_status(kNeedSyncHostToDevice);
   inputs->push_back(epoch_tensor);
-  MS_LOG(INFO) << "Load epoch_val:" << *epoch_val;
+  MS_LOG(DEBUG) << "Load epoch_val:" << *epoch_val;
   graph->set_current_epoch(graph->current_epoch() + 1);
   return inputs_params->size();
 }
@@ -378,8 +294,10 @@ void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
     unify_mindir_pm->AddPass(std::make_shared<opt::GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2>());
     unify_mindir_pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
   } else {
-    unify_mindir_pm->AddPass(std::make_shared<opt::PynativeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
+    // Add PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR pass first to avoid the backward loss function
+    // from the python frontend matching the pattern defined in PynativeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR.
     unify_mindir_pm->AddPass(std::make_shared<opt::PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
+    unify_mindir_pm->AddPass(std::make_shared<opt::PynativeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
   }
   unify_mindir_pm->AddPass(std::make_shared<opt::DropoutUnifyMindIR1>());
   unify_mindir_pm->AddPass(std::make_shared<opt::DropoutGradUnifyMindIR>());
@@ -415,7 +333,15 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     auto input_node = input_nodes[i];
     MS_EXCEPTION_IF_NULL(input_node);
     auto size = LongToSize(tensor->data().nbytes());
-    if (input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->is_used_by_dynamic_kernel()) {
+    if (!input_node->isa<Parameter>()) {
+      continue;
+    }
+    auto input_param = input_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(input_param);
+    if (!input_param->IsUsedByRealKernelInGraph(kernel_graph->graph_id())) {
+      tensor->set_sync_status(kNoNeedSync);
+      continue;
+    } else if (input_param->has_dynamic_shape()) {
       auto tensor_shape = tensor->shape();
       std::vector<size_t> shape_tmp;
       (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), IntToSize);
@@ -423,7 +349,7 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
                                           input_node.get());
       size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(tensor->data_type());
     }
-    if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0) && TensorNeedSync(input_node, tensor)) {
+    if (AnfAlgo::OutputAddrExist(input_node, 0) && TensorNeedSync(input_node, tensor)) {
 #if (ENABLE_CPU && !_WIN32)
       const std::string &param_name = input_node->fullname_with_scope();
       if (ps::ps_cache_instance.IsHashTable(param_name)) {
@@ -438,8 +364,11 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
       }
       if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
-          AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
+          AnfAlgo::IsParameterWeight(input_param)) {
         tensor->set_device_address(device_address);
+      }
+      if (kernel_graph->IsUpdatedParameter(input_param)) {
+        tensor->SetIsUpdateByDevice();
       }
     }
     tensor->set_sync_status(kNoNeedSync);
@@ -461,11 +390,12 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   std::vector<KernelGraphPtr> all_graphs;
   auto root_graph = ConstructKernelGraph(func_graph, &all_graphs);
   for (const auto &graph : all_graphs) {
-    UnifyMindIR(graph);
+    graph->set_root_graph_id(root_graph->graph_id());
   }
+  UnifyMindIR(root_graph);
   // Update Graph Dynamic Shape Attr
   UpdateAllGraphDynamicShapeAttr(all_graphs);
-  BackendOptimization(all_graphs);
+  opt::BackendCommonOptimization(root_graph);
   // empty graph dont entry to backend
   if (root_graph->execution_order().empty()) {
     MS_LOG(INFO) << root_graph->ToString() << " is empty graph.";
@@ -510,10 +440,6 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
 
   // adjust kernel
   AdjustKernel(root_graph);
-  // reorder send/recv
-  auto execution_order = root_graph->execution_order();
-  ReorderSendRecv(&execution_order);
-  root_graph->set_execution_order(execution_order);
 #if ENABLE_CPU && ENABLE_D
   InitPsWorker(root_graph);
 #endif
@@ -538,13 +464,13 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   root_graph->SetOptimizerFlag();
   DumpAllGraphs(all_graphs);
   // Save memory profiling data to proto file
-  if (ProfilingManager::GetInstance().IsProfiling()) {
+  auto profiling_instance = MemoryProfiling::GetInstance();
+  if (profiling_instance.IsMemoryProfilingEnable()) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
     uint64_t mem_size = runtime_instance->GetAvailableMemMaxSize();
-    auto instance = MemoryProfiling::GetInstance();
-    instance.SetDeviceMemSize(mem_size);
-    instance.SaveMemoryProfiling();
+    profiling_instance.SetDeviceMemSize(mem_size);
+    profiling_instance.SaveMemoryProfiling();
   }
   // return the root_graph id to backend
   auto graph_id = root_graph->graph_id();
@@ -659,7 +585,7 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
 bool AscendSession::IsSupportSummary() { return !device::KernelAdjust::NeedInsertSwitch(); }
 
 void AscendSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                    const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
+                                    const std::vector<tensor::TensorPtr> &inputs, VectorRef *const) {
   if (debugger_) {
     debugger_->PreExecute(kernel_graph, graph_sum_);
   }
@@ -674,7 +600,7 @@ void AscendSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_g
 }
 
 void AscendSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                     const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
+                                     const std::vector<tensor::TensorPtr> &inputs, VectorRef *const) {
   // summary
   Summary(kernel_graph.get());
   // load tensor from device for debugger
@@ -690,12 +616,9 @@ void AscendSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_
 void AscendSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) { Execute(kernel_graph, true); }
 
 void AscendSession::RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const {
-  MS_LOG(INFO) << "Start";
-  // data layout optimization
-  opt::AscendDataLayout(kernel_graph);
-  // mixed precision optimization
-  opt::AscendMixPrecision(kernel_graph);
-  MS_LOG(INFO) << "Finish";
+  MS_LOG(INFO) << "HardwareOptimize Start";
+  opt::RunOpAscendBackendOptimization(kernel_graph);
+  MS_LOG(INFO) << "HardwareOptimize Finish";
 }
 
 bool AscendSession::GraphCacheExist(const GraphInfo &graph_info) const {
@@ -705,9 +628,7 @@ bool AscendSession::GraphCacheExist(const GraphInfo &graph_info) const {
 void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                                 const std::vector<tensor::TensorPtr> &input_tensors,
                                 const std::vector<int64_t> &tensors_mask) {
-  MS_LOG(INFO) << "Build op " << op_run_info.op_name << " start !";
   if (GraphCacheExist(graph_info)) {
-    MS_LOG(INFO) << "Build op " << op_run_info.op_name << " graph cache has existed !";
     return;
   }
 
@@ -719,7 +640,6 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   RunOpAdjustKernel(graph);
   BuildKernel(graph);
   run_op_graphs_[graph_info] = graph;
-  MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
 }
 
 void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
@@ -739,7 +659,6 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   // Run op
   auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Run op " << op_run_info->op_name << " start!";
   // malloc mem
   RunOpRemoveNopNode(graph);
   RunOpMemoryAlloc(*input_tensors, graph.get());
@@ -759,7 +678,6 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
     UpdateOutputAbstract(graph, op_run_info);
   }
   RunOpMemoryClear(graph.get());
-  MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";
 }
 
 KernelGraphPtr AscendSession::PreBuildOp(const OpRunInfo &op_run_info,
@@ -780,7 +698,8 @@ void AscendSession::GetOpInputStubTensors(const CNodePtr &cnode, const std::map<
                                           InputTensorInfo *input_tensor_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_tensor_info);
-  for (size_t i = 1; i < cnode->inputs().size(); i += 1) {
+  const auto input_tensor_num = AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 1; i <= input_tensor_num; i += 1) {
     const auto &input = cnode->input(i);
     auto kernel_with_index = AnfAlgo::VisitKernel(input, 0);
     auto real_input = kernel_with_index.first;
@@ -922,7 +841,13 @@ void AscendSession::InitRuntimeResource() {
   if (!runtime_instance->Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  DumpInit(device_id_);
+  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (!(env_table_file.empty() || env_rank_id.empty())) {
+    // get actual rank id if it's distribution training case.
+    rank_id_ = GetRankId();
+  }
+  DumpInit(rank_id_);
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -998,7 +923,7 @@ void AscendSession::BuildKernel(const std::vector<CNodePtr> &kernels) const {
 }
 
 void AscendSession::BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
-  MS_LOG(INFO) << "Start!";
+  MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
   const auto &kernels = kernel_graph->execution_order();
   auto iter = std::find_if(kernels.begin(), kernels.end(), [](const CNodePtr &kernel) {
@@ -1012,7 +937,7 @@ void AscendSession::BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kerne
   if (!runtime_instance->GenDynamicKernel(kernel_graph.get())) {
     MS_LOG(DEBUG) << "Graph:" << kernel_graph->graph_id() << " failed to generate dynamic kernel!";
   }
-  MS_LOG(INFO) << "Finish!";
+  MS_LOG(DEBUG) << "Finish!";
 }
 
 static CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {
@@ -1156,12 +1081,10 @@ void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
 
 void AscendSession::RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors,
                                      KernelGraph *kernel_graph) const {
-  MS_LOG(INFO) << "Start memory alloc!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   runtime_instance->RunOpAssignMemory(input_tensors, kernel_graph);
-  MS_LOG(INFO) << "Finish!";
 }
 
 void AscendSession::RunOpGenKernelEvent(const KernelGraph *graph) const {
@@ -1194,7 +1117,7 @@ void AscendSession::Load(const std::shared_ptr<KernelGraph> &kernel_graph) const
 }
 
 void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task) const {
-  MS_LOG(INFO) << "Start!";
+  MS_LOG(DEBUG) << "Start!";
   bool is_task_sink = false;
   if (is_task) {
     auto context_ptr = MsContext::GetInstance();
@@ -1212,21 +1135,21 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
 #endif
     MS_LOG(EXCEPTION) << "run task error!";
   }
-  MS_LOG(INFO) << "Finish!";
+  MS_LOG(DEBUG) << "Finish!";
 }
 
 void AscendSession::DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const {
-  MS_LOG(INFO) << "Start!";
+  MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpSetup(kernel_graph.get(), device_id_);
-  MS_LOG(INFO) << "Finish!";
+  E2eDump::DumpSetup(kernel_graph.get(), rank_id_);
+  MS_LOG(DEBUG) << "Finish!";
 }
 
 void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
-  MS_LOG(INFO) << "Start!";
+  MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpData(kernel_graph.get(), device_id_);
-  MS_LOG(INFO) << "Finish!";
+  E2eDump::DumpData(kernel_graph.get(), rank_id_);
+  MS_LOG(DEBUG) << "Finish!";
 }
 
 void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs) {
@@ -1242,7 +1165,6 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
   }
   auto kernel_runtime = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(kernel_runtime);
-  uint32_t device_id = kernel_runtime->device_id();
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     std::string name = "graph_build." + std::to_string(graph->graph_id());
@@ -1256,7 +1178,7 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
-      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(device_id);
+      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
       std::string target_dir = root_dir + "/graphs";
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
@@ -1410,14 +1332,6 @@ void AscendSession::SyncInitialTenosrToDevice() {
       MS_LOG(EXCEPTION) << "Tensor SyncHostToDevice fail!";
     }
   }
-}
-
-void AscendSession::BackendOptimization(const std::vector<KernelGraphPtr> &all_graphs) {
-  MS_LOG(INFO) << "Start BackendCommonOptimization";
-  for (auto &graph : all_graphs) {
-    opt::BackendCommonOptimization(graph);
-  }
-  MS_LOG(INFO) << "End.";
 }
 
 void AscendSession::RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph) {

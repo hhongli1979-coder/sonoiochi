@@ -35,18 +35,21 @@ namespace opt {
 
 struct SplitInfo {
   int64_t axis;
-  size_t out_num;
+  int64_t out_num;
   std::vector<int64_t> size_splits;
   std::vector<int64_t> extend_top;
   std::vector<int64_t> extend_bottom;
   std::vector<mindspore::lite::DeviceType> dev_types;
+  int64_t ori_split_axis_value;
   int64_t in_num_conv;
   int64_t fmk_type;
-  std::vector<int64_t> weight_channel;
   PrimitiveType primitive_type;
 };
 
 typedef enum { CUT_N, CUT_H, CUT_W, CUT_C_IN, CUT_C_OUT, CUT_NONE } CuttingStragedy;
+
+std::vector<int64_t> GetSplitPadList(const std::shared_ptr<ops::Conv2DFusion> &ori_conv_prim, int64_t input_h,
+                                     int64_t input_w);
 
 bool IsConv2D(const AnfNodePtr &node);
 
@@ -63,6 +66,7 @@ AnfNodePtr CreateOutputsOfConcat(const FuncGraphPtr &func_graph, const AnfNodePt
 void CreateOutputsOfSplitWithOverlap(const FuncGraphPtr &func_graph, const AnfNodePtr &conv_cnode,
                                      std::vector<AnfNodePtr> *split_outputs, SplitInfo *split_info,
                                      const std::string &node_name);
+void UpdateRatioWithPadStride(int64_t *ratio, size_t split_size, int split_dim_size, int pad, int stride);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FISSON_FISSON_UTIL_H_

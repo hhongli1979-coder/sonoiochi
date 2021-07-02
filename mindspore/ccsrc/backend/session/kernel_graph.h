@@ -63,6 +63,7 @@ class KernelGraph : public FuncGraph {
     ref_out_in_map_ = graph.ref_out_in_map_;
     node_output_edges_ = graph.node_output_edges_;
     summary_nodes_ = graph.summary_nodes_;
+    updated_parameters_ = graph.updated_parameters_;
     executable_ = graph.executable_;
     summary_node_exist_ = graph.summary_node_exist_;
     valid_inputs_ = graph.valid_inputs_;
@@ -72,6 +73,7 @@ class KernelGraph : public FuncGraph {
     start_label_ = graph.start_label_;
     end_goto_ = graph.end_goto_;
     internal_parameter_to_front_node_map_ = graph.internal_parameter_to_front_node_map_;
+    graph_output_to_front_node_map_ = graph.graph_output_to_front_node_map_;
     front_to_internal_outputs_map_ = graph.front_to_internal_outputs_map_;
     internal_outputs_to_front_map_ = graph.internal_outputs_to_front_map_;
     internal_outputs_tensor_map_ = graph.internal_outputs_tensor_map_;
@@ -106,6 +108,7 @@ class KernelGraph : public FuncGraph {
   void ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter);
   std::vector<AnfNodePtr> outputs() const;
   CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs) override;
+  CNodePtr NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, const CNodePtr &ori_cnode = nullptr);
   void CreateKernelInfoFromNewParameter(const CNodePtr &cnode);
   CNodePtr NewCNode(const CNodePtr &cnode);
   void ResetAssignInputFeaatureMapFlag(const CNodePtr &cnode) const;
@@ -125,6 +128,8 @@ class KernelGraph : public FuncGraph {
   void SetExecOrderByDefault();
   uint32_t graph_id() const { return graph_id_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
+  uint32_t root_graph_id() const { return root_graph_id_; }
+  void set_root_graph_id(uint32_t root_graph_id) { root_graph_id_ = root_graph_id; }
 
   // and a new front to backend anf relation to maop
   void FrontBackendlMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf);
@@ -164,7 +169,7 @@ class KernelGraph : public FuncGraph {
   std::vector<bool> *MutableValidInputs() { return &valid_inputs_; }
   std::vector<bool> valid_inputs() const { return valid_inputs_; }
   // replace node in graph
-  void ReplaceNode(NotNull<AnfNodePtr> old_anf_node, NotNull<AnfNodePtr> new_anf_node);
+  void ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node);
   // set stream label of graph
   void set_stream_distinction_label(uint32_t stream_label) { stream_distinction_label_ = stream_label; }
   // get stream label of graph
@@ -206,15 +211,26 @@ class KernelGraph : public FuncGraph {
   void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
                              size_t dst_output_idx);
   void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node);
-  // Cache the internal parameter and  corresponding to front node into internal_parameter_to_front_node_map_.
-  void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
-  AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
   AnfNodePtr GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
   bool IsInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
   bool IsInternalOutput(const AnfNodePtr &node) const;
   bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
   void AddInternalOutputTensor(const AnfNodePtr &node, size_t output_idx, const tensor::TensorPtr &tensor);
   tensor::TensorPtr GetInternalOutputTensor(const AnfNodePtr &node, size_t output_idx);
+
+  // Cache the internal parameter and corresponding to front node into internal_parameter_to_front_node_map_.
+  void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
+  AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
+
+  // Get the funcgraph to which the kernel graph belongs.
+  FuncGraphPtr GetFuncGraph();
+  // Cache the backend graph output nodes and corresponding to front nodes with output index into
+  // graph_output_to_front_node_map_.
+  void CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtr &backend_graph_output, const AnfNodePtr &front_node);
+  AnfWithOutIndex GetFrontNodeWithIndexByGraphOutput(const AnfWithOutIndex &backend_graph_output_with_index) const;
+  // Update the related map of backend graph output nodes by modified backend output nodes.
+  void UpdateGraphOutputMap(const std::vector<AnfWithOutIndex> &old_outputs,
+                            const std::vector<AnfWithOutIndex> &new_outputs);
 
   uint32_t current_epoch() const { return current_epoch_; }
   void set_current_epoch(uint32_t epoch) { current_epoch_ = epoch; }
@@ -245,6 +261,12 @@ class KernelGraph : public FuncGraph {
   void SetInputNodes();
   const std::vector<AnfNodePtr> &input_nodes() const { return input_nodes_; }
   bool has_optimizer() const { return has_optimizer_; }
+  bool IsUpdatedParameter(const ParameterPtr &param) {
+    if (updated_parameters_.find(param) != updated_parameters_.end()) {
+      return true;
+    }
+    return false;
+  }
   // handle graph dependency
   void AddPreGraph(const std::shared_ptr<session::KernelGraph> &graph) {
     if (graph != nullptr) {
@@ -257,13 +279,16 @@ class KernelGraph : public FuncGraph {
     }
   }
 
-  bool IsPreGraphFinished() { return pre_graphs_.size() == pre_graph_finished_count_; }
-  bool IsPostGraphFinished() {
+  bool IsPreGraphFinished() const { return pre_graphs_.size() == pre_graph_finished_count_; }
+  bool IsPostGraphFinished() const {
     if (first_step_) {
       return true;
     }
     return post_graphs_.size() == post_graph_finished_count_;
   }
+
+  bool HasPostGraph() const { return !post_graphs_.empty(); }
+
   void IncPreGraphFinishedCount() { pre_graph_finished_count_++; }
   void IncPostGraphFinishedCount() { post_graph_finished_count_++; }
   void ResetGraphRunningStatus() {
@@ -326,8 +351,6 @@ class KernelGraph : public FuncGraph {
   void UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes);
   // add node depend edge by data edge
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
-  void UpdateNodeInputOutputEdges(const std::vector<AnfNodePtr> &real_prior_nodes,
-                                  const std::vector<AnfNodePtr> &real_depend_nodes);
   std::vector<AnfNodePtr> GetOutputNodes(const AnfNodePtr &node);
   AnfNodePtr TransValueNodeTuple(const AbstractBasePtr abstract, const ValuePtr &value);
   AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
@@ -346,6 +369,7 @@ class KernelGraph : public FuncGraph {
   std::vector<CNodePtr> mem_reuse_exec_order_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
+  uint32_t root_graph_id_{0};
 
   // record map bettween front anf and backend anf,use two map implement bidirectional map
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_backend_anf_map_;
@@ -360,6 +384,8 @@ class KernelGraph : public FuncGraph {
   std::map<AnfWithOutIndex, AnfWithOutIndex> ref_out_in_map_;
   std::unordered_map<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_output_edges_;
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
+  // parameters that will be updated when graph is executed
+  std::unordered_set<ParameterPtr> updated_parameters_;
   // graph needn't execute
   bool executable_{false};
   // exist summary node in graph
@@ -378,10 +404,15 @@ class KernelGraph : public FuncGraph {
 
   CNodePtr start_label_;
   CNodePtr end_goto_;
+
   // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
   // related to the input of this kernel graph. The first of unordered map is the input of this kernel graph, the second
   // of unordered map is front node corresponding to the output of previous kernel graph.
   std::unordered_map<AnfNodePtr, AnfWithOutIndex> internal_parameter_to_front_node_map_;
+  // The first of map is the backend graph output of this kernel graph, the second of map is front node corresponding to
+  // the backend node with index.
+  std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_to_front_node_map_;
+
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<size_t, std::pair<AnfNodePtr, bool>>>
     internal_outputs_to_front_map_;

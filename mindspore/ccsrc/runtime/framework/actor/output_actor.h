@@ -22,6 +22,8 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include <unordered_map>
+#include "runtime/framework/control_node_parser.h"
 #include "runtime/framework/device_tensor_store.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/hardware/device_context.h"
@@ -43,12 +45,16 @@ class OutputActor : public OpActor<DeviceTensor> {
         current_count_(0),
         outputs_num_(outputs_num),
         current_outputs_num_(0),
-        need_loop_count_(need_loop_count) {
+        need_loop_count_(need_loop_count),
+        running_dependent_msg_num_(1) {
     outputs_.resize(outputs_num);
     output_nodes_.resize(outputs_num);
     device_contexts_.resize(outputs_num);
   }
   ~OutputActor() override = default;
+
+  void Init() override;
+  bool IsActive(int msg_num) override { return msg_num >= running_dependent_msg_num_ ? true : false; }
 
   // The output actor collects loop count when receive the input control of loop count actor.
   void CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *context);
@@ -56,6 +62,10 @@ class OutputActor : public OpActor<DeviceTensor> {
   // The output actor collects output result when receive the data of actor.
   void CollectOutput(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
                      OpContext<DeviceTensor> *context);
+
+  // The graph output need be set new device address every step or loop, to avoid that the device address
+  // context of tensor be rewritten in the next step or next loop.
+  void UpdateOutputDeviceAddress();
 
   std::vector<TensorPtr> &outputs() { return outputs_; }
 
@@ -75,7 +85,9 @@ class OutputActor : public OpActor<DeviceTensor> {
   size_t current_outputs_num_;
   bool need_loop_count_;
 
-  // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
+  // The dependent messages number of actor running.
+  int running_dependent_msg_num_;
+
   std::vector<std::pair<size_t, AnfNodePtr>> device_tensor_store_keys_;
 };
 

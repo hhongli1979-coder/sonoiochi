@@ -39,81 +39,6 @@ using mindrecord::Schema;
 using mindrecord::ShardOperator;
 using mindrecord::ShardReader;
 
-// Builder constructor.  Creates the builder object.
-MindRecordOp::Builder::Builder() : build_dataset_file_({}), builder_sampler_(nullptr) {
-  // Some arguments to the MindRecordOp constructor have a default argument that is taken
-  // from the client config.
-  // The user may choose to change these values for the construction of the MindRecordOp by
-  // using the various builder set methods.
-
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  build_num_mind_record_workers_ = kDefaultMindRecordWorkers;
-  build_op_connector_queue_size_ = cfg->op_connector_size();
-  builder_num_workers_ = 0;
-  build_load_dataset_ = false;
-  build_num_padded_ = 0;
-  build_sample_ = nullptr;
-  build_shuffle_mode_ = ShuffleMode::kGlobal;
-}
-
-// The builder "build" method creates the final object.
-Status MindRecordOp::Builder::Build(std::shared_ptr<MindRecordOp> *ptr) {
-  std::shared_ptr<MindRecordOp> new_mind_record_op;
-
-  if (build_dataset_file_.empty()) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
-                  "Invalid file, MindRecord path is invalid or not set.");
-  }
-  mindrecord::json sample_json;
-  if (build_num_padded_ > 0) {
-    sample_json = ToJson(build_sample_);
-  }
-
-  std::unique_ptr<ShardReader> shard_reader = std::make_unique<ShardReader>();
-  if (builder_sampler_ == nullptr) {
-    builder_sampler_ = std::make_shared<MindRecordSamplerRT>(shard_reader.get());
-  }
-
-  new_mind_record_op = std::make_shared<MindRecordOp>(
-    build_num_mind_record_workers_, build_dataset_file_, build_load_dataset_, build_op_connector_queue_size_,
-    build_columns_to_load_, build_operators_, build_num_padded_, sample_json, build_sample_bytes_, build_shuffle_mode_,
-    std::move(shard_reader), builder_sampler_);
-
-  RETURN_IF_NOT_OK(new_mind_record_op->Init());
-  *ptr = std::move(new_mind_record_op);
-  return Status::OK();
-}
-
-Status MindRecordOp::Builder::SanityCheck() const { return Status::OK(); }
-
-mindrecord::json MindRecordOp::Builder::ToJson(const py::handle &obj) {
-  if (obj.is_none()) {
-    return nullptr;
-  }
-  if (py::isinstance<py::int_>(obj)) {
-    return obj.cast<int64_t>();
-  }
-  if (py::isinstance<py::float_>(obj)) {
-    return obj.cast<double>();
-  }
-  if (py::isinstance<py::str>(obj)) {  // also catch py::bytes
-    return obj.cast<std::string>();
-  }
-  if (py::isinstance<py::dict>(obj)) {
-    auto out = mindrecord::json::object();
-    for (const py::handle &key : obj) {
-      if (py::isinstance<py::bytes>(obj[key])) {
-        build_sample_bytes_[py::str(key).cast<std::string>()] = obj[key].cast<std::string>();
-      } else {
-        out[py::str(key).cast<std::string>()] = ToJson(obj[key]);
-      }
-    }
-    return out;
-  }
-  MS_LOG(ERROR) << "Python object convert to json failed, object is: " << py::cast<std::string>(obj);
-  return mindrecord::json();
-}
-
 // Constructor of the MindRecordOp.
 MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::string> dataset_file, bool load_dataset,
                            int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
@@ -187,8 +112,9 @@ Status MindRecordOp::Init() {
   if (!load_all_cols) {
     std::unique_ptr<DataSchema> tmp_schema = std::make_unique<DataSchema>();
     for (std::string colname : columns_to_load_) {
-      CHECK_FAIL_RETURN_UNEXPECTED(colname_to_ind.find(colname) != colname_to_ind.end(),
-                                   "Invalid parameter, column name: " + colname + " does not exist.");
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        colname_to_ind.find(colname) != colname_to_ind.end(),
+        "Invalid data, specified loading column name: " + colname + " does not exist in data file.");
       RETURN_IF_NOT_OK(tmp_schema->AddColumn(data_schema_->column(colname_to_ind[colname])));
     }
     data_schema_ = std::move(tmp_schema);
@@ -351,7 +277,7 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
     DataType type = column.type();
 
     // Set shape
-    CHECK_FAIL_RETURN_UNEXPECTED(column_data_type_size != 0, "The divisor cannot be 0.");
+    CHECK_FAIL_RETURN_UNEXPECTED(column_data_type_size != 0, "Found memory size of column data type is 0.");
     auto num_elements = n_bytes / column_data_type_size;
     if (type == DataType::DE_STRING) {
       std::string s{data, data + n_bytes};
@@ -403,7 +329,9 @@ Status MindRecordOp::CountTotalRows(const std::vector<std::string> dataset_path,
   std::unique_ptr<ShardReader> shard_reader = std::make_unique<ShardReader>();
   MSRStatus rc = shard_reader->CountTotalRows(dataset_path, load_dataset, op, count, num_padded);
   if (rc == MSRStatus::FAILED) {
-    RETURN_STATUS_UNEXPECTED("Invalid data, MindRecordOp failed to count total rows.");
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, MindRecordOp failed to count total rows. Check whether there are corresponding .db files "
+      "and the value of dataset_file parameter is given correctly.");
   }
   return Status::OK();
 }

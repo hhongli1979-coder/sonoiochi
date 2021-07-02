@@ -44,6 +44,7 @@ class _TupleAdd(base.TupleAdd_):
     """
 
     def __init__(self, name):
+        """Initialize _TupleAdd."""
         base.TupleAdd_.__init__(self, name)
 
     def __call__(self, *args):
@@ -177,6 +178,23 @@ def _tensor_add_list(x, y):
     """
     y = utils.sequence_to_tensor(y, x.dtype)
     return F.tensor_add(x, y)
+
+
+@add.register("List", "List")
+def _list_add_list(x, y):
+    """
+        list is added to list.
+
+        Args:
+            x (list): x
+            y (list): y.
+
+        Returns:
+            list, has the same dtype as x.
+    """
+    for i in y:
+        x.append(i)
+    return x
 
 
 @add.register("Tensor", "Tensor")

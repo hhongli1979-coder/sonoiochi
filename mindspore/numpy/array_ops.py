@@ -1825,6 +1825,8 @@ def _check_indices(dims, indices, mode, allow_negative_index=True):
         _raise_unimplemented_error('"raise" mode is not implemented')
     if mode == 'wrap':
         return _mod(indices, F.fill(mstype.float32, shape, dims)).astype(dtype)
+    if mode != 'clip':
+        _raise_value_error('invalid mode. Expected "raise", "wrap", or "clip"')
     zeros = F.fill(dtype, shape, 0)
     clipped = F.select(out_of_lowerbounds, zeros, indices)
     clipped = F.select(out_of_upperbounds, upperbounds, clipped)
@@ -2093,7 +2095,7 @@ def _get_grid(shape):
 def choose(a, choices, mode='clip'):
     """
     Construct an array from an index array and a list of arrays to choose from.
-    Given an “index” array `a`` of integers and a sequence of n arrays (choices),
+    Given an “index” array `a` of integers and a sequence of n arrays (choices),
     `a` and each choice array are first broadcast, as necessary, to arrays of a
     common shape; calling these `Ba` and `Bchoices[i], i = 0,…,n-1` we have that,
     necessarily, ``Ba.shape == Bchoices[i].shape`` for each `i`. Then, a new array
@@ -2148,8 +2150,7 @@ def choose(a, choices, mode='clip'):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13],
-            [20, 21, 22, 23], [30, 31, 32, 33]]
+        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13], [20, 21, 22, 23], [30, 31, 32, 33]]
         >>> print(np.choose([2, 3, 1, 0], choices))
         [20 31 12  3]
         >>> print(np.choose([2, 4, 1, 0], choices, mode='clip'))
@@ -2160,8 +2161,8 @@ def choose(a, choices, mode='clip'):
         >>> choices = [-10, 10]
         >>> print(np.choose(a, choices))
         [[ 10 -10  10]
-        [-10  10 -10]
-        [ 10 -10  10]]
+         [-10  10 -10]
+         [ 10 -10  10]]
     """
     a = _to_tensor(a)
     if not _check_is_int(F.dtype(a)):
@@ -2180,6 +2181,7 @@ def choose(a, choices, mode='clip'):
     else:
         choices = _to_tensor(choices)
         shape_choice = _infer_out_shape(F.shape(a), F.shape(choices)[1:])
+        choices = F.reshape(choices, choices.shape[:1] + _add_unit_axes(choices.shape[1:], len(shape_choice)))
         choices = broadcast_to(choices, (F.shape(choices)[0],) + shape_choice)
 
     if F.rank(a) == 0 or F.rank(choices) == 0:
@@ -2237,6 +2239,7 @@ def array_str(a):
 
     Note:
         Numpy argument `max_line_width`, `precision` and `suppress_small` are not supported.
+        Graph mode dose not support the function.
 
     Args:
         a (Tensor): Input data.

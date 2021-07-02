@@ -19,7 +19,6 @@
 #include "nnacl/common_func.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/conv_common_fp32.h"
 #include "nnacl/fp32/matmul_fp32.h"
 
@@ -30,7 +29,7 @@ using mindspore::lite::RET_OK;
 namespace mindspore::kernel {
 #ifdef ENABLE_AVX
 #define OC_BLOCK C16NUM
-#elif ENABLE_ARM32
+#elif defined(ENABLE_ARM32)
 #define OC_BLOCK C4NUM
 #else
 #define OC_BLOCK C8NUM
@@ -54,7 +53,7 @@ int ConvolutionCPUKernel::InitWeightBias() {
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
 #ifdef ENABLE_AVX
   RowMajor2Col16Major(origin_weight_, packed_weight_, out_channel, in_channel * kernel_plane);
-#elif ENABLE_ARM32
+#elif defined(ENABLE_ARM32)
   RowMajor2Col4Major(origin_weight_, packed_weight_, out_channel, in_channel * kernel_plane);
 #else
   RowMajor2Col8Major(origin_weight_, packed_weight_, out_channel, in_channel * kernel_plane);
@@ -80,7 +79,7 @@ int ConvolutionCPUKernel::InitTmpBuffer() {
 
 #ifdef ENABLE_AVX
   int unit_size = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C6NUM * thread_count_;
-#elif ENABLE_SSE
+#elif defined(ENABLE_SSE)
   int unit_size = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C4NUM * thread_count_;
 #else
   int unit_size =
@@ -131,7 +130,7 @@ int ConvolutionCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionImpl(void *cdata, int task_id) {
+int ConvolutionImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv = reinterpret_cast<ConvolutionCPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -148,12 +147,11 @@ int ConvolutionCPUKernel::Run() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
-  if (IsTrain() && is_trainable()) {
+  if (IsTrain() && IsTrainable()) {
     PackWeight();
   }
 
-  ret = static_cast<const lite::InnerContext *>(this->context_)
-          ->thread_pool_->ParallelLaunch(ConvolutionImpl, this, thread_count_);
+  ret = ParallelLaunch(this->context_, ConvolutionImpl, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
   }
@@ -173,7 +171,7 @@ void ConvolutionCPUKernel::PackWeight() {
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
 #ifdef ENABLE_AVX
   RowMajor2Col16Major(origin_weight, packed_weight_, out_channel, in_channel * kernel_plane);
-#elif ENABLE_ARM32
+#elif defined(ENABLE_ARM32)
   RowMajor2Col4Major(origin_weight, packed_weight_, out_channel, in_channel * kernel_plane);
 #else
   RowMajor2Col8Major(origin_weight, packed_weight_, out_channel, in_channel * kernel_plane);
@@ -182,7 +180,7 @@ void ConvolutionCPUKernel::PackWeight() {
 
 int ConvolutionCPUKernel::Eval() {
   InnerKernel::Eval();
-  if (is_trainable()) {
+  if (IsTrainable()) {
     PackWeight();
   }
   return RET_OK;

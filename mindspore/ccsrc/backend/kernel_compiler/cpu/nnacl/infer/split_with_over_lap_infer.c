@@ -19,30 +19,22 @@
 
 int SplitWithOverlapInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                                OpParameter *parameter) {
-#ifdef Debug
-  int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
+  int check_ret = CheckAugmentWithMinSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
-#endif
+
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
   const TensorC *input = inputs[0];
-  if (inputs_size < 1) {
-    return NNACL_ERR;
-  }
-  if (outputs_size == 0) {
-    return NNACL_ERR;
-  }
   SplitWithOverlapParameter *param = (SplitWithOverlapParameter *)parameter;
+
+  int split_dim = param->split_dim_;
   int number_split = param->num_split_;
   if (outputs_size != number_split) {
     return NNACL_ERR;
   }
-  int stride = param->stride_;
-  int pad_top = param->pad_top_;
-  int split_dim = param->split_dim_;
 
   int ratio[SPLIT_MAX_SLICE_NUM];
   int extend_top[SPLIT_MAX_SLICE_NUM];
@@ -65,15 +57,8 @@ int SplitWithOverlapInferShape(const TensorC *const *inputs, size_t inputs_size,
   int visited_block = 0;
   for (int i = 0; i < number_split - 1; i++) {
     visited_block += ratio[i];
-
     int cur_border = UP_DIV(split_dim_size * visited_block, total_block_count);
-    if (stride != 0) {
-      // make sure border align with stride
-      cur_border = UP_ROUND(cur_border + pad_top, stride);
-      borders[i + 1] = cur_border - pad_top;
-    } else {
-      borders[i + 1] = cur_border;
-    }
+    borders[i + 1] = cur_border;
   }
   borders[number_split] = split_dim_size;
 
@@ -82,7 +67,7 @@ int SplitWithOverlapInferShape(const TensorC *const *inputs, size_t inputs_size,
     for (int dim = 0; dim < input->shape_size_; dim++) {
       if (dim == split_dim) {
         int splited_size = borders[i + 1] - borders[i];
-        splited_size += extend_top[i] + extend_bottom[i];
+        splited_size += (extend_top[i] + extend_bottom[i]);
         output_shape[dim] = splited_size;
       } else {
         output_shape[dim] = input_shape[dim];

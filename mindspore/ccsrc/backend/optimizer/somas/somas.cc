@@ -22,7 +22,6 @@
 #include <memory>
 #include <numeric>
 #include <set>
-#include <sstream>
 
 #include "backend/optimizer/somas/somas_node.h"
 #include "backend/optimizer/somas/somas_solver_pre.h"
@@ -47,6 +46,8 @@ using mindspore::profiler::TensorMemory;
 namespace mindspore {
 namespace somas {
 constexpr auto kGapSize = 512;
+constexpr auto kRetryIntervalSeconds = 500;
+constexpr size_t kRefNodeTensorNum = 2;
 
 constexpr auto kGraphId = "graph_id";
 constexpr auto kHashId = "hash_id";
@@ -103,6 +104,7 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
       return ret;
     } else {
       for (auto &tensor : tensors_list_) {
+        MS_EXCEPTION_IF_NULL(tensor);
         tensor->offset_ = 0;
       }
     }
@@ -125,40 +127,18 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
 }
 
 bool Somas::CalcSomasModelHash(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   auto model_str = SomasInfo(true);
   hash_id_ = std::to_string(std::hash<std::string>()(model_str));
   MS_LOG(INFO) << "Graph " << graph->graph_id() << "'s SOMAS Model hash id is " << hash_id_;
   std::string filename =
     save_graphs_path_ + "/somas_meta/" + "somas_graph" + std::to_string(graph->graph_id()) + "_" + hash_id_ + ".info";
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(WARNING) << "File path " << filename << " is too long.";
-    return false;
-  }
-  auto real_path = Common::GetRealPath(filename);
-  if (!real_path.has_value()) {
-    MS_LOG(WARNING) << "Get real path failed. path=" << filename;
-    return false;
-  }
-
-  std::ifstream ifs(real_path.value());
-  if (ifs) {
-    MS_LOG(INFO) << "Graph " << graph->graph_id() << "'s SOMAS Model file " << real_path.value() << " is exist.";
-    ifs.close();
-    return true;
-  }
-  ChangeFileMode(real_path.value(), S_IRWXU);
-  std::ofstream ofs(real_path.value());
-
-  if (!ofs.is_open()) {
-    MS_LOG(WARNING) << "Open file '" << real_path.value() << "' failed!";
-    return false;
-  }
-  ofs << model_str << std::endl;
-  ofs.close();
+  (void)Common::SaveStringToFile(filename, model_str);
   return true;
 }
 
 bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   nlohmann::json somas_json;
   somas_json[kGraphId] = graph->graph_id();
   somas_json[kHashId] = hash_id_;
@@ -171,6 +151,7 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   somas_json[kStreamGroupSize] = streams_groups_.size();
   std::vector<nlohmann::json> tensors_json;
   for (auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     nlohmann::json tensor_json;
     tensor_json[kTensorId] = tensor->GetId();
     tensor_json[kSize] = tensor->GetAlignedSize();
@@ -185,26 +166,7 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
 
   std::string filename =
     save_graphs_path_ + "/somas_meta/" + "somas_graph" + std::to_string(graph->graph_id()) + "_" + hash_id_ + ".json";
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(WARNING) << "File path " << filename << " is too long.";
-    return false;
-  }
-  auto real_path = Common::GetRealPath(filename);
-  if (!real_path.has_value()) {
-    MS_LOG(WARNING) << "Get real path failed. path=" << filename;
-    return false;
-  }
-
-  ChangeFileMode(real_path.value(), S_IRWXU);
-  std::ofstream ofs(real_path.value());
-
-  if (!ofs.is_open()) {
-    MS_LOG(WARNING) << "Open file '" << real_path.value() << "' failed!";
-    return false;
-  }
-
-  ofs << somas_json.dump() << std::endl;
-  ofs.close();
+  (void)Common::SaveStringToFile(filename, somas_json.dump());
   return true;
 }
 
@@ -225,7 +187,7 @@ bool Somas::LoadSomasResult(const session::KernelGraph *graph, const string file
   } catch (std::exception &e) {
     MS_LOG(WARNING) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
     somas_json_fs.close();
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalSeconds));
     std::ifstream retry_tmp(filename);
     if (!retry_tmp.is_open()) {
       MS_LOG(INFO) << "Open json file: " << filename << " error, please check kernel_meta.";
@@ -247,6 +209,7 @@ bool Somas::LoadSomasResult(const session::KernelGraph *graph, const string file
 }
 
 bool Somas::VerifySomasResult(const session::KernelGraph *graph, const nlohmann::json &somas_json) const {
+  MS_EXCEPTION_IF_NULL(graph);
   auto graph_id = somas_json[kGraphId];
   auto hash_id = somas_json[kHashId];
   auto node_size = somas_json[kNodeSize];
@@ -311,6 +274,7 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
     auto offset = tensor_json[kOffset];
     auto iter = tensors_map_.find(tensor_id);
     if (iter != tensors_map_.end()) {
+      MS_EXCEPTION_IF_NULL(iter->second);
       if (size != iter->second->aligned_size_) {
         MS_LOG(WARNING) << "Mismatch size of tensor " << tensor_id << " " << size << " vs "
                         << iter->second->aligned_size_;
@@ -411,6 +375,7 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
   }
   for (size_t i = 0; i < kernel_cnodes.size(); i++) {
     auto kernel = kernel_cnodes[i];
+    MS_EXCEPTION_IF_NULL(kernel);
     SomasStreamPtr stream;
     auto stream_id = AnfAlgo::GetStreamId(kernel);
     auto it = find_if(streams_list_.begin(), streams_list_.end(),
@@ -461,6 +426,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensor_index++;
       // Set all output tensor lifelong to true.
       auto tensor = std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, kLifeLongNone);
+      MS_EXCEPTION_IF_NULL(tensor);
       tensor->lifetime_.start_ = node->GetId();
       tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
       tensor->type_ = kOutputOnly;
@@ -472,6 +438,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_map_[output_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
       std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
+        MS_EXCEPTION_IF_NULL(node);
         node->tensors_.insert(tensor);
         node->output_tensors_.push_back(tensor);
       });
@@ -485,6 +452,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       auto workspace_tensor_index = tensor_index;
       tensor_index++;
       SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, node, stream, size, kLifeLongNone);
+      MS_EXCEPTION_IF_NULL(tensor);
       tensor->type_ = kWorkspace;
       tensor->lifetime_.start_ = node->GetId();
       tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
@@ -495,6 +463,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_map_[workspace_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
       std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
+        MS_EXCEPTION_IF_NULL(node);
         node->tensors_.insert(tensor);
         node->workspace_tensors_.push_back(tensor);
       });
@@ -516,6 +485,7 @@ void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
     }
   }
 }
+
 void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
   auto nodes = nodes_map_[kernel.get()];
   auto node = nodes[0];
@@ -528,6 +498,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
   size_t real_input_index = 0;
   for (size_t i = 0; i < input_tensor_num; i++) {
     auto input_node = kernel->input(i + 1);
+    MS_EXCEPTION_IF_NULL(input_node);
     session::KernelWithIndex prenode_index;
     if (is_all_nop_node) {
       prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
@@ -537,14 +508,14 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
     if (AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
       MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
     }
-
+    MS_EXCEPTION_IF_NULL(prenode_index.first);
     if (!AnfAlgo::IsRealCNodeKernel(prenode_index.first)) {
       auto op_name = AnfAlgo::GetCNodeName(kernel);
       TypeId input_origin_type = AnfAlgo::GetPrevNodeOutputInferDataType(kernel, i);
       if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
         continue;
       }
-      auto parameter = GetSomasParameters(prenode_index.first, prenode_index.second);
+      auto parameter = GetSomasParameter(prenode_index.first, prenode_index.second);
       node->input_parameters_map_[real_input_index] = parameter;
       real_input_index++;
       MS_LOG(DEBUG) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
@@ -605,6 +576,7 @@ void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kern
                         << pre_node->fullname_with_scope() << "] is not init.";
     }
     auto pre_somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(pre_somas_node);
     // set clean output tensors
     if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
       auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
@@ -644,7 +616,8 @@ void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kern
   }
 }
 
-SomasParameterPtr Somas::CreateSomasParameters(AnfNodePtr node, size_t index) {
+SomasParameterPtr Somas::CreateSomasParameter(AnfNodePtr node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
   auto id = parameters_list_.size();
   auto device_addr = AnfAlgo::GetOutputAddr(node, index);
   if (device_addr == nullptr) {
@@ -656,7 +629,7 @@ SomasParameterPtr Somas::CreateSomasParameters(AnfNodePtr node, size_t index) {
   return param;
 }
 
-SomasParameterPtr Somas::GetSomasParameters(AnfNodePtr node, size_t index) {
+SomasParameterPtr Somas::GetSomasParameter(AnfNodePtr node, size_t index) {
   auto key = node.get();
   auto iter = parameters_map_.find(key);
   if (iter != parameters_map_.end()) {
@@ -665,14 +638,14 @@ SomasParameterPtr Somas::GetSomasParameters(AnfNodePtr node, size_t index) {
     if (it != iter->second.end()) {
       return *it;
     } else {
-      auto new_param = CreateSomasParameters(node, index);
+      auto new_param = CreateSomasParameter(node, index);
       iter->second.push_back(new_param);
       return new_param;
     }
   } else {
-    auto new_param = CreateSomasParameters(node, index);
-    parameters_map_[key].push_back(new_param);
-    return new_param;
+    auto param = CreateSomasParameter(node, index);
+    parameters_map_[key].push_back(param);
+    return param;
   }
 }
 
@@ -716,8 +689,10 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
     auto iter = nodes_map_.find(kernel.get());
     if (iter != nodes_map_.end()) {
       auto &node = iter->second.at(0);
+      MS_EXCEPTION_IF_NULL(node);
       auto getnext_output_tensors = node->output_tensors_;
       for (auto &tensor : getnext_output_tensors) {
+        MS_EXCEPTION_IF_NULL(tensor);
         total_size += tensor->GetAlignedSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
         tensor->type_ = kGetNextOutput;
@@ -739,8 +714,10 @@ void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
     auto iter = nodes_map_.find(kernel.get());
     if (iter != nodes_map_.end()) {
       auto &node = iter->second.at(0);
+      MS_EXCEPTION_IF_NULL(node);
       auto semi_reuse_output_tensors = node->output_tensors_;
       for (auto &tensor : semi_reuse_output_tensors) {
+        MS_EXCEPTION_IF_NULL(tensor);
         total_size += tensor->GetAlignedSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
       }
@@ -769,8 +746,10 @@ void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
     auto iter = nodes_map_.find(node.get());
     if (iter != nodes_map_.end()) {
       auto input_node = iter->second.at(0);
+      MS_EXCEPTION_IF_NULL(input_node);
       if (index < input_node->output_tensors_.size()) {
         auto tensor = input_node->output_tensors_[index];
+        MS_EXCEPTION_IF_NULL(tensor);
         tensor->lifelong_value_ = kLifeLongGraphAll;
         tensor->type_ = kSummaryInput;
         total_summary_size += tensor->GetAlignedSize();
@@ -809,6 +788,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
         auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
         MS_EXCEPTION_IF_NULL(origin_pair.first);
         auto &node = nodes_map_[kernel.get()].at(0);
+        MS_EXCEPTION_IF_NULL(node);
         auto output_tensor = node->output_tensors_[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
         output_tensor->type_ = kRefNodeOutput;
@@ -818,6 +798,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
           auto ori_node = origin_pair.first->cast<CNodePtr>();
           auto ori_index = origin_pair.second;
           auto &repeat_node = nodes_map_[ori_node.get()].at(0);
+          MS_EXCEPTION_IF_NULL(repeat_node);
           auto input_tensor = repeat_node->output_tensors_[ori_index];
           MS_EXCEPTION_IF_NULL(input_tensor);
           input_tensor->type_ = kRefNodeInput;
@@ -843,14 +824,17 @@ void Somas::NonTaskSplitProcess(const session::KernelGraph *graph) {
     if ((op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, kernel)) {
       std::vector<size_t> refnode_input_output;
       auto node = nodes_map_[kernel.get()].at(0);
+      MS_EXCEPTION_IF_NULL(node);
       if (node->input_tensors_.size() == 0) {
         MS_LOG(EXCEPTION) << op_name << " has no input tensor, can not do split non_task process.";
       }
       auto input_tensor = node->input_tensors_[0];
+      MS_EXCEPTION_IF_NULL(input_tensor);
       input_tensor->type_ = kRefNodeInput;
       refnode_input_output.push_back(input_tensor->GetId());
 
       for (auto &output_tensor : node->output_tensors_) {
+        MS_EXCEPTION_IF_NULL(output_tensor);
         output_tensor->type_ = kRefNodeOutput;
         refnode_input_output.push_back(output_tensor->GetId());
       }
@@ -868,15 +852,18 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
 
   auto kernel_cnodes = graph->execution_order();
   for (const auto &kernel : kernel_cnodes) {
+    MS_EXCEPTION_IF_NULL(kernel);
     auto full_name = kernel->fullname_with_scope();
     auto iter = std::find(full_name_list.begin(), full_name_list.end(), full_name);
     if (iter != full_name_list.end()) {
       MS_LOG(INFO) << "Set UnReuse Node in somas, Node:" << full_name;
       auto key = kernel.get();
       auto somas_node = nodes_map_[key].at(0);
+      MS_EXCEPTION_IF_NULL(somas_node);
       // input
       auto inputs = somas_node->input_tensors_;
       for (auto &input : inputs) {
+        MS_EXCEPTION_IF_NULL(input);
         input->lifelong_value_ = kLifeLongGraphAll;
       }
 
@@ -884,12 +871,14 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
       auto outputs = somas_node->output_tensors_;
       MS_LOG(INFO) << "Output size of " << kernel->fullname_with_scope() << " is  " << outputs.size();
       for (auto &output : outputs) {
+        MS_EXCEPTION_IF_NULL(output);
         output->lifelong_value_ = kLifeLongGraphAll;
       }
 
       // workspace
       auto workspaces = somas_node->workspace_tensors_;
       for (auto &workspace : workspaces) {
+        MS_EXCEPTION_IF_NULL(workspace);
         workspace->lifelong_value_ = kLifeLongGraphAll;
       }
     }
@@ -914,6 +903,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
       }
       std::vector<size_t> inputs;
       for (const auto &input_tensor : node->input_tensors_) {
+        MS_EXCEPTION_IF_NULL(input_tensor);
         comm_input_total_size_ += input_tensor->aligned_size_;
         input_tensor->contiguous_ = true;
         inputs.push_back(input_tensor->GetId());
@@ -931,6 +921,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
       }
       std::vector<size_t> outputs;
       for (const auto &output_tensor : node->output_tensors_) {
+        MS_EXCEPTION_IF_NULL(output_tensor);
         comm_output_total_size_ += output_tensor->aligned_size_;
         output_tensor->contiguous_ = true;
         outputs.push_back(output_tensor->GetId());
@@ -1012,11 +1003,13 @@ void Somas::ComputeConflictPairs() {
 void Somas::UpdateTensorDestinations() {
   // Loop to add edges within each stream (node order within stream)
   for (const auto &stream : streams_list_) {
+    MS_EXCEPTION_IF_NULL(stream);
     auto &nodes = stream->nodes_;
     std::sort(nodes.begin(), nodes.end(), NodeSort);
     for (size_t i = 1; i < nodes.size(); i++) {
       const auto &previous_node = nodes[i - 1];
       const auto &current_node = nodes[i];
+      MS_EXCEPTION_IF_NULL(current_node);
       current_node->ancestor_nodes_.insert(previous_node);
     }
   }
@@ -1048,6 +1041,7 @@ void Somas::UpdateTensorDestinations() {
 
   // Loop to avoid tensors with empty destinations (add itself)
   for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->destinations_.size() == 0) {
       tensor->destinations_.insert(tensor->GetSourceNode());
     }
@@ -1055,6 +1049,7 @@ void Somas::UpdateTensorDestinations() {
 
   // Loop to compute max destinations in each stream
   for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     tensor->ComputeMaxDestinationId();
   }
 }
@@ -1067,6 +1062,7 @@ void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_
   MS_LOG(INFO) << "Start Computing Conflicts Pairs, tensors list size is " << calc_tensors_list.size();
   for (size_t i = 0; i < calc_tensors_list.size(); i++) {
     auto calc_tensor = calc_tensors_list[i];
+    MS_EXCEPTION_IF_NULL(calc_tensor);
     if (calc_tensor->IsLifelong() || calc_tensor->IsRefOverlap() || calc_tensor->GetAlignedSize() == 0) {
       continue;
     }
@@ -1082,8 +1078,10 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
                                       const std::vector<SomasTensorPtr> &all_tensors_list,
                                       const vector<DynamicBitSet> &nodes_dependency,
                                       std::vector<DynamicBitSet> *tensor_relation) const {
+  MS_EXCEPTION_IF_NULL(calc_tensor);
   for (size_t j = 0; j < all_tensors_list.size(); j++) {
     auto target_tensor = all_tensors_list[j];
+    MS_EXCEPTION_IF_NULL(target_tensor);
     if (calc_tensor == target_tensor || target_tensor->IsLifelong() || target_tensor->IsRefOverlap() ||
         target_tensor->GetAlignedSize() == 0) {
       continue;
@@ -1102,6 +1100,7 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
     // check calc_tensor's all consumers is target_tensor's source node's dependency or not
     for (const auto &dst_map : calc_tensor->max_destinations_) {
       const auto &dst_node = dst_map.second;
+      MS_EXCEPTION_IF_NULL(dst_node);
       if (nodes_dependency[target_src_node].IsBitTrue(dst_node->GetId()) == false) {
         // calc_tensor's consumer is not in target_tensor's source node's dependency, not sure this consumer is done or
         // not when target_tensor produced
@@ -1148,6 +1147,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     bool all_outputs = true;
     for (auto tensor_id : contiguous_list) {
       auto tensor = tensors_list_[tensor_id];
+      MS_EXCEPTION_IF_NULL(tensor);
       if (tensor->aligned_size_ != 0) {
         all_outputs = false;
         break;
@@ -1183,6 +1183,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   // Prepare solver info
   MS_LOG(INFO) << "Start Loop to create solver info";
   for (auto tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->GetSolverTensorDesc() != nullptr) {
       SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
       solver_tensor_desc_map_.insert(std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
@@ -1207,6 +1208,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
   // Update solver_tensor_desc offset to tensors list
   for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     tensor->SetOffset();
   }
 
@@ -1304,15 +1306,15 @@ std::map<size_t, size_t> Somas::GetRefTensorsInContiguousList() {
     size_t contiguous_in_ref_list = std::count_if(ref_node_list.begin(), ref_node_list.end(),
                                                   [this](size_t tid) { return tensors_map_[tid]->contiguous_; });
     // Keep info about contiguous and check for errors
-    if (ref_node_list.size() > 2 && contiguous_in_ref_list > 0) {
+    if (ref_node_list.size() > kRefNodeTensorNum && contiguous_in_ref_list > 0) {
       MS_LOG(WARNING) << "Ref node of size greater than two with at least one contiguous tensor in";
     }
-    if (ref_node_list.size() == 2 && contiguous_in_ref_list == 1) {
+    if (ref_node_list.size() == kRefNodeTensorNum && contiguous_in_ref_list == 1) {
       MS_LOG(WARNING) << "Ref node of size two with only one contiguous tensor" << ref_node_list[0] << ":"
                       << tensors_map_[ref_node_list[0]]->contiguous_ << ", " << ref_node_list[1] << ":"
                       << tensors_map_[ref_node_list[1]]->contiguous_;
     }
-    if (ref_node_list.size() == 2 && contiguous_in_ref_list == 2) {
+    if (ref_node_list.size() == kRefNodeTensorNum && contiguous_in_ref_list == kRefNodeTensorNum) {
       ref_tensors_in_contiguous_map[ref_node_list[0]] = ref_node_list[1];
     }
   }
@@ -1389,12 +1391,12 @@ void Somas::UpdateRefTensorsConflict() {
 }
 
 std::string Somas::GetSplitName(const std::string &scope_name) const {
-  auto indx = scope_name.rfind('/');
-  if (indx == std::string::npos) {
+  auto index = scope_name.rfind('/');
+  if (index == std::string::npos) {
     return scope_name;
   } else {
-    if (indx < scope_name.size() - 1) {
-      auto split_name = scope_name.substr(indx + 1);
+    if (index < scope_name.size() - 1) {
+      auto split_name = scope_name.substr(index + 1);
       return split_name;
     }
     return scope_name;
@@ -1433,6 +1435,7 @@ std::string Somas::SomasInfo(bool calc_hash) const {
 void Somas::DumpNodes(std::ostringstream &oss) const {
   oss << "\n\nAll Nodes:\n\n";
   for (const auto &node : nodes_list_) {
+    MS_EXCEPTION_IF_NULL(node);
     auto scope_name = node->scope_full_name_;
     std::string split_name = GetSplitName(scope_name);
     oss << "$" << node->GetId() << "\t" << split_name << "\t" << static_cast<int>(node->GetType()) << "\t";
@@ -1454,12 +1457,14 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
     oss << "]";
     oss << "\toutputs[";
     for (const auto &out : node->output_tensors_) {
+      MS_EXCEPTION_IF_NULL(out);
       oss << "%" << out->GetId() << "T"
           << ", ";
     }
     oss << "]";
     oss << "\tworkspace[";
     for (const auto &wk : node->workspace_tensors_) {
+      MS_EXCEPTION_IF_NULL(wk);
       oss << "%" << wk->GetId() << "T"
           << ", ";
     }
@@ -1483,6 +1488,7 @@ void Somas::DumpTensors(std::ostringstream &oss) const {
       << "\tsource node name:\n";
 
   for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     auto scope_name = tensor->GetSourceNode()->scope_full_name_;
     std::string split_name = GetSplitName(scope_name);
     oss << "%" << tensor->GetId() << "T"
@@ -1508,6 +1514,7 @@ void Somas::DumpParameters(std::ostringstream &oss) const {
       << "\tnode out index:\n";
 
   for (const auto &param : parameters_list_) {
+    MS_EXCEPTION_IF_NULL(param);
     oss << "%" << param->id_ << "P"
         << "\t"
         << "#" << param->size_ << "S"
@@ -1516,33 +1523,13 @@ void Somas::DumpParameters(std::ostringstream &oss) const {
   }
 }
 
-void Somas::DumpSomasInfoIR(const string filename) const {
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << filename << " is too long.";
-    return;
-  }
-  auto real_path = Common::GetRealPath(filename);
-  if (!real_path.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
-    return;
-  }
-
-  ChangeFileMode(real_path.value(), S_IRWXU);
-  std::ofstream ofs(real_path.value());
-
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
-    return;
-  }
-
-  ofs << SomasInfo();
-  ofs.close();
-}
+void Somas::DumpSomasInfoIR(const string filename) const { (void)Common::SaveStringToFile(filename, SomasInfo()); }
 
 std::string Somas::Offline() const {
   std::ostringstream oss;
 
   for (auto tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->IsOutputOnly() || tensor->type_ == TensorType::kRefNodeOutput) {
       oss << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
           << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
@@ -1585,27 +1572,7 @@ std::string Somas::Offline() const {
 
 void Somas::DumpOfflineIR(const string filename) const {
   MS_LOG(INFO) << "Printing somas-log-from-graph log: " << filename;
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << filename << " is too long.";
-    return;
-  }
-
-  auto real_path = Common::GetRealPath(filename);
-  if (!real_path.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
-    return;
-  }
-
-  ChangeFileMode(real_path.value(), S_IRWXU);
-  std::ofstream ofs(real_path.value());
-
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
-    return;
-  }
-
-  ofs << Offline();
-  ofs.close();
+  (void)Common::SaveStringToFile(filename, Offline());
 }
 
 std::string Somas::SomasMemory() const {
@@ -1613,6 +1580,7 @@ std::string Somas::SomasMemory() const {
 
   std::map<size_t, size_t> mem_map;
   for (auto tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     mem_map[tensor->GetOffset()] = 0;
   }
 
@@ -1623,15 +1591,16 @@ std::string Somas::SomasMemory() const {
 
   std::map<size_t, std::map<size_t, SomasTensorPtr>> mem_list;
 
-  for (const auto &tensor : tensors_list_) {
-    size_t key = tensor->offset_;
+  for (const auto &output_tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    size_t key = output_tensor->offset_;
     auto iter = mem_list.find(key);
     if (iter == mem_list.end()) {
       std::map<size_t, SomasTensorPtr> id_tensor_map;
-      id_tensor_map[tensor->GetId()] = tensor;
+      id_tensor_map[output_tensor->GetId()] = output_tensor;
       mem_list[key] = id_tensor_map;
     } else {
-      iter->second[tensor->GetId()] = tensor;
+      iter->second[output_tensor->GetId()] = output_tensor;
     }
   }
 
@@ -1652,52 +1621,31 @@ std::string Somas::SomasMemory() const {
   for (const auto &mem : mem_list) {
     auto id_tensor_map = mem.second;
     for (const auto &id_tensor : id_tensor_map) {
-      auto tensor = id_tensor.second;
+      auto place_tensor = id_tensor.second;
+      MS_EXCEPTION_IF_NULL(place_tensor);
       std::string scope_name;
       size_t src_stm_id = 0xffff;
-      if (tensor->GetSourceNode() != nullptr) {
-        scope_name = tensor->GetSourceNode()->scope_full_name_;
-        src_stm_id = tensor->GetSourceNode()->GetStream()->GetId();
+      if (place_tensor->GetSourceNode() != nullptr) {
+        scope_name = place_tensor->GetSourceNode()->scope_full_name_;
+        src_stm_id = place_tensor->GetSourceNode()->GetStream()->GetId();
       } else {
         scope_name = "Somas Tensor";
       }
 
       std::string split_name = GetSplitName(scope_name);
-      oss << "#" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
-          << tensor->GetOffset() + tensor->GetAlignedSize() << "\t%" << tensor->GetId() << "T\t"
-          << tensor->GetOriginalSize() << "\t" << tensor->GetAlignedSize() << "\t&"
-          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
-          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetAlignedSize()) << "\t"
-          << tensor_type_name_map[tensor->type_] << "\t" << split_name << "\tstm" << src_stm_id << "\t"
-          << tensor->lifetime_.start_ << "\t" << tensor->lifetime_.end_ << "\n";
+      oss << "#" << mem_map[place_tensor->GetOffset()] << "\t" << place_tensor->GetOffset() << "\t"
+          << place_tensor->GetOffset() + place_tensor->GetAlignedSize() << "\t%" << place_tensor->GetId() << "T\t"
+          << place_tensor->GetOriginalSize() << "\t" << place_tensor->GetAlignedSize() << "\t&"
+          << static_cast<void *>(place_tensor->GetOffset() + mem_base_addr_) << "\t&"
+          << static_cast<void *>(place_tensor->GetOffset() + mem_base_addr_ + place_tensor->GetAlignedSize()) << "\t"
+          << tensor_type_name_map[place_tensor->type_] << "\t" << split_name << "\tstm" << src_stm_id << "\t"
+          << place_tensor->lifetime_.start_ << "\t" << place_tensor->lifetime_.end_ << "\n";
     }
   }
   return oss.str();
 }
 
-void Somas::DumpSomasMemoryIR(const string filename) const {
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << filename << " is too long.";
-    return;
-  }
-
-  auto real_path = Common::GetRealPath(filename);
-  if (!real_path.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
-    return;
-  }
-
-  ChangeFileMode(real_path.value(), S_IRWXU);
-  std::ofstream ofs(real_path.value());
-
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
-    return;
-  }
-
-  ofs << SomasMemory();
-  ofs.close();
-}
+void Somas::DumpSomasMemoryIR(const string filename) const { (void)Common::SaveStringToFile(filename, SomasMemory()); }
 
 size_t Somas::CalcLowerBound() const {
   size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0, [](size_t max_id, auto tensor) {
@@ -1711,6 +1659,7 @@ size_t Somas::CalcLowerBound() const {
 
   size_t lower, upper;
   for (auto tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->lifelong_value_ == kLifeLongGraphAll) {
       lower = 0;
       upper = max_node_id;
@@ -1736,6 +1685,7 @@ size_t Somas::CalcLowerBound() const {
 void Somas::GenGraphStatisticInfo() {
   lower_bound_ = CalcLowerBound();
   for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
     upper_bound_ += tensor->aligned_size_;
     if (tensor->type_ == kWorkspace) {
       workspace_total_size_ += tensor->aligned_size_;
@@ -1765,16 +1715,18 @@ void Somas::GenGraphStatisticInfo() {
 }
 
 uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
+  MS_EXCEPTION_IF_NULL(node);
   auto key = node.get();
   auto iter = nodes_map_.find(key);
   uint8_t *ptr = nullptr;
   if (iter != nodes_map_.end()) {
-    auto &node = iter->second.at(0);
-    if (index >= node->output_tensors_.size()) {
+    auto &somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(somas_node);
+    if (index >= somas_node->output_tensors_.size()) {
       MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
-                        << node->output_tensors_.size() << "]";
+                        << somas_node->output_tensors_.size() << "]";
     }
-    auto output_tensor = node->output_tensors_[index];
+    auto output_tensor = somas_node->output_tensors_[index];
     ptr = mem_base_addr_ + output_tensor->offset_;
   } else {
     MS_LOG(EXCEPTION) << "node [" << AnfAlgo::GetCNodeName(node) << "] don't exist in nodes_map";
@@ -1783,16 +1735,18 @@ uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
 }
 
 uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const {
+  MS_EXCEPTION_IF_NULL(node);
   auto key = node.get();
   auto iter = nodes_map_.find(key);
   uint8_t *ptr = nullptr;
   if (iter != nodes_map_.end()) {
-    auto &node = iter->second.at(0);
-    if (index >= node->workspace_tensors_.size()) {
+    auto &somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(somas_node);
+    if (index >= somas_node->workspace_tensors_.size()) {
       MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
-                        << node->workspace_tensors_.size() << "]";
+                        << somas_node->workspace_tensors_.size() << "]";
     }
-    auto workspace_tensor = node->workspace_tensors_[index];
+    auto workspace_tensor = somas_node->workspace_tensors_[index];
     ptr = mem_base_addr_ + workspace_tensor->offset_;
   }
   return ptr;
@@ -1822,14 +1776,14 @@ void Somas::ConvertToProfilingNode(uint32_t graph_id) {
     std::string name = GetSplitName(node->scope_full_name_);
     node_memory.SetNodeName(name);
     node_memory.SetNodeId(node->GetId());
-    for (const auto &tensor : node->input_tensors_) {
-      node_memory.AddInputTensorId(tensor->GetId());
+    for (const auto &input_tensor : node->input_tensors_) {
+      node_memory.AddInputTensorId(input_tensor->GetId());
     }
-    for (const auto &tensor : node->output_tensors_) {
-      node_memory.AddOutputTensorId(tensor->GetId());
+    for (const auto &output_tensor : node->output_tensors_) {
+      node_memory.AddOutputTensorId(output_tensor->GetId());
     }
-    for (const auto &tensor : node->workspace_tensors_) {
-      node_memory.AddWorkSpaceTensorId(tensor->GetId());
+    for (const auto &workspace_tensor : node->workspace_tensors_) {
+      node_memory.AddWorkSpaceTensorId(workspace_tensor->GetId());
     }
     graph_node->AddNodeMemory(node_memory);
   }

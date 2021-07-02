@@ -155,7 +155,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   // convert input quant param
   for (size_t i = 0; i < dst_node->inputIndex.size(); i++) {
     if (i >= input_quant_params.size()) {
-      MS_LOG(INFO) << "node: " << dst_node->name << " has " << dst_node->inputIndex.size() << ", but only has"
+      MS_LOG(INFO) << "node: " << dst_node->name << " has " << dst_node->inputIndex.size() << " input, but only has "
                    << input_quant_params.size() << " quant params";
       break;
     }
@@ -176,11 +176,15 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     }
   }
 
-  // output
-  int output_idx = 0;
-  for (const auto &output_quant_param : output_quant_params) {
-    auto output_tensor = meta_graph->allTensors[dst_node->outputIndex[output_idx]].get();
-    output_idx++;
+  // output_quant_params
+  for (size_t index = 0; index < dst_node->outputIndex.size(); ++index) {
+    if (index >= output_quant_params.size()) {
+      MS_LOG(INFO) << "node: " << dst_node->name << " has " << dst_node->outputIndex.size() << " output, but only has"
+                   << output_quant_params.size() << " quant params";
+      break;
+    }
+    auto output_tensor = meta_graph->allTensors[dst_node->outputIndex[index]].get();
+    auto &output_quant_param = output_quant_params[index];
     for (const auto &channel_quant_param : output_quant_param) {
       if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_WeightQuant) {
         std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
@@ -191,6 +195,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
       }
     }
   }
+
   return RET_OK;
 }
 
@@ -238,8 +243,8 @@ int AnfExporter::SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &m
 int AnfExporter::SetGraphoutputIndex(const CNodePtr &cnode, const size_t subgraph_index,
                                      const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                      schema::CNodeT *return_node) {
-  MS_ASSERT(nullptr != meta_graphT);
-  MS_ASSERT(nullptr != return_node);
+  MS_ASSERT(meta_graphT != nullptr);
+  MS_ASSERT(return_node != nullptr);
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_node = cnode->input(i);
     if (input_node == nullptr) {
@@ -556,8 +561,8 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
 
 int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                 schema::CNodeT *fb_node) {
-  MS_ASSERT(nullptr != meta_graphT);
-  MS_ASSERT(nullptr != fb_node);
+  MS_ASSERT(meta_graphT != nullptr);
+  MS_ASSERT(fb_node != nullptr);
   if (cnode->inputs().size() <= 1) {
     return RET_OK;
   }
@@ -625,13 +630,26 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
         node_id_map_[key] = meta_graphT->allTensors.size();
         meta_graphT->allTensors.emplace_back(ms_tensor);
       } else {
-        if (elements.size() == 1) {
-          key = std::make_pair(cnode, 0);
-          node_id_map_[key] = meta_graphT->allTensors.size();
-          ms_tensor->name = cnode_name;
+        auto val_ptr = cnode->GetAttr("outputs_names");
+        if (val_ptr != nullptr) {
+          auto outputs_names = GetValue<std::vector<std::string>>(val_ptr);
+          if (elements.size() == 1) {
+            key = std::make_pair(cnode, 0);
+            node_id_map_[key] = meta_graphT->allTensors.size();
+            ms_tensor->name = outputs_names[0];
+          } else {
+            node_id_map_[key] = meta_graphT->allTensors.size();
+            ms_tensor->name = outputs_names[i];
+          }
         } else {
-          node_id_map_[key] = meta_graphT->allTensors.size();
-          ms_tensor->name = cnode_name + "_o:" + std::to_string(i);
+          if (elements.size() == 1) {
+            key = std::make_pair(cnode, 0);
+            node_id_map_[key] = meta_graphT->allTensors.size();
+            ms_tensor->name = cnode_name;
+          } else {
+            node_id_map_[key] = meta_graphT->allTensors.size();
+            ms_tensor->name = cnode_name + "_o:" + std::to_string(i);
+          }
         }
 
         if (!utils::isa<abstract::AbstractTensorPtr>(elements[i])) {
@@ -663,7 +681,13 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
     }
     ms_tensor->dataType = type;
     ms_tensor->nodeType = NodeType_CNode;
-    ms_tensor->name = cnode_name;
+    auto val_ptr = cnode->GetAttr("outputs_names");
+    if (val_ptr != nullptr) {
+      auto outputs_names = GetValue<std::vector<std::string>>(val_ptr);
+      ms_tensor->name = outputs_names[0];
+    } else {
+      ms_tensor->name = cnode_name;
+    }
     fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
 
     auto key = std::make_pair(cnode, 0);

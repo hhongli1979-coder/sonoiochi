@@ -35,12 +35,13 @@ void TileParamCaffe2Tflite(TileParameter *param, size_t out_shape_size) {
 
 int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                    OpParameter *parameter) {
-#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
-#endif
+  if (inputs_size != 2 || outputs_size < 1) {
+    return NNACL_INPUT_TENSOR_ERROR;
+  }
 
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
@@ -55,11 +56,8 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   TileParameter *param = (TileParameter *)parameter;
 
   size_t multiples_size = 0;
-  if (inputs_size != 2) {
-    return NNACL_ERR;
-  }
   int data_num = GetElementNum(inputs[1]);
-  if (data_num > (int)(input->shape_size_)) {
+  if (data_num > (int)(input->shape_size_) || input->shape_size_ > MAX_SHAPE_SIZE) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   multiples_size = data_num;
@@ -74,24 +72,14 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     param->multiples_[i] = input1_data[i];
   }
 
-#ifdef SUPPORT_TRAIN
-  const size_t in_dims = input->shape_size_;
-  const size_t delta_dims = in_dims - multiples_size;
-
-  size_t i = 0;
-  for (; i < delta_dims; ++i) {
-    int tmp = input->shape_[i];
-    ShapePush(out_shape, &out_shape_size, tmp);
-  }
-  for (; i < in_dims; ++i) {
-    int tmp = input->shape_[i] * (param->multiples_[i - delta_dims]);
-    ShapePush(out_shape, &out_shape_size, tmp);
-  }
-#else
   int *dims = param->dims_;
   size_t dims_size = param->dims_size_;
   if (dims_size == 0) {
-    for (int dim = 0; dim < GetElementNum(inputs[1]); ++dim) {
+    int dim_num = GetElementNum(inputs[1]);
+    if (dim_num > MAX_SHAPE_SIZE) {
+      return NNACL_ERR;
+    }
+    for (int dim = 0; dim < dim_num; ++dim) {
       ShapePush(dims, &dims_size, dim);
     }
     param->dims_size_ = dims_size;
@@ -110,7 +98,6 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   }
   // change caffe param format to tflite
   TileParamCaffe2Tflite(param, out_shape_size);
-#endif
   SetShapeArray(output, out_shape, out_shape_size);
   return NNACL_OK;
 }

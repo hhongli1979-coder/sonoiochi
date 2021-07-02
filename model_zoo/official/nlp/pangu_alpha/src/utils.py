@@ -16,6 +16,8 @@
 network config setting, gradient clip function and dynamic learning rate function
 """
 import argparse
+import os
+import time
 import numpy as np
 import mindspore.nn as nn
 from mindspore.ops import operations as P
@@ -24,9 +26,8 @@ from mindspore.ops import functional as F
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule, PolynomialDecayLR, WarmUpLR, CosineDecayLR
-
-from mindspore.parallel._utils import _get_global_rank
-from mindspore.communication.management import get_group_size
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.communication.management import get_rank, get_group_size, create_group
 from mindspore.nn import AdamWeightDecay
 from mindspore.common import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
@@ -67,15 +68,14 @@ class FP32StateAdamWeightDecay(AdamWeightDecay):
             new.append(new_state)
         return ParameterTuple(new)
 
+
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
 
-
-@get_square_sum.register("Tensor", "Tensor")
+@get_square_sum.register("Tensor", "Number")
 def _get_square_sum(grad, value):
-    norm = P.ReduceSum(False)(F.square(grad) / value, ())
+    norm = P.ReduceSum(False)(F.square(grad), ()) / value
     norm = F.expand_dims(F.cast(norm, mstype.float32), 0)
     return norm
-
 
 apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 
@@ -85,36 +85,85 @@ def _apply_global_norm(clip_norm, global_norm, grad):
     grad = grad * clip_norm / global_norm
     return grad
 
+def _get_model_parallel_group(mp):
+    """
+
+    Calculate the communication group of model parallel dim in one pipeline stage
+
+    """
+    rank = get_rank()
+    stage_nums = auto_parallel_context().get_pipeline_stages()
+    device_nums = get_group_size()
+    per_stage_device_nums = device_nums // stage_nums
+    stage_id = rank // per_stage_device_nums
+    local_stage_rank_id = rank % per_stage_device_nums
+    index = local_stage_rank_id // mp
+    group = range(0, mp)
+    rank_str_list = [str(x + index * mp + stage_id * per_stage_device_nums)  for x in group]
+    rank_list_str = "-".join(rank_str_list)
+    rank_list = [x + index * mp + stage_id * per_stage_device_nums for x in group]
+    return rank_list, rank_list_str
+
+def _get_pipeline_group():
+    """
+
+    Calculate the communication group between all pipeline stages
+
+    """
+    rank = get_rank()
+    stage_nums = auto_parallel_context().get_pipeline_stages()
+    device_nums = get_group_size()
+    per_stage_device_nums = device_nums // stage_nums
+    local_stage_rank_id = rank % per_stage_device_nums
+    group = range(0, stage_nums)
+    rank_list = [local_stage_rank_id + x * per_stage_device_nums for x in group]
+    rank_str_list = [str(local_stage_rank_id + x * per_stage_device_nums) for x in group]
+    rank_list_str = "-".join(rank_str_list)
+    return rank_list, rank_list_str
 
 class GlobalNorm(nn.Cell):
     """
-
     Calculate the global norm value of given tensors
-
     """
-    def __init__(self, params):
+    def __init__(self, params, config):
         super(GlobalNorm, self).__init__()
         self.norm = nn.Norm()
         self.hyper_map = C.HyperMap()
-        self.allreduce_filter = tuple(
-            "projection.bias" not in x.name and "layernorm" not in x.name and "embedding_table"
-            not in x.name for x in params)
-        self.length = len(params)
-        self.values = []
-        self.group_size = get_group_size()
+        self.is_pipeline = (config.stage_num > 1)
+        if self.is_pipeline:
+            group_size = config.mp
+            group_list, group_name = _get_model_parallel_group(config.mp)
+            create_group(group_name, group_list)
+            self.allreduce = P.AllReduce(group=group_name)
+            pipeline_group_list, pipeline_group_name = _get_pipeline_group()
+            create_group(pipeline_group_name, pipeline_group_list)
+            self.allreduce2 = P.AllReduce(group=pipeline_group_name)
+        else:
+            group_size = get_group_size()
+        if config.word_emb_dp:
+            self.allreduce_filter = tuple("projection.bias" not in x.name and "layernorm" not in x.name
+                                          and "embedding_table" not in x.name for x in params)
+        else:
+            self.allreduce_filter = tuple("projection.bias" not in x.name and "layernorm" not in x.name
+                                          and "position_embedding.embedding_table" not in x.name for x in params)
+        self.allreduce_group_size = ()
         for item in self.allreduce_filter:
             if item:
-                self.values.append(Tensor([1.0], mstype.float32))
+                self.allreduce_group_size = self.allreduce_group_size + (1.0,)
             else:
-                self.values.append(Tensor([self.group_size*1.0], mstype.float32))
-        self.values = tuple(self.values)
-    def construct(self, grads):
-        # Square sum of gradients for current rank
-        square_sum_dp = self.hyper_map(get_square_sum, grads, self.values)
-        # Global square sum of gradients
-        global_norms = F.sqrt(P.AllReduce()(F.addn(square_sum_dp)))
-        return global_norms
+                self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
 
+    def construct(self, grads):
+        """Calculate global norm construct"""
+        square_sum = self.hyper_map(get_square_sum, grads, self.allreduce_group_size)
+        square_reduce_sum = F.addn(square_sum)
+        if self.is_pipeline:
+            stage_square_reduce_sum = self.allreduce(square_reduce_sum)
+            global_square_reduce_sum = self.allreduce2(stage_square_reduce_sum)
+            global_norms = F.sqrt(global_square_reduce_sum)
+        else:
+            global_norms = F.sqrt(P.AllReduce()(square_reduce_sum))
+        return global_norms
 
 class ClipByGlobalNorm(nn.Cell):
     """
@@ -122,40 +171,32 @@ class ClipByGlobalNorm(nn.Cell):
     Clip grads by global norm
 
     """
-    def __init__(self, params, clip_norm=1.0):
+    def __init__(self, params, config, clip_norm=1.0):
         super(ClipByGlobalNorm, self).__init__()
-        self.global_norm = GlobalNorm(params)
+        self.global_norm = GlobalNorm(params, config)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
 
     def construct(self, grads):
+        """Clip grads by global norm construct"""
         global_norm_value = self.global_norm(grads)
         cond = P.GreaterEqual()(global_norm_value, self.clip_norm)
         global_norm = F.select(cond, global_norm_value, self.clip_norm)
         grads = self.hyper_map(F.partial(apply_global_norm, self.clip_norm, global_norm), grads)
         return grads, global_norm_value
 
-
-def _get_model_parallel_group(dp, mp):
-    rank = _get_global_rank()
-    group = range(0, mp)
-    index = rank // dp
-    return [x + index * mp for x in group]
-
-
-
 class LearningRate(LearningRateSchedule):
     """
     Warmup-decay learning rate for PanguAlpha network.
     """
+
     def __init__(self,
                  learning_rate,
                  end_learning_rate,
                  warmup_steps,
                  decay_steps,
                  power=1.0,
-                 use_cosine=True,
-                 lr_scale=0.125):
+                 use_cosine=True):
         super(LearningRate, self).__init__()
         self.warmup_flag = False
         if warmup_steps > 0:
@@ -171,7 +212,6 @@ class LearningRate(LearningRateSchedule):
         self.one = Tensor(np.array([1.0]).astype(np.float32))
         self.cast = P.Cast()
         self.use_cosine = use_cosine
-        self.lr_scale = lr_scale
 
     def construct(self, global_step):
         """dynamic learning rate"""
@@ -186,7 +226,35 @@ class LearningRate(LearningRateSchedule):
             lr = (self.one - is_warmup) * decay_lr + is_warmup * warmup_lr
         else:
             lr = decay_lr
-        return lr * self.lr_scale
+        return lr
+
+
+def add_inference_params(opt):
+    """Add inference params"""
+    opt.add_argument("--frequency_penalty",
+                     type=float,
+                     default=1.5,
+                     help="coefficient for frequency_penalty")
+    opt.add_argument("--presence_penalty",
+                     type=float,
+                     default=0.3,
+                     help="coefficient for presence_penalty")
+    opt.add_argument("--max_generate_length",
+                     type=int,
+                     default=500,
+                     help="the maximum number of generated token")
+    opt.add_argument("--top_k_num",
+                     type=int,
+                     default=3,
+                     help="the number for top_k sampling")
+    opt.add_argument("--top_p",
+                     type=float,
+                     default=1.0,
+                     help="top_p sampling threshold, enabled if less than 1.0")
+    opt.add_argument("--end_token",
+                     type=int,
+                     default=9,
+                     help="the token id for <end of document>")
 
 
 def add_training_params(opt):
@@ -227,6 +295,10 @@ def add_training_params(opt):
                      type=int,
                      default=2000,
                      help="Warmup step, default is 2000.")
+    opt.add_argument("--decay_steps",
+                     type=int,
+                     default=200000,
+                     help="Decay step, default is 200000.")
     opt.add_argument("--optimizer",
                      type=str,
                      default="adam",
@@ -243,9 +315,43 @@ def add_training_params(opt):
     opt.add_argument("--sink_size",
                      type=int,
                      default=2,
-                     help="The sink size of the training")
+                     help="The sink size of the training. default is 2")
+    opt.add_argument("--full_batch",
+                     default=1,
+                     type=int,
+                     help="Import the full size of a batch for each card, default is 1")
+    opt.add_argument("--optimizer_shard",
+                     type=int,
+                     default=1,
+                     help="Enable optimizer parallel, default is 1")
+    opt.add_argument("--per_batch_size",
+                     type=int,
+                     default=6,
+                     help="The batch size for each data parallel way. default 6")
+    opt.add_argument("--start_lr",
+                     type=float,
+                     default=5e-5,
+                     help="The start learning rate. default 5e-5")
+    opt.add_argument("--end_lr",
+                     type=float,
+                     default=1e-6,
+                     help="The end learning rate. default 1e-6")
+    opt.add_argument("--op_level_model_parallel_num",
+                     type=int,
+                     default=8,
+                     help="The model parallel way. default 8")
+    opt.add_argument("--word_emb_dp",
+                     type=int,
+                     default=1,
+                     choices=[0, 1],
+                     help="Whether do data parallel in word embedding. default 1")
+    opt.add_argument("--data_column_name",
+                     type=str,
+                     default="input_ids",
+                     help="Column name of datasets")
 
-def get_args():
+
+def get_args(inference=False):
     """train function for PanguAlpha"""
     parser = argparse.ArgumentParser(description="PanguAlpha training")
     parser.add_argument('--device_id',
@@ -255,12 +361,12 @@ def get_args():
     parser.add_argument("--device_num",
                         type=int,
                         default=128,
-                        help="Use device nums, default is 1.")
+                        help="Use device nums, default is 128.")
     parser.add_argument("--distribute",
                         type=str,
                         default="true",
                         choices=["true", "false"],
-                        help="Run distribute, default is false.")
+                        help="Run distribute, default is true.")
     parser.add_argument("--load_ckpt_name",
                         type=str,
                         default='PANGUALPHA3.ckpt',
@@ -286,7 +392,7 @@ def get_args():
                         type=str,
                         default="2.6B",
                         choices=["200B", "13B", "2.6B", "self_define"],
-                        help="The train/eval mode")
+                        help="The scale of the model parameters")
     parser.add_argument("--strategy_load_ckpt_path",
                         type=str,
                         default="",
@@ -299,8 +405,41 @@ def get_args():
                         type=str,
                         default="fp32",
                         help="The initialization type for parameters. Default fp32.")
-
+    parser.add_argument("--offline",
+                        type=int,
+                        default=1,
+                        help="Running on cloud of not. Default 1.")
     add_training_params(parser)
+    if inference:
+        add_inference_params(parser)
     args_opt = parser.parse_args()
 
     return args_opt
+
+
+def download_data(src_data_url, tgt_data_path, rank):
+    """
+        Download the dataset from the obs.
+        src_data_url (Str): should be the dataset path in the obs
+        tgt_data_path (Str): the local dataset path
+        rank (Int): the current rank id
+
+    """
+    cache_url = tgt_data_path
+    EXEC_PATH = '/tmp'
+    if rank % 8 == 0:
+        import moxing as mox
+        print("Modify the time out from 300 to 30000")
+        print("begin download dataset", flush=True)
+
+        if not os.path.exists(cache_url):
+            os.makedirs(cache_url, exist_ok=True)
+        mox.file.copy_parallel(src_url=src_data_url,
+                               dst_url=cache_url)
+        print("Dataset download succeed!", flush=True)
+
+        f = open("%s/install.txt" % (EXEC_PATH), 'w')
+        f.close()
+    # stop
+    while not os.path.exists("%s/install.txt" % (EXEC_PATH)):
+        time.sleep(1)

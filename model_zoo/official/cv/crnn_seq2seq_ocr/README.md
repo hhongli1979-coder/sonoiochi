@@ -18,6 +18,10 @@
             - [Distributed Training](#distributed-training)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
     - [Model Description](#model-description)
         - [Performance](#performance)
             - [Training Performance](#training-performance)
@@ -211,7 +215,40 @@ Check the `eval/log` and you will get outputs as following:
 ```shell
 character precision = 0.967522
 
-Annotation precision precision = 0.635204
+Annotation precision precision = 0.746213
+```
+
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`file_format` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` means weather the dataset is processed in binary format, it's value is 'y' or 'n'.
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+character precision = 0.967522
+
+Annotation precision precision = 0.746213
 ```
 
 # Model Description
@@ -246,5 +283,5 @@ Annotation precision precision = 0.635204
 | Dataset             | FSNS                        |
 | batch_size          | 32                          |
 | outputs             | Annotation Precision, Character Precision            |
-| Accuracy            | Annotation Precision=63.52%, Character Precision=96.75% |
+| Accuracy            | Annotation Precision=74.62%, Character Precision=96.75% |
 | Model for inference | 12M (.ckpt file)           |

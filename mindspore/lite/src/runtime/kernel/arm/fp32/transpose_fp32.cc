@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/transpose_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/pack.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -62,7 +61,7 @@ int TransposeCPUKernel::ReSize() {
   auto out_shape = outTensor->shape();
   param_->strides_[param_->num_axes_ - 1] = 1;
   param_->out_strides_[param_->num_axes_ - 1] = 1;
-  param_->data_size_ = inTensor->Size();
+  param_->data_num_ = inTensor->ElementsNum();
   for (int i = param_->num_axes_ - 2; i >= 0; i--) {
     param_->strides_[i] = in_shape.at(i + 1) * param_->strides_[i + 1];
     param_->out_strides_[i] = out_shape.at(i + 1) * param_->out_strides_[i + 1];
@@ -139,7 +138,7 @@ int TransposeCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int TransposeImpl(void *kernel, int task_id) {
+int TransposeImpl(void *kernel, int task_id, float lhs_scale, float rhs_scale) {
   auto transpose = reinterpret_cast<TransposeCPUKernel *>(kernel);
   auto ret = transpose->RunImpl(task_id);
   if (ret != RET_OK) {
@@ -168,14 +167,12 @@ int TransposeCPUKernel::Run() {
   }
   GetNHNCTransposeFunc(in_tensor, out_tensor);
   if (NHNCTransposeFunc_ != nullptr) {
-    return static_cast<const lite::InnerContext *>(this->context_)
-      ->thread_pool_->ParallelLaunch(TransposeImpl, this, op_parameter_->thread_num_);
+    return ParallelLaunch(this->context_, TransposeImpl, this, op_parameter_->thread_num_);
   }
   if (out_tensor->shape().size() <= DIMENSION_6D) {
     return TransposeDim2to6();
   } else {
-    return static_cast<const lite::InnerContext *>(this->context_)
-      ->thread_pool_->ParallelLaunch(TransposeImpl, this, op_parameter_->thread_num_);
+    return ParallelLaunch(this->context_, TransposeImpl, this, op_parameter_->thread_num_);
   }
 }
 

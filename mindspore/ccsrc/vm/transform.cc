@@ -32,6 +32,9 @@
 #include "utils/ms_context.h"
 #include "debug/trace.h"
 #include "debug/anf_ir_dump.h"
+#if (ENABLE_CPU && !_WIN32)
+#include "ps/ps_context.h"
+#endif
 
 namespace mindspore {
 namespace compile {
@@ -43,6 +46,10 @@ using TypedPrimitiveAbstractClosurePtr = std::shared_ptr<abstract::TypedPrimitiv
 
 std::vector<PrimitivePtr> nonlinear_ops = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
                                            prim::kPrimMakeTuple, prim::kPrimBpropCut};
+
+std::vector<PrimitivePtr> control_ops = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch, prim::kPrimMakeTuple,
+                                         prim::kPrimSwitchLayer};
+
 const std::vector<PrimitivePtr> &GetMsNonlinearOps() {
   static const std::vector<PrimitivePtr> ms_nonlinear_ops = {prim::kPrimReturn,   prim::kPrimPartial,
                                                              prim::kPrimSwitch,   prim::kPrimMakeTuple,
@@ -133,7 +140,7 @@ void CompileGraph::PushParameters(const FuncGraphPtr &graph) {
   std::vector<AnfNodePtr> parameters = graph->parameters();
   for (size_t i = parameters.size(); i != 0; i--) {
     Push(parameters[i - 1]);
-    MS_LOG(DEBUG) << "Push parameter " << i - 1 << ": " << parameters[i - 1]->DebugString(true);
+    MS_LOG(DEBUG) << "Push parameter " << (i - 1) << ": " << parameters[i - 1]->DebugString(true);
   }
 }
 
@@ -281,7 +288,7 @@ void CompileGraph::AddTailCall(const AnfNodePtr &fn, size_t size) {
   args.emplace_back(Ref(fn));
   args.emplace_back(height_);
   args.emplace_back(static_cast<int64_t>(size - 1));
-  MS_LOG(DEBUG) << "Tail call:" << Ref(fn) << ", " << height_ << ", " << size - 1;
+  MS_LOG(DEBUG) << "Tail call:" << Ref(fn) << ", " << height_ << ", " << (size - 1);
   AddInst(Instruction::kTailCall, args);
 }
 
@@ -309,19 +316,19 @@ void CompileGraph::AddMakeTuple(const CNodePtr &node) {
 
 void CompileGraph::AddSwitch(const CNodePtr &node) {
   auto inputs = node->inputs();
-  if (inputs.size() < 4) {
+  if (inputs.size() < kSwitchInputSize) {
     MS_LOG(EXCEPTION) << "Length of inputs of primitive " << prim::kPrimSwitch->name() << " is less than 4";
   }
   VectorRef args;
-  args.emplace_back(Ref(inputs[1]));
-  args.emplace_back(Ref(inputs[2]));
-  args.emplace_back(Ref(inputs[3]));
+  args.emplace_back(Ref(inputs[kCallKernelGraphIndex]));
+  args.emplace_back(Ref(inputs[kSwitchTrueKernelGraphIndex]));
+  args.emplace_back(Ref(inputs[kSwitchFalseKernelGraphIndex]));
   AddInst(Instruction::kSwitch, args);
 }
 
 void CompileGraph::AddSwitchLayer(const CNodePtr &node) {
   auto inputs = node->inputs();
-  if (inputs.size() != 3) {
+  if (inputs.size() != kSwitchLayerInputSize) {
     MS_LOG(EXCEPTION) << "Switch layer must have index and branches.";
   }
   VectorRef args;
@@ -359,7 +366,7 @@ int64_t CompileGraph::AddCall(const FuncGraphPtr &graph, const CNodePtr &node) {
     AddTailCall(fn, size);
     return RET_BREAK;
   }
-  MS_LOG(DEBUG) << "Call:" << Ref(fn) << ", " << height_ << ", " << size - 1;
+  MS_LOG(DEBUG) << "Call:" << Ref(fn) << ", " << height_ << ", " << (size - 1);
   AddInst(Instruction::kCall, Ref(fn));
   Ret(static_cast<int64_t>(size - 1));
   return RET_SUCCESS;
@@ -521,10 +528,6 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   return rt;
 }
 
-// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
-// Return false in the transitional stage.
-bool IsMindRTUsed() { return false; }
-
 BackendPtr CreateBackend() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -539,13 +542,13 @@ BackendPtr CreateBackend() {
     uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     BackendPtr backend = nullptr;
     // Create MindRTBackend or MsBackend according to whether mindrt is used.
-    if (IsMindRTUsed()) {
+    if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
       backend = std::make_shared<MindRTBackend>(name, target, device_id);
     } else {
       backend = std::make_shared<MsBackend>(name, target, device_id);
     }
-    std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_target == kAscendDevice) {
+
+    if (target == kAscendDevice) {
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
         backend->set_is_multi_graph_sink(false);
         context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
@@ -559,5 +562,23 @@ BackendPtr CreateBackend() {
 
   return std::make_shared<Backend>(name);
 }
+
+void SetMindRTEnable() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (target != kGPUDevice) {
+    return;
+  }
+#if (ENABLE_CPU && !_WIN32)
+  if (ps::PSContext::instance()->is_ps_mode()) {
+    return;
+  }
+#endif
+
+  MS_LOG(INFO) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
+}
+
 }  // namespace compile
 }  // namespace mindspore

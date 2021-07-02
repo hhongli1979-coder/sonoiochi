@@ -33,6 +33,8 @@
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
 #include "minddata/dataset/util/status.h"
 
+#define MAX_PIXEL_VALUE 255
+
 namespace mindspore {
 namespace dataset {
 void JpegErrorExitCustom(j_common_ptr cinfo);
@@ -103,6 +105,12 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 /// \param[out] outputs Resized image of shape <height,width,C> and same type as input
 Status ResizePreserve(const TensorRow &inputs, int32_t height, int32_t width, int32_t img_orientation,
                       TensorRow *outputs);
+
+/// \brief Take in a 3 channel image in RBG to BGR
+/// \param[in] input The input image
+/// \param[out] output The output image
+/// \return Status code
+Status RgbToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 
 /// \brief Take in a 3 channel image in RBG to GRAY
 /// \param[in] input The input image

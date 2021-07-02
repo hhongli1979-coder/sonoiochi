@@ -17,9 +17,8 @@
 #include "include/ms_tensor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/base/tensorlist_getitem.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -27,7 +26,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TensorListGetItem;
 
 namespace mindspore::kernel {
-
 int TensorListGetItemCPUKernel::Init() { return RET_OK; }
 
 int TensorListGetItemCPUKernel::Run() {

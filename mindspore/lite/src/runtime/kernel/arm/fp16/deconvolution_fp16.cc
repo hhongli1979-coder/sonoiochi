@@ -17,9 +17,8 @@
 #include "src/runtime/kernel/arm/fp16/deconvolution_fp16.h"
 #include "src/runtime/kernel/arm/fp16/deconvolution_winograd_fp16.h"
 #include "src/runtime/kernel/arm/fp16/deconvolution_depthwise_fp16.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -40,8 +39,11 @@ DeConvolutionFp16CPUKernel::~DeConvolutionFp16CPUKernel() {
 }
 
 int DeConvolutionFp16CPUKernel::ReSize() {
-  ConvolutionBaseCPUKernel::Init();
-
+  auto ret = ConvolutionBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionBaseCPUKernel Init error!";
+    return ret;
+  }
   int error_code = InitParam();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "deconv InitParam error!";
@@ -71,7 +73,7 @@ int DeConvolutionFp16CPUKernel::InitWeightBias() {
     }
     if (in_tensors_.at(kBiasIndex)->shape().size() == 1 &&
         in_tensors_.at(kBiasIndex)->DimensionSize(0) == output_channel) {
-      memcpy(bias_data_, in_tensors_.at(2)->data_c(), output_channel * sizeof(float16_t));
+      memcpy(bias_data_, in_tensors_.at(kBiasIndex)->data_c(), output_channel * sizeof(float16_t));
     } else {
       MS_LOG(ERROR) << "unsupported bias shape for deconv!";
       return RET_ERROR;
@@ -89,8 +91,8 @@ int DeConvolutionFp16CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "deconv fp16 kernel require fp16 weight";
     return RET_ERROR;
   }
-  PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(in_tensors_.at(1)->data_c()), pack_weight_, input_channel,
-                           kernel_w * kernel_h, output_channel);
+  PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(in_tensors_.at(kWeightIndex)->data_c()), pack_weight_,
+                           input_channel, kernel_w * kernel_h, output_channel);
   return RET_OK;
 }
 
@@ -150,7 +152,7 @@ void DeConvolutionFp16CPUKernel::FreeRunBuf() {
   return;
 }
 
-static int DeConvFp16Run(void *cdata, int task_id) {
+static int DeConvFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconv = reinterpret_cast<DeConvolutionFp16CPUKernel *>(cdata);
   auto error_code = deconv->DoDeconv(task_id);
   if (error_code != RET_OK) {
@@ -200,6 +202,8 @@ int DeConvolutionFp16CPUKernel::Init() {
 int DeConvolutionFp16CPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+  MS_ASSERT(input_ptr != nullptr);
+  MS_ASSERT(output_ptr != nullptr);
   if (input_ptr == nullptr || output_ptr == nullptr) {
     MS_LOG(ERROR) << "DeConvolution Fp16 get null tensor data!";
     return RET_ERROR;
@@ -218,8 +222,7 @@ int DeConvolutionFp16CPUKernel::Run() {
 
     RowMajor2Col16MajorFp16Opt(batch_input_, pack_input_, input_plane_, conv_param_->input_channel_);
 
-    error_code = static_cast<const lite::InnerContext *>(this->context_)
-                   ->thread_pool_->ParallelLaunch(DeConvFp16Run, this, thread_count_);
+    error_code = ParallelLaunch(this->context_, DeConvFp16Run, this, thread_count_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "deconv fp16 run error! error_code[" << error_code << "]";
     }
@@ -254,13 +257,6 @@ kernel::InnerKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
     free(op_parameter);
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << op_parameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

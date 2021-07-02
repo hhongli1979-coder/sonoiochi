@@ -105,6 +105,10 @@ message ClientNoises {
   OneClientNoises one_client_noises = 1;
 }
 
+message PrimeList {
+  repeated bytes prime = 1;
+}
+
 message PairClientKeys {
   string fl_id = 1;
   KeysPb client_keys = 2;
@@ -116,7 +120,7 @@ message OneClientNoises {
 
 message ClientShareStr {
   string fl_id = 1;
-  bytes share = 2; // todo: verify the correctness
+  bytes share = 2;
   int32 index = 3;
 }
 
@@ -126,6 +130,10 @@ message SharesPb {
 
 message KeysPb {
   repeated bytes key = 1;
+}
+
+message Prime {
+  bytes prime = 1;
 }
 
 message PBMetadata {
@@ -146,10 +154,61 @@ message PBMetadata {
 
     OneClientNoises one_client_noises = 10;
     ClientNoises client_noises = 11;
+
+    Prime prime = 12;
+    PrimeList prime_list = 13;
   }
 }
 
 message PBMetadataWithName {
   string name = 1;
   PBMetadata metadata = 2;
+}
+
+message SyncIterationRequest {
+  // The rank of the server which sends this synchronizing iteration request to the leader server.
+  uint32 rank = 1;
+}
+
+message SyncIterationResponse {
+  // The current iteration number.
+  uint64 iteration = 1;
+}
+
+message PrepareForNextIterRequest {
+  bool is_last_iter_valid = 1;
+  string reason = 2;
+}
+
+message PrepareForNextIterResponse {
+  string result = 1;
+}
+
+message NotifyLeaderMoveToNextIterRequest {
+  uint32 rank = 1;
+  bool is_last_iter_valid = 2;
+  uint64 iter_num = 3;
+  string reason = 4;
+}
+
+message NotifyLeaderMoveToNextIterResponse {
+  string result = 1;
+}
+
+message MoveToNextIterRequest {
+  bool is_last_iter_valid = 1;
+  uint64 last_iter_num = 2;
+  string reason = 3;
+}
+
+message MoveToNextIterResponse {
+  string result = 1;
+}
+
+message EndLastIterRequest {
+  uint64 last_iter_num = 1;
+}
+
+message EndLastIterResponse {
+  string result = 1;
 }

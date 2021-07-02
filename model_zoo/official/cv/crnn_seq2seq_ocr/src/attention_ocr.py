@@ -24,7 +24,7 @@ import mindspore.nn as nn
 import mindspore.ops.operations as P
 import mindspore.common.dtype as mstype
 from mindspore import context, Tensor
-from mindspore.nn.loss.loss import _Loss
+from mindspore.nn.loss.loss import Loss
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.context import ParallelMode
@@ -34,7 +34,7 @@ from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from src.seq2seq import Encoder, Decoder
 
 
-class NLLLoss(_Loss):
+class NLLLoss(Loss):
     def __init__(self, reduction='mean'):
         super(NLLLoss, self).__init__(reduction)
         self.one_hot = P.OneHot()
@@ -60,14 +60,23 @@ class AttentionOCRInfer(nn.Cell):
                                max_length=max_length,
                                dropout_p=dropout_p)
 
+        self.max_length = max_length
+
     def construct(self, img, decoder_input, decoder_hidden):
         '''
         get token output
         '''
         encoder_outputs = self.encoder(img)
-        decoder_output, decoder_hidden, decoder_attention = self.decoder(
-            decoder_input, decoder_hidden, encoder_outputs)
-        return decoder_output, decoder_hidden, decoder_attention
+        batch_decoded_label = []
+
+        for _ in range(self.max_length):
+            decoder_output, decoder_hidden, _ = self.decoder(decoder_input, decoder_hidden, encoder_outputs)
+            topi = P.Argmax()(decoder_output)
+            ni = P.ExpandDims()(topi, 1)
+            decoder_input = ni
+            batch_decoded_label.append(topi)
+
+        return batch_decoded_label
 
 
 class AttentionOCR(nn.Cell):

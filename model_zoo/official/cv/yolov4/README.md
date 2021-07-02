@@ -243,6 +243,7 @@ other datasets need to use the same format as MS COCO.
 ```text
 └─yolov4
   ├─README.md
+  ├─README_CN.md
   ├─mindspore_hub_conf.py             # config for mindspore hub
   ├─scripts
     ├─run_standalone_train.sh         # launch standalone training(1p) in ascend
@@ -263,7 +264,6 @@ other datasets need to use the same format as MS COCO.
     ├─util.py                         # util function
     ├─yolo.py                         # yolov4 network
     ├─yolo_dataset.py                 # create dataset for YOLOV4
-
   ├─eval.py                           # evaluate val results
   ├─test.py#                          # evaluate test results
   └─train.py                          # train net
@@ -488,11 +488,12 @@ overall performance
 If you want to infer the network on Ascend 310, you should convert the model to MINDIR:
 
 ```python
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT] --keep_detect [Bool]
 ```
 
 The ckpt_file parameter is required,
 `EXPORT_FORMAT` should be in ["AIR", "ONNX", "MINDIR"]
+`keep_detect` keep the detect module or not, default: True
 
 ## [Inference Process](#contents)
 

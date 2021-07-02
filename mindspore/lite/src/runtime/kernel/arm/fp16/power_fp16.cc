@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp16/power_fp16.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -69,7 +68,7 @@ int PowerFp16CPUKernel::GetExpData() {
   return RET_OK;
 }
 
-int PowerImplFp16(void *cdata, int task_id) {
+int PowerImplFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<PowerFp16CPUKernel *>(cdata);
   auto ret = kernel->RunImpl(task_id);
   if (ret != RET_OK) {
@@ -87,8 +86,7 @@ int PowerFp16CPUKernel::Run() {
       return ret;
     }
   }
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(PowerImplFp16, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_, PowerImplFp16, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PowerFp16CPUKernel error: " << ret;
     return RET_ERROR;
@@ -115,7 +113,12 @@ int PowerFp16CPUKernel::RunImpl(int task_id) {
   } else {
     cur_exp = exp_data_ + stride * task_id;
   }
-  PowerFp16(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
+  auto error_code =
+    PowerFp16(x_addr + stride * task_id, cur_exp, output_addr + stride * task_id, len, scale_, shift_, broadcast);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Power Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

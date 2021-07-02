@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,18 +23,18 @@
 
 namespace mindspore::lite {
 /// \brief CpuDeviceInfo defined for CPU's configuration information.
-typedef struct {
+typedef struct CpuDeviceInfo {
   bool enable_float16_ = false; /**< prior enable float16 inference */
   CpuBindMode cpu_bind_mode_ = MID_CPU;
 } CpuDeviceInfo;
 
 /// \brief GpuDeviceInfo defined for GPU's configuration information.
-typedef struct {
+typedef struct GpuDeviceInfo {
   bool enable_float16_ = false; /**< prior enable float16 inference */
 } GpuDeviceInfo;
 
 /// \brief NpuDeviceInfo defined for NPU's configuration information.
-typedef struct {
+typedef struct NpuDeviceInfo {
   int frequency_ = 3; /**< npu frequency inference, low 1, medium 2, high 3, extreme 4, other values will be set to 3 */
 } NpuDeviceInfo;
 
@@ -51,6 +51,7 @@ struct DeviceContext {
   DeviceInfo device_info_;
   std::string provider_{};
   std::string provider_device_{};
+  AllocatorPtr allocator_ = nullptr;
 };
 
 /// \brief Context defined for holding environment variables during runtime.
@@ -65,6 +66,7 @@ struct Context {
 #else
   DeviceContextVector device_list_;
 #endif  // NOT_USE_STL
+  DelegatePtr delegate = nullptr;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

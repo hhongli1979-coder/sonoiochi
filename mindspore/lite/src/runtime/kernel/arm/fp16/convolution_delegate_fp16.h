@@ -47,6 +47,34 @@ class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
     fp16_conv_kernel_->set_name(name_);
     return fp16_conv_kernel_->Run();
   }
+  int Eval() override {
+    InnerKernel::Eval();
+    return fp16_conv_kernel_->Eval();
+  }
+  int Train() override {
+    InnerKernel::Train();
+    return fp16_conv_kernel_->Train();
+  }
+  void SetTrainable(bool trainable) override {
+    InnerKernel::SetTrainable(trainable);
+    return fp16_conv_kernel_->SetTrainable(trainable);
+  }
+
+  void set_in_tensor(lite::Tensor *in_tensor, int index) override {
+    MS_ASSERT(index < in_tensors_.size());
+    this->in_tensors_[index] = in_tensor;
+    if (fp16_conv_kernel_ != nullptr) {
+      fp16_conv_kernel_->set_in_tensor(in_tensor, index);
+    }
+  }
+
+  void set_out_tensor(lite::Tensor *out_tensor, int index) override {
+    MS_ASSERT(index < out_tensors_.size());
+    this->out_tensors_[index] = out_tensor;
+    if (fp16_conv_kernel_ != nullptr) {
+      fp16_conv_kernel_->set_out_tensor(out_tensor, index);
+    }
+  }
 
  private:
   uint8_t need_free_ = 0b00;

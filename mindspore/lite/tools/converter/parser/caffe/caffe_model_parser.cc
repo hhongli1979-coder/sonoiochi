@@ -32,6 +32,7 @@
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
+using mindspore::lite::converter::FmkType_CAFFE;
 namespace mindspore::lite {
 namespace {
 namespace {
@@ -66,10 +67,10 @@ CaffeModelParser::CaffeModelParser() = default;
 
 CaffeModelParser::~CaffeModelParser() = default;
 
-FuncGraphPtr CaffeModelParser::Parse(const converter::Flags &flag) {
-  auto model_file = flag.modelFile;
-  auto weight_file = flag.weightFile;
-  quant_type_ = flag.quantType;
+FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag) {
+  auto model_file = flag.model_file_;
+  auto weight_file = flag.weight_file_;
+  quant_type_ = flag.quant_type_;
   STATUS status = InitOriginModel(model_file, weight_file);
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -97,12 +98,14 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::Flags &flag) {
   res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_CAFFE)));
   std::set<FuncGraphPtr> all_func_graphs = {};
   GetAllFuncGraph(res_graph_, &all_func_graphs);
-  if (PostAdjust(all_func_graphs) != RET_OK) {
+  if ((status = CommonAnfAdjust(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  status = WeightFormatTransform(res_graph_);
-  if (status != RET_OK) {
+  if ((status = WeightFormatTransform(res_graph_)) != RET_OK) {
+    MS_LOG(ERROR) << "WeightFormatTransform failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
   return res_graph_;
@@ -305,14 +308,14 @@ STATUS CaffeModelParser::InitOriginModel(const std::string &model_file, const st
     return RET_INPUT_PARAM_INVALID;
   }
 
-  status = ReadProtoFromText((const char *)model_file.c_str(), &caffe_model_);
+  status = ReadProtoFromText(model_file, &caffe_model_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read prototxt file failed, model path: " << model_file;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return RET_ERROR;
   }
 
-  status = ReadProtoFromBinaryFile((const char *)weight_file.c_str(), &caffe_weight_);
+  status = ReadProtoFromBinaryFile(weight_file, &caffe_weight_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read caffemodel file failed, model path: " << weight_file;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -438,7 +441,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
       return RET_NOT_FIND_OP;
     }
     auto cnode = nodes_.find(*caffeInspector.GetGraphOutput().begin())->second;
-    if (nullptr == cnode) {
+    if (cnode == nullptr) {
       MS_LOG(ERROR) << "Can't find input node.";
       return RET_NOT_FIND_OP;
     }
@@ -601,5 +604,5 @@ std::string CaffeModelParser::GetOriginLayerName(const std::string &layer_name) 
   }
   return layer.name();
 }
-REG_MODEL_PARSER(CAFFE, LiteModelParserCreator<CaffeModelParser>)
+REG_MODEL_PARSER(FmkType_CAFFE, LiteModelParserCreator<CaffeModelParser>)
 }  // namespace mindspore::lite

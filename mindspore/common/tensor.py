@@ -344,19 +344,67 @@ class Tensor(Tensor_):
         """
         Getitem from the Tensor with the index.
 
+        Note:
+            Tensor.item returns a Tensor scalar instead of a Python scalar.
+
         Args:
             index (Union[None, int, tuple(int)]): The index in Tensor. Default: None.
 
         Returns:
-            Tensor getitem by index whose dtype is int or tuple with int. If index is None,
-            the `item` API can only convert an array of size 1 to a Python scalar.
+            A Tensor scalar, dtype is the same with the original Tensor.
+
+        Raises:
+            ValueError: If the length of the `index` is not euqal to self.ndim.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1,2,3],[4,5,6]], dtype=np.float32))
+            >>> x = x.item((0,1))
+            >>> print(x)
+            2.0
 
         """
         output = tensor_operator_registry.get('item')(self, index)
         return output
 
     def itemset(self, *args):
-        """Setitem from the Tensor with the index."""
+        r"""
+        Insert scalar into a tensor (scalar is cast to tensor’s dtype, if possible).
+
+        There must be at least 1 argument, and define the last argument as item.
+        Then, tensor.itemset(\*args) is equivalent to :math:`tensor[args] = item`.
+
+        Args:
+            args (Union[(Number), (int/tuple(int), Number)]): The arguments that
+                specify the index and value. If `args` contain one argument (a scalar),
+                it is only used in case tensor is of size 1. If `args` contain two
+                arguments, the last argument is the value to be set and must be a
+                scalar, the first argument specifies a single tensor element location.
+                It is either an int or a tuple.
+
+        Returns:
+            A new Tensor, with value set by :math:`tensor[args] = item`.
+
+        Raises:
+            ValueError: If the length of the first argument is not euqal to self.ndim.
+            IndexError: If only one argument is provided, and the original Tensor is not scalar.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1,2,3],[4,5,6]], dtype=np.float32))
+            >>> x = x.itemset((0,1), 4)
+            >>> print(x)
+            [[1. 4. 3.]
+            [4. 5. 6.]]
+        """
         output = tensor_operator_registry.get('itemset')(self, *args)
         return output
 
@@ -491,7 +539,18 @@ class Tensor(Tensor_):
             keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
 
         Returns:
-            Tensor, has the same data type as x.
+            Tensor, has the same data type as input tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+            >>> output = input_x.mean()
+            >>> print(output)
+            2.0
         """
         self.init_check()
         if axis is None:
@@ -839,7 +898,7 @@ class Tensor(Tensor_):
             >>> import numpy as np
             >>> from mindspore import Tensor
             >>> a = Tensor(np.ones((3,3)).astype("float32"))
-            >>> output = a.cumsum()
+            >>> output = a.cumsum(axis=0)
             >>> print(output)
             [[1. 1. 1.]
             [2. 2. 2.]
@@ -1001,7 +1060,6 @@ class Tensor(Tensor_):
 
         Raises:
             TypeError: If input arguments have types not specified above.
-            ValueError: If `shape` has entries < 0.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1136,6 +1194,21 @@ class Tensor(Tensor_):
             shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter. Default: None.
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice. Default: None.
+
+        Returns:
+            Initialized Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import mindspore.common.initializer as init
+            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
+            >>> out = x.init_data()
+            >>> print(out)
+            [[1. 1.]
+             [1. 1.]]
         """
         if self.init is None:
             raise TypeError("init_data must be set Tensor.init, init can't be None")
@@ -1196,6 +1269,21 @@ class Tensor(Tensor_):
             shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter. Default: None.
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice. Default: None.
+
+        Returns:
+            Initialized Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import mindspore.common.initializer as init
+            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
+            >>> out = x.to_tensor()
+            >>> print(out)
+            [[1. 1.]
+             [1. 1.]]
         """
         logger.warning("WARN_DEPRECATED: The usage of to_tensor is deprecated."
                        " Please use init_data")
@@ -1354,7 +1442,7 @@ class Tensor(Tensor_):
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> x = Tensor(np.eye(3))
+            >>> x = Tensor(np.eye(3, dtype=np.float32))
             >>> print(x.trace())
             3.0
         """
@@ -1464,8 +1552,7 @@ class Tensor(Tensor_):
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13],
-                [20, 21, 22, 23], [30, 31, 32, 33]]
+            >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13], [20, 21, 22, 23], [30, 31, 32, 33]]
             >>> x = Tensor(np.array([2, 3, 1, 0]))
             >>> print(x.choose(choices))
             [20 31 12  3]
@@ -1592,7 +1679,7 @@ class Tensor(Tensor_):
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> input_x = Tensor(np.array([1., 2., 3., 4.]))
+            >>> input_x = Tensor(np.array([1., 2., 3., 4.], np.float32))
             >>> output = input_x.var()
             >>> print(output)
             1.25
@@ -1651,7 +1738,7 @@ class Tensor(Tensor_):
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> input_x = Tensor(np.array([1., 2., 3., 4.]))
+            >>> input_x = Tensor(np.array([1, 2, 3, 4], dtype=np.float32))
             >>> output = input_x.std()
             >>> print(output)
             1.118034
@@ -1697,10 +1784,10 @@ class Tensor(Tensor_):
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> input_x = Tensor(np.array([-1, 0, 1]).astype('int32'))
+            >>> input_x = Tensor(np.array([-1, 0, 1]).astype(np.float32))
             >>> print(input_x.sum())
-            0
-            >>> input_x = Tensor(np.arange(10).reshape(2, 5).astype('float32'))
+            0.0
+            >>> input_x = Tensor(np.arange(10).reshape(2, 5).astype(np.float32))
             >>> print(input_x.sum(axis=1))
             [10. 35.]
         """
@@ -1716,7 +1803,7 @@ class Tensor(Tensor_):
 
         input_x = self.astype(mstype.int32) if self.dtype == mstype.bool_ else self
         if 0 in self.shape:
-            input_x = Tensor([0], self.dtype)
+            input_x = tensor_operator_registry.get('make_tensor')([0], self.dtype)
         res = tensor_operator_registry.get('sum')(bool(keepdims))(input_x, axis)
         if initial is not None:
             res += initial

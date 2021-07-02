@@ -25,43 +25,8 @@
 #include "minddata/dataset/util/wait_post.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 
-#define TYPE_OFFSET 2
-#define UNI_MAX 255
-
 namespace mindspore {
 namespace dataset {
-// Builder constructor.  Creates the builder object.
-RandomDataOp::Builder::Builder()
-    : builder_data_schema_(nullptr),
-      builder_num_workers_(0),
-      builder_op_connector_size_(0),
-      builder_rows_per_buffer_(0),
-      builder_total_rows_(0) {
-  // Some arguments to the RandomDataOp have a default argument that is taken from the config.
-  // The user may override these defaults by using the builder set methods.
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_num_workers_ = cfg->num_parallel_workers();
-  builder_op_connector_size_ = cfg->op_connector_size();
-}
-
-// The build method that produces the instantiated RandomDataOp as a shared pointer
-Status RandomDataOp::Builder::Build(std::shared_ptr<RandomDataOp> *out_op) {
-  RETURN_IF_NOT_OK(SanityCheck());
-
-  *out_op = std::make_shared<RandomDataOp>(builder_num_workers_, builder_op_connector_size_, builder_total_rows_,
-                                           std::move(builder_data_schema_));
-
-  return Status::OK();
-}
-
-// Check if the required parameters are set by the builder.
-Status RandomDataOp::Builder::SanityCheck() const {
-  // There actually is no required arguments for the random data op at all.
-  // Some arguments are preset with global values from config, and if they are not given by the user
-  // then we create them randomly.  Leaving this function here for consistency with other operators.
-  return Status::OK();
-}
-
 // Constructor for RandomDataOp
 RandomDataOp::RandomDataOp(int32_t num_workers, int32_t op_connector_size, int64_t total_rows,
                            std::unique_ptr<DataSchema> data_schema)
@@ -103,6 +68,7 @@ void RandomDataOp::Print(std::ostream &out, bool show_all) const {
 
 // Helper function to produce a default/random schema if one didn't exist
 void RandomDataOp::GenerateSchema() {
+  const int32_t kTypeOffset = 2;
   // To randomly create a schema, we need to choose:
   // a) how many columns
   // b) the type of each column
@@ -118,7 +84,7 @@ void RandomDataOp::GenerateSchema() {
     // For each column:
     // - choose a datatype
     // - generate a shape that randomly chooses the number of dimensions and the dimension values.
-    DataType::Type newType = static_cast<DataType::Type>(GenRandomInt(1, DataType::NUM_OF_TYPES - TYPE_OFFSET));
+    DataType::Type newType = static_cast<DataType::Type>(GenRandomInt(1, DataType::NUM_OF_TYPES - kTypeOffset));
     int32_t rank = GenRandomInt(1, kMaxRank);
     std::vector<dsize_t> dims;
     for (int32_t d = 0; d < rank; d++) {
@@ -144,7 +110,7 @@ void RandomDataOp::GenerateSchema() {
 // provide the master loop that drives the logic for performing the work.
 Status RandomDataOp::operator()() {
   CHECK_FAIL_RETURN_UNEXPECTED(total_rows_ >= num_workers_,
-                               "RandomDataOp expects total_rows < num_workers. total_row=" +
+                               "RandomDataOp expects total_rows < num_workers. Try adjust num_workers, total_row=" +
                                  std::to_string(total_rows_) + ", num_workers=" + std::to_string(num_workers_) + " .");
 
   // If the amount of workers we have exceeds the number of rows to produce, then we'll have
@@ -297,7 +263,7 @@ Status RandomDataOp::WorkerEntry(int32_t worker_id) {
 // A helper function to create random data for the row
 Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
   if (new_row == nullptr) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Missing tensor row output");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "[Internal ERROR] Missing tensor row output.");
   }
 
   // Create a tensor for each column, then add the tensor to the row
@@ -321,7 +287,7 @@ Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
 
     // Generate a random byte of data.  This may cause some funny data for things like doubles,floats, bools
     // however the random data op is not too concerned about the physical data itself.
-    std::uniform_int_distribution<uint8_t> uniDist(0, UNI_MAX);
+    std::uniform_int_distribution<uint8_t> uniDist(0, UINT8_MAX);
     uint8_t random_byte = uniDist(rand_gen_);
 
     // Now, create a chunk of memory for the entire tensor and copy this byte in repeatedly.

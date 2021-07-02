@@ -23,6 +23,7 @@
 #include <vector>
 #include <memory>
 #include "ir/dtype/type_id.h"
+#include "common/file_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,11 +46,24 @@ Flags::Flags() {
   AddFlag(&Flags::bitNumIn, "bitNum", "Weight quantization bitNum", "8");
   AddFlag(&Flags::quantWeightSizeStr, "quantWeightSize", "Weight quantization size threshold", "0");
   AddFlag(&Flags::quantWeightChannelStr, "quantWeightChannel", "Channel threshold for weight quantization", "16");
-  AddFlag(&Flags::configFile, "configFile", "Configuration for post-training, offline split op to parallel", "");
+  AddFlag(&Flags::configFile, "configFile",
+          "Configuration for post-training, offline split op to parallel,"
+          "disable op fusion ability and set plugin so path",
+          "");
+  AddFlag(&Flags::saveFP16Str, "fp16",
+          "Serialize const tensor in Float16 data type, only effective for const tensor in Float32 data type. on | off",
+          "off");
   AddFlag(&Flags::trainModelIn, "trainModel",
           "whether the model is going to be trained on device. "
           "true | false",
           "false");
+  AddFlag(&Flags::dec_key, "decryptKey",
+          "The key used to decrypt the file, expressed in hexadecimal characters. Only valid when fmkIn is 'MINDIR'",
+          "");
+  AddFlag(&Flags::dec_mode, "decryptMode",
+          "Decryption method for the MindIR file. Only valid when dec_key is set."
+          "AES-GCM | AES-CBC",
+          "AES-GCM");
 }
 
 int Flags::InitInputOutputDataType() {
@@ -96,12 +110,12 @@ int Flags::InitFmk() {
   } else if (this->fmkIn == "TF") {
     this->fmk = FmkType_TF;
   } else {
-    std::cerr << "INPUT ILLEGAL: fmk must be TF|TFLITE|CAFFE|MINDIR|ONNX";
+    std::cerr << "INPUT ILLEGAL: fmk must be TF|TFLITE|CAFFE|MINDIR|ONNX" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->fmk != FmkType_CAFFE && !weightFile.empty()) {
-    std::cerr << "INPUT ILLEGAL: weightFile is not a valid flag";
+    std::cerr << "INPUT ILLEGAL: weightFile is not a valid flag" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
@@ -115,27 +129,27 @@ bool Flags::IsValidNum(const std::string &str, int *num) {
 
 int Flags::QuantParamInputCheck() {
   if (!Flags::IsValidNum(this->quantWeightChannelStr, &this->quantWeightChannel)) {
-    std::cerr << "quantWeightChannel should be a valid number.";
+    std::cerr << "quantWeightChannel should be a valid number." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   if (this->quantWeightChannel < 0) {
-    std::cerr << "quantWeightChannel should be greater than or equal to zero.";
+    std::cerr << "quantWeightChannel should be greater than or equal to zero." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   if (!Flags::IsValidNum(this->quantWeightSizeStr, &this->quantWeightSize)) {
-    std::cerr << "quantWeightSize should be a valid number.";
+    std::cerr << "quantWeightSize should be a valid number." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   if (this->quantWeightSize < 0) {
-    std::cerr << "quantWeightSize should be greater than or equal to zero.";
+    std::cerr << "quantWeightSize should be greater than or equal to zero." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   if (!Flags::IsValidNum(this->bitNumIn, &this->bitNum)) {
-    std::cerr << "bitNum should be a valid number.";
+    std::cerr << "bitNum should be a valid number." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   if (this->bitNum <= 0 || this->bitNum > 16) {
-    std::cerr << "bitNum should be greater than zero and lesser than 16 currently.";
+    std::cerr << "bitNum should be greater than zero and lesser than 16 currently." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
@@ -149,7 +163,7 @@ int Flags::InitQuantParam() {
   } else if (this->quantTypeStr.empty()) {
     this->quantType = QuantType_QUANT_NONE;
   } else {
-    std::cerr << "INPUT ILLEGAL: quantType must be WeightQuant|PostTraining";
+    std::cerr << "INPUT ILLEGAL: quantType must be WeightQuant|PostTraining" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
@@ -163,21 +177,21 @@ int Flags::InitTrainModel() {
   } else if (this->trainModelIn == "false") {
     this->trainModel = false;
   } else {
-    std::cerr << "INPUT ILLEGAL: trainModel must be true|false ";
+    std::cerr << "INPUT ILLEGAL: trainModel must be true|false " << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->trainModel) {
     if (this->fmk != FmkType_MS) {
-      std::cerr << "INPUT ILLEGAL: train model converter supporting only MINDIR format";
+      std::cerr << "INPUT ILLEGAL: train model converter supporting only MINDIR format" << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
     if ((this->inputDataType != TypeId::kNumberTypeFloat32) && (this->inputDataType != TypeId::kTypeUnknown)) {
-      std::cerr << "INPUT ILLEGAL: train model converter supporting only FP32 input tensors";
+      std::cerr << "INPUT ILLEGAL: train model converter supporting only FP32 input tensors" << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
     if ((this->outputDataType != TypeId::kNumberTypeFloat32) && (this->outputDataType != TypeId::kTypeUnknown)) {
-      std::cerr << "INPUT ILLEGAL: train model converter supporting only FP32 output tensors";
+      std::cerr << "INPUT ILLEGAL: train model converter supporting only FP32 output tensors" << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
   }
@@ -188,7 +202,10 @@ int Flags::InitConfigFile() {
   auto plugins_path_str = GetStrFromConfigFile(this->configFile, "plugin_path");
   if (!plugins_path_str.empty()) {
     const char *delimiter = ";";
-    this->pluginsPath = SplitStringToVector(plugins_path_str, *delimiter);
+    auto relative_path = SplitStringToVector(plugins_path_str, *delimiter);
+    for (size_t i = 0; i < relative_path.size(); i++) {
+      this->pluginsPath.push_back(RealPath(relative_path[i].c_str()));
+    }
   }
 
   auto disable_fusion_flag = GetStrFromConfigFile(this->configFile, "disable_fusion");
@@ -198,16 +215,12 @@ int Flags::InitConfigFile() {
     } else if (disable_fusion_flag == "off") {
       this->disableFusion = false;
     } else {
-      std::cerr << "CONFIG SETTING ILLEGAL: disable_fusion should be on/off";
+      std::cerr << "CONFIG SETTING ILLEGAL: disable_fusion should be on/off" << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
   }
 
-  if (CheckOfflineParallelConfig(this->configFile, &parallel_compute_rates_, &parallel_devices_)) {
-    this->parallelMode = true;
-  } else {
-    this->parallelMode = false;
-  }
+  (void)CheckOfflineParallelConfig(this->configFile, &parallel_split_config_);
   return RET_OK;
 }
 
@@ -220,7 +233,7 @@ int Flags::Init(int argc, const char **argv) {
   Option<std::string> err = this->ParseFlags(argc, argv);
 
   if (err.IsSome()) {
-    std::cerr << err.Get();
+    std::cerr << err.Get() << std::endl;
     std::cerr << this->Usage() << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
@@ -230,11 +243,11 @@ int Flags::Init(int argc, const char **argv) {
     return RET_SUCCESS_EXIT;
   }
   if (this->modelFile.empty()) {
-    std::cerr << "INPUT MISSING: model file path is necessary";
+    std::cerr << "INPUT MISSING: model file path is necessary" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   if (this->outputFile.empty()) {
-    std::cerr << "INPUT MISSING: output file path is necessary";
+    std::cerr << "INPUT MISSING: output file path is necessary" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
@@ -244,73 +257,78 @@ int Flags::Init(int argc, const char **argv) {
 
   if (this->outputFile.rfind('/') == this->outputFile.length() - 1 ||
       this->outputFile.rfind('\\') == this->outputFile.length() - 1) {
-    std::cerr << "INPUT ILLEGAL: outputFile must be a valid file path";
+    std::cerr << "INPUT ILLEGAL: outputFile must be a valid file path" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->fmkIn.empty()) {
-    std::cerr << "INPUT MISSING: fmk is necessary";
+    std::cerr << "INPUT MISSING: fmk is necessary" << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   if (!this->configFile.empty()) {
     ret = InitConfigFile();
     if (ret != RET_OK) {
-      std::cerr << "Init config file failed.";
+      std::cerr << "Init config file failed." << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
   }
 
+  if (saveFP16Str == "on") {
+    saveFP16 = true;
+  } else if (saveFP16Str == "off") {
+    saveFP16 = false;
+  } else {
+    std::cerr << "Init save_fp16 failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+
   ret = InitInputOutputDataType();
   if (ret != RET_OK) {
-    std::cerr << "Init input output datatype failed.";
+    std::cerr << "Init input output datatype failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   ret = InitFmk();
   if (ret != RET_OK) {
-    std::cerr << "Init fmk failed.";
+    std::cerr << "Init fmk failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   ret = InitQuantParam();
   if (ret != RET_OK) {
-    std::cerr << "Init quant param failed.";
+    std::cerr << "Init quant param failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   ret = InitTrainModel();
   if (ret != RET_OK) {
-    std::cerr << "Init train model failed.";
+    std::cerr << "Init train model failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
   return RET_OK;
 }
 
-bool CheckOfflineParallelConfig(const std::string &file, std::vector<int64_t> *compute_rates,
-                                std::vector<std::string> *parallel_devices) {
+bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config) {
   // device: [device0 device1] ---> {cpu, gpu}
   // computeRate: [x: y] x >=0 && y >=0 && x/y < 10
-  std::string compute_rate_key = "computeRate";
-  std::string device0_key = "device0";
-  std::string device1_key = "device1";
-  std::vector<std::string> devices = {"cpu", "gpu"};
-  auto compute_rate_result = GetStrFromConfigFile(file, compute_rate_key);
+  std::vector<std::string> config_devices = {"cpu", "gpu", "npu"};
+  auto compute_rate_result = GetStrFromConfigFile(file, kComputeRate);
   if (compute_rate_result.empty()) {
     return false;
   }
-  std::string device0_result = GetStrFromConfigFile(file, device0_key);
+  std::string device0_result = GetStrFromConfigFile(file, kSplitDevice0);
   if (device0_result.empty()) {
     return false;
   }
-  std::string device1_result = GetStrFromConfigFile(file, device1_key);
+  std::string device1_result = GetStrFromConfigFile(file, kSplitDevice1);
   if (device1_result.empty()) {
     return false;
   }
   bool device0_flag = false;
   bool device1_flag = false;
-  for (const auto &device : devices) {
+  for (const auto &device : config_devices) {
     if (device == device0_result) {
       device0_flag = true;
     }
@@ -324,26 +342,27 @@ bool CheckOfflineParallelConfig(const std::string &file, std::vector<int64_t> *c
   const char *delimiter = ";";
   std::vector<std::string> device_rates = SplitStringToVector(compute_rate_result, *delimiter);
   const char *colon = ":";
-
   for (const auto &device : device_rates) {
     std::vector<std::string> rate = SplitStringToVector(device, *colon);
-    compute_rates->push_back(std::stoi(rate.back()));
+    parallel_split_config->parallel_compute_rates_.push_back(std::stoi(rate.back()));
   }
-  if (compute_rates->size() != 2) {
+  if (parallel_split_config->parallel_compute_rates_.size() != 2) {
     return false;
   }
   int64_t bigger_rate = INT32_MIN;
   int64_t smaller_rate = INT32_MAX;
-  for (const auto &rate : *compute_rates) {
+  for (const auto &rate : parallel_split_config->parallel_compute_rates_) {
     bigger_rate = std::max(rate, bigger_rate);
     smaller_rate = std::min(rate, smaller_rate);
     if (rate <= 0 || rate > INT32_MAX) {
       return false;
     }
   }
-  parallel_devices->push_back(device0_result);
-  parallel_devices->push_back(device1_result);
-  // un suitable rate
+  parallel_split_config->parallel_devices_.push_back(device0_result);
+  parallel_split_config->parallel_devices_.push_back(device1_result);
+  // parall_split_type will extend by other user's attr
+  parallel_split_config->parallel_split_type_ = SplitByUserRatio;
+  // unsuitable rate
   return bigger_rate / smaller_rate <= kMaxSplitRatio;
 }
 

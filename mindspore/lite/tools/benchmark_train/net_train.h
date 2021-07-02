@@ -57,6 +57,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   NetTrainFlags() {
     // common
     AddFlag(&NetTrainFlags::model_file_, "modelFile", "Input model file", "");
+    AddFlag(&NetTrainFlags::bb_model_file_, "bbModelFile", "Backboine model for transfer session", "");
     AddFlag(&NetTrainFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     // MarkPerformance
     AddFlag(&NetTrainFlags::warm_up_loop_count_, "warmUpLoopCount", "Run warm up loop", 0);
@@ -71,6 +72,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
     AddFlag(&NetTrainFlags::enable_fp16_, "enableFp16", "Enable float16", false);
     AddFlag(&NetTrainFlags::loss_name_, "lossName", "loss layer name", "");
     AddFlag(&NetTrainFlags::inference_file_, "inferenceFile", "MS file to export inference model", "");
+    AddFlag(&NetTrainFlags::virtual_batch_, "virtualBatch", "use virtual batch", false);
   }
 
   ~NetTrainFlags() override = default;
@@ -79,11 +81,13 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   // common
   std::string model_file_;
   std::string in_data_file_;
+  std::string bb_model_file_;
   std::vector<std::string> input_data_list_;
   DataType in_data_type_;
   std::string in_data_type_in_ = "bin";
   int cpu_bind_mode_ = 1;
   bool enable_fp16_ = false;
+  bool virtual_batch_ = false;
   // MarkPerformance
   int num_threads_ = 1;
   int warm_up_loop_count_ = 0;
@@ -113,14 +117,15 @@ class MS_API NetTrain {
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
-
+  void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out);
   // call GenerateRandomData to fill inputTensors
   int GenerateInputData(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
 
   int GenerateRandomData(size_t size, void *data);
 
   int ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
-  int CreateAndRunNetwork(const std::string &filename, int train_session, int epochs, bool check_accuracy = true);
+  int CreateAndRunNetwork(const std::string &filename, const std::string &bb_filename, int train_session, int epochs,
+                          bool check_accuracy = true);
 
   int InitCallbackParameter();
 
@@ -192,11 +197,10 @@ class MS_API NetTrain {
     return meanError;
   }
 
-  int MarkPerformance(session::LiteSession *session);
-
-  int MarkAccuracy(session::LiteSession *lite_session, bool enforce_accuracy = true);
+  int MarkPerformance(const std::unique_ptr<session::LiteSession> &session);
+  int MarkAccuracy(const std::unique_ptr<session::LiteSession> &session, bool enforce_accuracy = true);
   int CompareOutput(const session::LiteSession &lite_session);
-  int SaveModels(session::LiteSession *session);
+  int SaveModels(const std::unique_ptr<session::LiteSession> &session);
   int CheckExecutionOfSavedModels();
   NetTrainFlags *flags_;
 

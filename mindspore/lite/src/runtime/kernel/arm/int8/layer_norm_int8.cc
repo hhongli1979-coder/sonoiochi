@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/int8/layer_norm_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -113,7 +112,7 @@ int LayerNormInt8CPUKernel::ReSize() {
   for (size_t i = param_->begin_params_axis_; i < shape.size(); ++i) {
     param_->params_inner_size_ *= shape.at(i);
   }
-  param_->op_parameter_.thread_num_ = MSMIN(param_->norm_outer_size_, context_->thread_num_);
+  param_->op_parameter_.thread_num_ = MSMIN(param_->norm_outer_size_, op_parameter_->thread_num_);
   return RET_OK;
 }
 
@@ -122,7 +121,7 @@ int LayerNormInt8CPUKernel::DoExecute(int task_id) {
   return RET_OK;
 }
 
-int LayerNormInt8Run(void *cdata, int task_id) {
+int LayerNormInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<LayerNormInt8CPUKernel *>(cdata);
   kernel->DoExecute(task_id);
   return RET_OK;
@@ -132,8 +131,7 @@ int LayerNormInt8CPUKernel::Run() {
   src_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data_c());
   dst_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
 
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(LayerNormInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, LayerNormInt8Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "LayerNormInt8Run error error_code[" << ret << "]";
     return ret;

@@ -31,15 +31,13 @@
 #include "src/executor.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
-#if SUPPORT_NPU
-#include "src/runtime/agent/npu/npu_manager.h"
-#include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
-#endif
+#include "include/delegate.h"
 #if GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #elif GPU_VULKAN
 #include "src/runtime/gpu/vulkan/vulkan_runtime.h"
 #endif
+#include "src/scheduler_cb.h"
 
 namespace mindspore {
 namespace lite {
@@ -74,6 +72,8 @@ class LiteSession : public session::LiteSession {
 
   void set_model(Model *model) { this->model_ = model; }
 
+  const std::vector<kernel::LiteKernel *> &get_kernels() const { return this->kernels_; }
+
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
 
@@ -85,6 +85,8 @@ class LiteSession : public session::LiteSession {
   int ConvertTensors(const lite::Model *model);
 
   void InitGraphInOutTensors(const lite::Model *model);
+
+  void IsolateOutputTensor();
 
   void InitGraphInputTensors(const lite::Model *model);
 
@@ -102,7 +104,7 @@ class LiteSession : public session::LiteSession {
 
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
-  int PrepareKernels(Model *model);
+  int PrepareKernels(Model *model, bool use_mindrt_run);
 
   static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
 
@@ -112,6 +114,8 @@ class LiteSession : public session::LiteSession {
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
   int InitGPURuntime();
+
+  bool IfUseMindrtExecutor();
 
  protected:
   InnerContext *context_ = nullptr;
@@ -131,20 +135,19 @@ class LiteSession : public session::LiteSession {
   std::vector<std::string> output_tensor_names_;
   // graph output tensor name -- output tensor
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
+  std::unordered_map<Tensor *, Tensor *> graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
   Executor *executor_ = nullptr;
   Model *model_ = nullptr;
-  std::atomic<bool> is_running_ = false;
+  std::atomic<bool> is_running_ = {false};
   bool is_train_session_ = false;
   friend class TransferSession;
-#if SUPPORT_NPU
-  NPUManager *npu_manager_ = nullptr;
-  NPUPassManager *npu_pass_manager_ = nullptr;
-#endif
 #if GPU_OPENCL
   opencl::OpenCLRuntimeWrapper *opencl_runtime_wrapper_{nullptr};
 #elif GPU_VULKAN
   gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime> *vk_runtime_wrap_{nullptr};
 #endif
+  std::unique_ptr<SchedulerCb> sched_cb_;
+  std::shared_ptr<Delegate> delegate_ = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

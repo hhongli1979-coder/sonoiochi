@@ -21,7 +21,6 @@
 #include "src/inner_kernel.h"
 #include "include/context.h"
 #include "nnacl/reshape_parameter.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::InnerContext;
 
@@ -41,14 +40,14 @@ class ReshapeInt8CPUKernel : public InnerKernel {
   int DoExecute(int task_id);
 
  private:
-  int64_t elements_num_;
-  int64_t count_unit_;
+  int64_t elements_num_ = 0;
+  int64_t count_unit_ = 0;
   int8_t *input_data_ = nullptr;
   int8_t *output_data_ = nullptr;
   ReshapeParameter *reshape_param_ = nullptr;
 };
 
-int ReshapeInt8Run(void *cdata, int task_id);
+int ReshapeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_

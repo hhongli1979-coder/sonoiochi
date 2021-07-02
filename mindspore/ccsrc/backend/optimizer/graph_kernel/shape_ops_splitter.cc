@@ -47,6 +47,8 @@ AnfNodePtr CloneCNode(const AnfNodePtr &anf_node) {
   ScopePtr scope = (anf_node->scope() != kDefaultScope) ? anf_node->scope() : kDefaultScope;
   node->set_scope(scope);
   node->set_kernel_info(cnode->kernel_info_ptr());
+  node->set_primal_attrs(cnode->primal_attrs());
+  node->set_primal_debug_infos(cnode->primal_debug_infos());
   return node;
 }
 
@@ -74,7 +76,7 @@ void SplitNode(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) {
 }
 }  // namespace
 
-bool ShapeOpsSplitter::IsMultiUserShapeOps(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) {
+bool ShapeOpsSplitter::IsMultiUserShapeOps(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) const {
   auto &users = mng->node_users();
   std::set<AnfNodePtr> user_set;
   std::transform(users[node].cbegin(), users[node].cend(), std::inserter(user_set, user_set.end()),

@@ -56,8 +56,11 @@ TEST_F(TestTransposeFp32, 10D) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Run();
+  auto ret = kernel->Init();
   EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
+
   float expect[24] = {1, 5, 9, 13, 17, 21, 2, 6, 10, 14, 18, 22, 3, 7, 11, 15, 19, 23, 4, 8, 12, 16, 20, 24};
   for (int i = 0; i < 24; ++i) {
     ASSERT_NEAR(out[i], expect[i], 0.001);
@@ -94,8 +97,11 @@ TEST_F(TestTransposeFp32, 10DSingleThread) {
   ASSERT_EQ(lite::RET_OK, ctx->Init());
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
-  auto ret = kernel->Run();
+  auto ret = kernel->Init();
   EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
+
   float expect[24] = {1, 5, 9, 13, 17, 21, 2, 6, 10, 14, 18, 22, 3, 7, 11, 15, 19, 23, 4, 8, 12, 16, 20, 24};
   for (int i = 0; i < 24; ++i) {
     ASSERT_NEAR(out[i], expect[i], 0.001);
@@ -126,7 +132,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes4) { /* 1x2x3x4 */
   }
   param->num_axes_ = 4;
   param->conjugate_ = false;
-  param->data_size_ = 24 * sizeof(float);
+  param->data_num_ = 24;
   for (int i = 0; i < 8; i++) {
     param->perm_[i] = perm[i];
     param->strides_[i] = strides[i];
@@ -158,7 +164,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes3) { /* 2x3x4 */
   }
   param->num_axes_ = 3;
   param->conjugate_ = false;
-  param->data_size_ = 24 * sizeof(float);
+  param->data_num_ = 24;
   for (int i = 0; i < 8; i++) {
     param->perm_[i] = perm[i];
     param->strides_[i] = strides[i];
@@ -190,7 +196,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes2) { /* 6x4 */
   }
   param->num_axes_ = 2;
   param->conjugate_ = false;
-  param->data_size_ = 24 * sizeof(float);
+  param->data_num_ = 24;
   for (int i = 0; i < 8; i++) {
     param->perm_[i] = perm[i];
     param->strides_[i] = strides[i];
@@ -220,7 +226,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_test5) { /* 1x2x3x2x2 */
   lite::Tensor input_tensor;
   input_tensor.set_data(input.data());
   input_tensor.set_shape(input_shape);
-  input_tensor.set_format(schema::Format_NHWC);
+  input_tensor.set_format(mindspore::NHWC);
   input_tensor.set_data_type(kNumberTypeFloat32);
   lite::Tensor perm_tensor(kNumberTypeInt32, {5});
   perm_tensor.set_data(perm);
@@ -228,7 +234,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_test5) { /* 1x2x3x2x2 */
   lite::Tensor output_tensor;
   output_tensor.set_data(output.data());
   output_tensor.set_shape(output_shape);
-  output_tensor.set_format(schema::Format_NHWC);
+  output_tensor.set_format(mindspore::NHWC);
   output_tensor.set_data_type(kNumberTypeFloat32);
   std::vector<lite::Tensor *> outputs_tensor;
   outputs_tensor.emplace_back(&output_tensor);
@@ -239,8 +245,11 @@ TEST_F(TestTransposeFp32, TransposeFp32_test5) { /* 1x2x3x2x2 */
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
   auto *kernel = creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(param), &ctx, desc);
-  ASSERT_NE(kernel, nullptr);
-  kernel->Run();
+  auto ret = kernel->Init();
+  EXPECT_EQ(0, ret);
+  ret = kernel->Run();
+  EXPECT_EQ(0, ret);
+
   for (int i = 0; i < 24; ++i) {
     std::cout << output[i] << " ";
   }

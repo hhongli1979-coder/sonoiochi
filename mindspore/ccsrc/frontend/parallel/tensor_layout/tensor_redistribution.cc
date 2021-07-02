@@ -63,8 +63,8 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
     if (constructor.ReshapeOP(shape.array()) == Status::FAILED) {
       return nullptr;
     } else {
-      (void)operator_vector.push_back(constructor.GetOperator());
-      (void)output_info_vector.push_back(std::make_pair(false, 0));
+      operator_vector.push_back(constructor.GetOperator());
+      output_info_vector.push_back(std::make_pair(false, 0));
     }
   }
   if (InferRedistribution(to_repeat, to_origin_, &operator_vector, &output_info_vector, is_cost_model) ==
@@ -107,7 +107,6 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
   MS_LOG(DEBUG) << "reshape from_ " << from_.ToString();
   MS_LOG(DEBUG) << "reshape to_ " << to_.ToString();
   // Step 2: Infer redistribution and insert operators
-  RedistributionOperatorInfer operator_infer(construct_op_flag_);
   OperatorVector operator_vector;
   OutPutInfoVector output_info_vector;
   if (InferRedistribution(from_layout, to_layout, &operator_vector, &output_info_vector, is_cost_model) !=
@@ -176,6 +175,8 @@ Status TensorRedistribution::InferReshape(const TensorLayout &from_layout, const
 Status TensorRedistribution::InferRedistribution(const TensorLayout &from_layout, const TensorLayout &to_layout,
                                                  OperatorVector *const operator_vector,
                                                  OutPutInfoVector *const output_info_vector, bool is_cost_model) {
+  MS_EXCEPTION_IF_NULL(operator_vector);
+  MS_EXCEPTION_IF_NULL(output_info_vector);
   RedistributionOperatorInfer operator_infer(construct_op_flag_);
   if (operator_infer.Init(from_layout, to_layout.tensor_map(), dev_list_, is_cost_model) == Status::FAILED) {
     MS_LOG(ERROR) << "Init operatorInfer failed";
@@ -238,7 +239,7 @@ Status TensorRedistribution::ComputeCost() {
   return Status::SUCCESS;
 }
 
-Status TensorRedistribution::ComputePermuteCost(double input_size, Shape attrs) {
+Status TensorRedistribution::ComputePermuteCost(double input_size, const Shape &attrs) {
   // Since AlltoAll is a virtual operator, the expanded operators are used here to compute cost.
   // communication cost = all_gather + reduce_scatter = before_slice_shape + after_slice_shape
   if (attrs.size() < TRANSFER_PERMUTE_ARGS_SIZE) {
@@ -248,21 +249,21 @@ Status TensorRedistribution::ComputePermuteCost(double input_size, Shape attrs) 
   forward_comm_cost_ += input_size * ALLTOALL_SCALE_FACTOR;
   backward_comm_cost_ += input_size * ALLTOALL_SCALE_FACTOR;
   comm_cost_ += COST_FACTOR * input_size * ALLTOALL_SCALE_FACTOR;
-  int32_t concat_dim = attrs[TRANSFER_PERMUTE_CONCAT_DIM_INDEX];
+  int64_t concat_dim = attrs[TRANSFER_PERMUTE_CONCAT_DIM_INDEX];
   if (concat_dim == 0) {
     // memory cost = all_gather
     computation_cost_ += input_size;
     memory_cost_ += input_size;
   } else {
     // memory cost = all_gather + split + concat
-    int32_t dev_num = attrs[TRANSFER_PERMUTE_DEV_NUM_INDEX];
+    int64_t dev_num = attrs[TRANSFER_PERMUTE_DEV_NUM_INDEX];
     computation_cost_ += (input_size + input_size * dev_num + input_size * dev_num);
     memory_cost_ += (input_size * dev_num + input_size * dev_num + input_size);
   }
   return Status::SUCCESS;
 }
 
-Status TensorRedistribution::ComputeConcatCost(double input_size, Shape attrs) {
+Status TensorRedistribution::ComputeConcatCost(double input_size, const Shape &attrs) {
   // communication cost = all_gather + reduce_scatter = before_slice_shape + after_slice_shape
   // computation cost = before_slice_shape
   if (attrs.size() < TRANSFER_CONCAT_ARGS_SIZE) {
@@ -274,7 +275,7 @@ Status TensorRedistribution::ComputeConcatCost(double input_size, Shape attrs) {
   forward_comm_cost_ += input_size * dev_num * ALLGATHER_REDUCESCATTER_SCALE_FACTOR;
   backward_comm_cost_ += input_size * ALLGATHER_REDUCESCATTER_SCALE_FACTOR;
   comm_cost_ += input_size * (dev_num + 1.0) * ALLGATHER_REDUCESCATTER_SCALE_FACTOR;
-  int32_t concat_dim = attrs[TRANSFER_CONCAT_TENSOR_DIM_INDEX];
+  int64_t concat_dim = attrs[TRANSFER_CONCAT_TENSOR_DIM_INDEX];
   if (concat_dim == 0) {
     // computation cost = all_gather
     computation_cost_ += input_size;

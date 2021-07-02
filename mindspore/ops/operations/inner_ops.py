@@ -205,7 +205,7 @@ class LambApplyOptimizerAssign(PrimitiveWithInfer):
     r"""
     Updates gradients by LAMB optimizer algorithm. Get the compute ratio.
 
-    The Lamb optimzier is proposed in `Large Batch Optimization for Deep Learning: Training BERT in 76 minutes
+    The Lamb optimizer is proposed in `Large Batch Optimization for Deep Learning: Training BERT in 76 minutes
     <https://arxiv.org/abs/1904.00962>`_.
 
     The updating formulas are as follows,
@@ -280,7 +280,7 @@ class LambApplyWeightAssign(PrimitiveWithInfer):
     r"""
     Updates gradients by LAMB optimizer algorithm. The weight update part.
 
-    The Lamb optimzier is proposed in `Large Batch Optimization for Deep Learning: Training BERT in 76 minutes
+    The Lamb optimizer is proposed in `Large Batch Optimization for Deep Learning: Training BERT in 76 minutes
     <https://arxiv.org/abs/1904.00962>`_.
 
     The updating formulas are as follows,
@@ -521,6 +521,7 @@ class AdamWeightDecay(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, use_locking=False):
+        self.add_prim_attr('side_effect_mem', True)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
     def infer_shape(self, var_shape, m_shape, v_shape, lr_shape, beta1_shape, beta2_shape,
@@ -532,8 +533,9 @@ class AdamWeightDecay(PrimitiveWithInfer):
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
                     epsilon_dtype, decay, grad_dtype):
-        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
+        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+        validator.check_scalar_or_tensor_types_same({"grad": grad_dtype}, [mstype.float16, mstype.float32], self.name)
 
         args = {"lr": lr_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype,
                 "decay": decay}

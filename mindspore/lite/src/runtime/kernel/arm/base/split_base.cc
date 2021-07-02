@@ -16,9 +16,8 @@
 #include "src/runtime/kernel/arm/base/split_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -36,15 +35,13 @@ int SplitBaseCPUKernel::Init() {
 
   return ReSize();
 }
-
-int SplitBaseCPUKernel::ReSize() {
-  auto in_tensor = in_tensors_.front();
-  auto input_shape = in_tensor->shape();
+int SplitBaseCPUKernel::CheckAndInitSplitParam(const lite::Tensor &in_tensor, SplitParameter *param) {
+  auto input_shape = in_tensor.shape();
 
   MS_ASSERT(param);
-  MS_ASSERT(input_shape.size() >= 1 && input_shape.size() <= SPLIT_STRIDES_SIZE);
+  MS_ASSERT(!input_shape.empty() && input_shape.size() <= SPLIT_STRIDES_SIZE);
   auto split_dim = param->split_dim_;
-  param->split_dim_ = split_dim >= 0 ? split_dim : in_tensors_.front()->shape().size() + split_dim;
+  param->split_dim_ = split_dim >= 0 ? split_dim : input_shape.size() + split_dim;
   param->strides_[input_shape.size() - 1] = 1;
   for (int i = input_shape.size() - 2; i >= 0; i--) {
     param->strides_[i] = param->strides_[i + 1] * input_shape.at(i + 1);
@@ -83,7 +80,19 @@ int SplitBaseCPUKernel::ReSize() {
     }
     param->split_sizes_[param->num_split_ - 1] = split_shape_end;
   }
+  return RET_OK;
+}
 
+int SplitBaseCPUKernel::ReSize() {
+  auto in_tensor = in_tensors_.front();
+  auto status = CheckAndInitSplitParam(*in_tensor, param);
+  if (RET_OK != status) {
+    MS_LOG(ERROR) << "CheckAndInitSplitParam failed";
+    return status;
+  }
+
+  // split_count means the previous dims num before split dim
+  // e.g. input dims is [1, 3, 4, 8], split axis is 2, num_split is 2, so split_count_ is 1*3, num_unit_ is 1*3*2
   num_unit_ = param->split_count_ * param->num_split_;
   thread_n_num_ = MSMIN(op_parameter_->thread_num_, num_unit_);
   if (thread_n_num_ != 0) {
@@ -107,7 +116,7 @@ int SplitBaseCPUKernel::Split(int task_id) {
   return RET_OK;
 }
 
-static int SplitRun(void *cdata, int task_id) {
+static int SplitRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto g_kernel = reinterpret_cast<SplitBaseCPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
@@ -126,8 +135,7 @@ int SplitBaseCPUKernel::Run() {
     output_ptr_.at(i) = output_tensor->data_c();
   }
 
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(SplitRun, this, thread_n_num_);
+  auto ret = ParallelLaunch(this->context_, SplitRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "split error error_code[" << ret << "]";
   }

@@ -14,15 +14,18 @@
 # ============================================================================
 
 """Generate bprop for comm ops"""
+from mindspore import Tensor
 import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.communication import get_rank, get_group_size
+from mindspore.parallel._utils import _get_enable_parallel_optimizer
 from .. import operations as P
 from ...common.tensor import RowTensor
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations.comm_ops import (AllGather, _MiniStepAllGather, _HostAllGather, AllReduce, _AlltoAll, Broadcast,
                                    _GetTensorSlice, _MirrorOperator, _MirrorMiniStepOperator, ReduceOp,
-                                   ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, AllSwap)
+                                   ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, AllSwap,
+                                   _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator, _MicroStepAllGather)
 from .grad_base import bprop_getters
 from ..operations._inner_ops import Send, Receive
 
@@ -84,11 +87,11 @@ def get_bprop_send(self):
     """Generate bprop for Send."""
     shape = self.get_attr_dict()["shape"]
     dtype = self.get_attr_dict()["dtype"]
-    send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group)
-    send_grad.add_prim_attr("backward", True)
+    send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group_back)
+    virtual_input = Tensor(0.0, dtype)
 
     def bprop(x, out, dout):
-        dx = send_grad()
+        dx = send_grad(virtual_input)
         return (dx,)
     return bprop
 
@@ -96,14 +99,18 @@ def get_bprop_send(self):
 @bprop_getters.register(Receive)
 def get_bprop_receive(self):
     """Generate bprop for Receive."""
-    receive_grad = Send(self.tag, self.rank, self.group)
-    receive_grad.add_prim_attr("backward", True)
+    receive_grad = Send(self.tag, self.rank, self.group_back)
     depend = P.Depend()
     cast = P.Cast()
+    out_tensor = Tensor(0.0, mstype.float16)
+    is_opt_shard = _get_enable_parallel_optimizer()
 
     def bprop(x, out, dout):
         send_out = receive_grad(dout)
-        dx = depend(cast(zeros_like(x), F.dtype(x)), send_out)
+        if is_opt_shard:
+            dx = depend(F.zeros_like(x), send_out)
+        else:
+            dx = depend(cast(out_tensor, F.dtype(x)), send_out)
         return (dx,)
     return bprop
 
@@ -113,6 +120,83 @@ def get_bprop_virtual_add(self):
     """Generate bprop for _VirtualAdd"""
     def bprop(x, grad_accu, out, dout):
         return (dout + grad_accu, zeros_like(grad_accu))
+    return bprop
+
+
+@bprop_getters.register(_VirtualAssignAdd)
+def get_bprop_virtual_assign_add(self):
+    """Generate bprop for VirtualAssignAdd."""
+    assign_add = P.AssignAdd()
+    cast = P.Cast()
+    dtype = P.DType()
+    out_tensor = Tensor(0.0, mstype.float16)
+
+    def bprop(x, y, out, dout):
+        temp = assign_add(y, dout)
+        return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), temp)
+
+    return bprop
+
+
+@bprop_getters.register(_VirtualAccuGrad)
+def get_bprop_virtual_accu_grad(self):
+    """Generate bprop for VirtualAccuGrad."""
+    cast = P.Cast()
+    dtype = P.DType()
+    out_tensor = Tensor(0.0, mstype.float16)
+
+    def bprop(x, y, out, dout):
+        return (F.depend(y, dout), cast(out_tensor, dtype(y)))
+
+    return bprop
+
+
+@bprop_getters.register(_MirrorMicroStepOperator)
+def get_bprop_mirror_micro_step_operator(self):
+    """
+    Backpropagator for _MirrorMicroStepOperator, do allreduce or allgather for the devices in the group,
+    allgather for sparse feature.
+    """
+    group = self.group
+    dev_num = self.dev_num
+    mean_flag = self.mean_flag
+    scale = 1 / dev_num
+
+    all_reduce = AllReduce(group=group)
+
+    fusion = self.get_attr_dict()["fusion"]
+    all_reduce.add_prim_attr("fusion", fusion)
+    if hasattr(self, 'parameter'):
+        parameter = self.parameter
+        all_reduce.add_prim_attr("parameter", parameter)
+
+    if self.instance_name:
+        instance_name = "grad_mirror" + self.instance_name
+        all_reduce.set_prim_instance_name(instance_name)
+    cast = P.Cast()
+    dtype = P.DType()
+    assign = P.Assign()
+    if "parameter_micro" in self.get_attr_dict():
+        assign.add_prim_attr("parameter_micro", 0)
+    out_tensor = Tensor(1.0, mstype.float16)
+    opt_shard = _get_enable_parallel_optimizer()
+
+    def bprop(x, z, out, dout):
+        real_grad = z
+        if mean_flag:
+            if F.issubclass_(F.typeof(dout), mstype.tensor):
+                z = F.depend(z, dout)
+                real_grad = all_reduce(z)
+                real_grad = F.tensor_mul(real_grad, scale)
+                assign(z, real_grad)
+        else:
+            if F.issubclass_(F.typeof(dout), mstype.tensor):
+                z = F.depend(z, dout)
+                real_grad = all_reduce(z)
+                assign(z, real_grad)
+        if opt_shard:
+            return (real_grad, cast(out_tensor, dtype(z)))
+        return (cast(out_tensor, dtype(x)), cast(out_tensor, dtype(z)))
     return bprop
 
 
@@ -129,30 +213,17 @@ def get_bprop_broad_cast(self):
 def get_bprop_all_gather(self):
     """Generate bprop for AllGather"""
     fusion = self.get_attr_dict()["fusion"]
-    if fusion == 0:
-        reduce_scatter = ReduceScatter(ReduceOp.SUM, self.group)
-        if self.instance_name:
-            instance_name = "grad_" + self.instance_name
-            reduce_scatter.set_prim_instance_name(instance_name)
-    else:
-        all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
-        if self.instance_name:
-            instance_name = "grad_" + self.instance_name
-            all_reduce.set_prim_instance_name(instance_name)
-        rank = get_rank(self.group)
-        dev_num = get_group_size(self.group)
-        split = P.Split(output_num=dev_num)
-        mean_flag = self.get_attr_dict()["mean_flag"]
-        scale = 1/self.rank_size
+    reduce_scatter = ReduceScatter(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
+    if self.instance_name:
+        instance_name = "grad_" + self.instance_name
+        reduce_scatter.set_prim_instance_name(instance_name)
+    mean_flag = self.get_attr_dict()["mean_flag"]
+    scale = 1 / self.rank_size
 
     def bprop(x, out, dout):
-        if fusion == 0:
-            dx = reduce_scatter(dout)
-        else:
-            grad = all_reduce(dout)
-            dx = split(grad)[rank]
-            if mean_flag:
-                dx = F.tensor_mul(dx, scale)
+        dx = reduce_scatter(dout)
+        if mean_flag:
+            dx = F.tensor_mul(dx, scale)
         return (dx,)
 
     return bprop
@@ -187,6 +258,35 @@ def get_bprop_mini_step_all_gather(self):
         else:
             dx = dout
         return (dx, zeros_like(z))
+
+    return bprop
+
+
+@bprop_getters.register(_MicroStepAllGather)
+def get_bprop_micro_step_all_gather(self):
+    """Generate bprop for _MicroStepAllGather"""
+    fusion = self.get_attr_dict()["fusion"]
+    mean_flag = self.get_attr_dict()["mean_flag"]
+    scale = 1 / self.rank_size
+    all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
+    rank = get_rank(self.group)
+    dev_num = get_group_size(self.group)
+    split = P.Split(output_num=dev_num)
+    if self.instance_name:
+        instance_name = "grad_" + self.instance_name
+        all_reduce.set_prim_instance_name(instance_name)
+    cast = P.Cast()
+    dtype = P.DType()
+    out_tensor = Tensor(1.0, mstype.float16)
+
+    # z: accu_grad
+    def bprop(x, z, out, dout):
+        z = F.depend(z, dout)
+        real_grad = all_reduce(z)
+        real_grad = split(real_grad)[rank]
+        if mean_flag:
+            real_grad = F.tensor_mul(real_grad, scale)
+        return (real_grad, cast(out_tensor, dtype(z)))
 
     return bprop
 

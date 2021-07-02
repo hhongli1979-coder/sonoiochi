@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KERNEL_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KERNEL_H_
 
+#include <memory>
 #include <set>
 #include <vector>
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
@@ -34,7 +35,8 @@ class OpenCLSubGraph : public SubGraphKernel {
     ocl_runtime_ = ocl_runtime_wrap_.GetInstance();
     subgraph_type_ = kGpuSubGraph;
     desc_.arch = kernel::KERNEL_ARCH::kGPU;
-    this->set_name("GpuSubGraph");
+    static std::atomic_int index = 0;
+    this->set_name("GpuSubGraph" + std::to_string(index++));
     nodes_set_.insert(nodes.begin(), nodes.end());
     all_kernels_infer_done_ = std::all_of(nodes_.begin(), nodes_.end(), [](const kernel::LiteKernel *kernel) {
       return kernel && kernel->InferShapeDone();
@@ -48,14 +50,10 @@ class OpenCLSubGraph : public SubGraphKernel {
   int ReSize(bool interrupt);
   int Execute() override;
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
-  int InsertOpsPass();
 
  private:
   void UnInit();
   int UpdateTensorDataTypePass();
-  void ReplaceOutTensorAndKernelToNull(const std::vector<lite::Tensor *> &in_tensors,
-                                       const std::vector<std::vector<kernel::LiteKernel *>> &in_kernels,
-                                       lite::opencl::MemType mem_type);
   void ReplaceOutTensorAndKernelToConvert(const lite::Tensor *in_tensor,
                                           const std::vector<kernel::LiteKernel *> &in_kernels, lite::Tensor *new_tensor,
                                           kernel::LiteKernel *in_convert_op, lite::opencl::MemType mem_type);
@@ -69,11 +67,13 @@ class OpenCLSubGraph : public SubGraphKernel {
                              std::vector<std::vector<kernel::LiteKernel *>> *out_kernels, bool is_from);
   int FusionPass();
 
+  int InsertOpsPass();
+
  public:
   using PassFunc = int (OpenCLSubGraph::*)(void);
 
  private:
-  lite::opencl::OpenCLAllocator *allocator_{nullptr};
+  std::shared_ptr<lite::opencl::OpenCLAllocator> allocator_{nullptr};
   std::vector<lite::Tensor *> in_convert_tensors_;
   std::vector<lite::Tensor *> out_convert_tensors_;
   std::vector<OpenCLToFormatParameter *> in_parameters_;

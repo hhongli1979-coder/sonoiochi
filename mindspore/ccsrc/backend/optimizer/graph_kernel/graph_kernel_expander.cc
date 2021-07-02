@@ -44,6 +44,7 @@ constexpr size_t kLambWeightInputIdx = 4;
 
 std::vector<PrimitivePtr> GetExpandOps() {
   std::vector<PrimitivePtr> expand_ops = {
+    prim::kPrimAddN,
     prim::kPrimSquare,
     prim::kPrimGeLUGrad,
     prim::kPrimAssignAdd,
@@ -56,6 +57,8 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimLogSoftmax,
     prim::kPrimLogSoftmaxGrad,
     prim::kPrimTile,
+    prim::kPrimMatMul,
+    prim::kPrimBatchMatMul,
 #if ENABLE_D
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,

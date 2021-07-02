@@ -224,6 +224,7 @@ def test_index_add_int16():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_index_add_invalid_inputs():
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     x = np.arange(2 * 3 * 4).reshape(2, 3, 4).astype(np.uint8)
     y = np.ones((2, 2, 4), dtype=np.uint8)
     with pytest.raises(TypeError):
@@ -253,13 +254,6 @@ def test_index_add_invalid_inputs():
         idx = np.array([0, 1]).astype(np.int32)
         net = NetIndexAdd(x, 1)
         _ = net(Tensor(idx), Tensor(y))
-
-    with pytest.raises(RuntimeError) as info:
-        #index value not in the range of 0 to len(x[axis])
-        idx = np.array([5, 6]).astype(np.int32)
-        net = NetIndexAdd(x, 1)
-        _ = net(Tensor(idx), Tensor(y))
-    assert "out of range" in str(info.value)
 
 
 class IndexAddGradNet(nn.Cell):

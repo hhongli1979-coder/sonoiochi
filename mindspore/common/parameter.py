@@ -79,7 +79,7 @@ class Parameter(Tensor_):
         default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data, to be set initialized.
         name (str): Name of the child parameter. Default: None.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
-        layerwise_parallel (bool): When layerwise_parallel is true in data parallel mode,
+        layerwise_parallel (bool): When layerwise_parallel is true in data/hybrid parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
         parallel_optimizer (bool): It is used to filter the weight shard operation in semi auto or auto parallel
             mode. It works only when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
@@ -149,9 +149,12 @@ class Parameter(Tensor_):
         self._inited_param = None
         self._sliced = False
         self.is_param_ps = False
+        self.push_weight_to_server = False
+        self.pull_weight_from_server = False
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
+        self._pipeline_stage_list = []
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, default_input.dtype, default_input.shape)
         elif isinstance(default_input, int):
@@ -231,6 +234,19 @@ class Parameter(Tensor_):
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
+
+    def set_param_fl(self, push_to_server=False, pull_from_server=False):
+        """
+        Set the way of parameter and server interaction.
+
+        Args:
+            push_to_server (bool): Whether the parameter should be pushed to server. Default: False.
+            pull_from_server (bool): Whether the parameter should be pulled from server. Default: False.
+        """
+        if push_to_server:
+            self.push_weight_to_server = True
+        if pull_from_server:
+            self.pull_weight_from_server = True
 
     @property
     def inited_param(self):
@@ -369,6 +385,10 @@ class Parameter(Tensor_):
 
     @property
     def layerwise_parallel(self):
+        """
+        When layerwise_parallel is true in data/hybrid parallel mode, broadcast and gradients communication would not
+        be applied to parameters.
+        """
         return self.param_info.layerwise_parallel
 
     @layerwise_parallel.setter
@@ -379,7 +399,10 @@ class Parameter(Tensor_):
 
     @property
     def parallel_optimizer(self):
-        """Return whether the parameter requires weight shard for parallel optimizer."""
+        """
+        It is used to filter the weight shard operation in semi auto or auto parallel mode. It works only
+        when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
+        """
         return self.param_info.parallel_optimizer
 
     @parallel_optimizer.setter
@@ -423,10 +446,11 @@ class Parameter(Tensor_):
 
     @property
     def data(self):
+        """Return the parameter object."""
         return self
 
     def _update_tensor_data(self, data):
-        "Update the parameter by a Tensor."
+        """Update the parameter by a Tensor."""
         if isinstance(self, Tensor):
             self.init_flag = False
             self.init = None
@@ -435,9 +459,14 @@ class Parameter(Tensor_):
         new_param.param_info = self.param_info
         return new_param
 
+    def add_pipeline_stage(self, stage):
+        if not isinstance(stage, int) or stage < 0:
+            raise TypeError("`stage` must be a positive number of int type")
+        self._pipeline_stage_list.append(stage)
+
     def set_data(self, data, slice_shape=False):
         """
-        Set `set_data` of current `Parameter`.
+        Set Parameter's data.
 
         Args:
             data (Union[Tensor, int, float]): new data.
@@ -497,7 +526,7 @@ class Parameter(Tensor_):
 
     def init_data(self, layout=None, set_sliced=False):
         """
-        Initialize the parameter data.
+        Initialize the parameter's data.
 
         Args:
             layout (Union[None, list(list(int))]): Parameter slice
@@ -512,6 +541,8 @@ class Parameter(Tensor_):
 
         Raises:
             RuntimeError: If it is from Initializer, and parallel mode has changed after the Initializer created.
+            ValueError: If the length of the layout is less than 3.
+            TypeError: If `layout` is not tuple.
 
         Returns:
             Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
@@ -531,8 +562,8 @@ class Parameter(Tensor_):
         if layout is not None:
             if not isinstance(layout, tuple):
                 raise TypeError("The layout should be tuple, but got layout is {}.".format(layout))
-            if len(layout) < 3:
-                raise ValueError("The length of layout must be larger than 2, but got layout is {}.".format(layout))
+            if len(layout) < 6:
+                raise ValueError("The length of layout must be larger than 5, but got layout is {}.".format(layout))
             slice_index = int(_get_slice_index(layout[0], layout[1]))
             init_data_args += (slice_index, layout[2], layout[5])
 
@@ -548,6 +579,10 @@ class Parameter(Tensor_):
         obj.init_mode = None
         obj.sliced = set_sliced
         return obj
+
+    def __del__(self):
+        if context.get_context("mode") == context.GRAPH_MODE:
+            self.param_info = None
 
 
 class ParameterTuple(tuple):
@@ -592,6 +627,9 @@ class ParameterTuple(tuple):
                 parameters in the new parameter tuple are the same as those in the original parameter tuple.
                 Default: 'same'.
 
+        Raises:
+            RuntimeError: If parameter's name is not end with embedding_table.
+
         Returns:
             Tuple, the new Parameter tuple.
         """
@@ -615,6 +653,3 @@ class ParameterTuple(tuple):
 
     def __parameter_tuple__(self):
         """For parse check."""
-
-    def __del__(self):
-        self.param_info = None

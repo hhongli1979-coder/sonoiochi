@@ -17,6 +17,10 @@
         - [训练](#训练)
     - [评估过程](#评估过程)
         - [评估](#评估)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
 - [模型描述](#模型描述)
     - [性能](#性能)
 - [随机情况说明](#随机情况说明)
@@ -104,10 +108,10 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
   ```text
 
   # 使用Amazon-Beauty数据集运行训练示例
-  sh run_train_ascend.sh
+  sh run_train_ascend.sh dataset_path
 
   # 使用Amazon-Beauty数据集运行评估示例
-  sh run_eval_ascend.sh
+  sh run_eval_ascend.sh dataset_path
 
   ```
 
@@ -123,37 +127,121 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
   ```
 
+- 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+    - 在 ModelArts 上使用单卡训练（GPU or Ascend）
+
+      ```python
+      # (1) 执行a或者b
+      #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+      #          在 default_config.yaml 文件中设置 "datapath='/cache/data/amazon_beauty/data_mr'"
+      #          在 default_config.yaml 文件中设置 "ckptpath='./ckpts'"
+      #          (可选)如果选择GPU运行，在 default_config.yaml 文件中设置 "device_target='GPU'"
+      #          (可选)如果选择GPU运行，在 default_config.yaml 文件中设置 "num_epoch=680"
+      #          (可选)如果选择GPU运行，在 default_config.yaml 文件中设置 "dist_reg=0"
+      #          在 default_config.yaml 文件中设置 其他参数
+      #       b. 在网页上设置 "enable_modelarts=True"
+      #          在网页上设置 "datapath=/cache/data/amazon_beauty/data_mr"
+      #          在网页上设置 "ckptpath=./ckpts"
+      #          (可选)如果选择GPU运行，在网页上设置 "device_target=GPU"
+      #          (可选)如果选择GPU运行，在网页上设置 "num_epoch=680"
+      #          (可选)如果选择GPU运行，在网页上设置 "dist_reg=0"
+      #          在网页上设置 其他参数
+      # (2) 在本地准备转换好的数据集并将其压缩为一个文件，如："amazon_beauty.zip" (数据集转换代码可以参考上面的Dataset章节)
+      # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+      # (4) 在网页上设置你的代码路径为 "/path/bgcf"
+      # (5) 在网页上设置启动文件为 "train.py"
+      # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+      # (7) 创建训练作业
+      ```
+
+    - 在 ModelArts 上使用单卡验证（GPU or Ascend）
+
+      ```python
+      # (1) 执行a或者b
+      #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+      #          在 default_config.yaml 文件中设置 "datapath='/cache/data/amazon_beauty/data_mr'"
+      #          在 default_config.yaml 文件中设置 "ckptpath='./ckpts'"
+      #          (可选)如果选择GPU运行，在 default_config.yaml 文件中设置 "device_target='GPU'"
+      #          (可选)如果选择GPU运行，在 default_config.yaml 文件中设置 "num_epoch=680"
+      #          (可选)如果选择GPU运行，在 default_config.yaml 文件中设置 "dist_reg=0"
+      #          在 default_config.yaml 文件中设置 其他参数
+      #       b. 在网页上设置 "enable_modelarts=True"
+      #          在网页上设置 "datapath=/cache/data/amazon_beauty/data_mr"
+      #          在网页上设置 "ckptpath=./ckpts"
+      #          (可选)如果选择GPU运行，在网页上设置 "device_target=GPU"
+      #          (可选)如果选择GPU运行，在网页上设置 "num_epoch=680"
+      #          (可选)如果选择GPU运行，在网页上设置 "dist_reg=0"
+      #          在网页上设置 其他参数
+      # (2) 在本地准备转换好的数据集并将其压缩为一个文件，如："amazon_beauty.zip" (数据集转换代码可以参考上面的Dataset章节)
+      # (3) 上传你的压缩数据集到 S3 桶上 (你也可以上传原始的数据集，但那可能会很慢。)
+      # (4) 在网页上设置你的代码路径为 "/path/bgcf"
+      # (5) 在网页上设置启动文件为 "eval.py"
+      # (6) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+      # (7) 创建训练作业
+      ```
+
+    - 在 ModelArts 上使用单卡导出（GPU or Ascend）
+
+      ```python
+      # (1) 执行a或者b
+      #       a. 在 default_config.yaml 文件中设置 "enable_modelarts=True"
+      #          在 default_config.yaml 文件中设置 "ckpt_file='/cache/checkpoint_path/model.ckpt'"
+      #          在 default_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_your_trained_ckpt/'"
+      #          在 default_config.yaml 文件中设置 "file_name='bgcf'"
+      #          在 default_config.yaml 文件中设置 "file_format='AIR'"
+      #          (可选)在 default_config.yaml 文件中设置 "device_target='GPU'"
+      #          在 default_config.yaml 文件中设置 其他参数
+      #       b. 在网页上设置 "enable_modelarts=True"
+      #          在网页上设置 "ckpt_file=/cache/checkpoint_path/model.ckpt"
+      #          在网页上设置 "checkpoint_url=s3://dir_to_your_trained_ckpt/"
+      #          在网页上设置 "file_name=bgcf"
+      #          在网页上设置 "file_format=AIR"
+      #          (可选)Add "device_target=GPU"
+      #          在网页上设置 其他参数
+      # (2) 上传你的预训练模型到 S3 桶上
+      # (3) 在网页上设置你的代码路径为 "/path/bgcf"
+      # (4) 在网页上设置启动文件为 "export.py"
+      # (5) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+      # (6) 创建训练作业
+      ```
+
 ## 脚本说明
 
 ### 脚本及样例代码
 
 ```shell
-
 └─bgcf
   ├─README.md
+  ├─README_CN.md
+  ├─model_utils
+  | ├─__init__.py           # 初始化文件
+  | ├─config.py             # 参数获取文件
+  | ├─device_adapter.py     # modelarts 设备适配文件
+  | ├─local_adapter.py      # 本地适配文件
+  | └─moxing_adapter.py     # modelarts 模型适配文件
   ├─scripts
   | ├─run_eval_ascend.sh          # Ascend启动评估
   | ├─run_eval_gpu.sh             # GPU启动评估
   | ├─run_process_data_ascend.sh  # 生成MindRecord格式的数据集
   | └─run_train_ascend.sh         # Ascend启动训练
   | └─run_train_gpu.sh            # GPU启动训练
-  |
   ├─src
   | ├─bgcf.py              # BGCF模型
   | ├─callback.py          # 回调函数
-  | ├─config.py            # 训练配置
   | ├─dataset.py           # 数据预处理
   | ├─metrics.py           # 推荐指标
   | └─utils.py             # 训练BGCF的工具
-  |
+  ├─default_config.yaml    # 参数配置文件
+  ├─mindspore_hub_conf.py  # Mindspore hub文件
+  ├─export.py              # 导出网络
   ├─eval.py                # 评估网络
   └─train.py               # 训练网络
-
 ```
 
 ### 脚本参数
 
-在config.py中可以同时配置训练参数和评估参数。
+在 default_config.yaml 中可以同时配置训练参数和评估参数。
 
 - BGCF数据集配置
 
@@ -171,7 +259,7 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
   ```
 
-  在config.py中以获取更多配置。
+  在 default_config.yaml 中以获取更多配置。
 
 ### 训练过程
 
@@ -181,7 +269,7 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
   ```python
 
-  sh run_train_ascend.sh
+  sh run_train_ascend.sh dataset_path
 
   ```
 
@@ -229,7 +317,7 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
   ```python
 
-  sh run_eval_ascend.sh
+  sh run_eval_ascend.sh dataset_path
 
   ```
 
@@ -271,6 +359,38 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
   ```
 
+## 推理过程
+
+### [导出MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数ckpt_file为必填项，
+`file_format` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用mindir模型执行推理的示例。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+- `NEED_PREPROCESS` 表示数据是否需要将推理中处理为mindrecord格式的原始数据集转换为二进制格式，取值范围为 'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+recall_@10:0.10383,     recall_@20:0.15524,     ndcg_@10:0.07503,    ndcg_@20:0.09249,
+  sedp_@10:0.01926,     sedp_@20:0.01547,    nov_@10:7.60851,    nov_@20:7.81969
+```
+
 ## 模型描述
 
 ### 训练性能
@@ -305,7 +425,7 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
 ## 随机情况说明
 
-BGCF模型中有很多的dropout操作，如果想关闭dropout，可以在src/config.py中将neighbor_dropout设置为[0.0, 0.0, 0.0] 。
+BGCF模型中有很多的dropout操作，如果想关闭dropout，可以在 ./default_config.yaml 中将neighbor_dropout设置为[0.0, 0.0, 0.0] 。
 
 ## ModelZoo主页
 

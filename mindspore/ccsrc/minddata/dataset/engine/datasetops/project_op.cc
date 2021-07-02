@@ -26,23 +26,6 @@
 
 namespace mindspore {
 namespace dataset {
-ProjectOp::Builder::Builder(const std::vector<std::string> &columns_to_project)
-    : builder_columns_to_project_(columns_to_project) {}
-
-Status ProjectOp::Builder::SanityCheck() const {
-  if (builder_columns_to_project_.empty()) {
-    std::string err_msg("Invalid parameter, no column is specified for project.");
-    RETURN_STATUS_UNEXPECTED(err_msg);
-  }
-  return Status::OK();
-}
-
-Status ProjectOp::Builder::Build(std::shared_ptr<ProjectOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  *ptr = std::make_shared<ProjectOp>(builder_columns_to_project_);
-  return Status::OK();
-}
-
 ProjectOp::ProjectOp(const std::vector<std::string> &columns_to_project)
     : PipelineOp(0), columns_to_project_(columns_to_project) {}
 
@@ -130,7 +113,7 @@ Status ProjectOp::ComputeColMap() {
     for (size_t i = 0; i < columns_to_project_.size(); i++) {
       std::string &current_column = columns_to_project_[i];
       if (child_column_name_mapping.find(current_column) == child_column_name_mapping.end()) {
-        std::string err_msg = "Invalid parameter, column name: " + current_column + " does not exist.";
+        std::string err_msg = "Invalid parameter, column name: " + current_column + " does not exist in dataset.";
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
       // Setup the new column name mapping for ourself (base class field)

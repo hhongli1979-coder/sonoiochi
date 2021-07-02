@@ -18,12 +18,14 @@ from . import _constexpr_utils as const_utils
 from ... import functional as F
 from ... import operations as P
 from ...composite import base
+from ...operations._inner_ops import TensorCopySlices
 from ....common.tensor import Tensor
 from ....common import dtype as mstype
 from ....common._register_for_tensor import tensor_operator_registry
 
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
+copy_slice = TensorCopySlices()
 
 
 def _tensor_getitem(self, index):
@@ -450,7 +452,6 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
 
 def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
     """Generate an indices tensor from a tuple of tensor."""
-    indices = None
     indexes_types = hyper_map(F.dtype, tuple_index)
     const_utils.check_types_valid(indexes_types, mstype.int_type, op_name)
     tensor_index_shape = hyper_map(F.shape, tuple_index)
@@ -615,11 +616,10 @@ def _tensor_setitem_by_bool_tensor_with_tensor(data, index, value):
     """Set a tensor item by a bool tensor with a tensor."""
     index_shape = F.shape(index)
     data_shape = F.shape(data)
-    data_shape = const_utils.check_equal(data_shape, index_shape,
-                                         "The tensor(shape={}) and tensor index(shape={}) should be the same shape.")
+    const_utils.check_equal(data_shape, index_shape,
+                            "The tensor(shape={}) and tensor index(shape={}) should be the same shape.")
     size = F.shape_mul(F.shape(value))
-    size = const_utils.check_equal(1, size,
-                                   "When assign value is a tensor, its size should be {}, but current size is {}.")
+    const_utils.check_equal(1, size, "When assign value is a tensor, its size should be {}, but current size is {}.")
     dtype = F.dtype(data)
     u_cast = F.cast(value, dtype)
     one_data = F.ones_like(data)
@@ -673,6 +673,14 @@ def tensor_setitem_by_slice_with_tensor(data, input_slice, value):
     result = None
     check_result = const_utils.check_tensor_setitem_index(input_slice)
     if check_result:
+        start, stop, step = const_utils.normalize_slice(input_slice, data.shape[0])
+        if step == 1:
+            dim0_size = stop - start
+            if dim0_size <= 0:
+                return data
+            value_shape = (dim0_size,) + const_utils.tuple_slice(data.shape, 1, None)
+            value = _broadcast(value_shape, value)
+            return copy_slice(data, value, (start,), (stop,), (step,))
         data_shape = F.shape(data)
         indices = const_utils.slice2indices(input_slice, data_shape)
         if indices is False:
@@ -693,6 +701,18 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     """Assigns the tensor by tuple with tensor value."""
     op_name = const_utils.TENSOR_SETITEM
     tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
+
+    if const_utils.use_copy_slice(tuple_index):
+        dim1_start, dim1_stop, _ = const_utils.normalize_slice(tuple_index[1], data.shape[1])
+        if dim1_stop - dim1_start <= 0:
+            return data
+        start = (tuple_index[0], dim1_start)
+        stop = (tuple_index[0] + 1, dim1_stop)
+        step = (1, 1)
+        value_shape = (dim1_stop - dim1_start,) + const_utils.tuple_slice(data.shape, 2, None)
+        value = _broadcast(value_shape, value)
+        return copy_slice(data, value, start, stop, step)
+
     tuple_index, value, idx_advanced = remove_expanded_dims(tuple_index, F.shape(data), value)
 
     if tuple_index is False:
@@ -922,6 +942,14 @@ def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
         if initial is None:
             const_utils.raise_value_error('initial value must be provided for where masks')
         ndim_orig = F.rank(a)
+        # broadcasts input tensors
+        shape_out = const_utils.infer_out_shape(F.shape(where), F.shape(a), F.shape(initial))
+        broadcast_to = P.BroadcastTo(shape_out)
+        where = where.astype(mstype.float32)
+        where = broadcast_to(where)
+        where = where.astype(mstype.bool_)
+        a = broadcast_to(a)
+        initial = broadcast_to(initial)
         a = F.select(where, a, initial)
         axes = const_utils.real_axes(ndim_orig, F.rank(a), axes)
 

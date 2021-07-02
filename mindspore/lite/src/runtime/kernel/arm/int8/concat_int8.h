@@ -23,7 +23,6 @@
 #include "include/errorcode.h"
 #include "src/inner_kernel.h"
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
 class ConcatInt8CPUKernel : public InnerKernel {
@@ -61,14 +60,14 @@ class ConcatInt8CPUKernel : public InnerKernel {
   int DoExecute(int task_id);
 
  private:
-  int64_t before_axis_size;
-  int64_t count_unit_;
+  int64_t before_axis_size = 0;
+  int64_t count_unit_ = 0;
   int8_t **input_data_ = nullptr;
   int8_t *output_data_ = nullptr;
   ConcatParameter *concat_param_ = nullptr;
 };
 
-int ConcatInt8Run(void *cdata, int task_id);
+int ConcatInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONCAT_INT8_H_

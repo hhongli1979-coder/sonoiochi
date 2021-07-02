@@ -31,6 +31,15 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr auto kGradientsFlag = "Gradients";
+
+bool CanNotRecomputed(const CNodePtr &node) {
+  static std::unordered_set<PrimitivePtr> not_recomputed_op_list{prim::kPrimAllGather, prim::kPrimDropoutGenMask,
+                                                                 prim::kPrimLoad, prim::kPrimTupleGetItem};
+
+  return std::any_of(not_recomputed_op_list.begin(), not_recomputed_op_list.end(),
+                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+}
+
 bool IsBpropNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -48,16 +57,26 @@ bool WithRecomputedScope(const AnfNodePtr &node) {
   return full_name_with_scope.find(kAttrRecompute) == 0;
 }
 
-bool HasRecomputeCNodeAttr(const AnfNodePtr &node) {
+ValuePtr GetRecomputeCNodeAttr(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
-    return false;
+    return nullptr;
   }
-  auto cnode_recompute_val = cnode->GetAttr(kAttrRecompute);
+  return cnode->GetAttr(kAttrRecompute);
+}
+
+bool IsSetNoRecomputeCNodeAttr(const AnfNodePtr &node) {
+  auto cnode_recompute_val = GetRecomputeCNodeAttr(node);
+  return cnode_recompute_val != nullptr && cnode_recompute_val->isa<BoolImm>() && !GetValue<bool>(cnode_recompute_val);
+}
+
+bool IsSetRecomputeCNodeAttr(const AnfNodePtr &node) {
+  auto cnode_recompute_val = GetRecomputeCNodeAttr(node);
   return cnode_recompute_val != nullptr && cnode_recompute_val->isa<BoolImm>() && GetValue<bool>(cnode_recompute_val);
 }
 
-bool IsCandidateRecomputedNode(const CNodePtr &node) { return !IsBpropNode(node) && HasRecomputeCNodeAttr(node); }
+bool IsCandidateRecomputedNode(const CNodePtr &node) { return !IsBpropNode(node) && IsSetRecomputeCNodeAttr(node); }
 
 std::vector<CNodePtr> FindCandidateRecomputedNodes(const FuncGraphManagerPtr &mng,
                                                    const std::vector<CNodePtr> &cnodes) {
@@ -205,11 +224,15 @@ bool HasGradInputs(const AnfNodePtr &node, std::unordered_map<AnfNodePtr, bool> 
     return false;
   }
   const auto &inputs = cnode->inputs();
-  if (std::any_of(inputs.begin(), inputs.end(), [&has_grad_inputs_map](const AnfNodePtr &input) {
-        return IsBpropNode(input) || HasGradInputs(input, has_grad_inputs_map);
-      })) {
-    has_grad_inputs_map->insert(std::make_pair(node, true));
-    return true;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    // For the pipeline split case, the forward pass may depend on the backward pass.
+    if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && i == kDependAttachNodeIndex) {
+      continue;
+    }
+    if (IsBpropNode(inputs[i]) || HasGradInputs(inputs[i], has_grad_inputs_map)) {
+      has_grad_inputs_map->insert(std::make_pair(node, true));
+      return true;
+    }
   }
   has_grad_inputs_map->insert(std::make_pair(node, false));
   return false;
@@ -223,11 +246,8 @@ bool HasForwardOutput(const FuncGraphManagerPtr &mng, const AnfNodePtr &node) {
     return false;
   }
 
-  if (std::any_of(output_set_iter->second.begin(), output_set_iter->second.end(),
-                  [](const auto &node_index_set) { return !IsBpropNode(node_index_set.first); })) {
-    return true;
-  }
-  return false;
+  return std::any_of(output_set_iter->second.begin(), output_set_iter->second.end(),
+                     [](const auto &node_index_set) { return !IsBpropNode(node_index_set.first); });
 }
 
 void GetTupleGetItemOutputNodes(const FuncGraphManagerPtr &mng, const AnfNodePtr &node,
@@ -246,6 +266,11 @@ void GetTupleGetItemOutputNodes(const FuncGraphManagerPtr &mng, const AnfNodePtr
   }
 }
 
+bool SetRecomputedScope(const CNodePtr &node) {
+  return WithRecomputedScope(node) ||
+         (IsPrimitiveCNode(node, prim::kPrimDepend) && WithRecomputedScope(node->input(kRealInputIndexInDepend)));
+}
+
 // Set 'recompute' cnode attr for the nodes according to its scope.
 // A node set 'recompute' cnode attr can become the candidate recomputed node.
 void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &origin_nodes_topological) {
@@ -255,14 +280,15 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
   std::unordered_map<AnfNodePtr, bool> has_grad_inputs_map;
   for (const auto &node : origin_nodes_topological) {
     MS_EXCEPTION_IF_NULL(node);
+    // The node may be set the non-recomputed before such as the cell outputs.
+    if (IsSetNoRecomputeCNodeAttr(node)) {
+      continue;
+    }
     if (IsBpropNode(node)) {
       continue;
     }
-    // Do not recompute the communicate op.
-    if (IsPrimitiveCNode(node, prim::kPrimAllGather)) {
-      continue;
-    }
-    if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    // Filter some unrecomputable operators.
+    if (CanNotRecomputed(node)) {
       continue;
     }
     if (!HasForwardOutput(mng, node) || HasGradInputs(node, &has_grad_inputs_map)) {
@@ -280,10 +306,10 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
     if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>()) {
       prim_recompute_val = GetValue<bool>(prim_recompute_attr);
     }
-    if ((WithRecomputedScope(node) && prim_recompute_val != 0) || prim_recompute_val == 1) {
+    if ((SetRecomputedScope(cnode) && prim_recompute_val != 0) || prim_recompute_val == 1) {
       cnode->AddAttr(kAttrRecompute, MakeValue(true));
     }
-    if (!HasRecomputeCNodeAttr(node)) {
+    if (!IsSetRecomputeCNodeAttr(node)) {
       continue;
     }
     // Set attr for the tuple_getitem outputs.

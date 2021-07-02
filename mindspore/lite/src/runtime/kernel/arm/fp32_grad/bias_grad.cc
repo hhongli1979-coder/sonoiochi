@@ -19,16 +19,14 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BiasAddGrad;
 
 namespace mindspore::kernel {
-
 int BiasGradCPUKernel::ReSize() {
   auto dims = in_tensors_[0]->shape();
   bias_param->ndim_ = dims.size();
@@ -37,7 +35,7 @@ int BiasGradCPUKernel::ReSize() {
     bias_param->out_shape_[i] = 1;  // 1 dimension for N,H,W,
   }
   bias_param->out_shape_[bias_param->ndim_ - 1] = dims[bias_param->ndim_ - 1];
-  for (auto i = bias_param->ndim_; i < 4; i++) {
+  for (auto i = bias_param->ndim_; i < DIMENSION_4D; i++) {
     bias_param->in_shape0_[i] = 0;
     bias_param->out_shape_[i] = 0;
   }
@@ -72,7 +70,7 @@ int BiasGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int BiasGradRun(void *cdata, int task_id) {
+int BiasGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto bias_kernel = reinterpret_cast<BiasGradCPUKernel *>(cdata);
   auto error_code = bias_kernel->Execute(task_id);
   if (error_code != RET_OK) {
@@ -83,8 +81,7 @@ int BiasGradRun(void *cdata, int task_id) {
 }
 
 int BiasGradCPUKernel::Run() {
-  int error_code =
-    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(BiasGradRun, this, 1);
+  int error_code = ParallelLaunch(this->context_, BiasGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "bias function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -102,14 +99,6 @@ kernel::InnerKernel *CpuBiasGradFp32KernelCreator(const std::vector<lite::Tensor
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new BiasGradCPUKernel fail!";
     free(opParameter);
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

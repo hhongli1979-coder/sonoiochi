@@ -18,6 +18,10 @@
         - [分布式训练](#分布式训练)
     - [评估过程](#评估过程)
         - [评估](#评估)
+    - [导出过程](#导出过程)
+        - [导出](#导出)
+    - [推理过程](#推理过程)
+        - [推理](#推理)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练准确率结果](#训练准确率结果)
@@ -191,10 +195,12 @@ DenseNet-100使用的数据集： Cifar-10
     ├── densenet
         ├── README.md                    // DenseNet相关说明
         ├── README_CN.md                 // DenseNet相关说明
+        ├── ascend310_infer              // 实现310推理源代码
         ├── scripts
         │   ├── run_distribute_train.sh             // Ascend分布式shell脚本
         │   ├── run_distribute_train_gpu.sh             // GPU分布式shell脚本
         │   ├── run_distribute_eval.sh              // Ascend评估shell脚本
+        │   ├── run_infer_310.sh                    // Ascend 310 推理shell脚本
         │   ├── run_distribute_eval_gpu.sh              // GPU评估shell脚本
         │   ├── run_eval_cpu.sh              // CPU训练shell脚本
         │   ├── run_train_cpu.sh              // CPU评估shell脚本
@@ -380,6 +386,58 @@ DenseNet-100使用的数据集： Cifar-10
 
   ```log
   2021-03-18 09:06:43,247:INFO:after allreduce eval: top1_correct=9492, tot=9984, acc=95.07%
+  ```
+
+## 导出过程
+
+### 导出
+
+```shell
+python export.py --net [NET_NAME] --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format [EXPORT_FORMAT] --batch_size [BATCH_SIZE]
+```
+
+`EXPORT_FORMAT` 可选 ["AIR", "MINDIR"]
+
+- 在modelarts上导出MindIR
+
+```Modelarts
+在ModelArts上导出MindIR示例
+数据集存放方式同Modelart训练
+# (1) 选择a(修改yaml文件参数)或者b(ModelArts创建训练作业修改参数)其中一种方式。
+#       a. 设置 "enable_modelarts=True"
+#          设置 "file_name=densenet121"
+#          设置 "file_format=MINDIR"
+#          设置 "ckpt_file=/cache/data/checkpoint file name"
+
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置方法a所需要的参数
+#          注意：路径参数不需要加引号
+# (2)设置网络配置文件的路径 "_config_path=/The path of config in densenet121_config.yaml/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/densenet"。
+# (4) 在modelarts的界面上设置模型的启动文件 "export.py" 。
+# (5) 在modelarts的界面上设置模型的数据路径 ".../ImageNet_Original/eval/checkpoint"(选择ImageNet_Original/eval/checkpoint文件夹路径) ,
+# MindIR的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+```
+
+## 推理过程
+
+### 推理
+
+在推理之前需要先导出模型，AIR模型只能在昇腾910环境上导出，MINDIR可以在任意环境上导出。
+
+```shell
+# 昇腾310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET] [DATA_PATH] [LABEL_FILE] [DEVICE_ID]
+```
+
+-注: Densnet121网络使用ImageNet数据集,图片的label是将文件夹排序后从0开始编号所得的数字.
+
+推理的结果保存在当前目录下，在acc.log日志文件中可以找到类似以下的结果。
+Densenet121网络使用ImageNet推理得到的结果如下:
+
+  ```log
+  2020-08-24 09:21:50,551:INFO:after allreduce eval: top1_correct=37657, tot=49920, acc=75.56%
+  2020-08-24 09:21:50,551:INFO:after allreduce eval: top5_correct=46224, tot=49920, acc=92.74%
   ```
 
 # 模型描述

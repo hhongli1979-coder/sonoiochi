@@ -17,16 +17,22 @@
 #include "ps/server/round.h"
 #include <memory>
 #include <string>
+#include "ps/server/server.h"
+#include "ps/server/iteration.h"
 
 namespace mindspore {
 namespace ps {
 namespace server {
-Round::Round(const std::string &name, bool check_timeout, size_t time_window, bool check_count, size_t threshold_count)
+class Server;
+class Iteration;
+Round::Round(const std::string &name, bool check_timeout, size_t time_window, bool check_count, size_t threshold_count,
+             bool server_num_as_threshold)
     : name_(name),
       check_timeout_(check_timeout),
       time_window_(time_window),
       check_count_(check_count),
-      threshold_count_(threshold_count) {}
+      threshold_count_(threshold_count),
+      server_num_as_threshold_(server_num_as_threshold) {}
 
 void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicator, TimeOutCb timeout_cb,
                        FinishIterCb finish_iteration_cb) {
@@ -38,9 +44,9 @@ void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicat
     name_, [&](std::shared_ptr<core::MessageHandler> message) { LaunchRoundKernel(message); });
 
   // Callback when the iteration is finished.
-  finish_iteration_cb_ = [this, finish_iteration_cb](bool is_iteration_valid) -> void {
-    MS_LOG(INFO) << "Round " << name_ << " finished! This iteration is valid. Proceed to next iteration.";
-    finish_iteration_cb(is_iteration_valid);
+  finish_iteration_cb_ = [this, finish_iteration_cb](bool is_iteration_valid, const std::string &) -> void {
+    std::string reason = "Round " + name_ + " finished! This iteration is valid. Proceed to next iteration.";
+    finish_iteration_cb(is_iteration_valid, reason);
   };
 
   // Callback for finalizing the server. This can only be called once.
@@ -50,9 +56,9 @@ void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicat
     iter_timer_ = std::make_shared<IterationTimer>();
 
     // 1.Set the timeout callback for the timer.
-    iter_timer_->SetTimeOutCallBack([this, timeout_cb](bool is_iteration_valid) -> void {
-      MS_LOG(INFO) << "Round " << name_ << " timeout! This iteration is invalid. Proceed to next iteration.";
-      timeout_cb(is_iteration_valid);
+    iter_timer_->SetTimeOutCallBack([this, timeout_cb](bool is_iteration_valid, const std::string &) -> void {
+      std::string reason = "Round " + name_ + " timeout! This iteration is invalid. Proceed to next iteration.";
+      timeout_cb(is_iteration_valid, reason);
     });
 
     // 2.Stopping timer callback which will be set to the round kernel.
@@ -71,6 +77,27 @@ void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicat
   }
 }
 
+bool Round::ReInitForScaling(uint32_t server_num) {
+  // If this round requires up-to-date server number as threshold count, update threshold_count_.
+  if (server_num_as_threshold_) {
+    MS_LOG(INFO) << "Round " << name_ << " uses up-to-date server number " << server_num << " as its threshold count.";
+    threshold_count_ = server_num;
+  }
+  if (check_count_) {
+    auto first_count_handler = std::bind(&Round::OnFirstCountEvent, this, std::placeholders::_1);
+    auto last_count_handler = std::bind(&Round::OnLastCountEvent, this, std::placeholders::_1);
+    DistributedCountService::GetInstance().RegisterCounter(name_, threshold_count_,
+                                                           {first_count_handler, last_count_handler});
+  }
+
+  if (kernel_ == nullptr) {
+    MS_LOG(WARNING) << "Reinitializing for round " << name_ << " failed: round kernel is nullptr.";
+    return false;
+  }
+  kernel_->InitKernel(threshold_count_);
+  return true;
+}
+
 void Round::BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
   kernel_ = kernel;
@@ -85,6 +112,14 @@ void Round::LaunchRoundKernel(const std::shared_ptr<core::MessageHandler> &messa
     return;
   }
 
+  // If the server is still in the process of scaling, refuse the request.
+  if (Server::GetInstance().IsSafeMode()) {
+    MS_LOG(WARNING) << "The cluster is still in process of scaling, please retry " << name_ << " later.";
+    std::string reason = "The cluster is in safemode.";
+    communicator_->SendResponse(reason.c_str(), reason.size(), message);
+    return;
+  }
+
   AddressPtr input = std::make_shared<Address>();
   AddressPtr output = std::make_shared<Address>();
   input->addr = message->data();
@@ -96,13 +131,14 @@ void Round::LaunchRoundKernel(const std::shared_ptr<core::MessageHandler> &messa
     communicator_->SendResponse(reason.c_str(), reason.size(), message);
     return;
   }
+  communicator_->SendResponse(output->addr, output->size, message);
+  kernel_->Release(output);
 
   // Must send response back no matter what value Launch method returns.
   if (!ret) {
-    MS_LOG(WARNING) << "Launching round kernel of round " << name_ << " failed.";
+    std::string reason = "Launching round kernel of round " + name_ + " failed.";
+    Iteration::GetInstance().MoveToNextIteration(false, reason);
   }
-  communicator_->SendResponse(output->addr, output->size, message);
-  kernel_->Release(output);
   return;
 }
 

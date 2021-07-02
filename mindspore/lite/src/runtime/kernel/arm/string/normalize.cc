@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/string/normalize.h"
+#include <cctype>
 #include <string>
 #include <map>
 #include <regex>
@@ -37,7 +38,6 @@ const std::map<std::string, std::string> *kRegexTransforms = new (std::nothrow) 
   {"i'm", "i am"},
 });
 const int32_t kMaxStringLength = 300;
-
 }  // namespace
 
 int NormalizeCPUKernel::Init() {
@@ -49,7 +49,7 @@ int NormalizeCPUKernel::Init() {
 
 int NormalizeCPUKernel::ReSize() { return RET_OK; }
 
-std::string NormalizeCPUKernel::Trim(const std::string &str, const std::string &pattern /*= " \t\n\v\f\r"*/) {
+std::string NormalizeCPUKernel::Trim(const std::string &str, const std::string &pattern /* = " \t\n\v\f\r" */) {
   auto begin = str.find_first_not_of(pattern);
   if (begin == std::string::npos) {
     MS_LOG(WARNING) << "Meaningless input string!";
@@ -146,13 +146,6 @@ kernel::InnerKernel *CpuNormalizeKernelCreator(const std::vector<lite::Tensor *>
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new NormalizeCPUKernel fail!";
     free(parameter);
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

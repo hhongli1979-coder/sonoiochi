@@ -22,16 +22,14 @@
 #include "nnacl/fp32_grad/strided_slice_grad.h"
 #include "src/ops/populate/strided_slice_populate.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_StridedSliceGrad;
 
 namespace mindspore::kernel {
-
 int StridedSliceGradCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
@@ -112,7 +110,7 @@ void StridedSliceGradCPUKernel::FillOutputDim() {
 
 int StridedSliceGradCPUKernel::ReSize() { return RET_OK; }
 
-int StridedSliceGradImpl(void *cdata, int task_id) {
+int StridedSliceGradImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto slice = reinterpret_cast<StridedSliceGradCPUKernel *>(cdata);
   auto error_code = slice->Execute(task_id);
@@ -124,8 +122,7 @@ int StridedSliceGradImpl(void *cdata, int task_id) {
 }
 
 int StridedSliceGradCPUKernel::Run() {
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(StridedSliceGradImpl, this, 1);
+  int error_code = ParallelLaunch(this->context_, StridedSliceGradImpl, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
     return RET_ERROR;

@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp16/matmul_base_fp16.h"
 #include "nnacl/fp16/matmul_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_ERROR;
@@ -26,7 +25,7 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int MatmulBaseFP16Run(void *cdata, int task_id) {
+int MatmulBaseFP16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto op = reinterpret_cast<MatmulBaseFP16CPUKernel *>(cdata);
   auto error_code = op->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -64,23 +63,25 @@ void MatmulBaseFP16CPUKernel::FreeResizeBufB() {
 void MatmulBaseFP16CPUKernel::InitParameter() {
   params_->a_const_ = (in_tensors_[0]->data_c() != nullptr);
   params_->b_const_ = (in_tensors_[1]->data_c() != nullptr);
-  return;
 }
 
 int MatmulBaseFP16CPUKernel::InitBias() {
   if (in_tensors_.size() == 3) {
     auto bias_tensor = in_tensors_[2];
     int max_bias_data = UP_ROUND(bias_tensor->ElementsNum(), C8NUM);
-    bias_ptr_ = reinterpret_cast<float16_t *>(malloc(max_bias_data * sizeof(float16_t)));
     if (bias_ptr_ == nullptr) {
-      MS_LOG(ERROR) << "malloc bias_ptr_ failed";
-      return RET_ERROR;
+      bias_ptr_ = reinterpret_cast<float16_t *>(malloc(max_bias_data * sizeof(float16_t)));
+      if (bias_ptr_ == nullptr) {
+        MS_LOG(ERROR) << "malloc bias_ptr_ failed";
+        return RET_ERROR;
+      }
     }
     memset(bias_ptr_, 0, max_bias_data * sizeof(float16_t));
     if (bias_tensor->data_type() == kNumberTypeFloat32) {
       MS_LOG(ERROR) << "Matmul fp16 only support fp16 weight";
       return RET_ERROR;
     } else if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      MS_ASSERT(bias_tensor->data_c() != nullptr);
       memcpy(bias_ptr_, bias_tensor->data_c(), bias_tensor->ElementsNum() * sizeof(float16_t));
     } else {
       MS_LOG(ERROR) << "Unsupported bias data type : " << bias_tensor->data_type();
@@ -117,7 +118,6 @@ void MatmulBaseFP16CPUKernel::ResizeParameter() {
     params_->row_align_ = UP_ROUND(params_->row_, row_tile_);
     params_->col_align_ = UP_ROUND(params_->col_, C8NUM);
   }
-  return;
 }
 
 int MatmulBaseFP16CPUKernel::InitBufferA() {
@@ -270,18 +270,19 @@ int MatmulBaseFP16CPUKernel::RunImpl(int task_id) {
 int MatmulBaseFP16CPUKernel::Run() {
   auto c_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
 
-  if (params_->a_const_ == false) {
+  if ((params_->a_const_ == false) || IsRepack()) {
     if (RET_OK != InitBufferA()) {
       return RET_ERROR;
     }
     InitMatrixA(in_tensors_.at(0)->data_c());
   }
-  if (params_->b_const_ == false) {
+  if ((params_->b_const_ == false) || IsRepack()) {
     if (RET_OK != InitBufferB()) {
       FreeResizeBufA();
       return RET_ERROR;
     }
     InitMatrixB(in_tensors_.at(1)->data_c(), in_tensors_.at(1)->data_type());
+    InitBias();
   }
 
   for (int i = 0; i < params_->batch; ++i) {
@@ -294,8 +295,7 @@ int MatmulBaseFP16CPUKernel::Run() {
       batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
       batch_c_ptr_ = c_ptr + i * params_->row_ * params_->col_;
     }
-    auto ret = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(MatmulBaseFP16Run, this, thread_count_);
+    auto ret = ParallelLaunch(this->context_, MatmulBaseFP16Run, this, thread_count_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "MatmulBaseFloatRun failed";
       return ret;
@@ -311,5 +311,4 @@ int MatmulBaseFP16CPUKernel::Run() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

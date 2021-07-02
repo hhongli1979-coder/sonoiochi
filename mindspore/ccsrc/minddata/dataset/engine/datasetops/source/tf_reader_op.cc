@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "debug/common.h"
 #include "proto/example.pb.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
@@ -40,19 +41,16 @@
 namespace mindspore {
 namespace dataset {
 const int64_t kTFRecordFileLimit = 0x140000000;
-TFReaderOp::Builder::Builder()
-    : builder_device_id_(0), builder_num_devices_(1), builder_total_rows_(0), builder_equal_rows_per_shard_(false) {
-  std::shared_ptr<ConfigManager> config_manager = GlobalContext::config_manager();
-  builder_num_workers_ = config_manager->num_parallel_workers();
-  builder_worker_connector_size_ = config_manager->worker_connector_size();
-  builder_op_connector_size_ = config_manager->op_connector_size();
-  builder_shuffle_files_ = false;
-  builder_data_schema_ = std::make_unique<DataSchema>();
-}
 
 bool TFReaderOp::ValidateFirstRowCrc(const std::string &filename) {
+  auto realpath = Common::GetRealPath(filename);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << filename;
+    return false;
+  }
+
   std::ifstream reader;
-  reader.open(filename);
+  reader.open(realpath.value());
   if (!reader) {
     return false;
   }
@@ -80,55 +78,6 @@ bool TFReaderOp::ValidateFirstRowCrc(const std::string &filename) {
   return masked_crc == generated_crc;
 }
 
-Status TFReaderOp::Builder::ValidateInputs() const {
-  std::string err_msg;
-
-  if (builder_num_workers_ <= 0) {
-    err_msg += "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
-               std::to_string(builder_num_workers_) + ".\n";
-  }
-
-  if (builder_device_id_ >= builder_num_devices_ || builder_num_devices_ < 1) {
-    err_msg += "Invalid parameter, num_shard must be greater than shard_id and greater than 0, got num_shard: " +
-               std::to_string(builder_num_devices_) + ", shard_id: " + std::to_string(builder_device_id_) + ".\n";
-  }
-
-  std::vector<std::string> invalid_files(builder_dataset_files_list_.size());
-  auto it = std::copy_if(builder_dataset_files_list_.begin(), builder_dataset_files_list_.end(), invalid_files.begin(),
-                         [](const std::string &filename) { return !ValidateFirstRowCrc(filename); });
-  invalid_files.resize(std::distance(invalid_files.begin(), it));
-
-  if (!invalid_files.empty()) {
-    err_msg += "Invalid file, the following files either cannot be opened, or are not valid tfrecord files:\n";
-
-    std::string accumulated_filenames = std::accumulate(
-      invalid_files.begin(), invalid_files.end(), std::string(""),
-      [](const std::string &accumulated, const std::string &next) { return accumulated + "    " + next + "\n"; });
-    err_msg += accumulated_filenames;
-  }
-
-  return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
-}
-
-Status TFReaderOp::Builder::Build(std::shared_ptr<TFReaderOp> *out_tf_reader_op) {
-  RETURN_IF_NOT_OK(ValidateInputs());
-
-  // Throttle the number of workers if we have more workers than files!
-  if (static_cast<size_t>(builder_num_workers_) > builder_dataset_files_list_.size()) {
-    builder_num_workers_ = builder_dataset_files_list_.size();
-    MS_LOG(WARNING) << "TFReader operator parallelism reduced to " << builder_num_workers_ << " workers.";
-  }
-
-  std::shared_ptr<TFReaderOp> new_tf_reader_op = std::make_shared<TFReaderOp>(
-    builder_num_workers_, builder_worker_connector_size_, builder_total_rows_, builder_dataset_files_list_,
-    std::move(builder_data_schema_), builder_op_connector_size_, builder_columns_to_load_, builder_shuffle_files_,
-    builder_num_devices_, builder_device_id_, builder_equal_rows_per_shard_);
-
-  RETURN_IF_NOT_OK(new_tf_reader_op->Init());
-  *out_tf_reader_op = std::move(new_tf_reader_op);
-  return Status::OK();
-}
-
 TFReaderOp::TFReaderOp(int32_t num_workers, int32_t worker_connector_size, int64_t total_num_rows,
                        std::vector<std::string> dataset_files_list, std::unique_ptr<DataSchema> data_schema,
                        int32_t op_connector_size, std::vector<std::string> columns_to_load, bool shuffle_files,
@@ -154,13 +103,13 @@ void TFReaderOp::Print(std::ostream &out, bool show_all) const {
     out << "\nTotal rows: " << total_rows_ << "\nDevice id: " << device_id_ << "\nNumber of devices: " << num_devices_
         << "\nShuffle files: " << ((shuffle_files_) ? "yes" : "no")
         << "\nDataset files list: Size: " << dataset_files_list_.size() << "\n";
-    for (int i = 0; i < dataset_files_list_.size(); ++i) {
+    for (size_t i = 0; i < dataset_files_list_.size(); ++i) {
       out << " " << dataset_files_list_[i];
     }
     if (!columns_to_load_.empty()) {
       out << "\nColumns to load:\n";
-      for (int i = 0; i < columns_to_load_.size(); ++i) {
-        out << " " << columns_to_load_[i];
+      for (size_t j = 0; j < columns_to_load_.size(); ++j) {
+        out << " " << columns_to_load_[j];
       }
     }
     out << "\nData Schema:\n";
@@ -177,7 +126,9 @@ Status TFReaderOp::Init() {
     total_rows_ = data_schema_->num_rows();
   }
   if (total_rows_ < 0) {
-    RETURN_STATUS_UNEXPECTED("Invalid parameter, num_sample or num_row for TFRecordDataset must be greater than 0.");
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid parameter, num_samples or num_rows for TFRecordDataset must be greater than 0, but got: " +
+      std::to_string(total_rows_));
   }
 
   // Build the index with our files such that each file corresponds to a key id.
@@ -210,8 +161,13 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
   }
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
   if (num_rows_per_shard_ == 0) {
+    std::stringstream ss;
+    for (int i = 0; i < dataset_files_list_.size(); ++i) {
+      ss << " " << dataset_files_list_[i];
+    }
+    std::string file_list = ss.str();
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API TFRecordDataset. Please check file path or dataset API.");
+      "Invalid data, data file may not be suitable to read with TFRecordDataset API. Check file path." + file_list);
   }
   return Status::OK();
 }
@@ -313,8 +269,14 @@ Status TFReaderOp::FillIOBlockNoShuffle() {
 
 // Reads a tf_file file and loads the data into multiple TensorRows.
 Status TFReaderOp::LoadFile(const std::string &filename, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
+  auto realpath = Common::GetRealPath(filename);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << filename;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + filename);
+  }
+
   std::ifstream reader;
-  reader.open(filename);
+  reader.open(realpath.value());
   if (!reader) {
     RETURN_STATUS_UNEXPECTED("Invalid file, failed to open file: " + filename);
   }
@@ -425,11 +387,11 @@ Status TFReaderOp::LoadFeature(TensorRow *tensor_row, const dataengine::Feature 
       break;
     }
     case dataengine::Feature::KindCase::KIND_NOT_SET: {
-      std::string err_msg = "Invalid data, tf_file column type must be uint8, int64 or float32.";
+      std::string err_msg = "Invalid data, column type in tf record file must be uint8, int64 or float32.";
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
     default: {
-      std::string err_msg = "Invalid data, tf_file column type must be uint8, int64 or float32.";
+      std::string err_msg = "Invalid data, column type in tf record file must be uint8, int64 or float32.";
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
   }
@@ -591,8 +553,14 @@ Status TFReaderOp::LoadIntList(const ColDescriptor &current_col, const dataengin
 }
 
 Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::string> columns_to_load) {
+  auto realpath = Common::GetRealPath(tf_file);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << tf_file;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + tf_file);
+  }
+
   std::ifstream reader;
-  reader.open(tf_file);
+  reader.open(realpath.value());
 
   // read length
   int64_t record_length = 0;
@@ -645,10 +613,10 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
         break;
 
       case dataengine::Feature::KindCase::KIND_NOT_SET:
-        RETURN_STATUS_UNEXPECTED("Invalid data, tf_file column type must be uint8, int64 or float32.");
+        RETURN_STATUS_UNEXPECTED("Invalid data, column type of tf record file must be uint8, int64 or float32.");
 
       default:
-        RETURN_STATUS_UNEXPECTED("Invalid data, tf_file column type must be uint8, int64 or float32.");
+        RETURN_STATUS_UNEXPECTED("Invalid data, column type of tf record file must be uint8, int64 or float32.");
     }
 
     RETURN_IF_NOT_OK(
@@ -714,8 +682,14 @@ Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std
 int64_t TFReaderOp::CountTotalRowsSectioned(const std::vector<std::string> &filenames, int64_t begin, int64_t end) {
   int64_t rows_read = 0;
   for (int i = begin; i < end; i++) {
+    auto realpath = Common::GetRealPath(filenames[i]);
+    if (!realpath.has_value()) {
+      MS_LOG(ERROR) << "Get real path failed, path=" << filenames[i];
+      continue;
+    }
+
     std::ifstream reader;
-    reader.open(filenames[i]);
+    reader.open(realpath.value());
     if (!reader) {
       MS_LOG(DEBUG) << "TFReader operator failed to open file " << filenames[i] << ".";
     }

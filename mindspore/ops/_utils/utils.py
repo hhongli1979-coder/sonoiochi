@@ -84,7 +84,8 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
         validator.check('x_type[%d]' % i, x_type[i], 'x_type[0]', x_type[0], Rel.EQ, prim_name)
         for j in range(rank_base):
             if j != axis and v[j] != x_shp[0][j]:
-                raise ValueError(f"For \'{prim_name}\' element {i} shape in input can not concat with first element")
+                raise ValueError(f"The shape of the two input elements of the Concat operator do not match:"
+                                 f"shape[0] = {v} and shape[1] = {x_shp[0]}.")
         offset.append(all_shp)
         if all_shp == -1 or v[axis] == -1:
             all_shp = -1
@@ -107,3 +108,15 @@ def get_1d_shape(in_shape):
     for i in in_shape:
         out_shape *= i
     return (out_shape,)
+
+
+@constexpr
+def generate_shape_index(out_shape, indices_shape, axis):
+    out_rank = len(out_shape)
+    ind_rank = len(indices_shape)
+    if axis < 0:
+        axis += out_rank - ind_rank + 1
+    perm_part1 = tuple(range(axis, axis + ind_rank))
+    index = tuple(range(out_rank))
+    perm = perm_part1 + index[:axis] + index[axis + ind_rank:]
+    return perm

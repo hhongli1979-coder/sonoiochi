@@ -103,8 +103,6 @@ def modelarts_pre_process():
 @moxing_wrapper(pre_process=modelarts_pre_process)
 def train_inceptionv3():
     print(config)
-
-    config.dataset_path = os.path.join(config.dataset_path, 'train')
     create_dataset = DS_DICT[config.ds_type]
 
     if config.platform == "GPU":
@@ -189,7 +187,6 @@ def train_inceptionv3():
         callbacks.append(ckpoint_cb)
         model.train(config.epoch_size, dataset, callbacks=callbacks, dataset_sink_mode=config.ds_sink_mode)
     print("train success")
-
 
 if __name__ == '__main__':
     train_inceptionv3()

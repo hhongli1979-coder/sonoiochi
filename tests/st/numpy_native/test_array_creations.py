@@ -18,10 +18,12 @@ import pytest
 import numpy as onp
 
 import mindspore.numpy as mnp
+from mindspore import context
 
 from .utils import rand_int, rand_bool, match_array, match_res, match_meta, \
     match_all_arrays, run_multi_test, to_tensor
 
+context.set_context(mode=context.PYNATIVE_MODE)
 
 class Cases():
     def __init__(self):
@@ -314,14 +316,6 @@ def test_arange():
     actual = onp.arange(0, 10)
     expected = mnp.arange(0, 10).asnumpy()
     match_array(actual, expected)
-
-    actual = onp.arange(start=10)
-    expected = mnp.arange(start=10).asnumpy()
-    match_array(actual, expected)
-
-    actual = onp.arange(start=10, step=0.1)
-    expected = mnp.arange(start=10, step=0.1).asnumpy()
-    match_array(actual, expected, error=6)
 
     actual = onp.arange(10, step=0.1)
     expected = mnp.arange(10, step=0.1).asnumpy()

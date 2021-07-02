@@ -21,6 +21,8 @@
 #include "src/common/log_adapter.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "mindspore/core/ir/primitive.h"
+#include "tools/optimizer/fusion/affine_activation_fusion.h"
+#include "tools/optimizer/fusion/affine_fusion.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_activation_fusion.h"
 #include "tools/optimizer/fusion/conv_tuple_activation_fusion.h"
@@ -36,11 +38,13 @@
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_bidirection_gru_fusion.h"
 #include "tools/optimizer/fusion/tf_multi_head_attention_fusion.h"
+#include "tools/optimizer/fusion/glu_fusion.h"
 #include "tools/optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "tools/optimizer/fusion/tf_gelu_fusion.h"
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
 #include "tools/optimizer/fusion/squeeze_fusion.h"
+#include "tools/optimizer/graph/add_tensor_array.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
@@ -56,6 +60,7 @@
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/optimizer/parallel/split_strategy.h"
+#include "tools/optimizer/parallel/spliter.h"
 #include "tools/optimizer/fisson/iter_node_outputs.h"
 #include "tools/optimizer/fisson/node_out_shapes.h"
 #include "tools/optimizer/parallel/parallel_pass.h"
@@ -97,7 +102,10 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfMultiHeadAttentionFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::GLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
+    fusion_pm->AddPass(std::make_shared<opt::AffineFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::AffineActivationFusion>());
   }
   if (config->fmk == lite::converter::FmkType_MS) {
     auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();
@@ -122,49 +130,55 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
 
 int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   MS_LOG(DEBUG) << "Run ParallelPass start";
-  if (config->trainModel || !config->parallelMode) {
+  if (config->trainModel || config->parallel_split_config_.parallel_split_type_ == converter::SplitNo) {
     return RET_OK;
   }
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-
-  auto graph_inputs = old_graph->get_inputs();
-  opt::SplitMode split_mode = opt::NoSplit;
-  for (const auto &graph_input : graph_inputs) {
-    if (utils::isa<Parameter>(graph_input)) {
-      auto input_parameter = dyn_cast<Parameter>(graph_input);
-      MSLITE_CHECK_PTR(input_parameter->Shape());
-      auto shape_ptr = input_parameter->Shape()->cast<abstract::ShapePtr>();
-      MSLITE_CHECK_PTR(shape_ptr);
-      auto batch = shape_ptr->shape().front();
-      if (batch > opt::kDefaultBatch) {
-        split_mode = opt::SplitN;
-      } else {
-        split_mode = opt::SplitH;
+  if (config->parallel_split_config_.parallel_split_type_ == converter::SplitByUserRatio) {
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    auto graph_inputs = old_graph->get_inputs();
+    opt::SplitMode split_mode = opt::NoSplit;
+    for (const auto &graph_input : graph_inputs) {
+      if (utils::isa<Parameter>(graph_input)) {
+        auto input_parameter = dyn_cast<Parameter>(graph_input);
+        MSLITE_CHECK_PTR(input_parameter->Shape());
+        auto shape_ptr = input_parameter->Shape()->cast<abstract::ShapePtr>();
+        MSLITE_CHECK_PTR(shape_ptr);
+        auto batch = shape_ptr->shape().front();
+        if (batch > opt::kDefaultBatch) {
+          split_mode = opt::SplitN;
+        } else {
+          split_mode = opt::SplitH;
+        }
+        break;
       }
     }
-  }
-
-  // 1. deal with split strategy
-  std::unordered_map<std::string, opt::SplitStrategy> split_strategys =
-    opt::ParserSplitStrategy(config->parallel_compute_rates_, config->parallel_devices_, split_mode);
-  if (split_strategys.empty()) {
-    MS_LOG(ERROR) << "parse split_strategy error.";
-    return RET_OK;
-  }
-  auto parallel_pm = std::make_shared<opt::PassManager>("anf parallel pass manager", false);
-  // 2. preceding parallel pass
-  parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
-  parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
-  // 3. multi_conv parallel pass
-  parallel_pm->AddPass(
-    std::make_shared<opt::MultiConvSplitPass>(split_strategys, config->fmk, opt::kMaxMultiConvNodeNums));
-  parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
-  // 4. single conv parallel pass
-  parallel_pm->AddPass(std::make_shared<opt::ParallelPass>(split_strategys, config->fmk));
-  optimizer->AddPassManager(parallel_pm);
-  if (optimizer->Optimize(old_graph) == nullptr) {
-    MS_LOG(ERROR) << "run const fold failed.";
-    return RET_ERROR;
+    // 1. deal with split strategy
+    std::unordered_map<std::string, opt::SplitStrategy> split_strategys =
+      opt::ParserSplitStrategy(config->parallel_split_config_.parallel_compute_rates_,
+                               config->parallel_split_config_.parallel_devices_, split_mode);
+    if (split_strategys.empty()) {
+      MS_LOG(ERROR) << "parse split_strategy error.";
+      return RET_OK;
+    }
+    opt::Spliter::GetInstance()->RecordGraphInfo(old_graph);
+    auto parallel_pm = std::make_shared<opt::PassManager>("anf parallel pass manager", true);
+    // 2. preceding parallel pass
+    parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
+    parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
+    std::set<int, opt::IntCompare> match_multi_numbers = opt::Spliter::GetInstance()->graph_match_multi_numbers();
+    int max_match_number = *match_multi_numbers.begin();
+    // we do not deal with single conv node
+    for (int match_number = max_match_number; match_number > opt::kDefaultBatch; --match_number) {
+      // 3. multi_conv parallel pass
+      parallel_pm->AddPass(std::make_shared<opt::MultiConvSplitPass>(split_strategys, config->fmk, match_number));
+      parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
+      parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
+    }
+    optimizer->AddPassManager(parallel_pm);
+    if (optimizer->Optimize(old_graph) == nullptr) {
+      MS_LOG(ERROR) << "run const fold failed.";
+      return RET_ERROR;
+    }
   }
   MS_LOG(DEBUG) << "Run ParallelPass end";
   return RET_OK;
@@ -181,6 +195,7 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
   auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);
+  graph_pm->AddPass(std::make_shared<opt::AddTensorArray>());
   optimizer->AddPassManager(graph_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run  graph pass failed.";
@@ -268,7 +283,7 @@ int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const converter::Fla
 }
 
 FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-  MS_ASSERT(nullptr != old_graph);
+  MS_ASSERT(old_graph != nullptr);
   if (config == nullptr) {
     MS_LOG(ERROR) << "config should be specified";
     return nullptr;

@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/fp32_grad/smooth_l1_loss_grad.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -25,7 +24,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SmoothL1LossGrad;
 
 namespace mindspore::kernel {
-
 int SmoothL1LossGradCPUKernel::ReSize() { return RET_OK; }
 
 int SmoothL1LossGradCPUKernel::Execute(int task_id) {
@@ -59,7 +57,7 @@ int SmoothL1LossGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int SmoothL1LossGradRun(void *cdata, int task_id) {
+int SmoothL1LossGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto smooth_l1_loss_kernel = reinterpret_cast<SmoothL1LossGradCPUKernel *>(cdata);
   auto error_code = smooth_l1_loss_kernel->Execute(task_id);
   if (error_code != RET_OK) {
@@ -70,8 +68,7 @@ int SmoothL1LossGradRun(void *cdata, int task_id) {
 }
 
 int SmoothL1LossGradCPUKernel::Run() {
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(SmoothL1LossGradRun, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_, SmoothL1LossGradRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SmoothL1LossGrad function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -91,13 +88,6 @@ kernel::InnerKernel *CpuSmoothL1LossGradFp32KernelCreator(const std::vector<lite
     SmoothL1LossGradCPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SmoothL1LossGradWithLogitsCPUKernel failed";
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

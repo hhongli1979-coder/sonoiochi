@@ -21,9 +21,8 @@
 #include "nnacl/fp32_grad/pack_ext.h"
 #include "nnacl/fp32_grad/gemm.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -68,7 +67,7 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   ws_size_ = do_dw_ ? ws_size_ : ws_size_ / conv_param->group_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
-  int thread_num = context_->thread_num_;
+  int thread_num = op_parameter_->thread_num_;
   mat_alloc_ = MatSizeTotal(k, n, chunk_, 0);
   set_workspace_size((ws_size_ + mat_alloc_ + (k * n)) * thread_num * sizeof(float));
 
@@ -102,7 +101,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int m = out_h * out_w;
   int n = k_h * k_w * in_ch / groups;
   int k = out_ch / groups;
-  int thread_num = context_->thread_num_;
+  int thread_num = op_parameter_->thread_num_;
   float *workspace_temp = reinterpret_cast<float *>(workspace());
   float *mat_workspace = workspace_temp + ws_size_ * thread_num + task_id * (mat_alloc_ + k * n);
   float *mat_tmp = mat_workspace + mat_alloc_;
@@ -111,7 +110,11 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   int start = stride * task_id;
   int end = start + count;
-
+  int real_chunk;
+  float *mat_a = nullptr;
+  float *mat_b = nullptr;
+  float *mat_c = nullptr;
+  float *im = nullptr;
   if (do_dw_) {
 #ifdef ENABLE_ARM
     stride = UP_DIV(k_h * k_w, thread_num);
@@ -128,13 +131,13 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
     const int kernel_spatial = k_h * k_w;
     for (int i = 0; i < batch; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
-        int real_chunk = MSMIN(m - ci, chunk_);
-        float *mat_b = workspace_temp + task_id * ws_size_;
-        float *im = x_addr + (i * in_ch * in_h * in_w);
+        real_chunk = MSMIN(m - ci, chunk_);
+        mat_b = workspace_temp + task_id * ws_size_;
+        im = x_addr + (i * in_ch * in_h * in_w);
         RollingIm2ColPackDwUnitFp32(im, conv_param, mat_b, real_chunk, ci);
         for (int j = start; j < end; ++j) {
-          float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-          float *mat_c = dw_addr + j * nweights / groups;
+          mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
+          mat_c = dw_addr + j * nweights / groups;
           GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b + (j * kernel_spatial), n * groups, 1, mat_c, n,
                      mat_workspace);
         }
@@ -145,11 +148,11 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
     for (int i = start; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
         for (int j = 0; j < groups; ++j) {
-          int real_chunk = MSMIN(m - ci, chunk_);
-          float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-          float *mat_b = workspace_temp + task_id * ws_size_;
-          float *mat_c = dw_addr + j * nweights / groups;
-          float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
+          real_chunk = MSMIN(m - ci, chunk_);
+          mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
+          mat_b = workspace_temp + task_id * ws_size_;
+          mat_c = dw_addr + j * nweights / groups;
+          im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
           RollingIm2ColPackUnitFp32(im, conv_param, mat_b, real_chunk, ci);
           GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 0, mat_tmp, n, mat_workspace);
           std::unique_lock<std::mutex> merge_lock(lock_);
@@ -158,13 +161,13 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
       }
     }
   } else {
-    float *mat_c = dw_addr;
+    mat_c = dw_addr;
     const size_t in_plane_size = in_ch * in_h * in_w;
     for (int i = start; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
-        int real_chunk = MSMIN(m - ci, chunk_);
-        float *mat_a = dy_addr + i * m * k + ci * out_ch;
-        float *im = x_addr + i * in_plane_size;
+        real_chunk = MSMIN(m - ci, chunk_);
+        mat_a = dy_addr + i * m * k + ci * out_ch;
+        im = x_addr + i * in_plane_size;
         int input_h = ci / out_w * conv_param->stride_h_;
         int input_w = ci % out_w * conv_param->stride_w_;
         int offset = (input_h * in_w + input_w) * in_ch;
@@ -177,7 +180,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionGradFilterRun(void *cdata, int task_id) {
+int ConvolutionGradFilterRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto convfilter_kernel = reinterpret_cast<ConvolutionGradFilterCPUKernel *>(cdata);
   auto error_code = convfilter_kernel->Execute(task_id);
@@ -192,8 +195,7 @@ int ConvolutionGradFilterCPUKernel::Run() {
   auto *out_dw = out_tensors_.at(0);
   auto dw_addr = reinterpret_cast<float *>(out_dw->MutableData());
   memset(dw_addr, 0, out_dw->Size());
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(ConvolutionGradFilterRun, this, context_->thread_num_);
+  int error_code = ParallelLaunch(this->context_, ConvolutionGradFilterRun, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv filter function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -213,14 +215,6 @@ kernel::InnerKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new kernel fail!";
     free(opParameter);
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
     return nullptr;
   }
   return kernel;

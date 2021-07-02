@@ -21,7 +21,8 @@ from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClas
 from src.callbacks import LossCallBack, EvalCallBack
 from src.datasets import create_dataset, DataType
 from src.metrics import AUCMetric
-from src.config import WideDeepConfig
+from src.model_utils.config import config as cfg
+from src.model_utils.moxing_adapter import moxing_wrapper
 
 
 def get_WideDeep_net(config):
@@ -102,11 +103,18 @@ def test_train_eval(config):
                 dataset_sink_mode=(not sparse))
 
 
-if __name__ == "__main__":
-    wide_deep_config = WideDeepConfig()
-    wide_deep_config.argparse_init()
-    _enable_graph_kernel = wide_deep_config.device_target == "GPU"
+def modelarts_pre_process():
+    config.ckpt_path = config.output_path
+
+@moxing_wrapper(pre_process=modelarts_pre_process)
+def train_wide_and_deep():
+    _enable_graph_kernel = cfg.device_target == "GPU"
     context.set_context(mode=context.GRAPH_MODE,
-                        enable_graph_kernel=_enable_graph_kernel, device_target=wide_deep_config.device_target)
-    context.set_context(enable_sparse=wide_deep_config.sparse)
-    test_train_eval(wide_deep_config)
+                        enable_graph_kernel=_enable_graph_kernel, device_target=cfg.device_target)
+    if _enable_graph_kernel:
+        context.set_context(graph_kernel_flags="--enable_cluster_ops=MatMul")
+    context.set_context(enable_sparse=cfg.sparse)
+    test_train_eval(cfg)
+
+if __name__ == "__main__":
+    train_wide_and_deep()

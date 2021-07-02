@@ -36,8 +36,24 @@ bool ParameterAggregator::Init(const CNodePtr &cnode, size_t threshold_count) {
   required_pull_count_ = threshold_count;
 
   MS_LOG(DEBUG) << "Start initializing kernels for " << AnfAlgo::GetCNodeName(cnode);
-  InitAggregationKernels(cnode);
-  InitOptimizerKernels(cnode);
+  if (!InitAggregationKernels(cnode)) {
+    MS_LOG(EXCEPTION) << "Initializing aggregation kernels failed.";
+    return false;
+  }
+  if (!InitOptimizerKernels(cnode)) {
+    MS_LOG(EXCEPTION) << "Initializing optimizer kernels failed.";
+    return false;
+  }
+  return true;
+}
+
+bool ParameterAggregator::ReInitForScaling() {
+  auto result = std::find_if(aggregation_kernel_parameters_.begin(), aggregation_kernel_parameters_.end(),
+                             [](auto aggregation_kernel) { return !aggregation_kernel.first->ReInitForScaling(); });
+  if (result != aggregation_kernel_parameters_.end()) {
+    MS_LOG(ERROR) << "Reinitializing aggregation kernel after scaling failed";
+    return false;
+  }
   return true;
 }
 
@@ -69,7 +85,7 @@ bool ParameterAggregator::LaunchAggregators() {
     bool ret = aggr_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {
       MS_LOG(ERROR) << "Launching aggregation kernel " << typeid(aggr_kernel.get()).name() << " failed.";
-      continue;
+      return false;
     }
   }
   return true;
@@ -183,9 +199,10 @@ bool ParameterAggregator::InitAggregationKernels(const CNodePtr &cnode) {
 }
 
 bool ParameterAggregator::InitOptimizerKernels(const CNodePtr &cnode) {
-  if (PSContext::instance()->server_mode() == kServerModeFL) {
+  if (PSContext::instance()->server_mode() == kServerModeFL ||
+      PSContext::instance()->server_mode() == kServerModeHybrid) {
     MS_LOG(DEBUG) << "Federated learning mode doesn't need optimizer kernel.";
-    return false;
+    return true;
   }
   MS_EXCEPTION_IF_NULL(cnode);
   const std::string &name = AnfAlgo::GetCNodeName(cnode);

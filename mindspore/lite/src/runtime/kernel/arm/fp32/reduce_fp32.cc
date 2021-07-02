@@ -19,11 +19,10 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/reduce_fp32.h"
 #include "src/runtime/kernel/arm/base/reduce_base.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -63,26 +62,26 @@ int ReduceCPUKernel::CallReduceUnit(int task_id) {
       return RET_NULL_PTR;
     }
     reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float *>(src_data_),
-             static_cast<float *>(dst_data_), task_id, context_->thread_num_);
+             static_cast<float *>(dst_data_), task_id, op_parameter_->thread_num_);
   } else if (data_type_ == kDataTypeBool) {
     if (!bool_reducer_) {
       MS_LOG(ERROR) << "function bool_reducer_ is null.";
       return RET_NULL_PTR;
     }
     bool_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const bool *>(src_data_),
-                  static_cast<bool *>(dst_data_), task_id, context_->thread_num_);
+                  static_cast<bool *>(dst_data_), task_id, op_parameter_->thread_num_);
   } else {
     if (!int_reducer_) {
       MS_LOG(ERROR) << "function int_reducer_ is null.";
       return RET_NULL_PTR;
     }
     int_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const int *>(src_data_),
-                 static_cast<int *>(dst_data_), task_id, context_->thread_num_);
+                 static_cast<int *>(dst_data_), task_id, op_parameter_->thread_num_);
   }
   return RET_OK;
 }
 
-int ReduceImpl(void *cdata, int task_id) {
+int ReduceImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto reduce = reinterpret_cast<ReduceCPUKernel *>(cdata);
   auto error_code = reduce->CallReduceUnit(task_id);
   if (error_code != RET_OK) {
@@ -121,8 +120,7 @@ int ReduceCPUKernel::Run() {
       MS_LOG(ERROR) << "axis_size_ is must not be zero!";
       return RET_ERROR;
     }
-    auto error_code = static_cast<const lite::InnerContext *>(this->context_)
-                        ->thread_pool_->ParallelLaunch(ReduceImpl, this, context_->thread_num_);
+    auto error_code = ParallelLaunch(this->context_, ReduceImpl, this, op_parameter_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Reduce run error, error_code[" << error_code << "]";
       FreeTmpBuffer();

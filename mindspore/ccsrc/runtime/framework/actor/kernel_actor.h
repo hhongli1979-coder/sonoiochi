@@ -44,20 +44,25 @@ using mindspore::tensor::TensorPtr;
 class KernelActor : public DebugAwareActor {
  public:
   KernelActor(const std::string &name, const CNodePtr &kernel, const DeviceContext *device_context,
-              const AID memory_manager_aid, const AID *debug_aid, const AID *recorder_aid)
+              const AID memory_manager_aid, const AID *debug_aid, const AID *recorder_aid,
+              GraphExecutionStrategy strategy)
       : DebugAwareActor(name),
         kernel_(kernel),
         kernel_info_(nullptr),
+        is_dynamic_shape_(false),
         device_context_(device_context),
         memory_manager_aid_(memory_manager_aid),
         debug_aid_(debug_aid),
         recorder_aid_(recorder_aid),
         input_datas_num_(0),
         input_controls_num_(0),
-        real_input_num_(0) {}
+        real_input_num_(0),
+        running_dependent_msg_num_(1),
+        strategy_(strategy) {}
   ~KernelActor() override = default;
 
   void Init() override;
+  bool IsActive(int msg_num) override { return msg_num >= running_dependent_msg_num_ ? true : false; }
 
   // The kernel actor run when receive the input data.
   void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) override;
@@ -102,6 +107,7 @@ class KernelActor : public DebugAwareActor {
   // The info of kernel.
   CNodePtr kernel_;
   KernelInfo *kernel_info_;
+  bool is_dynamic_shape_;
 
   // The device interface of kernel launch.
   const DeviceContext *device_context_;
@@ -119,6 +125,13 @@ class KernelActor : public DebugAwareActor {
   size_t input_controls_num_;
   // The real input number of kernel launch.
   size_t real_input_num_;
+  // The dependent messages number of actor running.
+  int running_dependent_msg_num_;
+
+  // The execution strategy of kernel actor.
+  // In pipeline mode, kernel actor executes asynchronously.
+  // In step mode, kernel actor executes synchronously.
+  GraphExecutionStrategy strategy_{GraphExecutionStrategy::kPipeline};
 
   // The dependent input actors.
   std::vector<AID> input_data_arrow_aids_;
@@ -137,6 +150,8 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> memory_alloc_list_;
   // input + output + workspace
   std::vector<DeviceTensor *> memory_free_list_;
+  // The device tensor of external reference is not the real data of this kernel, but need add to the memory_free_list_.
+  std::vector<DeviceTensor *> external_reference_tensors_;
 
   // The kernel launch info is fetched by the device tensors.
   KernelLaunchInfo launch_info_;

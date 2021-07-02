@@ -68,7 +68,7 @@ def deserialize(input_dict=None, json_filepath=None):
         de.Dataset or None if error occurs.
 
     Raises:
-        OSError cannot open a file.
+        OSError: Can not open the json file.
 
     Examples:
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, 100)
@@ -89,7 +89,8 @@ def deserialize(input_dict=None, json_filepath=None):
 
     if json_filepath:
         dict_pipeline = dict()
-        with open(json_filepath, 'r') as json_file:
+        real_file_path = os.path.realpath(json_filepath)
+        with open(real_file_path, 'r') as json_file:
             dict_pipeline = json.load(json_file)
             data = construct_pipeline(dict_pipeline)
 
@@ -355,8 +356,10 @@ def construct_tensor_ops(operations):
         if op.get('is_python_front_end_op'):  # check if it's a py_transform op
             raise NotImplementedError("python function is not yet supported by de.deserialize().")
 
-        if op_name == "HwcToChw": op_name = "HWC2CHW"
-        if op_name == "UniformAug": op_name = "UniformAugment"
+        if op_name == "HwcToChw":
+            op_name = "HWC2CHW"
+        if op_name == "UniformAug":
+            op_name = "UniformAugment"
         op_module_vis = sys.modules["mindspore.dataset.vision.c_transforms"]
         op_module_trans = sys.modules["mindspore.dataset.transforms.c_transforms"]
 

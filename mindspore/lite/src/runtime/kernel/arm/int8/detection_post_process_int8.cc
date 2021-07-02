@@ -38,7 +38,7 @@ int DetectionPostProcessInt8CPUKernel::DequantizeInt8ToFp32(const int task_id) {
   return RET_OK;
 }
 
-int DequantizeInt8ToFp32Run(void *cdata, int task_id) {
+int DequantizeInt8ToFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto KernelData = reinterpret_cast<DetectionPostProcessInt8CPUKernel *>(cdata);
   auto ret = KernelData->DequantizeInt8ToFp32(task_id);
   if (ret != RET_OK) {
@@ -64,8 +64,7 @@ int DetectionPostProcessInt8CPUKernel::Dequantize(lite::Tensor *tensor, float **
   quant_size_ = tensor->ElementsNum();
   thread_n_stride_ = UP_DIV(quant_size_, op_parameter_->thread_num_);
 
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(DequantizeInt8ToFp32Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, DequantizeInt8ToFp32Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "QuantDTypeCastRun error error_code[" << ret << "]";
     context_->allocator->Free(*data);

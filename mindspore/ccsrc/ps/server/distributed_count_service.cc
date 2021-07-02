@@ -26,16 +26,22 @@ void DistributedCountService::Initialize(const std::shared_ptr<core::ServerNode>
                                          uint32_t counting_server_rank) {
   server_node_ = server_node;
   MS_EXCEPTION_IF_NULL(server_node_);
-
-  communicator_ =
-    std::dynamic_pointer_cast<core::TcpCommunicator>(server_node_->GetOrCreateTcpComm("", 0, 0, 0, nullptr));
-  MS_EXCEPTION_IF_NULL(communicator_);
-
   local_rank_ = server_node_->rank_id();
   server_num_ = PSContext::instance()->initial_server_num();
   counting_server_rank_ = counting_server_rank;
-  RegisterCallback();
   return;
+}
+
+void DistributedCountService::RegisterMessageCallback(const std::shared_ptr<core::TcpCommunicator> &communicator) {
+  communicator_ = communicator;
+  MS_EXCEPTION_IF_NULL(communicator_);
+  communicator_->RegisterMsgCallBack(
+    "count", std::bind(&DistributedCountService::HandleCountRequest, this, std::placeholders::_1));
+  communicator_->RegisterMsgCallBack(
+    "countReachThreshold",
+    std::bind(&DistributedCountService::HandleCountReachThresholdRequest, this, std::placeholders::_1));
+  communicator_->RegisterMsgCallBack(
+    "counterEvent", std::bind(&DistributedCountService::HandleCounterEvent, this, std::placeholders::_1));
 }
 
 void DistributedCountService::RegisterCounter(const std::string &name, size_t global_threshold_count,
@@ -45,7 +51,7 @@ void DistributedCountService::RegisterCounter(const std::string &name, size_t gl
     return;
   }
   if (global_threshold_count_.count(name) != 0) {
-    MS_LOG(ERROR) << "Counter for " << name << " is already set.";
+    MS_LOG(INFO) << "Counter for " << name << " is already set.";
     return;
   }
 
@@ -77,7 +83,10 @@ bool DistributedCountService::Count(const std::string &name, const std::string &
 
     MS_LOG(INFO) << "Leader server increase count for " << name << " of " << id;
     global_current_count_[name].insert(id);
-    TriggerCounterEvent(name);
+    if (!TriggerCounterEvent(name)) {
+      MS_LOG(ERROR) << "Leader server trigger count event failed.";
+      return false;
+    }
   } else {
     // If this server is a follower server, it needs to send CountRequest to the leader server.
     CountRequest report_count_req;
@@ -136,18 +145,23 @@ void DistributedCountService::ResetCounter(const std::string &name) {
   return;
 }
 
-void DistributedCountService::RegisterCallback() {
-  if (local_rank_ == counting_server_rank_) {
-    communicator_->RegisterMsgCallBack(
-      "count", std::bind(&DistributedCountService::HandleCountRequest, this, std::placeholders::_1));
-    communicator_->RegisterMsgCallBack(
-      "countReachThreshold",
-      std::bind(&DistributedCountService::HandleCountReachThresholdRequest, this, std::placeholders::_1));
+bool DistributedCountService::ReInitForScaling() {
+  // If DistributedCountService is not initialized yet but the scaling event is triggered, do not throw exception.
+  if (server_node_ == nullptr) {
+    return true;
   }
 
-  // The callback of first/last event must be set in both leader server and follower servers.
-  communicator_->RegisterMsgCallBack(
-    "counterEvent", std::bind(&DistributedCountService::HandleCounterEvent, this, std::placeholders::_1));
+  MS_LOG(INFO) << "Cluster scaling completed. Reinitialize for distributed count service.";
+  local_rank_ = server_node_->rank_id();
+  server_num_ = IntToUint(server_node_->server_num());
+  MS_LOG(INFO) << "After scheduler scaling, this server's rank is " << local_rank_ << ", server number is "
+               << server_num_;
+
+  // Clear old counter data of this server.
+  global_current_count_.clear();
+  global_threshold_count_.clear();
+  counter_handlers_.clear();
+  return true;
 }
 
 void DistributedCountService::HandleCountRequest(const std::shared_ptr<core::MessageHandler> &message) {
@@ -187,9 +201,14 @@ void DistributedCountService::HandleCountRequest(const std::shared_ptr<core::Mes
   // Insert the id for the counter, which means the count for the name is increased.
   MS_LOG(INFO) << "Leader server increase count for " << name << " of " << id;
   global_current_count_[name].insert(id);
-  TriggerCounterEvent(name);
-  count_rsp.set_result(true);
-  count_rsp.set_reason("success");
+  if (!TriggerCounterEvent(name)) {
+    std::string reason = "Trigger count event for " + name + " of " + id + " failed.";
+    count_rsp.set_result(false);
+    count_rsp.set_reason(reason);
+  } else {
+    count_rsp.set_result(true);
+    count_rsp.set_reason("success");
+  }
   communicator_->SendResponse(count_rsp.SerializeAsString().data(), count_rsp.SerializeAsString().size(), message);
   return;
 }
@@ -245,20 +264,24 @@ void DistributedCountService::HandleCounterEvent(const std::shared_ptr<core::Mes
   return;
 }
 
-void DistributedCountService::TriggerCounterEvent(const std::string &name) {
+bool DistributedCountService::TriggerCounterEvent(const std::string &name) {
   MS_LOG(INFO) << "Current count for " << name << " is " << global_current_count_[name].size()
                << ", threshold count is " << global_threshold_count_[name];
   // The threshold count may be 1 so the first and last count event should be both activated.
   if (global_current_count_[name].size() == 1) {
-    TriggerFirstCountEvent(name);
+    if (!TriggerFirstCountEvent(name)) {
+      return false;
+    }
   }
   if (global_current_count_[name].size() == global_threshold_count_[name]) {
-    TriggerLastCountEvent(name);
+    if (!TriggerLastCountEvent(name)) {
+      return false;
+    }
   }
-  return;
+  return true;
 }
 
-void DistributedCountService::TriggerFirstCountEvent(const std::string &name) {
+bool DistributedCountService::TriggerFirstCountEvent(const std::string &name) {
   MS_LOG(DEBUG) << "Activating first count event for " << name;
   CounterEvent first_count_event;
   first_count_event.set_type(CounterEventType::FIRST_CNT);
@@ -268,15 +291,15 @@ void DistributedCountService::TriggerFirstCountEvent(const std::string &name) {
   for (uint32_t i = 1; i < server_num_; i++) {
     if (!communicator_->SendPbRequest(first_count_event, i, core::TcpUserCommand::kCounterEvent)) {
       MS_LOG(ERROR) << "Activating first count event to server " << i << " failed.";
-      return;
+      return false;
     }
   }
   // Leader server directly calls the callback.
   counter_handlers_[name].first_count_handler(nullptr);
-  return;
+  return true;
 }
 
-void DistributedCountService::TriggerLastCountEvent(const std::string &name) {
+bool DistributedCountService::TriggerLastCountEvent(const std::string &name) {
   MS_LOG(INFO) << "Activating last count event for " << name;
   CounterEvent last_count_event;
   last_count_event.set_type(CounterEventType::LAST_CNT);
@@ -286,12 +309,12 @@ void DistributedCountService::TriggerLastCountEvent(const std::string &name) {
   for (uint32_t i = 1; i < server_num_; i++) {
     if (!communicator_->SendPbRequest(last_count_event, i, core::TcpUserCommand::kCounterEvent)) {
       MS_LOG(ERROR) << "Activating last count event to server " << i << " failed.";
-      return;
+      return false;
     }
   }
   // Leader server directly calls the callback.
   counter_handlers_[name].last_count_handler(nullptr);
-  return;
+  return true;
 }
 }  // namespace server
 }  // namespace ps

@@ -20,6 +20,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "utils/trace_base.h"
+#include "runtime/device/ascend/lic_manager.h"
 
 namespace mindspore {
 namespace opt {
@@ -138,11 +139,8 @@ void FusedBatchNormFusion::GetBNTrainingUpdateAbstractList(const EquivPtr &equiv
   auto variable_input1 = GetAnfNodeByVar(equiv, variable_input1_var_);
   MS_EXCEPTION_IF_NULL(variable_input0);
   MS_EXCEPTION_IF_NULL(variable_input1);
-  constexpr size_t kElements0 = 0;
-  constexpr size_t kElements1 = 1;
-  constexpr size_t kElements2 = 2;
-  *abstract_list = {bn_abstract_tuple->elements()[kElements0], variable_input0->abstract(), variable_input1->abstract(),
-                    bn_abstract_tuple->elements()[kElements1], bn_abstract_tuple->elements()[kElements2]};
+  *abstract_list = {bn_abstract_tuple->elements()[kIndex0], variable_input0->abstract(), variable_input1->abstract(),
+                    bn_abstract_tuple->elements()[kIndex1], bn_abstract_tuple->elements()[kIndex2]};
 }
 
 AnfNodePtr FusedBatchNormFusion::CreateBNTrainingUpdate(
@@ -196,6 +194,11 @@ const AnfNodePtr FusedBatchNormFusion::Process(const FuncGraphPtr &func_graph, c
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(equiv);
   MS_EXCEPTION_IF_NULL(node);
+
+  if (!LicManager::GetInstance().GetPassSwitch(OptPassEnum::FusedBatchNormFusion)) {
+    return node;
+  }
+
   AnfNodePtr bn_training_reduce = CreateBNTrainingReduce(func_graph, node, equiv);
   std::vector<AnfNodePtr> bn_training_reduce_outputs;
   CreateMultipleOutputsOfAnfNode(func_graph, bn_training_reduce, kBNTrainingReduceOutputNum,
@@ -228,7 +231,11 @@ const AnfNodePtr FusedBatchNormFusion::Process(const FuncGraphPtr &func_graph, c
     MS_EXCEPTION_IF_NULL(index_node);
     auto value_node = index_node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
-    auto index = GetValue<int64_t>(value_node->value());
+    auto value_index = GetValue<int64_t>(value_node->value());
+    if (value_index < 0) {
+      MS_LOG(EXCEPTION) << "Error value index: " << value_index;
+    }
+    auto index = LongToSize(value_index);
     if (index == kReplaceOutputIndex0 || index == kReplaceOutputIndex1) {
       (void)manager->Replace(output, bn_training_update_outputs[index]);
     }

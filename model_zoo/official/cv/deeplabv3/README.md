@@ -94,6 +94,16 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
 
+- Prepare backbone
+
+Download resnet101 for here(https://download.pytorch.org/models/resnet101-5d3b4d8f.pth).
+
+Use convert_resnet101.py to convert as backbone.
+
+```shell
+python convert_resnet101.py
+```
+
 - Running on Ascend
 
 Based on original DeepLabV3 paper, we reproduce two training experiments on vocaug (also as trainaug) dataset and evaluate on voc val dataset.
@@ -382,6 +392,35 @@ run_standalone_train.sh
     # (7) Create your job.
     ```
 
+- Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start evaluating as follows)
+
+1. Export s8 multiscale and flip with voc val dataset on modelarts, evaluating steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "export_model='deeplab_v3_s8'" on base_config.yaml file.
+    #          Set "export_batch_size=1" on base_config.yaml file.
+    #          Set "file_name='deeplabv3'" on base_config.yaml file.
+    #          Set "file_format='AIR'" on base_config.yaml file.
+    #          Set "checkpoint_url='/The path of checkpoint in S3/'" on beta_config.yaml file.
+    #          Set "ckpt_file='/cache/checkpoint_path/model.ckpt'" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "export_model='deeplab_v3_s8'" on the website UI interface.
+    #          Add "export_batch_size=1" on the website UI interface.
+    #          Add "file_name='deeplabv3'" on the website UI interface.
+    #          Add "file_format='AIR'" on the website UI interface.
+    #          Add "checkpoint_url='/The path of checkpoint in S3/'" on the website UI interface.
+    #          Add "ckpt_file='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your trained model to S3 bucket.
+    # (3) Set the code directory to "/path/deeplabv3" on the website UI interface.
+    # (4) Set the startup file to "export.py" on the website UI interface.
+    # (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (6) Create your job.
+    ```
+
 # [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
@@ -416,6 +455,7 @@ run_standalone_train.sh
        ├── get_multicards_json.py                 # get rank table file
     └── utils
        └── learning_rates.py                      # generate learning rate
+  ├── convert_resnet101.py                        # convert resnet101 as backbone
   ├── eval.py                                     # eval net
   ├── train.py                                    # train net
   └── requirements.txt                            # requirements file

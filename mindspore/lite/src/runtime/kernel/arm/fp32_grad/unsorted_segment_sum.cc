@@ -21,16 +21,14 @@
 #include "src/kernel_registry.h"
 #include "nnacl/base/unsorted_segment_sum_base.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_UnsortedSegmentSum;
 
 namespace mindspore::kernel {
-
 int UnsortedSegmentSumCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
@@ -56,7 +54,7 @@ int UnsortedSegmentSumCPUKernel::Init() {
 
 int UnsortedSegmentSumCPUKernel::ReSize() { return RET_OK; }
 
-int UnsortedSegmentSumRun(void *cdata, int task_id) {
+int UnsortedSegmentSumRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   MS_ASSERT(cdata != nullptr);
   auto kernel = reinterpret_cast<UnsortedSegmentSumCPUKernel *>(cdata);
   auto error_code = kernel->Execute(task_id);
@@ -68,8 +66,7 @@ int UnsortedSegmentSumRun(void *cdata, int task_id) {
 }
 
 int UnsortedSegmentSumCPUKernel::Run() {
-  int error_code = static_cast<const lite::InnerContext *>(this->context_)
-                     ->thread_pool_->ParallelLaunch(UnsortedSegmentSumRun, this, 1);
+  int error_code = ParallelLaunch(this->context_, UnsortedSegmentSumRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -86,7 +83,7 @@ int UnsortedSegmentSumCPUKernel::Execute(int task_id) {
   int *indices = reinterpret_cast<int *>(indices_tensor->data_c());
   float *output = reinterpret_cast<float *>(output_tensor->MutableData());
   std::fill(output, output + output_tensor->ElementsNum(), 0.f);
-  ret = UnsortedSegmentSum(float, input, unit_num_, input_dim1_, indices, output, output_dim0_, output_dim1_);
+  ret = UnsortedSegmentSum(float, int, input, unit_num_, input_dim1_, indices, output, output_dim0_, output_dim1_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StridedSliceGrad error error_code[" << ret << "]";
     return RET_ERROR;

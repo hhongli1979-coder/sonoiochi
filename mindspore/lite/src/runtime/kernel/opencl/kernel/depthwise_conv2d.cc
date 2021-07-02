@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/kernel/opencl/kernel/depthwise_conv2d.h"
-#include <float.h>
 #include <string>
 #include <set>
 #include <map>
@@ -26,12 +25,7 @@
 #include "nnacl/fp32/common_func_fp32.h"
 #include "nnacl/op_base.h"
 #include "include/errorcode.h"
-
-#ifndef PROGRAM_WITH_IL
-
 #include "src/runtime/kernel/opencl/cl/depthwise_conv2d.cl.inc"
-
-#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -41,9 +35,9 @@ using mindspore::lite::opencl::ImageSize;
 using mindspore::lite::opencl::MemType;
 
 namespace mindspore::kernel {
-
 int DepthwiseConv2dOpenCLKernel::CheckSpecs() {
-  if ((in_tensors_.size() != 2 && in_tensors_.size() != 3) || out_tensors_.size() != 1) {
+  if ((in_tensors_.size() != INPUT_TENSOR_SIZE_2 && in_tensors_.size() != INPUT_TENSOR_SIZE_3) ||
+      out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -55,7 +49,7 @@ int DepthwiseConv2dOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "DepthwiseConv2d don't support non-constant weight yet.";
     return RET_ERROR;
   }
-  if (in_tensors_.size() == 3 && !in_tensors_.at(kBiasIndex)->IsConst()) {
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && !in_tensors_.at(kBiasIndex)->IsConst()) {
     MS_LOG(ERROR) << "DepthwiseConv2d don't support non-constant bias yet.";
     return RET_ERROR;
   }
@@ -79,16 +73,19 @@ int DepthwiseConv2dOpenCLKernel::Prepare() {
   } else {
     block_size_.C = block_size_.H = block_size_.W = 1;
   }
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
   std::string program_name = "DepthwiseConv2d";
   std::string source = depthwise_conv2d_source;
-  ocl_runtime_->LoadSource(program_name, source);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
-#endif
-  auto ret = InitWeights();
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  ret = InitWeights();
   if (ret != RET_OK) {
     return ret;
   }
@@ -99,7 +96,7 @@ int DepthwiseConv2dOpenCLKernel::Prepare() {
   SetGlobalLocal();
   SetConstArgs();
   MS_LOG(DEBUG) << kernel_name << " Init Done! mem type=" << static_cast<int>(out_mem_type_);
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
 
 int DepthwiseConv2dOpenCLKernel::InitWeights() {
@@ -163,7 +160,7 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
     return RET_ERROR;
   }
   FreeStoredData(stored_weight_);
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
 
 int DepthwiseConv2dOpenCLKernel::InitBias() {
@@ -193,7 +190,7 @@ int DepthwiseConv2dOpenCLKernel::InitBias() {
   };
   size_t bias_size = C4NUM * CO4 * dtype_size;
   std::vector<char> temp_bias(bias_size, 0);
-  if (in_tensors_.size() == 3) {
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
     src_type = in_tensors_.at(kBiasIndex)->data_type();
     dst_type = is_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
     auto element_size = in_tensors_.at(kBiasIndex)->ElementsNum();
@@ -205,7 +202,7 @@ int DepthwiseConv2dOpenCLKernel::InitBias() {
     return RET_ERROR;
   }
   FreeStoredData(stored_bias_);
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
 
 void DepthwiseConv2dOpenCLKernel::SetConstArgs() {
@@ -217,10 +214,10 @@ void DepthwiseConv2dOpenCLKernel::SetConstArgs() {
 
   std::map<ActType, std::pair<float, float>> relu_clips{
     {ActType_No, {-FLT_MAX, FLT_MAX}}, {ActType_Relu, {0.0, FLT_MAX}}, {ActType_Relu6, {0, 6.0}}};
-  cl_int2 kernel_size = {parameter->kernel_h_, parameter->kernel_w_};
-  cl_int2 stride = {parameter->stride_h_, parameter->stride_w_};
-  cl_int2 padding = {-parameter->pad_u_, -parameter->pad_l_};
-  cl_int2 dilation = {parameter->dilation_h_, parameter->dilation_w_};
+  cl_int2 kernel_size = {parameter->kernel_w_, parameter->kernel_h_};
+  cl_int2 stride = {parameter->stride_w_, parameter->stride_h_};
+  cl_int2 padding = {-parameter->pad_l_, -parameter->pad_u_};
+  cl_int2 dilation = {parameter->dilation_w_, parameter->dilation_h_};
   cl_int4 src_size = {(cl_int)in_info.W, (cl_int)in_info.H, (cl_int)CI4, (cl_int)in_info.N};
   cl_int4 dst_size = {(cl_int)out_info.W, (cl_int)out_info.H, (cl_int)CO4, (cl_int)out_info.N};
 
@@ -292,7 +289,6 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   ocl_runtime_->SetKernelArg(kernel_, 0, out_tensors_[0]->data_c());
   ocl_runtime_->SetKernelArg(kernel_, 1, in_tensors_[0]->data_c());
   ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
-
 }  // namespace mindspore::kernel

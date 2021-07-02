@@ -16,14 +16,14 @@
 
 #include <utility>
 #include "src/runtime/parallel_executor.h"
-#include "src/runtime/runtime_api.h"
 #include "src/lite_kernel_util.h"
 
 namespace mindspore::lite {
 ParallelExecutor::~ParallelExecutor() { delete thread_pool_; }
 int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
-                              const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs) {
-  thread_pool_ = InterThreadPool::CreateThreadPool(1, max_thread_num_);
+                              const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs,
+                              const lite::InnerContext *ctx) {
+  thread_pool_ = ActorThreadPool::CreateThreadPool(1, max_thread_num_, kThreadSpin);
   if (thread_pool_ == nullptr) {
     MS_LOG(ERROR) << "Memory error: fail to new ThreadPool";
     return RET_ERROR;
@@ -31,29 +31,28 @@ int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *>
   return RET_OK;
 }
 
-static int RunKernel(void *data, int index) {
+static int RunKernel(void *data, int index, float lhs_scale, float rhs_scale) {
   auto *executor = reinterpret_cast<ParallelExecutor *>(data);
   auto kernel = executor->GetReadyKernel(index);
   auto ret = kernel->Execute();
   executor->SetResult(index, ret);
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
     return 0;
   }
-
   return 0;
 }
 
 int ParallelExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                           const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                           const KernelCallBack &before, const KernelCallBack &after) {
-  MS_ASSERT(nullptr != allocator);
+  MS_ASSERT(allocator != nullptr);
   for (auto &inTensor : in_tensors) {
     if (inTensor == nullptr) {
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
-    if (inTensor->format() != schema::Format::Format_NHWC) {
+    if (inTensor->format() != mindspore::NHWC) {
       MS_LOG(ERROR) << "Model input tensor should be NHWC";
       return RET_ERROR;
     }
@@ -70,7 +69,7 @@ int ParallelExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::ve
   std::vector<kernel::LiteKernel *> newReadyKernels;
   while (!readyKernels.empty()) {
     results.resize(readyKernels.size(), RET_OK);
-    if (0 != thread_pool_->ParallelLaunch(RunKernel, this, readyKernels.size())) {
+    if (thread_pool_->ParallelLaunch(RunKernel, this, readyKernels.size()) != 0) {
       MS_LOG(ERROR) << "ParallelLaunch failed ";
       return RET_ERROR;
     }
@@ -95,8 +94,6 @@ int ParallelExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::ve
     readyKernels.clear();
     readyKernels = std::move(newReadyKernels);
   }
-
   return RET_OK;
 }
-
 }  // namespace mindspore::lite

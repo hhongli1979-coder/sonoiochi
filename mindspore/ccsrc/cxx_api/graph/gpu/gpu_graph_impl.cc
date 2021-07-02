@@ -72,7 +72,7 @@ Status GPUGraphImpl::InitEnv() {
   if (gpu_info == nullptr) {
     return kMCDeviceError;
   }
-  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, gpu_info->GetGpuTrtInferMode());
+  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, true);
   ms_context->set_param<std::string>(MS_CTX_INFER_PRECISION_MODE, gpu_info->GetPrecisionMode());
 
   session_impl_ = session::SessionFactory::Get().Create(kGpuInferenceDevice);
@@ -126,6 +126,7 @@ Status GPUGraphImpl::Load(uint32_t device_id) {
     MS_LOG(ERROR) << "Compile graph model failed";
     return kMCFailed;
   }
+  MS_EXCEPTION_IF_NULL(session_impl_);
   session_impl_->GetModelInputsInfo(graph_id_, &inputs_info_, &input_names_);
   session_impl_->GetModelOutputsInfo(graph_id_, &outputs_info_, &output_names_);
   if (inputs_info_.empty() || inputs_info_.size() != input_names_.size()) {

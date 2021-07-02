@@ -15,14 +15,13 @@
  */
 
 #include "src/runtime/kernel/arm/int8/matmul_base_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int MatmulBaseInt8Run(void *cdata, int task_id) {
+int MatmulBaseInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto op = reinterpret_cast<MatmulBaseInt8CPUKernel *>(cdata);
   auto ret = op->RunImpl(task_id);
   if (ret != RET_OK) {
@@ -262,8 +261,8 @@ int MatmulBaseInt8CPUKernel::InitTmpBuffer() {
 }
 
 int MatmulBaseInt8CPUKernel::InitBias() {
-  if (in_tensors_.size() == 3) {
-    auto bias_tensor = in_tensors_[2];
+  if (in_tensors_.size() == kInputSize2) {
+    auto bias_tensor = in_tensors_[kBiasIndex];
     int max_bias_data = UP_ROUND(bias_tensor->ElementsNum(), C4NUM);
     bias_ptr_ = reinterpret_cast<int *>(malloc(max_bias_data * sizeof(int)));
     if (bias_ptr_ == nullptr) {
@@ -335,8 +334,7 @@ int MatmulBaseInt8CPUKernel::Run() {
     batch_sums_ = weight_bias_sums_ + i * param_->col_align_;
     batch_c_ptr_ = c_ptr + i * param_->row_ * param_->col_;
 
-    auto ret = static_cast<const lite::InnerContext *>(this->context_)
-                 ->thread_pool_->ParallelLaunch(MatmulBaseInt8Run, this, thread_count_);
+    auto ret = ParallelLaunch(this->context_, MatmulBaseInt8Run, this, thread_count_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "MatmulInt8Run error: [" << ret << "]";
       return ret;

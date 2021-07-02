@@ -24,7 +24,7 @@ void CTCLossCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   probs_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   indice_dims_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   labels_dims_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-  dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 
   if (probs_shape_.size() != 3) {
     MS_LOG(EXCEPTION) << "Probs dims: " << probs_shape_.size() << " not support.";
@@ -103,7 +103,8 @@ void CTCLossCPUKernel::CalculateFwdVar(const std::vector<uint32_t> &label_with_b
         }
       }
 
-      (*log_alpha_b)[u][t] = log(static_cast<TT>(y[label_with_blank[u]][t])) + sum_log_alpha_b;
+      (*log_alpha_b)[u][t] =
+        static_cast<TT>(log(static_cast<TT>(y[label_with_blank[IntToSize(u)]][IntToSize(t)]))) + sum_log_alpha_b;
     }
   }
 }

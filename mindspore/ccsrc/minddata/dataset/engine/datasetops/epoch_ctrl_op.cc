@@ -21,14 +21,6 @@
 
 namespace mindspore {
 namespace dataset {
-
-// The builder "build" method creates the final object.
-Status EpochCtrlOp::Builder::Build(std::shared_ptr<EpochCtrlOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  *ptr = std::make_shared<EpochCtrlOp>(build_num_repeats_);
-  return Status::OK();
-}
-
 // Constructor
 EpochCtrlOp::EpochCtrlOp(int32_t num_epoch) : RepeatOp(num_epoch) { MS_LOG(INFO) << "Welcome to Epoch Ctrl Op."; }
 
@@ -50,7 +42,7 @@ void EpochCtrlOp::Print(std::ostream &out, bool show_all) const {
 
 Status EpochCtrlOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
   if (child_.empty()) {
-    RETURN_STATUS_UNEXPECTED("EpochCtrlOp can't be the leaf node.");
+    RETURN_STATUS_UNEXPECTED("EpochCtrlOp can't be the leaf node(first operator) of pipeline.");
   }
 
   // `retry_if_eoe` is false because EpochCtrlOp does not eat EOE.

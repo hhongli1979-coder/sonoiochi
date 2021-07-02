@@ -25,16 +25,19 @@ namespace server {
 void DistributedMetadataStore::Initialize(const std::shared_ptr<core::ServerNode> &server_node) {
   server_node_ = server_node;
   MS_EXCEPTION_IF_NULL(server_node);
-
-  communicator_ =
-    std::dynamic_pointer_cast<core::TcpCommunicator>(server_node_->GetOrCreateTcpComm("", 0, 0, 0, nullptr));
-  MS_EXCEPTION_IF_NULL(communicator_);
-
   local_rank_ = server_node_->rank_id();
   server_num_ = PSContext::instance()->initial_server_num();
-
   InitHashRing();
-  RegisterCallback();
+  return;
+}
+
+void DistributedMetadataStore::RegisterMessageCallback(const std::shared_ptr<core::TcpCommunicator> &communicator) {
+  communicator_ = communicator;
+  MS_EXCEPTION_IF_NULL(communicator_);
+  communicator_->RegisterMsgCallBack(
+    "updateMetadata", std::bind(&DistributedMetadataStore::HandleUpdateMetadataRequest, this, std::placeholders::_1));
+  communicator_->RegisterMsgCallBack(
+    "getMetadata", std::bind(&DistributedMetadataStore::HandleGetMetadataRequest, this, std::placeholders::_1));
   return;
 }
 
@@ -103,9 +106,10 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
       return false;
     }
 
-    std::string update_meta_rsp = reinterpret_cast<const char *>(update_meta_rsp_msg->data());
+    std::string update_meta_rsp =
+      std::string(reinterpret_cast<char *>(update_meta_rsp_msg->data()), update_meta_rsp_msg->size());
     if (update_meta_rsp != kSuccess) {
-      MS_LOG(ERROR) << "Updating metadata in server " << stored_rank << " failed.";
+      MS_LOG(ERROR) << "Updating metadata in server " << stored_rank << " failed. " << update_meta_rsp;
       return false;
     }
   }
@@ -139,6 +143,24 @@ PBMetadata DistributedMetadataStore::GetMetadata(const std::string &name) {
   }
 }
 
+bool DistributedMetadataStore::ReInitForScaling() {
+  // If DistributedMetadataStore is not initialized yet but the scaling event is triggered, do not throw exception.
+  if (server_node_ == nullptr) {
+    return true;
+  }
+
+  MS_LOG(INFO) << "Cluster scaling completed. Reinitialize for distributed metadata store.";
+  local_rank_ = server_node_->rank_id();
+  server_num_ = IntToUint(server_node_->server_num());
+  MS_LOG(INFO) << "After scheduler scaling, this server's rank is " << local_rank_ << ", server number is "
+               << server_num_;
+  InitHashRing();
+
+  // Clear old metadata.
+  metadata_.clear();
+  return true;
+}
+
 void DistributedMetadataStore::InitHashRing() {
   router_ = std::make_shared<ConsistentHashRing>(32);
   MS_EXCEPTION_IF_NULL(router_);
@@ -149,14 +171,6 @@ void DistributedMetadataStore::InitHashRing() {
       return;
     }
   }
-  return;
-}
-
-void DistributedMetadataStore::RegisterCallback() {
-  communicator_->RegisterMsgCallBack(
-    "updateMetadata", std::bind(&DistributedMetadataStore::HandleUpdateMetadataRequest, this, std::placeholders::_1));
-  communicator_->RegisterMsgCallBack(
-    "getMetadata", std::bind(&DistributedMetadataStore::HandleGetMetadataRequest, this, std::placeholders::_1));
   return;
 }
 
@@ -224,6 +238,63 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
   } else if (meta.has_update_model_threshold()) {
     auto update_model_threshold = metadata_[name].mutable_update_model_threshold();
     *update_model_threshold = meta.update_model_threshold();
+  } else if (meta.has_prime()) {
+    auto prime_list = metadata_[name].mutable_prime_list();
+    auto &prime_id = meta.prime().prime();
+    if (prime_list->prime_size() == 0) {
+      prime_list->add_prime(prime_id);
+    }
+  } else if (meta.has_pair_client_keys()) {
+    auto &client_keys_map = *metadata_[name].mutable_client_keys()->mutable_client_keys();
+    auto &fl_id = meta.pair_client_keys().fl_id();
+    auto &client_keys = meta.pair_client_keys().client_keys();
+    // Check whether the new item already exists.
+    bool add_flag = true;
+    for (auto iter = client_keys_map.begin(); iter != client_keys_map.end(); iter++) {
+      if (fl_id == iter->first) {
+        add_flag = false;
+        MS_LOG(ERROR) << "Leader server updating value for " << name
+                      << " failed: The Protobuffer of this value already exists.";
+        break;
+      }
+    }
+    if (add_flag) {
+      client_keys_map[fl_id] = client_keys;
+    } else {
+      return false;
+    }
+  } else if (meta.has_pair_client_shares()) {
+    auto &client_shares_map = *metadata_[name].mutable_client_shares()->mutable_client_secret_shares();
+    auto &fl_id = meta.pair_client_shares().fl_id();
+    auto &client_shares = meta.pair_client_shares().client_shares();
+    // google::protobuf::Map< std::string, mindspore::ps::core::SharesPb >::const_iterator iter;
+    // Check whether the new item already exists.
+    bool add_flag = true;
+    for (auto iter = client_shares_map.begin(); iter != client_shares_map.end(); iter++) {
+      if (fl_id == iter->first) {
+        add_flag = false;
+        MS_LOG(ERROR) << "Leader server updating value for " << name
+                      << " failed: The Protobuffer of this value already exists.";
+        break;
+      }
+    }
+    if (add_flag) {
+      client_shares_map[fl_id] = client_shares;
+    } else {
+      return false;
+    }
+  } else if (meta.has_one_client_noises()) {
+    auto &client_noises = *metadata_[name].mutable_client_noises();
+    if (client_noises.has_one_client_noises()) {
+      MS_LOG(ERROR) << "Leader server updating value for " << name
+                    << " failed: The Protobuffer of this value already exists.";
+      client_noises.Clear();
+    }
+    client_noises.mutable_one_client_noises()->MergeFrom(meta.one_client_noises());
+  } else {
+    MS_LOG(ERROR) << "Leader server updating value for " << name
+                  << " failed: The Protobuffer of this value is not defined.";
+    return false;
   }
   return true;
 }

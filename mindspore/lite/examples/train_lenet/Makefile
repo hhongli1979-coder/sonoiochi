@@ -1,6 +1,6 @@
 BASE_DIR=$(realpath ../../../../)
 APP:=bin/net_runner
-LMSLIB:=-lmindspore-lite-train
+LMSLIB:=-lmindspore-lite-train -lmindspore-lite
 LMDLIB:=-lminddata-lite
 MSDIR:=$(realpath package-$(TARGET)/lib)
 ifneq ("$(wildcard $(MSDIR)/libhiai.so)","")
@@ -14,8 +14,8 @@ OBJ:=$(SRC:.cc=.o)
 
 CFLAGS := -Ofast -std=c++17  \
 	-I . \
-        -I ./msl/train \
-        -I ./msl/train/minddata \
+        -I ./msl/runtime \
+        -I ./msl/runtime/minddata \
         -I ./msl/tools/third_party/flatbuffers/include
 
 

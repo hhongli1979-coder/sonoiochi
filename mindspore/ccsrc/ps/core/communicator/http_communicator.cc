@@ -23,7 +23,9 @@ namespace ps {
 namespace core {
 bool HttpCommunicator::Start() {
   MS_LOG(INFO) << "Initialize http server IP:" << ip_ << ", PORT:" << port_;
-  http_server_->InitServer();
+  if (!http_server_->InitServer()) {
+    MS_LOG(EXCEPTION) << "The communicator init http server failed.";
+  }
   MS_EXCEPTION_IF_NULL(http_server_);
   if (!http_server_->Start()) {
     MS_LOG(EXCEPTION) << "Http server starting failed.";
@@ -31,10 +33,8 @@ bool HttpCommunicator::Start() {
   MS_LOG(INFO) << "Http communicator started.";
 
   running_thread_ = std::thread([&]() {
-    try {
-      http_server_->Wait();
-    } catch (const std::exception &e) {
-      MsException::Instance().SetException();
+    while (running_) {
+      std::this_thread::yield();
     }
   });
   return true;
@@ -42,7 +42,9 @@ bool HttpCommunicator::Start() {
 
 bool HttpCommunicator::Stop() {
   MS_EXCEPTION_IF_NULL(http_server_);
-  return http_server_->Stop();
+  bool res = http_server_->Stop();
+  running_ = false;
+  return res;
 }
 
 void HttpCommunicator::RegisterMsgCallBack(const std::string &msg_type, const MessageCallback &cb) {

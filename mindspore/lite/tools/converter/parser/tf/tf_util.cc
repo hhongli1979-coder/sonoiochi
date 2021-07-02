@@ -21,24 +21,22 @@
 #include <regex>
 #include <unordered_map>
 #include "src/common/log_adapter.h"
-#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-static const std::unordered_map<int, mindspore::TypeId> TF_TYPE_MAP = {
-  {tensorflow::DT_INT8, mindspore::kNumberTypeInt8},
-  {tensorflow::DT_UINT8, mindspore::kNumberTypeUInt8},
-  {tensorflow::DT_INT16, mindspore::kNumberTypeInt16},
-  {tensorflow::DT_UINT16, mindspore::kNumberTypeUInt16},
-  {tensorflow::DT_INT32, mindspore::kNumberTypeInt32},
-  {tensorflow::DT_INT64, mindspore::kNumberTypeInt64},
-  {tensorflow::DT_HALF, mindspore::kNumberTypeFloat16},
-  {tensorflow::DT_FLOAT, mindspore::kNumberTypeFloat32},
-  {tensorflow::DT_DOUBLE, mindspore::kNumberTypeFloat64},
-  {tensorflow::DT_COMPLEX64, mindspore::kNumberTypeComplex64},
-  {tensorflow::DT_BOOL, mindspore::kNumberTypeBool},
-  {tensorflow::DT_STRING, mindspore::kObjectTypeString},
-  {tensorflow::DT_VARIANT, mindspore::kObjectTypeTensorType}};
+std::unordered_map<int, mindspore::TypeId> TF_TYPE_MAP = {{tensorflow::DT_INT8, mindspore::kNumberTypeInt8},
+                                                          {tensorflow::DT_UINT8, mindspore::kNumberTypeUInt8},
+                                                          {tensorflow::DT_INT16, mindspore::kNumberTypeInt16},
+                                                          {tensorflow::DT_UINT16, mindspore::kNumberTypeUInt16},
+                                                          {tensorflow::DT_INT32, mindspore::kNumberTypeInt32},
+                                                          {tensorflow::DT_INT64, mindspore::kNumberTypeInt64},
+                                                          {tensorflow::DT_HALF, mindspore::kNumberTypeFloat16},
+                                                          {tensorflow::DT_FLOAT, mindspore::kNumberTypeFloat32},
+                                                          {tensorflow::DT_DOUBLE, mindspore::kNumberTypeFloat64},
+                                                          {tensorflow::DT_COMPLEX64, mindspore::kNumberTypeComplex64},
+                                                          {tensorflow::DT_BOOL, mindspore::kNumberTypeBool},
+                                                          {tensorflow::DT_STRING, mindspore::kObjectTypeString},
+                                                          {tensorflow::DT_VARIANT, mindspore::kObjectTypeTensorType}};
 
 TypeId TensorFlowUtils::GetTFDataType(const tensorflow::DataType &tf_data_type) {
   auto iter = TF_TYPE_MAP.find(tf_data_type);
@@ -112,6 +110,16 @@ std::string TensorFlowUtils::GetFlattenNodeName(const std::string &input_name) {
                                         std::sregex_token_iterator());
   std::string ret = input_name;
   if (input_splits.size() == 3) {
+    if (input_splits[0] == "RaggedRange") {  // Both output index of RaggedRange is 0
+      if (input_splits[1] == "rt_nested_splits") {
+        ret = input_splits[0] + ":0";
+      } else if (input_splits[1] == "rt_dense_values") {
+        ret = input_splits[0] + ":1";
+      } else {
+        MS_LOG(ERROR) << "Failed to flatten RaggedRange node name!";
+      }
+      return ret;
+    }
     if (input_splits[2] == "0") {
       ret = input_splits[0];
     } else {

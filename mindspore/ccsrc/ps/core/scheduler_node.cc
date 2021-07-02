@@ -25,7 +25,7 @@ SchedulerNode::~SchedulerNode() {
 }
 
 bool SchedulerNode::Start(const uint32_t &timeout) {
-  MS_LOG(INFO) << "Start scheduler node!";
+  MS_LOG(INFO) << "[Scheudler start]: 1. Begin to start scheduler node!";
   if (PSContext::instance()->scheduler_manage_port() != 0) {
     MS_LOG(WARNING) << "Start the scheduler http service, the ip:" << PSContext::instance()->scheduler_ip()
                     << ", the port:" << PSContext::instance()->scheduler_manage_port();
@@ -38,7 +38,8 @@ bool SchedulerNode::Start(const uint32_t &timeout) {
     return false;
   }
   node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
-  MS_LOG(INFO) << "Start the scheduler node is successful!";
+  MS_LOG(INFO) << "[Scheduler start]: 4. Successfully start scheduler, there are " << node_manager_.worker_num()
+               << " workers and " << node_manager_.server_num() << " servers registered.";
 
   return true;
 }
@@ -56,8 +57,14 @@ void SchedulerNode::ProcessHeartbeat(std::shared_ptr<TcpServer> server, std::sha
 
   HeartbeatRespMessage heartbeat_resp_message;
 
-  MS_LOG(DEBUG) << "The cluster state:" << node_manager_.GetClusterState();
+  MS_LOG(DEBUG) << "The cluster state:" << CommUtil::ClusterStateToString(node_manager_.GetClusterState());
   heartbeat_resp_message.set_cluster_state(node_manager_.GetClusterState());
+
+  std::vector<ServersMeta> servers_meta_list = node_manager_.FetchAllNodesMeta();
+
+  *heartbeat_resp_message.mutable_servers_meta() = {servers_meta_list.begin(), servers_meta_list.end()};
+
+  heartbeat_resp_message.set_is_worker_or_server0(node_manager_.IsWorkerOrServer0());
 
   server->SendMessage(conn, meta, Protos::PROTOBUF, heartbeat_resp_message.SerializeAsString().data(),
                       heartbeat_resp_message.ByteSizeLong());
@@ -70,8 +77,8 @@ void SchedulerNode::Initialize() {
   node_info_.node_id_ = CommUtil::GenerateUUID();
   node_info_.node_role_ = NodeRole::SCHEDULER;
   leader_scaler_ = std::make_unique<LeaderScaler>(this);
-  MS_LOG(INFO) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << ", the node id is:" << node_info_.node_id_;
+  MS_LOG(INFO) << "[Scheduler start]: 2. The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << ", the node id is:" << node_info_.node_id_ << " create a tcp server.";
 }
 
 void SchedulerNode::InitCommandHandler() {
@@ -81,6 +88,7 @@ void SchedulerNode::InitCommandHandler() {
   handlers_[NodeCommand::FETCH_METADATA] = &SchedulerNode::ProcessFetchMetadata;
   handlers_[NodeCommand::SCALE_OUT_DONE] = &SchedulerNode::ProcessScaleOutDone;
   handlers_[NodeCommand::SCALE_IN_DONE] = &SchedulerNode::ProcessScaleInDone;
+  handlers_[NodeCommand::SEND_EVENT] = &SchedulerNode::ProcessSendEvent;
 }
 
 void SchedulerNode::CreateTcpServer() {
@@ -117,8 +125,8 @@ void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shar
   register_message.ParseFromArray(data, size);
 
   // assign worker node and server node rank id
-  int rank_id = node_manager_.NextRankId(register_message);
-  if (rank_id < 0) {
+  uint32_t rank_id = node_manager_.NextRankId(register_message);
+  if (rank_id == UINT32_MAX) {
     MS_LOG(WARNING) << "The rank id is wrong!";
   }
   const std::string &node_id = register_message.node_id();
@@ -126,19 +134,29 @@ void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shar
 
   RegisterRespMessage register_resp_message;
   register_resp_message.set_node_id(node_id);
-  register_resp_message.set_rank_id(rank_id);
 
   server->SendMessage(conn, meta, Protos::PROTOBUF, register_resp_message.SerializeAsString().data(),
                       register_resp_message.ByteSizeLong());
 
   if (node_manager_.IsAllNodesRegistered()) {
     is_ready_ = true;
+    MS_LOG(INFO) << "There are " << node_manager_.worker_num() << " workers and " << node_manager_.server_num()
+                 << " servers registered to scheduer, so the scheduler send meta data to worker/server.";
+    if (node_manager_.GetClusterState() == ClusterState::CLUSTER_SCALE_IN) {
+      auto nodes = node_manager_.nodes_info();
+      for (const auto &id : scale_in_node_ids_) {
+        MS_LOG(INFO) << "The scheduler send metadata to scale in node:" << id;
+        auto scale_in_client = GetOrCreateClient(nodes[id]);
+        SendMetadata(scale_in_client, nodes[id].rank_id_);
+      }
+    }
+    node_manager_.UpdateNodesInfo();
     auto node_infos = node_manager_.nodes_info();
     for (const auto &kvs : node_infos) {
       auto client = GetOrCreateClient(kvs.second);
-      SendMetadata(client);
-      MS_LOG(INFO) << "Send meta data to" << kvs.first;
+      SendMetadata(client, kvs.second.rank_id_);
     }
+    node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
     wait_start_cond_.notify_all();
   }
 }
@@ -160,7 +178,7 @@ void SchedulerNode::ProcessFinish(std::shared_ptr<TcpServer> server, std::shared
       SendFinish(client);
     }
     is_finish_ = true;
-    node_manager_.UpdateClusterState(ClusterState::CLUSTER_FINISH);
+    node_manager_.UpdateClusterState(ClusterState::CLUSTER_EXIT);
     wait_finish_cond_.notify_all();
   }
 }
@@ -230,7 +248,28 @@ void SchedulerNode::ProcessScaleInDone(std::shared_ptr<TcpServer> server, std::s
   }
 }
 
-void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client) {
+void SchedulerNode::ProcessSendEvent(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
+                                     std::shared_ptr<MessageMeta> meta, const void *data, size_t size) {
+  MS_EXCEPTION_IF_NULL(server);
+  MS_EXCEPTION_IF_NULL(conn);
+  MS_EXCEPTION_IF_NULL(meta);
+  MS_EXCEPTION_IF_NULL(data);
+  EventMessage event_message;
+  event_message.ParseFromArray(data, size);
+  std::string node_id = event_message.node_id();
+  uint32_t event = event_message.event();
+  MS_LOG(DEBUG) << "The scheduler process a event message from node id:" << node_id;
+
+  server->SendMessage(conn, meta, Protos::PROTOBUF, data, size);
+
+  auto node_infos = node_manager_.nodes_info();
+  for (const auto &kvs : node_infos) {
+    auto client = GetOrCreateClient(kvs.second);
+    SendEvent(client, event);
+  }
+}
+
+void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client, uint32_t rank_id) {
   MS_EXCEPTION_IF_NULL(client);
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::SEND_METADATA);
@@ -239,6 +278,8 @@ void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client) {
   std::vector<ServersMeta> servers_meta_list = node_manager_.FetchServersMeta();
   send_metadata_message.set_worker_num(node_manager_.worker_num());
   send_metadata_message.set_server_num(node_manager_.server_num());
+  send_metadata_message.set_cluster_state(node_manager_.GetClusterState());
+  send_metadata_message.set_rank_id(rank_id);
 
   *send_metadata_message.mutable_servers_meta() = {servers_meta_list.begin(), servers_meta_list.end()};
 
@@ -303,8 +344,27 @@ void SchedulerNode::SendScaleInDone(const std::shared_ptr<TcpClient> &client) {
                << " the node id:" << node_info_.node_id_ << "is sending scale_in_done to workers and servers!";
 }
 
+void SchedulerNode::SendEvent(const std::shared_ptr<TcpClient> &client, const uint32_t &event) {
+  MS_EXCEPTION_IF_NULL(client);
+  auto message_meta = std::make_shared<MessageMeta>();
+  message_meta->set_cmd(NodeCommand::SEND_EVENT);
+
+  EventRespMessage event_resp_message;
+  event_resp_message.set_event(event);
+
+  if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, event_resp_message.SerializeAsString().data(),
+                       event_resp_message.ByteSizeLong())) {
+    MS_LOG(ERROR) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                  << " the node id:" << node_info_.node_id_ << " send event resp timeout!";
+    return;
+  }
+
+  MS_LOG(DEBUG) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                << " the node id:" << node_info_.node_id_ << "is sending event resp to workers and servers!";
+}
+
 void SchedulerNode::StartUpdateClusterStateTimer() {
-  MS_LOG(WARNING) << "The scheduler start a heartbeat timer!";
+  MS_LOG(INFO) << "[Scheduler start]: 3. The scheduler start a heartbeat timer!";
   update_state_thread_ = std::make_unique<std::thread>([&]() {
     auto start_time = std::chrono::steady_clock::now();
     while (!is_finish_.load()) {
@@ -316,7 +376,7 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
       std::this_thread::sleep_for(std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval));
       node_manager_.UpdateCluster();
 
-      if (node_manager_.GetClusterState() == ClusterState::CLUSTER_FINISH) {
+      if (node_manager_.GetClusterState() == ClusterState::CLUSTER_EXIT) {
         std::this_thread::sleep_for(
           std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval * 2));
         is_finish_ = true;
@@ -360,7 +420,9 @@ bool SchedulerNode::Stop() {
         connected_node.second->Stop();
       }
     }
-    client_thread_->join();
+    if (client_thread_ != nullptr && client_thread_->joinable()) {
+      client_thread_->join();
+    }
     is_ready_ = true;
   }
   if (PSContext::instance()->scheduler_manage_port() != 0) {
@@ -371,12 +433,12 @@ bool SchedulerNode::Stop() {
   return true;
 }
 
-bool SchedulerNode::Finish(const uint32_t &timeout) {
-  MS_LOG(INFO) << "Finish scheduler node!";
+bool SchedulerNode::Finish(const uint32_t &) {
+  MS_LOG(INFO) << "[Scheduler finish]: 1. Begin to finish scheduler node!";
   std::unique_lock<std::mutex> lock(wait_finish_mutex_);
   wait_finish_cond_.wait(lock, [&] {
     if (is_finish_.load()) {
-      MS_LOG(INFO) << "The scheduler finish success!";
+      MS_LOG(INFO) << "[Scheduler finish]: 2. Successfully finish scheduler!";
     }
     return is_finish_.load();
   });
@@ -414,9 +476,13 @@ void SchedulerNode::ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp) {
   int32_t total_worker_num = scale_worker_num + node_manager_.worker_num();
   int32_t total_server_num = scale_server_num + node_manager_.server_num();
 
+  MS_LOG(INFO) << "After scale out, the total worker num:" << total_worker_num
+               << ", the total server num:" << total_server_num;
+
   node_manager_.set_worker_num(total_worker_num);
   node_manager_.set_server_num(total_server_num);
   node_manager_.set_total_node_num(total_worker_num + total_server_num);
+
   node_manager_.UpdateClusterState(ClusterState::CLUSTER_SCALE_OUT);
   auto node_infos = node_manager_.nodes_info();
   node_manager_.ResetMetadata();
@@ -429,26 +495,16 @@ void SchedulerNode::ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp) {
   nlohmann::json js;
   js["message"] = "Cluster begin to scale out.";
   resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content_Type", "application/json");
 
   resp->SetRespCode(HTTP_OK);
   resp->SendResponse();
 }
 
 /*
- * The body format is:
+ * The response body format.
  * {
- *    "node_ids": [
- *        {
- *            "node_id": "423ljjfslkj5",
- *            "rank_id": "0",
- *            "role": "SERVER"
- *        },
- *        {
- *            "node_id": "jklj3424kljj",
- *            "rank_id": "1",
- *            "role": "WORKER"
- *        }
- *    ]
+ *    "node_ids": ["node_id1", "node_id2"]
  * }
  */
 void SchedulerNode::ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
@@ -464,14 +520,20 @@ void SchedulerNode::ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
     return;
   }
 
-  std::vector<std::string> scale_in_node_ids;
-  status = resp->ParseNodeIdsFromKey(kNodesIds, &scale_in_node_ids);
+  scale_in_node_ids_.clear();
+  status = resp->ParseNodeIdsFromKey(kNodesIds, &scale_in_node_ids_);
   if (status != RequestProcessResultCode::kSuccess) {
     resp->ErrorResponse(HTTP_BADREQUEST, status);
     return;
   }
 
-  MS_LOG(WARNING) << "The scale in node ids:" << scale_in_node_ids;
+  status = CheckIfNodeIdLegal(scale_in_node_ids_);
+  if (status != RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  MS_LOG(WARNING) << "The scale in node ids:" << scale_in_node_ids_;
 
   std::unordered_map<std::string, bool> scale_in_nodes;
 
@@ -479,7 +541,7 @@ void SchedulerNode::ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
   int32_t scale_server_num = 0;
   auto node_infos = node_manager_.nodes_info();
   node_manager_.ResetMetadata();
-  for (auto const &val : scale_in_node_ids) {
+  for (auto const &val : scale_in_node_ids_) {
     if (node_infos.count(val)) {
       scale_in_nodes[val] = true;
       NodeInfo info = node_infos[val];
@@ -512,23 +574,24 @@ void SchedulerNode::ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
   nlohmann::json js;
   js["message"] = "Cluster begin to scale in.";
   resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content_Type", "application/json");
 
   resp->SetRespCode(HTTP_OK);
   resp->SendResponse();
 }
 
 /*
- * The return body format is:
+ * The response body format.
  * {
  *    "message": "Get nodes info successful.",
  *    "node_ids": [
  *        {
- *            "node_id": "423ljjfslkj5",
+ *            "node_id": "node_id1",
  *            "rank_id": "0",
  *            "role": "SERVER"
  *        },
  *        {
- *            "node_id": "jklj3424kljj",
+ *            "node_id": "node_id2",
  *            "rank_id": "1",
  *            "role": "WORKER"
  *        }
@@ -536,8 +599,6 @@ void SchedulerNode::ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
  * }
  */
 void SchedulerNode::ProcessGetNodesInfo(std::shared_ptr<HttpMessageHandler> resp) {
-  RequestProcessResult status(RequestProcessResultCode::kSuccess);
-
   nlohmann::json js;
   js["message"] = "Get nodes info successful.";
   auto node_infos = node_manager_.nodes_info();
@@ -550,6 +611,27 @@ void SchedulerNode::ProcessGetNodesInfo(std::shared_ptr<HttpMessageHandler> resp
   }
 
   resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content_Type", "application/json");
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
+/*
+ * The response body format.
+ * {
+ *    "message": "Get cluster state successful.",
+ *    "cluster_state": "CLUSTER_READY"
+ * }
+ */
+void SchedulerNode::ProcessGetClusterState(std::shared_ptr<HttpMessageHandler> resp) {
+  nlohmann::json js;
+  js["message"] = "Get cluster state successful.";
+  auto cluster_state = node_manager_.GetClusterState();
+  js["cluster_state"] = CommUtil::ClusterStateToString(cluster_state);
+
+  resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content_Type", "application/json");
 
   resp->SetRespCode(HTTP_OK);
   resp->SendResponse();
@@ -562,6 +644,42 @@ RequestProcessResult SchedulerNode::CheckIfClusterReady() {
     ERROR_STATUS(result, RequestProcessResultCode::kSystemError, message);
     return result;
   }
+  return result;
+}
+
+RequestProcessResult SchedulerNode::CheckIfNodeIdLegal(const std::vector<std::string> &node_ids) {
+  RequestProcessResult result(RequestProcessResultCode::kSuccess);
+  if (node_ids.size() == 0) {
+    std::string message = "The node ids should not be empty.";
+    ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, message);
+    return result;
+  }
+
+  auto node_infos = node_manager_.nodes_info();
+
+  for (auto val : node_ids) {
+    if (!node_infos.count(val)) {
+      std::string message = "The node id:" + val + " is illegal.";
+      MS_LOG(ERROR) << message;
+      ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, message);
+      return result;
+    }
+
+    if (node_infos[val].node_role_ == NodeRole::SERVER && node_infos[val].rank_id_ == 0) {
+      std::string error_message = "The node id:" + val + " is rank 0 of server, should not be scale in.";
+      MS_LOG(ERROR) << error_message;
+      ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, error_message);
+      return result;
+    }
+
+    if (node_infos[val].node_role_ == NodeRole::WORKER) {
+      std::string error_message = "The node id:" + val + " is the role of worker, should not be scale in.";
+      MS_LOG(ERROR) << error_message;
+      ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, error_message);
+      return result;
+    }
+  }
+
   return result;
 }
 
@@ -581,16 +699,22 @@ void SchedulerNode::StartRestfulServer(const std::string &address, std::uint16_t
   callbacks_["/nodes"] = nodes;
   http_server_->RegisterRoute("/nodes", &callbacks_["/nodes"]);
 
-  http_server_->InitServer();
+  OnRequestReceive cluster_state = std::bind(&SchedulerNode::ProcessGetClusterState, this, std::placeholders::_1);
+  callbacks_["/state"] = cluster_state;
+  http_server_->RegisterRoute("/state", &callbacks_["/state"]);
 
-  http_server_->Start();
+  if (!http_server_->InitServer()) {
+    MS_LOG(EXCEPTION) << "The scheduler init http server failed.";
+  }
+
+  http_server_->Start(false);
   restful_thread_ = std::make_unique<std::thread>([&]() { http_server_->Wait(); });
 }
 
 void SchedulerNode::StopRestfulServer() {
   MS_LOG(INFO) << "Scheduler stop https server.";
   http_server_->Stop();
-  if (restful_thread_->joinable()) {
+  if (restful_thread_ != nullptr && restful_thread_->joinable()) {
     restful_thread_->join();
   }
 }

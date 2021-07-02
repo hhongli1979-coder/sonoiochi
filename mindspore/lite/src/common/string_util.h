@@ -28,9 +28,9 @@
 
 namespace mindspore {
 namespace lite {
-typedef struct {
-  int len;
-  const char *data;
+typedef struct StringPack {
+  int len = 0;
+  const char *data = nullptr;
 } StringPack;
 
 // example of string tensor:

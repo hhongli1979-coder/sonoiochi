@@ -45,20 +45,33 @@ enum CommType { HTTP = 0, TCP };
 enum AggregationType { FedAvg = 0, FedAdam, FedAdagarg, FedMeta, qffl, DenseGradAccum, SparseGradAccum };
 
 struct RoundConfig {
+  // The name of round. Please refer to round kernel *.cc files.
   std::string name;
+  // Whether this round has the time window limit.
   bool check_timeout = false;
+  // The length of the time window. Only used when check_timeout is set to true.
   size_t time_window = 3000;
+  // Whether this round has to check the request count has reached the threshold.
   bool check_count = false;
+  // This round's request threshold count. Only used when check_count is set to true.
   size_t threshold_count = 0;
+  // Whether this round uses the server as threshold count. This is vital for some rounds in elastic scaling scenario.
+  bool server_num_as_threshold = false;
+};
+
+struct CipherConfig {
+  float share_secrets_ratio = 1.0;
+  float get_model_ratio = 1.0;
+  size_t reconstruct_secrets_threshhold = 0;
 };
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
 using mindspore::kernel::CPUKernel;
 using FBBuilder = flatbuffers::FlatBufferBuilder;
-using TimeOutCb = std::function<void(bool)>;
+using TimeOutCb = std::function<void(bool, const std::string &)>;
 using StopTimerCb = std::function<void(void)>;
-using FinishIterCb = std::function<void(bool)>;
+using FinishIterCb = std::function<void(bool, const std::string &)>;
 using FinalizeCb = std::function<void(void)>;
 using MessageCallback = std::function<void(const std::shared_ptr<core::MessageHandler> &)>;
 
@@ -131,12 +144,22 @@ const OptimParamNameToIndex kSparseAdamNameToIdx = {{"inputs",
                                                     {"outputs", {}}};
 const OptimParamNameToIndex kSparseFtrlNameToIdx = {
   {"inputs", {{kWeight, 0}, {kAccumulation, 1}, {kFtrlLinear, 2}, {kGradient, 3}, {kIndices, 4}}}, {"outputs", {}}};
-const std::map<std::string, OptimParamNameToIndex> kNameToIdxMap = {
-  {kApplyMomentumOpName, kMomentumNameToIdx},
-  {kFusedSparseAdamName, kSparseAdamNameToIdx},
-  {kSparseApplyFtrlOpName, kSparseFtrlNameToIdx},
-  {kApplyAdamOpName, kAdamNameToIdx},
-};
+const OptimParamNameToIndex kAdamWeightDecayNameToIdx = {{"inputs",
+                                                          {{"weight", 0},
+                                                           {"m", 1},
+                                                           {"v", 2},
+                                                           {"lr", 3},
+                                                           {"beta1", 4},
+                                                           {"beta2", 5},
+                                                           {"eps", 6},
+                                                           {"weight_decay", 7},
+                                                           {"grad", 8}}},
+                                                         {"outputs", {}}};
+const std::map<std::string, OptimParamNameToIndex> kNameToIdxMap = {{kApplyMomentumOpName, kMomentumNameToIdx},
+                                                                    {kFusedSparseAdamName, kSparseAdamNameToIdx},
+                                                                    {kSparseApplyFtrlOpName, kSparseFtrlNameToIdx},
+                                                                    {kApplyAdamOpName, kAdamNameToIdx},
+                                                                    {"AdamWeightDecay", kAdamWeightDecayNameToIdx}};
 
 constexpr uint32_t kLeaderServerRank = 0;
 constexpr size_t kWorkerMgrThreadPoolSize = 32;
@@ -158,9 +181,17 @@ constexpr auto kCtxDeviceMetas = "device_metas";
 constexpr auto kCtxTotalTimeoutDuration = "total_timeout_duration";
 constexpr auto kCtxIterationNextRequestTimestamp = "iteration_next_request_timestamp";
 constexpr auto kCtxUpdateModelClientList = "update_model_client_list";
-constexpr auto kCtxUpdateModelClientNum = "update_model_client_num";
 constexpr auto kCtxUpdateModelThld = "update_model_threshold";
+constexpr auto kCtxUpdateModelClientNum = "update_model_client_num";
+constexpr auto kCtxClientsKeys = "clients_keys";
+constexpr auto kCtxClientNoises = "clients_noises";
+constexpr auto kCtxClientsEncryptedShares = "clients_encrypted_shares";
+constexpr auto kCtxClientsReconstructShares = "clients_restruct_shares";
+constexpr auto kCtxShareSecretsClientList = "share_secrets_client_list";
+constexpr auto kCtxReconstructClientList = "reconstruct_client_list";
+constexpr auto kCtxExChangeKeysClientList = "exchange_keys_client_list";
 constexpr auto kCtxFedAvgTotalDataSize = "fed_avg_total_data_size";
+constexpr auto kCtxCipherPrimer = "cipher_primer";
 
 // This macro the current timestamp in milliseconds.
 #define CURRENT_TIME_MILLI \

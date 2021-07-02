@@ -15,14 +15,14 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/softmax_fp32.h"
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "nnacl/fp32/softmax_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -73,7 +73,7 @@ int SoftmaxCPUKernel::ReSize() {
 }
 
 int SoftmaxCPUKernel::DoSoftmaxLastAxis(int task_id) {
-  int unit = UP_DIV(out_plane_size_, context_->thread_num_);
+  int unit = UP_DIV(out_plane_size_, op_parameter_->thread_num_);
   int begin = task_id * unit;
   int end = MSMIN(begin + unit, out_plane_size_);
   int channel = softmax_param_->input_shape_[softmax_param_->axis_];
@@ -84,7 +84,7 @@ int SoftmaxCPUKernel::DoSoftmaxLastAxis(int task_id) {
   return RET_OK;
 }
 
-int SoftmaxLastAxisRun(void *cdata, int task_id) {
+int SoftmaxLastAxisRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<SoftmaxCPUKernel *>(cdata);
   auto ret = kernel->DoSoftmaxLastAxis(task_id);
   if (ret != RET_OK) {
@@ -96,8 +96,7 @@ int SoftmaxLastAxisRun(void *cdata, int task_id) {
 int SoftmaxCPUKernel::Run() {
   int ret = RET_OK;
   if (in_plane_size_ == 1) {
-    ret = static_cast<const lite::InnerContext *>(this->context_)
-            ->thread_pool_->ParallelLaunch(SoftmaxLastAxisRun, this, context_->thread_num_);
+    ret = ParallelLaunch(this->context_, SoftmaxLastAxisRun, this, op_parameter_->thread_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SoftmaxCPUKernel ParallelLaunch failed, ret: " << ret;
     }

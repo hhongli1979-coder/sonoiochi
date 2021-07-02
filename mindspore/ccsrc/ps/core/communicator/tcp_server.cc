@@ -287,7 +287,13 @@ void TcpServer::ListenerCallback(struct evconnlistener *, evutil_socket_t fd, st
   if (!PSContext::instance()->enable_ssl()) {
     bev = bufferevent_socket_new(base, fd, BEV_OPT_CLOSE_ON_FREE | BEV_OPT_THREADSAFE);
   } else {
+    MS_LOG(INFO) << "Enable ssl support.";
     SSL *ssl = SSL_new(SSLWrapper::GetInstance().GetSSLCtx());
+
+    X509 *cert = SSLWrapper::GetInstance().ReadCertFromFile(kCertificateChain);
+    if (!SSLWrapper::GetInstance().VerifyCertTime(cert)) {
+      MS_LOG(EXCEPTION) << "Verify cert time failed.";
+    }
 
     if (!SSL_CTX_use_certificate_chain_file(SSLWrapper::GetInstance().GetSSLCtx(), kCertificateChain)) {
       MS_LOG(EXCEPTION) << "SSL use certificate chain file failed!";
@@ -353,7 +359,7 @@ void TcpServer::SignalCallback(evutil_socket_t, std::int16_t, void *data) {
   struct timeval delay = {0, 0};
   MS_LOG(ERROR) << "Caught an interrupt signal; exiting cleanly in 0 seconds.";
   if (event_base_loopexit(base, &delay) == -1) {
-    MS_LOG(EXCEPTION) << "Event base loop exit failed.";
+    MS_LOG(ERROR) << "Event base loop exit failed.";
   }
 }
 
@@ -387,7 +393,7 @@ void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void
   auto srv = const_cast<TcpServer *>(conn->GetServer());
 
   if (events & BEV_EVENT_EOF) {
-    MS_LOG(INFO) << "Event buffer end of file!";
+    MS_LOG(INFO) << "Event buffer end of file, a client is disconnected from this server!";
     // Notify about disconnection
     if (srv->client_disconnection_) {
       srv->client_disconnection_(*srv, *conn);

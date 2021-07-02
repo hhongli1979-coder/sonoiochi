@@ -81,7 +81,7 @@ void StackBaseCPUKernel::Execute(int task_id) {
   Stack(all_inputs_, output_data + input_num * start * copy_size_, input_num, copy_size_, start, end);
 }
 
-static int StackRun(void *cdata, int task_id) {
+static int StackRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto stack = reinterpret_cast<StackBaseCPUKernel *>(cdata);
   stack->Execute(task_id);
   return RET_OK;
@@ -99,9 +99,8 @@ int StackBaseCPUKernel::Run() {
     all_inputs_[j] = reinterpret_cast<char *>(in_tensors_.at(j)->data_c());
   }
   // run stack
-  num_threads_ = MSMIN(UP_DIV(outer_size_, 64), this->context_->thread_num_);
-  auto ret =
-    static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(StackRun, this, num_threads_);
+  num_threads_ = MSMIN(UP_DIV(outer_size_, 64), op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->context_, StackRun, this, num_threads_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StackBaseCPUKernel Run error: error_code[" << ret << "]";
     return RET_ERROR;

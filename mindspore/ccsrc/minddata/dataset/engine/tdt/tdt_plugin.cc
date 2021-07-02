@@ -29,12 +29,17 @@ TdtPlugin::TdtPlugin(const std::string &channel_name, int32_t device_id) {
   if (acl_handle_ == nullptr) {
     MS_LOG(ERROR) << "Failed to create channel for tdt queue.";
   }
-  TdtHandle::AddHandle(&acl_handle_);
+  TdtHandle::AddHandle(&acl_handle_, nullptr);
 }
 
 TdtPlugin::~TdtPlugin() {
-  if (acl_handle_ != nullptr && acltdtDestroyChannel(acl_handle_) != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to destroy channel for tdt queue.";
+  if (acl_handle_ != nullptr) {
+    if (acltdtDestroyChannel(acl_handle_) != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Failed to destroy channel for tdt queue.";
+    } else {
+      TdtHandle::DelHandle(&acl_handle_);
+      acl_handle_ = nullptr;
+    }
   }
 }
 

@@ -18,10 +18,9 @@
 #include "nnacl/op_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 #include "src/tensor.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -48,7 +47,7 @@ int NonZeroCPUKernel::Run() {
   }
   auto non_zero_nums = out_tensor->shape()[1];
   int non_zero_count = 0;
-  std::vector coordiate_values(in_tensor->shape().size(), 0);
+  std::vector<int> coordiate_values(in_tensor->shape().size(), 0);
   for (int i = 0; i < in_tensor->ElementsNum(); i += 1) {
     if (input_data[i]) {
       for (size_t j = 0; j < input_dim_size; j++) {

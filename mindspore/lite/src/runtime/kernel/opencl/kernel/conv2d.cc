@@ -41,33 +41,32 @@ using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
-
 int Conv2DOpenCLKernel::CheckSpecs() {
   int inputs_num = in_tensors_.size();
-  if (inputs_num != 2 && inputs_num != 3) {
+  if (inputs_num != INPUT_TENSOR_SIZE_2 && inputs_num != INPUT_TENSOR_SIZE_3) {
     MS_LOG(ERROR) << "Conv2D only supports 2 or 3 input Tensor but get " << inputs_num;
     return RET_ERROR;
   }
   int outputs_num = out_tensors_.size();
-  if (outputs_num != 1) {
+  if (outputs_num != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "Conv2D only supports 1 output Tensor but get " << outputs_num;
     return RET_ERROR;
   }
 
   int input_ndim = in_tensors_.at(kInputIndex)->shape().size();
-  if (input_ndim != 4) {
+  if (input_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D input Tensor but get " << input_ndim << "D.";
     return RET_ERROR;
   }
   int output_ndim = out_tensors_.at(kOutputIndex)->shape().size();
-  if (output_ndim != 4) {
+  if (output_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D output Tensor but get " << output_ndim << "D.";
     return RET_ERROR;
   }
 
   auto *filter_tensor = in_tensors_.at(kWeightIndex);
   int filter_ndim = filter_tensor->shape().size();
-  if (filter_ndim != 4) {
+  if (filter_ndim != DIMENSION_4D) {
     MS_LOG(ERROR) << "Conv2D only supports 4D filter Tensor but get " << filter_ndim << "D.";
     return RET_ERROR;
   }
@@ -76,7 +75,7 @@ int Conv2DOpenCLKernel::CheckSpecs() {
     return RET_ERROR;
   }
 
-  auto *bias_tensor = in_tensors_.size() >= 3 ? in_tensors_.at(kBiasIndex) : nullptr;
+  auto *bias_tensor = in_tensors_.size() >= INPUT_TENSOR_SIZE_3 ? in_tensors_.at(kBiasIndex) : nullptr;
   if (bias_tensor != nullptr && !bias_tensor->IsConst()) {
     MS_LOG(ERROR) << "Conv2D don't support non-constant bias yet.";
     return RET_ERROR;
@@ -100,8 +99,14 @@ int Conv2DOpenCLKernel::CheckSpecs() {
 
 int Conv2DOpenCLKernel::Prepare() {
   InitAttrs();
-  BuildKernel();
-  InitWeights();
+  auto ret = BuildKernel();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  ret = InitWeights();
+  if (ret != RET_OK) {
+    return ret;
+  }
   SetGlobalLocal();
   SetConstArgs();
   return RET_OK;
@@ -130,12 +135,12 @@ void Conv2DOpenCLKernel::InitAttrs() {
   CO_SLICES_ = UP_DIV(CO_, CO_TILE);
   KH_ = param_->kernel_h_;
   KW_ = param_->kernel_w_;
-  has_bias_ = in_tensors_.size() == 3;
+  has_bias_ = in_tensors_.size() == INPUT_TENSOR_SIZE_3;
   // note: TILE_HW_ is only used when use_winograd_=true
   TILE_HW_ = UP_DIV(OW_, 4) * UP_DIV(OH_, 4);
 }
 
-void Conv2DOpenCLKernel::BuildKernel() {
+int Conv2DOpenCLKernel::BuildKernel() {
   SetBlockSize();
   std::string program_name = "conv2d";
   std::stringstream kernel_name;
@@ -146,13 +151,21 @@ void Conv2DOpenCLKernel::BuildKernel() {
   if (KW_ == 1 && KH_ == 1) {
     kernel_name << "_1x1";
   }
-  ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
+  if (!ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
 
   std::string exceed_max_image_width_option =
     (OW_ * CO_SLICES_ <= ocl_runtime_->GetMaxImage2DWidth()) ? "" : " -DEXCEDD_MAX_IMAGE2D_WIDTH";
   build_options_ext.push_back(exceed_max_image_width_option);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), build_options_ext);
+  auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), build_options_ext);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
+    return ret;
+  }
+  return RET_OK;
 }
 
 void Conv2DOpenCLKernel::SetBlockSize() {
@@ -161,6 +174,7 @@ void Conv2DOpenCLKernel::SetBlockSize() {
     return;
   }
   auto task_size = static_cast<float>(batch_size_ * OH_ * OW_ * CO_SLICES_);
+  MS_ASSERT(ocl_runtime_->DeviceComputeUnits());
   auto task_size_per_cu = task_size / ocl_runtime_->DeviceComputeUnits();
   bool w_kernel_is_1 =
     KW_ == 1 && param_->stride_w_ == 1 && param_->dilation_w_ == 1 && param_->pad_l_ == 0 && param_->pad_r_ == 0;

@@ -20,19 +20,17 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SGD;
 
 namespace mindspore::kernel {
-
 int SgdCPUKernel::ReSize() { return RET_OK; }
 
-int DoSgd(float *weight, float *accumulate, float *gradient, float learning_rate, float dampening, float moment,
+int DoSgd(float *weight, float *accumulate, const float *gradient, float learning_rate, float dampening, float moment,
           bool nesterov, int start, int end) {
   if (moment > 0.f) {
     if (nesterov) {
@@ -54,8 +52,8 @@ int DoSgd(float *weight, float *accumulate, float *gradient, float learning_rate
   return RET_OK;
 }
 
-int DoSgdInit(float *weight, float *accumulate, float *gradient, float *stat, float learning_rate, float dampening,
-              float moment, bool nesterov, int start, int end) {
+int DoSgdInit(float *weight, float *accumulate, float *gradient, float *stat, float learning_rate, float moment,
+              bool nesterov, int start, int end) {
   std::copy(&(gradient[start]), &(gradient[end]), &(accumulate[start]));
   if (nesterov) {
     for (int i = start; i < end; ++i) {
@@ -106,13 +104,12 @@ int SgdCPUKernel::ExecuteInit(int task_id) {
   int end = start + count;
 
   if (count > 0) {
-    DoSgdInit(weight, accumulate, gradient, stat, learning_rate, sgd_param_->dampening_, moment,
-              sgd_param_->use_nesterov_, start, end);
+    DoSgdInit(weight, accumulate, gradient, stat, learning_rate, moment, sgd_param_->use_nesterov_, start, end);
   }
   return RET_OK;
 }
 
-int SgdRun(void *cdata, int task_id) {
+int SgdRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto sgd_kernel = reinterpret_cast<SgdCPUKernel *>(cdata);
   auto error_code = RET_OK;
   if (sgd_kernel->get_optimizer_mode() == OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
@@ -127,7 +124,7 @@ int SgdRun(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int SgdRunInit(void *cdata, int task_id) {
+int SgdRunInit(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto sgd_kernel = reinterpret_cast<SgdCPUKernel *>(cdata);
   auto error_code = RET_OK;
   if (sgd_kernel->get_optimizer_mode() == OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
@@ -146,11 +143,9 @@ int SgdCPUKernel::Run() {
   auto stat = reinterpret_cast<float *>(in_tensors_.at(5)->MutableData());
   auto error_code = RET_OK;
   if (*stat > 0.0f) {
-    error_code = static_cast<const lite::InnerContext *>(this->context_)
-                   ->thread_pool_->ParallelLaunch(SgdRunInit, this, thread_count_);
+    error_code = ParallelLaunch(this->context_, SgdRunInit, this, thread_count_);
   } else {
-    error_code = static_cast<const lite::InnerContext *>(this->context_)
-                   ->thread_pool_->ParallelLaunch(SgdRun, this, thread_count_);
+    error_code = ParallelLaunch(this->context_, SgdRun, this, thread_count_);
   }
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SGD function error error_code[" << error_code << "]";
@@ -192,8 +187,7 @@ int SgdCPUKernel::OptimizerStep() {
       DoSgd(weight, accumulate, grad_sum_, learning_rate, sgd_param_->dampening_, moment, sgd_param_->use_nesterov_,
             start, end);
     } else {
-      DoSgdInit(weight, accumulate, grad_sum_, stat, learning_rate, sgd_param_->dampening_, moment,
-                sgd_param_->use_nesterov_, start, end);
+      DoSgdInit(weight, accumulate, grad_sum_, stat, learning_rate, moment, sgd_param_->use_nesterov_, start, end);
     }
     std::fill(grad_sum_, grad_sum_ + length, 0);
     OptimizerKernel::OptimizerStep();
@@ -213,15 +207,6 @@ kernel::InnerKernel *CpuSgdFp32KernelCreator(const std::vector<lite::Tensor *> &
     free(opParameter);
     return nullptr;
   }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-
   return kernel;
 }
 

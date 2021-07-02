@@ -17,7 +17,6 @@
 #include "src/runtime/kernel/arm/int8/deconvolution_depthwise_int8.h"
 #include "include/errorcode.h"
 #include "nnacl/int8/conv_depthwise_int8.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -37,7 +36,7 @@ DeconvolutionDepthwiseInt8CPUKernel::~DeconvolutionDepthwiseInt8CPUKernel() {
 
 int DeconvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
   // init weight: int8 -> int16
-  // o, h, w, i -> o/8, h, w, i, 8; o == group, i == 1
+  // o, h, w, i -> o/8, h, w, i, 8; o equals to group, i equals to 1
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto origin_weight = reinterpret_cast<int8_t *>(weight_tensor->MutableData());
   int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
@@ -87,7 +86,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::InitSlideParam() {
 
 int DeconvolutionDepthwiseInt8CPUKernel::InitBuffer() {
   int pack_input_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * C4NUM *
-                        UP_DIV(conv_param_->input_channel_, 4);
+                        UP_DIV(conv_param_->input_channel_, C4NUM);
   packed_input_ = reinterpret_cast<int16_t *>(context_->allocator->Malloc(pack_input_size * sizeof(int16_t)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -150,7 +149,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int DeconvDwInt8Run(void *cdata, int task_id) {
+int DeconvDwInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconv_dw_int8 = reinterpret_cast<DeconvolutionDepthwiseInt8CPUKernel *>(cdata);
   auto ret = deconv_dw_int8->Execute(task_id);
   if (ret != RET_OK) {
@@ -189,8 +188,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::Run() {
     packed_output_ = output_addr;
   }
 
-  ret = static_cast<const lite::InnerContext *>(this->context_)
-          ->thread_pool_->ParallelLaunch(DeconvDwInt8Run, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(this->context_, DeconvDwInt8Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DeconvDwInt8Run error: error_code[" << ret << "]";
   }

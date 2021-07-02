@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -175,6 +175,11 @@ DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t 
   return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                       TypeId type_id, const KernelWithIndex &node_index) {
+  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
+}
+
 tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
   session::KernelGraph *kernel_graph, const CNodePtr &node, size_t index,
   std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) {
@@ -196,6 +201,12 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
   if (is_internal_output) {
     tensor = kernel_graph->GetInternalOutputTensor(node, index);
     if (tensor == nullptr) {
+      size_t type_size = GetTypeByte(TypeIdToType(device_type_id));
+      size_t tensor_size = std::accumulate(temp_shape.begin(), temp_shape.end(), type_size, std::multiplies<size_t>());
+      if (tensor_size < address->size_) {
+        temp_shape.clear();
+        temp_shape.emplace_back(address->size_ / type_size);
+      }
       tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
     }
     kernel_graph->AddInternalOutputTensor(node, index, tensor);
@@ -209,6 +220,7 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
       ShapeVector data_shape = tensor->shape();
       size_t tensor_size = std::accumulate(data_shape.begin(), data_shape.end(), type_size, std::multiplies<size_t>());
       address->ptr_ = static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(tensor_size);
+      address->size_ = tensor_size;
     } else {
       address->ptr_ = nullptr;
     }
@@ -291,32 +303,46 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
   for (size_t input_idx = 0; input_idx < input_nodes.size(); ++input_idx) {
     auto &item = input_nodes[input_idx];
     MS_EXCEPTION_IF_NULL(item);
-    if (item->isa<Parameter>() && !HasAbstractMonad(item)) {
-      auto address = AnfAlgo::GetMutableOutputAddr(item, 0);
-      auto tensor = inputs[input_idx];
-      MS_EXCEPTION_IF_NULL(address);
-      MS_EXCEPTION_IF_NULL(tensor);
-      if (GetTypeByte(TypeIdToType(tensor->data_type())) == GetTypeByte(TypeIdToType(address->type_id_))) {
-        address->ptr_ = tensor->data_c();
-      } else {
-        ShapeVector data_shape = tensor->shape();
-        size_t tensor_size = std::accumulate(data_shape.begin(), data_shape.end(),
-                                             GetTypeByte(TypeIdToType(address->type_id_)), std::multiplies<size_t>());
-        address->ptr_ = static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(tensor_size);
-        if (!address->SyncHostToDevice(data_shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                       tensor->data_c())) {
-          MS_LOG(EXCEPTION) << "Parameter node sync host to device failed!";
-        }
-      }
-      if (item->cast<ParameterPtr>()->is_used_by_dynamic_kernel()) {
-        auto tensor_shape = tensor->shape();
-        std::vector<size_t> shape_tmp;
-        (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), IntToSize);
-        AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(item, 0)}, {shape_tmp}, item.get());
-      }
-      address->ref_count_ = INIT_NODE_REF;
-      tensor->set_device_address(address);
+    if (!item->isa<Parameter>() || HasAbstractMonad(item)) {
+      continue;
     }
+    auto address = AnfAlgo::GetMutableOutputAddr(item, 0);
+    auto tensor = inputs[input_idx];
+    MS_EXCEPTION_IF_NULL(address);
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+      auto tensor_address = tensor->device_address();
+      if (AnfAlgo::IsParameterWeight(item->cast<ParameterPtr>()) && tensor_address != nullptr &&
+          tensor_address != address) {
+        tensor->data_sync();
+      }
+    }
+    if (GetTypeByte(TypeIdToType(tensor->data_type())) == GetTypeByte(TypeIdToType(address->type_id_))) {
+      address->ptr_ = tensor->data_c();
+    } else {
+      ShapeVector data_shape = tensor->shape();
+      size_t tensor_size = std::accumulate(data_shape.begin(), data_shape.end(),
+                                           GetTypeByte(TypeIdToType(address->type_id_)), std::multiplies<size_t>());
+      if (address->ptr_ == nullptr || address->size_ != tensor_size) {
+        address->ptr_ = static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(tensor_size);
+        address->size_ = tensor_size;
+      }
+      if (!address->SyncHostToDevice(data_shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                     tensor->data_c())) {
+        MS_LOG(EXCEPTION) << "Parameter node sync host to device failed!";
+      }
+    }
+    auto input_param = item->cast<ParameterPtr>();
+    if (input_param != nullptr && input_param->IsUsedByRealKernelInGraph(kernel_graph.graph_id())) {
+      auto tensor_shape = tensor->shape();
+      std::vector<size_t> shape_tmp;
+      (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), IntToSize);
+      AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(item, 0)}, {shape_tmp}, item.get());
+    }
+    address->ref_count_ = INIT_NODE_REF;
+    tensor->set_device_address(address);
   }
 }
 
@@ -380,7 +406,6 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool) {
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  dump_json_parser.UpdateDumpIter();
   bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
   uint32_t graph_id = kernel_graph->graph_id();
 
@@ -444,6 +469,7 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool) {
   if (iter_dump_flag) {
     CPUE2eDump::DumpParametersAndConst(kernel_graph, graph_id);
   }
+  dump_json_parser.UpdateDumpIter();
   return true;
 }
 }  // namespace cpu

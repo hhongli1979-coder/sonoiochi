@@ -20,6 +20,8 @@
 #include <stack>
 #include <vector>
 #include <map>
+#include <set>
+#include <unordered_map>
 #include "include/model.h"
 #include "src/lite_kernel.h"
 #include "src/lite_model.h"
@@ -29,6 +31,13 @@
 
 namespace mindspore::lite {
 constexpr int kDefaultDeviceType = -1;
+constexpr int kDefalutSubGraphSize = 2;
+constexpr int kDefalutFirstSubgraph = 0;
+constexpr int kDefalutSecondSubgraph = 1;
+constexpr int kDefaultInputs = 1;
+constexpr int kMaxMultyInNode = 20;
+constexpr int kMaxSubGraphCount = 10;
+constexpr int kMinSubgraphCost = 50;
 class SearchSubGraph {
   enum TensorType { NORMAL, CONST, INPUT };
 
@@ -55,6 +64,10 @@ class SearchSubGraph {
       return result;
     }
     int cost() { return io_cost_ + mul_cost_; }
+    void empty() {
+      io_cost_ = 0;
+      mul_cost_ = 0;
+    }
   };
 
   struct Subgraph {
@@ -63,59 +76,78 @@ class SearchSubGraph {
     std::vector<uint32_t> ends_;
     bool search_terminate_ = false;
     DeviceType device_;
+    size_t thread_;
     CostModel cost_;
+    uint32_t tid_; /* 1 or 2 */
   };
 
  public:
   SearchSubGraph(const InnerContext *context, Model *model, std::vector<lite::Tensor *> *src_tensors,
-                 const std::map<int, OpParameter *> *op_parameters, std::vector<size_t> output_nodes)
-      : context_(context), src_tensors_(src_tensors), op_parameters_(op_parameters) {
-    output_nodes_.insert(output_nodes_.end(), output_nodes.begin(), output_nodes.end());
-    node_list_ = model->all_nodes_;
-    model_ = reinterpret_cast<LiteModel *>(model);
-    major_dt_ = DT_CPU;
-    minor_dt_ = DT_CPU;
-    if (context_->IsNpuEnabled()) {
-      major_dt_ = DT_NPU;
-    } else if (context_->IsGpuEnabled()) {
-      major_dt_ = DT_GPU;
-    }
-  }
+                 const std::map<int, OpParameter *> *op_parameters, std::vector<size_t> *output_nodes);
   ~SearchSubGraph() = default;
 
  public:
-  void SubGraphSplitByOutput();
-  void SubGraphSplitByOffLineParallel();
+  void SubGraphSplit();
 
- private:
-  void InitSearchTensor();
-  void InitSearchSubGraph();
-  void InitSearchParallelSubGraph();
-  void ConvertSubGraphToModel();
+ private: /* split by output */
+  void SubGraphSplitByOutput();
+  void InitSearchSubGraphByOutput();
   void InsertNode(uint32_t index, Subgraph *subgraph);
+
+ private: /* split by middle */
+  void SubGraphSplitByMiddle();
+  void InitSearchSubGraphByMiddle();
+  void SearchMultyInNodes(std::vector<uint32_t> *multy_in_nodes);
+  void InitMiddleSubgraph(std::vector<uint32_t> *multy_in_nodes);
+  void InsertNodeByMid(uint32_t node_index, Subgraph *subgraph);
+  void InsertHeadNode(uint32_t index, Subgraph *subgraph);
+  void OptimizeAfterFusion(std::vector<Subgraph> *sub_graphs, uint32_t root_node_index);
+
+ private: /* split by offline */
+  void SubGraphSplitByOffLineParallel();
+  void UpdateOfflineParallelFlag();
+  bool CheckIsParallelSubGraph(const std::vector<Subgraph> &subgraphs);
+
+ private: /* public graph func  */
+  void RemoveConstNode(std::vector<uint32_t> *nodes);
+  void InitSearchTensor();
+  void InitMainGraphDevice(DeviceType dt = DT_CPU);
+
+  void InitSubgraphRuntimeInfo(std::vector<Subgraph> *sub_graphs);
+  void SubgraphFusion(std::vector<Subgraph> *sub_graphs);
+  void CalculateCostModel(std::vector<Subgraph> *sub_graphs);
+  void ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs);
+  bool ValidInParallel();
+  void CheckSubHeadEnd(Subgraph *sub);
+
+ private: /* public schema func  */
   void InsertParallelNode(uint32_t index, Subgraph *subgraph);
   bool IsNodeSubGraphHead(uint32_t node_index, const std::vector<uint32_t> &ready_nodes);
+  bool IsNodeSubGraphHeadWithRoot(uint32_t node_index, const std::vector<uint32_t> &ready_nodes,
+                                  uint32_t root_node_index);
   const schema::Primitive *CreatePartialPrimitive(int64_t subgraph_index);
-  void InitSubgraphDevice();
-  void SubgraphFusion();
-  void InitMainGraphDevice();
-  void CalculateCostModel();
+
+ private: /* public cost-model func  */
   CostModel CalculateConv2DFusion(Model::Node *node);
   void dfs(int i, int n, int current_sum, int except_value, int *min_value, std::vector<bool> *tmp_group,
-           std::vector<bool> *cor_group);
+           std::vector<bool> *cor_group, std::vector<Subgraph> *sub_graphs);
 
  private:
+  std::vector<size_t> *output_nodes_ = nullptr;
   const InnerContext *context_ = nullptr;
-  LiteModel *model_ = nullptr;
   std::vector<lite::Tensor *> *src_tensors_ = nullptr;
   const std::map<int, OpParameter *> *op_parameters_ = nullptr;
+  LiteModel *model_ = nullptr;
   std::vector<Tensor> tensors_;
   std::vector<Subgraph> sub_graphs_;
-  std::vector<size_t> output_nodes_;
+  std::unordered_map<uint32_t, std::vector<Subgraph>> node_sub_map_;
   std::vector<Model::Node *> node_list_;
   DeviceType major_dt_;
   DeviceType minor_dt_;
+  size_t major_thread_;
+  size_t minor_thread_;
   size_t total_cost_ = 0;
+  bool offline_parallel_enable_ = false;
 };
 }  // namespace mindspore::lite
 

@@ -41,6 +41,16 @@ void Executor::Initialize(const FuncGraphPtr &func_graph, size_t aggregation_cou
   return;
 }
 
+bool Executor::ReInitForScaling() {
+  auto result = std::find_if(param_aggrs_.begin(), param_aggrs_.end(),
+                             [](auto param_aggr) { return !param_aggr.second->ReInitForScaling(); });
+  if (result != param_aggrs_.end()) {
+    MS_LOG(ERROR) << "Reinitializing aggregator of " << result->first << " for scaling failed.";
+    return false;
+  }
+  return true;
+}
+
 bool Executor::initialized() const { return initialized_; }
 
 bool Executor::HandlePush(const std::string &param_name, const UploadData &upload_data) {
@@ -135,7 +145,7 @@ bool Executor::HandleModelUpdateAsync(const std::map<std::string, UploadData> &f
   return true;
 }
 
-bool Executor::HandleOverwriteWeightsByKey(const std::map<std::string, Address> &feature_map) {
+bool Executor::HandlePushWeight(const std::map<std::string, Address> &feature_map) {
   for (const auto &trainable_param : feature_map) {
     const std::string &param_name = trainable_param.first;
     if (param_aggrs_.count(param_name) == 0) {
@@ -193,7 +203,7 @@ AddressPtr Executor::HandlePull(const std::string &param_name) {
   return addr;
 }
 
-std::map<std::string, AddressPtr> Executor::HandleGetWeightsByKey(const std::vector<std::string> &param_names) {
+std::map<std::string, AddressPtr> Executor::HandlePullWeight(const std::vector<std::string> &param_names) {
   std::map<std::string, AddressPtr> weights;
   for (const auto &param_name : param_names) {
     if (param_aggrs_.count(param_name) == 0) {
@@ -258,10 +268,14 @@ std::map<std::string, AddressPtr> Executor::GetModel() {
   return model;
 }
 
-// bool Executor::Unmask() {
-//   auto model = GetModel();
-//   return mindarmour::CipherMgr::GetInstance().UnMask(model);
-// }
+bool Executor::Unmask() {
+#ifdef ENABLE_ARMOUR
+  auto model = GetModel();
+  return cipher_unmask_.UnMask(model);
+#else
+  return false;
+#endif
+}
 
 const std::vector<std::string> &Executor::param_names() const { return param_names_; }
 

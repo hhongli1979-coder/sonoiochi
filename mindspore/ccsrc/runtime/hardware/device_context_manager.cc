@@ -25,7 +25,6 @@ void DeviceContextManager::Register(const std::string &device_name, DeviceContex
 }
 
 void DeviceContextManager::ClearDeviceContexts() {
-  std::lock_guard<std::mutex> guard(lock_);
   for (auto &iter : device_contexts_) {
     MS_LOG(INFO) << "Release device " << iter.first;
     MS_EXCEPTION_IF_NULL(iter.second);
@@ -36,7 +35,6 @@ void DeviceContextManager::ClearDeviceContexts() {
 
 DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContextKey &device_context_key) {
   std::string device_context_key_str = device_context_key.ToString();
-  std::lock_guard<std::mutex> guard(lock_);
 
   auto device_context_iter = device_contexts_.find(device_context_key_str);
   if (device_context_iter != device_contexts_.end()) {
@@ -54,6 +52,19 @@ DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContex
                       << " with device id " << device_context_key.device_id_;
   }
   return device_context.get();
+}
+
+void DeviceContextManager::UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key) {
+  std::string old_key_str = old_key.ToString();
+  std::string new_key_str = new_key.ToString();
+
+  auto handle = device_contexts_.extract(old_key_str);
+  if (handle.empty()) {
+    MS_LOG(EXCEPTION) << "Can not find device context for: " << old_key_str;
+  }
+
+  handle.key() = new_key_str;
+  device_contexts_.insert(std::move(handle));
 }
 }  // namespace device
 }  // namespace mindspore

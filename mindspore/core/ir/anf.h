@@ -141,6 +141,7 @@ class AnfNode : public Base {
     return debug_info_;
   }
   void set_debug_info(const NodeDebugInfoPtr &debug_info) {
+    MS_EXCEPTION_IF_NULL(debug_info);
     debug_info_ = debug_info;
     if (debug_info_->get_node() == nullptr) {
       debug_info_->set_node(shared_from_base<AnfNode>());
@@ -253,7 +254,7 @@ class CNode : public AnfNode, public EffectInfoHolder {
   bool IsApply(const PrimitivePtr &) const;
 
   const size_t size() const { return inputs_.size(); }
-  const AnfNodePtr &input(size_t i) const { return inputs_.at(i); }
+  const AnfNodePtr &input(size_t i) const;
   const std::vector<AnfNodePtr> &inputs() const { return inputs_; }
   void add_input(const AnfNodePtr &input);
   void set_input(size_t i, const AnfNodePtr &input);
@@ -411,20 +412,31 @@ class Parameter : public ANode {
     return shared_from_this() == other.shared_from_this();
   }
 
-  void set_used_by_real_kernel(bool used) { is_real_kernel_used_ = used; }
-  bool is_used_by_real_kernel() { return is_real_kernel_used_; }
+  void SetNotUsedByRealKernelInGraph(uint32_t graph_id) { (void)not_used_in_graphs_.insert(graph_id); }
 
-  void set_used_by_dynamic_kernel(bool used) { is_used_by_dynamic_kernel_ = used; }
-  bool is_used_by_dynamic_kernel() { return is_used_by_dynamic_kernel_; }
+  bool IsUsedByRealKernelInGraph(uint32_t graph_id) const {
+    if (not_used_in_graphs_.find(graph_id) != not_used_in_graphs_.end()) {
+      return false;
+    }
+    return true;
+  }
+
+  void set_has_dynamic_shape(bool flag) { has_dynamic_shape_ = flag; }
+  bool has_dynamic_shape() const { return has_dynamic_shape_; }
+
+  void set_fracz_group(int64_t fracz_group) { fracz_group_ = fracz_group; }
+  int64_t fracz_group() { return fracz_group_; }
 
  private:
   std::string name_;
   bool has_default_;
-  bool is_real_kernel_used_ = true;
-  bool is_used_by_dynamic_kernel_ = false;
+  std::set<uint32_t> not_used_in_graphs_;
+  bool has_dynamic_shape_ = false;
   ValuePtr default_param_;
   // The count of graphs using the parameter.
   int used_graph_count_;
+  // groups attr in FracZ format
+  int64_t fracz_group_ = 1;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
 
@@ -630,6 +642,7 @@ void reset_id();
 using TaggedNodeMap = std::unordered_map<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 std::string GetCNodeTarget(const AnfNodePtr &node);
+std::string GetOriginNodeTarget(const AnfNodePtr &node);
 bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
 struct GraphSegment {
   GraphSegment(const std::vector<AnfNodePtr> &nodes, bool is_cut) : nodes_(nodes), is_cut_(is_cut) {}

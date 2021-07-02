@@ -235,7 +235,7 @@
     const int *perm = transpose_param->perm_;                                                                 \
     const int *strides = transpose_param->strides_;                                                           \
     const int *out_strides = transpose_param->out_strides_;                                                   \
-    int data_size = transpose_param->data_size_;                                                              \
+    int data_size = transpose_param->data_num_ * sizeof(TYPE);                                                \
     int num_axes = transpose_param->num_axes_;                                                                \
     bool needTranspose = false;                                                                               \
     for (int i = 1; i < num_axes; ++i) {                                                                      \
@@ -265,10 +265,22 @@
       TransposeDim6##NAME(in_data, out_data, strides, out_strides, perm, output_shape);                       \
     } else {                                                                                                  \
       int *size = (int *)(malloc(num_axes * sizeof(int)));                                                    \
+      if (size == NULL) {                                                                                     \
+        return NNACL_ERR;                                                                                     \
+      }                                                                                                       \
       int *position = (int *)(malloc(num_axes * sizeof(int)));                                                \
+      if (position == NULL) {                                                                                 \
+        return NNACL_ERR;                                                                                     \
+      }                                                                                                       \
       Transpose##NAME(in_data, out_data, strides, out_strides, perm, output_shape, num_axes, size, position); \
-      free(size);                                                                                             \
-      free(position);                                                                                         \
+      if (size != NULL) {                                                                                     \
+        free(size);                                                                                           \
+        size = NULL;                                                                                          \
+      }                                                                                                       \
+      if (position != NULL) {                                                                                 \
+        free(position);                                                                                       \
+        position = NULL;                                                                                      \
+      }                                                                                                       \
     }                                                                                                         \
     return NNACL_OK;                                                                                          \
   }

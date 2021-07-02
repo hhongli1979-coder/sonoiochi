@@ -25,7 +25,6 @@
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_int8_serializer.h"
 
 namespace mindspore::lite::micro::nnacl {
-
 int Conv2D1x1Int8Coder::Prepare(CoderContext *const context) {
   matmul_param_ = new (std::nothrow) MatMulParameter();
   MS_CHECK_PTR(matmul_param_);
@@ -89,9 +88,9 @@ int Conv2D1x1Int8Coder::DoCode(CoderContext *const context) {
   /* input transpose and input sum */
   code << "if (GetSupportOptFlag()) {\n";
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "OcOptPre", kRunArgsAddr, "args.thread_count_hw");
+    code.CodeFunction(kParallelLaunch, "OcOptPre", kRunArgsAddr, "args.thread_count_hw");
   } else {
-    code.CodeFunction("OcOptPre", kRunArgsAddr, kDefaultTaskId);
+    code.CodeFunction("OcOptPre", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   code << "} else {\n";
   code << "RowMajor2Row16x4MajorInt8(args.input_ptr_, args.packed_input_, args.matmul_param_->row_, "
@@ -108,30 +107,30 @@ int Conv2D1x1Int8Coder::DoCode(CoderContext *const context) {
   /* matmul parallel by oc */
   code << "if (GetSupportOptFlag()) {\n";
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "RunArm64OptOc", kRunArgsAddr, "args.thread_count_oc");
+    code.CodeFunction(kParallelLaunch, "RunArm64OptOc", kRunArgsAddr, "args.thread_count_oc");
   } else {
-    code.CodeFunction("RunArm64OptOc", kRunArgsAddr, kDefaultTaskId);
+    code.CodeFunction("RunArm64OptOc", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   code << "} else {\n";
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "RunArmOc", kRunArgsAddr, "args.thread_count_oc");
+    code.CodeFunction(kParallelLaunch, "RunArmOc", kRunArgsAddr, "args.thread_count_oc");
   } else {
-    code.CodeFunction("RunArmOc", kRunArgsAddr, kDefaultTaskId);
+    code.CodeFunction("RunArmOc", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   code << "}\n";
   code << "} else {\n";
   /* matmul parallel by hw */
   code << "if (GetSupportOptFlag()) {\n";
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "RunArm64OptHw", kRunArgsAddr, "args.thread_count_hw");
+    code.CodeFunction(kParallelLaunch, "RunArm64OptHw", kRunArgsAddr, "args.thread_count_hw");
   } else {
-    code.CodeFunction("RunArm64OptHw", kRunArgsAddr, kDefaultTaskId);
+    code.CodeFunction("RunArm64OptHw", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   code << "} else {\n";
   if (support_parallel_) {
-    code.CodeFunction(kParallelLaunch, gThreadPool, "RunArmHw", kRunArgsAddr, "args.thread_count_hw");
+    code.CodeFunction(kParallelLaunch, "RunArmHw", kRunArgsAddr, "args.thread_count_hw");
   } else {
-    code.CodeFunction("RunArmHw", kRunArgsAddr, kDefaultTaskId);
+    code.CodeFunction("RunArmHw", kRunArgsAddr, kDefaultTaskId, kLhsScale, kRhsScale);
   }
   code << "}\n";
   code << "}\n";
@@ -153,7 +152,8 @@ int Conv2D1x1Int8Coder::InitWeightBias(CoderContext *const context) {
   int32_t input_channel = filter_tensor_->Channel();
   int32_t output_channel = filter_tensor_->Batch();
   int32_t input_zp = conv_param_->conv_quant_arg_.input_quant_args_[0].zp_;
-
+  MS_CHECK_TRUE(input_channel > 0, "input_channel should be positive");
+  MS_CHECK_TRUE(output_channel > 0, "output_channel should be positive");
   nnacl::NNaclInt8Serializer code;
 
   packed_weight_ = static_cast<int8_t *>(allocator_->Malloc(kNumberTypeInt8, kOnlineSize, kOnlinePackWeight));
@@ -267,5 +267,4 @@ int Conv2D1x1Int8Coder::InitRunBuf() {
   MS_CHECK_PTR(packed_input_);
   return RET_OK;
 }
-
 }  // namespace mindspore::lite::micro::nnacl

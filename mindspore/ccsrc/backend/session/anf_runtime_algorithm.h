@@ -72,6 +72,7 @@ class AnfRuntimeAlgorithm {
                                                      prim::kPrimMakeTuple});
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
                                               const std::vector<PrimitivePtr> &return_types = {});
+  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
   static void SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, size_t index);
@@ -173,7 +174,7 @@ class AnfRuntimeAlgorithm {
   // get mutable output device addr of anf_node
   static DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t output_idx, bool visit_nop_node = true);
   // check whether output addr is exist or not
-  static bool OutputAddrExist(const AnfNodePtr &node, size_t output_idx);
+  static bool OutputAddrExist(const AnfNodePtr &node, size_t output_idx, bool visit_nop_node = false);
   // check whether workspace addr is exist or not
   static bool WorkspaceAddrExist(const AnfNodePtr &node, size_t output_idx);
   // get address from prev node,input_index is the input index of current node related to prev node
@@ -287,9 +288,6 @@ class AnfRuntimeAlgorithm {
   // Calc tensor size in byte.
   template <typename T>
   static size_t TensorSizeInByte(const std::vector<size_t> &shape) {
-    if (shape.size() == 0) {
-      return 0;
-    }
     size_t result = sizeof(T);
     for (size_t i = 0; i < shape.size(); i++) {
       result *= shape[i];
@@ -297,6 +295,11 @@ class AnfRuntimeAlgorithm {
     return result;
   }
   static bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
+  // Judge a control operator need be compiled into kernel graph rather than be cut into single op and
+  // executed in vm. For example, the operator "bprop_cut" will be compiled into kernel graph and be launch
+  // in backend in PyNative mode.
+  static bool IsControlOpExecInBackend(const AnfNodePtr &node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

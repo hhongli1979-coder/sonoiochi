@@ -22,6 +22,7 @@
 #include <iomanip>
 #include <utility>
 
+#include "debug/common.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/jagged_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
@@ -30,60 +31,6 @@
 
 namespace mindspore {
 namespace dataset {
-ClueOp::Builder::Builder()
-    : builder_device_id_(0), builder_num_devices_(1), builder_num_samples_(0), builder_shuffle_files_(false) {
-  std::shared_ptr<ConfigManager> config_manager = GlobalContext::config_manager();
-  builder_num_workers_ = config_manager->num_parallel_workers();
-  builder_op_connector_size_ = config_manager->op_connector_size();
-  builder_worker_connector_size_ = config_manager->worker_connector_size();
-}
-
-Status ClueOp::Builder::ValidateInputs() const {
-  std::string err;
-  err += builder_num_workers_ <= 0 ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
-                                       std::to_string(builder_num_workers_) + ".\n"
-                                   : "";
-  err += (builder_device_id_ >= builder_num_devices_ || builder_num_devices_ < 1)
-           ? "Invalid parameter, num_shard must be greater than shard_id and greater than 0, got num_shard: " +
-               std::to_string(builder_num_devices_) + ", shard_id: " + std::to_string(builder_device_id_) + ".\n"
-           : "";
-  return err.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err);
-}
-
-Status ClueOp::Builder::Build(std::shared_ptr<ClueOp> *op) {
-  RETURN_IF_NOT_OK(ValidateInputs());
-
-  // Throttle the number of workers if we have more workers than files!
-  if (static_cast<size_t>(builder_num_workers_) > builder_clue_files_list_.size()) {
-    builder_num_workers_ = builder_clue_files_list_.size();
-    MS_LOG(WARNING) << "ClueOp operator parallelism reduced to " << builder_num_workers_ << " workers.";
-  }
-
-  ColKeyMap ck_map;
-  for (auto &p : builder_cols_to_keyword_) {
-    ck_map.insert({p.first, split(p.second, '/')});
-  }
-
-  std::shared_ptr<ClueOp> clue_op = std::make_shared<ClueOp>(
-    builder_num_workers_, builder_num_samples_, builder_worker_connector_size_, ck_map, builder_clue_files_list_,
-    builder_op_connector_size_, builder_shuffle_files_, builder_num_devices_, builder_device_id_);
-  RETURN_IF_NOT_OK(clue_op->Init());
-  *op = std::move(clue_op);
-
-  return Status::OK();
-}
-
-std::vector<std::string> ClueOp::Builder::split(const std::string &s, char delim) {
-  std::vector<std::string> res;
-  std::stringstream ss(s);
-  std::string item;
-
-  while (getline(ss, item, delim)) {
-    res.push_back(item);
-  }
-  return res;
-}
-
 ClueOp::ClueOp(int32_t num_workers, int64_t num_samples, int32_t worker_connector_size, ColKeyMap cols_to_keyword,
                std::vector<std::string> clue_files_list, int32_t op_connector_size, bool shuffle_files,
                int32_t num_devices, int32_t device_id)
@@ -110,7 +57,7 @@ Status ClueOp::GetValue(const nlohmann::json &js, std::vector<std::string> key_c
     if (cursor.find(key_chain[i]) != cursor.end()) {
       cursor = cursor[key_chain[i]];
     } else {
-      RETURN_STATUS_UNEXPECTED("Invalid data, failed to find key: " + key_chain[i]);
+      RETURN_STATUS_UNEXPECTED("Invalid data, in given JSON file, failed to find key: " + key_chain[i]);
     }
   }
   std::string final_str = key_chain.back();
@@ -137,7 +84,13 @@ Status ClueOp::GetValue(const nlohmann::json &js, std::vector<std::string> key_c
 }
 
 Status ClueOp::LoadFile(const std::string &file, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
-  std::ifstream handle(file);
+  auto realpath = Common::GetRealPath(file);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file);
+  }
+
+  std::ifstream handle(realpath.value());
   if (!handle.is_open()) {
     RETURN_STATUS_UNEXPECTED("Invalid file, failed to open file: " + file);
   }
@@ -164,7 +117,7 @@ Status ClueOp::LoadFile(const std::string &file, int64_t start_offset, int64_t e
       js = nlohmann::json::parse(line);
     } catch (const std::exception &err) {
       // Catch any exception and convert to Status return code
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse json file: " + file);
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse JSON file: " + file);
     }
     int cols_count = cols_to_keyword_.size();
     TensorRow tRow(cols_count, nullptr);
@@ -262,8 +215,13 @@ Status ClueOp::CalculateNumRowsPerShard() {
     num_rows_ += count;
   }
   if (num_rows_ == 0) {
+    std::stringstream ss;
+    for (int i = 0; i < clue_files_list_.size(); ++i) {
+      ss << " " << clue_files_list_[i];
+    }
+    std::string file_list = ss.str();
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API CLUEDataset. Please check file path or dataset API.");
+      "Invalid data, data file may not be suitable to read with CLUEDataset API. Check file path:" + file_list);
   }
 
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
@@ -271,8 +229,14 @@ Status ClueOp::CalculateNumRowsPerShard() {
   return Status::OK();
 }
 
-int64_t ClueOp::CountTotalRows(const std::string &file) {
-  std::ifstream handle(file);
+int64_t CountTotalRowsPerFile(const std::string &file) {
+  auto realpath = Common::GetRealPath(file);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file;
+    return 0;
+  }
+
+  std::ifstream handle(realpath.value());
   if (!handle.is_open()) {
     MS_LOG(ERROR) << "Invalid file, failed to open file: " << file;
     return 0;
@@ -289,12 +253,13 @@ int64_t ClueOp::CountTotalRows(const std::string &file) {
   return count;
 }
 
+int64_t ClueOp::CountTotalRows(const std::string &file) { return CountTotalRowsPerFile(file); }
+
 Status ClueOp::CountAllFileRows(const std::vector<std::string> &files, int64_t *count) {
   std::shared_ptr<ClueOp> op;
   *count = 0;
-  RETURN_IF_NOT_OK(Builder().SetClueFilesList(files).Build(&op));
   for (auto file : files) {
-    *count += op->CountTotalRows(file);
+    *count += CountTotalRowsPerFile(file);
   }
   return Status::OK();
 }

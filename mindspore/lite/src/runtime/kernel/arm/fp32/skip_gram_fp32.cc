@@ -18,7 +18,6 @@
 
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -27,7 +26,6 @@ using mindspore::lite::StringPack;
 using mindspore::schema::PrimitiveType_SkipGram;
 
 namespace mindspore::kernel {
-
 int SkipGramCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
@@ -106,5 +104,4 @@ int SkipGramCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SkipGram, LiteKernelCreator<SkipGramCPUKernel>)
-
 }  // namespace mindspore::kernel

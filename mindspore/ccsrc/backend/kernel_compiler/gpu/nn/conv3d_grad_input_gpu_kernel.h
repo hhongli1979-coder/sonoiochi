@@ -97,7 +97,7 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     c_ = SizeToInt(input_shape[1]);
     old_depth_ = SizeToInt(input_shape[2]);
     old_height_ = SizeToInt(input_shape[3]);
-    old_width_ = SizeToInt(input_shape[3]);
+    old_width_ = SizeToInt(input_shape[4]);
     SetNDDesc(dy_shape, input_shape, filter_shape);
     group_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "group"));
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnSetConvolutionGroupCount(conv_desc_, group_),
@@ -297,9 +297,6 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
                                                   requested_algo_count, &returned_algo_count, &perf_results),
       "cudnnGetConvolutionBackwardDataAlgorithm_v7 failed");
     algo_ = perf_results.algo;
-    if (cudnn_data_type_ == CUDNN_DATA_HALF) {
-      algo_ = CUDNN_CONVOLUTION_BWD_DATA_ALGO_1;
-    }
   }
 
   void GetInputShape(const CNodePtr &kernel_node, std::vector<size_t> *input_shape) {

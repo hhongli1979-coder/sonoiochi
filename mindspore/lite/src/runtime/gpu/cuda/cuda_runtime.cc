@@ -21,7 +21,6 @@
 #include "src/common/file_utils.h"
 
 namespace mindspore::lite::cuda {
-
 static std::mutex g_mtx;
 
 bool CudaRuntime::initialized_ = false;
@@ -76,5 +75,4 @@ CudaRuntime::~CudaRuntime() { Uninit(); }
 
 const GpuInfo &CudaRuntime::GetGpuInfo() { return gpu_info_; }
 bool CudaRuntime::GetFp16Enable() const { return true; }
-
 }  // namespace mindspore::lite::cuda

@@ -26,24 +26,6 @@
 
 namespace mindspore {
 namespace dataset {
-ZipOp::Builder::Builder() {
-  // Some arguments to the ZipOp constructor have a default argument that is taken
-  // from the client config.
-  // The user may choose to change these values for the construction of the ZipOp by
-  // using the various builder set methods.
-
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  builder_op_connector_size_ = cfg->op_connector_size();
-}
-
-Status ZipOp::Builder::SanityCheck() const { return Status::OK(); }
-
-Status ZipOp::Builder::Build(std::shared_ptr<ZipOp> *ptr) {
-  RETURN_IF_NOT_OK(SanityCheck());
-  *ptr = std::make_shared<ZipOp>(builder_op_connector_size_);
-  return Status::OK();
-}
-
 // Construct ZipOp here, local variables initialized in operator due to tree construction restrictions
 ZipOp::ZipOp(int32_t op_connector_size) : PipelineOp(0) {}
 
@@ -115,7 +97,7 @@ Status ZipOp::EoeReceived(int32_t) {
 Status ZipOp::ComputeColMap() {
   if (column_name_id_map_.empty()) {
     column_name_id_map_ = {};
-    for (int32_t i = 0; i < child_.size(); ++i) {
+    for (size_t i = 0; i < child_.size(); ++i) {
       // Initializing col_name_id_map from the child.
       const std::unordered_map<std::string, int32_t> col_name_id_map = child_[i]->column_name_id_map();
       int32_t colsCurrent = column_name_id_map_.size();
@@ -125,7 +107,9 @@ Status ZipOp::ComputeColMap() {
         int32_t old_id = pair.second;
         // check if name already exists in column name descriptor
         if (column_name_id_map_.count(name) == 1) {
-          RETURN_STATUS_UNEXPECTED("Invalid parameter, key: " + name + " already exists when zipping datasets.");
+          RETURN_STATUS_UNEXPECTED("Invalid parameter, key: " + name +
+                                   " already exists when zipping datasets. Check for duplicate key names in different "
+                                   "dataset.");
         }
         column_name_id_map_[name] = old_id + colsCurrent;
       }

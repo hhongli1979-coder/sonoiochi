@@ -66,6 +66,8 @@ class GPUSession : public SessionBasic {
 
   void HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
 
+  void RunOpOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
+
   void RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
 
   void GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
@@ -85,6 +87,8 @@ class GPUSession : public SessionBasic {
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
   void Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+
+  void DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
   bool DumpDataEnabledIteration() const;
 

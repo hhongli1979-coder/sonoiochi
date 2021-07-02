@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/fp32/reverse_fp32.h"
-#include <string.h>
+#include <cstring>
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "nnacl/fp32/reverse_fp32.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -42,6 +41,10 @@ int ReverseCPUKernel::ReSize() {
 
   data_size_ = in_tensors_.at(0)->ElementsNum();
   thread_sz_count_ = MSMIN(op_parameter_->thread_num_, data_size_);
+  if (thread_sz_count_ == 0) {
+    MS_LOG(ERROR) << "thread_sz_count_ can not be 0";
+    return RET_ERROR;
+  }
   thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
 
   auto *param = reinterpret_cast<ReverseParameter *>(op_parameter_);
@@ -102,7 +105,7 @@ int ReverseCPUKernel::Init() {
   return ret;
 }
 
-int ReverseRun(void *cdata, int task_id) {
+int ReverseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto g_kernel = reinterpret_cast<ReverseCPUKernel *>(cdata);
   auto ret = g_kernel->DoReverse(task_id);
   if (ret != RET_OK) {
@@ -129,8 +132,7 @@ int ReverseCPUKernel::DoReverse(int task_id) {
 int ReverseCPUKernel::Run() {
   in_ptr_ = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
   out_ptr_ = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
-  auto ret = static_cast<const lite::InnerContext *>(this->context_)
-               ->thread_pool_->ParallelLaunch(ReverseRun, this, thread_sz_count_);
+  auto ret = ParallelLaunch(this->context_, ReverseRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
     return ret;

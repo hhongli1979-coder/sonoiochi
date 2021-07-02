@@ -58,6 +58,54 @@ class MsException {
   ExceptionListener *listener_{nullptr};
   std::exception_ptr exception_ptr_{nullptr};
 };
+
+class StaticAnalysisException {
+ public:
+  static StaticAnalysisException &Instance() {
+    static StaticAnalysisException instance;
+    return instance;
+  }
+
+  void ClearException() {
+    std::lock_guard<std::mutex> lock(lock_);
+    exception_ptr_ = nullptr;
+  }
+
+  bool HasException() {
+    std::lock_guard<std::mutex> lock(lock_);
+    return exception_ptr_ != nullptr;
+  }
+
+  void SetException() {
+    std::lock_guard<std::mutex> lock(lock_);
+    if (exception_ptr_ != nullptr) {
+      return;
+    }
+    exception_ptr_ = std::current_exception();
+  }
+
+  void SetAndRethrowException() {
+    std::lock_guard<std::mutex> lock(lock_);
+    SetException();
+    std::rethrow_exception(std::current_exception());
+  }
+
+  void CheckException() {
+    std::lock_guard<std::mutex> lock(lock_);
+    if (exception_ptr_ != nullptr) {
+      auto tmp_exception_ptr = exception_ptr_;
+      std::rethrow_exception(tmp_exception_ptr);
+    }
+  }
+
+ private:
+  StaticAnalysisException() = default;
+  ~StaticAnalysisException() = default;
+  DISABLE_COPY_AND_ASSIGN(StaticAnalysisException)
+
+  std::exception_ptr exception_ptr_{nullptr};
+  std::mutex lock_;
+};
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_MS_EXCEPTION_H_

@@ -114,6 +114,9 @@ class _MindSporeFunction:
         input_signature (Function): User defines signature to verify input.
         obj (Object): If function is a method, obj is the owner of function,
              else, obj is none.
+
+    Returns:
+        The result of pipeline running in graph mode.
     """
 
     def __init__(self, fn, input_signature=None, obj=None):
@@ -179,9 +182,9 @@ class _MindSporeFunction:
         if key not in ms_compile_cache.keys():
             is_compile = False
             if self.obj is None:
-                is_compile = self._executor.compile(self.fn, args_list, phase, True)
+                is_compile = self._executor.compile(self.fn, args_list, phase, True, "")
             else:
-                is_compile = self._executor.compile(self.obj, args_list, phase, True)
+                is_compile = self._executor.compile(self.obj, args_list, phase, True, "")
             if not is_compile:
                 raise RuntimeError("Executor compile failed.")
             if context.get_context("enable_ge"):
@@ -239,6 +242,9 @@ def ms_function(fn=None, obj=None, input_signature=None):
         Function, if `fn` is not None, returns a callable function that will execute the compiled function; If `fn` is
         None, returns a decorator and when this decorator invokes with a single `fn` argument, the callable function is
         equal to the case when `fn` is not None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -353,10 +359,19 @@ def _parameter_broadcast(obj, auto_parallel_mode):
 
 class _PynativeExecutor:
     """
-    An pynative executor used to compile/manage/run graph.
+    A pynative executor used to compile/manage/run single op.
+
+    The main functions include: construct op graph, compile op graph, auto grad and run op graph.
+
+    Args:
+        obj (Object): The python network that will be run in pynative mode.
+        args (Tuple(Tensor...)): The inputs of network in tuple form.
 
     Returns:
-        Graph, return the result of pipeline running.
+        gradients (Tuple(Tensor...)): The gradients of network parameters and inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
 
     def __init__(self):
@@ -416,6 +431,10 @@ class _Executor:
 
     Including data_graph, train_graph, eval_graph and predict graph.
 
+    Args:
+        obj (Function/Cell): The function or cell instance need compile.
+        args (tuple): Function or cell input arguments.
+
     Returns:
         Graph, return the result of pipeline running.
     """
@@ -426,6 +445,7 @@ class _Executor:
         self._executor = Executor_.get_instance()
         self.compile_cache = {}
         self._executor.set_py_exe_path(sys.executable)
+        self.queue_name = ""
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset'):
@@ -452,6 +472,7 @@ class _Executor:
                                  input_indexs=input_indexs,
                                  phase=phase):
             raise RuntimeError("Failure to init and dataset subgraph!")
+        self.queue_name = queue_name
         return True
 
     def _build_data_graph(self, obj, phase):
@@ -507,7 +528,7 @@ class _Executor:
         enable_debug_runtime = context.get_context("enable_debug_runtime")
         enable_ge = context.get_context("enable_ge")
         use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-        result = self._executor.compile(obj, args_list, phase, use_vm)
+        result = self._executor.compile(obj, args_list, phase, use_vm, self.queue_name)
         self.compile_cache[phase] = phase
         if not result:
             raise RuntimeError("Executor compile failed.")
@@ -543,10 +564,10 @@ class _Executor:
             return
 
         obj.parameter_layout_dict = self._executor.get_parameter_layout(phase)
-        if _get_pipeline_stages() > 1:
-            obj.parallel_parameter_name_list = self._executor.get_parallel_parameter_name_list(phase)
-            obj.remove_redundant_parameters()
+        obj.parallel_parameter_name_list = self._executor.get_parallel_parameter_name_list(phase)
         replace = obj.init_parameters_data(auto_parallel_mode=True)
+        if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
+            obj.remove_redundant_parameters()
         if not context.get_context("enable_debug_runtime") or context.get_context("enable_ge"):
             obj.load_parameter_slice(None)
 

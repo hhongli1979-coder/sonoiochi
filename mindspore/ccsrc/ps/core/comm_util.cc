@@ -33,7 +33,11 @@ std::uniform_int_distribution<> CommUtil::dis = std::uniform_int_distribution<>{
 std::uniform_int_distribution<> CommUtil::dis2 = std::uniform_int_distribution<>{8, 11};
 
 bool CommUtil::CheckIpWithRegex(const std::string &ip) {
-  std::regex pattern("((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?).){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)");
+  std::regex pattern(
+    "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])"
+    "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
+    "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
+    "[.](25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])");
   std::smatch res;
   if (regex_match(ip, res, pattern)) {
     return true;
@@ -45,7 +49,7 @@ bool CommUtil::CheckIp(const std::string &ip) {
   if (!CheckIpWithRegex(ip)) {
     return false;
   }
-  int64_t uAddr = inet_addr(ip.c_str());
+  uint32_t uAddr = inet_addr(ip.c_str());
   if (INADDR_NONE == uAddr) {
     return false;
   }
@@ -155,6 +159,21 @@ void CommUtil::LogCallback(int severity, const char *msg) {
     default:
       break;
   }
+}
+
+bool CommUtil::IsFileExists(const std::string &file) {
+  std::ifstream f(file.c_str());
+  if (!f.good()) {
+    return false;
+  } else {
+    f.close();
+    return true;
+  }
+}
+
+std::string CommUtil::ClusterStateToString(const ClusterState &state) {
+  MS_LOG(INFO) << "The cluster state:" << state;
+  return kClusterState.at(state);
 }
 }  // namespace core
 }  // namespace ps

@@ -15,7 +15,6 @@
  */
 
 #include <set>
-#include <algorithm>
 #include <string>
 #include <map>
 #include "include/errorcode.h"
@@ -40,7 +39,6 @@ using mindspore::schema::ReduceMode_ReduceSum;
 using mindspore::schema::ReduceMode_ReduceSumSquare;
 
 namespace mindspore::kernel {
-
 std::string ReduceOpenCLKernel::GetReduceTypeStr(int type) {
   static const std::map<int, std::string> reduce_type2str{
     {ReduceMode_ReduceMean, "Mean"}, {ReduceMode_ReduceSum, "Sum"},   {ReduceMode_ReduceMin, "Min"},
@@ -67,15 +65,15 @@ cl_float4 ReduceOpenCLKernel::GenC4Mask() {
   return mask;
 }
 
-bool IsHWReduce(bool *reduce_axes_) {
+bool IsHWReduce(const bool *reduce_axes_) {
   return !reduce_axes_[0] && reduce_axes_[1] && reduce_axes_[2] && !reduce_axes_[3];
 }
 
-bool IsWCReduce(bool *reduce_axes_) {
+bool IsWCReduce(const bool *reduce_axes_) {
   return !reduce_axes_[0] && !reduce_axes_[1] && reduce_axes_[2] && reduce_axes_[3];
 }
 
-bool IsCReduce(bool *reduce_axes_) {
+bool IsCReduce(const bool *reduce_axes_) {
   return !reduce_axes_[0] && !reduce_axes_[1] && !reduce_axes_[2] && reduce_axes_[3];
 }
 
@@ -125,11 +123,11 @@ int ReduceOpenCLKernel::SetAxes() {
 }
 
 int ReduceOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 2 || out_tensors_.size() != 1) {
+  if (in_tensors_.size() != INPUT_TENSOR_SIZE_2 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape()[0] > 1) {
+  if (in_tensors_[0]->shape()[0] > DIMENSION_1D) {
     MS_LOG(ERROR) << "reduce op only support n = 1";
     return RET_PARAM_INVALID;
   }
@@ -148,7 +146,7 @@ int ReduceOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "Unsupported reduce axes";
     return RET_PARAM_INVALID;
   }
-  if ((c_reduce_ || wc_reduce_) && reduce_param->keep_dims_ == false) {
+  if ((c_reduce_ || wc_reduce_) && !reduce_param->keep_dims_) {
     MS_LOG(ERROR) << "reduce axis (2,3) should keep dims";
     return RET_PARAM_INVALID;
   }
@@ -180,22 +178,22 @@ int ReduceOpenCLKernel::Prepare() {
     kernel_name += "C";
   }
   kernel_name += GetReduceTypeStr(reduce_param->mode_);
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
   std::string source = reduce_source;
   std::string program_name = "Reduce";
-  ocl_runtime_->LoadSource(program_name, source);
+  if (!ocl_runtime_->LoadSource(program_name, source)) {
+    MS_LOG(ERROR) << "Load source failed.";
+    return RET_ERROR;
+  }
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
   auto ret = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
   if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Build kernel failed.";
     return ret;
   }
-#endif
   SetConstArgs();
   SetGlobalLocal();
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
 void ReduceOpenCLKernel::SetConstArgs() {
   int h = inShape.H;
@@ -240,7 +238,7 @@ int ReduceOpenCLKernel::Run() {
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
   ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_ReduceFusion, OpenCLKernelCreator<ReduceOpenCLKernel>)

@@ -16,6 +16,7 @@
 
 #include <vector>
 #include <string>
+#include <variant>
 #include <NvInfer.h>
 #include "backend/optimizer/trt_pass/trt_converter_context.h"
 #include "backend/optimizer/trt_pass/trt_op_factory.h"
@@ -24,11 +25,35 @@
 namespace mindspore {
 namespace opt {
 namespace {
+nvinfer1::ITensor *ToShape(LayerInput *input, const std::vector<size_t> &shape,
+                           std::shared_ptr<TrtConverterContext> context) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(context);
+
+  if (!input->IsTensor()) {
+    MS_LOG(WARNING) << "Expect Tensor but got weight";
+    return nullptr;
+  }
+
+  const nvinfer1::Dims &src_dim = input->tensor()->getDimensions();
+  const nvinfer1::Dims &dst_dim = TrtUtils::MsDimsToTrtDims(shape, false);
+  if (TrtUtils::IsSameShape(src_dim, dst_dim)) {
+    return input->tensor();
+  }
+
+  auto *layer = context->network()->addShuffle(*input->tensor());
+  MS_EXCEPTION_IF_NULL(layer);
+  layer->setReshapeDimensions(dst_dim);
+
+  return layer->getOutput(0);
+}
+
 nvinfer1::ITensor *ToTensor(LayerInput *input, const std::vector<size_t> &shape,
                             std::shared_ptr<TrtConverterContext> context) {
+  MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(context);
   if (input->IsTensor()) {
-    return input->tensor();
+    return ToShape(input, shape, context);
   }
 
   const nvinfer1::Dims &dim = TrtUtils::MsDimsToTrtDims(shape, false);
@@ -41,7 +66,7 @@ ConvertResult AddReshapeLayer(AnfNodePtr node, std::shared_ptr<TrtConverterConte
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -59,7 +84,7 @@ ConvertResult AddElementLayer(AnfNodePtr node, std::shared_ptr<TrtConverterConte
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 2) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
@@ -105,13 +130,13 @@ ConvertResult AddPoolingLayer(AnfNodePtr node, std::shared_ptr<TrtConverterConte
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
   const auto &format = AnfAlgo::GetNodeAttr<std::string>(node, "format");
   if (format != "NCHW") {
-    MS_LOG(ERROR) << "The format: " << format << " not supported.";
+    MS_LOG(WARNING) << "The format: " << format << " not supported.";
     return {false, {}};
   }
 
@@ -137,7 +162,7 @@ ConvertResult AddActivationLayer(AnfNodePtr node, std::shared_ptr<TrtConverterCo
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -152,7 +177,7 @@ ConvertResult AddUnaryLayer(AnfNodePtr node, std::shared_ptr<TrtConverterContext
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
@@ -167,7 +192,7 @@ ConvertResult AddReduceLayer(AnfNodePtr node, std::shared_ptr<TrtConverterContex
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
@@ -212,7 +237,7 @@ ConvertResult AddReduceLayer(AnfNodePtr node, std::shared_ptr<TrtConverterContex
 
     nvinfer1::Dims dim;
     dim.nbDims = 1;
-    dim.d[1] = 1;
+    dim.d[0] = 1;
     reshape_layer->setReshapeDimensions(dim);
 
     return {true, {reshape_layer->getOutput(0)}};
@@ -232,13 +257,13 @@ MS_TRT_CONVERTER_FUNC_REG(Conv2D) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 2 || !inputs[0].IsTensor() || !inputs[1].IsWeight()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
   const auto &data_format = AnfAlgo::GetNodeAttr<std::string>(node, "format");
   if (data_format != "NCHW") {
-    MS_LOG(ERROR) << "The format: " << data_format << " not supported.";
+    MS_LOG(WARNING) << "The format: " << data_format << " not supported.";
     return {false, {}};
   }
 
@@ -326,7 +351,7 @@ MS_TRT_CONVERTER_FUNC_REG(ReLU6) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -361,7 +386,7 @@ MS_TRT_CONVERTER_FUNC_REG(GeLU) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -412,7 +437,7 @@ MS_TRT_CONVERTER_FUNC_REG(HSigmoid) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -453,7 +478,7 @@ MS_TRT_CONVERTER_FUNC_REG(HSwish) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -472,17 +497,17 @@ MS_TRT_CONVERTER_FUNC_REG(HSwish) {
     return layer->getOutput(0);
   };
 
-  // y = x * (Relu6(x) + 3.0) / 6.0
-  // relu6(x) = min(max(x, 0.0), 6.0)
+  // y = x * Relu6(x + 3.0) / 6.0
+  // Relu6(x) = min(max(x, 0.0), 6.0)
   auto *c0 = AddConst(0.0f);
   auto *c1 = AddConst(3.0f);
   auto *c2 = AddConst(6.0f);
   auto *x = inputs[0].tensor();
-  nvinfer1::ILayer *layer = context->network()->addElementWise(*x, *c0, nvinfer1::ElementWiseOperation::kMAX);
+  nvinfer1::ILayer *layer = context->network()->addElementWise(*x, *c1, nvinfer1::ElementWiseOperation::kSUM);
+  MS_EXCEPTION_IF_NULL(layer);
+  layer = context->network()->addElementWise(*layer->getOutput(0), *c0, nvinfer1::ElementWiseOperation::kMAX);
   MS_EXCEPTION_IF_NULL(layer);
   layer = context->network()->addElementWise(*layer->getOutput(0), *c2, nvinfer1::ElementWiseOperation::kMIN);
-  MS_EXCEPTION_IF_NULL(layer);
-  layer = context->network()->addElementWise(*layer->getOutput(0), *c1, nvinfer1::ElementWiseOperation::kSUM);
   MS_EXCEPTION_IF_NULL(layer);
   layer = context->network()->addElementWise(*layer->getOutput(0), *c2, nvinfer1::ElementWiseOperation::kDIV);
   MS_EXCEPTION_IF_NULL(layer);
@@ -496,13 +521,13 @@ MS_TRT_CONVERTER_FUNC_REG(MatMul) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 2) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
   const auto &transpose_a = AnfAlgo::GetNodeAttr<bool>(node, "transpose_a");
   const auto &transpose_b = AnfAlgo::GetNodeAttr<bool>(node, "transpose_b");
-  if (inputs[0].IsTensor() && inputs[1].IsWeight()) {
+  if (inputs[0].IsTensor() && inputs[1].IsWeight() && transpose_a == false && transpose_b == true) {
     // Reshape x from (M, K) to (M, K, 1, 1)
     nvinfer1::Dims unsqueeze_dims = inputs[0].tensor()->getDimensions();
     for (size_t i = 0; i < 2; i++) {
@@ -542,7 +567,7 @@ MS_TRT_CONVERTER_FUNC_REG(BatchMatMul) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 2) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
@@ -553,31 +578,42 @@ MS_TRT_CONVERTER_FUNC_REG(BatchMatMul) {
 
   std::vector<size_t> shape1 = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
   std::vector<size_t> shape2 = AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
-
-  auto SwapLastDims = [](std::vector<size_t> shape, const bool &transpose) {
-    if (shape.size() < 2) {
-      MS_LOG(EXCEPTION) << "Operation not support: input rank should >= 2";
-    }
-
-    if (!transpose) {
-      return shape;
-    }
-
-    size_t tmp = shape[shape.size() - 2];
-    shape[shape.size() - 2] = shape[shape.size() - 1];
-    shape[shape.size() - 1] = tmp;
-    return shape;
-  };
-
-  nvinfer1::ITensor *tensor1 = ToTensor(&inputs[0], SwapLastDims(shape1, transpose_a), context);
-  nvinfer1::ITensor *tensor2 = ToTensor(&inputs[1], SwapLastDims(shape2, transpose_b), context);
+  nvinfer1::ITensor *tensor1 = ToTensor(&inputs[0], shape1, context);
+  nvinfer1::ITensor *tensor2 = ToTensor(&inputs[1], shape2, context);
   auto *layer = context->network()->addMatrixMultiply(*tensor1, trt_transpose1, *tensor2, trt_transpose2);
   MS_EXCEPTION_IF_NULL(layer);
 
   return {true, {layer->getOutput(0)}};
 }
 
-MS_TRT_CONVERTER_FUNC_REG(BiasAdd) { return AddElementLayer(node, context, nvinfer1::ElementWiseOperation::kSUM); }
+MS_TRT_CONVERTER_FUNC_REG(BiasAdd) {
+  std::vector<LayerInput> inputs;
+  bool ret = context->LoadLayerInput(node, &inputs);
+  if (!ret || inputs.size() != 2) {
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    return {false, {}};
+  }
+
+  const auto &x_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
+  const auto &bias_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
+  const auto &format = AnfAlgo::GetNodeAttr<std::string>(node, "format");
+  const string::size_type &pos = format.find("C");
+  if (pos == std::string::npos || pos >= x_shape.size()) {
+    MS_LOG(WARNING) << "The format " << format << "' invalid";
+    return {false, {}};
+  }
+
+  // Convert bias to ITensor same dims as x.
+  std::vector<size_t> unsqueeze_bias_dims(x_shape.size(), 1);
+  unsqueeze_bias_dims[pos] = SizeToInt(bias_shape[0]);
+  nvinfer1::ITensor *bias = ToTensor(&inputs[1], unsqueeze_bias_dims, context);
+
+  // Create Broadcast Add layer.
+  auto *layer = context->network()->addElementWise(*inputs[0].tensor(), *bias, nvinfer1::ElementWiseOperation::kSUM);
+  MS_EXCEPTION_IF_NULL(layer);
+
+  return {true, {layer->getOutput(0)}};
+}
 
 // NoOp
 MS_TRT_CONVERTER_FUNC_REG(Reshape) { return AddReshapeLayer(node, context); }
@@ -590,7 +626,7 @@ MS_TRT_CONVERTER_FUNC_REG(BatchNorm) {
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 5 || !inputs[0].IsTensor() || !inputs[1].IsWeight() || !inputs[2].IsWeight() ||
       !inputs[3].IsWeight() || !inputs[4].IsWeight()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -598,13 +634,13 @@ MS_TRT_CONVERTER_FUNC_REG(BatchNorm) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto is_training = AnfAlgo::GetNodeAttr<bool>(node, "is_training");
   if (is_training != false) {
-    MS_LOG(ERROR) << "Operation not support, is_training: " << is_training;
+    MS_LOG(WARNING) << "Operation not support, is_training: " << is_training;
     return {false, {}};
   }
 
   const auto &format = AnfAlgo::GetNodeAttr<std::string>(node, "format");
   if (format != "NCHW") {
-    MS_LOG(ERROR) << "The format " << format << "' invalid";
+    MS_LOG(WARNING) << "The format " << format << "' invalid";
     return {false, {}};
   }
 
@@ -644,14 +680,14 @@ MS_TRT_CONVERTER_FUNC_REG(Concat) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() == 0) {
-    MS_LOG(ERROR) << "Get inputs failed. Input num: " << inputs.size();
+    MS_LOG(WARNING) << "Get inputs failed. Input num: " << inputs.size();
     return {false, {}};
   }
 
   std::vector<nvinfer1::ITensor *> tensors;
   for (const auto &input : inputs) {
     if (input.IsWeight()) {
-      MS_LOG(ERROR) << "Concat input do not support weight.";
+      MS_LOG(WARNING) << "Concat input do not support weight.";
       return {false, {}};
     }
     tensors.push_back(input.tensor());
@@ -674,13 +710,13 @@ MS_TRT_CONVERTER_FUNC_REG(Conv2DBackpropInput) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 2 || !inputs[0].IsTensor() || !inputs[1].IsWeight()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
   const auto &format = AnfAlgo::GetNodeAttr<std::string>(node, "format");
   if (format != "NCHW") {
-    MS_LOG(ERROR) << "The format: " << format << " not supported.";
+    MS_LOG(WARNING) << "The format: " << format << " not supported.";
     return {false, {}};
   }
 
@@ -715,7 +751,7 @@ MS_TRT_CONVERTER_FUNC_REG(Slice) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -739,7 +775,7 @@ MS_TRT_CONVERTER_FUNC_REG(Transpose) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -760,7 +796,7 @@ MS_TRT_CONVERTER_FUNC_REG(Softmax) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -770,7 +806,7 @@ MS_TRT_CONVERTER_FUNC_REG(Softmax) {
   if (value->isa<ValueTuple>() || value->isa<ValueList>()) {
     const auto &axis = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, "axis");
     if (axis.size() != 1) {
-      MS_LOG(ERROR) << "Only one axis can be set. Axis size" << axis.size();
+      MS_LOG(WARNING) << "Only one axis can be set. Axis size" << axis.size();
       return {false, {}};
     }
     int offset = axis[0] >= 0 ? LongToInt(axis[0]) : LongToInt(axis[0] + input_shape.size());
@@ -791,7 +827,7 @@ MS_TRT_CONVERTER_FUNC_REG(LogSoftmax) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1 || !inputs[0].IsTensor()) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 1 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 1 expected.";
     return {false, {}};
   }
 
@@ -814,7 +850,7 @@ MS_TRT_CONVERTER_FUNC_REG(Gather) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 2) {
-    MS_LOG(ERROR) << "Input num not match: " << inputs.size() << ", with 2 expected.";
+    MS_LOG(WARNING) << "Input num not match: " << inputs.size() << ", with 2 expected.";
     return {false, {}};
   }
 
@@ -836,7 +872,7 @@ MS_TRT_CONVERTER_FUNC_REG(Cast) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
   if (!ret || inputs.size() != 1) {
-    MS_LOG(ERROR) << "Get inputs failed. Input num: " << inputs.size();
+    MS_LOG(WARNING) << "Get inputs failed. Input num: " << inputs.size();
     return {false, {}};
   }
 
@@ -844,17 +880,28 @@ MS_TRT_CONVERTER_FUNC_REG(Cast) {
   nvinfer1::ITensor *input = ToTensor(&inputs[0], input_shape, context);
 
   const TypeId &dst_type = AnfAlgo::GetOutputInferDataType(node, 0);
-  auto trt_type = TrtUtils::MsDtypeToTrtDtype(dst_type);
+  std::variant<bool, nvinfer1::DataType> type = TrtUtils::MsDtypeToTrtDtype(dst_type);
+  if (type.index() != 1) {
+    return {false, {}};
+  }
+  auto trt_type = std::get<nvinfer1::DataType>(type);
   auto *layer = context->network()->addIdentity(*input);
   layer->setOutputType(0, trt_type);
+
+  if (trt_type == nvinfer1::DataType::kHALF) {
+    MS_LOG(WARNING) << "The model is exported with auto-mixed-precsion or manual precision mode. "
+                    << "Retreat inference with native backend. It is recommended that export FP32 model "
+                    << "and then inference with FP16 precision mode configuration.";
+    return {false, {}};
+  }
   return {true, {layer->getOutput(0)}};
 }
 
 MS_TRT_CONVERTER_FUNC_REG(LayerNorm) {
   std::vector<LayerInput> inputs;
   bool ret = context->LoadLayerInput(node, &inputs);
-  if (!ret || inputs.size() != 3 || !inputs[0].IsTensor() || !inputs[1].IsWeight() || !inputs[2].IsWeight()) {
-    MS_LOG(ERROR) << "Get inputs failed. Input num: " << inputs.size();
+  if (!ret || inputs.size() != 3 || !inputs[0].IsTensor()) {
+    MS_LOG(WARNING) << "Get inputs failed. Input num: " << inputs.size();
     return {false, {}};
   }
 

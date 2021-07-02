@@ -38,7 +38,6 @@ def modelarts_process():
 @moxing_wrapper(pre_process=modelarts_process)
 def eval_alexnet():
     print("============== Starting Testing ==============")
-
     device_num = get_device_num()
     if device_num > 1:
         # context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target)

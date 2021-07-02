@@ -17,6 +17,7 @@
 #include "backend/session/executor_manager.h"
 #include <algorithm>
 #include <exception>
+#include <set>
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
@@ -168,7 +169,15 @@ Executor::Executor(const std::string &device_name, uint32_t device_id) {
   worker_ = std::make_shared<std::thread>(&Executor::WorkerLoop, this);
 }
 
-Executor::~Executor() { WorkerJoin(); }
+Executor::~Executor() {
+  try {
+    WorkerJoin();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Executor call destructor failed: " << e.what();
+  } catch (...) {
+    MS_LOG(ERROR) << "KernelGraph call destructor failed";
+  }
+}
 
 void Executor::WorkerJoin() {
   // Avoid worker thread join itself which will cause deadlock
@@ -220,7 +229,7 @@ std::vector<std::shared_ptr<RunGraphTask>> Executor::GetReadyTasksFromPendingLis
   for (auto iter = pending_tasks_.begin(); iter != pending_tasks_.end();) {
     auto task = *iter;
     if (IsTaskReady(task)) {
-      ready_tasks.emplace_back(task);
+      (void)ready_tasks.emplace_back(task);
       pending_tasks_.erase(iter++);
     } else {
       ++iter;
@@ -240,7 +249,10 @@ void Executor::OnEvent(const ExecutorEvent &event) {
 }
 
 void Executor::OnClear() {
-  WorkerJoin();
+  {
+    mindspore::ScopedLongRunning long_running;
+    WorkerJoin();
+  }
   ClearDoneTasks();
 }
 
@@ -249,13 +261,13 @@ void Executor::OnException() {
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
     while (!ready_tasks_.empty()) {
-      done_tasks.emplace_back(ready_tasks_.front());
+      (void)done_tasks.emplace_back(ready_tasks_.front());
       ready_tasks_.pop();
     }
   }
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
-    std::copy(pending_tasks_.begin(), pending_tasks_.end(), std::back_inserter(done_tasks));
+    (void)std::copy(pending_tasks_.begin(), pending_tasks_.end(), std::back_inserter(done_tasks));
     pending_tasks_.clear();
   }
   {
@@ -363,7 +375,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   // maintain a copy of output vector
   task->outputs_ = *outputs;
   // sync run graph without output tensor(int dataset graph)
-  if (!TensorInVector(outputs)) {
+  if (!TensorInVector(outputs) && !graph->HasPostGraph()) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;
@@ -372,6 +384,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
     if (!IsTaskReady(task)) {
+      ClearDoneTasks();
       pending_tasks_.push_back(task);
       return;
     }
@@ -429,7 +442,7 @@ void Executor::RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id,
   *outputs = task->outputs_;
 }
 
-bool Executor::CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks) {
+bool Executor::CreateCommGroup(const std::string &group_name, const std::vector<uint32_t> &ranks) {
   auto task = std::make_shared<CreateCommGroupTask>();
   task->group_name_ = group_name;
   task->ranks_ = ranks;

@@ -45,6 +45,7 @@ _LANCZOS_COEFFICIENTS = [676.520368121885098567009190444019,
                          9.984369578019570859563e-6,
                          1.50563273514931155834e-7]
 
+
 @constexpr
 def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
@@ -54,8 +55,6 @@ class ReduceLogSumExp(Cell):
     r"""
     Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
     then calculate logarithm of the sum.
-
-    The dtype of the tensor to be reduced is number.
 
     .. math::
 
@@ -90,14 +89,15 @@ class ReduceLogSumExp(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = nn.ReduceLogSumExp(1, keep_dims=True)
-        >>> output = op(input_x)
+        >>> output = op(x)
         >>> print(output.shape)
         (3, 1, 5, 6)
     """
 
     def __init__(self, axis, keep_dims=False):
+        """Initialize ReduceLogSumExp."""
         super(ReduceLogSumExp, self).__init__()
         validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
         validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
@@ -128,7 +128,7 @@ class Range(Cell):
         start (Union[int, float]): If `limit` is `None`, the value acts as limit in the range and first entry
             defaults to `0`. Otherwise, it acts as first entry in the range.
         limit (Union[int, float]): Acts as upper limit of sequence. If `None`, defaults to the value of `start`
-            while set the first entry of the range to `0`. It can not be equal to `start`.
+            while set the first entry of the range to `0`. It can not be equal to `start`. Default: None.
         delta (Union[int, float]): Increment of the range. It can not be equal to zero. Default: 1.
 
     Outputs:
@@ -145,6 +145,7 @@ class Range(Cell):
     """
 
     def __init__(self, start, limit=None, delta=1):
+        """Initialize Range."""
         super(Range, self).__init__()
         if delta == 0:
             raise ValueError("The input of `delta` can not be equal to zero.")
@@ -184,10 +185,11 @@ class LGamma(Cell):
         lgamma(+/-inf) = +inf
 
     Thus, the behaviour of LGamma follows:
-    when x > 0.5, return log(Gamma(x))
-    when x < 0.5 and is not an integer, return the real part of Log(Gamma(x)) where Log is the complex logarithm
-    when x is an integer less or equal to 0, return +inf
-    when x = +/- inf, return +inf
+
+    - when x > 0.5, return log(Gamma(x))
+    - when x < 0.5 and is not an integer, return the real part of Log(Gamma(x)) where Log is the complex logarithm
+    - when x is an integer less or equal to 0, return +inf
+    - when x = +/- inf, return +inf
 
     Inputs:
         - **x** (Tensor) - The input tensor. Only float16, float32 are supported.
@@ -202,14 +204,15 @@ class LGamma(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
+        >>> x = Tensor(np.array([2, 3, 4]).astype(np.float32))
         >>> op = nn.LGamma()
-        >>> output = op(input_x)
+        >>> output = op(x)
         >>> print(output)
         [3.5762787e-07 6.9314754e-01 1.7917603e+00]
     """
 
     def __init__(self):
+        """Initialize LGamma."""
         super(LGamma, self).__init__()
         # const numbers
         self.k_lanczos_gamma = 7
@@ -257,7 +260,7 @@ class LGamma(Cell):
             for i in range(8):
                 product_ = k_lanczos_coefficients[i] / (z + i + 1)
                 reflex_x = product_ + reflex_x
-            return  reflex_x
+            return reflex_x
         reflex_x = _calculate_reflected_x(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
@@ -313,14 +316,15 @@ class DiGamma(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
+        >>> x = Tensor(np.array([2, 3, 4]).astype(np.float32))
         >>> op = nn.DiGamma()
-        >>> output = op(input_x)
+        >>> output = op(x)
         >>> print(output)
         [0.42278463  0.92278427 1.2561178]
     """
 
     def __init__(self):
+        """Initialize DiGamma."""
         super(DiGamma, self).__init__()
         # const numbers
         self.k_lanczos_gamma = 7
@@ -359,7 +363,7 @@ class DiGamma(Cell):
             for i in range(8):
                 num = num - k_lanczos_coefficients[i] / ((z + i + 1) * (z + i + 1))
                 denom = denom + k_lanczos_coefficients[i] / (z + i + 1)
-            return  num, denom
+            return num, denom
         num, denom = _calculate_num_denom(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
@@ -576,15 +580,16 @@ class IGamma(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
-        >>> input_x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
         >>> igamma = nn.IGamma()
-        >>> output = igamma(input_a, input_x)
+        >>> output = igamma(a, x)
         >>> print (output)
         [0.593994  0.35276785  0.21486944  0.13337152]
     """
 
     def __init__(self):
+        """Initialize IGamma."""
         super(IGamma, self).__init__()
         # const numbers
         # If more data types are supported, this float max value need to be selected.
@@ -664,15 +669,16 @@ class LBeta(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
-        >>> input_y = Tensor(np.array([2.0, 3.0, 14.0, 15.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> y = Tensor(np.array([2.0, 3.0, 14.0, 15.0]).astype(np.float32))
         >>> lbeta = nn.LBeta()
-        >>> output = lbeta(input_y, input_x)
+        >>> output = lbeta(y, x)
         >>> print(output)
         [-1.7917596  -4.094345  -12.000229  -14.754799]
     """
 
     def __init__(self):
+        """Initialize LBeta."""
         super(LBeta, self).__init__()
         # const numbers
         self.log_2pi = np.log(2 * np.pi)
@@ -813,15 +819,16 @@ class MatMul(Cell):
 
     nn.MatMul will be deprecated in future versions. Please use ops.matmul instead.
 
-    - If both x1 and x2 are 1-dimensional, the dot product is returned.
-    - If the dimensions of x1 and x2 are all not greater than 2,  the matrix-matrix product will be returned. Note if
-      one of 'x1' and 'x2' is 1-dimensional, the argument will first be expanded to 2 dimension. After the matrix
-      multiply, the expanded dimension will be removed.
-    - If at least one of x1 and x2 is N-dimensional (N>2), the none-matrix dimensions(batch) of inputs will be
-      broadcasted and must be broadcastable. Note if one of 'x1' and 'x2' is 1-dimensional, the argument will first be
-      expanded to 2 dimension and then the none-matrix dimensions will be broadcasted. After the matrix multiply, the
-      expanded dimension will be removed. For example, if `x1` is a :math:`(j \times 1 \times n \times m)` tensor and
-      `x2` is a :math:`(k \times m \times p)` tensor, the output will be a :math:`(j \times k \times n \times p)`
+    - If both `x1` and `x2` are 1-dimensional, the dot product is returned.
+    - If the dimensions of `x1` and `x2` are all not greater than 2,  the matrix-matrix product will
+      be returned. Note if one of 'x1' and 'x2' is 1-dimensional, the argument will first be
+      expanded to 2 dimension. After the matrix multiply, the expanded dimension will be removed.
+    - If at least one of `x1` and `x2` is N-dimensional (N>2), the none-matrix dimensions(batch) of inputs
+      will be broadcasted and must be broadcastable. Note if one of 'x1' and 'x2' is 1-dimensional,
+      the argument will first be expanded to 2 dimension and then the none-matrix dimensions will be broadcasted.
+      after the matrix multiply, the expanded dimension will be removed. For example,
+      if `x1` is a :math:`(j \times 1 \times n \times m)` tensor and
+      `x2` is b :math:`(k \times m \times p)` tensor, the output will be a :math:`(j \times k \times n \times p)`
       tensor.
 
     Args:
@@ -829,31 +836,32 @@ class MatMul(Cell):
         transpose_x2 (bool): If true, `b` is transposed before multiplication. Default: False.
 
     Inputs:
-        - **input_x1** (Tensor) - The first tensor to be multiplied.
-        - **input_x2** (Tensor) - The second tensor to be multiplied.
+        - **x1** (Tensor) - The first tensor to be multiplied.
+        - **x2** (Tensor) - The second tensor to be multiplied.
 
     Outputs:
         Tensor, the shape of the output tensor depends on the dimension of input tensors.
 
     Raises:
         TypeError: If `transpose_x1` or `transpose_x2` is not a bool.
-        ValueError: If the column of matrix dimensions of `input_x1` is not equal to
-                    the row of matrix dimensions of `input_x2`.
+        ValueError: If the column of matrix dimensions of `x1` is not equal to
+                    the row of matrix dimensions of `x2`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.MatMul()
-        >>> input_x1 = Tensor(np.ones(shape=[3, 2, 3]), mindspore.float32)
-        >>> input_x2 = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
-        >>> output = net(input_x1, input_x2)
+        >>> x1 = Tensor(np.ones(shape=[3, 2, 3]), mindspore.float32)
+        >>> x2 = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
+        >>> output = net(x1, x2)
         >>> print(output.shape)
         (3, 2, 4)
     """
 
     @deprecated('1.2', 'ops.matmul', False)
     def __init__(self, transpose_x1=False, transpose_x2=False):
+        """Initialize MatMul."""
         super(MatMul, self).__init__()
 
         validator.check_value_type('transpose_x1', transpose_x1, [bool], self.cls_name)
@@ -905,29 +913,55 @@ class Moments(Cell):
     Calculates the mean and variance of `x`.
 
     Args:
-        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: ().
+        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: None.
         keep_dims (bool): If true, The dimension of mean and variance are identical with input's.
-                          If false, don't keep these dimensions. Default: False.
+                          If false, don't keep these dimensions. Default: None.
 
     Inputs:
-        - **input_x** (Tensor) - The tensor to be calculated. Only float16 and float32 are supported.
+        - **x** (Tensor) - The tensor to be calculated. Only float16 and float32 are supported.
+          :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
 
     Outputs:
-        - **mean** (Tensor) - The mean of input x, with the same date type as input x.
-        - **variance** (Tensor) - The variance of input x, with the same date type as input x.
+        - **mean** (Tensor) - The mean of `x`, with the same date type as input `x`.
+        - **variance** (Tensor) - The variance of `x`, with the same date type as input `x`.
 
     Raises:
         TypeError: If `axis` is not one of int, tuple, None.
         TypeError: If `keep_dims` is neither bool nor None.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> x = Tensor(np.array([[[[1, 2, 3, 4], [3, 4, 5, 6]]]]), mindspore.float32)
+        >>> net = nn.Moments(axis=0, keep_dims=True)
+        >>> output = net(x)
+        >>> print(output)
+        (Tensor(shape=[1, 1, 2, 4], dtype=Float32, value=
+        [[[[ 1.00000000e+00, 2.00000000e+00, 3.00000000e+00, 4.00000000e+00],
+           [ 3.00000000e+00, 4.00000000e+00, 5.00000000e+00, 6.00000000e+00]]]]),
+        Tensor(shape=[1, 1, 2, 4], dtype=Float32, value=
+        [[[[ 0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+           [ 0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00]]]]))
+        >>> net = nn.Moments(axis=1, keep_dims=True)
+        >>> output = net(x)
+        >>> print(output)
+        (Tensor(shape=[1, 1, 2, 4], dtype=Float32, value=
+        [[[[ 1.00000000e+00, 2.00000000e+00, 3.00000000e+00, 4.00000000e+00],
+           [ 3.00000000e+00, 4.00000000e+00, 5.00000000e+00, 6.00000000e+00]]]]),
+        Tensor(shape=[1, 1, 2, 4], dtype=Float32, value=
+        [[[[ 0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+           [ 0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00]]]]))
+        >>> net = nn.Moments(axis=2, keep_dims=True)
+        >>> output = net(x)
+        >>> print(output)
+        (Tensor(shape=[1, 1, 1, 4], dtype=Float32, value=
+        [[[[ 1.00000000e+00, 2.00000000e+00, 3.00000000e+00, 4.00000000e+00]]]]),
+        Tensor(shape=[1, 1, 1, 4], dtype=Float32, value=
+        [[[[ 1.00000000e+00, 1.00000000e+00, 1.00000000e+00, 1.00000000e+00]]]]))
         >>> net = nn.Moments(axis=3, keep_dims=True)
-        >>> input_x = Tensor(np.array([[[[1, 2, 3, 4], [3, 4, 5, 6]]]]), mindspore.float32)
-        >>> output = net(input_x)
+        >>> output = net(x)
         >>> print(output)
         (Tensor(shape=[1, 1, 2, 1], dtype=Float32, value=
         [[[[ 2.50000000e+00],
@@ -937,6 +971,7 @@ class Moments(Cell):
     """
 
     def __init__(self, axis=None, keep_dims=None):
+        """Initialize Moments."""
         super(Moments, self).__init__()
         if axis is None:
             axis = ()
@@ -974,28 +1009,29 @@ class MatInverse(Cell):
     Calculates the inverse of Positive-Definite Hermitian matrix using Cholesky decomposition.
 
     Inputs:
-        - **a** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
+        - **x** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
           With float16 or float32 data type.
 
     Outputs:
-        Tensor, has the same dtype as the `a`.
+        Tensor, has the same dtype as the `x`.
 
     Raises:
-        TypeError: If dtype of `a` is neither float16 nor float32.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
-        >>> input_a = Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
+        >>> x = Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
         >>> op = nn.MatInverse()
-        >>> output = op(input_a)
+        >>> output = op(x)
         >>> print(output)
         [[49.36112  -13.555558  2.1111116]
          [-13.555558  3.7777784  -0.5555557]
          [2.1111116  -0.5555557  0.11111111]]
     """
     def __init__(self):
+        """Initialize MatInverse."""
         super(MatInverse, self).__init__()
         self.dtype = P.DType()
         self.choleskytrsm = P.CholeskyTrsm()
@@ -1014,26 +1050,27 @@ class MatDet(Cell):
     Calculates the determinant of Positive-Definite Hermitian matrix using Cholesky decomposition.
 
     Inputs:
-        - **a** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
+        - **x** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
           With float16 or float32 data type.
 
     Outputs:
-        Tensor, has the same dtype as the `a`.
+        Tensor, has the same dtype as the `x`.
 
     Raises:
-        TypeError: If dtype of `a` is neither float16 nor float32.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
-        >>> input_a = Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
+        >>> x = Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
         >>> op = nn.MatDet()
-        >>> output = op(input_a)
+        >>> output = op(x)
         >>> print(output)
         35.999996
     """
     def __init__(self):
+        """Initialize MatDet."""
         super(MatDet, self).__init__()
         self.dtype = P.DType()
         self.cholesky = P.Cholesky()

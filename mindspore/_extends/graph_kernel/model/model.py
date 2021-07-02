@@ -109,7 +109,8 @@ class PrimLib:
             """Process elemwise and broadcast relation"""
             out_shape = op.output.shape
             in_shape = op.inputs[input_idx].shape
-            assert len(out_shape) >= len(in_shape)
+            if len(out_shape) < len(in_shape):
+                raise ValueError("input/output size is abnormal")
             axis_relation, elem_relation = [], []
             delta = len(out_shape) - len(in_shape)
             if delta > 0:
@@ -319,8 +320,8 @@ class Operator:
 
     def __str__(self):
         args = ', '.join([str(t) for t in self.all_inputs])
-        expr = "%s = %s.%s(%s)" % (
-            str(self.output), self.prim, self.output.dtype, args)
+        expr = "%s = %s.%s(%s) id:%s" % (
+            str(self.output), self.prim, self.output.dtype, args, id(self))
         return expr if not self.attrs else '%s // %s' % (expr, str(self.attrs))
 
     def __repr__(self):
@@ -330,12 +331,13 @@ class Operator:
 class Graph:
     """Graph"""
 
-    def __init__(self, name, ops, stitch_info=None):
+    def __init__(self, name, ops, stitch_info=None, recompute_ops=None):
         self.name = name
         self.ops = ops  # in topo order, can not use set
         self.inputs = []
         self.outputs = []
         self.stitch_info = stitch_info
+        self.recompute_ops = recompute_ops
 
     def set_processor(self, processor):
         """Set processor"""
@@ -492,7 +494,8 @@ class AddControlBuddy(GraphVisitor):
     def visit(self, op):
         """Visit op node"""
         if op.prim == "MakeTuple":
-            assert len(op.output.to_ops) == 1
+            if len(op.output.to_ops) != 1:
+                raise ValueError("operator's output size is abnormal")
             owner = op.output.to_ops[0]
             if owner in self.buddies:
                 self.buddies[owner].append(op)
