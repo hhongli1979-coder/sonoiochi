@@ -1429,7 +1429,7 @@ void ControlNodeParser::FetchAutoMonadNode(const std::vector<AnfNodePtr> &contro
           const auto &node = FetchSourceNodeByAutoMonad(inputs[i]);
           const auto &iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(node, 0));
           if (iter != front_to_backend_kernels_.end()) {
-            kernel_to_call_nodes_.[iter->second.first.first] = control_node;
+            kernel_to_call_nodes_[iter->second.first.first] = control_node;
             MS_LOG(INFO) << "Add auto monad control arrow for node:" << AnfAlgo::GetNodeDebugString(node);
           }
         }
