@@ -305,7 +305,7 @@ void PrepareDataForHostDataSourceActor(const std::unordered_map<AnfNodePtr, size
   if (device_address != nullptr) {
     MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
                     << AnfAlgo::GetNodeDebugString(node);
-    AnfAlgo::SetOutputAddr(device_address, 0, data_nodes_[].get());
+    AnfAlgo::SetOutputAddr(device_address, 0, node.get());
     MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
                     << AnfAlgo::GetNodeDebugString(node);
     return;
