@@ -2156,6 +2156,10 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
       MS_EXCEPTION_IF_NULL(actor);
       auto op_arrow = std::make_shared<DataArrow>(backend_node.second, to_actor->GetAID(), to_index);
       auto from_actor = dynamic_cast<KernelActor *>(actor);
+      MS_LOG(WARNING) << "hello boy ************************************* link data arrow from actor:"
+                      << actor->GetAID() << " from index:" << backend_node.second
+                      << " from node:" << AnfAlgo::GetNodeDebugString(from_actor->kernel_) << " to actor:" << to_actor->GetAID()
+                      << " index:" << to_index;
       from_actor->output_data_arrows_.emplace_back(op_arrow);
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, backend_node.second, false);
       UpdateRefCount(device_tensor.get(), true);
