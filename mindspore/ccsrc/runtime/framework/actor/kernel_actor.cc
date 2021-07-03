@@ -262,6 +262,15 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       memory_free_list_[device_tensor_store_key.first] = device_tensor;
     }
   }
+
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    DeviceTensor *address = input_device_tensors_[i];
+    size_t size = address->size();
+    char *dst_addr = new char[size];
+    const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
+    MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret;
+    delete[] dst_addr;
+  }
 }
 
 void KernelActor::FetchOutputDeviceTensor() {
