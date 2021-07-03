@@ -235,7 +235,10 @@ void KernelActor::PushInputDeviceTensor(const std::vector<TensorPtr> *input_tens
 
 void save_data(const char *file_name, const char *data, const int size) { 
   int fd = open(file_name,O_CREAT|O_RDWR,S_IRUSR|S_IWUSR);
-  (void)write(fd, (void *)data, size);
+  int ret =write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  }
   close(fd);
 }
 
