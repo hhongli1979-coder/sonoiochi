@@ -425,17 +425,13 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
                       << input_device_tensors_[from_index]
                       << " dst addr:" << AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second, false);
 
-
-
-      auto kernel_mod = AnfAlgo::GetKernelMod(backend_node.first);
-      if (kernel_mod != nullptr) {
-        auto output_sizes = kernel_mod->GetOutputSizeList();
-        for (size_t i = 0; i < output_sizes.size(); ++i) {
+      if (backend_node.first->isa<CNode>()) {
+        for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(backend_node.first); ++i) {
           MS_LOG(WARNING) << "hello boy ************************************ node:"
                           << AnfAlgo::GetNodeDebugString(backend_node.first) << " index:" << i
                           << " addr:" << AnfAlgo::GetMutableOutputAddr(backend_node.first, i, false);
         }
-        for (size_t i = 0; i < output_sizes.size(); ++i) {
+        for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(backend_node.first); ++i) {
           if (AnfAlgo::GetMutableOutputAddr(backend_node.first, i, false).get() == input_device_tensors_[from_index]) {
             MS_LOG(WARNING) << "hello boy ************************ print end";
             Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, i,
