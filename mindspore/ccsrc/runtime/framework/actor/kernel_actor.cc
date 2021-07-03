@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace runtime {
-unordered_map<string, string> names;
+std::unordered_map<string, string> names;
 void KernelActor::Init() {
   const auto num = names.size();
   names[GetAID()] = std::to_string(num);
