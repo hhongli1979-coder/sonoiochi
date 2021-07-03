@@ -777,10 +777,14 @@ DeviceContext *ControlNodeParser::GetFrontValueNodeDeviceContext(const AnfNodePt
 }
 
 AnfNodePtr ControlNodeParser::FetchBackendNodebyWeightNode(const AnfNodePtr &node) {
+  MS_LOG(WARNING) << "hello boy ******************************** find weight node:"
+                  << AnfAlgo::GetNodeDebugString(node);
   for (const auto &host_parameter_to_weight : host_parameter_to_weights_) {
     for (const auto &front_weight : host_parameter_to_weight.second) {
+      MS_LOG(WARNING) << "hello boy ******************************** find weight node:"
+                      << AnfAlgo::GetNodeDebugString(front_weight);
       if (front_weight == node) {
-        MS_LOG(WARNING) << "hello boy ******************************** find weight nodem, src:"
+        MS_LOG(WARNING) << "hello boy ******************************** find weight node, src:"
                         << AnfAlgo::GetNodeDebugString(node) << " dst:" << AnfAlgo::GetNodeDebugString(front_weight);
         const auto &iter = front_to_backend_parameters_.find(front_weight);
         if (iter != front_to_backend_parameters_.end()) {
