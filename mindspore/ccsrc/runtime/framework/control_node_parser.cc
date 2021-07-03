@@ -667,6 +667,9 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
   for (const auto real_to_formal_front_parameter : real_to_formal_front_parameters) {
     for (const auto formal_parameter : real_to_formal_front_parameter.second) {
       formal_to_real_front_parameters[formal_parameter].emplace_back(real_to_formal_front_parameter.first);
+      MS_LOG(WARNING) << "hello boy ************************************ front to front node map, key:"
+                      << AnfAlgo::GetNodeDebugString(real_to_formal_front_parameter.first)
+                      << " value:" << AnfAlgo::GetNodeDebugString(formal_parameter);
     }
   }
 
