@@ -27,6 +27,10 @@ namespace runtime {
 std::unordered_map<string, string> names;
 void KernelActor::Init() {
   const auto num = names.size();
+  for (const auto name : names) {
+    MS_LOG(WARNING) << "hello boy *************************************** kernel name to filename, kernel:"
+                    << name.first << " file:" << name.second;
+  }
   names[GetAID()] = std::to_string(num);
   // Set the number of actor running dependent messages.
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
