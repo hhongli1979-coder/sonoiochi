@@ -780,6 +780,8 @@ AnfNodePtr ControlNodeParser::FetchBackendNodebyWeightNode(const AnfNodePtr &nod
   for (const auto &host_parameter_to_weight : host_parameter_to_weights_) {
     for (const auto &front_weight : host_parameter_to_weight.second) {
       if (front_weight == node) {
+        MS_LOG(WARNING) << "hello boy ******************************** find weight nodem, src:"
+                        << AnfAlgo::GetNodeDebugString(node) << " dst:" << AnfAlgo::GetNodeDebugString(front_weight);
         const auto &iter = front_to_backend_parameters_.find(front_weight);
         if (iter != front_to_backend_parameters_.end()) {
           return iter->second.first;
@@ -1185,6 +1187,11 @@ void ControlNodeParser::FetchFrontToBackendParameter(const std::vector<KernelGra
         front_to_backend_parameters_[front_pair.first] = backend_node;
       }
     }
+  }
+  for (const auto &node_pair : front_to_backend_parameters_) {
+    MS_LOG(WARNING) << "hello boy ************************************* front to backend node, front:"
+                    << AnfAlgo::GetNodeDebugString(node_pair.first) << " backend"
+                    << AnfAlgo::GetNodeDebugString(node_pair.second.first); 
   }
 }
 
