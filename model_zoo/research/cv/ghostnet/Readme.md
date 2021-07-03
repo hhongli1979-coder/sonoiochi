@@ -1,145 +1,211 @@
-# Contents
 
-- [GhostNet Description](#ghostnet-description)
-- [Model Architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Environment Requirements](#environment-requirements)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-        - [Training Process](#training-process)
-        - [Evaluation Process](#evaluation-process)
-            - [Evaluation](#evaluation)
-- [Model Description](#model-description)
-    - [Performance](#performance)  
-        - [Training Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
-- [Description of Random Situation](#description-of-random-situation)
-- [ModelZoo Homepage](#modelzoo-homepage)
+# GhostNet描述
 
-## [GhostNet Description](#contents)
+## 概述
 
-The GhostNet architecture is based on an Ghost module structure which generate more features from cheap operations. Based on a set of intrinsic feature maps, a series of cheap operations are applied to generate many ghost feature maps that could fully reveal information underlying intrinsic features.
+GhostNet由华为诺亚方舟实验室在2020年提出，此网络提供了一个全新的Ghost模块，旨在通过廉价操作生成更多的特征图。基于一组原始的特征图，作者应用一系列线性变换，以很小的代价生成许多能从原始特征发掘所需信息的“幻影”特征图（Ghost feature maps）。该Ghost模块即插即用，通过堆叠Ghost模块得出Ghost bottleneck，进而搭建轻量级神经网络——GhostNet。该架构可以在同样精度下，速度和计算量均少于SOTA算法。
 
-[Paper](https://openaccess.thecvf.com/content_CVPR_2020/papers/Han_GhostNet_More_Features_From_Cheap_Operations_CVPR_2020_paper.pdf): Kai Han, Yunhe Wang, Qi Tian, Jianyuan Guo, Chunjing Xu, Chang Xu. GhostNet: More Features from Cheap Operations. CVPR 2020.
+如下为MindSpore使用ImageNet2012数据集对GhostNet进行训练的示例。
 
-## [Model architecture](#contents)
+## 论文
 
-The overall network architecture of GhostNet is show below:
+1. [论文](https://arxiv.org/pdf/1911.11907.pdf): Kai Han, Yunhe Wang, Qi Tian."GhostNet: More Features From Cheap Operations"
 
-[Link](https://openaccess.thecvf.com/content_CVPR_2020/papers/Han_GhostNet_More_Features_From_Cheap_Operations_CVPR_2020_paper.pdf)
+# 模型架构
 
-## [Dataset](#contents)
+GhostNet的总体网络架构如下：[链接](https://arxiv.org/pdf/1911.11907.pdf)
 
-Dataset used: [Oxford-IIIT Pet](https://www.robots.ox.ac.uk/~vgg/data/pets/)
+# 数据集
 
-- Dataset size: 7049 colorful images in 1000 classes
-    - Train:  3680 images
-    - Test: 3369 images
-- Data format: RGB images.
-    - Note: Data will be processed in src/dataset.py
+使用的数据集：[ImageNet2012](http://www.image-net.org/)
 
-## [Environment Requirements](#contents)
+- 数据集大小：共1000个类、224*224彩色图像
+    - 训练集：共1,281,167张图像
+    - 测试集：共50,000张图像
+- 数据格式：JPEG
+    - 注：数据在dataset.py中处理。
+- 下载数据集，目录结构如下：
 
-- Hardware（Ascend/GPU)
-    - Prepare hardware environment with Ascend or GPU.
-- Framework
+```text
+└─dataset
+    ├─ilsvrc                  # 训练数据集
+    └─validation_preprocess   # 评估数据集
+```
+
+# 环境要求
+
+- 硬件
+    - 准备Ascend处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+- 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
-- For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+- 如需查看详情，请参见如下资源：
+    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
 
-## [Script description](#contents)
+# 快速入门
 
-### [Script and sample code](#contents)
+通过官方网站安装MindSpore后，您可以按照如下步骤进行训练和评估：
 
-```python
-├── GhostNet
-  ├── Readme.md     # descriptions about ghostnet   # shell script for evaluation with CPU, GPU or Ascend
+- Ascend处理器环境运行
+
+```Shell
+# 分布式训练
+用法：sh run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
+
+# 单机训练
+用法：sh run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
+
+# 运行评估示例
+用法：sh run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
+```
+
+# 脚本说明
+
+## 脚本及样例代码
+
+```text
+└──ghostnet
+  ├── README.md
+  ├── scripts
+    ├── run_distribute_train.sh            # 启动Ascend分布式训练（8卡）
+    ├── run_eval.sh                        # 启动Ascend评估
+    └── run_standalone_train.sh            # 启动Ascend单机训练（单卡）
   ├── src
-  │   ├──config.py      # parameter configuration
-  │   ├──dataset.py     # creating dataset
-  │   ├──launch.py      # start python script
-  │   ├──lr_generator.py     # learning rate config
-  │   ├──ghostnet.py      # GhostNet architecture
-  │   ├──ghostnet600.py      # GhostNet-600M architecture
-  ├── eval.py       # evaluation script
-  ├── mindspore_hub_conf.py       # export model for hub
+    ├── config.py                          # 参数配置
+    ├── dataset.py                         # 数据预处理
+    ├── CrossEntropySmooth.py              # ImageNet2012数据集的损失定义
+    ├── lr_generator.py                    # 生成每个步骤的学习率
+    └── ghostnet.py                          # ghostnet网络
+  ├── eval.py                              # 评估网络
+  └── train.py                             # 训练网络
 ```
 
-## [Training process](#contents)
+# 脚本参数
 
-To Be Done
+在config.py中可以同时配置训练参数和评估参数。
 
-## [Eval process](#contents)
+- 配置GhostNet和ImageNet2012数据集。
 
-### Usage
-
-After installing MindSpore via the official website, you can start evaluation as follows:
-
-### Launch
-
-```bash
-# infer example
-
-  Ascend: python eval.py --model [ghostnet/ghostnet-600] --dataset_path ~/Pets/test.mindrecord --platform Ascend --checkpoint_path [CHECKPOINT_PATH]
-  GPU: python eval.py --model [ghostnet/ghostnet-600] --dataset_path ~/Pets/test.mindrecord --platform GPU --checkpoint_path [CHECKPOINT_PATH]
+```Python
+"num_classes": 1000,           # 数据集类数
+"batch_size": 128,             # 输入张量的批次大小
+"epoch_size": 500,             # 训练周期大小
+"warmup_epochs": 20,           # 热身周期数
+"lr_init": 0.1,                # 基础学习率
+"lr_max": 0.4,                 # 最大学习率
+'lr_end': 1e-6,                # 最终学习率    
+'lr_decay_mode': 'cosine',     # 用于生成学习率的衰减模式
+"momentum": 0.9,               # 动量优化器
+"weight_decay": 4e-5,          # 权重衰减
+"label_smooth": 0.1,           # 标签平滑因子
+"loss_scale": 128,             # 损失等级
+"use_label_smooth": True,      # 标签平滑
+"label_smooth_factor": 0.1,    # 标签平滑因子
+"save_checkpoint": True,       # 是否保存检查点
+"save_checkpoint_epochs": 20,  # 两个检查点之间的周期间隔；默认情况下，最后一个检查点将在最后一个周期完成后保存
+"keep_checkpoint_max": 10,     # 只保存最后一个keep_checkpoint_max检查点
+"save_checkpoint_path": "./",  # 检查点相对于执行路径的保存路径
 ```
 
-> checkpoint can be produced in training process.
+# 训练过程
 
-### Result
+## 用法
 
-```bash
-result: {'acc': 0.8113927500681385} ckpt= ./ghostnet_nose_1x_pets.ckpt
-result: {'acc': 0.824475333878441} ckpt= ./ghostnet_1x_pets.ckpt
-result: {'acc': 0.8691741618969746} ckpt= ./ghostnet600M_pets.ckpt
+## Ascend处理器环境运行
+
+```Shell
+# 分布式训练
+用法：sh run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
+
+# 单机训练
+用法：sh run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选）
+
 ```
 
-## [Model Description](#contents)
+分布式训练需要提前创建JSON格式的HCCL配置文件。
 
-### [Performance](#contents)
+具体操作，参见[hccn_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)中的说明。
 
-#### Evaluation Performance
+训练结果保存在示例路径中，文件夹名称以“train”或“train_parallel”开头。您可在此路径下的日志中找到检查点文件以及结果，如下所示。
 
-##### GhostNet on ImageNet2012
+## 结果
 
-| Parameters                 |                                        |   |
-| -------------------------- | -------------------------------------- |---------------------------------- |
-| Model Version              | GhostNet                                             |GhostNet-600|
-| uploaded Date              | 09/08/2020 (month/day/year)  ；                        | 09/08/2020 (month/day/year) |
-| MindSpore Version          | 0.6.0-alpha                                                       |0.6.0-alpha   |
-| Dataset                    | ImageNet2012                                                    | ImageNet2012|
-| Parameters (M)             | 5.2                                                   | 11.9 |
-| FLOPs (M) | 142 | 591 |
-| Accuracy (Top1) | 73.9 |80.2   |
+- 使用ImageNet2012数据集训练GhostNet
 
-###### GhostNet on Oxford-IIIT Pet
+```text
+# 分布式训练结果（8P）
+epoch: 1 step: 1251, loss is 5.001419
+epoch time: 457012.100 ms, per step time: 365.317 ms
+epoch: 2 step: 1251, loss is 4.275552
+epoch time: 280175.784 ms, per step time: 223.961 ms
+epoch: 3 step: 1251, loss is 4.0788813
+epoch time: 280134.943 ms, per step time: 223.929 ms
+epoch: 4 step: 1251, loss is 4.0310946
+epoch time: 280161.342 ms, per step time: 223.950 ms
+epoch: 5 step: 1251, loss is 3.7326777
+epoch time: 280178.602 ms, per step time: 223.964 ms
+...
+```
 
-| Parameters                 |                                        |   |
-| -------------------------- | -------------------------------------- |---------------------------------- |
-| Model Version              | GhostNet                                             |GhostNet-600|
-| uploaded Date              | 09/08/2020 (month/day/year)  ；                        | 09/08/2020 (month/day/year) |
-| MindSpore Version          | 0.6.0-alpha                                                       |0.6.0-alpha   |
-| Dataset                    | Oxford-IIIT Pet                                                   | Oxford-IIIT Pet|
-| Parameters (M)             | 3.9                                                    | 10.6 |
-| FLOPs (M) | 140 | 590 |
-| Accuracy (Top1) |            82.4              |86.9   |
+# 评估过程
 
-###### Comparison with other methods on Oxford-IIIT Pet
+## 用法
 
-|Model|FLOPs (M)|Latency (ms)*|Accuracy (Top1)|
-|-|-|-|-|
-|MobileNetV2-1x|300|28.2|78.5|
-|Ghost-1x w\o SE|138|19.1|81.1|
-|Ghost-1x|140|25.3|82.4|
-|Ghost-600|590|-|86.9|
+### Ascend处理器环境运行
 
-*The latency is measured on Huawei Kirin 990 chip under single-threaded mode with batch size 1.
+```Shell
+# 评估
+Usage: sh run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
+```
 
-## [Description of Random Situation](#contents)
+```Shell
+# 评估示例
+sh  run_eval.sh  /data/dataset/ImageNet/imagenet_original  ghostnet-500_1251.ckpt
+```
 
-In dataset.py, we set the seed inside “create_dataset" function. We also use random seed in train.py.
+训练过程中可以生成检查点。
 
-## [ModelZoo Homepage](#contents)
+## 结果
 
-Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
+评估结果保存在示例路径中，文件夹名为“eval”。您可在此路径下的日志找到如下结果：
+
+- 使用ImageNet2012数据集评估GhostNet
+
+```text
+result: {'top_5_accuracy': 0.9162371134020618, 'top_1_accuracy': 0.739368556701031} 
+ckpt = /home/lzu/ghost_Mindspore/scripts/device0/ghostnet-500_1251.ckpt
+```
+
+# 模型描述
+
+## 性能
+
+### 评估性能
+
+#### ImageNet2012上的GhostNet
+
+| 参数 | Ascend 910  |
+|---|---|
+| 模型版本  | GhostNet |
+| 资源  |  Ascend 910；CPU：2.60GHz，192核；内存：755G |
+| 上传日期  |2021-06-22 ;  |
+| MindSpore版本  | 1.0.1 |
+| 数据集  |  ImageNet2012 |
+| 训练参数  | epoch=500, steps per epoch=1251, batch_size = 128  |
+| 优化器  | Momentum  |
+| 损失函数  |Softmax交叉熵  |
+| 输出  | 概率 |
+|  损失 | 1.7887309  |
+|速度|223.92毫秒/步（8卡） |
+|总时长   |  39小时 |
+|参数(M)   | 5.18 |
+|  微调检查点 | 42.05M（.ckpt文件）  |
+| 脚本  | [链接](https://gitee.com/panpanrui/mindspore/tree/master/model_zoo/official/cv/resnet152)  |
+
+# 随机情况说明
+
+dataset.py中设置了“create_dataset”函数内的种子，同时还使用了train.py中的随机种子。
+
+# ModelZoo主页
+
+请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。
