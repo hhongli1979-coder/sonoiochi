@@ -406,6 +406,9 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
+  
+  MS_LOG(WARNING) << "hello boy ********************************** lauch summary:" << GetAID() << " branch:" << index;
+
   // Send result.
   auto &output_branch_result_arrow = output_branch_result_arrows_[index];
   for (size_t i = 0; i < output_branch_result_arrow.size(); ++i) {

@@ -185,7 +185,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
     SendDebugReq(context);
     return;
   }
-
+  MS_LOG(WARNING) << "hello boy ********************************** lauch summary:" << GetAID();
   PostLaunchKernel(context);
 }
 
@@ -287,10 +287,10 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     size_t size = address->size();
     char *dst_addr = new char[size];
     const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
-    MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
+    MS_LOG(WARNING) << 158"hello boy ********************************** size:" << size << " ret:" << ret
                     << " filename:" << names[GetAID()];
     if (g_site < 500) {
-      save_data(("kernel_input_" + names[GetAID()] + "_" + std::to_string(g_site++) + "_" + std::to_string(i)).c_str(),
+      save_data(("kernel_input_" + names[GetAID()] +  + "_" + std::to_string(i)).c_str(),
                 dst_addr, size);
     }
     delete[] dst_addr;
