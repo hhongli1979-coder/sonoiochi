@@ -24,7 +24,10 @@
 
 namespace mindspore {
 namespace runtime {
+unordered_map<string, string> names;
 void KernelActor::Init() {
+  const auto num = names.size();
+  names[GetAID()] = std::to_string(num);
   // Set the number of actor running dependent messages.
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
 
@@ -280,8 +283,8 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     char *dst_addr = new char[size];
     const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
     MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
-                    << " filename:" << (GetAID().Name() + "_" + std::to_string(i));
-    save_data((GetAID().Name() + "_" + std::to_string(i)).c_str(), dst_addr, size);
+                    << " filename:" << names[GetAID()];
+    save_data((names[GetAID()] + "_" + std::to_string(i)).c_str(), dst_addr, size);
     delete[] dst_addr;
   }
 }
