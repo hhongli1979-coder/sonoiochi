@@ -430,23 +430,33 @@ void GraphScheduler::Initialize() {
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
+  MS_LOG(WARNING) << "hello boy ****************************************";
   if (graph_compiler_info.graphs_.size() == 0) {
     MS_LOG(EXCEPTION) << "The number of graphs is zero.";
   }
+  MS_LOG(WARNING) << "hello boy ****************************************";
   if (graph_compiler_info.graphs_.size() != graph_compiler_info.device_contexts_.size()) {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
+  MS_LOG(WARNING) << "hello boy ****************************************";
   PersistDeviceTensor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy ****************************************";
   auto strategy = graph_compiler_info.strategy_;
+  MS_LOG(WARNING) << "hello boy ****************************************";
   const auto &actor_set = Build(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy ****************************************";
   CacheGraphOutputToActor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy ****************************************";
   Link(actor_set.get(), graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy ****************************************";
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;
 
+  MS_LOG(WARNING) << "hello boy ****************************************";
   actors_.emplace(actor_set->name_, actor_set);
 
+  MS_LOG(WARNING) << "hello boy ****************************************";
   DumpActor(actor_set.get(), graph_compiler_info);
   if (!CheckActorValid(actor_set.get(), strategy)) {
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
