@@ -786,7 +786,7 @@ AnfNodePtr ControlNodeParser::FetchBackendNodebyWeightNode(const AnfNodePtr &nod
       if (front_weight == node) {
         MS_LOG(WARNING) << "hello boy ******************************** find weight node, src:"
                         << AnfAlgo::GetNodeDebugString(node) << " dst:" << AnfAlgo::GetNodeDebugString(front_weight);
-        const auto &iter = front_to_backend_parameters_.find(front_weight);
+        const auto &iter = front_to_backend_parameters_.find(host_parameter_to_weight.first);
         if (iter != front_to_backend_parameters_.end()) {
           return iter->second.first;
         }
