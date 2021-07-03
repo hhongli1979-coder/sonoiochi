@@ -238,6 +238,8 @@ void save_data(const char *file_name, const char *data, const int size) {
   int ret =write(fd, (void *)data, size);
   if (ret == size) {
     MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
   }
   close(fd);
 }
@@ -277,7 +279,8 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     size_t size = address->size();
     char *dst_addr = new char[size];
     const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
-    MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret;
+    MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
+                    << " filename:" << (GetAID().Name() + "_" + std::to_string(i));
     save_data((GetAID().Name() + "_" + std::to_string(i)).c_str(), dst_addr, size);
     delete[] dst_addr;
   }
