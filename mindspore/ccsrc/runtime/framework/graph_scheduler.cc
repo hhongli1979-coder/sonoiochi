@@ -1835,10 +1835,10 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
       }
 
       for (const auto pos : iter->second) {
-        auto op_arrow = std::make_shared<DataArrow>(input_pos[0], to_actor->GetAID(), pos);
+        auto op_arrow = std::make_shared<DataArrow>(0, to_actor->GetAID(), pos);
         from_actor->output_branch_result_arrows_[i].emplace_back(op_arrow);
         MS_LOG(WARNING) << "hello boy **************************************** link result arrow from actor:"
-                        << from_actor->GetAID() << " from index:" << input_pos[0] << " to actor:" << to_actor->GetAID()
+                        << from_actor->GetAID() << " to actor:" << to_actor->GetAID()
                         << "to index:" << pos;
       }
 
