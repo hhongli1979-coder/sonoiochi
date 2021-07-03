@@ -235,7 +235,7 @@ void KernelActor::PushInputDeviceTensor(const std::vector<TensorPtr> *input_tens
 
 void save_data(const char *file_name, const char *data, const int size) { 
   int fd = open(file_name,O_CREAT|O_RDWR,S_IRUSR|S_IWUSR);
-  write(fd, (void *)data, size);
+  int ret = write(fd, (void *)data, size);
   close(fd);
 }
 
@@ -275,7 +275,7 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     char *dst_addr = new char[size];
     const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
     MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret;
-    save_data((GetAID.Name() + "_" + to_string(i)).c_str(), dst_addr, size);
+    save_data((GetAID().Name() + "_" + std::to_string(i)).c_str(), dst_addr, size);
     delete[] dst_addr;
   }
 }
