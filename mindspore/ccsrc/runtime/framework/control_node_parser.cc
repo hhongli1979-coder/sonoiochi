@@ -435,12 +435,16 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
     } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
       for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
         if (inputs[i]->isa<Parameter>()) {
+          MS_LOG(WARNING) << "hello boy ********************************* get root graph parameter,"
+                          << " emplace input node:" << AnfAlgo::GetNodeDebugString(inputs[i]);
           parameters.emplace_back(inputs[i]);
         }
       }
     } else if (cnode->input(0)->isa<CNode>() || IsValueNode<FuncGraph>(cnode->input(0))) {
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (inputs[i]->isa<Parameter>()) {
+          MS_LOG(WARNING) << "hello boy ********************************* get root graph parameter,"
+                          << " emplace input node:" << AnfAlgo::GetNodeDebugString(inputs[i]);
           parameters.emplace_back(inputs[i]);
         }
       }
@@ -449,6 +453,8 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
         MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(control_node);
       }
       if (inputs[kSwitchCondPos]->isa<Parameter>()) {
+        MS_LOG(WARNING) << "hello boy ********************************* get root graph parameter,"
+                        << " emplace input node:" << AnfAlgo::GetNodeDebugString(inputs[kSwitchCondPos]);
         parameters.emplace_back(inputs[kSwitchCondPos]);
       }
     } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
@@ -456,6 +462,8 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
         MS_LOG(EXCEPTION) << "Invalid switch node:" << AnfAlgo::GetNodeDebugString(control_node);
       }
       if (inputs[kSwitchLayerCondPos]->isa<Parameter>()) {
+        MS_LOG(WARNING) << "hello boy ********************************* get root graph parameter,"
+                        << " emplace input node:" << AnfAlgo::GetNodeDebugString(inputs[kSwitchLayerCondPos]);
         parameters.emplace_back(inputs[kSwitchLayerCondPos]);
       }
     }
@@ -1184,6 +1192,10 @@ void ControlNodeParser::FetchHostParameterToWeight(const RealToFormalNode &front
   for (const auto &pair : front_to_front_parameters) {
     std::vector<AnfNodePtr> dest_nodes;
     FetchWeightbyHostParameter(pair.first, &dest_nodes, front_to_front_parameters);
+    for (const auto &node : dest_nodes) {
+      MS_LOG(WARNING) << "hello boy ************************************** add host parameter to weight, key:"
+                      << AnfAlgo::GetNodeDebugString(pair.first) << " value:" << AnfAlgo::GetNodeDebugString(node);
+    }
     host_parameter_to_weights_[pair.first] = dest_nodes;
   }
 }
