@@ -242,6 +242,8 @@ void PrepareDataForControlWeightNode(
 
   auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
   if (device_tensors.empty()) {
+    MS_LOG(WARNING) << "hello boy ************************************** control flow insert to store, node:"
+                    << AnfAlgo::GetNodeDebugString(front_node);
     PrepareDataForWeightNode(node, front_node, tensor, device_context);
   }
 
@@ -258,6 +260,8 @@ void PrepareDataForControlWeightNode(
       if (sub_front_node == nullptr) {
         MS_LOG(EXCEPTION) << "Front node is empty!";
       }
+      MS_LOG(WARNING) << "hello boy ************************************** control flow insert to store, node:"
+                      << AnfAlgo::GetNodeDebugString(sub_front_node);
       DeviceTensorStore::GetInstance().Insert(sub_front_node.get(), device_tensor);
     }
   }
@@ -578,6 +582,8 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
   const auto &control_node_parameters = control_node_parser->GetControlNodeParameter();
 
   for (size_t j = 0; j < control_node_parameters.size(); ++j) {
+    MS_LOG(WARNING) << "hello boy *********************************** add control node parameter:"
+                    << AnfAlgo::GetNodeDebugString(control_node_parameters[j]);
     const auto &input_node = control_node_parameters[j];
     const auto &input_tensor = tensors[j];
     MS_EXCEPTION_IF_NULL(input_node);
