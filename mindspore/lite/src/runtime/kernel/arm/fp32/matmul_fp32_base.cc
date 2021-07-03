@@ -176,6 +176,8 @@ int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
         RowMajor2Col32Major(src_data, dst, params_->deep_, params_->col_);
 #elif defined(ENABLE_ARM64)
         memcpy(dst, src_data, params_->col_ * params_->deep_ * sizeof(float));
+#elif defined(ENABLE_ARM32)
+        RowMajor2Col8Major(src_data, dst, params_->col_, params_->deep_);
 #else
         memcpy(dst, src_data, params_->col_ * params_->deep_ * sizeof(float));
 #endif
@@ -184,6 +186,8 @@ int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
         RowMajor2Row32Major(src_data, dst, params_->col_, params_->deep_);
 #elif defined(ENABLE_ARM64)
         RowMajor2ColMajor(src_data, dst, params_->deep_, params_->col_);
+#elif defined(ENABLE_ARM32)
+        RowMajor2Row8Major(src_data, dst, params_->deep_, params_->col_);
 #else
         RowMajor2ColMajor(src_data, dst, params_->deep_, params_->col_);
 #endif
@@ -258,6 +262,8 @@ int MatmulFp32BaseCPUKernel::FloatRun(int task_id) {
     MatVecMulAvxFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc, params_->col_align_);
 #elif defined(ENABLE_ARM64)
     MatVecMulFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
+#elif defined(ENABLE_ARM32)
+    MatVecMulFp32Neon32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #else
     MatVecMulFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #endif

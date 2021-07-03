@@ -74,6 +74,7 @@ void MatmulFloatNeon32Opt(const float *a, const float *b, float *c, const float 
                           int col, int stride, int write_mode);
 void MatmulFloatNeon32Opt12x4(const float *a, const float *b, float *c, const float *bias, int act_type, int depth,
                               int row, int col, int stride, int write_mode);
+void MatVecMulFp32Neon32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col);
 #elif ENABLE_SSE
 void DeconvMatmulFloatSse(const float *a, const float *b, float *c, int depth, int row, int col);
 void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
