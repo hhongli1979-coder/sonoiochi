@@ -1454,13 +1454,13 @@ void ControlNodeParser::FetchBackendInputNode(const std::vector<KernelGraphPtr> 
 
   for (const auto &host_parameter_to_weight : host_parameter_to_weights_) {
     for (const auto &front_weight : host_parameter_to_weight.second) {
-        const auto &iter = front_to_backend_parameters_.find(host_parameter_to_weight.first);
-        if (iter != front_to_backend_parameters_.end()) {
-          formal_to_real_parameters_[front_weight].push_back({iter.second.first, 0});
-        }
+      const auto &iter = front_to_backend_parameters_.find(host_parameter_to_weight.first);
+      if (iter != front_to_backend_parameters_.end()) {
+        formal_to_real_parameters_[front_weight].push_back({iter->second.first, 0});
       }
     }
   }
+  
 
   for (const auto &func_graph_to_parameters : func_graph_to_parameters_) {
     const auto &func_graph = func_graph_to_parameters.first;
