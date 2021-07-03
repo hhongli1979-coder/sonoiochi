@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -269,7 +269,7 @@ class GhostBottleneck(nn.Cell):
                 ConvUnit(num_in, num_out, kernel_size=1, stride=1,
                          padding=0, num_groups=1, use_act=False),
             ])
-        self.add = P.Add()
+        self.add = P.TensorAdd()
 
     def construct(self, x):
         r"""construct of ghostnet"""
@@ -403,21 +403,21 @@ class GhostNet(nn.Cell):
         for _, m in self.cells_and_names():
             if isinstance(m, (nn.Conv2d)):
                 n = m.kernel_size[0] * m.kernel_size[1] * m.out_channels
-                m.weight.set_parameter_data(Tensor(np.random.normal(0, np.sqrt(2. / n),
+                m.weight.set_data(Tensor(np.random.normal(0, np.sqrt(2. / n),
                                                                     m.weight.data.shape).astype("float32")))
                 if m.bias is not None:
-                    m.bias.set_parameter_data(
+                    m.bias.set_data(
                         Tensor(np.zeros(m.bias.data.shape, dtype="float32")))
             elif isinstance(m, nn.BatchNorm2d):
-                m.gamma.set_parameter_data(
+                m.gamma.set_data(
                     Tensor(np.ones(m.gamma.data.shape, dtype="float32")))
-                m.beta.set_parameter_data(
+                m.beta.set_data(
                     Tensor(np.zeros(m.beta.data.shape, dtype="float32")))
             elif isinstance(m, nn.Dense):
-                m.weight.set_parameter_data(Tensor(np.random.normal(
+                m.weight.set_data(Tensor(np.random.normal(
                     0, 0.01, m.weight.data.shape).astype("float32")))
                 if m.bias is not None:
-                    m.bias.set_parameter_data(
+                    m.bias.set_data(
                         Tensor(np.zeros(m.bias.data.shape, dtype="float32")))
 
 
@@ -485,6 +485,6 @@ def ghostnet(model_name, **kwargs):
 
     return GhostNet(model_cfgs[model_name], **kwargs)
 
-
+#ghostnet_1x = ghostnet(model_name="1x", final_drop=0.8)
 ghostnet_1x = partial(ghostnet, model_name="1x", final_drop=0.8)
 ghostnet_nose_1x = partial(ghostnet, model_name="nose_1x", final_drop=0.8)
