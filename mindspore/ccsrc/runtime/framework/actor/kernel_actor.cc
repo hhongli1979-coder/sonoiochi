@@ -284,7 +284,7 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
     MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
                     << " filename:" << names[GetAID()];
-    save_data((names[GetAID()] + "_" + std::to_string(i)).c_str(), dst_addr, size);
+    save_data(("kernel_input_" + names[GetAID()] + "_" + std::to_string(i)).c_str(), dst_addr, size);
     delete[] dst_addr;
   }
 }
