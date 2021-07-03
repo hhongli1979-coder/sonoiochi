@@ -31,7 +31,7 @@ void KernelActor::Init() {
   names[GetAID()] = std::to_string(num);
   for (const auto name : names) {
     MS_LOG(WARNING) << "hello boy *************************************** kernel name to filename, kernel:"
-                    << name.first << " file:" << name.second
+                    << name.first << " file:" << name.second;
   }
   // Set the number of actor running dependent messages.
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
