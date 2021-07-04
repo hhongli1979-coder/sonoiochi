@@ -587,9 +587,18 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
 
       for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
         if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
-          func_graphs.emplace_back(GetFuncGraphFromPartial(tuple_inputs[i]));
+          const auto &func_graph = GetFuncGraphFromPartial(tuple_inputs[i]);
+          if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
+            const auto func_graph_node = func_graph->output()->cast<CNodePtr>()->input(kPartialFuncGraphPos);
+            func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(func_graph_node));
+            MS_LOG(WARNING) << "hello boy *********************************** fetch funcgraph:"
+                            << GetValueNode<FuncGraphPtr>(func_graph_node)->ToString();
+          } else {
+            func_graphs.emplace_back(func_graph);
+          }
         } else if (IsValueNode<FuncGraph>(tuple_inputs[i])) {
-          func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
+          const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
+          func_graphs.emplace_back(func_graph);
         }
       }
     } else if (IsCallNode(cnode)) {
@@ -763,10 +772,14 @@ std::vector<KernelWithIndex> ControlNodeParser::GetBackendInputByParameter(const
 }
 
 std::set<KernelWithIndex> ControlNodeParser::FetchBackendInputNodeByFrontNode(const AnfNodePtr &front_output) {
+  MS_LOG(WARNING) << "hello boy ********************************** FetchBackendInputNodeByFrontNode  start fetch input node:"
+                  << AnfAlgo::GetNodeDebugString(front_output);
   std::set<AnfNodePtr> call_nodes;
   std::set<AnfNodePtr> switch_nodes;
   std::set<KernelWithIndex> results;
   FetchBackendOutputByFrontOutput(front_output, &call_nodes, &switch_nodes, &results);
+  MS_LOG(WARNING) << "hello boy ********************************** FetchBackendInputNodeByFrontNode end fetch input node:"
+                  << AnfAlgo::GetNodeDebugString(front_output);
   return results;
 }
 
@@ -1024,7 +1037,7 @@ void ControlNodeParser::FetchFrontToFrontParameter(
       }
     } else if (inputs[0]->isa<CNode>()) {
       // Call node which the first input node is a switch or switchlayer node.
-      if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)||
+      if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch) ||
           AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
         std::vector<AnfNodePtr> call_inputs;
         call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
@@ -1287,7 +1300,9 @@ void ControlNodeParser::FetchFuncGraphToParameter(const std::vector<AnfNodePtr> 
       } else if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
         // Switchlayer node.
         FetchParameterBySwitchLayerNode(inputs[0], inputs, &func_graph_to_parameters_);
-      } else {
+      } else if (IsCallNode(inputs[0]))
+        continue;
+      else {
         MS_LOG(EXCEPTION) << "Unable to identify call node" << switch_cnode->DebugString();
       }
     } else if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
@@ -1345,57 +1360,88 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
                                                         std::set<AnfNodePtr> *call_nodes,
                                                         std::set<AnfNodePtr> *switch_nodes,
                                                         std::set<KernelWithIndex> *results) {
+  MS_LOG(WARNING) << "hello boy **************************************";
   if (front_output->isa<ValueNode>()) {
+    MS_LOG(WARNING) << "hello boy **************************************";
     (*results).insert({front_output, 0});
     MS_LOG(WARNING) << "hello boy *************************** print start:";
     MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(front_output);
     MS_LOG(WARNING) << "hello boy *************************** print end";
+    const auto &iter = formal_to_real_parameters_.find(front_output);
+    MS_LOG(WARNING) << "hello boy **************************************";
+    if (iter != formal_to_real_parameters_.end()) {
+      MS_LOG(WARNING) << "hello boy **************************************";
+      for (const auto &node : iter->second) {
+        MS_LOG(WARNING) << "hello boy **************************************";
+        (*results).insert(node);
+      }
+    }
   } else if (front_output->isa<Parameter>()) {
     // Output is a parameter.
+    MS_LOG(WARNING) << "hello boy **************************************";
     const auto iter = formal_to_real_parameters_.find(front_output);
 
+    MS_LOG(WARNING) << "hello boy **************************************";
     if (iter != formal_to_real_parameters_.end()) {
+      MS_LOG(WARNING) << "hello boy **************************************";
       for (const auto &node : iter->second) {
+        MS_LOG(WARNING) << "hello boy **************************************";
         (*results).insert(node);
         MS_LOG(WARNING) << "hello boy *************************** print start:";
         MS_LOG(WARNING) << "hello boy ******************************* node:"
                         << AnfAlgo::GetNodeDebugString(node.first);
         MS_LOG(WARNING) << "hello boy *************************** print end";
       }
+      MS_LOG(WARNING) << "hello boy **************************************";
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front parameter:" << AnfAlgo::GetNodeDebugString(front_output);
     }
+    MS_LOG(WARNING) << "hello boy **************************************";
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimSwitch)) {
+    MS_LOG(WARNING) << "hello boy **************************************";
     // Output is a switch.
     const auto &switch_outputs = FetchOutputBySwitchNode(front_output, call_nodes, switch_nodes);
 
+    MS_LOG(WARNING) << "hello boy **************************************";
     for (const auto &switch_output : switch_outputs) {
       FetchBackendOutputByFrontOutput(switch_output, call_nodes, switch_nodes, results);
     }
+    MS_LOG(WARNING) << "hello boy **************************************";
   } else if (IsCallNode(front_output)) {
+    MS_LOG(WARNING) << "hello boy **************************************";
     // Output is a call.
     const auto &call_outputs = FetchOutputByCallNode(front_output, call_nodes, switch_nodes);
 
     for (const auto &call_output : call_outputs) {
+      MS_LOG(WARNING) << "hello boy **************************************";
       FetchBackendOutputByFrontOutput(call_output, call_nodes, switch_nodes, results);
+      MS_LOG(WARNING) << "hello boy **************************************";
     }
   } else if (AnfAlgo::CheckPrimitiveType(front_output, prim::kPrimMakeTuple)) {
     // Output is a make tuple.
+    MS_LOG(WARNING) << "hello boy **************************************";
     const auto &cnode = front_output->cast<CNodePtr>();
+    MS_LOG(WARNING) << "hello boy **************************************";
     const auto &inputs = cnode->inputs();
+    MS_LOG(WARNING) << "hello boy **************************************";
 
     for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
+      MS_LOG(WARNING) << "hello boy **************************************";
       FetchBackendOutputByFrontOutput(inputs[i], call_nodes, switch_nodes, results);
+      MS_LOG(WARNING) << "hello boy **************************************";
     }
   } else if (front_output->isa<CNode>()) {
+    MS_LOG(WARNING) << "hello boy **************************************";
     // Output is a kernel.
     const auto iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(front_output, 0));
 
+    MS_LOG(WARNING) << "hello boy **************************************";
     if (iter != front_to_backend_kernels_.end()) {
       MS_LOG(WARNING) << "hello boy *************************** print start:";
       MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(iter->second.first.first);
       MS_LOG(WARNING) << "hello boy *************************** print end";
       (*results).insert(iter->second.first);
+      MS_LOG(WARNING) << "hello boy **************************************";
     } else {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front kernel:" << AnfAlgo::GetNodeDebugString(front_output);
     }

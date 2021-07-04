@@ -94,22 +94,37 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
     // [0] ValueNode<Primitive> kPartial.
     // [1] ValueNode<FuncGraphPtr>.
     // [2..] Inputs.
-    const auto &node_inputs = cnode->inputs();
+    auto node_inputs = cnode->inputs();
     if (node_inputs.size() <= kPartialFuncGraphPos) {
       MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(cnode);
     }
 
-    const auto &func_graph = GetValueNode<FuncGraphPtr>(node_inputs[kPartialFuncGraphPos]);
-    if (func_graph->output()->isa<ValueNode>()) {
+     auto func_graph = GetValueNode<FuncGraphPtr>(node_inputs[kPartialFuncGraphPos]);
+    MS_LOG(WARNING) << "hello boy **************************** funcgraph:" << func_graph->ToString()
+                    << " output:" << AnfAlgo::GetNodeDebugString(func_graph->output());
+     if (func_graph->output()->isa<ValueNode>()) {
+       MS_LOG(WARNING) << "hello boy **************************** switch actor:"<<GetAID()<<
+         " add input:"<<AnfAlgo::GetNodeDebugString(func_graph->output());
       AddInput(func_graph->output(), branch_id);
       return;
+    } else if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
+      CNodePtr sub_cnode = func_graph->output()->cast<CNodePtr>();
+      node_inputs = sub_cnode->inputs();
+      if (node_inputs.size() <= kPartialFuncGraphPos) {
+        MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(sub_cnode);
+      }
+      func_graph = GetValueNode<FuncGraphPtr>(node_inputs[kPartialFuncGraphPos]);
     }
 
     branch_func_graph_[branch_id] = func_graph;
     for (size_t j = kPartialInputStartPos; j < node_inputs.size(); ++j) {
+      MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
+                      << " add input:" << AnfAlgo::GetNodeDebugString(node_inputs[j]);
       AddInput(node_inputs[j], branch_id);
     }
   } else {
+    MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
+                    << " add input:" << AnfAlgo::GetNodeDebugString(node);
     AddInput(node, branch_id);
   }
 }
@@ -128,6 +143,10 @@ void SwitchActor::InitReturn(const ControlNodeParserPtr &parser) {
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto &call_num = parser->GetCallNumByFuncGraph(func_graph);
   InitVectorSize(call_num);
+  if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial) ||
+      (func_graph->output()->isa<ValueNode>() && IsValueNode<FuncGraph>(func_graph->output()))) {
+    return;
+  }
   AddCommonInput(func_graph->output());
 }
 
@@ -153,6 +172,8 @@ void SwitchActor::InitSwitch() {
 }
 
 void SwitchActor::InitSwitchLayer() {
+  MS_LOG(WARNING) << "hello boy ********************************* Init switch actor:" << GetAID()
+                  << " node:" << AnfAlgo::GetNodeDebugString(node_);
   // The inputs of the switch node:
   // [0] ValueNode<Primitive> kSwitchLayer.
   // [1] switchLayer index.
@@ -175,7 +196,13 @@ void SwitchActor::InitSwitchLayer() {
     if (AnfAlgo::CheckPrimitiveType(branch_nodes[i], prim::kPrimPartial)) {
       InitPartial(branch_nodes[i], i - 1);
     } else if (branch_nodes[i]->isa<ValueNode>()) {
-      branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
+      const auto &func_graph = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
+
+      if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
+        InitPartial(func_graph->output(), i - 1);
+      } else {
+        branch_func_graph_[i - 1] = func_graph;
+      }
     }
   }
 }
@@ -504,6 +531,8 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
   for (size_t i = 0; i < input_nodes_.size(); ++i) {
     const auto &input_node = input_nodes_[i].first;
     if (!(input_node->isa<Parameter>() && HasAbstractRef(input_node))) {
+      MS_LOG(WARNING) << "hello boy ********************************** switch actor:" << GetAID()
+                      << " fetch input node:" << AnfAlgo::GetNodeDebugString(input_node);
       backend_parameters_[i] = parser->FetchBackendInputNodeByFrontNode(input_node);
       MS_LOG(WARNING) << "hello boy ***************************actor:" << GetAID();
       MS_LOG(WARNING) << "hello boy *************************** print start:" << i;
