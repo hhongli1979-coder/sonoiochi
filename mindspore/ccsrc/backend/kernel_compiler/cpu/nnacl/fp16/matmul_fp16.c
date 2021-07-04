@@ -728,3 +728,28 @@ void RowMajor2Col8MajorFp16(const void *src, float16_t *dst, int row, int col, b
     }
   }
 }
+
+#ifdef ENABLE_ARM64
+void MatMulRowxColFp16(const float16_t *a, const float16_t *b, float16_t *dst, const float16_t *bias, ActType act_type,
+                       int deep, int row, int col, size_t stride) {
+  for (int r = 0; r < row; ++r) {
+    int c8 = UP_ROUND(col, C8NUM);
+    for (int c = 0; c < c8; c += C8NUM) {
+      for (int c_tmp = c; c_tmp < c + C8NUM; c_tmp += 1) {
+        int c_div = c_tmp / C8NUM;
+        int c_mod = c_tmp % C8NUM;
+        int c_index = c_div * deep * C8NUM + c_mod;
+        float16_t res = 0;
+        for (int d = 0; d < deep; ++d) {
+          res += a[d * row + r] * b[c_index + d * C8NUM];
+        }
+        ADD_BIAS(res, bias, c_tmp);
+        DO_RELU(res, act_type);
+        DO_RELU6(res, act_type);
+        dst[c_tmp] = res;
+      }
+    }
+    dst += c8;
+  }
+}
+#endif
