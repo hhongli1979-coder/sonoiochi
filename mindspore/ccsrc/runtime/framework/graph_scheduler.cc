@@ -1921,7 +1921,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
       for (auto &output_contorl : kernel_actor->output_control_arrows_) {
         copy_actor->output_control_arrows_.emplace_back(output_contorl);
         MS_LOG(WARNING) << "hello boy link control arrow from:" << copy_actor->GetAID()
-                        << " to:" << output_contorl->GetAID();
+                        << " to:" << output_contorl;
         auto to_actor = FetchActor(output_contorl.Name());
         MS_EXCEPTION_IF_NULL(to_actor);
         if (output_contorl.Name().find("_LoopCountActor") != string::npos) {
@@ -1940,7 +1940,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
       }
       // Link from kernel actor to copy actor.
       kernel_actor->output_control_arrows_.emplace_back(copy_actor->GetAID());
-      MS_LOG(WARNING) << "hello boy link control arrow from:" << gather_actor->GetAID()
+      MS_LOG(WARNING) << "hello boy link control arrow from:" << kernel_actor->GetAID()
                       << " to:" << copy_actor->GetAID();
       copy_actor->input_controls_num_++;
     }
