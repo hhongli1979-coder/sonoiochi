@@ -185,7 +185,8 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
     SendDebugReq(context);
     return;
   }
-  MS_LOG(WARNING) << "hello boy ********************************** lauch summary:" << GetAID();
+  MS_LOG(WARNING) << "hello boy ********************************** lauch summary:" << GetAID()
+                  << " filename:" << names[GetAID()];
   PostLaunchKernel(context);
 }
 
