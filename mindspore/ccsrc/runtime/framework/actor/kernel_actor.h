@@ -156,6 +156,7 @@ class KernelActor : public DebugAwareActor {
   std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_by_output_index_;
   //  The output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<OpData<DeviceTensor> *> output_data_;
+  int step_{0};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

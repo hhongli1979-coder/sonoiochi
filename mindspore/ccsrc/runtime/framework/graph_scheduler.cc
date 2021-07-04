@@ -367,6 +367,8 @@ void GraphScheduler::Clear() {
 }
 
 void GraphScheduler::Initialize() {
+  std::string cmd = "mkdir " + std::to_string(getpid());
+  system("cmd");
   // Local maps and vectors clear.
   graph_output_to_actor_.clear();
   front_node_to_actor_.clear();
@@ -638,6 +640,7 @@ void GraphScheduler::PrepareDataForControlNode(const ActorSet *actor_set,
 
 bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strategy,
                          const std::vector<TensorPtr> *input_tensors) {
+  MS_LOG(WARNING) << "hello boy ********************************** lauch summary,actor set:" << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
   // Construct OpContext.
   OpContext<DeviceTensor> op_context;
