@@ -368,7 +368,10 @@ void GraphScheduler::Clear() {
 
 void GraphScheduler::Initialize() {
   std::string cmd = "mkdir " + std::to_string(getpid());
-  system("cmd");
+  int ret = system(cmd.c_str());
+  if (ret) {
+    MS_LOG(DEBUG) << "";
+  }
   // Local maps and vectors clear.
   graph_output_to_actor_.clear();
   front_node_to_actor_.clear();
