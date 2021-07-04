@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace runtime {
-
+constexpr size_t kSingleCallDepth = 1;
 namespace {
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
 // Fetch all the weight parameters related to node. It runs like this:
@@ -470,7 +470,60 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
   }
   return parameters;
 }
+
+size_t FetchCallDepth(const AnfNodePtr &node) {
+  if (!IsCallNode(node)) {
+    return 0;
+  }
+
+  const auto &cnode = node->cast<CNodePtr>();
+  const auto &inputs = node->inputs();
+  return kSingleCallDepth + FetchCallDepth(inputs[0]);
+}
+
+FuncGraphPtr FetchFuncGraphByCallDepth(const FuncGraphPtr &func_graph, const size_t call_depth) {
+  if (call_depth <= kSingleCallDepth) {
+    return func_graph;
+  }
+
+  const auto &output = func_graph->output();
+  if (CheckPrimitiveType(prim::kPrimPartial)) {
+    const auto &cnode = output->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    if (inputs.size() < kPartialInputStartPos) {
+      MS_LOG(EXCEPTION) << "Inavlid partial node:" << AnfAlgo::GetNodeDebugString(output);
+    }
+    const auto &called_func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
+    return FetchFuncGraphByCallDepth(called_func_graph, called_func_graph - kSingleCallDepth);
+  } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output) {
+    return FetchFuncGraphByCallDepth(GetValueNode<FuncGraphPtr>(output),
+                                     called_func_graph - kSingleCallDepth);
+  }
+  else {
+    MS_LOG(EXCEPTION) << "Invalid output for call depth:" << call_depth << " funcgraph:" << func_graph->ToString()
+                      << " output node:" << AnfAlgo::GetNodeDebugString(output);
+  }
+}
 }  // namespace
+
+std::unordered_map<FuncGraphPtr, FuncGraphPtr> FetchAllOutputFuncGraphByCallNode(const AnfNodePtr &node) {
+  const auto &func_graphs = FetchFuncGraphbyCallNode(node);
+  const size_t call_depth = FetchCallDepth(node);
+  std::unordered_map<FuncGraphPtr, FuncGraphPtr> func_graph_pairs;
+
+  for (const auto &func_graph : func_graphs) {
+    func_graph_pairs[FetchFuncGraphByCallDepth(func_graph, call_depth - 1)] =
+      FetchFuncGraphByCallDepth(func_graph, call_depth);
+  }
+
+  for (const auto &graph_pair : func_graph_pairs) {
+    MS_EXCEPTION_IF_NULL(graph_pair.first);
+    MS_EXCEPTION_IF_NULL(graph_pair.second);
+    MS_LOG(WARNING) << "hello boy ************************************ fetch funcgraph pair, key:"
+                    << graph_pair.first->ToString() << " value:" << graph_pair.second->ToString()
+  }
+  return func_graph_pairs;
+}
 
 // Return true if the node has Ref abstract.
 bool HasAbstractRef(const AnfNodePtr &node) {
@@ -539,6 +592,8 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
           func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
         }
       }
+    } else if (IsCallNode(cnode)) {
+      return FetchFuncGraphbyCallNode(cnode);
     } else {
       MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
     }
@@ -969,14 +1024,17 @@ void ControlNodeParser::FetchFrontToFrontParameter(
       }
     } else if (inputs[0]->isa<CNode>()) {
       // Call node which the first input node is a switch or switchlayer node.
-      if ((!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)) &&
-          (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer))) {
+      if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch)||
+          AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
+        std::vector<AnfNodePtr> call_inputs;
+        call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
+        switch_input_parse(inputs[0], call_inputs);
+      } else if (IsCallNode(inputs[0])) {
+        continue;
+      } else {
         MS_LOG(EXCEPTION) << "First input node of call node is not switch, node:"
                           << AnfAlgo::GetNodeDebugString(inputs[0]);
       }
-      std::vector<AnfNodePtr> call_inputs;
-      call_inputs.assign(inputs.begin() + kCallInputStartPos, inputs.end());
-      switch_input_parse(inputs[0], call_inputs);
     }
   }
 }

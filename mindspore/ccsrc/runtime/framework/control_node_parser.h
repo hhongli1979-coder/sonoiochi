@@ -76,6 +76,8 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node);
 // Get parameters in kernel graph.
 std::vector<AnfNodePtr> FetchParameterbyKernelGraph(const KernelGraphPtr &graph);
 
+std::unordered_map<FuncGraphPtr, FuncGraphPtr> FetchAllOutputFuncGraphByCallNode(const AnfNodePtr &node);
+
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:

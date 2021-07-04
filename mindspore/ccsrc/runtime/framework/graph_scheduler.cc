@@ -2022,6 +2022,30 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                                                     i - kCallInputStartPos - persist_input_num);
         gather_actor->output_data_arrows_.emplace_back(op_arrow);
       }
+    } else if (IsCallNode(node) && IsCallNode(inputs[0])) {
+      const auto &func_graph_pairs = FetchAllOutputFuncGraphByCallNode(node);
+      for (const auto &func_graph_pair : func_graph_pairs) {
+        MS_EXCEPTION_IF_NULL(func_graph_pair.first);
+        MS_EXCEPTION_IF_NULL(func_graph_pair.second);
+        const auto return_node = func_graph_pair.first->get_return();
+        MS_EXCEPTION_IF_NULL(return_node);
+        const auto &from_actor_name = return_node->DebugString();
+        const auto &to_actor_name = func_graph_pair.second->ToString();
+        const auto &from_op_actor = FetchActor(from_actor_name);
+        const auto &to_op_actor = FetchActor(to_actor_name);
+        MS_EXCEPTION_IF_NULL(from_op_actor);
+        MS_EXCEPTION_IF_NULL(to_op_actor);
+        const auto &from_actor = dynamic_cast<SwitchActor *>(from_op_actor);
+        const auto &to_actor = dynamic_cast<GatherActor *>(to_op_actor);
+
+        size_t ouput_num = 0;
+        const auto &output = func_graph_pair.first->output();
+        if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
+          const auto &cnode = output->cast<CNodePtr>();
+          const auto &inputs = cnode->inputs();
+          ouput_num = inputs.size() - kPartialInputStartPos;
+        }
+      }
     }
   }
 
