@@ -1538,6 +1538,7 @@ void GraphScheduler::LinkControlArrowByAutoMonad(KernelActor *to_actor, const An
                  << ", to actor: " << to_actor->GetAID().Name();
     MS_EXCEPTION_IF_NULL(from_actor);
     from_actor->output_control_arrows_.emplace_back(to_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << from_actor->GetAID() << " to:" << to_actor->GetAID();
     to_actor->input_controls_num_++;
   }
 }
@@ -1557,6 +1558,7 @@ void GraphScheduler::LinkControlArrowBySkippedNode(KernelActor *to_actor, const 
     MS_LOG(INFO) << "Link control arrow by skipped node: " << skipped_node->fullname_with_scope()
                  << ", from actor: " << from_actor->GetAID().Name() << ", to actor: " << to_actor->GetAID().Name();
     from_actor->output_control_arrows_.emplace_back(to_aid);
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << from_actor->GetAID() << " to:" << to_aid;
     to_actor->input_controls_num_++;
   }
 }
@@ -1576,15 +1578,21 @@ void GraphScheduler::LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph
     for (auto &input_aid : to_allreduce_actor->input_data_arrow_aids_) {
       auto input_actor = dynamic_cast<KernelActor *>(FetchActor(input_aid.Name()));
       input_actor->output_control_arrows_.emplace_back(from_send_actor->GetAID());
+      MS_LOG(WARNING) << "hello boy link control arrow from:" << input_actor->GetAID()
+                      << " to:" << from_send_actor->GetAID();
       from_send_actor->input_controls_num_++;
     }
 
     // from_send_actor --> from_recv_actor
     from_send_actor->output_control_arrows_.emplace_back(from_recv_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << from_send_actor->GetAID()
+                    << " to:" << from_recv_actor->GetAID();
     from_recv_actor->input_controls_num_++;
 
     // from_recv_actor --> to_allreduce_actor
     from_recv_actor->output_control_arrows_.emplace_back(to_allreduce_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << from_recv_actor->GetAID()
+                    << " to:" << to_allreduce_actor->GetAID();
     to_allreduce_actor->input_controls_num_++;
   }
 
@@ -1599,16 +1607,22 @@ void GraphScheduler::LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph
 
     // from_allreduce_actor  --> to_send_actor
     from_allreduce_actor->output_control_arrows_.emplace_back(to_send_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << from_allreduce_actor->GetAID()
+                    << " to:" << to_send_actor->GetAID();
     to_send_actor->input_controls_num_++;
 
     // to_send_actor --> to_recv_actor
     to_send_actor->output_control_arrows_.emplace_back(to_recv_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << to_send_actor->GetAID()
+                    << " to:" << to_recv_actor->GetAID();
     to_recv_actor->input_controls_num_++;
 
     // to_recv_actor --> outputs of from_allreduce_actor
     for (auto &output_data_arrow : from_allreduce_actor->output_data_arrows_) {
       auto output_actor = dynamic_cast<KernelActor *>(FetchActor(output_data_arrow->to_op_id_.Name()));
       to_recv_actor->output_control_arrows_.emplace_back(output_actor->GetAID());
+      MS_LOG(WARNING) << "hello boy link control arrow from:" << to_recv_actor->GetAID()
+                      << " to:" << output_actor->GetAID();
       output_actor->input_controls_num_++;
     }
 
@@ -1638,6 +1652,7 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const KernelGraphPtr &g
     MS_EXCEPTION_IF_NULL(from_actor);
     MS_EXCEPTION_IF_NULL(to_actor);
     from_actor->output_control_arrows_.emplace_back(to_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << from_actor->GetAID() << " to:" << to_actor->GetAID();
     to_actor->input_controls_num_++;
   }
 }
@@ -1674,6 +1689,8 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(LoopCountActor *loop_coun
   // No output actor --> loop count actor.
   for (auto &no_output_actor : no_output_actors) {
     no_output_actor->output_control_arrows_.emplace_back(loop_count_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << no_output_actor->GetAID()
+                    << " to:" << loop_count_actor->GetAID();
     loop_count_actor->input_controls_num_++;
   }
 
@@ -1858,6 +1875,8 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
                         << "to index:" << pos;
       }
 
+      MS_LOG(WARNING) << "hello boy link control arrow from:" << from_actor->GetAID()
+                      << " to:" << loop_count_actor->GetAID() << " branch:" << i;
       from_actor->output_branch_control_arrows_[i].emplace_back(loop_count_actor->GetAID());
     }
     loop_count_actor->input_controls_num_++;
@@ -1901,6 +1920,8 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
       // Link from copy actor to kernel actor users.
       for (auto &output_contorl : kernel_actor->output_control_arrows_) {
         copy_actor->output_control_arrows_.emplace_back(output_contorl);
+        MS_LOG(WARNING) << "hello boy link control arrow from:" << copy_actor->GetAID()
+                        << " to:" << output_contorl->GetAID();
         auto to_actor = FetchActor(output_contorl.Name());
         MS_EXCEPTION_IF_NULL(to_actor);
         if (output_contorl.Name().find("_LoopCountActor") != string::npos) {
@@ -1919,6 +1940,8 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
       }
       // Link from kernel actor to copy actor.
       kernel_actor->output_control_arrows_.emplace_back(copy_actor->GetAID());
+      MS_LOG(WARNING) << "hello boy link control arrow from:" << gather_actor->GetAID()
+                      << " to:" << copy_actor->GetAID();
       copy_actor->input_controls_num_++;
     }
   }
@@ -2278,6 +2301,8 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<KernelActorPtr> 
 
         if ((kernel_actor->input_datas_num_ == 0) && (kernel_actor->input_controls_num_ == 0)) {
           gather_actor->output_control_arrows_.emplace_back(kernel_actor->GetAID());
+          MS_LOG(WARNING) << "hello boy link control arrow from:" << gather_actor->GetAID()
+                          << " to:" << kernel_actor->GetAID();
           kernel_actor->input_controls_num_ = 1;
         }
       }
@@ -2304,6 +2329,8 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<KernelActorPtr> 
           if (actor != nullptr) {
             auto switch_actor = dynamic_cast<SwitchActor *>(actor);
             kernel_actor->output_control_arrows_.emplace_back(switch_actor->GetAID());
+            MS_LOG(WARNING) << "hello boy link control arrow from:" << kernel_actor->GetAID()
+                            << " to:" << switch_actor->GetAID();
             switch_actor->input_controls_num_++;
           }
         }
@@ -2324,6 +2351,8 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<KernelActorPtr> 
     auto kernel_actor = dynamic_cast<KernelActor *>(kernel_op_actor);
     auto gather_actor = dynamic_cast<GatherActor *>(gather_op_actor);
     kernel_actor->output_control_arrows_.emplace_back(gather_actor->GetAID());
+    MS_LOG(WARNING) << "hello boy link control arrow from:" << kernel_actor->GetAID()
+                    << " to:" << gather_actor->GetAID();
     gather_actor->input_controls_num_++;
   }
 }
@@ -2346,6 +2375,8 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
         if (actor != nullptr) {
           const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
           switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
+          MS_LOG(WARNING) << "hello boy link control arrow from:" << switch_actor->GetAID()
+                          << " to:" << gather_actor->GetAID() << " branch:" << i;
           gather_actor->input_controls_num_++;
         }
       }
@@ -2379,6 +2410,8 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
       }
 
       switch_actor->output_branch_control_arrows_[branch_index].emplace_back(to_actor->GetAID());
+      MS_LOG(WARNING) << "hello boy link control arrow from:" << switch_actor->GetAID() << " to:" << to_actor->GetAID()
+                      << " branch:" << branch_index;
     }
   }
 }
