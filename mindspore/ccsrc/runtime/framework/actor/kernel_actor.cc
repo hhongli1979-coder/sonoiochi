@@ -290,9 +290,8 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
                     << " filename:" << names[GetAID()];
     if (g_site < 500) {
-      std::string name = std::to_string(getpid()) + "/" + AnfAlgo::GetCNodeName(kernel_) + "_" +
-                         std::to_string(step_++) + "_" + 
-                         names[GetAID()] + "_" + std::to_string(i);
+      std::string name = std::to_string(getpid()) + "/" + AnfAlgo::GetCNodeName(kernel_) + "_" + names[GetAID()] + "_" +
+                         std::to_string(i) + "_" + std::to_string(step_++);
       save_data(name.c_str(), dst_addr, size);
     }
     delete[] dst_addr;
