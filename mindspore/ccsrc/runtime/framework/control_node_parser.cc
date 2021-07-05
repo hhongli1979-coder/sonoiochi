@@ -1093,6 +1093,10 @@ void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &con
       const size_t call_depth = FetchCallDepth(control_node);
 
       for (const auto &func_graph : func_graphs) {
+        MS_LOG(WARNING) << "hello boy ****************************** funcgraph:" << func_graph->ToString()
+                        << " output node:" << AnfAlgo::GetNodeDebugString(func_graph->output())
+                        << " call node:" << AnfAlgo::GetNodeDebugString(control_node) << "call node first input:"
+                        << AnfAlgo::GetNodeDebugString(control_node->cast<CNodePtr>()->input(0));
         const auto &real_func_graph = FetchFuncGraphByCallDepth(func_graph, call_depth);
         MS_EXCEPTION_IF_NULL(real_func_graph);
         if (real_func_graph->output()->isa<ValueNode>()) {
