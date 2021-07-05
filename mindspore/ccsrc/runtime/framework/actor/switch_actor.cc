@@ -94,12 +94,12 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
     // [0] ValueNode<Primitive> kPartial.
     // [1] ValueNode<FuncGraphPtr>.
     // [2..] Inputs.
-    auto node_inputs = cnode->inputs();
-    if (node_inputs.size() <= kPartialFuncGraphPos) {
+    auto partial_inputs = cnode->inputs();
+    if (partial_inputs.size() <= kPartialFuncGraphPos) {
       MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(cnode);
     }
 
-     auto func_graph = GetValueNode<FuncGraphPtr>(node_inputs[kPartialFuncGraphPos]);
+     auto func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
     MS_LOG(WARNING) << "hello boy **************************** funcgraph:" << func_graph->ToString()
                     << " output:" << AnfAlgo::GetNodeDebugString(func_graph->output());
      if (func_graph->output()->isa<ValueNode>()) {
@@ -108,19 +108,38 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
       AddInput(func_graph->output(), branch_id);
       return;
     } else if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
-      CNodePtr sub_cnode = func_graph->output()->cast<CNodePtr>();
-      node_inputs = sub_cnode->inputs();
-      if (node_inputs.size() <= kPartialFuncGraphPos) {
-        MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(sub_cnode);
+
+      CNodePtr sub_partial = func_graph->output()->cast<CNodePtr>();
+      const auto &sub_partial_inputs = sub_partial->inputs();
+      if (sub_partial_inputs.size() <= kPartialFuncGraphPos) {
+        MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(sub_partial);
       }
-      func_graph = GetValueNode<FuncGraphPtr>(node_inputs[kPartialFuncGraphPos]);
+      const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(sub_partial_inputs[kPartialFuncGraphPos]);
+      branch_func_graph_[branch_id] = sub_func_graph;
+
+      const auto &sub_parameters = sub_func_graph->parameters();
+      const size_t partial_input_num = partial_inputs - kPartialInputStartPos;
+
+      for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
+        const auto &iter = find(sub_parameters.begin(), sub_parameters.end(), sub_partial_inputs[i]);
+        if (iter != sub_parameters.end() &&
+            (iter - sub_parameters.begin() < partial_inputs.size() - kPartialInputStartPos)) {
+          AddInput(partial_inputs[iter - sub_parameters.begin() + kPartialInputStartPos], branch_id);
+          MS_LOG(WARNING) << "hello boy ********************************* partial in partial add input node:"
+                          << AnfAlgo::GetNodeDebugString(
+                               partial_inputs[iter - sub_parameters.begin() + kPartialInputStartPos])
+                          << " for switch actor:" << GetAID();
+        }
+      }
+
+      return;
     }
 
     branch_func_graph_[branch_id] = func_graph;
-    for (size_t j = kPartialInputStartPos; j < node_inputs.size(); ++j) {
+    for (size_t j = kPartialInputStartPos; j < partial_inputs.size(); ++j) {
       MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
-                      << " add input:" << AnfAlgo::GetNodeDebugString(node_inputs[j]);
-      AddInput(node_inputs[j], branch_id);
+                      << " add input:" << AnfAlgo::GetNodeDebugString(partial_inputs[j]);
+      AddInput(partial_inputs[j], branch_id);
     }
   } else {
     MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
