@@ -66,8 +66,8 @@ def merge_pred(ann_path, mode="val", name="merged_annotations"):
         if "json" in file_name:
             data_files.append(os.path.join(ann_path, file_name))
     pred = {"images": [], "annotations": []}
-    for file in data_files:
-        anno = json.load(open(file, 'r'))
+    for f in data_files:
+        anno = json.load(open(f, 'r'))
         if "images" in anno:
             for img in anno["images"]:
                 pred["images"].append(img)

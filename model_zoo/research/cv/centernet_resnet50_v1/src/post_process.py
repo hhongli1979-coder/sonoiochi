@@ -16,9 +16,8 @@
 Post-process functions after decoding
 """
 import numpy as np
-from .image import get_affine_transform, affine_transform, transform_preds
-from .visual import coco_box_to_bbox
-
+from src import image
+from src import visual
 
 try:
     from nms import soft_nms
@@ -33,9 +32,9 @@ def post_process(dets, meta, scale, num_classes):
     ret = []
     for i in range(dets.shape[0]):
         top_preds = {}
-        dets[i, :, :2] = transform_preds(
+        dets[i, :, :2] = image.transform_preds(
             dets[i, :, 0:2], c, s, (w, h))
-        dets[i, :, 2:4] = transform_preds(
+        dets[i, :, 2:4] = image.transform_preds(
             dets[i, :, 2:4], c, s, (w, h))
         classes = dets[i, :, -1]
         for j in range(num_classes):
@@ -105,16 +104,16 @@ def resize_detection(detection, pred, gt):
     height, width = gt[0], gt[1]
     c = np.array([pred[1] / 2., pred[0] / 2.], dtype=np.float32)
     s = max(pred[0], pred[1]) * 1.0
-    trans_output = get_affine_transform(c, s, 0, [width, height])
+    trans_output = image.get_affine_transform(c, s, 0, [width, height])
 
     anns = detection["annotations"]
     num_objects = len(anns)
     resized_detection = {"images": detection["images"], "annotations": []}
     for i in range(num_objects):
         ann = anns[i]
-        bbox = coco_box_to_bbox(ann['bbox'])
-        bbox[:2] = affine_transform(bbox[:2], trans_output)
-        bbox[2:] = affine_transform(bbox[2:], trans_output)
+        bbox = visual.coco_box_to_bbox(ann['bbox'])
+        bbox[:2] = image.affine_transform(bbox[:2], trans_output)
+        bbox[2:] = image.affine_transform(bbox[2:], trans_output)
         bbox[0::2] = np.clip(bbox[0::2], 0, width - 1)
         bbox[1::2] = np.clip(bbox[1::2], 0, height - 1)
         h, w = bbox[3] - bbox[1], bbox[2] - bbox[0]

@@ -377,6 +377,7 @@ class COCOHP(ds.Dataset):
         """create testing dataset based on coco format"""
 
         def generator():
+            """create generator"""
             for i in range(self.num_samples):
                 yield self.__getitem__(i)
 

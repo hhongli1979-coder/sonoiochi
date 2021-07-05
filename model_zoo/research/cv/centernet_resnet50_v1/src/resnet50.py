@@ -55,6 +55,7 @@ class ResidualBlock(nn.Cell):
         self.downsample = downsample
 
     def construct(self, x):
+        """Defines the computation performed."""
         residual = x
 
         out = self.conv1(x)
@@ -189,6 +190,7 @@ class ResNetFea(nn.Cell):
         return nn.SequentialCell(*layers)
 
     def construct(self, x):
+        """Defines the computation performed."""
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)

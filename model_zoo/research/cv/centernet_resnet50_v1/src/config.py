@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """
-network config setting, will be used in dataset.py, train.py， eval.py
+network config setting, will be used in dataset.py, train.py, eval.py
 """
 
 import numpy as np

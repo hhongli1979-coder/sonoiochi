@@ -171,6 +171,7 @@ class ImagePreProcess(nn.Cell):
         self.cast = ops.Cast()
 
     def construct(self, image):
+        """Defines the computation performed."""
         image = self.cast(image, mstype.float32)
         image = (image - self.mean) / self.std
         image = self.transpose(image, self.perm_list)

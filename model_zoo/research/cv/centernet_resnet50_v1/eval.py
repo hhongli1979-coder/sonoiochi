@@ -51,9 +51,9 @@ parser.add_argument("--save_result_dir", type=str, default="", help="The path to
 args_opt = parser.parse_args()
 
 def predict():
-    '''
+    """
     Predict function
-    '''
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
     if args_opt.device_target == "Ascend":
         context.set_context(device_id=args_opt.device_id)

@@ -21,6 +21,7 @@ import mindspore.nn as nn
 from mindspore.common import dtype as mstype
 from .utils import GatherFeature, TransposeGatherFeature
 
+
 class NMS(nn.Cell):
     """
     Non-maximum suppression
@@ -32,6 +33,7 @@ class NMS(nn.Cell):
     Returns:
         Tensor, heatmap after non-maximum suppression.
     """
+
     def __init__(self, kernel=3, enable_nms_fp16=True):
         super(NMS, self).__init__()
         self.pad = (kernel - 1) // 2
@@ -56,6 +58,7 @@ class NMS(nn.Cell):
         heat = heat * keep
         return heat
 
+
 class GatherTopK(nn.Cell):
     """
     Gather topk features through all channels
@@ -65,6 +68,7 @@ class GatherTopK(nn.Cell):
     Returns:
         Tuple of Tensors, top_k scores, indexes, category ids, and the indexes in height and width direcction.
     """
+
     def __init__(self):
         super(GatherTopK, self).__init__()
         self.shape = ops.Shape()
@@ -93,7 +97,8 @@ class GatherTopK(nn.Cell):
         topk_ys = self.cast(self.reshape(topk_ys, (b, K)), self.dtype(scores))
         topk_xs = self.gather_feat(self.reshape(topk_xs, (b, -1, 1)), topk_ind)
         topk_xs = self.cast(self.reshape(topk_xs, (b, K)), self.dtype(scores))
-        return topk_score, topk_inds, topk_clses, topk_ys, topk_xs
+        return [topk_score, topk_inds, topk_clses, topk_ys, topk_xs]
+
 
 class DetectionDecode(nn.Cell):
     """
@@ -107,6 +112,7 @@ class DetectionDecode(nn.Cell):
     Returns:
         Tensor, multi-objects detections.
     """
+
     def __init__(self, net_config, K=100, enable_nms_fp16=True):
         super(DetectionDecode, self).__init__()
         self.K = K

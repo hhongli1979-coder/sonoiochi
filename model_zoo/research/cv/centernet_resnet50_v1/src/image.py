@@ -189,7 +189,7 @@ def draw_dense_reg(regmap, heatmap, center, value, radius, is_offset=False):
                                radius - left:radius + right]
     masked_reg = reg[:, radius - top:radius + bottom,
                      radius - left:radius + right]
-    if min(masked_gaussian.shape) > 0 and min(masked_heatmap.shape) > 0:
+    if min(masked_gaussian.shape) > 0 and min(masked_heatmap.shape) > 0:  # TODO debug
         idx = (masked_gaussian >= masked_heatmap).reshape(
             1, masked_gaussian.shape[0], masked_gaussian.shape[1])
         masked_regmap = (1-idx) * masked_regmap + idx * masked_reg

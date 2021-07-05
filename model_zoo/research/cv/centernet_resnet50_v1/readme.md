@@ -163,7 +163,6 @@ bash scripts/run_standalone_eval_ascend.sh [DEVICE_ID] [RUN_MODE] [DATA_DIR] [LO
             ├──centernet_det.py          // centernet networks, training entry
             ├──dataset.py                // generate dataloader and data processing entry
             ├──config.py                 // centernet unique configs
-            ├──hccl_tools.py             // generate hccl configuration
             ├──decode.py                 // decode the head features
             ├──resnet50.py              // resnet50 backbone
             ├──utils.py                  // auxiliary functions for train, to log and preload
@@ -294,9 +293,9 @@ Parameters for network (Training/Evaluation):
     down_ratio                      the ratio of input and output resolution during training,default is 4
     last_level                      the last level in final upsampling, default is 6
     heads                           the number of heatmap,width and height,offset, default is {'hm': 80, 'wh': 2, 'reg': 2}
-    resnet_block										block number of resnet network
-    resnet_in_channels							in channel size for each layer
-    resnet_out_channels							out channel size for each layer
+    resnet_block                    block number of resnet network
+    resnet_in_channels              in channel size for each layer
+    resnet_out_channels             out channel size for each layer
     dense_hp                        whether apply weighted pose regression near center point: True | False, default is True
     dense_wh                        apply weighted regression near center or just apply regression on center point
     cat_spec_wh                     category specific bounding box size
@@ -428,7 +427,7 @@ CenterNet on validation(5K images) and test-dev(40K images)
 | Parameters           | CenterNet                                                    |
 | -------------------- | ------------------------------------------------------------ |
 | Resource             | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
-| uploaded Date        | 3/27/2021 (month/day/year)                                   |
+| uploaded Date        | 7/2/2021 (month/day/year)                                   |
 | MindSpore Version    | 1.1.0                                                        |
 | Dataset              | 5K images(val), 40K images(test-dev)                         |
 | batch_size           | 1                                                            |
