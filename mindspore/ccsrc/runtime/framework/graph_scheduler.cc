@@ -1137,7 +1137,9 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     const auto &return_node = func_graph->get_return();
-    const auto &output_switch_aid = FetchActor(return_node->DebugString())->GetAID();
+    const auto &output_switch_actor = FetchActor(return_node->DebugString());
+    MS_EXCEPTION_IF_NULL(output_switch_actor);
+    const auto &output_switch_aid = output_switch_actor->GetAID();
 
     MS_LOG(WARNING) << "hello boy ******************************************";
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
@@ -2314,7 +2316,8 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->data_nodes_[iter->second], 0, false);
     UpdateRefCount(device_tensor.get(), true);
   } else {
-    MS_LOG(EXCEPTION) << "Cannot find actor of switch input_node:" << AnfAlgo::GetNodeDebugString(input_node);
+    MS_LOG(EXCEPTION) << "Cannot find actor of switch input_node:" << AnfAlgo::GetNodeDebugString(input_node)
+                      << " to actor:" << to_actor->GetAID();
   }
 }
 
