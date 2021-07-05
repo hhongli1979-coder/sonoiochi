@@ -118,7 +118,6 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
       branch_func_graph_[branch_id] = sub_func_graph;
 
       const auto &sub_parameters = sub_func_graph->parameters();
-      const size_t partial_input_num = partial_inputs - kPartialInputStartPos;
 
       for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
         const auto &iter = find(sub_parameters.begin(), sub_parameters.end(), sub_partial_inputs[i]);
