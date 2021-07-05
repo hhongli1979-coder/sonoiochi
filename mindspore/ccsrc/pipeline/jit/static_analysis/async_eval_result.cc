@@ -46,8 +46,7 @@ void HealthPointMgr::SetNextRunable() {
                          [](const auto &item) { return item->HasResult(); });
   if (it == asyncAbstractList_.end()) {
     // Enter endless loop if there is not ready result.
-    MS_LOG(EXCEPTION) << "Enter endless loop. Please check the code. point = "
-                      << " point:" << HealthPointMgr::GetInstance().point()
+    MS_LOG(EXCEPTION) << "Enter endless loop. Please check the code. point = " << HealthPointMgr::GetInstance().point()
                       << " Called times : " << asyncAbstractList_.front()->count();
   }
   asyncAbstractList_.insert(asyncAbstractList_.end(), asyncAbstractList_.begin(), it);
@@ -119,7 +118,7 @@ AbstractBasePtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &c
     if (result == nullptr) {
       result = std::make_shared<AbstractTimeOut>();
       MS_LOG(ERROR) << "AsyncAbstract of NodeConfig " << conf->node()->ToString()
-                    << " is nullptr. There is something  wrong.";
+                    << " is nullptr. There is something wrong.";
       StaticAnalysisException::Instance().CheckException();
     }
     return result;

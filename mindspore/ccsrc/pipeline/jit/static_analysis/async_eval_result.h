@@ -198,9 +198,9 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
         hasDropPoint = true;
       }
 
-      MS_LOG(DEBUG) << this << " ranable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
+      MS_LOG(DEBUG) << this << " runable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
       condition_var_.wait(lock, [this] { return runable_; });
-      MS_LOG(DEBUG) << this << " continue ranable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
+      MS_LOG(DEBUG) << this << " continue runable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
       StaticAnalysisException::Instance().CheckException();
       runable_ = false;
       if (result_ != nullptr) {
@@ -218,7 +218,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
       // Notify the next asyncAbastract to run.
       HealthPointMgr::GetInstance().SetNextRunable();
       MS_LOG(DEBUG) << this << " SetNextRunable "
-                    << " ranable: " << runable_ << " result: " << (result_ ? result_.get() : 0)
+                    << " runable: " << runable_ << " result: " << (result_ ? result_.get() : 0)
                     << " point:" << HealthPointMgr::GetInstance().point();
     }
     return nullptr;
