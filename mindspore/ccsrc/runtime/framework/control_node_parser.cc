@@ -1092,16 +1092,19 @@ void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &con
   for (const auto &control_node : control_nodes) {
     if (IsCallNode(control_node)) {
       const auto &func_graphs = FetchFuncGraphbyCallNode(control_node);
+      const size_t call_depth = FetchCallDepth(node);
+
       for (const auto &func_graph : func_graphs) {
-        MS_EXCEPTION_IF_NULL(func_graph);
-        if (func_graph->output()->isa<ValueNode>()) {
+        const auto &real_func_graph = FetchFuncGraphByCallDepth(func_graph, call_depth);
+        MS_EXCEPTION_IF_NULL(real_func_graph);
+        if (real_func_graph->output()->isa<ValueNode>()) {
           continue;
         }
 
-        if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
-          func_graph_to_call_num_[func_graph] = 1;
+        if (func_graph_to_call_num_.find(real_func_graph) == func_graph_to_call_num_.end()) {
+          func_graph_to_call_num_[real_func_graph] = 1;
         } else {
-          func_graph_to_call_num_[func_graph]++;
+          func_graph_to_call_num_[real_func_graph]++;
         }
       }
     }

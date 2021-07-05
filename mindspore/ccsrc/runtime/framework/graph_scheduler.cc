@@ -2059,6 +2059,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
         gather_actor->output_data_arrows_.emplace_back(op_arrow);
       }
     } else if (IsCallNode(node) && IsCallNode(inputs[0])) {
+      /*
       const auto &func_graph_pairs = FetchAllOutputFuncGraphByCallNode(node);
       for (const auto &func_graph_pair : func_graph_pairs) {
         MS_EXCEPTION_IF_NULL(func_graph_pair.first);
@@ -2081,7 +2082,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           const auto &inputs = cnode->inputs();
           ouput_num = inputs.size() - kPartialInputStartPos;
         }
-      }
+      }*/
     }
   }
 
