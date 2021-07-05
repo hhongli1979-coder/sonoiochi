@@ -259,5 +259,10 @@ class OrderEnforcer {
 void OrderEnforce(const FuncGraphPtr &func_graph) {
   OrderEnforcer enforcer(func_graph);
   enforcer.Run();
+  auto fg_used_total = func_graph->func_graphs_used_total();
+  for (auto &fg : fg_used_total) {
+    OrderEnforcer fg_enforcer(fg);
+    fg_enforcer.Run();
+  }
 }
 }  // namespace mindspore::pipeline
