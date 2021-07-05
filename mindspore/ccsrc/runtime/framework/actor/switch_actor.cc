@@ -125,7 +125,11 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
         MS_LOG(WARNING) << "hello boy *********************************** check switch input node:"
                         << AnfAlgo::GetNodeDebugString(real_partial_input)
                         << " value1:" << iter - sub_parameters.begin()
-                        << " value2:" << SizeToInt(partial_inputs.size() - kPartialInputStartPos);
+                        << " value2:" << SizeToInt(partial_inputs.size() - kPartialInputStartPos)
+                        << " bool1:" << (iter != sub_parameters.end() ? "true" : "false") << " bool2:"
+                        << (((iter - sub_parameters.begin()) < SizeToInt(partial_inputs.size() - kPartialInputStartPos))
+                              ? "true"
+                              : "false");
         for (const auto &sub_parameter : sub_parameters) {
           MS_LOG(WARNING) << "hello boy *********************************** check switch input src  node:"
                           << AnfAlgo::GetNodeDebugString(sub_parameter);        
