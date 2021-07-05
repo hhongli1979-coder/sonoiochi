@@ -102,7 +102,7 @@ class AnfNodeConfig : public Config {
     }
     context_ = nullptr;
     if (context != nullptr) {
-      context_ = context->FindParentContext(fg);
+      context_ = context->FindOwnOrParentContext(fg);
     }
   }
 
