@@ -25,32 +25,53 @@ def mindspore_add_ten_run(tensor: Tensor) -> Tensor:
 
 
 class AddProfiler(Profiler):
-    def __init__(self) -> None:
-        self.array = CreateNumpyData(10000000, 4)
-    
-    @timer
+    @timer(10)
     def pandas_run(self, df):
         return df.add(1)
 
-    @timer
+    @timer(10)
     def mindspore_run(self, tensor: Tensor):
         return F.tensor_add(tensor, 1)
 
     def profile(self):
         df = pd.DataFrame(data=self.array, columns=range(self.array.shape[1]))
-        for _ in range(10):
-            df = self.pandas_run(df)
-        PrintResult(df)
+        df = self.pandas_run(df)
 
         tensor = Tensor(self.array)
-        for _ in range(10):
-            tensor = self.mindspore_run(tensor)
-        PrintResult(tensor)
+        tensor = self.mindspore_run(tensor)
 
         tensor = Tensor(self.array)
         tensor = mindspore_add_ten_run(tensor)
         PrintResult(tensor)
 
+
+@timer
+@ms_function
+def mindspore_sub_ten_run(tensor: Tensor) -> Tensor:
+    for _ in range(10):
+        tensor = F.tensor_sub(tensor, 1)
+    return tensor
+
+
+class SubProfiler(Profiler):
+    @timer(10)
+    def pandas_run(self, df: pd.DataFrame):
+        return df.sub(1)
+
+    @timer(10)
+    def mindspore_run(self, tensor: Tensor):
+        return F.tensor_sub(tensor, 1)
+
+    def profile(self):
+        df = pd.DataFrame(data=self.array, columns=range(self.array.shape[1]))
+        df = self.pandas_run(df)
+
+        tensor = Tensor(self.array)
+        tensor = self.mindspore_run(tensor)
+
+        tensor = Tensor(self.array)
+        tensor = mindspore_sub_ten_run(tensor)
+        PrintResult(tensor)
 
 @timer
 @ms_function
@@ -61,27 +82,20 @@ def mindspore_pow_five_run(tensor: Tensor) -> Tensor:
 
 
 class PowProfiler(Profiler):
-    def __init__(self) -> None:
-        self.array = CreateNumpyData(10000000, 4)
-    
-    @timer
+    @timer(5)
     def pandas_run(self, df):
         return df.pow(2)
 
-    @timer
+    @timer(5)
     def mindspore_run(self, tensor: Tensor):
         return F.tensor_pow(tensor, 2)
 
     def profile(self):
         df = pd.DataFrame(data=self.array, columns=range(self.array.shape[1]))
-        for _ in range(5):
-            df = self.pandas_run(df)
-        PrintResult(df)
+        df = self.pandas_run(df)
 
         tensor = Tensor(self.array)
-        for _ in range(5):
-            tensor = self.mindspore_run(tensor)
-        PrintResult(tensor)
+        tensor = self.mindspore_run(tensor)
 
         tensor = Tensor(self.array)
         tensor = mindspore_pow_five_run(tensor)
@@ -89,7 +103,9 @@ class PowProfiler(Profiler):
 
 
 if __name__ == "__main__":
-    print("\n\n====================AddProfiler====================\n\n")
+    print("\n====================AddProfiler====================\n")
     AddProfiler().profile()
-    print("\n\n====================PowProfiler====================\n\n")
+    print("\n====================SubProfiler====================\n")
+    SubProfiler().profile()
+    print("\n====================PowProfiler====================\n")
     PowProfiler().profile()
