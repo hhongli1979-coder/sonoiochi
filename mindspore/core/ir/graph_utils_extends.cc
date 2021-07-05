@@ -31,13 +31,16 @@
 #include "utils/label.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace {
 class DeepFirstSearcher : public AnfIrVisitor {
  public:
   explicit DeepFirstSearcher(const IncludeFunc &include, const FilterFunc &filter = nullptr)
-      : include_(include), filter_(filter) {}
+      : include_(include), filter_(filter) {
+    max_call_depth_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  }
   ~DeepFirstSearcher() override = default;
 
   std::vector<AnfNodePtr> Search(const AnfNodePtr &root) {
@@ -61,12 +64,18 @@ class DeepFirstSearcher : public AnfIrVisitor {
     if (incl == EXCLUDE) {
       return;
     }
+    if (++function_call_depth_ > max_call_depth_) {
+      MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_call_depth_
+                        << ", function call depth: " << function_call_depth_
+                        << ", please call 'context.set_context(max_call_depth=value)' to adjust this value.";
+    }
     if (filter_ == nullptr || !filter_(node)) {
       res_.push_back(node);
     }
     if (incl == FOLLOW) {
       AnfIrVisitor::Visit(node);
     }
+    function_call_depth_--;
   }
 
  private:
@@ -74,6 +83,8 @@ class DeepFirstSearcher : public AnfIrVisitor {
   IncludeFunc include_;
   FilterFunc filter_;
   std::vector<AnfNodePtr> res_{};
+  size_t function_call_depth_{0};
+  size_t max_call_depth_;
 };
 
 class DeepScopedGraphSearcher : public DeepFirstSearcher {
