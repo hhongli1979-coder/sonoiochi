@@ -518,7 +518,7 @@ std::unordered_map<FuncGraphPtr, FuncGraphPtr> FetchAllOutputFuncGraphByCallNode
     MS_EXCEPTION_IF_NULL(graph_pair.first);
     MS_EXCEPTION_IF_NULL(graph_pair.second);
     MS_LOG(WARNING) << "hello boy ************************************ fetch funcgraph pair, key:"
-                    << graph_pair.first->ToString() << " value:" << graph_pair.second->ToString()
+                    << graph_pair.first->ToString() << " value:" << graph_pair.second->ToString();
   }
   return func_graph_pairs;
 }
