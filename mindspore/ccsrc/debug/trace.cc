@@ -86,7 +86,7 @@ void DumpInferStack(std::ostringstream &oss) {
   if (infer_stack.empty()) {
     return;
   }
-  std::vector<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> infer_vec;
+  std::vector<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>> infer_vec;
   while (!infer_stack.empty()) {
     auto top = infer_stack.top();
     infer_vec.push_back(top);
@@ -95,13 +95,13 @@ void DumpInferStack(std::ostringstream &oss) {
   std::reverse(infer_vec.begin(), infer_vec.end());
   int index = 0;
   for (auto &item : infer_vec) {
-    auto graph_infer = std::dynamic_pointer_cast<abstract::BaseFuncGraphEvaluator>(item.first);
-    if (graph_infer == nullptr) {
-      MS_LOG(WARNING) << "DumpInferStack failed, got null graph evaluator";
-      infer_vec.clear();
-      break;
-    }
-    auto graph_context = graph_infer->parent_context();
+    //    auto graph_infer = std::dynamic_pointer_cast<abstract::BaseFuncGraphEvaluator>(item.first);
+    //    if (graph_infer == nullptr) {
+    //      MS_LOG(WARNING) << "DumpInferStack failed, got null graph evaluator";
+    //      infer_vec.clear();
+    //      break;
+    //    }
+    auto graph_context = item.first;
     if (graph_context == nullptr) {
       MS_LOG(INFO) << "Null context continue";
       continue;
@@ -553,17 +553,15 @@ void GetEvalStackInfo(std::ostringstream &oss) {
 }
 
 // trace the graph evaluator stack
-thread_local static std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
+thread_local static std::stack<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>> graph_infer_stack;
 // trace the cnode infer debug info
 thread_local static std::vector<abstract::AnfNodeConfigPtr> cnode_debug_stack{};
 
-void TraceGraphEvalEnter(const abstract::EvaluatorPtr &eval, const abstract::AnfNodeConfigPtr &node) {
-  if (eval == nullptr) {
-    MS_LOG(EXCEPTION) << "GraphInferEnter got null eval";
+void TraceGraphEvalEnter(const abstract::AnalysisContextPtr &context, const abstract::AnfNodeConfigPtr &node) {
+  if (context == nullptr) {
+    MS_LOG(EXCEPTION) << "GraphInferEnter got null context";
   }
-  if (eval->isa<abstract::FuncGraphEvaluator>() || eval->isa<abstract::MetaFuncGraphEvaluator>()) {
-    (void)graph_infer_stack.emplace(std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>(eval, node));
-  }
+  (void)graph_infer_stack.emplace(std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>(context, node));
 }
 
 void TraceGraphEvalLeave(const abstract::EvaluatorPtr &eval) {
@@ -581,7 +579,7 @@ void TraceEvalCNodeLeave() { cnode_debug_stack.pop_back(); }
 
 std::vector<abstract::AnfNodeConfigPtr> &GetCNodeDebugStack() { return cnode_debug_stack; }
 
-std::stack<std::pair<abstract::EvaluatorPtr, abstract::AnfNodeConfigPtr>> &GetCurrenGraphEvalStack() {
+std::stack<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>> &GetCurrenGraphEvalStack() {
   return graph_infer_stack;
 }
 
