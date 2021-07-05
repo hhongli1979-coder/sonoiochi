@@ -1254,10 +1254,10 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     const auto actor_name = graph->ToString();
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
-    const auto &real_front_node = GetFrontNodeByKernelGraph(from_kernel, graph);
+    const auto &real_front_node = AnfAlgo::VisitKernelWithReturnType(GetFrontNodeByKernelGraph(from_kernel, graph), 0);
     MS_LOG(WARNING) << "hello boy *************************** backend node:" << AnfAlgo::GetNodeDebugString(from_kernel)
-                    << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node);
-    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), real_front_node, to_actor,
+                    << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node.first);
+    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), real_front_node.first, to_actor,
                                 to_kernel_with_input_idx.second);
     return;
   }
