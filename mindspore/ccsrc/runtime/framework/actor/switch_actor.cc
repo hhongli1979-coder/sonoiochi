@@ -99,16 +99,15 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
       MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(cnode);
     }
 
-     auto func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
+    auto func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
     MS_LOG(WARNING) << "hello boy **************************** funcgraph:" << func_graph->ToString()
                     << " output:" << AnfAlgo::GetNodeDebugString(func_graph->output());
-     if (func_graph->output()->isa<ValueNode>()) {
-       MS_LOG(WARNING) << "hello boy **************************** switch actor:"<<GetAID()<<
-         " add input:"<<AnfAlgo::GetNodeDebugString(func_graph->output());
+    if (func_graph->output()->isa<ValueNode>()) {
+      MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
+                      << " add input:" << AnfAlgo::GetNodeDebugString(func_graph->output());
       AddInput(func_graph->output(), branch_id);
       return;
     } else if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
-
       CNodePtr sub_partial = func_graph->output()->cast<CNodePtr>();
       const auto &sub_partial_inputs = sub_partial->inputs();
       if (sub_partial_inputs.size() <= kPartialFuncGraphPos) {
@@ -132,7 +131,7 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
                               : "false");
         for (const auto &sub_parameter : sub_parameters) {
           MS_LOG(WARNING) << "hello boy *********************************** check switch input src  node:"
-                          << AnfAlgo::GetNodeDebugString(sub_parameter);        
+                          << AnfAlgo::GetNodeDebugString(sub_parameter);
         }
         if ((iter != sub_parameters.end()) &&
             ((iter - sub_parameters.begin()) < SizeToInt(partial_inputs.size() - kPartialInputStartPos))) {
@@ -230,7 +229,7 @@ void SwitchActor::InitSwitchLayer() {
       const auto &func_graph = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
       const auto output = func_graph->output();
       if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
-        InitPartial(output, i - 1);
+        branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(kPartialFuncGraphPos));
       } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
         branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(output);
       }      else {
