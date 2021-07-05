@@ -487,7 +487,7 @@ FuncGraphPtr FetchFuncGraphByCallDepth(const FuncGraphPtr &func_graph, const siz
   }
 
   const auto &output = func_graph->output();
-  if (AnfAlgo::CheckPrimitiveType(prim::kPrimPartial)) {
+  if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
     const auto &cnode = output->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     if (inputs.size() < kPartialInputStartPos) {
@@ -495,10 +495,9 @@ FuncGraphPtr FetchFuncGraphByCallDepth(const FuncGraphPtr &func_graph, const siz
     }
     const auto &called_func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
     return FetchFuncGraphByCallDepth(called_func_graph, call_depth - kSingleCallDepth);
-  } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output) {
+  } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
     return FetchFuncGraphByCallDepth(GetValueNode<FuncGraphPtr>(output), call_depth - kSingleCallDepth);
-  }
-  else {
+  } else {
     MS_LOG(EXCEPTION) << "Invalid output for call depth:" << call_depth << " funcgraph:" << func_graph->ToString()
                       << " output node:" << AnfAlgo::GetNodeDebugString(output);
   }
@@ -1091,7 +1090,7 @@ void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &con
   for (const auto &control_node : control_nodes) {
     if (IsCallNode(control_node)) {
       const auto &func_graphs = FetchFuncGraphbyCallNode(control_node);
-      const size_t call_depth = FetchCallDepth(node);
+      const size_t call_depth = FetchCallDepth(control_node);
 
       for (const auto &func_graph : func_graphs) {
         const auto &real_func_graph = FetchFuncGraphByCallDepth(func_graph, call_depth);
