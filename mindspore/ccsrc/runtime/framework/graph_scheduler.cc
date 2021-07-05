@@ -1256,7 +1256,9 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     MS_EXCEPTION_IF_NULL(actor);
     const auto &real_front_node = AnfAlgo::VisitKernelWithReturnType(GetFrontNodeByKernelGraph(from_kernel, graph), 0);
     MS_LOG(WARNING) << "hello boy *************************** backend node:" << AnfAlgo::GetNodeDebugString(from_kernel)
-                    << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node.first);
+                    << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node.first)
+                    << " if backend has a default:" << (HasAbstractRef(from_kernel) ? "true" : "false")
+                    << " if front has a default:" << (HasAbstractRef(real_front_node.first) ? "true" : "false");
     LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), real_front_node.first, to_actor,
                                 to_kernel_with_input_idx.second);
     return;
