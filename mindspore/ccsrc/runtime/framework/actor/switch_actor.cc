@@ -117,7 +117,7 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
       const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(sub_partial_inputs[kPartialFuncGraphPos]);
       branch_func_graph_[branch_id] = sub_func_graph;
 
-      const auto &sub_parameters = sub_func_graph->parameters();
+      const auto &sub_parameters = func_graph->parameters();
 
       for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
         const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
