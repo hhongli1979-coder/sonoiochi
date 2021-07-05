@@ -1097,15 +1097,15 @@ void ControlNodeParser::FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &con
                         << " call node:" << AnfAlgo::GetNodeDebugString(control_node) << "call node first input:"
                         << AnfAlgo::GetNodeDebugString(control_node->cast<CNodePtr>()->input(0));
 
-        MS_EXCEPTION_IF_NULL(func_graphs);
-        if (func_graphs->output()->isa<ValueNode>()) {
+        MS_EXCEPTION_IF_NULL(func_graph);
+        if (func_graph->output()->isa<ValueNode>()) {
           continue;
         }
 
-        if (func_graph_to_call_num_.find(func_graphs) == func_graph_to_call_num_.end()) {
-          func_graph_to_call_num_[func_graphs] = 1;
+        if (func_graph_to_call_num_.find(func_graph) == func_graph_to_call_num_.end()) {
+          func_graph_to_call_num_[func_graph] = 1;
         } else {
-          func_graph_to_call_num_[func_graphs]++;
+          func_graph_to_call_num_[func_graph]++;
         }
       }
     }
