@@ -1255,6 +1255,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     const auto &real_front_node = GetFrontNodeByKernelGraph(from_kernel, graph);
+    MS_LOG(WARNING) << "hello boy ***************************";
     LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), real_front_node, to_actor,
                                 to_kernel_with_input_idx.second);
     return;
@@ -1277,7 +1278,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
       to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, front_node.get());
       return;
     }
-
+    MS_LOG(WARNING) << "hello boy ***************************";
     LinkDataArrowForGatherActor(from_actor, front_node, to_actor, to_kernel_with_input_idx.second);
   } else if (IsHostQueueDSActor(from_kernel, graph, tensor, graph_compiler_info.origin_parameters_order_,
                                 graph_compiler_info.strategy_)) {
