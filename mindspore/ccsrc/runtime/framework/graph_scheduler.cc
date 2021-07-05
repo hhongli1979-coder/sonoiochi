@@ -2024,7 +2024,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
 
         FuncGraphPtr func_graph = nullptr;
         for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
-          size_t pre_real_parameter_num = 0;
+          int pre_real_parameter_num = 0;
           if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
             pre_real_parameter_num = (tuple_inputs[i]->cast<CNodePtr>()->inputs().size() - kPartialInputStartPos);
             func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]->cast<CNodePtr>()->input(kPartialFuncGraphPos));
@@ -2039,7 +2039,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
             for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
               const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
               const auto &iter = find(parameters.begin(), parameters.end(), real_partial_input);
-              for (const auto &sub_parameter : sub_parameters) {
+              for (const auto &sub_parameter : parameters) {
                 MS_LOG(WARNING) << "hello boy *********************************** check switch input src  node:"
                                 << AnfAlgo::GetNodeDebugString(sub_parameter);
               }
