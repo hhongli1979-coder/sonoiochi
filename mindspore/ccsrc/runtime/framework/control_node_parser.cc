@@ -477,7 +477,7 @@ size_t FetchCallDepth(const AnfNodePtr &node) {
   }
 
   const auto &cnode = node->cast<CNodePtr>();
-  const auto &inputs = node->inputs();
+  const auto &inputs = cnode->inputs();
   return kSingleCallDepth + FetchCallDepth(inputs[0]);
 }
 
@@ -487,17 +487,16 @@ FuncGraphPtr FetchFuncGraphByCallDepth(const FuncGraphPtr &func_graph, const siz
   }
 
   const auto &output = func_graph->output();
-  if (CheckPrimitiveType(prim::kPrimPartial)) {
+  if (AnfAlgo::CheckPrimitiveType(prim::kPrimPartial)) {
     const auto &cnode = output->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     if (inputs.size() < kPartialInputStartPos) {
       MS_LOG(EXCEPTION) << "Inavlid partial node:" << AnfAlgo::GetNodeDebugString(output);
     }
     const auto &called_func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
-    return FetchFuncGraphByCallDepth(called_func_graph, called_func_graph - kSingleCallDepth);
+    return FetchFuncGraphByCallDepth(called_func_graph, call_depth - kSingleCallDepth);
   } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output) {
-    return FetchFuncGraphByCallDepth(GetValueNode<FuncGraphPtr>(output),
-                                     called_func_graph - kSingleCallDepth);
+    return FetchFuncGraphByCallDepth(GetValueNode<FuncGraphPtr>(output), call_depth - kSingleCallDepth);
   }
   else {
     MS_LOG(EXCEPTION) << "Invalid output for call depth:" << call_depth << " funcgraph:" << func_graph->ToString()
