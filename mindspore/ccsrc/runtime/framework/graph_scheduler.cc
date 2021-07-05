@@ -2205,6 +2205,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
 
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
+    MS_LOG(WARNING) << "hello boy *********************************** funcgraph:"<<func_graph->ToString();
     if (func_graph->output()->isa<ValueNode>()) {
       const auto &call_inputs = cnode->inputs();
       if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
