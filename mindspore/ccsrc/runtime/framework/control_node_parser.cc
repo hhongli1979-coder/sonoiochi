@@ -591,11 +591,23 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
             func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(func_graph_node));
             MS_LOG(WARNING) << "hello boy *********************************** fetch funcgraph:"
                             << GetValueNode<FuncGraphPtr>(func_graph_node)->ToString();
+          } else if (IsValueNode<FuncGraph>(func_graph->output())) {
+            func_graphs.emplace_back(func_graph->output());
           } else {
             func_graphs.emplace_back(func_graph);
           }
         } else if (IsValueNode<FuncGraph>(tuple_inputs[i])) {
           const auto &func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
+          if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
+            const auto func_graph_node = func_graph->output()->cast<CNodePtr>()->input(kPartialFuncGraphPos);
+            func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(func_graph_node));
+            MS_LOG(WARNING) << "hello boy *********************************** fetch funcgraph:"
+                            << GetValueNode<FuncGraphPtr>(func_graph_node)->ToString();
+          } else if (IsValueNode<FuncGraph>(func_graph->output())) {
+            func_graphs.emplace_back(func_graph->output());
+          } else {
+            func_graphs.emplace_back(func_graph);
+          }
           func_graphs.emplace_back(func_graph);
         }
       }

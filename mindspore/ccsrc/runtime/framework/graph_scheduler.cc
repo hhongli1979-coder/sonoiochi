@@ -1093,7 +1093,7 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
     MS_EXCEPTION_IF_NULL(return_node);
     MS_LOG(WARNING) << "hello boy ********************************* create switch actor for funcgraph:"
                     << func_graph_to_call_num.first->ToString()
-                    << " return node:" << AnfAlgo::GetNodeDebugString(return_node);
+                    << " return node:" << AnfAlgo::GetNodeDebugString(return_node->cast<CNodePtr>()->input(1));
     const auto &actor_name = return_node->DebugString();
     auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
                                                       return_node->cast<CNodePtr>(), kInvalidBranchID, true);
