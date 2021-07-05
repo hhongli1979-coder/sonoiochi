@@ -228,10 +228,12 @@ void SwitchActor::InitSwitchLayer() {
       InitPartial(branch_nodes[i], i - 1);
     } else if (branch_nodes[i]->isa<ValueNode>()) {
       const auto &func_graph = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
-
-      if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
-        InitPartial(func_graph->output(), i - 1);
-      } else {
+      const auto output = func_graph->output();
+      if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
+        InitPartial(output, i - 1);
+      } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
+        branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(output);
+      }      else {
         branch_func_graph_[i - 1] = func_graph;
       }
     }
