@@ -1137,9 +1137,6 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
     const auto &cnode = control_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     const auto &return_node = func_graph->get_return();
-    const auto &output_switch_actor = FetchActor(return_node->DebugString());
-    MS_EXCEPTION_IF_NULL(output_switch_actor);
-    const auto &output_switch_aid = output_switch_actor->GetAID();
 
     MS_LOG(WARNING) << "hello boy ******************************************";
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
@@ -1174,6 +1171,10 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
       MS_LOG(WARNING) << "hello boy ****************************************** actor_name:" << actor_name
                       << " parametber num:" << parameters.size() /*<< " output switch aid:" << output_switch_aid*/
                       << " branch id:" << branch_id;
+
+      const auto &output_switch_actor = FetchActor(return_node->DebugString());
+      MS_EXCEPTION_IF_NULL(output_switch_actor);
+      const auto &output_switch_aid = output_switch_actor->GetAID();
 
       auto gather_actor =
         std::make_shared<GatherActor>(actor_name, parameters, true, output_switch_aid, AID(), branch_id);
