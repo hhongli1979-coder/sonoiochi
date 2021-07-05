@@ -37,7 +37,12 @@ using mindspore::lite::RET_OK;
 std::shared_ptr<MSTensor::Impl> MSTensor::Impl::CreateTensorImpl(const std::string &name, enum DataType type,
                                                                  const std::vector<int64_t> &shape, const void *data,
                                                                  size_t data_len) {
-  std::vector<int32_t> truncated_shape = TruncateShape(shape, static_cast<enum TypeId>(type), data_len, true);
+  std::vector<int32_t> truncated_shape;
+  if (data_len == 0) {
+    truncated_shape = TruncateShape(shape, static_cast<enum TypeId>(type), data_len, false);
+  } else {
+    truncated_shape = TruncateShape(shape, static_cast<enum TypeId>(type), data_len, true);
+  }
   if (truncated_shape.empty() && !(shape.empty())) {
     MS_LOG(ERROR) << "Invalid shape for creating tensor.";
     return nullptr;

@@ -103,8 +103,7 @@ int SubGraphKernel::ReSize() {
       output->FreeData();
     }
     auto ret =
-      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(),
-                             static_cast<const lite::InnerContext *>(kernel->kernel()->context())->GetProviders());
+      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders());
     if (ret == lite::RET_NOT_SUPPORT) {
       auto parameter = kernel->op_parameter();
       if (parameter == nullptr) {

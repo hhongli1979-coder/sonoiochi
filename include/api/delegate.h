@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_DELEGATE_DELEGATE_H_
-#define MINDSPORE_LITE_DELEGATE_DELEGATE_H_
+#ifndef MINDSPORE_INCLUDE_API_DELEGATE_H
+#define MINDSPORE_INCLUDE_API_DELEGATE_H
 
 #include <map>
 #include <vector>
 #include <memory>
-#include "include/ms_tensor.h"
-#include "include/context.h"
-#include "include/kernel.h"
+#include "schema/model_generated.h"
+#include "include/api/kernel.h"
 
 namespace mindspore {
 typedef enum {
@@ -118,4 +117,4 @@ class MS_API Delegate {
   DelegateHook run_hook_ = HookNullFuc;
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_DELEGATE_DELEGATE_H_
+#endif  // MINDSPORE_INCLUDE_API_DELEGATE_H

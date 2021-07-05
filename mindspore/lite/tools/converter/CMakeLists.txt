@@ -118,7 +118,14 @@ add_subdirectory(registry)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
+set(API_SRC
+        ${SRC_DIR}/cxx_api/context.cc
+        ${SRC_DIR}/cxx_api/tensor_utils.cc
+        ${SRC_DIR}/cxx_api/types.cc
+        ${SRC_DIR}/cxx_api/tensor/tensor_impl.cc)
 set(LITE_SRC
+        ${API_SRC}
+        ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
         ${SRC_DIR}/common/prim_util.cc

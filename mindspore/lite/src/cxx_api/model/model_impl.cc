@@ -98,6 +98,7 @@ Status ModelImpl::ConverterContext(const std::shared_ptr<Context> &context, lite
       return kLiteInputParamInvalid;
     }
   }
+  model_context->delegate = context->GetDelegate();
   return kSuccess;
 }
 
@@ -179,6 +180,7 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
     mscall_param.node_type_ = call_param.node_type;
     return before(inputs, outputs, mscall_param);
   };
+
   auto after_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
                              const CallBackParam &call_param) {
@@ -192,6 +194,7 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
   auto ret = session_->RunGraph(before_call_back, after_call_back);
   return static_cast<StatusCode>(ret);
 }
+
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
   if (outputs == nullptr) {
