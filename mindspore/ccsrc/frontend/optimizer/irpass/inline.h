@@ -226,7 +226,7 @@ class InlinerBase : public AnfVisitor {
                         << fg->output()->DebugString(10);
     }
     for (size_t i = 0; i < old_size; i++) {
-      (void)mng->Replace(params[i], new_params[i]);
+      (void)OptReplaceNode(mng, params[i], new_params[i]);
     }
   }
 

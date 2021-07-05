@@ -29,6 +29,21 @@
 namespace mindspore {
 /* namespace to support opt */
 namespace opt {
+// Defined todo list for optimization.
+thread_local static std::deque<AnfNodePtr> todo_list;
+
+bool OptReplaceNode(const FuncGraphManagerPtr &manager, const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  if (!manager->Replace(old_node, new_node)) {
+    return false;
+  }
+  // Update todo list.
+  auto iter = std::find(todo_list.begin(), todo_list.end(), old_node);
+  if (iter != todo_list.end()) {
+    *iter = new_node;
+  }
+  return true;
+}
+
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name, const PrimitivePtr &prim,
                                  const RenormAction &renorm_action) {
   auto fn = [prim](const AnfNodePtr &node) -> bool { return IsPrimitiveCNode(node, prim); };
@@ -128,17 +143,20 @@ static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &n
 
 static void UpdateTransformingList(const OptimizerPtr &optimizer, const AnfNodePtr &node, std::deque<AnfNodePtr> *todo,
                                    bool change, size_t seen) {
+  if (change) {
+    (*todo).emplace_back(node);
+  }
   if (IsValueNode<FuncGraph>(node)) {
     (*todo).emplace_back(GetValueNode<FuncGraphPtr>(node)->output());
   }
-  if (node->isa<CNode>()) {
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(*todo));
-  }
-
   if (!change) {
+    if (node->isa<CNode>()) {
+      auto &inputs = node->cast<CNodePtr>()->inputs();
+      (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(*todo));
+    }
     return;
   }
+
   auto manager = optimizer->manager();
   auto &node_users = manager->node_users();
   auto users_iterator = node_users.find(node);
@@ -164,14 +182,14 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
 #endif
   FuncGraphManagerPtr manager = optimizer->manager();
   auto seen = NewSeenGeneration();
-  std::deque<AnfNodePtr> todo;
-  todo.emplace_back(func_graph->output());
+  todo_list.clear();
+  todo_list.emplace_back(func_graph->output());
   bool changes = false;
 
   auto &all_nodes = manager->all_nodes();
-  while (!todo.empty()) {
-    AnfNodePtr node = todo.front();
-    todo.pop_front();
+  while (!todo_list.empty()) {
+    AnfNodePtr node = todo_list.front();
+    todo_list.pop_front();
 
     if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)) {
       continue;
@@ -185,11 +203,10 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
         change = true;
         changes = true;
         node = res;
-        todo.emplace_back(res);
         break;
       }
     }
-    UpdateTransformingList(optimizer, node, &todo, change, seen);
+    UpdateTransformingList(optimizer, node, &todo_list, change, seen);
   }
 #ifdef ENABLE_PROFILE
   MsProfile::StatTime("opt.transforms." + optimizer->name(), GetTime() - start);
@@ -204,14 +221,14 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
 #endif
   FuncGraphManagerPtr manager = optimizer->manager();
   auto seen = NewSeenGeneration();
-  std::deque<AnfNodePtr> todo;
-  todo.emplace_back(root_node);
+  todo_list.clear();
+  todo_list.emplace_back(root_node);
   bool changes = false;
 
   auto &all_nodes = manager->all_nodes();
-  while (!todo.empty()) {
-    AnfNodePtr node = todo.front();
-    todo.pop_front();
+  while (!todo_list.empty()) {
+    AnfNodePtr node = todo_list.front();
+    todo_list.pop_front();
 
     if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)) {
       continue;
@@ -225,7 +242,7 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
       changes = true;
       node = res;
     }
-    UpdateTransformingList(optimizer, node, &todo, change, seen);
+    UpdateTransformingList(optimizer, node, &todo_list, change, seen);
   }
 
 #ifdef ENABLE_PROFILE
@@ -306,6 +323,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = optimizer->manager();
   manager->AddFuncGraph(func_graph);
+
   bool changes = false;
   static const auto traverse_mode =
     (common::GetEnv("ENV_TRAVERSE_SUBSTITUTIONS_MODE") != "1" ? kOptTraverseFromIRToSubstitutions

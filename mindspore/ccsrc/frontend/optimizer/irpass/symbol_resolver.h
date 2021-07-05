@@ -36,115 +36,76 @@ namespace opt {
 namespace irpass {
 const char PARSE_SUPER_NAME[] = "namespace";
 
-// {prim::kPrimResolve, Ns, Sym}
-class ResolverResolve : public AnfVisitor {
+// {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
+// {prim::kPrimGetAttr, namespace, attr}
+// {prim::kPrimGetAttr, bool, attr}
+// {prim::kPrimResolve, namespace, symbol}
+class ResolverGetAttrAndResolve : public OptimizerCaller {
  public:
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimResolve, {IsVNode, IsVNode})(node);
-    if (sym_ != nullptr) {
-      return parse::ResolveSymbol(optimizer->manager(), ns_, sym_, node);
-    }
-    return nullptr;
-  }
-
-  void Visit(const ValueNodePtr &vnode) override {
-    if (IsValueNode<parse::NameSpace>(vnode)) {
-      ns_ = GetValueNode<parse::NameSpacePtr>(vnode);
-    } else if (ns_ != nullptr && IsValueNode<parse::Symbol>(vnode)) {
-      sym_ = GetValueNode<parse::SymbolPtr>(vnode);
-    }
-  }
-
-  void Reset() {
-    ns_ = nullptr;
-    sym_ = nullptr;
-  }
-
- private:
-  parse::NameSpacePtr ns_{nullptr};
-  parse::SymbolPtr sym_{nullptr};
-};
-
-// {prim::kPrimGetAttr, Ns, Str}
-class ResolverGetAttr : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimGetAttr, {IsVNode, IsVNode})(node);
-    if (sym_ != nullptr) {
-      return parse::ResolveSymbol(optimizer->manager(), ns_, sym_, node);
-    }
-    return nullptr;
-  }
-
-  void Visit(const AnfNodePtr &node) override {
-    if (IsValueNode<parse::NameSpace>(node)) {
-      ns_ = GetValueNode<parse::NameSpacePtr>(node);
-    } else if (ns_ != nullptr && IsValueNode<StringImm>(node)) {
-      auto str = GetValue<std::string>(GetValueNode(node));
-      sym_ = std::make_shared<parse::Symbol>(str);
-    }
-  }
-
-  void Reset() {
-    ns_ = nullptr;
-    sym_ = nullptr;
-  }
-
- private:
-  parse::NameSpacePtr ns_{nullptr};
-  parse::SymbolPtr sym_{nullptr};
-};
-
-// {prim::kPrimGetAttr, {prim::kPrimResolve, ns_node, sym_node}, attr_node}
-class ResolverGetAttrResolve : public OptimizerCaller {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    PatternNode<AnfNodePtr> ns_node, sym_node, attr_node;
-    auto ResolveAttrLambda = [&node, &ns_node, &sym_node, &attr_node, &optimizer]() -> AnfNodePtr {
-      auto node_to_getattr = node->cast<CNodePtr>()->input(1);
-      std::string attr_as_string = GetValueNode<StringImmPtr>(attr_node.GetNode(node))->value();
-
-      auto ns_ = GetValueNode<parse::NameSpacePtr>(ns_node.GetNode(node));
-      auto sym_ = GetValueNode<parse::SymbolPtr>(sym_node.GetNode(node));
-      if (ns_->module() == parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER && sym_->symbol() != PARSE_SUPER_NAME) {
+    PatternNode<AnfNodePtr> inner_node, attr_node;
+    auto GetAttrLambda = [&node, &inner_node, &attr_node, &optimizer]() -> AnfNodePtr {
+      auto inner = inner_node.GetNode(node);
+      auto attr = attr_node.GetNode(node);
+      if (IsPrimitiveCNode(inner, prim::kPrimResolve)) {
+        // {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
+        constexpr size_t namespace_index = 1;
+        constexpr size_t symbol_index = 2;
+        auto resolve_node = inner->cast<CNodePtr>();
+        auto ns = GetValueNode<parse::NameSpacePtr>(resolve_node->input(namespace_index));
+        auto sym = GetValueNode<parse::SymbolPtr>(resolve_node->input(symbol_index));
         // deal with the case of getting attr from a class member
         // and avoid the case of getting attr from self (the result of ParseSuper)
-        auto result = parse::ResolveCellwithAttr(optimizer->manager(), ns_, sym_, node_to_getattr, attr_as_string);
-        return result;
+        if (ns != nullptr && sym != nullptr && ns->module() == parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER &&
+            sym->symbol() != PARSE_SUPER_NAME) {
+          return parse::ResolveCellwithAttr(optimizer->manager(), ns, sym, inner, attr);
+        }
+      } else if (IsValueNode<parse::NameSpace>(inner)) {
+        // {prim::kPrimGetAttr, namespace, attr}
+        auto ns = GetValueNode<parse::NameSpacePtr>(inner);
+        auto str = GetValue<std::string>(GetValueNode(attr));
+        parse::SymbolPtr sym = std::make_shared<parse::Symbol>(str);
+        return parse::ResolveSymbol(optimizer->manager(), ns, sym, node);
+      } else if (IsValueNode<BoolImm>(inner)) {
+        // {prim::kPrimGetAttr, bool, attr}
+        return inner;
       }
       return nullptr;
     };
-    MATCH_REPLACE_LAMBDA_IF(
-      node, PPrimitive(prim::kPrimGetAttr, PPrimitive(prim::kPrimResolve, ns_node, sym_node), attr_node),
-      ResolveAttrLambda, attr_node.CheckFunc(IsValueNode<StringImm>, node));
 
-    return nullptr;
-  }
-};
-
-class ResolverResolveAndGetAttr : public OptimizerCaller {
- public:
-  ResolverResolveAndGetAttr() {
-    resolver_optimizers_ = {std::make_shared<ResolverGetAttrResolve>(), std::make_shared<ResolverResolve>(),
-                            std::make_shared<ResolverGetAttr>()};
-  }
-  virtual ~ResolverResolveAndGetAttr() = default;
-
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    AnfNodePtr new_node;
-    for (const auto &resolver_opt : resolver_optimizers_) {
-      new_node = (*resolver_opt)(optimizer, node);
-      if (new_node != nullptr) {
-        return new_node;
+    PatternNode<AnfNodePtr> ns_node, sym_node;
+    auto ResolveLambda = [&node, &ns_node, &sym_node, &optimizer]() -> AnfNodePtr {
+      // {prim::kPrimResolve, namespace, symbol}
+      auto ns = GetValueNode<parse::NameSpacePtr>(ns_node.GetNode(node));
+      auto sym = GetValueNode<parse::SymbolPtr>(sym_node.GetNode(node));
+      // Do not resolve when there are nodes matching {prim::kPrimGetAttr, {prim::kPrimResolve, Ns, Sym}, attr_node}.
+      if (ns->module() == parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER && sym->symbol() != PARSE_SUPER_NAME) {
+        auto manager = optimizer->manager();
+        MS_EXCEPTION_IF_NULL(manager);
+        auto &node_users = manager->node_users();
+        auto users_iterator = node_users.find(node);
+        if (users_iterator == node_users.end()) {
+          return nullptr;
+        }
+        auto users = users_iterator->second;
+        for (auto &use : users) {
+          auto use_node = use.first;
+          if (use_node != nullptr && IsPrimitiveCNode(use_node, prim::kPrimGetAttr)) {
+            return nullptr;
+          }
+        }
       }
-    }
+      return parse::ResolveSymbol(optimizer->manager(), ns, sym, node);
+    };
+
+    // Both patterns can handle nodes matching {prim::kPrimResolve, ns_node, sym_node} and need to be put together.
+    MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimGetAttr, inner_node, attr_node), GetAttrLambda,
+                            attr_node.CheckFunc(IsValueNode<StringImm>, node));
+    MATCH_REPLACE_LAMBDA_IF(
+      node, PPrimitive(prim::kPrimResolve, ns_node, sym_node), ResolveLambda,
+      ns_node.CheckFunc(IsValueNode<parse::NameSpace>, node) && sym_node.CheckFunc(IsValueNode<parse::Symbol>, node));
     return nullptr;
   }
-
- private:
-  std::vector<OptimizerCallerPtr> resolver_optimizers_{};
 };
 }  // namespace irpass
 }  // namespace opt

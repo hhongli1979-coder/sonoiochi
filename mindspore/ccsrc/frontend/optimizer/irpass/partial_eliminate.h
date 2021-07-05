@@ -127,9 +127,8 @@ class ChoicePartialEliminater : public AnfVisitor {
         }
         // If a graph is used by 2 or more partial nodes at the same time, clone the graph.
         auto new_fg = BasicClone(fg);
-        auto new_fg_node = NewValueNode(new_fg);
-        fg->manager()->Replace(fg_node, new_fg_node);
-        fg_list_[i] = new_fg_node;
+        fg->manager()->AddFuncGraph(new_fg);
+        fg_node->cast<ValueNodePtr>()->set_value(new_fg);
       }
     }
     return true;

@@ -169,7 +169,7 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
   // Replace Depend with its input.
   if (depend->size() == kMinDependSize) {
     auto depend_input = depend->input(kInputIndex);
-    mgr->Replace(depend, depend_input);
+    (void)OptReplaceNode(mgr, depend, depend_input);
   } else {
     auto inputs = depend->inputs();
     inputs.pop_back();
@@ -177,7 +177,7 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
     MS_EXCEPTION_IF_NULL(fg);
     auto new_depend = fg->NewCNode(inputs);
     new_depend->set_abstract(depend->abstract());
-    mgr->Replace(depend, new_depend);
+    (void)OptReplaceNode(mgr, depend, new_depend);
   }
   // Replace UpdateState node with the input monad of Depend.
   return input_monad;
@@ -344,7 +344,7 @@ void EliminateUselessNodesForUpdateStates(const std::vector<CNodePtr> &update_st
   // 1. Remove the use of UpdateState nodes, except the last one.
   for (auto i = update_states.size() - 1; i > 0; i--) {
     auto &us = update_states[i];
-    mgr->Replace(us, us->input(kInputIndex));
+    (void)OptReplaceNode(mgr, us, us->input(kInputIndex));
   }
 
   // 2. Remove the Depend users of last UpdateState node.
@@ -378,7 +378,7 @@ void EliminateUselessNodesForUpdateStates(const std::vector<CNodePtr> &update_st
   for (ssize_t i = depend_nodes.size() - 1; i >= end; i--) {
     const auto &depend_node = depend_nodes[i];
     const auto &depend_cnode = depend_node->cast<CNodePtr>();
-    mgr->Replace(depend_cnode, depend_cnode->input(kInputIndex));
+    (void)OptReplaceNode(mgr, depend_cnode, depend_cnode->input(kInputIndex));
   }
 }
 
@@ -478,7 +478,7 @@ AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, cons
         auto fg = update_state->func_graph();
         MS_EXCEPTION_IF_NULL(fg);
         auto mgr = fg->manager();
-        mgr->Replace(u2, u1);
+        (void)OptReplaceNode(mgr, u2, u1);
         AnfNodePtrList make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), a1, assign};
         auto make_tuple = MakeTupleForSameNodes(fg, update_state, make_tuple_inputs);
         auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, make_tuple});
@@ -543,11 +543,11 @@ AnfNodePtr EliminateUpdateStateBetweenMakeTupleAssign(const CNodePtr &update_sta
           MS_EXCEPTION_IF_NULL(fg);
           auto mgr = fg->manager();
           MS_EXCEPTION_IF_NULL(mgr);
-          mgr->Replace(u3, u1);
+          (void)OptReplaceNode(mgr, u3, u1);
           AnfNodePtrList new_make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), make_tuple_cnode->input(kInputIndex),
                                                make_tuple_cnode->input(kAttachIndex), assign};
           auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
-          mgr->Replace(make_tuple, new_make_tuple);
+          (void)OptReplaceNode(mgr, make_tuple, new_make_tuple);
           auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
           new_update_state->set_abstract(update_state->abstract());
           new_update_state->set_scope(update_state->scope());
@@ -616,12 +616,12 @@ AnfNodePtr EliminateUpdateStateBetweenAssignMakeTuple(const CNodePtr &update_sta
           auto fg = update_state->func_graph();
           MS_EXCEPTION_IF_NULL(fg);
           auto mgr = fg->manager();
-          mgr->Replace(u2, u1);
+          (void)OptReplaceNode(mgr, u2, u1);
           AnfNodePtrList new_make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), a1,
                                                make_tuple_cnode->input(kInputIndex),
                                                make_tuple_cnode->input(kAttachIndex)};
           auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
-          mgr->Replace(make_tuple, new_make_tuple);
+          (void)OptReplaceNode(mgr, make_tuple, new_make_tuple);
           auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
           new_update_state->set_abstract(update_state->abstract());
           new_update_state->set_scope(update_state->scope());

@@ -505,6 +505,76 @@ AnfNodePtr TransformMergeBranches(const std::vector<AnfNodePtr> &block_nodes,
   return GenerateMergeNodes(block_nodes, branch_output_abs, func_graph);
 }
 }  // namespace internal
+
+bool IsGraphInGraph(const FuncGraphPtr &func_graph) {
+  for (auto &item : func_graph->value_nodes()) {
+    auto value_node = item.first;
+    if (IsValueNode<FuncGraph>(value_node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ConvertSwitchReplacement::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+  // Search all switch wrapper cnodes.
+  GetSwitchWrapperNode(optimizer->resource()->manager());
+  bool change = false;
+  // {{prim::kPrimSwitch, X, G1, G2}, Xs}
+  for (auto &cnode : switch_wrapper_nodes_) {
+    auto switch_cnode = cnode->input(0)->cast<CNodePtr>();
+    constexpr size_t cond_index = 1;
+    constexpr size_t true_branch_index = 2;
+    constexpr size_t false_branch_index = 3;
+    auto cond = switch_cnode->input(cond_index);
+    auto true_br = switch_cnode->input(true_branch_index);
+    auto false_br = switch_cnode->input(false_branch_index);
+    auto g1 = GetValueNode<FuncGraphPtr>(true_br);
+    auto g2 = GetValueNode<FuncGraphPtr>(false_br);
+
+    // for switch replace method, only graphs without graph inside can be replaced
+    if (g1 == nullptr || g2 == nullptr || IsGraphInGraph(g1) || IsGraphInGraph(g2)) {
+      continue;
+    }
+
+    auto true_output = g1->output()->abstract();
+    auto false_output = g2->output()->abstract();
+    auto trans_g1 = internal::TransformGraphCondTrueBranchNodes(g1, cond);
+    auto trans_g2 = internal::TransformGraphCondFalseBranchNodes(g2, cond);
+
+    std::vector<AnfNodePtr> params;
+    if (cnode && cnode->size() > 1) {
+      // There are arguments for the call of switch result,
+      // usually these are monad states added by auto-monad.
+      for (size_t i = 1; i < cnode->size(); ++i) {
+        params.push_back(cnode->inputs().at(i));
+      }
+    }
+    auto fg = cnode->func_graph();
+    auto cloned_g1 = InlineClone(trans_g1, fg, params);
+    auto cloned_g2 = InlineClone(trans_g2, fg, params);
+    auto new_node = internal::TransformMergeBranches({cond, cloned_g1, cloned_g2}, {true_output, false_output}, fg);
+    optimizer->resource()->manager()->Replace(cnode, new_node);
+    change = true;
+  }
+  return change;
+}
+
+// {{prim::kPrimSwitch, X, G1, G2}, Xs}
+void ConvertSwitchReplacement::GetSwitchWrapperNode(const FuncGraphManagerPtr &manager) {
+  switch_wrapper_nodes_.clear();
+  for (auto &fg : manager->func_graphs()) {
+    std::vector<AnfNodePtr> toposet = TopoSort(fg->get_return());
+    for (const auto &node : toposet) {
+      if (node->isa<CNode>()) {
+        auto inner_node = node->cast<CNodePtr>()->input(0);
+        if (IsPrimitiveCNode(inner_node, prim::kPrimSwitch)) {
+          switch_wrapper_nodes_.push_back(node->cast<CNodePtr>());
+        }
+      }
+    }
+  }
+}
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

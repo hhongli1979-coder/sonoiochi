@@ -36,6 +36,8 @@ namespace opt {
 // CHECK_RENORM: check if the new node is un-typed to decide if the next Renormalize will be executted
 enum RenormAction : int64_t { FORCE_RENORM = 0, CHECK_RENORM };
 
+bool OptReplaceNode(const FuncGraphManagerPtr &manager, const AnfNodePtr &old_node, const AnfNodePtr &new_node);
+
 class Substitution {
  public:
   OptimizerCallerPtr transform_;
