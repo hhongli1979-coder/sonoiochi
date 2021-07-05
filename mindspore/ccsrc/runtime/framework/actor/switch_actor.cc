@@ -120,6 +120,7 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
       const auto &sub_parameters = sub_func_graph->parameters();
 
       for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
+        const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0);
         const auto &iter = find(sub_parameters.begin(), sub_parameters.end(), sub_partial_inputs[i]);
         if (iter != sub_parameters.end() &&
             ((iter - sub_parameters.begin()) < SizeToInt(partial_inputs.size() - kPartialInputStartPos))) {
