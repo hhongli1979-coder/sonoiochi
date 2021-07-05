@@ -61,7 +61,7 @@ class SpecializeTransform {
           continue;
         }
         // replace the parameter with arg.
-        mng->Replace(params[i], NewReplaceValueNode(need_eliminate_args[i]));
+        (void)OptReplaceNode(mng, params[i], NewReplaceValueNode(need_eliminate_args[i]));
       }
       mng->SetParameters(new_fg, new_params);
       cache[key] = new_fg;

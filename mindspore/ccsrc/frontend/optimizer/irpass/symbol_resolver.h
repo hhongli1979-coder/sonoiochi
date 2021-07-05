@@ -42,6 +42,26 @@ class ResolverResolve : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimResolve, {IsVNode, IsVNode})(node);
+
+    // Do not resolve when there are nodes matching {prim::kPrimGetAttr, {prim::kPrimResolve, Ns, Sym}, attr_node}.
+    if (ns_ != nullptr && sym_ != nullptr && ns_->module() == parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER &&
+        sym_->symbol() != PARSE_SUPER_NAME) {
+      auto manager = optimizer->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      auto &node_users = manager->node_users();
+      auto users_iterator = node_users.find(node);
+      if (users_iterator == node_users.end()) {
+        return nullptr;
+      }
+      auto users = users_iterator->second;
+      for (auto &use : users) {
+        auto use_node = use.first;
+        if (use_node != nullptr && IsPrimitiveCNode(use_node, prim::kPrimGetAttr)) {
+          return nullptr;
+        }
+      }
+    }
+
     if (sym_ != nullptr) {
       return parse::ResolveSymbol(optimizer->manager(), ns_, sym_, node);
     }
@@ -104,14 +124,14 @@ class ResolverGetAttrResolve : public OptimizerCaller {
     PatternNode<AnfNodePtr> ns_node, sym_node, attr_node;
     auto ResolveAttrLambda = [&node, &ns_node, &sym_node, &attr_node, &optimizer]() -> AnfNodePtr {
       auto node_to_getattr = node->cast<CNodePtr>()->input(1);
-      std::string attr_as_string = GetValueNode<StringImmPtr>(attr_node.GetNode(node))->value();
+      auto attr = attr_node.GetNode(node);
 
       auto ns_ = GetValueNode<parse::NameSpacePtr>(ns_node.GetNode(node));
       auto sym_ = GetValueNode<parse::SymbolPtr>(sym_node.GetNode(node));
       if (ns_->module() == parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER && sym_->symbol() != PARSE_SUPER_NAME) {
         // deal with the case of getting attr from a class member
         // and avoid the case of getting attr from self (the result of ParseSuper)
-        auto result = parse::ResolveCellwithAttr(optimizer->manager(), ns_, sym_, node_to_getattr, attr_as_string);
+        auto result = parse::ResolveCellwithAttr(optimizer->manager(), ns_, sym_, node_to_getattr, attr);
         return result;
       }
       return nullptr;

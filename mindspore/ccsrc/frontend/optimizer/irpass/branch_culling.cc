@@ -118,7 +118,7 @@ void RunSwitchNodeReplace(const FuncGraphManagerPtr &manager, std::vector<std::p
   for (auto &item : repl_node) {
     if (IsPrimitiveCNode(item.second, prim::kPrimReturn)) {
       func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
-    } else if (!manager->Replace(item.first, item.second)) {
+    } else if (!OptReplaceNode(manager, item.first, item.second)) {
       MS_LOG(EXCEPTION) << "TransformGraphDependNode replace node failed original:" << item.first->DebugString(2)
                         << " to new: " << item.second->DebugString(2);
     }
@@ -262,7 +262,7 @@ AnfNodePtr GenerateSwitchDependNode(const FuncGraphPtr &graph, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodePtrList inputs = {NewValueNode(prim::kPrimDepend), square_op, output_node};
   auto depend_cnode = graph->NewCNode(inputs);
-  if (!manager->Replace(square_op, depend_cnode)) {
+  if (!OptReplaceNode(manager, square_op, depend_cnode)) {
     MS_LOG(EXCEPTION) << square_op->DebugString() << ", replace node failed.";
   }
 
@@ -400,7 +400,7 @@ FuncGraphPtr TransformGraphDependNode(
   ResetSharedOp();
 
   for (auto &item : *repl_node) {
-    if (!manager->Replace(item.first, item.second)) {
+    if (!OptReplaceNode(manager, item.first, item.second)) {
       MS_LOG(EXCEPTION) << "TransformGraphDependNode replace node failed";
     }
   }

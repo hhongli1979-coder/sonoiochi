@@ -302,7 +302,7 @@ bool IsRealRemoveParameterNode(const FuncGraphManagerPtr &manager, const AnfNode
     if (IsNotRealUseNode(node)) {
       const auto &cnode = node->cast<CNodePtr>();
       const auto &new_cnode = ConvertRemoveNodeToVirtualNode(cnode);
-      manager->Replace(cnode, new_cnode);
+      (void)OptReplaceNode(manager, cnode, new_cnode);
       continue;
     }
     need_remove = false;
@@ -443,7 +443,7 @@ AnfNodePtr LessBatchNormalization::operator()(const OptimizerPtr &optimizer, con
     }
     // Remove useless node.
     auto input_cnode = iter->input(kValidResidualStructureIndex);
-    manager->Replace(iter, input_cnode);
+    (void)OptReplaceNode(manager, iter, input_cnode);
   }
   RemoveBatchNormalizetionNotUseParameters(manager, remove_parameter_list);
 
