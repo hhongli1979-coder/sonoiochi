@@ -2109,6 +2109,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     for (const auto &input_node : gather_actor->data_nodes_) {
       const auto &from_func_graph = kernel_graph->GetFuncGraph();
       const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      MS_LOG(WARNING) << "hello boy *********************************";
       LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, gather_actor,
                                  gather_actor->FetchDataNodePosition(input_node));
     }
@@ -2132,6 +2133,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const 
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(front_node);
 
+  MS_LOG(WARNING) << "hello boy *********************************";
   auto position = from_actor->FetchDataNodePosition(front_node);
 
   auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
@@ -2241,6 +2243,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
   } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
     // The actor input is a parameter in gather actor.
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);
+    MS_LOG(WARNING) << "hello boy *********************************";
     auto position = from_actor->FetchDataNodePosition(input_node);
     auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_data_arrows_.emplace_back(op_arrow);
