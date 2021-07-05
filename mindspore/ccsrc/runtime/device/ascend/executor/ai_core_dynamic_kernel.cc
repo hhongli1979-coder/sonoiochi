@@ -19,6 +19,7 @@
 #include <memory>
 #include "framework/common/debug/log.h"
 #include "utils/log_adapter.h"
+#include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "runtime/device/ascend/executor/tiling/op_tiling_calculater.h"
 #include "register/op_tiling.h"
 #include "utils/convert_utils_base.h"
@@ -71,10 +72,22 @@ void AiCoreDynamicKernel::ParseCompileJson() {
   if (!AnfAlgo::IsDynamicShape(cnode)) {
     return;
   }
-  if (!AnfAlgo::HasNodeAttr(kAttrCompileInfo, cnode)) {
-    MS_LOG(EXCEPTION) << "Get compile_info failed";
+  std::string compile_info_attr;
+  MS_LOG(INFO) << "Get compile_info from attr start";
+  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
+  if (!old_build.empty()) {
+    if (!AnfAlgo::HasNodeAttr(kAttrCompileInfo, cnode)) {
+      MS_LOG(EXCEPTION) << "Get compile info failed.";
+    }
+    compile_info_attr = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrCompileInfo);
+  } else {
+    bool get_flag = true;
+    TbeUtils::GetCompileInfo(cnode, &compile_info_attr, &get_flag);
+    if (!get_flag) {
+      MS_LOG(EXCEPTION) << "Get compile_info failed. The compile result of [" << AnfAlgo::GetCNodeName(cnode)
+                        << "]maybe not in the json file(dir:./kernel_meta/) or the file had been deleted";
+    }
   }
-  auto compile_info_attr = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrCompileInfo);
   MS_LOG(INFO) << "Get compile_info:" << compile_info_attr;
   op_compile_info_.str = compile_info_attr;
   op_compile_info_.key = "";

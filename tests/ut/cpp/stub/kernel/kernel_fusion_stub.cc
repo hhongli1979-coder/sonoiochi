@@ -15,6 +15,7 @@
  */
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_mod.h"
+#include "backend/kernel_compiler/tbe/ascend_kernel_compile.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -26,5 +27,21 @@ std::map<int64_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> 
   }
   return kernel_mod_ret;
 }
+namespace ascend {
+std::string AscendKernelCompileManager::TbeSelectFormat(const AnfNodePtr &node) { return std::string(); }
+bool AscendKernelCompileManager::TbeCheckSupported(const AnfNodePtr &node) { return true; }
+// pre build
+void AscendKernelCompileManager::AscendPreBuild(const std::shared_ptr<session::KernelGraph> &kernel_graph) {}
+// single op compile
+bool AscendKernelCompileManager::AscendSingleOpCompile(const std::vector<AnfNodePtr> &anf_nodes) { return true; }
+// fusion op compile
+KernelModMap AscendKernelCompileManager::AscendFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes) {
+  std::map<int64_t, KernelModPtr> kernel_mod_ret;
+  for (const auto &fusion_scope_iter : fusion_scopes) {
+    kernel_mod_ret[fusion_scope_iter.scope_id] = std::make_shared<TbeKernelMod>(nullptr);
+  }
+  return kernel_mod_ret;
+}
+}  // namespace ascend
 }  // namespace kernel
 }  // namespace mindspore

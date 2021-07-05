@@ -125,6 +125,7 @@
 #include "backend/optimizer/ascend/enhancer/add_placeholder_for_dynamic_gru.h"
 #include "backend/optimizer/ascend/enhancer/add_attr_for_3d_graph.h"
 #include "backend/optimizer/ascend/enhancer/split_n_optimizer.h"
+#include "backend/kernel_compiler/tbe/ascend_kernel_compile.h"
 #include "utils/ms_context.h"
 #include "utils/config_manager.h"
 #include "utils/context/graph_kernel_flags.h"
@@ -429,6 +430,12 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
   if (kernel_graph->is_dynamic_shape()) {
     MS_LOG(WARNING) << "Dynamic shape skip fusion";
     return;
+  }
+  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
+  if (old_build.empty()) {
+    auto build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+    MS_EXCEPTION_IF_NULL(build_manager);
+    build_manager->AscendPreBuild(kernel_graph);
   }
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {

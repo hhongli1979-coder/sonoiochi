@@ -114,6 +114,21 @@ int AscendKernelBuildClient::TbeStart(const std::string &json, const std::string
   return std::stoi(res);
 }
 
+std::string AscendKernelBuildClient::TbeSendTask(const std::string &json) {
+  auto res = SendRequest(kTbeTask);
+  if (res != kAck) {
+    MS_LOG(ERROR) << "Send Task failed, res: " << res;
+    return "";
+  }
+  // Send the json data.
+  res = SendRequest(json);
+  if (res == kFailed) {
+    MS_LOG(ERROR) << "Send Task responds failed, res: " << res;
+    return "";
+  }
+  return res;
+}
+
 bool AscendKernelBuildClient::TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result) {
   // Start waiting..
   auto res = SendRequest(kTbeWait);
