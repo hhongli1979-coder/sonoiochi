@@ -14,7 +14,7 @@
 # ============================================================================
 
 """Generate bprop for comm ops"""
-from mindspore import Tensor
+from mindspore import Tensor, context
 import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.communication import get_rank, get_group_size
@@ -213,17 +213,33 @@ def get_bprop_broad_cast(self):
 def get_bprop_all_gather(self):
     """Generate bprop for AllGather"""
     fusion = self.get_attr_dict()["fusion"]
-    reduce_scatter = ReduceScatter(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
-    if self.instance_name:
-        instance_name = "grad_" + self.instance_name
-        reduce_scatter.set_prim_instance_name(instance_name)
     mean_flag = self.get_attr_dict()["mean_flag"]
-    scale = 1 / self.rank_size
+    scale = 1/self.rank_size
+    is_gpu_backend = (context.get_context("device_target") == "GPU")
+    if is_gpu_backend:
+        all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
+        if self.instance_name:
+            instance_name = "grad_" + self.instance_name
+            all_reduce.set_prim_instance_name(instance_name)
+        rank = get_rank(self.group)
+        dev_num = get_group_size(self.group)
+        split = P.Split(output_num=dev_num)
+    else:
+        reduce_scatter = ReduceScatter(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
+        if self.instance_name:
+            instance_name = "grad_" + self.instance_name
+            reduce_scatter.set_prim_instance_name(instance_name)
 
     def bprop(x, out, dout):
-        dx = reduce_scatter(dout)
-        if mean_flag:
-            dx = F.tensor_mul(dx, scale)
+        if is_gpu_backend:
+            grad = all_reduce(dout)
+            dx = split(grad)[rank]
+            if mean_flag:
+                dx = F.tensor_mul(dx, scale)
+        else:
+            dx = reduce_scatter(dout)
+            if mean_flag:
+                dx = F.tensor_mul(dx, scale)
         return (dx,)
 
     return bprop
