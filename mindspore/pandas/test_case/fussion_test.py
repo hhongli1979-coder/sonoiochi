@@ -24,6 +24,18 @@ def matmul_biasadd_fusion(x1: Tensor, x2: Tensor, bias: Tensor) -> Tensor:
     return output
 
 
+class MulAddFusion(nn.Cell):
+    def __init__(self):
+        super(MulAddFusion, self).__init__()
+        self.add = P.Add()
+        self.mul = P.Mul()
+
+    def construct(self, x):
+        a = self.mul(x, 2.0)
+        res = self.add(a, 1.0)
+        return res
+
+
 class DenseFusion(nn.Cell):
     def __init__(self):
         super(DenseFusion, self).__init__()
@@ -37,16 +49,21 @@ class DenseFusion(nn.Cell):
 
 
 if __name__ == '__main__':
-    x1 = Tensor(input_data=np.ones(shape=[size, 3]), dtype=mstype.float32)
-    x2 = Tensor(input_data=np.ones(shape=[3, 4]), dtype=mstype.float32)
-    bias = Tensor(input_data=np.random.random(4).reshape((4,)), dtype=mstype.float32)
+    # x1 = Tensor(input_data=np.ones(shape=[size, 3]), dtype=mstype.float32)
+    # x2 = Tensor(input_data=np.ones(shape=[3, 4]), dtype=mstype.float32)
+    # bias = Tensor(input_data=np.random.random(4).reshape((4,)), dtype=mstype.float32)
+    #
+    # model = DenseFusion()
+    # for _ in range(5):
+    #     s = time.time()
+    #     output = model(x1, x2, bias)
+    #     e = time.time()
+    #     print(f'time cost: {e - s}')
+    #
+    # matmul_biasadd_fusion(x1, x2, bias)
 
-    model = DenseFusion()
-    for _ in range(5):
-        s = time.time()
-        output = model(x1, x2, bias)
-        e = time.time()
-        print(f'time cost: {e - s}')
+    x = Tensor(input_data=np.ones((size, 4)).astype(np.float32))
+    model = MulAddFusion()
+    out = model(x)
+    print(out)
 
-
-    matmul_biasadd_fusion(x1, x2, bias)
