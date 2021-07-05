@@ -2015,6 +2015,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           }
         }
       } else if (IsSubCallNode(cnode)) {
+        MS_LOG(WARNING) << "hello boy *************************************** handle a sub call node:"
+                        << AnfAlgo::GetNodeDebugString(cnode);
         auto actor = FetchActor(inputs[0]->DebugString());
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
@@ -2039,10 +2041,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
             for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
               const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
               const auto &iter = find(parameters.begin(), parameters.end(), real_partial_input);
-              for (const auto &sub_parameter : parameters) {
-                MS_LOG(WARNING) << "hello boy *********************************** check switch input src  node:"
-                                << AnfAlgo::GetNodeDebugString(sub_parameter);
-              }
+
               if ((iter != parameters.end()) && (iter - parameters.begin() >= pre_real_parameter_num) &&
                   (iter - parameters.begin() <
                    SizeToInt(pre_real_parameter_num + inputs.size() - kCallInputStartPos))) {
@@ -2276,7 +2275,9 @@ void GraphScheduler::LinkDataArrowForSwitchActor(SwitchActor *from_actor, const 
   }
   for (size_t i = start_branch; i < max_branch; ++i) {
     if (from_actor->branch_inputs_pos_[i].size() <= from_index) {
-      MS_LOG(EXCEPTION) << "No input for switch actor:" << from_actor->GetAID() << " branch:" << i;
+      MS_LOG(EXCEPTION) << "No input for switch actor:" << from_actor->GetAID() << " branch:" << i
+                        << " from index:" << from_index << " output size:" << from_actor->branch_inputs_pos_[i].size()
+                        << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
     }
     auto op_arrow =
       std::make_shared<DataArrow>(from_actor->branch_inputs_pos_[i][from_index], to_actor->GetAID(), to_index);
@@ -2294,6 +2295,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
 
   if (IsCallNode(input_node)) {
     // The actor input is a call node.
+    MS_LOG(WARNING) << "hello boy *********************************";
     LinkDataArrowByCallInput(input_with_index, graph_compiler_info.control_node_parser_, from_func_graph, to_actor,
                              to_index);
   } else if (IsGatherActor(input_node, actor_name_to_actor_)) {
@@ -2304,12 +2306,14 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_data_arrows_.emplace_back(op_arrow);
   } else if (IsSwitchActor(input_node)) {
+    MS_LOG(WARNING) << "hello boy *********************************";
     const auto &actor_name = input_node->DebugString();
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     LinkDataArrowForSwitchActor(dynamic_cast<SwitchActor *>(actor), 0, to_actor, to_index);
   } else if (IsKernelActor(input_node)) {
     // The actor input is a cnode.
+    MS_LOG(WARNING) << "hello boy *********************************";
     if (front_node_to_actor_.find(input_node) == front_node_to_actor_.end()) {
       const auto &kernel_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
       MS_LOG(WARNING) << "hello boy ********************************************";
@@ -2331,15 +2335,18 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
       from_actor->output_data_arrows_.emplace_back(op_arrow);
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, backend_node.second, false);
       UpdateRefCount(device_tensor.get(), true);
+      MS_LOG(WARNING) << "hello boy *********************************";
       return;
     }
 
+    MS_LOG(WARNING) << "hello boy *********************************";
     auto op_arrow = std::make_shared<DataArrow>(input_with_index.second, to_actor->GetAID(), to_index);
     auto from_actor = front_node_to_actor_[input_node];
     from_actor->output_data_arrows_.emplace_back(op_arrow);
     auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_actor->kernel_, input_with_index.second, false);
     UpdateRefCount(device_tensor.get(), true);
   } else if (find(parameters.begin(), parameters.end(), input_node) != parameters.end()) {
+    MS_LOG(WARNING) << "hello boy *********************************";
     // The actor input is a parameter in host data source actor.
     std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
 
