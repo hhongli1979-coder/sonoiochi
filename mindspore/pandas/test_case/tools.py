@@ -1,21 +1,39 @@
 import time
 import numpy as np
+from functools import wraps
+
 
 row = 100000000
 col = 4
 
 
-def timer(func):
-    def wrapper(*args, **kwargs):
-        start = time.time()
-        ret = func(*args, **kwargs)
-        end = time.time()
-        print(
-            "\nfunction[{}] cost time: {:.5f} s".format(func.__name__, (end - start))
-        )
-        return ret
+def timer(func_or_times):
+    if callable(func_or_times): # func
+        func = func_or_times
+        def wrapper(*args, **kwargs):
+            start = time.time()
+            ret = func(*args, **kwargs)
+            end = time.time()
+            print(f"\nfunction[{func.__name__}] cost time: {end - start:.5f} s")
+            return ret
 
-    return wrapper
+        return wrapper
+    else: # times
+        times = func_or_times
+        def decorator(func):
+            @wraps(func)
+            def wrapper(*args, **kwargs):
+                deltas = []
+                for _ in range(times):
+                    start = time.time()
+                    ret = func(*args, **kwargs)
+                    end = time.time()
+                    deltas.append(end - start)
+                delta_str = ', '.join(f'{k:.5f}' for k in deltas)
+                print(f"\nfunction[{func.__name__}] cost time: mean({delta_str})={np.mean(deltas):.5f} s")
+                return ret
+            return wrapper
+        return decorator
 
 
 def CreateNumpyData(r=row, c=col):
@@ -32,14 +50,14 @@ def PrintResult(result, name=""):
     print("{}result: {}".format(name + " ", result))
 
 
-@timer
+@timer(10)
 def Func():
     print("call ", __name__)
 
 
 class Profiler:
-    def __init__(self):
-        pass
+    def __init__(self) -> None:
+        self.array = CreateNumpyData(10000000, 4)
 
     def teardown(self):
         pass
