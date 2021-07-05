@@ -196,7 +196,7 @@ class DatasetHelper:
         The iteration of DatasetHelper will provide one epoch data.
 
     Args:
-        dataset (Dataset): The training dataset iterator.
+        dataset (:class:`mindspore.dataset.Dataset`): The training dataset iterator.
         dataset_sink_mode (bool): If true use GetNext to fetch the data, or else feed the data
                                   from host. Default: True.
         sink_size (int): Control the amount of data in each sink.
@@ -211,7 +211,7 @@ class DatasetHelper:
         >>> train_dataset = create_custom_dataset()
         >>> set_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)
         >>> for next_element in set_helper:
-        ...     print(next_element)
+        ...     next_element
     """
 
     def __init__(self, dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1):
