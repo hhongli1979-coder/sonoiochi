@@ -30,6 +30,7 @@
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/parser/tflite/tflite_inputs_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "tools/optimizer/graph/unify_format_pass.h"
 
 using mindspore::lite::converter::FmkType_TFLITE;
 namespace mindspore::lite {
@@ -102,6 +103,12 @@ FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag
   if ((status = Tflite2AnfAdjust(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "Tflite2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(lite::converter::FmkType_TFLITE, false);
+  if (!format_pass->RunOnlyForBasicProcess(res_graph_, true)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
     return nullptr;
   }
   if ((status = WeightFormatTransform(res_graph_)) != RET_OK) {

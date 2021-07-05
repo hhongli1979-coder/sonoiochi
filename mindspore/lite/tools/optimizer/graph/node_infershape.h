@@ -41,9 +41,10 @@ class NodeInferShape {
   bool JudgeOpSupportInfer(const CNodePtr &cnode);
   std::vector<int> GetInputShape(const CNodePtr &cnode, size_t index);
   std::vector<int> GetIntVecInput(const CNodePtr &cnode, size_t index);
+  STATUS GetCNodeInputTensors(const CNodePtr &cnode, std::vector<lite::Tensor *> *inputs);
+  std::vector<int> get_outputs_format() { return outputs_format_; }
 
  private:
-  STATUS GetCNodeInputTensors(const CNodePtr &cnode, std::vector<lite::Tensor *> *inputs);
   STATUS GetCNodeConstInput(const CNodePtr &cnode, std::vector<lite::Tensor *> *const_ms_inputs);
   STATUS GetCNodeVarInput(const CNodePtr &cnode, std::vector<lite::Tensor *> *var_ms_inputs);
   lite::Tensor *GetCNodeTensorListVarInput(const lite::DataInfo &data_info);
@@ -54,6 +55,7 @@ class NodeInferShape {
   abstract::AbstractBasePtr ConvertTensorListToAbstract(lite::Tensor *tensor);
   FmkType fmk_type_{lite::converter::FmkType_MS};
   bool train_flag_{false};
+  std::vector<int> outputs_format_ = {};
 };
 }  // namespace opt
 }  // namespace mindspore

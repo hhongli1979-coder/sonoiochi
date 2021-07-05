@@ -43,25 +43,33 @@ class UnifyFormatPass : public Pass {
   }
   bool Run(const FuncGraphPtr &func_graph) override;
   bool RunOnlyForShape(const FuncGraphPtr &func_graph);
+  bool RunOnlyForBasicProcess(const FuncGraphPtr &func_graph, bool main_graph);
+  STATUS InsertPostTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
+  STATUS InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm,
+                            bool is_infershape = true);
+  STATUS GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm, bool before,
+                     size_t index = 0, bool is_infershape = true);
 
  private:
+  bool RunDoFixFormat(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  AnfNodePtr GenNewInputWithoutShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                     const std::vector<int> &perm, bool before, size_t index);
+  bool DoFixFormat(const FuncGraphPtr &func_graph);
+  bool RunNodeInferShape(const FuncGraphPtr &func_graph);
   bool JudgeAllOpsCanInfer(const FuncGraphPtr &func_graph);
   bool ResetFuncGraph(const FuncGraphPtr &func_graph);
-  bool BasicProcess(const FuncGraphPtr &func_graph, bool main_graph);
+  bool BasicProcess(const FuncGraphPtr &func_graph, bool main_graph, bool is_infer_shape = true);
   bool DecreaseTransposeForSingleOp(const FuncGraphPtr &func_graph);
   bool DecreaseTransposeForMultiOp(const FuncGraphPtr &func_graph);
   bool TransTransFusion(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   STATUS PostTransposeFusion(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm, bool before,
-                     size_t index = 0);
+
   void GetTransNodeFormatType(const CNodePtr &cnode, TransTypePair *trans_info);
   STATUS HandleGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS HandleGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  STATUS HandleGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool is_infer_shape = true);
   STATUS HandleGraphMultiNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                               std::set<CNodePtr> *visit_transposes);
-  STATUS InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
   STATUS InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, TransTypePair *trans_insert_info);
-  STATUS InsertPostTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
   void SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
   void ResetSubGraphInput();
   void SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
@@ -74,6 +82,8 @@ class UnifyFormatPass : public Pass {
   std::set<AnfNodePtr> pre_insert_trans_;
   std::set<AnfNodePtr> post_insert_trans_;
   std::unordered_map<FuncGraphPtr, std::vector<AnfNodePtr>> sub_inputs_map_;
+  bool is_infer_shape_ = true;
+  std::unordered_map<std::string, std::vector<int>> outputs_format_;
 };
 }  // namespace opt
 }  // namespace mindspore

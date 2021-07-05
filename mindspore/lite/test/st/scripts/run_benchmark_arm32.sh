@@ -62,7 +62,6 @@ while getopts "r:m:d:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
     esac
 done
 
@@ -100,7 +99,6 @@ else
     echo "Run converter failed"
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
-    exit 1
 fi
 
 # Write benchmark result to temp file
@@ -130,7 +128,6 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp16" ]
     if [[ ${Run_armv82_a32_fp16_status} != 0 ]];then
         echo "Run_armv82_a32_fp16 failed"
         cat ${run_armv82_a32_fp16_log_file}
-        isFailed=1
     fi
 fi
 if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" ]]; then
@@ -142,7 +139,6 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" ]
     if [[ ${Run_arm32_status} != 0 ]];then
         echo "Run_arm32 failed"
         cat ${run_arm32_log_file}
-        isFailed=1
     fi
 fi
 

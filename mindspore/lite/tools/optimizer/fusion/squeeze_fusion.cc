@@ -26,9 +26,17 @@ const BaseRef SqueezeFusion::DefinePattern() const {
   auto bn_mean_var = std::make_shared<CondVar>(IsParamNode);
   auto bn_variable_var = std::make_shared<CondVar>(IsParamNode);
   auto bn_other_var = std::make_shared<SeqVar>();
-  VectorRef bn_ref = VectorRef({bn_var, squeeze_var, bn_mean_var, bn_variable_var, bn_other_var});
+
+  auto transpose_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
+  auto transpose_param = std::make_shared<CondVar>(IsParamNode);
+  VectorRef trans_ref_1 = VectorRef({transpose_var, squeeze_var, transpose_param});
+
+  VectorRef bn_ref = VectorRef({bn_var, trans_ref_1, bn_mean_var, bn_variable_var, bn_other_var});
   auto act_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  VectorRef act_ref = VectorRef({act_var, bn_ref});
+  auto transpose_var_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
+  auto transpose_param_2 = std::make_shared<CondVar>(IsParamNode);
+  VectorRef trans_ref_2 = VectorRef({transpose_var_2, bn_ref, transpose_param_2});
+  VectorRef act_ref = VectorRef({act_var, trans_ref_2});
   auto unsqueeze_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimUnsqueeze>);
   return VectorRef({unsqueeze_var, act_ref});
 }
@@ -46,11 +54,19 @@ const AnfNodePtr SqueezeFusion::Process(const FuncGraphPtr &func_graph, const An
   if (CheckIfCNodeIsNull(act_node->cast<CNodePtr>()) != lite::RET_OK) {
     return nullptr;
   }
-  auto bn_node = act_node->cast<CNodePtr>()->input(1);
+  auto trans_node_1 = act_node->cast<CNodePtr>()->input(1);
+  if (CheckIfCNodeIsNull(trans_node_1->cast<CNodePtr>()) != lite::RET_OK) {
+    return nullptr;
+  }
+  auto bn_node = trans_node_1->cast<CNodePtr>()->input(1);
   if (CheckIfCNodeIsNull(bn_node->cast<CNodePtr>()) != lite::RET_OK) {
     return nullptr;
   }
-  auto squeeze_node = bn_node->cast<CNodePtr>()->input(1);
+  auto trans_node_2 = bn_node->cast<CNodePtr>()->input(1);
+  if (CheckIfCNodeIsNull(trans_node_2->cast<CNodePtr>()) != lite::RET_OK) {
+    return nullptr;
+  }
+  auto squeeze_node = trans_node_2->cast<CNodePtr>()->input(1);
   if (CheckIfCNodeIsNull(squeeze_node->cast<CNodePtr>()) != lite::RET_OK) {
     return nullptr;
   }

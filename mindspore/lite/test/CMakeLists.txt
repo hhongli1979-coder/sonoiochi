@@ -216,6 +216,8 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/tf_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/onnx_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/squeeze_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/transpose_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/trans_trans_fusion.cc
             ${LITE_DIR}/tools/optimizer/graph/add_tensor_array.cc
             ${LITE_DIR}/tools/optimizer/graph/conv1d_weight_expanding_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc

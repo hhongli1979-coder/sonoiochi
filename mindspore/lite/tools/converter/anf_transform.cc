@@ -66,6 +66,8 @@
 #include "tools/optimizer/parallel/parallel_pass.h"
 #include "include/registry/pass_registry.h"
 #include "tools/optimizer/fisson/multi_conv_split_pass.h"
+#include "tools/optimizer/fusion/transpose_fusion.h"
+#include "tools/optimizer/fusion/trans_trans_fusion.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -81,6 +83,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   if (!config->trainModel) {
     // remove quantdtype when awaretraining
     fusion_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TransTransFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TransposeFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ReshapeReshapeFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
     auto conv_bn_pass = std::make_shared<opt::ConvBatchNormFusion>();

@@ -18,6 +18,7 @@
 #include <memory>
 #include <vector>
 #include <regex>
+#include "tools/optimizer/graph/unify_format_pass.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/import/primitive_adjust.h"
 #include "tools/converter/import/mindir_adjust.h"
@@ -196,6 +197,12 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto format_pass = std::make_shared<opt::UnifyFormatPass>();
+  format_pass->Init(lite::converter::FmkType_MS, flag.trainModel);
+  if (!format_pass->RunOnlyForBasicProcess(func_graph, true)) {
+    MS_LOG(ERROR) << "Run format pass failed.";
     return nullptr;
   }
   if ((status = WeightFormatTransform(func_graph)) != RET_OK) {

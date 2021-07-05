@@ -28,7 +28,6 @@ SET PACKAGE_PATH=%PACKAGE_PATH:"=%\windows_x64\%INSTRUCTION%
 IF NOT %errorlevel% == 0 (
     echo "Decompression of runtime tool fail!"
     SET RET_CODE=1
-    goto run_eof
 )
 
 for /f %%i in ('dir /b %PACKAGE_PATH%\mindspore-lite-*.zip') do set PACKAGE_NAME=%%i
@@ -64,8 +63,6 @@ for /f "tokens=1-2 delims= " %%i in (%MODEL_CONFIG%) do (
         echo "Run converter for model (TYPE_ID=!TYPE_ID!) !MODEL_NAME!.!SUFFIX! : pass!"
     ) ELSE (
         echo "Run converter for model (TYPE_ID=!TYPE_ID!) !MODEL_NAME!.!SUFFIX! : fail!"
-        SET RET_CODE=1
-        goto run_eof
     )
 )
 
@@ -95,8 +92,6 @@ for /f "tokens=1-2 delims= " %%i in (%MODEL_CONFIG%) do (
         echo "Run benchmark for model (TYPE_ID=!TYPE_ID!) !MODEL_NAME!.!SUFFIX! : pass!"
     ) ELSE (
         echo "Run benchmark for model (TYPE_ID=!TYPE_ID!) !MODEL_NAME!.!SUFFIX! : fail!"
-        SET RET_CODE=1
-        goto run_eof
     )
 )
 

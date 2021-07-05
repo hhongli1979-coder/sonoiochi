@@ -21,7 +21,7 @@ while getopts "r:m:d:e:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
+         ;;
     esac
 done
 
@@ -34,7 +34,7 @@ if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" |
     arm64_status=$?
     if [[ $arm64_status -ne 0 ]]; then
       echo "Run arm64 failed"
-      exit 1
+
     fi
     # run codegen
     sh $cur_path/scripts/run_benchmark_codegen.sh -r $release_path -m $models_path -d $device_id -e "arm64_codegen"
@@ -48,13 +48,13 @@ if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_fp32" |
     arm64_status=$?
     if [[ $arm64_status -ne 0 ]]; then
       echo "Run arm64 train failed"
-      exit 1
+
     fi
     sh $cur_path/scripts/run_net_train.sh -T -r $release_path -m ${models_path}/../../models_train -d $device_id -e "arm64_train" -c ${cur_path}/../config/models_ms_transfer.cfg
     arm64_status=$?
     if [[ $arm64_status -ne 0 ]]; then
       echo "Run arm64 transferLearning failed"
-      exit 1
+
     fi
 fi
 
@@ -64,7 +64,7 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" |
     arm32_status=$?
     if [[ $arm32_status -ne 0 ]]; then
       echo "Run arm32 failed"
-      exit 1
+
     fi
     # run codegen
     sh $cur_path/scripts/run_benchmark_codegen.sh -r $release_path -m $models_path -d $device_id -e "arm32_codegen"
@@ -78,13 +78,13 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" |
     arm32_status=$?
     if [[ $arm32_status -ne 0 ]]; then
       echo "Run arm32 train failed"
-      exit 1
+
     fi
     sh $cur_path/scripts/run_net_train.sh -T -r $release_path -m ${models_path}/../../models_train -d $device_id -e "arm32_train" -c ${cur_path}/../config/models_ms_transfer.cfg
     arm32_status=$?
     if [[ $arm32_status -ne 0 ]]; then
       echo "Run arm32 transferLearning failed"
-      exit 1
+
     fi
 fi
 
@@ -93,7 +93,7 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
     gpu_status=$?
     if [[ $gpu_status -ne 0 ]]; then
       echo "Run gpu failed"
-      exit 1
+
     fi
 fi
 
@@ -102,7 +102,7 @@ if [[ $backend == "all" || $backend == "npu" ]]; then
     npu_status=$?
     if [[ $npu_status -ne 0 ]]; then
       echo "Run npu failed"
-      exit 1
+
     fi
 fi
 
@@ -112,7 +112,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backen
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run x86 failed"
-      exit 1
+
     fi
     # run codegen
     sh $cur_path/scripts/run_benchmark_codegen.sh -r $release_path -m $models_path -e "x86_codegen"
@@ -126,13 +126,13 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backen
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run x86 train failed"
-      exit 1
+
     fi
     sh $cur_path/scripts/run_net_train.sh -T -r $release_path -m ${models_path}/../../models_train -e "x86_train" -c ${cur_path}/../config/models_ms_transfer.cfg
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run x86 transferLearning failed"
-      exit 1
+
     fi
 fi
 
@@ -141,6 +141,5 @@ if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
     hi3516_status=$?
     if [[ $hi3516_status -ne 0 ]]; then
       echo "Run nnie hi3516 failed"
-      exit 1
     fi
 fi
