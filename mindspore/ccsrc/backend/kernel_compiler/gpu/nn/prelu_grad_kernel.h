@@ -53,8 +53,13 @@ class PReLUGpuGradKernel : public GpuKernel {
     T *dw_collector_addr = GetDeviceAddress<T>(workspace, 0);
     T *reduce_workspace_addr = GetDeviceAddress<T>(workspace, 1);
 
-    PReluChannelSharedGrad(input_size_ / sizeof(T), dy_addr, x_addr, w_addr, dx_addr, dw_collector_addr,
-                           reinterpret_cast<cudaStream_t>(stream_ptr));
+    if (channel_shared_) {
+      PReluChannelSharedGrad(input_size_ / sizeof(T), dy_addr, x_addr, w_addr, dx_addr, dw_collector_addr,
+                             reinterpret_cast<cudaStream_t>(stream_ptr));
+    } else {
+      PReluGrad(input_size_ / sizeof(T), weight_size_ / sizeof(T), spatial_count_, dy_addr, x_addr, w_addr, dx_addr,
+                dw_collector_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+    }
 
     if (data_type_ == CUDNN_DATA_DOUBLE) {
       T alpha = static_cast<T>(1.0f);
@@ -105,6 +110,10 @@ class PReLUGpuGradKernel : public GpuKernel {
     if (is_null_input_) {
       MS_LOG(WARNING) << "PReLUGpuBwdKernel input is null.";
     }
+    // expand input_shape to 4d
+    for (size_t i = input_shape.size(); i < 4; ++i) {
+      input_shape.push_back(1);
+    }
     for (size_t i = 0; i < input_shape.size(); ++i) {
       input_size_ *= input_shape[i];
     }
@@ -118,10 +127,6 @@ class PReLUGpuGradKernel : public GpuKernel {
       weight_size_ *= dim;
     }
     channel_shared_ = (weight_shape[0] == 1);
-    if (!channel_shared_) {
-      MS_LOG(WARNING)
-        << "PReLUGpuBwdKernel shares weight for all channels, but the given weight tensor has more than one element.";
-    }
 
     spatial_count_ = 1;
     if (channel_last_) {
