@@ -48,6 +48,7 @@ using RealToFormalNode = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>
 // 1. First input of node is a cnode.
 // 2. First input of node is a funcgraph value node.
 bool IsCallNode(const AnfNodePtr &node);
+bool IsSubCallNode(const AnfNodePtr &node);
 
 // Check whether the parameter is a weight. In the control flow, weight is passed to the subgraph, and in the subgraph,
 // it is determined whether it is a weight.

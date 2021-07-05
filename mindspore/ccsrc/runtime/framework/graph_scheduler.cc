@@ -2003,18 +2003,67 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     // Before link data arrow, parameters of the call node in switch-call need to be add to the switch actor.
     if (inputs[0]->isa<CNode>()) {
       if (IsCallNode(inputs[0])) {
-        const auto &sub_cnode = inputs[0]->cast<CNodePtr>();
-        inputs = sub_cnode->inputs();
-      }
+        const auto &sub_call_cnode = inputs[0]->cast<CNodePtr>();
+        const auto &sub_inputs = sub_call_cnode->inputs();
+        if (AnfAlgo::CheckPrimitiveType(sub_inputs[0], prim::kPrimSwitchLayer)) {
+          auto actor = FetchActor(sub_inputs[0]->DebugString());
+          MS_EXCEPTION_IF_NULL(actor);
+          auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
-      auto actor = FetchActor(inputs[0]->DebugString());
-      MS_EXCEPTION_IF_NULL(actor);
-      auto switch_actor = dynamic_cast<SwitchActor *>(actor);
-      for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
-        if (HasAbstractMonad(inputs[i])) {
-          continue;
+          for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
+            switch_actor->AddCommonInput(inputs[i]);
+          }
         }
-        switch_actor->AddCommonInput(inputs[i]);
+      } else if (IsSubCallNode(cnode)) {
+        auto actor = FetchActor(inputs[0]->DebugString());
+        MS_EXCEPTION_IF_NULL(actor);
+        auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+
+        const auto &tuple_node = inputs[0]->cast<CNodePtr>()->input(kSwitchLayerBranchPos);
+        const auto &tuple_inputs = tuple_node->cast<CNodePtr>()->inputs();
+
+        FuncGraphPtr func_graph = nullptr;
+        for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
+          size_t pre_real_parameter_num = 0;
+          if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
+            pre_real_parameter_num = (tuple_inputs[i]->cast<CNodePtr>()->inputs().size() - kPartialInputStartPos);
+            func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]->cast<CNodePtr>()->input(kPartialFuncGraphPos));
+          } else {
+            func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
+          }
+          const auto parameters = func_graph->parameters();
+          const auto &output = func_graph->output();
+          if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
+            const auto &sub_partial_inputs = output->cast<CNodePtr>()->inputs();
+
+            for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
+              const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
+              const auto &iter = find(parameters.begin(), parameters.end(), real_partial_input);
+              for (const auto &sub_parameter : sub_parameters) {
+                MS_LOG(WARNING) << "hello boy *********************************** check switch input src  node:"
+                                << AnfAlgo::GetNodeDebugString(sub_parameter);
+              }
+              if ((iter != parameters.end()) && (iter - parameters.begin() >= pre_real_parameter_num) &&
+                  (iter - parameters.begin() <
+                   SizeToInt(pre_real_parameter_num + inputs.size() - kCallInputStartPos))) {
+                size_t pos = iter - parameters.begin() - pre_real_parameter_num + kCallInputStartPos;
+                MS_LOG(WARNING) << "hello boy ************************** switch actor add sub call input,actor"
+                                << switch_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(inputs[pos]);
+                switch_actor->AddSingleInput(inputs[pos], i - 1);
+              }
+            }
+          }
+        }
+      } else {
+        auto actor = FetchActor(inputs[0]->DebugString());
+        MS_EXCEPTION_IF_NULL(actor);
+        auto switch_actor = dynamic_cast<SwitchActor *>(actor);
+        for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+          if (HasAbstractMonad(inputs[i])) {
+            continue;
+          }
+          switch_actor->AddCommonInput(inputs[i]);
+        }
       }
     }
   }

@@ -80,6 +80,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void Initialize(const ControlNodeParserPtr &parser);
   // Add input for all branches.
   void AddCommonInput(const AnfNodePtr &node);
+  void AddSingleInput(const AnfNodePtr &node, size_t branch) { AddInput(node, branch); }
   // Fetch the input position of the data node.
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 

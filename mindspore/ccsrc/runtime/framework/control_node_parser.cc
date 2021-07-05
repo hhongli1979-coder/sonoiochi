@@ -541,6 +541,37 @@ bool IsCallNode(const AnfNodePtr &node) {
   return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
 }
 
+bool IsSubCallNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  const auto inputs = node->cast<CNodePtr>()->inputs();
+
+  if (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
+    return false;
+  }
+
+  const auto &switch_layer_inputs = inputs[0]->cast<CNodePtr>()->inputs();
+  const auto tuple_inputs = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
+  if (tuple_inputs.size() <= kMakeTupleInputStartPos) {
+    return false;
+  }
+
+  FuncGraphPtr func_graph = nullptr;
+  if (AnfAlgo::CheckPrimitiveType(tuple_inputs[kMakeTupleInputStartPos], prim::kPrimPartial)) {
+    const auto &func_graph_node = tuple_inputs[kMakeTupleInputStartPos]->cast<CNodePtr>()->input(kPartialFuncGraphPos);
+    func_graph = GetValueNode<FuncGraphPtr>(func_graph_node);
+  } else if (tuple_inputs[kMakeTupleInputStartPos]->isa<ValueNode>() &&
+             IsValueNode<FuncGraph>(tuple_inputs[kMakeTupleInputStartPos])) {
+    func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[kMakeTupleInputStartPos]);
+  }
+
+  const auto &output = func_graph->output();
+  return AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial) ||
+         (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output));
+}
+
 std::vector<AnfNodePtr> FetchAllRealInputNodeByParameter(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> parameters;
   const auto real_node = AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
