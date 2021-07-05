@@ -89,9 +89,9 @@ def run_e2e_dump():
     time.sleep(5)
     assert len(os.listdir(dump_file_path)) == 5
     if context.get_context("device_target") == "Ascend":
-        output_name = "Add.Add-op1.0.0.*.output.0.DefaultFormat.npy"
+        output_name = "Add.Add-op0.0.0.*.output.0.DefaultFormat.npy"
     else:
-        output_name = "Add.Add-op3.0.0.*.output.0.DefaultFormat.npy"
+        output_name = "Add.Add-op2.0.0.*.output.0.DefaultFormat.npy"
     output_path = glob.glob(dump_file_path + output_name)[0]
     real_path = os.path.realpath(output_path)
     output = np.load(real_path)

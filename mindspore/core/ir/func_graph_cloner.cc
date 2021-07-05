@@ -91,9 +91,6 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   new_node->CloneCNodeInfo(old_node);
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_node->set_scope(scope);
-  if (IsParallelConsiderCNode(old_node) && new_node->scope() == kDefaultScope) {
-    new_node->set_fullname_with_scope(old_node->fullname_with_scope());
-  }
   repl_node_[old_node] = new_node;
   nodes_.emplace_back(old_node, new_node);
 }

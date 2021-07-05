@@ -843,15 +843,15 @@ void Pipeline::Run(const std::string &phase_s) {
         user_graph = graph;
         std::string base_name = GetBaseNameForIR(SizeToLong(i), action.first);
 
-        // generate IR file in dot format, which can be converted to svg file using graphviz dot command
+        // Generate IR file in dot format, which can be converted to svg file using graphviz dot command.
         draw::Draw(base_name + ".dot", graph);
-        // generate IR file in human readable format
-        if (i == actions_.size() - 1) {
-          DumpIR(base_name + ".ir", graph, false, kWholeStack);
+        // Generate IR file in human readable format.
+        if (i > (actions_.size() - 3)) {
+          DumpIR(base_name + ".ir", graph, true, kWholeStack);
         } else {
           DumpIR(base_name + ".ir", graph, false, kTopStack);
         }
-        // generate IR file in a heavily commented format, which can also be reloaded
+        // Generate IR file in a heavily commented format, which can also be reloaded.
         ExportIR(base_name + ".dat", graph);
       }
       i++;
