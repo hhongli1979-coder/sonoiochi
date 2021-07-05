@@ -21,7 +21,7 @@ endif()
 # Options that can be configured through environment variables or manually
 set(MSLITE_GPU_BACKEND "" CACHE STRING "enable gpu backend, \
     only arm64 support opencl, only x86_64 support tensorrt, opencl/vulkan/cuda/tensorrt/off")
-option(MSLITE_ENABLE_NPU "enable npu, only arm64 or arm32 support" off)
+option(MSLITE_ENABLE_NPU "enable npu, only arm64 or arm32 support" on)
 option(MSLITE_ENABLE_TRAIN "enable train" on)
 option(MSLITE_ENABLE_SSE "enable SSE instruction set, only x86_64 support" off)
 option(MSLITE_ENABLE_AVX "enable AVX instruction set, only x86_64 support" off)
