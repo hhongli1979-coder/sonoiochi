@@ -592,7 +592,7 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
             MS_LOG(WARNING) << "hello boy *********************************** fetch funcgraph:"
                             << GetValueNode<FuncGraphPtr>(func_graph_node)->ToString();
           } else if (IsValueNode<FuncGraph>(func_graph->output())) {
-            func_graphs.emplace_back(func_graph->output());
+            func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(func_graph->output()));
           } else {
             func_graphs.emplace_back(func_graph);
           }
@@ -604,7 +604,7 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
             MS_LOG(WARNING) << "hello boy *********************************** fetch funcgraph:"
                             << GetValueNode<FuncGraphPtr>(func_graph_node)->ToString();
           } else if (IsValueNode<FuncGraph>(func_graph->output())) {
-            func_graphs.emplace_back(func_graph->output());
+            func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(func_graph->output()));
           } else {
             func_graphs.emplace_back(func_graph);
           }
