@@ -30,36 +30,110 @@
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
 #include "ir/dtype/type.h"
+#include "runtime/dev.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
+#include "backend/kernel_compiler/tbe/tbe_json_creator.h"
 #include "securec/include/securec.h"
+#include "utils/json_operation_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace tbe {
-constexpr auto kCceKernelMeta = "./kernel_meta/";
+constexpr auto kCceKernelMeta = "kernel_meta/";
 constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
+constexpr auto kSOC_VERSION = "SOC_VERSION";
+constexpr auto kBuildRes = "build_result";
+constexpr auto kTUNE_BANK_PATH = "TUNE_BANK_PATH";
+constexpr auto kTUNE_DUMP_PATH = "TUNE_DUMP_PATH";
 
 uintptr_t KernelManager::kernel_stub_gen_ = 0;
 std::unordered_map<string, KernelMetaPtr> KernelManager::info_table_ = {};
 
+std::string TbeUtils::GetBankPath() {
+  // tune bank path
+  auto save_path = common::GetEnv(kTUNE_BANK_PATH);
+  char real_path[PATH_MAX] = {0};
+  if (!save_path.empty()) {
+    if (realpath(save_path.c_str(), real_path)) {
+      save_path = real_path;
+      return save_path;
+    }
+    MS_LOG(EXCEPTION) << "Invalid env TUNE_BANK_PATH, path : " << save_path;
+  }
+  return "./";
+}
+
+std::string TbeUtils::GetTuneDumpPath() {
+  // tune dump path
+  // TODO(xxx): xxx
+  auto save_path = common::GetEnv(kTUNE_DUMP_PATH);
+  char real_path[PATH_MAX] = {0};
+  if (!save_path.empty()) {
+    if (realpath(save_path.c_str(), real_path)) {
+      save_path = real_path;
+      return save_path;
+    }
+    MS_LOG(EXCEPTION) << "Invalid env kTUNE_DUMP_PATH, path : " << save_path;
+  }
+  return "./";
+}
+
+std::string CommonFunOfPath(const std::string &save_path) {
+  std::string res_path = "./";
+  char real_path[PATH_MAX] = {0};
+  if (!save_path.empty()) {
+    if (realpath(save_path.c_str(), real_path)) {
+      res_path = real_path;
+    }
+    MS_LOG(EXCEPTION) << "Invalid env kTUNE_DUMP_PATH, path : " << save_path;
+  }
+  return res_path;
+}
+
+std::tuple<std::string, std::string, std::string, std::string, uint32_t> TbeUtils::GetCompileConfigPaths() {
+  // path for <op_debug_dir, op_bank_path, mdl_bank_path, op_compiler_cache_dir, op_compiler_cache_mode>
+  // WARNING!!!!  DO NOT CHANGE THE OUTPUT ORDER, JUST "APPEND" IF YOU NEED ADD SOME OTHERS CONFIG
+  // TODO(all_config_dir): all_config_dir
+  static auto op_debug_path = CommonFunOfPath(common::GetEnv("OP_DEBUG_PATH"));
+  static auto op_bank_path = CommonFunOfPath(common::GetEnv("OP_BANK_PATH"));
+  static auto mdl_bank_path = CommonFunOfPath(common::GetEnv("MDL_BANK_PATH"));
+  static auto op_compiler_cache_dir = CommonFunOfPath(common::GetEnv("OP_COMPILER_CACHE_DIR"));
+  static const uint32_t op_compiler_cache_mode = 0;
+  return {op_debug_path, op_bank_path, mdl_bank_path, op_compiler_cache_dir, op_compiler_cache_mode};
+}
+
 void TbeUtils::GenSocInfo(nlohmann::json *soc_info_json) {
   MS_EXCEPTION_IF_NULL(soc_info_json);
   std::list<int64_t> list;
+  auto tune_info = GetTuneMode();
+  auto paths = GetCompileConfigPaths();
+  (*soc_info_json)["socVersion"] = GetSocVersion();
+  (*soc_info_json)["autoTilingMode"] = std::get<0>(tune_info);
+  (*soc_info_json)["offlineTune"] = std::get<1>(tune_info);
+  (*soc_info_json)["deviceId"] = std::to_string(std::get<2>(tune_info));
   (*soc_info_json)["coreNum"] = "";
   (*soc_info_json)["coreType"] = "";
   (*soc_info_json)["l1Fusion"] = "false";
   (*soc_info_json)["l2Fusion"] = "false";
+  (*soc_info_json)["op_bank_update"] = false;
   (*soc_info_json)["l2Mode"] = "2";
-  (*soc_info_json)["op_debug_level"] = "";
+  (*soc_info_json)["op_debug_level"] = "0";
   (*soc_info_json)["op_impl_mode"] = "";
+  (*soc_info_json)["op_debug_dir"] = std::get<0>(paths);            // todo
+  (*soc_info_json)["op_bank_path"] = std::get<1>(paths);            // todo
+  (*soc_info_json)["mdl_bank_path"] = std::get<2>(paths);           // todo
+  (*soc_info_json)["op_compiler_cache_dir"] = std::get<3>(paths);   // todo
+  (*soc_info_json)["op_compiler_cache_mode"] = std::get<4>(paths);  // todo
+  (*soc_info_json)["vector_fp_ceiling"] = "";
   (*soc_info_json)["op_impl_mode_list"] = list;
 }
 
 void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info) {
   char real_path[PATH_MAX] = {0};
-  std::string path = kCceKernelMeta + json_name + kInfoSuffix;
+  auto paths = GetCompileConfigPaths();
+  std::string path = std::get<0>(paths) + kCceKernelMeta + json_name + kInfoSuffix;
   if (path.size() >= PATH_MAX) {
     MS_LOG(ERROR) << "File path: " << path << "is too long.";
     return;
@@ -91,21 +165,23 @@ void TbeUtils::LoadCache() {
   static bool has_load = false;
   if (!has_load) {
     auto bin_map = KernelMeta::GetInstance();
-    if (!bin_map->ReadIndex(kCceKernelMeta)) {
-      MS_LOG(INFO) << "Cache initialize failed[" << kCceKernelMeta << "]";
+    auto paths = GetCompileConfigPaths();
+    auto path = std::get<0>(paths) + kCceKernelMeta;
+    if (!bin_map->ReadIndex(path)) {
+      MS_LOG(INFO) << "Cache initialize failed[" << path << "]";
     }
     has_load = true;
   }
 }
 
-KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const std::string &processor) {
+KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name) {
   // search cache.
   KernelMeta *bin_map = KernelMeta::GetInstance();
   if (bin_map == nullptr) {
     MS_LOG(INFO) << "kernel cache is invalid.";
     return nullptr;
   }
-  return bin_map->GetKernelPack(kernel_name, processor);
+  return bin_map->GetKernelPack(kernel_name);
 }
 
 KernelPackPtr TbeUtils::InsertCache(const std::string &kernel_name, const std::string &processor) {
@@ -113,7 +189,7 @@ KernelPackPtr TbeUtils::InsertCache(const std::string &kernel_name, const std::s
   if (processor != kProcessorAiCore) {
     MS_LOG(EXCEPTION) << "process type should be aicore, actually is: " << processor;
   }
-  return SearchCache(kernel_name, processor);
+  return SearchCache(kernel_name);
 }
 
 int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buffer, void **module, const string &magic,
@@ -245,7 +321,126 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
   return true;
 }
 
-KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const std::string &processor) {
+void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
+  auto json_creator = std::make_shared<mindspore::kernel::BuildTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  nlohmann::json kernel_json;
+  if (!json_creator->GenJson(node, &kernel_json)) {
+    MS_LOG(WARNING) << "Gen kernel json failed [" << node->fullname_with_scope() << "]";
+    *get_flag = false;
+    return;
+  }
+  auto json_name = json_creator->GetJsonName();
+  auto paths = GetCompileConfigPaths();
+  std::string path = std::get<0>(paths) + kCceKernelMeta + json_name + kJsonSuffix;
+  if (path.size() > PATH_MAX) {
+    MS_LOG(WARNING) << "File path: " << path << "is too long.";
+    *get_flag = false;
+    return;
+  }
+  nlohmann::json read_new_json;
+  std::ifstream file(path.c_str());
+  std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  if (!ParseJson(ori_file, &read_new_json)) {
+    MS_LOG(EXCEPTION) << "Parse compile info error.";
+  }
+  *compile_info = read_new_json[kBuildRes].get<std::string>();
+  file.close();
+  file.clear();
+  MS_LOG(INFO) << "Get compile info from json file success";
+}
+
+void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {
+  MS_LOG(INFO) << "Save compile info to json file start. [" << json_name << "], value: " << build_res;
+  auto paths = GetCompileConfigPaths();
+  std::string path = std::get<0>(paths) + kCceKernelMeta + json_name + kJsonSuffix;
+  if (path.size() > PATH_MAX) {
+    MS_LOG(WARNING) << "File path: " << path << "is too long.";
+    *save_flag = false;
+    return;
+  }
+  nlohmann::json save_new_json;
+  std::ifstream file(path.c_str());
+  std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  if (!ParseJson(ori_file, &save_new_json)) {
+    MS_LOG(EXCEPTION) << "Parse compile info error.";
+  }
+  file.close();
+  file.clear();
+  save_new_json[kBuildRes] = build_res;
+  std::ofstream file_write;
+  file_write.open(path);
+  if (!file_write.is_open()) {
+    MS_LOG(WARNING) << "Create info file failed. [" << path << "]";
+    *save_flag = false;
+    return;
+  }
+  auto info = save_new_json.dump();
+  file_write << info << std::endl;
+  file_write.close();
+  file_write.clear();
+  MS_LOG(INFO) << "Save compile info to json file success";
+}
+
+std::tuple<std::string, bool, uint32_t> TbeUtils::GetTuneMode() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto tune_mode = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
+  auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  bool offline = false;
+  std::string offline_tune = common::GetEnv("ENABLE_TUNE_DUMP");  //
+  if (!offline_tune.empty()) {
+    for (size_t j = 0; j < offline_tune.length(); j++) {
+      offline_tune[j] = tolower(offline_tune[j]);
+    }
+    if (!(offline_tune == "true" || offline_tune == "false")) {
+      MS_LOG(EXCEPTION) << "The value of ENABLE_TUNE_DUMP must be 'true' or 'false'";
+    }
+    if (offline_tune == "false") {
+      offline = false;
+    } else if (offline_tune == "true") {
+      offline = true;
+    }
+  }
+  return {tune_mode, offline, device_id};
+}
+
+std::string TbeUtils::GetSocVersion() {
+  // Get default soc version.
+  static std::string version;
+  if (version.empty()) {
+    const int kSocVersionLen = 50;
+    char soc_version[kSocVersionLen] = {0};
+    auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "GetSocVersion failed.";
+    }
+    // Get soc version from env value.
+    const char *soc_version_env = nullptr;
+    std::string str_soc_version_env = common::GetEnv(kSOC_VERSION);
+    if (!str_soc_version_env.empty()) {
+      soc_version_env = common::SafeCStr(str_soc_version_env);
+    }
+    if (soc_version_env != nullptr) {
+      if (std::strcmp(soc_version, soc_version_env) != 0) {
+        MS_LOG(DEBUG) << "Detected the env SOC_VERSION, so the SocVersion will be changed to " << str_soc_version_env
+                      << ".";
+        ret = rtSetSocVersion(soc_version_env);
+        if (ret != RT_ERROR_NONE) {
+          MS_LOG(EXCEPTION) << "SetSocVersion failed, errorno: " << ret;
+        }
+        version = soc_version_env;
+        return soc_version_env;
+      }
+    }
+    version = soc_version;
+  }
+  return version;
+}
+
+KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name) {
   KernelPackPtr ret = nullptr;
   // 1. pack has been created
   auto kernel_pack_iter = kernel_pack_map_.find(kernel_name);
@@ -256,7 +451,7 @@ KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const st
     std::string cce_json = kCceKernelMeta;
     (void)cce_json.append(kernel_name).append(kJsonSuffix);
     ret = std::make_shared<KernelPack>();
-    if (!ret->LoadKernelMeta(cce_json, processor)) {
+    if (!ret->LoadKernelMeta(cce_json)) {
       MS_LOG(INFO) << "Read cache json and bin file failed[" << cce_json << "]";
       return nullptr;
     }

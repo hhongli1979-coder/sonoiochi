@@ -21,6 +21,7 @@
 #include <vector>
 #include <utility>
 #include <map>
+#include <tuple>
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 
@@ -33,8 +34,6 @@ namespace kernel {
 namespace tbe {
 using std::string;
 using std::vector;
-const std::map<std::string, std::string> opTypeAdapter = {
-  {"ReLUV2", "ReluV2"}, {"ReLU6", "Relu6"}, {"ReLU6Grad", "Relu6Grad"}, {"ReLUGrad", "ReluGrad"}, {"ReLU", "Relu"}};
 
 class TbeUtils {
  public:
@@ -48,7 +47,21 @@ class TbeUtils {
 
   static void GenSocInfo(nlohmann::json *soc_info_json);
 
-  static KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &processor);
+  static std::string GetSocVersion();
+
+  static std::string GetBankPath();
+
+  static std::string GetTuneDumpPath();
+
+  static std::tuple<std::string, std::string, std::string, std::string, uint32_t> GetCompileConfigPaths();
+
+  static void SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag);
+
+  static void GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag);
+
+  static std::tuple<std::string, bool, uint32_t> GetTuneMode();
+
+  static KernelPackPtr SearchCache(const std::string &kernel_name);
 
   static KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor);
 };
@@ -79,7 +92,7 @@ class KernelMeta {
  public:
   static KernelMeta *GetInstance();
   bool ReadIndex(const std::string &bin_dir);
-  KernelPackPtr GetKernelPack(const std::string &kernel_name, const std::string &processor);
+  KernelPackPtr GetKernelPack(const std::string &kernel_name);
 
  private:
   KernelMeta() = default;

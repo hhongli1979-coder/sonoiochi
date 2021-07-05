@@ -1239,6 +1239,36 @@ KernelType AnfRuntimeAlgorithm::GetKernelType(const AnfNodePtr &node) {
   return build_info->kernel_type();
 }
 
+void AnfRuntimeAlgorithm::SetFusionType(const AnfNodePtr &node, const kernel::FusionType &type) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto builder =
+    std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
+  MS_EXCEPTION_IF_NULL(builder);
+  builder->SetFusionType(type);
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
+}
+
+void AnfRuntimeAlgorithm::SetOutputDataDesc(const AnfNodePtr &node, const std::vector<nlohmann::json> &desc) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto builder =
+    std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
+  MS_EXCEPTION_IF_NULL(builder);
+  builder->SetOutputDataDesc(desc);
+}
+
+std::vector<nlohmann::json> AnfRuntimeAlgorithm::GetOutputDataDesc(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
+  if (kernel_info == nullptr) {
+    return {};
+  }
+  auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr) {
+    return {};
+  }
+  return build_info->output_data_desc();
+}
+
 kernel::Processor AnfRuntimeAlgorithm::GetProcessor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
@@ -1253,7 +1283,9 @@ kernel::FusionType AnfRuntimeAlgorithm::GetFusionType(const AnfNodePtr &node) {
   auto kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(build_info);
+  if (build_info == nullptr) {
+    return kernel::FusionType::UNKNOWN_FUSION_TYPE;
+  }
   return build_info->fusion_type();
 }
 

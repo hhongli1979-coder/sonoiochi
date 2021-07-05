@@ -21,6 +21,8 @@
 #include <memory>
 #include <string>
 #include <algorithm>
+#include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
+#include "backend/kernel_compiler/tbe/ascend_kernel_compile.h"
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "debug/anf_ir_dump.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -43,23 +45,6 @@ constexpr size_t kFusionNodeNumThreshold = 2;
 constexpr auto kOpAttrFusionId = "fusion_id";
 
 #ifdef DEBUG
-std::string GetFusionTypeName(const kernel::FusionType &type) {
-  switch (type) {
-    case kernel::FusionType::COMMREDUCE:
-      return "COMMREDUCE";
-    case kernel::FusionType::SEGMENT:
-      return "SEGMENT";
-    case kernel::FusionType::ELEMWISE:
-      return "ELEMWISE";
-    case kernel::FusionType::CONVLUTION:
-      return "CONVLUTION";
-    case kernel::FusionType::OPAQUE:
-      return "OPAQUE";
-    default:
-      return "OPAQUE";
-  }
-}
-
 void DumpFusionScopeInfo(const kernel::FusionScopeInfo &info) {
   MS_LOG(INFO) << "=== Dump FusionScopeInfo start id: " << info.scope_id;
   for (auto &node : info.input_nodes) {
@@ -69,8 +54,8 @@ void DumpFusionScopeInfo(const kernel::FusionScopeInfo &info) {
     MS_LOG(INFO) << "=== Output: " << node->DebugString();
   }
   for (auto &node : info.compute_nodes) {
-    MS_LOG(INFO) << "=== Compute: (" << node->DebugString() << ")-(" << GetFusionTypeName(AnfAlgo::GetFusionType(node))
-                 << ")";
+    MS_LOG(INFO) << "=== Compute: (" << node->DebugString() << ")-("
+                 << mindspore::kekernel::tbe::GetFusionTypeName(AnfAlgo::GetFusionType(node)) << ")";
   }
   MS_LOG(INFO) << "=== Dump FusionScopeInfo end";
 }
@@ -467,7 +452,15 @@ bool UbPatternFusion::FuseBufferFusionPattern(session::KernelGraph *kernel_graph
         buffer_fusion_info.first, buffer_fusion_info.second.full_name, buffer_fusion_info.second.inputs_list,
         buffer_fusion_info.second.anf_nodes, buffer_fusion_info.second.outputs_list);
     });
-  auto kernel_mods = mindspore::kernel::KernelFusion(fusion_scope_infos);
+  std::map<int64_t, kernel::KernelModPtr> kernel_mods;
+  std::string old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
+  if (!old_build.empty()) {
+    kernel_mods = mindspore::kernel::KernelFusion(fusion_scope_infos);
+  } else if (!fusion_scope_infos.empty()) {
+    auto build_manager = kernel::ascend::AscendKernelCompileManager::GetInstance();
+    MS_EXCEPTION_IF_NULL(build_manager);
+    kernel_mods = build_manager->AscendFusionOpCompile(fusion_scope_infos);
+  }
   std::set<int64_t> fusion_ids;
   for (auto &buffer_fusion_info : buffer_fusion_infos) {
     MS_LOG(DEBUG) << "anf node size: " << buffer_fusion_info.second.anf_nodes.size()
