@@ -639,7 +639,6 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
           } else {
             func_graphs.emplace_back(func_graph);
           }
-          func_graphs.emplace_back(func_graph);
         }
       }
     } else if (IsCallNode(cnode)) {
