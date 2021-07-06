@@ -390,13 +390,19 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_datas_num_ != 0) {
     auto data_iter = input_data_.find(context->sequential_num_);
     if (data_iter == input_data_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:0";
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:" << data_iter->second.size();
       return false;
     }
     if (std::any_of(data_iter->second.begin(), data_iter->second.end(),
                     [](const auto &input_stack) { return input_stack.second.empty(); })) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:" << data_iter->second.size();
       return false;
     }
   }
@@ -404,13 +410,19 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_controls_num_ != 0) {
     auto data_iter = input_controls_.find(context->sequential_num_);
     if (data_iter == input_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_controls_num_ << " current input:0";
       return false;
     }
     if (data_iter->second.size() != input_controls_num_) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_controls_num_ << " current input:" << data_iter->second.size();
       return false;
     }
     if (std::any_of(data_iter->second.begin(), data_iter->second.end(),
                     [](const auto &input_stack) { return input_stack.second == 0; })) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_controls_num_ << " current input:" << data_iter->second.size();
       return false;
     }
   }
