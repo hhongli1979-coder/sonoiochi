@@ -737,6 +737,13 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     }
   }
 
+  for (const auto &output : outputs_order) {
+    for (const auto &pos : output.second) {
+      MS_LOG(WARNING) << "hello boy ************************************ output node:"
+                      << AnfAlgo::GetNodeDebugString(output.first.first) << " outpu pos:" << pos;
+    }
+  }
+
   std::vector<std::vector<int64_t> *> tensors_mask;
   std::vector<std::vector<tensor::TensorPtr> *> input_tensors;
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,

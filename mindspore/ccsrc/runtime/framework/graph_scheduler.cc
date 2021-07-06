@@ -2751,6 +2751,8 @@ bool GraphScheduler::CheckActorValid(const ActorSet *actor_set, GraphExecutionSt
 
   // Check the loop count actor.
   const auto &loop_count_actor = actor_set->loop_count_actor_;
+  MS_LOG(WARNING) << "hello boy ***************************************** loop count actor control num:"
+                  << input_controls_num_;
   if ((loop_count_actor != nullptr) &&
       (actor_set->data_source_actors_.size() + actor_set->kernel_actors_.size() + actor_set->copy_actors_.size() > 0)) {
     if (loop_count_actor->input_controls_num_ == 0) {
