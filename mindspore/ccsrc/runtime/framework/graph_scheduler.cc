@@ -3310,6 +3310,7 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
     for (size_t i = 0; i < actor->input_nodes_.size(); ++i) {
       for (const auto &input : actor->input_nodes_) {
         MS_LOG(WARNING) << "hello boy ****************** switch actor:" << actor->GetAID()
+                        << " input num:" << actor->input_nodes_.size()
                         << " input node:" << AnfAlgo::GetNodeDebugString(input.first);
       }
     }
