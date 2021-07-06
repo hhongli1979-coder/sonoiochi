@@ -146,6 +146,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
         cd ./scripts
         sh run_distributed_train.sh [DATASET_PATH] [NUM_OF_DEVICES]
         ```
+
 ### [Inference Process](#content)
 
 - Running on GPU
