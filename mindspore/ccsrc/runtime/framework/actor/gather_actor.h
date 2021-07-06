@@ -56,6 +56,10 @@ class GatherActor : public OpActor<DeviceTensor> {
         gather_aid_(gather_aid),
         local_branch_id_(branch_id) {
     device_contexts_.resize(parameters.size());
+    for (const auto &node : parameters) {
+      MS_LOG(WARNING) << "hello boy ********************************* gather actor:" << name
+                      << " input node:" << AnfAlgo::GetNodeDebugString(node);
+    }
   }
   ~GatherActor() override = default;
 
