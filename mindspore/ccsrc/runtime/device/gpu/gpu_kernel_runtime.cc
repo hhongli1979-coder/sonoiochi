@@ -1100,7 +1100,7 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     {
       size_t size = device_address->size();
       char *dst_addr = new char[size];
-      const auto ret = device_address->SyncDeviceToHost(size, (void *)dst_addr);
+      device_address->SyncDeviceToHost(size, (void *)dst_addr);
       if (kernel_num < 500) {
         std::string name = std::to_string(getpid()) + "/" + AnfAlgo::GetCNodeName(kernel) +
                            "_" + std::to_string(kernel_num) + "_" + std::to_string(i);
