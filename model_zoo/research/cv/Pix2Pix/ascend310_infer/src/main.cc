@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
   context->MutableDeviceInfo().push_back(ascend310);
   mindspore::Graph graph;
   Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
-  if (!FLAGS_fusion_switch_path.empty()){
+  if (!FLAGS_fusion_switch_path.empty()) {
     ascend310->SetFusionSwitchConfigPath(FLAGS_fusion_switch_path);
   }
 
