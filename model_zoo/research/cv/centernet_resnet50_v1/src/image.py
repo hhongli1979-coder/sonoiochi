@@ -123,13 +123,13 @@ def gaussian_radius(det_size, min_overlap=0.7):
     b2 = 2 * (height + width)
     c2 = (1 - min_overlap) * width * height
     sq2 = np.sqrt(b2 ** 2 - 4 * a2 * c2)
-    r2 = (b2 + sq2) / (2*a2)
+    r2 = (b2 + sq2) / (2 * a2)
 
     a3 = 4 * min_overlap
     b3 = -2 * min_overlap * (height + width)
     c3 = (min_overlap - 1) * width * height
     sq3 = np.sqrt(b3 ** 2 - 4 * a3 * c3)
-    r3 = (b3 + sq3) / (2*a3)
+    r3 = (b3 + sq3) / (2 * a3)
     return math.ceil(min(r1, r2, r3))
 
 
