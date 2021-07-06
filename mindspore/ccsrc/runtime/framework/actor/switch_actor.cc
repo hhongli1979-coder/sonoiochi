@@ -500,7 +500,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
     MS_LOG(WARNING) << "hello boy ******************************** switch actor:" << GetAID()
                     << " send data to actor:" << data_arrow->to_op_id_
-                    << "  from index:"<<data_arrow->from_output_index_;
+                    << "  from index:" << data_arrow->from_output_index_ << " to index:" << data_arrow->to_input_index_;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
