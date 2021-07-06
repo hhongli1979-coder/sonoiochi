@@ -59,20 +59,6 @@ architecture. In the following sections, we will introduce how to run the script
 
 After dataset preparation, you can start training and evaluation as follows:
 
-- Running on Ascend
-
-    ```bash
-    # run training example
-    cd ./scripts
-    sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
-
-    # run distributed training example
-    sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
-
-    # run evaluation example
-    sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
-    ```
-
 - Running on GPU
 
     ```bash
@@ -85,71 +71,6 @@ After dataset preparation, you can start training and evaluation as follows:
 
     # run evaluation example
     sh run_eval_gpu.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
-    ```
-
-- ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
-
-    ```python
-    # run standalone training example
-    # (1) Add "config_path='/path_to_code/[DATASET_NAME]_config.yaml'" on the website UI interface.
-    # (2) Perform a or b.
-    #       a. Set "enable_modelarts=True" on [DATASET_NAME]_config.yaml file.
-    #          Set "dataset_path='/cache/data/[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
-    #          Set "data_name='[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
-    #          (option)Set "device_target='GPU'" on [DATASET_NAME]_config.yaml file if run with GPU.
-    #          (option)Set other parameters on [DATASET_NAME]_config.yaml file you need.
-    #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "dataset_path='/cache/data/[DATASET_NAME]'" on the website UI interface.
-    #          Add "data_name='[DATASET_NAME]'" on the website UI interface.
-    #          (option)Set "device_target='GPU'" on the website UI interface if run with GPU.
-    #          (option)Set other parameters on the website UI interface.
-    # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
-    # (4) Set the code directory to "/path/fasttext" on the website UI interface.
-    # (5) Set the startup file to "train.py" on the website UI interface.
-    # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-    # (7) Create your job.
-    #
-    # run evaluation example
-    # (1) Add "config_path='/path_to_code/[DATASET_NAME]_config.yaml'" on the website UI interface.
-    # (2) Perform a or b.
-    #       a. Set "enable_modelarts=True" on [DATASET_NAME]_config.yaml file.
-    #          Set "dataset_path='/cache/data/[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
-    #          Set "data_name='[DATASET_NAME]'" on [DATASET_NAME]_config.yaml file.
-    #          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on [DATASET_NAME]_config.yaml file.
-    #          Set "model_ckpt='/cache/checkpoint_path/model.ckpt'" on [DATASET_NAME]_config.yaml file.
-    #          (option)Set "device_target='GPU'" on [DATASET_NAME]_config.yaml file if run with GPU.
-    #          (option)Set other parameters on [DATASET_NAME]_config.yaml file you need.
-    #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "dataset_path='/cache/data/[DATASET_NAME]'" on the website UI interface.
-    #          Add "data_name='[DATASET_NAME]'" on the website UI interface.
-    #          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
-    #          Add "model_ckpt='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
-    #          (option)Set "device_target='GPU'" on the website UI interface if run with GPU.
-    #          (option)Set other parameters on the website UI interface.
-    # (3) Upload or copy your trained model to S3 bucket.
-    # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
-    # (5) Set the code directory to "/path/fasttext" on the website UI interface.
-    # (6) Set the startup file to "eval.py" on the website UI interface.
-    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-    # (8) Create your job.
-    #
-    # run export example
-    # (1) Add "config_path='/path_to_code/[DATASET_NAME]_config.yaml'" on the website UI interface.
-    # (2) Perform a or b.
-    #       a. Set "enable_modelarts=True" on [DATASET_NAME]_config.yaml file.
-    #          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on [DATASET_NAME]_config.yaml file.
-    #          Set "ckpt_file='/cache/checkpoint_path/model.ckpt'" on [DATASET_NAME]_config.yaml file.
-    #          Set other parameters on [DATASET_NAME]_config.yaml file you need.
-    #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
-    #          Add "ckpt_file='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
-    #          Add other parameters on the website UI interface.
-    # (3) Upload or copy your trained model to S3 bucket.
-    # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
-    # (5) Set the code directory to "/path/fasttext" on the website UI interface.
-    # (6) Set the startup file to "export.py" on the website UI interface.
-    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
-    # (8) Create your job.
     ```
 
 ## [Script Description](#content)
@@ -210,22 +131,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 ### [Training Process](#content)
 
-- Running on Ascend
-
-    - Start task training on a single device and run the shell script
-
-        ```bash
-        cd ./scripts
-        sh run_standalone_train.sh [DATASET_PATH]
-        ```
-
-    - Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
-
-        ```bash
-        cd ./scripts
-        sh run_distributed_train.sh [DATASET_PATH] [RANK_TABLE_PATH]
-        ```
-
 - Running on GPU
 
     - Start task training on a single device and run the shell script
@@ -243,17 +148,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
         ```
 ### [Inference Process](#content)
 
-- Running on Ascend
-
-    - Running scripts for evaluation of FastText. The commdan as below.
-
-        ```bash
-        cd ./scripts
-        sh run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
-        ```
-
-  Note: The `DATASET_PATH` is path to mindrecord. eg. `/dataset_path/*.mindrecord`
-
 - Running on GPU
 
     - Running scripts for evaluation of FastText. The commdan as below.
@@ -262,8 +156,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
         cd ./scripts
         sh run_eval_gpu.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
         ```
-
-  Note: The `DATASET_PATH` is path to mindrecord. eg. `/dataset_path/*.mindrecord`
 
 ## [Model Description](#content)
 
@@ -286,7 +178,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | Loss                     | 0.0067                                                       | 0.0085                                                       |
 | Params (M)               | 22                                                           | 22                                                           |
 | Checkpoint for inference | 254M (.ckpt file)                                            | 254M (.ckpt file)                                            |
-| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 | Parameters               | Ascend                                                       | GPU                                                          |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
@@ -303,7 +194,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | Loss                     | 2.6e-4                                                       | 0.0004                                                       |
 | Params (M)               | 106                                                          | 106                                                          |
 | Checkpoint for inference | 1.2G (.ckpt file)                                            | 1.2G (.ckpt file)                                            |
-| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 | Parameters               | Ascend                                                       | GPU                                                          |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
@@ -320,7 +210,6 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 | Loss                     | 0.062                                                        | 0.002                                                        |
 | Params (M)               | 103                                                          | 103                                                          |
 | Checkpoint for inference | 1.2G (.ckpt file)                                            | 1.2G (.ckpt file)                                            |
-| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 #### Inference Performance
 
