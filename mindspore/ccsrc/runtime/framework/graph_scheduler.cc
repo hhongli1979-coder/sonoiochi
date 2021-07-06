@@ -2202,14 +2202,22 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
   // Fetch all the funcgraph that call node would call.
   const auto cnode = call_node_with_index.first->cast<CNodePtr>();
   std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(cnode);
+  const auto &call_inputs = cnode->inputs();
+  auto switch_node = call_inputs[0];
+  if (IsSubCallNode(call_node_with_index.first)) {
+    MS_LOG(WARNING) << "hello boy *********************************** meet a sub call node";
+    switch_node = call_inputs[0]->cast<CNodePtr>()->input(0);
+  }
+  MS_LOG(WARNING) << "hello boy ************************************** link from switch node:"
+                  << AnfAlgo::GetNodeDebugString(switch_node) << " to actor:" << to_actor->GetAID();
 
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
     MS_LOG(WARNING) << "hello boy *********************************** funcgraph:"<<func_graph->ToString();
     if (func_graph->output()->isa<ValueNode>()) {
-      const auto &call_inputs = cnode->inputs();
-      if (AnfAlgo::CheckPrimitiveType(call_inputs[0], prim::kPrimSwitch)) {
-        const auto &actor_name = call_inputs[0]->DebugString();
+      if (AnfAlgo::CheckPrimitiveType(switch_node, prim::kPrimSwitch) ||
+          AnfAlgo::CheckPrimitiveType(switch_node, prim::kPrimSwitchLayer)) {
+        const auto &actor_name = switch_node->DebugString();
         const auto &actor = FetchActor(actor_name);
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
