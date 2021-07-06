@@ -1252,7 +1252,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
       const auto devcie_tensor_store_key = FetchFrontNodeByBackendNode(from_kernel, graph);
       MS_LOG(WARNING) << "hello boy ******************************* add store key:"
                       << AnfAlgo::GetNodeDebugString(devcie_tensor_store_key) << " to actor:" << to_actor->GetAID();
-      to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, devcie_tensor_store_key.get());
+      to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, real_front_node.first.get());
       return;
     }
 
