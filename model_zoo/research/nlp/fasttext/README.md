@@ -80,7 +80,7 @@ The FastText network script and code result are as follows:
 ```text
 ├── fasttext
   ├── README.md                              // Introduction of FastText model.
-  ├── README-Ch.md                           // Introduction of FastText model in Chinese
+  ├── README-CN.md                           // Introduction of FastText model in Chinese
   ├── src
   │   ├──create_dataset.py                   // Dataset preparation.
   │   ├──fasttext_model.py                   // FastText model architecture.
@@ -137,14 +137,14 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
         ```bash
         cd ./scripts
-        sh run_standalone_train.sh [DATASET_PATH]
+        sh run_standalone_train_gpu.sh
         ```
 
     - Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
 
         ```bash
         cd ./scripts
-        sh run_distributed_train.sh [DATASET_PATH] [NUM_OF_DEVICES]
+        sh run_distribute_train_8p_gpu.sh
         ```
 
 ### [Inference Process](#content)
