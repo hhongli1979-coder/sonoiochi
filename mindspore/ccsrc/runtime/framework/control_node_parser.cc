@@ -572,10 +572,10 @@ bool IsSubCallNode(const AnfNodePtr &node) {
          (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output));
 }
 
-std::vector<AnfNodePtr> FetchAllRealInputNodeByParameter(const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> parameters;
-  const auto real_node = AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
-
+std::vector<KernelWithIndex> FetchAllRealInputNodeByParameter(const KernelWithIndex &node) {
+  std::vector<KernelWithIndex> parameters;
+  const auto &real_node_with_index = AnfAlgo::VisitKernelWithReturnType(node.first, node.second);
+  const auto &real_node = real_node_with_index.first;
   if (real_node->isa<Parameter>()) {
     if (!HasAbstractRef(real_node) && !HasAbstractMonad(real_node)) {
       parameters.emplace_back(real_node);
@@ -585,11 +585,11 @@ std::vector<AnfNodePtr> FetchAllRealInputNodeByParameter(const AnfNodePtr &node)
   } else if (AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
     const auto &inputs = real_node->cast<CNodePtr>()->inputs();
     for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-      const auto &sub_parameters = FetchAllRealInputNodeByParameter(inputs[i]);
+      const auto &sub_parameters = FetchAllRealInputNodeByParameter({inputs[i], 0});
       parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
     }
   } else {
-    parameters.emplace_back(real_node);
+    parameters.emplace_back(real_node_with_index);
   }
   return parameters;
 }
@@ -1250,13 +1250,13 @@ std::vector<AnfNodePtr> FetchInputParameterbyControlNode(const AnfNodePtr &node,
   return parameters;
 }
 
-std::vector<AnfNodePtr> FetchParameterbyKernelGraph(const KernelGraphPtr &graph) {
-  std::vector<AnfNodePtr> parameters;
+std::vector<KernelWithIndex> FetchParameterbyKernelGraph(const KernelGraphPtr &graph) {
+  std::vector<KernelWithIndex> parameters;
   const auto &graph_parameters = graph->input_nodes();
 
   for (const auto &graph_parameter : graph_parameters) {
     const auto &external_front_node = graph->GetFrontAnfByBackendAnf(graph_parameter);
-    const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(graph_parameter).first;
+    const auto &internal_front_node_with_index = graph->GetFrontNodeByInternalParameter(graph_parameter).first;
 
     if (external_front_node == nullptr && internal_front_node == nullptr) {
       MS_LOG(WARNING) << "Invalid parameter of kernel graph, parameter :"
@@ -1264,12 +1264,11 @@ std::vector<AnfNodePtr> FetchParameterbyKernelGraph(const KernelGraphPtr &graph)
       continue;
     }
 
-    const auto &front_node = (external_front_node != nullptr) ? external_front_node : internal_front_node;
+    const auto &front_node_with_index =
+      ((external_front_node != nullptr) ? {external_front_node, 0} : internal_front_node_with_index);
     MS_LOG(WARNING) << "hello boy ************************************* get front node:"
-                    << AnfAlgo::GetNodeDebugString(front_node);
-    const auto real_front_node =
-      AnfAlgo::VisitKernelWithReturnType(front_node, 0, false, {prim::kPrimTupleGetItem}).first;
-    const auto &sub_parameters = FetchAllRealInputNodeByParameter(real_front_node);
+                    << AnfAlgo::GetNodeDebugString(front_node_with_index.first);
+    const auto &sub_parameters = FetchAllRealInputNodeByParameter(front_node_with_index);
     parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
   }
 

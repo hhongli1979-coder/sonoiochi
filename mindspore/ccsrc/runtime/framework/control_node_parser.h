@@ -75,7 +75,7 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node);
 std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node);
 
 // Get parameters in kernel graph.
-std::vector<AnfNodePtr> FetchParameterbyKernelGraph(const KernelGraphPtr &graph);
+std::vector<KernelWithIndex> FetchParameterbyKernelGraph(const KernelGraphPtr &graph);
 
 std::unordered_map<FuncGraphPtr, FuncGraphPtr> FetchAllOutputFuncGraphByCallNode(const AnfNodePtr &node);
 

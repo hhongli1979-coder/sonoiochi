@@ -1165,12 +1165,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
       MS_LOG(WARNING) << "hello boy ******************************************";
       auto actor_name = func_graph->ToString();
-      std::vector<AnfNodePtr> parameters;
+      std::vector<KernelWithIndex> parameters;
       for (const auto &parameter : func_graph->get_inputs()) {
         if (HasAbstractMonad(parameter) || HasAbstractRef(parameter)) {
           continue;
         }
-        parameters.emplace_back(parameter);
+        parameters.emplace_back({parameter, 0});
       }
 
       MS_LOG(WARNING) << "hello boy ******************************************";
@@ -1204,12 +1204,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
     if (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0])) {
       // Collect the parameters.
-      std::vector<AnfNodePtr> parameters;
+      std::vector<KernelWithIndex> parameters;
       for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
         if (HasAbstractMonad(inputs[i]) || (inputs[i]->isa<Parameter>() && HasAbstractRef(inputs[i]))) {
           continue;
         }
-        parameters.emplace_back(inputs[i]);
+        parameters.emplace_back({inputs[i], 0});
       }
 
       auto func_graph = control_node->func_graph();
@@ -2181,12 +2181,11 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     MS_EXCEPTION_IF_NULL(actor);
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
 
-    for (const auto &input_node : gather_actor->data_nodes_) {
+    for (const auto &input_with_index : gather_actor->data_nodes_) {
       const auto &from_func_graph = kernel_graph->GetFuncGraph();
-      const auto &input_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
       MS_LOG(WARNING) << "hello boy *********************************";
       LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, gather_actor,
-                                 gather_actor->FetchDataNodePosition(input_node));
+                                 gather_actor->FetchDataNodePosition(input_with_index));
     }
   }
   LinkBranchArrowForSwitchActor(graph_compiler_info, actor_set);
@@ -2209,7 +2208,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const 
   MS_EXCEPTION_IF_NULL(front_node);
 
   MS_LOG(WARNING) << "hello boy *********************************";
-  auto position = from_actor->FetchDataNodePosition(front_node);
+  auto position = from_actor->FetchDataNodePosition({front_node, 0});
 
   auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
   from_actor->output_data_arrows_.emplace_back(op_arrow);
@@ -2333,7 +2332,7 @@ void GraphScheduler::LinkDataArrowByControlNode(const GraphCompilerInfo &graph_c
     // The actor input is a parameter in gather actor.
     auto from_actor = dynamic_cast<GatherActor *>(actor_name_to_actor_[input_node->func_graph()->ToString()]);
     MS_LOG(WARNING) << "hello boy *********************************";
-    auto position = from_actor->FetchDataNodePosition(input_node);
+    auto position = from_actor->FetchDataNodePosition({input_node, 0});
     auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
     from_actor->output_data_arrows_.emplace_back(op_arrow);
   } else if (IsSwitchActor(input_node)) {
@@ -2653,8 +2652,7 @@ void GraphScheduler::LinkOutputResultArrowForGatherActor(const GraphCompilerInfo
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
 
     for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
-      const auto front_node = gather_actor->data_nodes_[i];
-      auto origin_output_with_index = KernelWithIndex(front_node, 0);
+      const auto origin_output_with_index = gather_actor->data_nodes_[i];
       const auto &iter = graph_compiler_info.origin_outputs_order_.find(origin_output_with_index);
       if (iter == graph_compiler_info.origin_outputs_order_.end()) {
         continue;
@@ -3168,7 +3166,7 @@ void GraphScheduler::DumpGatherActor(const GatherActor *actor, std::ofstream &of
 
   ofs << "\t\tactor input num:" << actor->data_nodes_.size() << "\n";
   for (const auto &node : actor->data_nodes_) {
-    ofs << "\t\t\t" << AnfAlgo::GetNodeDebugString(node) << '\n';
+    ofs << "\t\t\t" << AnfAlgo::GetNodeDebugString(node.first) << "\tindex:" << node.second << '\n';
   }
 
   ofs << "\t\tactor front to backend node:\n";
