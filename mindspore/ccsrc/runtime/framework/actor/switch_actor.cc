@@ -114,6 +114,13 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
         MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(sub_partial);
       }
       const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(sub_partial_inputs[kPartialFuncGraphPos]);
+
+      if (sub_func_graph->output()->isa<ValueNode>()) {
+        MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
+                        << " add value node input:" << AnfAlgo::GetNodeDebugString(sub_func_graph->output());
+        AddInput(sub_func_graph->output(), branch_id);
+        return;
+      }
       branch_func_graph_[branch_id] = sub_func_graph;
 
       const auto &sub_parameters = func_graph->parameters();
@@ -122,13 +129,7 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
         const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
         const auto &iter = find(sub_parameters.begin(), sub_parameters.end(), real_partial_input);
         MS_LOG(WARNING) << "hello boy *********************************** check switch input node:"
-                        << AnfAlgo::GetNodeDebugString(real_partial_input)
-                        << " value1:" << iter - sub_parameters.begin()
-                        << " value2:" << SizeToInt(partial_inputs.size() - kPartialInputStartPos)
-                        << " bool1:" << (iter != sub_parameters.end() ? "true" : "false") << " bool2:"
-                        << (((iter - sub_parameters.begin()) < SizeToInt(partial_inputs.size() - kPartialInputStartPos))
-                              ? "true"
-                              : "false");
+                        << AnfAlgo::GetNodeDebugString(real_partial_input);
         for (const auto &sub_parameter : sub_parameters) {
           MS_LOG(WARNING) << "hello boy *********************************** check switch input src  node:"
                           << AnfAlgo::GetNodeDebugString(sub_parameter);
