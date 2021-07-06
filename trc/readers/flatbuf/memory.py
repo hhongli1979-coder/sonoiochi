@@ -64,6 +64,8 @@ class mem:
 	
 file=open("memory.txt","r")
 m = mem()
+accum = 0
+max_alloc = 0
 map={}
 while True:
 	line = file.readline()
@@ -72,11 +74,17 @@ while True:
 	if not line:
 		break
 	data = line.split()
+	val = int(data[2])
+	val = m.align(val,32)
 	if data[0] == "malloc":
-		map[data[1]] = m.malloc(int(data[2]))
+		map[data[1]] = m.malloc(val)
+		accum += val
+		if max_alloc < accum:
+			max_alloc = accum
 	else:
-		m.free(map[data[1]])	
-print (m.heap)
+		m.free(map[data[1]])
+		accum -= val	
+print (m.heap, max_alloc)
 file.close()	
 
 

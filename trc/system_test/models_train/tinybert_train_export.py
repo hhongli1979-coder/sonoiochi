@@ -149,7 +149,9 @@ label = M.Tensor(np.zeros((4096, 384), np.int32))
 #input_ids = M.Tensor(np.fromfile("../train_io/tinybert_input2.bin",dtype=np.int32),M.int32)
 
 
-
+bert_student_net_cfg.hidden_dropout_prob = 0.0
+bert_student_net_cfg.attention_probs_dropout_prob = 0.0
+#bert_student_net_cfg.compute_type=mstype.float16
 nloss = BertNetworkWithLoss_gd(
     bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
 optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=0, beta1=0.5, beta2=0.7,                 
@@ -164,9 +166,35 @@ _,_,_,y,_ = net.network.bert(input_ids, token_type_id, input_mask)
 print('y[0]=',y[0].shape,y[0].dtype)
 export(net, input_ids, token_type_id, input_mask, label,
        file_name="tinybert_train", file_format='MINDIR')
-saveT(input_ids, '../train_io/tinybert_input2.bin')
-saveT(token_type_id, '../train_io/tinybert_input1.bin')
+saveT(input_ids, '../train_io/tinybert_input1.bin')
+saveT(token_type_id, '../train_io/tinybert_input2.bin')
 saveT(input_mask, '../train_io/tinybert_input4.bin')
 saveT(label, '../train_io/tinybert_input3.bin')
 saveT(y[0],  '../train_io/tinybert_output1.bin')
+word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
+embedding_output = net.network.bert.tinybert_embedding_postprocessor(token_type_id, word_embeddings)
+word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
+token_type_embeddings = net.network.bert.tinybert_embedding_postprocessor.token_type_embedding(token_type_id)
+input=net.network.bert.tinybert_embedding_postprocessor.add(word_embeddings, token_type_embeddings)
+position_embeddings = net.network.bert.tinybert_embedding_postprocessor.full_position_embedding(net.network.bert.tinybert_embedding_postprocessor.position_ids)
+input=net.network.bert.tinybert_embedding_postprocessor.add(input, position_embeddings)
+print('input checksum=',input.asnumpy().flatten().sum())
+print(net.network.bert.tinybert_embedding_postprocessor.use_token_type)
+print(net.network.bert.tinybert_embedding_postprocessor.use_relative_positions)  
+print (embedding_output.shape, embedding_output.asnumpy().flatten().sum())
+print('hidden size={}'.format(bert_student_net_cfg.hidden_size))
+layer_norm=M.nn.LayerNorm((bert_student_net_cfg.hidden_size,))
+out=layer_norm(input)
+saveT(out,"out.bin")
+print('out checksum=',out.asnumpy().flatten().sum())
+mean = input.asnumpy().mean(axis=2)
+var = input.asnumpy().var(axis=2)
+deno = 1.0/(np.sqrt(var + 1e-7))
+print(mean.shape)
+print(var.shape)
+print('mean=',mean.flatten()[0:100])
+print('var=', var.flatten()[0:100])
+print('deno=',deno.flatten()[0:100])
+
+
 #saveInOut("../train_io/tiny_bert", x, label, net, epoch=epoch_num)

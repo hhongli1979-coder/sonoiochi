@@ -3,6 +3,7 @@
 #include <string>
 #include <queue>
 #include <algorithm>
+#include <cstdlib>
 #include <getopt.h>
 #include <map>
 
@@ -18,27 +19,34 @@ static const std::string g_empty = "";
 bool g_verbose = false;
 
 template <typename T>
-void PrintTensorVal(const Tensor *tensor, int size) {
+void PrintTensorVal(const Tensor *tensor, int size, int length=0) {
   const T *data = reinterpret_cast<const T *>(tensor->data()->data());
   for (int i = 0; i < size; i++) std::cout << data[i] << " ";
   std::cout << "\n";
+  T sum = 0;
+  if (length > 0) {
+  for (int i = 0; i< length; i++) {
+    sum += data[i];
+  }
+  std::cout << "checksum:" << sum << "\n";
+  }
 }
 
-std::string fmt_str(int fmt) {
-  switch (fmt) {
-    case Format_NCHW:
-      return "nchw";
-    case Format_NHWC:
-      return "nhwc";
-    case Format_CKHW:
-      return "ckhw";
-    case Format_KHWC:
-      return "khwc";
-    case Format_KCHW:
-      return "kchw";
-    default:
-      return std::to_string(fmt);
-  }
+  std::string fmt_str(int fmt) {
+    switch (fmt) {
+      case Format_NCHW:
+        return "nchw";
+      case Format_NHWC:
+        return "nhwc";
+      case Format_CKHW:
+        return "ckhw";
+      case Format_KHWC:
+        return "khwc";
+      case Format_KCHW:
+        return "kchw";
+      default:
+        return std::to_string(fmt);
+    }
 }
 
 const std::string &QuantizationType(int type) {
@@ -104,6 +112,20 @@ static bool is_input(const MetaGraph *graph, int num) {
 
 std::string tensor_name(const MetaGraph *graph, int index) { return graph->allTensors()->Get(index)->name()->str(); }
 
+std::string tensor_dimention(const MetaGraph *graph, int index) {
+  std::string dim_str;
+  const Tensor *tensor = graph->allTensors()->Get(index);
+  if (tensor->dims()) {
+    size_t length = tensor->dims()->size();
+    for (int i = 0; i < length - 1; i++) {
+      dim_str += std::to_string(tensor->dims()->Get(i)) + "x";
+    }
+    if (length > 0) {
+      dim_str += std::to_string(tensor->dims()->Get(length - 1));
+    }
+  }
+  return dim_str;
+}
 std::string trim(std::string name) { return name.substr(name.find_last_of("/") + 1); }
 
 void createDot(const MetaGraph *graph, std::fstream &outs) {
@@ -131,9 +153,12 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
         outs << "\"" << tensor_name(graph, in) << "\" [shape=box " << color << " label=\"" << in << "\\n"
              << fmt_str(graph, in) << "\"]\n";
         outs << "\"" << tensor_name(graph, in) << "\"";
-      } else
+      } else {
         outs << "\"" << it->second << "\"";
-      outs << "->\"" << node_name << "\" [label=\"" << in << "\"]\n";
+      }
+      outs << "->\"" << node_name << "\" [label=\"" << in << " "
+           << "[" << tensor_dimention(graph, in) << "]"
+           << "\"]\n";
     }
     // find all output without node
     for (int j = 0; j < node->outputIndex()->size(); j++) {
@@ -193,11 +218,12 @@ void printTensor(const Tensor *tensor) {
   }
   std::cout << "\n";
   int size = (tensor->data()) ? tensor->data()->size() : 0;
-  int min = std::min(size / static_cast<int>(sizeof(float)), 10);
+  int length = size / static_cast<int>(sizeof(float));
+  int min = std::min(length, 10);
   std::cout << "size: " << size << std::endl;
   switch (tensor->dataType()) {
     case mindspore::kNumberTypeFloat32:
-      PrintTensorVal<float>(tensor, min);
+      PrintTensorVal<float>(tensor, min, length);
       break;
     case mindspore::kNumberTypeInt8:
       PrintTensorVal<int8_t>(tensor, min);

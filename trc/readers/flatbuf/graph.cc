@@ -139,7 +139,7 @@ void Graph::MemoryTest1(const std::vector<const CNode *> &nodes, std::string fil
       tensor_refcount[t_idx] -= 1;
       if ((t->nodeType() == 2) && (tensor_refcount[t_idx] == 0)) {
         d1.Free(tensor_size(t));
-        dumpfile << "free " << t->name()->c_str() << " :" << tensor_size(t) << "\n";
+        dumpfile << "free " << t->name()->c_str() << " " << tensor_size(t) << "\n";
       }
     }
   }
