@@ -578,7 +578,7 @@ std::vector<KernelWithIndex> FetchAllRealInputNodeByParameter(const KernelWithIn
   const auto &real_node = real_node_with_index.first;
   if (real_node->isa<Parameter>()) {
     if (!HasAbstractRef(real_node) && !HasAbstractMonad(real_node)) {
-      parameters.emplace_back(real_node);
+      parameters.emplace_back(real_node_with_index);
     }
   } else if (HasAbstractMonad(real_node)) {
     return parameters;

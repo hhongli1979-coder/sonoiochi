@@ -1170,7 +1170,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         if (HasAbstractMonad(parameter) || HasAbstractRef(parameter)) {
           continue;
         }
-        parameters.emplace_back({parameter, 0});
+        parameters.push_back({parameter, 0});
       }
 
       MS_LOG(WARNING) << "hello boy ******************************************";
@@ -1209,7 +1209,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         if (HasAbstractMonad(inputs[i]) || (inputs[i]->isa<Parameter>() && HasAbstractRef(inputs[i]))) {
           continue;
         }
-        parameters.emplace_back({inputs[i], 0});
+        parameters.push_back({inputs[i], 0});
       }
 
       auto func_graph = control_node->func_graph();
