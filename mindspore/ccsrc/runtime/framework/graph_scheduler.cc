@@ -2635,64 +2635,6 @@ void GraphScheduler::LinkBranchArrowForGatherActor(const GraphCompilerInfo &grap
   }
 }
 
-void GraphScheduler::LinkOutputResultArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info,
-                                                         const ActorSet *actor_set) {
-  MS_EXCEPTION_IF_NULL(actor_set);
-  OutputActor *to_actor = actor_set->output_actor_.get();
-  MS_EXCEPTION_IF_NULL(to_actor);
-
-  for (const auto &func_graph_to_branch_id : graph_compiler_info.control_node_parser_->func_graph_to_branch_id_) {
-    if (func_graph_to_branch_id.second == kMainBranchID) {
-      continue;
-    }
-
-    const auto &func_graph = func_graph_to_branch_id.first;
-    auto actor = FetchActor(func_graph->ToString());
-    MS_EXCEPTION_IF_NULL(actor);
-    auto gather_actor = dynamic_cast<GatherActor *>(actor);
-
-    for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
-      const auto origin_output_with_index = gather_actor->data_nodes_[i];
-      const auto &iter = graph_compiler_info.origin_outputs_order_.find(origin_output_with_index);
-      if (iter == graph_compiler_info.origin_outputs_order_.end()) {
-        continue;
-      }
-
-      for (auto &output_position : iter->second) {
-        auto op_arrow = std::make_shared<DataArrow>(i, to_actor->GetAID(), output_position);
-        gather_actor->output_result_arrows_.emplace_back(op_arrow);
-        const auto &backend_nodes = gather_actor->front_to_backend_parameter_[front_node];
-        if (backend_nodes.empty()) {
-          MS_LOG(EXCEPTION) << "No backend node for data node:" << AnfAlgo::GetNodeDebugString(front_node);
-        }
-
-        const auto &backend_node = backend_nodes[0].first;
-        if (backend_node->isa<Parameter>()) {
-          std::string actor_name = graph_compiler_info.name_ + "_HostDSActor";
-          auto ds_op_actor = FetchActor(actor_name);
-          MS_EXCEPTION_IF_NULL(ds_op_actor);
-          auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(ds_op_actor);
-          MS_EXCEPTION_IF_NULL(host_ds_actor);
-
-          const auto &data_nodes = host_ds_actor->data_nodes_;
-          const auto &node_iter = find(data_nodes.begin(), data_nodes.end(), backend_node);
-          if (node_iter == data_nodes.end()) {
-            MS_LOG(EXCEPTION) << "Cannot find backend node in host data source actor, node:"
-                              << AnfAlgo::GetNodeDebugString(backend_node);
-          }
-          to_actor->device_contexts_[output_position] = host_ds_actor->device_contexts_[node_iter - data_nodes.begin()];
-        } else {
-          auto actor_base = FetchActor(backend_node->fullname_with_scope());
-          MS_EXCEPTION_IF_NULL(actor_base);
-          auto kernel_actor = dynamic_cast<KernelActor *>(actor_base);
-          MS_EXCEPTION_IF_NULL(kernel_actor);
-          to_actor->device_contexts_[output_position] = kernel_actor->device_context_;
-        }
-      }
-    }
-  }
-}
-
 bool GraphScheduler::CheckActorValid(const ActorSet *actor_set, GraphExecutionStrategy strategy) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   // Check the data source actors.

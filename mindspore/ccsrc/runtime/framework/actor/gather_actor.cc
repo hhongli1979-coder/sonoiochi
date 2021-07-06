@@ -45,7 +45,7 @@ void GatherActor::Init() {
 size_t GatherActor::FetchDataNodePosition(const KernelWithIndex &data_node) const {
   const auto &iter = find(data_nodes_.begin(), data_nodes_.end(), data_node);
   if (iter == data_nodes_.end()) {
-    MS_LOG(EXCEPTION) << "Data node: " << AnfAlgo::GetNodeDebugString(data_node)
+    MS_LOG(EXCEPTION) << "Data node: " << AnfAlgo::GetNodeDebugString(data_node.first) << " index:" << data_node.second
                       << " is not exist in gather actor:" << GetAID();
   }
   return iter - data_nodes_.begin();
