@@ -58,6 +58,7 @@ class ClipByNorm(nn.Cell):
     Returns:
         Tuple of Tensors, gradients after clip.
     """
+
     def __init__(self, clip_norm=1.0):
         super(ClipByNorm, self).__init__()
         self.hyper_map = ops.HyperMap()
@@ -86,6 +87,7 @@ class GradScale(nn.Cell):
     Returns:
         Tuple of Tensors, gradients after rescale.
     """
+
     def __init__(self):
         super(GradScale, self).__init__()
         self.hyper_map = ops.HyperMap()
@@ -104,6 +106,7 @@ class ClipByValue(nn.Cell):
     Returns:
         Tensor, output after clip.
     """
+
     def __init__(self):
         super(ClipByValue, self).__init__()
         self.min = ops.Minimum()
@@ -125,6 +128,7 @@ class GatherFeature(nn.Cell):
     Returns:
         Tensor, feature at spectified position
     """
+
     def __init__(self, enable_cpu_gather=True):
         super(GatherFeature, self).__init__()
         self.tile = ops.Tile()
@@ -171,6 +175,7 @@ class TransposeGatherFeature(nn.Cell):
     Returns:
         Tensor, feature at spectified position
     """
+
     def __init__(self):
         super(TransposeGatherFeature, self).__init__()
         self.shape = ops.Shape()
@@ -198,6 +203,7 @@ class Sigmoid(nn.Cell):
     Returns:
         Tensor, feature after sigmoid and clip.
     """
+
     def __init__(self):
         super(Sigmoid, self).__init__()
         self.cast = ops.Cast()
@@ -205,7 +211,7 @@ class Sigmoid(nn.Cell):
         self.sigmoid = nn.Sigmoid()
         self.clip_by_value = ops.clip_by_value
 
-    def construct(self, x, min_value=1e-4, max_value=1-1e-4):
+    def construct(self, x, min_value=1e-4, max_value=1 - 1e-4):
         x = self.sigmoid(x)
         dt = self.dtype(x)
         x = self.clip_by_value(x, self.cast(ops.tuple_to_array((min_value,)), dt),
@@ -224,6 +230,7 @@ class FocalLoss(nn.Cell):
     Returns:
         Tensor, focal loss.
     """
+
     def __init__(self, alpha=2, beta=4):
         super(FocalLoss, self).__init__()
         self.alpha = alpha
@@ -268,6 +275,7 @@ class GHMCLoss(nn.Cell):
     Returns:
         Tensor, GHM loss for classification.
     """
+
     def __init__(self, bins=10, momentum=0.0):
         super(GHMCLoss, self).__init__()
         self.bins = bins
@@ -299,7 +307,7 @@ class GHMCLoss(nn.Cell):
     def construct(self, out, target):
         """GHM loss for classification"""
         g = self.abs(out - target)
-        g = self.expand_dims(g, 0) # (1, b, c, h, w)
+        g = self.expand_dims(g, 0)  # (1, b, c, h, w)
 
         pos_inds = self.cast(self.equal(target, 1.0), mstype.float32)
         tot = self.max(self.reduce_sum(pos_inds, ()), 1.0)
@@ -349,6 +357,7 @@ class GHMRLoss(nn.Cell):
     Returns:
         Tensor, GHM loss for regression.
     """
+
     def __init__(self, bins=10, momentum=0.0, mu=0.02):
         super(GHMRLoss, self).__init__()
         self.bins = bins
@@ -384,7 +393,7 @@ class GHMRLoss(nn.Cell):
         diff = out - target
         # gradient length
         g = self.abs(diff / self.sqrt(self.mu * self.mu + diff * diff))
-        g = self.expand_dims(g, 0) # (1, b, c, h, w)
+        g = self.expand_dims(g, 0)  # (1, b, c, h, w)
 
         pos_inds = self.cast(self.equal(target, 1.0), mstype.float32)
         tot = self.max(self.reduce_sum(pos_inds, ()), 1.0)
@@ -422,7 +431,7 @@ class GHMRLoss(nn.Cell):
         return ghmr_loss
 
 
-class RegLoss(nn.Cell): #reg_l1_loss
+class RegLoss(nn.Cell):  # reg_l1_loss
     """
     Warpper for regression loss.
 
@@ -432,6 +441,7 @@ class RegLoss(nn.Cell): #reg_l1_loss
     Returns:
         Tensor, regression loss.
     """
+
     def __init__(self, mode='l1'):
         super(RegLoss, self).__init__()
         self.reduce_sum = ops.ReduceSum()
@@ -467,6 +477,7 @@ class RegWeightedL1Loss(nn.Cell):
     Returns:
         Tensor, regression loss.
     """
+
     def __init__(self):
         super(RegWeightedL1Loss, self).__init__()
         self.reduce_sum = ops.ReduceSum()
@@ -543,6 +554,7 @@ class CenterNetPolynomialDecayLR(LearningRateSchedule):
     Returns:
         Tensor, learning rate in time.
     """
+
     def __init__(self, learning_rate, end_learning_rate, warmup_steps, decay_steps, power):
         super(CenterNetPolynomialDecayLR, self).__init__()
         self.warmup_flag = False
@@ -581,6 +593,7 @@ class CenterNetMultiEpochsDecayLR(LearningRateSchedule):
     Returns:
         Tensor, learning rate in time.
     """
+
     def __init__(self, learning_rate, warmup_steps, multi_epochs, steps_per_epoch, factor=10):
         super(CenterNetMultiEpochsDecayLR, self).__init__()
         self.warmup_flag = False
@@ -619,6 +632,7 @@ class MultiEpochsDecayLR(LearningRateSchedule):
     Returns:
         Tensor, learning rate.
     """
+
     def __init__(self, learning_rate, multi_epochs, steps_per_epoch, factor=10):
         super(MultiEpochsDecayLR, self).__init__()
         if not isinstance(multi_epochs, (list, tuple)):

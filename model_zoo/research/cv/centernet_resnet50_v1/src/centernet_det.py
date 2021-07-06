@@ -30,7 +30,6 @@ from src.utils import FocalLoss, RegLoss
 from src.decode import DetectionDecode
 from src.config import dataset_config as data_cfg
 from src.resnet50 import ResNetFea, ResidualBlock
-from mindspore.ops import Print
 
 
 def _generate_feature(cin, cout, kernel_size, head_name, head_conv=0):

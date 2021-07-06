@@ -26,10 +26,12 @@ from .config import dataset_config as data_cfg
 from .config import eval_config as eval_cfg
 from .image import get_affine_transform, affine_transform
 
+
 def coco_box_to_bbox(box):
     """convert height/width to position coordinates"""
     bbox = np.array([box[0], box[1], box[0] + box[2], box[1] + box[3]], dtype=np.float32)
     return bbox
+
 
 def resize_image(image, anns, width, height):
     """resize image to specified scale"""

@@ -32,6 +32,7 @@ from src.visual import visual_image
 _current_dir = os.path.dirname(os.path.realpath(__file__))
 cv2.setNumThreads(0)
 
+
 class COCOHP(ds.Dataset):
     """
     Encapsulation class of COCO datast.
@@ -46,6 +47,7 @@ class COCOHP(ds.Dataset):
     Returns:
         Prepocessed training or testing dataset for CenterNet network.
     """
+
     def __init__(self, data_opt, run_mode="train", net_opt=None, enable_visual_image=False, save_path=None):
         self._data_rng = np.random.RandomState(123)
         self.data_opt = data_opt

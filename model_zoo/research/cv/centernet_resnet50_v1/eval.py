@@ -50,6 +50,7 @@ parser.add_argument("--save_result_dir", type=str, default="", help="The path to
 
 args_opt = parser.parse_args()
 
+
 def predict():
     """
     Predict function
@@ -63,7 +64,7 @@ def predict():
 
     logger.info("Begin creating {} dataset".format(args_opt.run_mode))
     coco = COCOHP(dataset_config, run_mode=args_opt.run_mode, net_opt=net_config,
-                  enable_visual_image=(args_opt.visual_image == "true"), save_path=args_opt.save_result_dir,)
+                  enable_visual_image=(args_opt.visual_image == "true"), save_path=args_opt.save_result_dir, )
     coco.init(args_opt.data_dir, keep_res=eval_config.keep_res)
     dataset = coco.create_eval_dataset()
 
@@ -150,6 +151,7 @@ def run_eval(gt_anno, pred_anno):
     coco_eval.evaluate()
     coco_eval.accumulate()
     coco_eval.summarize()
+
 
 if __name__ == "__main__":
     predict()

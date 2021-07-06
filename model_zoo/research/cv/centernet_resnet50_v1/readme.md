@@ -144,9 +144,10 @@ bash scripts/run_standalone_eval_ascend.sh [DEVICE_ID] [RUN_MODE] [DATA_DIR] [LO
 ```path
 .
 ├── cv
-    ├── centernet_det
+    ├── centernet_resnet50_v1
         ├── train.py                     // training scripts
         ├── eval.py                      // testing and evaluation outputs
+        ├── export.py                    // export CenterNet mindir model
         ├── README.md                    // descriptions about CenterNet
         ├── scripts
         │   ├── ascend_distributed_launcher
@@ -164,7 +165,7 @@ bash scripts/run_standalone_eval_ascend.sh [DEVICE_ID] [RUN_MODE] [DATA_DIR] [LO
             ├──dataset.py                // generate dataloader and data processing entry
             ├──config.py                 // centernet unique configs
             ├──decode.py                 // decode the head features
-            ├──resnet50.py              // resnet50 backbone
+            ├──resnet50.py               // resnet50 backbone
             ├──utils.py                  // auxiliary functions for train, to log and preload
             ├──image.py                  // image preprocess functions
             ├──post_process.py           // post-process functions after decode in inference

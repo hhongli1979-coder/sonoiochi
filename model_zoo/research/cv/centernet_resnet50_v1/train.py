@@ -47,7 +47,7 @@ parser.add_argument("--need_profiler", type=str, default="false", choices=["true
 parser.add_argument("--profiler_path", type=str, default=" ", help="The path to save profiling data")
 parser.add_argument("--epoch_size", type=int, default="1", help="Epoch size, default is 1.")
 parser.add_argument("--train_steps", type=int, default=-1, help="Training Steps, default is -1,"
-                    "i.e. run all steps according to epoch number.")
+                                                                "i.e. run all steps according to epoch number.")
 parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
 parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
 parser.add_argument("--enable_save_ckpt", type=str, default="true", choices=["true", "false"],
