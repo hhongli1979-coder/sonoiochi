@@ -2206,7 +2206,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
   auto switch_node = call_inputs[0];
   MS_LOG(WARNING) << "hello boy **************************************** call node:"
                   << AnfAlgo::GetNodeDebugString(cnode);
-  if (IsSubCallNode(call_node_with_index.first)) {
+  if (IsCallNode(switch_node)) {
     MS_LOG(WARNING) << "hello boy *********************************** meet a sub call node";
     switch_node = call_inputs[0]->cast<CNodePtr>()->input(0);
   }
