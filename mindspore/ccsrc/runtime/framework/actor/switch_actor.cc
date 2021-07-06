@@ -489,7 +489,8 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
-
+    MS_LOG(WARNING) << "hello boy ******************************** switch actor:" << GetAID()
+                    << " send data to actor:" << data_arrow->to_op_id_;
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 

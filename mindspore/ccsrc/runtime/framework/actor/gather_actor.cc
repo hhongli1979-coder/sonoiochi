@@ -180,7 +180,7 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
 
   for (const auto &node : data_nodes_) {
-    MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+    MS_LOG(WARNING) << "hello boy ************************************** gather actor:" << GetAID()
                     << " input node:" << AnfAlgo::GetNodeDebugString(node.first);
   }
   // Fetch input data.
