@@ -116,7 +116,7 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
     - 单卡运行
 
         ```bash
-        train.py [--data_path DATASET] [--data_name DATANAME][--is_distributed 0]
+        train.py [--data_path DATASET] [--data_name DATANAME][--device_target 'GPU'][--is_distributed 0]
         ```
 
         选项
@@ -137,7 +137,7 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
     - 多GPU环境下8P训练用法
 
         ```bash
-        mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
+        mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME][--device_target 'GPU'][--is_distributed 1]
         ```
 
         选项
