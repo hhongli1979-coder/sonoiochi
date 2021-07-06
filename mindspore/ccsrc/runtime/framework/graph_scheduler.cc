@@ -2030,7 +2030,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
 
           for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
             MS_LOG(WARNING) << "hello boy ************************** switch actor add common call input,actor:"
-                            << switch_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(inputs[pos]);
+                            << switch_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(inputs[i]);
             switch_actor->AddCommonInput(inputs[i]);
           }
         }
