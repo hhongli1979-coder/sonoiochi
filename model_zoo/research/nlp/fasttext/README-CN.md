@@ -133,6 +133,7 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
         cd ./scripts
         sh run_standalone_train_gpu.sh [DATASET_PATH]
         ```
+
     - 多GPU环境下8P训练用法
 
         ```bash
