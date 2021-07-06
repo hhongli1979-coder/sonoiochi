@@ -494,6 +494,11 @@ void GraphScheduler::Initialize() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
+  // Local maps and vectors clear.
+  graph_output_to_actor_.clear();
+  front_node_to_actor_.clear();
+  copy_actors_.clear();
+
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
   if (graph_compiler_info.graphs_.size() == 0) {
     MS_LOG(EXCEPTION) << "The number of graphs is zero.";
@@ -502,10 +507,14 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
+  MS_LOG(ERROR) << "lzy_log begin PersistDeviceTensor";
   PersistDeviceTensor(graph_compiler_info);
   auto strategy = graph_compiler_info.strategy_;
+  MS_LOG(ERROR) << "lzy_log begin build";
   const auto &actor_set = Build(graph_compiler_info);
+  MS_LOG(ERROR) << "lzy_log begin CacheGraphOutputToActor";
   CacheGraphOutputToActor(graph_compiler_info);
+  MS_LOG(ERROR) << "lzy_log begin link";
   Link(actor_set.get(), graph_compiler_info);
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;

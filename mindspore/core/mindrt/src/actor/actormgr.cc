@@ -174,6 +174,8 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> &&msg, bool remot
 
 AID ActorMgr::Spawn(ActorReference &actor, bool shareThread, bool start) {
   actorsMutex.lock();
+
+  MS_LOG(ERROR) << "lzy_log spawn actor name:" << actor->GetAID().Name().c_str();
   if (actors.find(actor->GetAID().Name()) != actors.end()) {
     actorsMutex.unlock();
     MS_LOG(ERROR) << "The actor's name conflicts,name:" << actor->GetAID().Name().c_str();

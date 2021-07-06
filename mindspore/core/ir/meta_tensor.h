@@ -130,6 +130,7 @@ class MetaTensor : public Value {
   // param shape The shape of the tensor.
   // return The shape's size.
   size_t set_shape(const ShapeVector &shape) {
+    MS_LOG(ERROR) << "lzy_log set shape of tensor";
     this->shape_ = shape;
     return shape_.size();
   }

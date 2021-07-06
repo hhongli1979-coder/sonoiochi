@@ -164,9 +164,11 @@ void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
   if (iter == parameters.end()) {
     (*input_tensor).emplace_back(nullptr);
+    MS_LOG(ERROR) << "lzy_log tensor is nullptr ";
     return;
   }
   auto position = iter - parameters.begin();
+  MS_LOG(ERROR) << "lzy_log tensor is not nullptr ";
   PushInputTensor(args[position], input_tensor);
 }
 
@@ -264,6 +266,7 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
   if (pynative_mode) {
+    MS_LOG(ERROR) << "lzy_log run by single op";
     exe_session->RunOpsInGraph(g, inputs, &outputs);
   } else {
     exe_session->RunGraphAsync(g, inputs, &outputs);
@@ -349,6 +352,11 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  ms_execution_mode_ = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  real_execution_mode_ = ms_execution_mode_;
+
   // Compile root graph.
   graph_id_to_device_context_.clear();
   control_nodes_.clear();
@@ -365,10 +373,8 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph_);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  const bool graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
-  if (graph_mode) {
+  if (real_execution_mode_ == kGraphMode) {
+    MS_LOG(ERROR) << "lzy_log transform graph";
     // Transform graph to actor DAG, and schedule the actor DAG.
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
@@ -383,10 +389,13 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_partition_);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
 
+  bool contain_multi_target;
   // Split graph to segments.
-  const auto &segments = graph_partition_->Partition(func_graph);
+  const auto &segments = graph_partition_->Partition(func_graph, &contain_multi_target);
   MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size:" << segments.size();
-
+  MS_LOG(ERROR) << "lzy_log contain multi: " << contain_multi_target;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
   // Foreach the segments to compile graph.
   for (const auto &segment : segments) {
     MS_EXCEPTION_IF_NULL(segment);
@@ -409,8 +418,21 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
       AnfNodePtrList outputs;
       std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
 
+      // There will be more than one kernel graph in heterogenous scenario in a ms function of PyNative Mode.
+      if (contain_multi_target && ms_execution_mode_ == kPynativeMode) {
+        MS_LOG(ERROR) << "lzy_log set pynative to graph";
+        real_execution_mode_ = kGraphMode;
+        context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+      }
+
       // Compile graph.
       auto graph_id = graph_compiler_->CompileGraph(segment->nodes_, outputs, device_context);
+
+      if (ms_execution_mode_ != real_execution_mode_) {
+        context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, ms_execution_mode_);
+        MS_LOG(ERROR) << "lzy_log set back to pynative";
+      }
+
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
       // Compile the cut node.
@@ -425,6 +447,7 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
 const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                                              const std::vector<int64_t> *tensors_mask,
                                              std::vector<tensor::TensorPtr> *input_tensors) {
+  MS_LOG(ERROR) << "lzy_log begin compile single op";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   // Get the device context.
   const auto &device_context =
@@ -437,6 +460,7 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   // The actor set name: graph_id + single operator name.
   std::string actor_info = std::to_string(graph_id) + "_" + op_run_info.op_name;
   if (single_op_cache_hit) {
+    MS_LOG(ERROR) << "lzy_log begin compile single op cache hit";
     auto iter = actor_to_graph_compiler_info_.find(actor_info);
     if (iter == actor_to_graph_compiler_info_.end()) {
       MS_LOG(EXCEPTION) << "Can not find graph compiler info for actor set: " << actor_info;
@@ -447,7 +471,9 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   graph_info_to_device_context_.clear();
   graph_info_to_device_context_[graph_info] = device_context;
 
+  MS_LOG(ERROR) << "lzy_log begin ConstructGraphCompilerInfo";
   auto graph_compiler_info = ConstructGraphCompilerInfo(actor_info, tensors_mask, input_tensors);
+  MS_LOG(ERROR) << "lzy_log begin Transform";
   const auto actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   graph_compiler_info->input_tensors_.clear();
@@ -632,12 +658,14 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
     std::map<AnfNodePtr, size_t> parameter_index;
     GraphOutputInfo graph_output_info;
     graph_output_info.graph_outputs = outputs;
+    MS_LOG(ERROR) << "lzy_log begin GetParamAndOutputIndex";
     graph_compiler_->GetParamAndOutputIndex(graph, inputs[graph_index], outputs, &parameter_index,
                                             &graph_output_info.output_indexes);
 
     std::map<KernelWithIndex, size_t> cnode_ref_count;
     auto iter = cnode_ref_counts_.find(graph->graph_id());
     if (iter == cnode_ref_counts_.end()) {
+      MS_LOG(ERROR) << "lzy_log begin CalculateRefCount";
       graph_compiler_->CalculateRefCount(graph, &cnode_ref_count);
       cnode_ref_counts_.emplace(graph->graph_id(), cnode_ref_count);
     } else {
@@ -668,9 +696,11 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
         RunControlOperator(graph, kernel, &input_tensor_info.input_tensors, &op_outputs);
       }
 
+      MS_LOG(ERROR) << "lzy_log begin UpdateRefCount";
       graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
 
       graph_output_info.graph_output_tensors.clear();
+      MS_LOG(ERROR) << "lzy_log begin RecoverGraphOutput";
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
 
       // Save grad node to Bucket
@@ -709,6 +739,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     std::vector<tensor::TensorPtr> input_tensor;
     for (const auto &input_node : kernel_graph->input_nodes()) {
       const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
+      MS_LOG(ERROR) << "lzy_log front node is nullptr : " << (front_node == nullptr);
       PushTensor(args, origin_parameters, front_node, &input_tensor);
     }
     input_tensors.emplace_back(input_tensor);
@@ -720,16 +751,18 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   // Get inputs of control node which come from the host actor.
   const auto &control_node_parameters = graph_compiler_info.control_node_parser_->GetControlNodeParameter();
   for (const auto &parameter : control_node_parameters) {
+    MS_LOG(ERROR) << "lzy_log run into control flow";
     PushTensor(args, origin_parameters, parameter, &input_tensor);
   }
   input_tensors.emplace_back(input_tensor);
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
-  auto ms_context = MsContext::GetInstance();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (pynative_mode) {
+  // There will be more than one kernel graph in heterogenous scenario in a ms function of PyNative Mode.
+  if (real_execution_mode_ == kPynativeMode) {
+    MS_LOG(ERROR) << "lzy_log begin bp graph";
     RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
+    MS_LOG(ERROR) << "lzy_log end bp graph";
     return;
   }
 
@@ -942,7 +975,9 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info
     }
   }
 
+  MS_LOG(ERROR) << "lzy_log begin prepare run op " << op_run_info->op_name;
   runtime::GraphScheduler::GetInstance().PrepareRunOp(actor_set, graph_compiler_info, {tensors_without_value_node});
+  MS_LOG(ERROR) << "lzy_log begin run op " << op_run_info->op_name;
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep, input_tensors)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
@@ -952,6 +987,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info
   MS_EXCEPTION_IF_NULL(graph);
   const auto &output_nodes = graph_compiler_->GetGraphOutputNodes(graph->graph_id());
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_LOG(ERROR) << "lzy_log begin update output op " << op_run_info->op_name;
   UpdateOutput(output_nodes, outputs);
 
   // Update output abstract of dynamic op to op_run_info
@@ -974,6 +1010,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info
   // Update device address for input and output of graph.
   UpdateOutputDeviceAddress(output_nodes, graph_compiler_info.device_contexts_.front());
   UpdateInputDeviceAddress(graph, graph_compiler_info.device_contexts_.front());
+  MS_LOG(ERROR) << "lzy_log finish exe op " << op_run_info->op_name;
 }
 }  // namespace compile
 }  // namespace mindspore
