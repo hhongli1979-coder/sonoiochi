@@ -67,7 +67,7 @@ class FastTextDataPreProcess():
         """data preprocess loader"""
         train_dataset_list = []
         test_dataset_list = []
-        spacy_nlp =   spacy.load('en_core_web_lg', disable=['parser', 'tagger', 'ner'])
+        spacy_nlp = spacy.load('en_core_web_lg', disable=['parser', 'tagger', 'ner'])
         spacy_nlp.add_pipe(spacy_nlp.create_pipe('sentencizer'))
 
         with open(self.train_path, 'r', newline='', encoding='utf-8') as src_file:
@@ -287,8 +287,10 @@ if __name__ == '__main__':
     parser.add_argument('--class_num', type=int, default=14, help='Dataset class number')
     parser.add_argument('--ngram', type=int, default=2, required=False)
     parser.add_argument('--max_len', type=int, default=3013, required=False, help='max length sentence in dataset')
-    parser.add_argument('--bucket', type=ast.literal_eval, default=[64,128,256,512,3013], help='bucket sequence length.')
-    parser.add_argument('--test_bucket', type=ast.literal_eval, default=[64,128,256,512,1120], help='bucket sequence length.')
+    parser.add_argument('--bucket', type=ast.literal_eval, default=[64, 128, 256, 512, 3013],
+                        help='bucket sequence length.')
+    parser.add_argument('--test_bucket', type=ast.literal_eval, default=[64, 128, 256, 512, 1120],
+                        help='bucket sequence length.')
     parser.add_argument('--is_hashed', type=bool, default=False, help='add hash trick for dataset')
     parser.add_argument('--feature_size', type=int, default=10000000, help='hash feature size')
 
