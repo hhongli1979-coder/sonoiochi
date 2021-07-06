@@ -230,6 +230,7 @@ bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
       return false;
     }
   }
+  MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID() << " launch";
   return true;
 }
 

@@ -178,6 +178,10 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
 
+  for (const auto &node : data_nodes_) {
+    MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                    << " input node:" << AnfAlgo::GetNodeDebugString(node);
+  }
   // Fetch input data.
   if (input_datas_num_ != 0) {
     auto data_iter = input_data_.find(context->sequential_num_);
@@ -217,6 +221,7 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     }
   }
 
+  MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID() << "pre launch";
   // Fetch input branch id.
   if (need_branch_id_input_) {
     auto branch_id_iter = input_branch_ids_.find(context->sequential_num_);
@@ -224,6 +229,7 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
       return false;
     }
   }
+  MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID() << " launch";
   return true;
 }
 

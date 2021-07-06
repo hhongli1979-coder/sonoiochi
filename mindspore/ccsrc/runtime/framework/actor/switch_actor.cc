@@ -387,6 +387,10 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
 
 bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
+  for (const auto &node : input_nodes_) {
+    MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                    << " input node:" << AnfAlgo::GetNodeDebugString(node.first) << " index:" << node.second;
+  }
   if (input_datas_num_ != 0) {
     auto data_iter = input_data_.find(context->sequential_num_);
     if (data_iter == input_data_.end()) {
@@ -427,6 +431,7 @@ bool SwitchActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
     }
   }
 
+  MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID() << " launch";
   return true;
 }
 
