@@ -848,13 +848,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
           }
         }
 
-        MS_EXCEPTION_IF_NULL(device_address);
-        UpdateHostSwapInQueue(device_address, mock);
-        MS_EXCEPTION_IF_NULL(device_address->ptr_);
-        kernel::AddressPtr input = std::make_shared<kernel::Address>();
-        MS_EXCEPTION_IF_NULL(input);
-        input->addr = device_address->ptr_;
-        input->size = device_address->size_;
+
         {
           size_t size = device_address->size();
           char *dst_addr = new char[size];
@@ -866,8 +860,6 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
           }
           delete[] dst_addr;
         }
-
-        kernel_inputs->emplace_back(input);
       }
       kernel_num++;
     }
