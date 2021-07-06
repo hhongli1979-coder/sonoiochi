@@ -1265,7 +1265,8 @@ std::vector<AnfNodePtr> FetchParameterbyKernelGraph(const KernelGraphPtr &graph)
     }
 
     const auto &front_node = (external_front_node != nullptr) ? external_front_node : internal_front_node;
-    const auto real_front_node = AnfAlgo::VisitKernelWithReturnType(front_node, 0).first;
+    const auto real_front_node =
+      AnfAlgo::VisitKernelWithReturnType(front_node, 0, false, {prim::kPrimTupleGetItem}).first;
     const auto &sub_parameters = FetchAllRealInputNodeByParameter(real_front_node);
     parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
   }
