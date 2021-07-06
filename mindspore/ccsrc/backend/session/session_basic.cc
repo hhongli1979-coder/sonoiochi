@@ -1184,6 +1184,7 @@ void SessionBasic::GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info)
 void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                                      std::map<AnfNodePtr, size_t> *parameter_index) {
   size_t index = 0;
+  MS_LOG(ERROR) << "lzy_log begin GetParameterIndex in session basic";
   for (const auto &input_node : graph->inputs()) {
     auto params = AnfAlgo::GetAllOutput(input_node);
     for (const auto &param : params) {
@@ -1192,9 +1193,16 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
                           << ", input size: " << inputs.size();
       }
       const auto &input = inputs[index];
+      MS_EXCEPTION_IF_NULL(input);
       // Check shape of input and parameter
-      const auto &input_shape = input->shape();
-      const auto &param_shape = AnfAlgo::GetOutputInferShape(param, 0);
+      MS_LOG(ERROR) << "lzy_log input is nullptr " << (input == nullptr);
+      vector<int64_t> input_shape = input->shape();
+      vector<size_t> param_shape = AnfAlgo::GetOutputInferShape(param, 0);
+      MS_LOG(ERROR) << "lzy_log begin print";
+      MS_LOG(ERROR) << "lzy_log input shape: " << input_shape;
+      MS_LOG(ERROR) << "lzy_log param shape: " << param_shape;
+
+      MS_LOG(ERROR) << "lzy_log begin compare size";
       if (input_shape.size() != param_shape.size()) {
         MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
                           << ", parameter: " << param->fullname_with_scope();
@@ -1208,6 +1216,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
       parameter_index->emplace(param, index++);
     }
   }
+  MS_LOG(ERROR) << "lzy_log end GetParameterIndex in session basic";
 }
 
 void SessionBasic::CreateOutputPlaceholder(

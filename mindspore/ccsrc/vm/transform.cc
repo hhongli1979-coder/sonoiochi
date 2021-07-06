@@ -577,7 +577,13 @@ void SetMindRTEnable() {
 #endif
 
   MS_LOG(INFO) << "Enable mindRT.";
-  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
+
+  auto env = std::getenv("MINDRT");
+  auto mindrt_num = std::stoi(env);
+  MS_LOG(WARNING) << "mindrt_num:" << mindrt_num;
+  if (mindrt_num > 0) {
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
+  }
 }
 
 }  // namespace compile
