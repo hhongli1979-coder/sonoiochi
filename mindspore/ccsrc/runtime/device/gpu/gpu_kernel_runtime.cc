@@ -817,6 +817,64 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
     MS_LOG(WARNING) << "hello boy **************************************** launch kernel:"
                     << AnfAlgo::GetCNodeName(kernel);
 
+
+
+    static size_t kernel_num = 0;
+    std::string cmd = "mkdir " + std::to_string(getpid());
+    int ret = system(cmd.c_str());
+    if (ret) {
+      MS_LOG(DEBUG) << "";
+    }
+
+    {
+      size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
+      for (size_t i = 0; i < input_num; ++i) {
+        DeviceAddressPtr device_address;
+        if (mem_reuse_util_->is_all_nop_node()) {
+          // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+          device_address = GetPrevNodeMutableOutputAddr(kernel, i, false);
+        } else {
+          // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+          device_address = GetPrevNodeMutableOutputAddr(kernel, i, true);
+        }
+
+        // Get in-place output_address
+        if (AnfAlgo::IsInplaceNode(kernel, "aggregate")) {
+          auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
+          auto input_index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
+          if (i == input_index) {
+            auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
+            device_address = GetPrevNodeMutableOutputAddr(skip_node, 0, false);
+          }
+        }
+
+        MS_EXCEPTION_IF_NULL(device_address);
+        UpdateHostSwapInQueue(device_address, mock);
+        MS_EXCEPTION_IF_NULL(device_address->ptr_);
+        kernel::AddressPtr input = std::make_shared<kernel::Address>();
+        MS_EXCEPTION_IF_NULL(input);
+        input->addr = device_address->ptr_;
+        input->size = device_address->size_;
+        {
+          size_t size = device_address->size();
+          char *dst_addr = new char[size];
+          device_address->SyncDeviceToHost(size, (void *)dst_addr);
+          if (kernel_num < 500) {
+            std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(kernel_num) +
+                               AnfAlgo::GetCNodeName(kernel) + "_" + "_" + std::to_string(i);
+            save_data(name.c_str(), dst_addr, size);
+          }
+          delete[] dst_addr;
+        }
+
+        kernel_inputs->emplace_back(input);
+      }
+      kernel_num++;
+    }
+
+
+
+
     if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }
@@ -1059,16 +1117,6 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
 
-
-  static size_t kernel_num = 0;
-  std::string cmd = "mkdir " + std::to_string(getpid());
-  int ret = system(cmd.c_str());
-  if (ret) {
-    MS_LOG(DEBUG) << "";
-  }
-
-
-
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_num; ++i) {
     DeviceAddressPtr device_address;
@@ -1097,22 +1145,9 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     MS_EXCEPTION_IF_NULL(input);
     input->addr = device_address->ptr_;
     input->size = device_address->size_;
-    {
-      size_t size = device_address->size();
-      char *dst_addr = new char[size];
-      device_address->SyncDeviceToHost(size, (void *)dst_addr);
-      if (kernel_num < 500) {
-        std::string name = std::to_string(getpid()) + "/" + AnfAlgo::GetCNodeName(kernel) +
-                           "_" + std::to_string(kernel_num) + "_" + std::to_string(i);
-        save_data(name.c_str(), dst_addr, size);
-      }
-      delete[] dst_addr;
-    }
-
 
     kernel_inputs->emplace_back(input);
   }
-  kernel_num++;
   return true;
 }
 
