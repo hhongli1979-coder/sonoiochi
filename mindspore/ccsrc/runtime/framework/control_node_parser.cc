@@ -792,11 +792,11 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
   FetchHostParameterToWeight(real_to_formal_front_parameters);
 
+  FetchCallInputKernelGraph(graphs, device_contexts);
+
   FetchFrontValueNode(control_nodes, graphs, device_contexts);
 
   FetchFrontToBackendKernel(graphs, device_contexts);
-
-  FetchCallInputKernelGraph(graphs, device_contexts);
 
   control_node_parameters_ = FetchControlNodeParameter(control_nodes, device_contexts[0]);
 
@@ -1015,6 +1015,9 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
       if (output->isa<ValueNode>() && GetFrontValueNodeDeviceContext(output) == nullptr) {
         const auto &device_context = call_node_to_backend_parameter.second.second;
         CreateDeviceTensorForValueNode(output, call_node_to_backend_parameter.second.first, device_context);
+        MS_LOG(WARNING) << "hello boy ****************************** add value node:"
+                        << AnfAlgo::GetNodeDebugString(output) << " for funcgraph:" << func_graph->ToString()
+                        << " for call node:" << AnfAlgo::GetNodeDebugString(call_node_to_backend_parameter.first.first);
         front_value_nodes_.push_back({output, device_context});
       }
     }
