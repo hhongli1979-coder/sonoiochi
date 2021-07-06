@@ -26,11 +26,11 @@ def mindspore_add_ten_run(tensor: Tensor) -> Tensor:
 
 class AddProfiler(Profiler):
     @timer(10)
-    def pandas_run(self, df):
+    def pandas_run(self, df) -> pd.DataFrame:
         return df.add(1)
 
     @timer(10)
-    def mindspore_run(self, tensor: Tensor):
+    def mindspore_run(self, tensor: Tensor) -> Tensor:
         return F.tensor_add(tensor, 1)
 
     def profile(self):
@@ -39,6 +39,8 @@ class AddProfiler(Profiler):
 
         tensor = Tensor(self.array)
         tensor = self.mindspore_run(tensor)
+
+        print(f'bias:{np.sum(df.to_numpy() - tensor.asnumpy())}')
 
         tensor = Tensor(self.array)
         tensor = mindspore_add_ten_run(tensor)
