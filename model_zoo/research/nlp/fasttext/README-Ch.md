@@ -44,20 +44,6 @@ Yelp Review Polarity Dataset
 
 准备好数据集后，可以通过以下方式进行训练和推理：
 
-- 在Ascend上运行
-
-    ```bash
-    # 单卡训练
-    cd ./scripts
-    sh run_standalone_train.sh [TRAIN_DATASET] [DEVICEID]
-
-    # 多卡训练
-    sh run_distribute_train.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
-
-    # 推理
-    sh run_eval.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
-    ```
-
 - Running on GPU
 
     ```bash
@@ -125,22 +111,6 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 
 # 训练过程
 
-- Ascend上运行
-
-    - 单卡运行sh脚本文件
-
-        ```bash
-        cd ./scripts
-        sh run_standalone_train.sh [DATASET_PATH]
-        ```
-
-    - 为FastText的分布式训练运行脚本。在多个设备上进行任务训练，并在bash中执行以下命令，在scripts/中执行:
-
-        ```bash
-        cd ./scripts
-        sh run_distributed_train.sh [DATASET_PATH] [RANK_TABLE_PATH]
-        ```
-
 - Running on GPU
 
     - 单卡运行
@@ -186,15 +156,6 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 
 # 推理过程
 
--Ascend推理
-
-    - 运行脚本评估FastText,命令如下
-
-        ```bash
-        cd ./scripts
-        sh run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
-        ```
-
 - GPU推理
 
     - eval.py启动命令如下
@@ -220,23 +181,6 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
         ```
 
 # 训练性能
-
-| 参数               | Ascend                                                       | GPU                                                    |
-| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| 硬件资源                 | Ascend 910; OS Euler2.8                                      | A+K                                             |
-| 更新日期            | 11/21/2020 (月/日/年)                                  | 6/30/2021 (月/日/年)                                   |
-| MindSpore Version        | 1.1.0                                                        | 1.0.1                                                         |
-| Dataset                  | AG's News Topic Classification Dataset                       | AG's News Topic Classification Dataset                       |
-| Training Parameters      | epoch=5, batch_size=512                                      | epoch=5, batch_size=512                                      |
-| Optimizer                | Adam                                                         | Adam                                                         |
-| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
-| outputs                  | probability                                                  | probability                                                  |
-| Speed                    | 10ms/step (1pcs)                                             | 8.556ms/step(1pcs)                                           |
-| Epoch Time               | 2.36s (1pcs)                                                 | 2.02s(1pcs)                                                 |
-| Loss                     | 0.0067                                                       | 0.0085                                                       |
-| Params (M)               | 22                                                           | 22                                                           |
-| Checkpoint for inference | 254M (.ckpt file)                                            | 254M (.ckpt file)                                            |
-| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 | 参数                       | 值|
 | -------------------------- | -------------------------------------------------------------- |
