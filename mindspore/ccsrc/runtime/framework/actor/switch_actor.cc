@@ -278,8 +278,9 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   const auto &node = node_with_index.first;
 
   // Add weight and value node.
-  if ((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && node->isa<Parameter>() && HasAbstractRef(node)) ||
-      node->isa<ValueNode>() || is_mulit_call_) {
+  if (((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) || is_mulit_call_) && node->isa<Parameter>() &&
+       HasAbstractRef(node)) ||
+      node->isa<ValueNode>()) {
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
