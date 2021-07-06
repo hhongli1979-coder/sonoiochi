@@ -315,8 +315,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
 
 void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
-                  << " add real input node:" << AnfAlgo::GetNodeDebugString(node)
-                  << " index:" << node_with_index.second;
+                  << " add real input node:" << AnfAlgo::GetNodeDebugString(node);
   if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) || HasAbstractMonad(node)) {
     return;
   }
