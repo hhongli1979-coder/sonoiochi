@@ -252,7 +252,7 @@ void SwitchActor::InitSwitchLayer() {
 
 void SwitchActor::AddCommonInput(const AnfNodePtr &node) {
   MS_LOG(WARNING) << "hello boy ************************************** switch actor:"
-                  << GetAID() " add common input node:" << AnfAlgo::GetNodeDebugString(node);
+                  << GetAID() <<" add common input node:" << AnfAlgo::GetNodeDebugString(node);
   for (size_t i = 0; i < branch_inputs_pos_.size(); ++i) {
     AddInput(node, i);
   }
@@ -269,8 +269,9 @@ size_t SwitchActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 }
 
 void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t branch) {
-  MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID() " add real input node:"
-                  << AnfAlgo::GetNodeDebugString(node_with_index.first) << " index:" << node_with_index.second;
+  MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                  << " add real input node:" << AnfAlgo::GetNodeDebugString(node_with_index.first)
+                  << " index:" << node_with_index.second;
   const auto &node = node_with_index.first;
 
   // Add weight and value node.
@@ -313,8 +314,8 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
 }
 
 void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
-  MS_LOG(WARNING) << "hello boy ************************************** switch actor:"
-                  << GetAID() " add real input node:" << AnfAlgo::GetNodeDebugString(node_with_index.first)
+  MS_LOG(WARNING) << "hello boy ************************************** switch actor:" << GetAID()
+                  << " add real input node:" << AnfAlgo::GetNodeDebugString(node_with_index.first)
                   << " index:" << node_with_index.second;
   if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) || HasAbstractMonad(node)) {
     return;

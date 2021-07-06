@@ -2029,6 +2029,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
           for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
+            MS_LOG(WARNING) << "hello boy ************************** switch actor add common call input,actor:"
+                            << switch_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(inputs[pos]);
             switch_actor->AddCommonInput(inputs[i]);
           }
         }
@@ -2064,7 +2066,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                   (iter - parameters.begin() <
                    SizeToInt(pre_real_parameter_num + inputs.size() - kCallInputStartPos))) {
                 size_t pos = iter - parameters.begin() - pre_real_parameter_num + kCallInputStartPos;
-                MS_LOG(WARNING) << "hello boy ************************** switch actor add sub call input,actor"
+                MS_LOG(WARNING) << "hello boy ************************** switch actor add sub call input,actor:"
                                 << switch_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(inputs[pos]);
                 switch_actor->AddSingleInput(inputs[pos], i - 1);
               }
