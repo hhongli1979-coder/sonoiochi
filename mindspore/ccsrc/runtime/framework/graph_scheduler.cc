@@ -341,6 +341,7 @@ inline bool IsSingleOpActorSet(const ActorSet *actor_set) {
 }
 }  // namespace
 
+static std::map<std::string, std::string> names;
 void GraphScheduler::Clear() {
   // Terminate all actors.
   auto actorMgr = ActorMgr::GetActorMgrRef();
@@ -434,6 +435,7 @@ void GraphScheduler::Initialize() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
+  names.clear();
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
   MS_LOG(WARNING) << "hello boy ****************************************";
   if (graph_compiler_info.graphs_.size() == 0) {
