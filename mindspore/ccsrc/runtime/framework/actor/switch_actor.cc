@@ -223,18 +223,26 @@ void SwitchActor::InitSwitchLayer() {
   InitVectorSize(branch_nodes.size() - 1);
 
   // Parse all branches.
-  for (size_t i = 1; i < branch_nodes.size(); ++i) {
+  for (size_t i = kMakeTupleInputStartPos; i < branch_nodes.size(); ++i) {
     if (AnfAlgo::CheckPrimitiveType(branch_nodes[i], prim::kPrimPartial)) {
-      InitPartial(branch_nodes[i], i - 1);
+      InitPartial(branch_nodes[i], i - kMakeTupleInputStartPos);
     } else if (branch_nodes[i]->isa<ValueNode>()) {
       const auto &func_graph = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
       const auto output = func_graph->output();
       if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
-        branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(kPartialFuncGraphPos));
+        branch_func_graph_[i - kMakeTupleInputStartPos] =
+          GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(kPartialFuncGraphPos));
       } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
-        branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(output);
+        const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(output); 
+        if (sub_func_graph->output()->isa<ValueNode>()) {
+          MS_LOG(WARNING) << "hello boy ******************************** add value node input of funcgraph output:"
+                          << AnfAlgo::GetNodeDebugString(sub_func_graph->output()) << " for switch actor:" << GetAID();
+          AddInput(sub_func_graph->output(), i - kMakeTupleInputStartPos);
+          continue;
+        }
+        branch_func_graph_[i - kMakeTupleInputStartPos] = GetValueNode<FuncGraphPtr>(output);
       }      else {
-        branch_func_graph_[i - 1] = func_graph;
+        branch_func_graph_[i - kMakeTupleInputStartPos] = func_graph;
       }
     }
   }
