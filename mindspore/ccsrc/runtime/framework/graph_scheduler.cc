@@ -1250,6 +1250,8 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     const auto &real_front_node = AnfAlgo::VisitKernelWithReturnType(GetFrontNodeByKernelGraph(from_kernel, graph), 0);
     if (HasAbstractRef(real_front_node.first)) {
       const auto devcie_tensor_store_key = FetchFrontNodeByBackendNode(from_kernel, graph);
+      MS_LOG(WARNING) << "hello boy ******************************* add store key:"
+                      << AnfAlgo::GetNodeDebugString(devcie_tensor_store_key) << " to actor:" << to_actor->GetAID();
       to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, devcie_tensor_store_key.get());
       return;
     }
@@ -1282,6 +1284,8 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     const auto &from_actor = dynamic_cast<GatherActor *>(FetchActor(actor_name));
     if (HasAbstractRef(from_kernel)) {
       to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, front_node.get());
+      MS_LOG(WARNING) << "hello boy ******************************* add store key:"
+                      << AnfAlgo::GetNodeDebugString(front_node) << " to actor:" << to_actor->GetAID();
       return;
     }
     MS_LOG(WARNING) << "hello boy ***************************";
@@ -1302,6 +1306,8 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
                                       to_kernel_with_input_idx);
   } else if (IsPersistentDeviceTensor(from_kernel)) {
     const auto devcie_tensor_store_key = FetchFrontNodeByBackendNode(from_kernel, graph);
+    MS_LOG(WARNING) << "hello boy ******************************* add store key:"
+                    << AnfAlgo::GetNodeDebugString(devcie_tensor_store_key) << " to actor:" << to_actor->GetAID();
     to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, devcie_tensor_store_key.get());
   } else {
     // May exist the from kernel that no need link in the pynative mode.
@@ -1325,6 +1331,8 @@ void GraphScheduler::LinkDataArrowForInternalParameter(const AnfNodePtr &interna
   auto front_output_node = front_output_with_index.first;
   MS_EXCEPTION_IF_NULL(front_output_node);
   if (IsPersistentDeviceTensor(front_output_node)) {
+    MS_LOG(WARNING) << "hello boy ******************************* add store key:"
+                    << AnfAlgo::GetNodeDebugString(front_output_node) << " to actor:" << to_actor->GetAID();
     to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, front_output_node.get());
     return;
   }
@@ -1793,6 +1801,8 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
 
         // The graph output is from device tensor store.
         if (IsPersistentDeviceTensor(output_with_index.first)) {
+          MS_LOG(WARNING) << "hello boy ******************************* add store key:"
+                          << AnfAlgo::GetNodeDebugString(output_with_index.first) << " to actor:" << to_actor->GetAID();
           to_actor->device_tensor_store_keys_.emplace_back(output_position, output_with_index.first);
           continue;
         }
@@ -2097,7 +2107,9 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
             persist_input_num++;
             continue;
           }
-
+          MS_LOG(WARNING) << "hello boy ******************************* add store key:"
+                          << AnfAlgo::GetNodeDebugString(inputs[i])
+                          << " to actor:" << gather_actor->GetAID();
           gather_actor->device_tensor_store_keys_.push_back(
             {i - kCallInputStartPos - persist_input_num, inputs[i].get()});
           gather_actor->device_contexts_[i - kCallInputStartPos - persist_input_num] =
