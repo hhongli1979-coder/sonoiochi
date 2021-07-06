@@ -2028,7 +2028,7 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           MS_EXCEPTION_IF_NULL(actor);
           auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
-          for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
+          for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
             MS_LOG(WARNING) << "hello boy ************************** switch actor add common call input,actor:"
                             << switch_actor->GetAID() << " node:" << AnfAlgo::GetNodeDebugString(inputs[i]);
             switch_actor->AddCommonInput(inputs[i]);
