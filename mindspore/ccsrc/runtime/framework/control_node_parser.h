@@ -206,6 +206,8 @@ class ControlNodeParser {
   // the input node of gather.
   FuncGraphToParameter func_graph_to_parameters_;
 
+  std::map<KernelWithIndex, std::pair<AnfNodePtr, DeviceContext *>> call_node_to_backend_parameters_;
+
   // Branch id of funcgraph.
   // In control flow, funcgraph will be called in multiple places, and the output of funcgraph needs to return to
   // different places. Therefore, a branch id is created for each funcgraph. When funcgraph is called, the branch

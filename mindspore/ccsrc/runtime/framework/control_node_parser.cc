@@ -1005,6 +1005,18 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
       }
     }
   }
+
+  for (const auto &call_node_to_backend_parameter : call_node_to_backend_parameters_) {
+    const auto func_graphs = FetchFuncGraphbyCallNode(call_node_to_backend_parameter.first.first);
+    for (const auto &func_graph : func_graphs) {
+      const auto &output = func_graph->output();
+      if (output->isa<ValueNode>() && GetFrontValueNodeDeviceContext(output) == nullptr) {
+        const auto &device_context = call_node_to_backend_parameter.second.second;
+        CreateDeviceTensorForValueNode(output, call_node_to_backend_parameter.second.first, device_context);
+        front_value_nodes_.push_back({output, device_context});
+      }
+    }
+  }
 }
 
 void ControlNodeParser::FetchFrontToFrontParameter(
@@ -1165,7 +1177,7 @@ void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphP
       const auto &internal_parameter_with_index = graph->GetFrontNodeByInternalParameter(input);
       if (internal_parameter_with_index.first != nullptr && IsCallNode(internal_parameter_with_index.first)) {
         call_input_kernel_graphs_[graph] = device_context;
-        break;
+        call_node_to_backend_parameters_[internal_parameter_with_index] = {input, device_context};
       }
     }
   }
