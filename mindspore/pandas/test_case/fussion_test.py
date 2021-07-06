@@ -16,13 +16,31 @@ context.set_context(enable_graph_kernel=True)
 class MulAddFusion(nn.Cell):
     def __init__(self):
         super(MulAddFusion, self).__init__()
-        self.add = P.Add()
         self.mul = P.Mul()
+        self.add = P.Add()
 
     def construct(self, x):
-        a = self.mul(x, 2.0)
-        res = self.add(a, 1.0)
-        return res
+        out = self.mul(x, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        out = self.mul(out, x)
+        out = self.add(out, 1)
+        return out
 
 
 class DenseFusion(nn.Cell):
@@ -64,11 +82,23 @@ def matmul_biasadd_fusion_cell(x: Tensor, bias: Tensor):
         print(f'time cost: {e - s}, output shape: {output.shape}')
 
 
+@timer
+def mul_add_fusion_cell(x: Tensor):
+    model = MulAddFusion()
+    for _ in range(10):
+        s = time.time()
+        output = model(x)
+        e = time.time()
+        print(f'time cost: {e - s}, output shape: {output.shape}')
+
+
 size = 5000
 
 if __name__ == '__main__':
     x = Tensor(input_data=np.ones(shape=[size, size]), dtype=mstype.float32)
     bias = Tensor(input_data=np.random.random(size).reshape((size,)), dtype=mstype.float32)
 
-    matmul_biasadd_fusion_normal(x, bias)
-    matmul_biasadd_fusion_cell(x, bias)
+    # matmul_biasadd_fusion_normal(x, bias)
+    # matmul_biasadd_fusion_cell(x, bias)
+
+    mul_add_fusion_cell(x)
