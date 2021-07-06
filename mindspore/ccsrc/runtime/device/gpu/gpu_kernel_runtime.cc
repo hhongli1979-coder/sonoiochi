@@ -56,7 +56,16 @@ using mindspore::device::memswap::MemSwapManager;
 using mindspore::device::memswap::SwapKind;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static thread_local bool cur_thread_device_inited{false};
-
+void save_data(const char *file_name, const char *data, const int size) {
+  int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  int ret = write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
+}
 bool GPUKernelRuntime::SyncStream() {
   if (!GPUDeviceManager::GetInstance().SyncStream(stream_)) {
 #ifdef ENABLE_DUMP_IR
@@ -807,6 +816,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_LOG(WARNING) << "hello boy **************************************** launch kernel:"
                     << AnfAlgo::GetCNodeName(kernel);
+
     if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }
@@ -1048,6 +1058,17 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+
+
+  static size_t kernel_num = 0;
+  std::string cmd = "mkdir " + std::to_string(getpid());
+  int ret = system(cmd.c_str());
+  if (ret) {
+    MS_LOG(DEBUG) << "";
+  }
+
+
+
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_num; ++i) {
     DeviceAddressPtr device_address;
@@ -1076,8 +1097,22 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     MS_EXCEPTION_IF_NULL(input);
     input->addr = device_address->ptr_;
     input->size = device_address->size_;
+    {
+      size_t size = device_address->size();
+      char *dst_addr = new char[size];
+      const auto ret = device_address->SyncDeviceToHost(size, (void *)dst_addr);
+      if (kernel_num < 500) {
+        std::string name = std::to_string(getpid()) + "/" + AnfAlgo::GetCNodeName(kernel) +
+                           "_" + std::to_string(kernel_num) + "_" + std::to_string(i);
+        save_data(name.c_str(), dst_addr, size);
+      }
+      delete[] dst_addr;
+    }
+
+
     kernel_inputs->emplace_back(input);
   }
+  kernel_num++;
   return true;
 }
 
