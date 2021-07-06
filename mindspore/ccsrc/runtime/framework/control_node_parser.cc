@@ -1009,6 +1009,8 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
   for (const auto &call_node_to_backend_parameter : call_node_to_backend_parameters_) {
     const auto func_graphs = FetchFuncGraphbyCallNode(call_node_to_backend_parameter.first.first);
     for (const auto &func_graph : func_graphs) {
+      MS_LOG(WARNING) << "hello boy ****************************** funcgraph:" << func_graph->ToString()
+                      << " for call node:" << AnfAlgo::GetNodeDebugString(call_node_to_backend_parameter.first.first); 
       const auto &output = func_graph->output();
       if (output->isa<ValueNode>() && GetFrontValueNodeDeviceContext(output) == nullptr) {
         const auto &device_context = call_node_to_backend_parameter.second.second;
@@ -1178,6 +1180,9 @@ void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphP
       if (internal_parameter_with_index.first != nullptr && IsCallNode(internal_parameter_with_index.first)) {
         call_input_kernel_graphs_[graph] = device_context;
         call_node_to_backend_parameters_[internal_parameter_with_index] = {input, device_context};
+        MS_LOG(WARNING) << "hello boy ****************************** call input parameter, call node:"
+                        << AnfAlgo::GetNodeDebugString(internal_parameter_with_index.first)
+                        << " backend node:" << AnfAlgo::GetNodeDebugString(input);
       }
     }
   }
