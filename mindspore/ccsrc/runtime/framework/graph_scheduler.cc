@@ -3305,6 +3305,13 @@ void GraphScheduler::PrintActorSet(ActorSetPtr actor_set) {
                         << " from node:" << AnfAlgo::GetNodeDebugString(input.first) << " index:" << input.second;
       }
     }
+    for (size_t i = 0; i < actor->input_nodes_.size(); ++i) {
+      const auto &inputs = actor->input_nodes_[i];
+      for (const auto &input : inputs) {
+        MS_LOG(WARNING) << "hello boy ****************** switch actor:" << actor->GetAID()
+                        << " input node:" << AnfAlgo::GetNodeDebugString(input.first);
+      }
+    }
   });
 }
 }  // namespace runtime
