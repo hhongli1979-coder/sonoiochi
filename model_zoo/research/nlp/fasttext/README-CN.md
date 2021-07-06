@@ -52,7 +52,7 @@ Yelp Review Polarity Dataset
     sh run_standalone_train_gpu.sh [TRAIN_DATASET] [DEVICEID]
 
     # 多卡训练
-    sh run_distributed_train_gpu.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+    sh run_distributed_train_8p_gpu.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
 
     # 推理
     sh run_eval_gpu.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
@@ -63,7 +63,7 @@ Yelp Review Polarity Dataset
 ```text
 ├── fasttext
   ├── README.md                              // FastText模型介绍
-  ├── README-Ch.md                           // 中文FastText模型介绍  
+  ├── README-CN.md                           // 中文FastText模型介绍  
   ├── src
   │   ├──create_dataset.py                   // 准备数据集
   │   ├──fasttext_model.py                   // FastText模型信息
@@ -71,9 +71,9 @@ Yelp Review Polarity Dataset
   │   ├──load_dataset.py                     // 加载提供给模型的数据集
   │   ├──lr_scheduler.py                     // 调整学习率
   ├── scripts
-  │   ├──run_distributed_train_8p_GPU.sh        // GPU分布式训练的shell脚本
+  │   ├──run_distributed_train_8p_gpu.sh        // GPU分布式训练的shell脚本
   │   ├──run_eval_gpu.sh                     // GPU推理的shell脚本
-  │   ├──run_standalone_train_gpu_GPU.sh         // GPU单卡训练的shell脚本
+  │   ├──run_standalone_train_gpu.sh         // GPU单卡训练的shell脚本
   ├── export.py                              // Export文件.
   ├── eval.py                                // 推理文件.
   ├── train.py                               // 训练文件
