@@ -805,6 +805,8 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
       profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
     }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_LOG(WARNING) << "hello boy **************************************** launch kernel:"
+                    << AnfAlgo::GetCNodeName(kernel);
     if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }

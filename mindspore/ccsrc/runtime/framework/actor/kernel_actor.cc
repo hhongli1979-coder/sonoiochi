@@ -303,11 +303,12 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
                     << " filename:" << names[GetAID()];
     if (g_site < 500) {
       std::string name = std::to_string(getpid()) + "/" + AnfAlgo::GetCNodeName(kernel_) + "_" + names[GetAID()] + "_" +
-                         std::to_string(i) + "_" + std::to_string(step_++);
+                         std::to_string(step_) + "_" + std::to_string(i);
       save_data(name.c_str(), dst_addr, size);
     }
     delete[] dst_addr;
   }
+  step_++;
 }
 
 void KernelActor::FetchOutputDeviceTensor() {
