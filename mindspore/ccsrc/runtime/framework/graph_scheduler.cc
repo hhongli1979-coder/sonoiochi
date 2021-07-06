@@ -2058,8 +2058,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
           if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
             const auto &sub_partial_inputs = output->cast<CNodePtr>()->inputs();
 
-            for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
-              const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
+            for (size_t j = kPartialInputStartPos; j < sub_partial_inputs.size(); ++j) {
+              const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[j], 0).first;
               const auto &iter = find(parameters.begin(), parameters.end(), real_partial_input);
 
               if ((iter != parameters.end()) && (iter - parameters.begin() >= pre_real_parameter_num) &&
