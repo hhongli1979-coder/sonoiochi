@@ -102,8 +102,7 @@ LoopRow12:
         blt LoopDepth12One
 
     LoopDepth12:
-        ld1 {v0.8h}, [x10], #16                // cur_input
-        ld1 {v1.4h}, [x10], #8
+        ld1 {v0.8h, v1.8h, v2.8h}, [x10], #48  // cur_input
         ld1 {v4.8h, v5.8h}, [x14], #32         // cur_weight
         fmla v8.8h, v4.8h, v0.h[0]
         fmla v9.8h, v5.8h, v0.h[0]
@@ -117,8 +116,6 @@ LoopRow12:
         fmla v17.8h, v5.8h, v0.h[4]
         fmla v18.8h, v4.8h, v0.h[5]
         fmla v19.8h, v5.8h, v0.h[5]
-        ld1 {v2.8h}, [x10], #16  // cur_input
-        ld1 {v3.4h}, [x10], #8
         ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
         fmla v20.8h, v4.8h, v0.h[6]
         fmla v21.8h, v5.8h, v0.h[6]
@@ -133,30 +130,30 @@ LoopRow12:
         fmla v30.8h, v4.8h, v1.h[3]
         fmla v31.8h, v5.8h, v1.h[3]
 
-        fmla v8.8h, v6.8h, v2.h[0]
-        fmla v9.8h, v7.8h, v2.h[0]
-        fmla v10.8h, v6.8h, v2.h[1]
-        fmla v11.8h, v7.8h, v2.h[1]
-        fmla v12.8h, v6.8h, v2.h[2]
-        fmla v13.8h, v7.8h, v2.h[2]
-        fmla v14.8h, v6.8h, v2.h[3]
-        fmla v15.8h, v7.8h, v2.h[3]
-        fmla v16.8h, v6.8h, v2.h[4]
-        fmla v17.8h, v7.8h, v2.h[4]
-        fmla v18.8h, v6.8h, v2.h[5]
-        fmla v19.8h, v7.8h, v2.h[5]
-        fmla v20.8h, v6.8h, v2.h[6]
-        fmla v21.8h, v7.8h, v2.h[6]
-        fmla v22.8h, v6.8h, v2.h[7]
-        fmla v23.8h, v7.8h, v2.h[7]
-        fmla v24.8h, v6.8h, v3.h[0]
-        fmla v25.8h, v7.8h, v3.h[0]
-        fmla v26.8h, v6.8h, v3.h[1]
-        fmla v27.8h, v7.8h, v3.h[1]
-        fmla v28.8h, v6.8h, v3.h[2]
-        fmla v29.8h, v7.8h, v3.h[2]
-        fmla v30.8h, v6.8h, v3.h[3]
-        fmla v31.8h, v7.8h, v3.h[3]
+        fmla v8.8h, v6.8h, v1.h[4]
+        fmla v9.8h, v7.8h, v1.h[4]
+        fmla v10.8h, v6.8h, v1.h[5]
+        fmla v11.8h, v7.8h, v1.h[5]
+        fmla v12.8h, v6.8h, v1.h[6]
+        fmla v13.8h, v7.8h, v1.h[6]
+        fmla v14.8h, v6.8h, v1.h[7]
+        fmla v15.8h, v7.8h, v1.h[7]
+        fmla v16.8h, v6.8h, v2.h[0]
+        fmla v17.8h, v7.8h, v2.h[0]
+        fmla v18.8h, v6.8h, v2.h[1]
+        fmla v19.8h, v7.8h, v2.h[1]
+        fmla v20.8h, v6.8h, v2.h[2]
+        fmla v21.8h, v7.8h, v2.h[2]
+        fmla v22.8h, v6.8h, v2.h[3]
+        fmla v23.8h, v7.8h, v2.h[3]
+        fmla v24.8h, v6.8h, v2.h[4]
+        fmla v25.8h, v7.8h, v2.h[4]
+        fmla v26.8h, v6.8h, v2.h[5]
+        fmla v27.8h, v7.8h, v2.h[5]
+        fmla v28.8h, v6.8h, v2.h[6]
+        fmla v29.8h, v7.8h, v2.h[6]
+        fmla v30.8h, v6.8h, v2.h[7]
+        fmla v31.8h, v7.8h, v2.h[7]
         subs x19, x19, #2
         beq Bias12
         cmp x19, #2
@@ -296,8 +293,7 @@ LoopRow8:
         blt LoopDepth8One
 
     LoopDepth8:
-        ld1 {v0.8h}, [x10], #16                // cur_input
-        ld1 {v1.4h}, [x10], #8
+        ld1 {v0.8h, v1.8h, v2.8h}, [x10], #48  // cur_input
         ld1 {v4.8h, v5.8h}, [x14], #32         // cur_weight
         fmla v8.8h, v4.8h, v0.h[0]
         fmla v9.8h, v5.8h, v0.h[0]
@@ -311,30 +307,28 @@ LoopRow8:
         fmla v17.8h, v5.8h, v0.h[4]
         fmla v18.8h, v4.8h, v0.h[5]
         fmla v19.8h, v5.8h, v0.h[5]
-        ld1 {v2.8h}, [x10], #16  // cur_input
-        ld1 {v3.4h}, [x10], #8
         ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
         fmla v20.8h, v4.8h, v0.h[6]
         fmla v21.8h, v5.8h, v0.h[6]
         fmla v22.8h, v4.8h, v0.h[7]
         fmla v23.8h, v5.8h, v0.h[7]
 
-        fmla v8.8h, v6.8h, v2.h[0]
-        fmla v9.8h, v7.8h, v2.h[0]
-        fmla v10.8h, v6.8h, v2.h[1]
-        fmla v11.8h, v7.8h, v2.h[1]
-        fmla v12.8h, v6.8h, v2.h[2]
-        fmla v13.8h, v7.8h, v2.h[2]
-        fmla v14.8h, v6.8h, v2.h[3]
-        fmla v15.8h, v7.8h, v2.h[3]
-        fmla v16.8h, v6.8h, v2.h[4]
-        fmla v17.8h, v7.8h, v2.h[4]
-        fmla v18.8h, v6.8h, v2.h[5]
-        fmla v19.8h, v7.8h, v2.h[5]
-        fmla v20.8h, v6.8h, v2.h[6]
-        fmla v21.8h, v7.8h, v2.h[6]
-        fmla v22.8h, v6.8h, v2.h[7]
-        fmla v23.8h, v7.8h, v2.h[7]
+        fmla v8.8h, v6.8h, v1.h[4]
+        fmla v9.8h, v7.8h, v1.h[4]
+        fmla v10.8h, v6.8h, v1.h[5]
+        fmla v11.8h, v7.8h, v1.h[5]
+        fmla v12.8h, v6.8h, v1.h[6]
+        fmla v13.8h, v7.8h, v1.h[6]
+        fmla v14.8h, v6.8h, v1.h[7]
+        fmla v15.8h, v7.8h, v1.h[7]
+        fmla v16.8h, v6.8h, v2.h[0]
+        fmla v17.8h, v7.8h, v2.h[0]
+        fmla v18.8h, v6.8h, v2.h[1]
+        fmla v19.8h, v7.8h, v2.h[1]
+        fmla v20.8h, v6.8h, v2.h[2]
+        fmla v21.8h, v7.8h, v2.h[2]
+        fmla v22.8h, v6.8h, v2.h[3]
+        fmla v23.8h, v7.8h, v2.h[3]
         subs x19, x19, #2
         beq Bias8
         cmp x19, #2
@@ -442,29 +436,26 @@ LoopRow4:
         blt LoopDepth4One
 
     LoopDepth4:
-        ld1 {v0.8h}, [x10], #16                // cur_input
-        ld1 {v1.4h}, [x10], #8
+        ld1 {v0.8h, v1.8h, v2.8h}, [x10], #48  // cur_input
         ld1 {v4.8h, v5.8h}, [x14], #32         // cur_weight
         fmla v8.8h, v4.8h, v0.h[0]
         fmla v9.8h, v5.8h, v0.h[0]
         fmla v10.8h, v4.8h, v0.h[1]
         fmla v11.8h, v5.8h, v0.h[1]
+        ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
         fmla v12.8h, v4.8h, v0.h[2]
         fmla v13.8h, v5.8h, v0.h[2]
         fmla v14.8h, v4.8h, v0.h[3]
         fmla v15.8h, v5.8h, v0.h[3]
-        ld1 {v2.8h}, [x10], #16  // cur_input
-        ld1 {v3.4h}, [x10], #8
-        ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
 
-        fmla v8.8h, v6.8h, v2.h[0]
-        fmla v9.8h, v7.8h, v2.h[0]
-        fmla v10.8h, v6.8h, v2.h[1]
-        fmla v11.8h, v7.8h, v2.h[1]
-        fmla v12.8h, v6.8h, v2.h[2]
-        fmla v13.8h, v7.8h, v2.h[2]
-        fmla v14.8h, v6.8h, v2.h[3]
-        fmla v15.8h, v7.8h, v2.h[3]
+        fmla v8.8h, v6.8h, v1.h[4]
+        fmla v9.8h, v7.8h, v1.h[4]
+        fmla v10.8h, v6.8h, v1.h[5]
+        fmla v11.8h, v7.8h, v1.h[5]
+        fmla v12.8h, v6.8h, v1.h[6]
+        fmla v13.8h, v7.8h, v1.h[6]
+        fmla v14.8h, v6.8h, v1.h[7]
+        fmla v15.8h, v7.8h, v1.h[7]
         subs x19, x19, #2
         beq Bias4
         cmp x19, #2
@@ -540,21 +531,18 @@ LoopRow2:
         blt LoopDepth2One
 
     LoopDepth2:
-        ld1 {v0.8h}, [x10], #16                // cur_input
-        ld1 {v1.4h}, [x10], #8
+        ld1 {v0.8h, v1.8h, v2.8h}, [x10], #48  // cur_input
         ld1 {v4.8h, v5.8h}, [x14], #32         // cur_weight
         fmla v8.8h, v4.8h, v0.h[0]
         fmla v9.8h, v5.8h, v0.h[0]
+        ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
         fmla v10.8h, v4.8h, v0.h[1]
         fmla v11.8h, v5.8h, v0.h[1]
-        ld1 {v2.8h}, [x10], #16  // cur_input
-        ld1 {v3.4h}, [x10], #8
-        ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
 
-        fmla v8.8h, v6.8h, v2.h[0]
-        fmla v9.8h, v7.8h, v2.h[0]
-        fmla v10.8h, v6.8h, v2.h[1]
-        fmla v11.8h, v7.8h, v2.h[1]
+        fmla v8.8h, v6.8h, v1.h[4]
+        fmla v9.8h, v7.8h, v1.h[4]
+        fmla v10.8h, v6.8h, v1.h[5]
+        fmla v11.8h, v7.8h, v1.h[5]
         subs x19, x19, #2
         beq Bias2
         cmp x19, #2
@@ -614,17 +602,14 @@ LoopRow1:
         blt LoopDepth1One
 
     LoopDepth1:
-        ld1 {v0.8h}, [x10], #16                // cur_input
-        ld1 {v1.4h}, [x10], #8
+        ld1 {v0.8h, v1.8h, v2.8h}, [x10], #48  // cur_input
         ld1 {v4.8h, v5.8h}, [x14], #32         // cur_weight
         fmla v8.8h, v4.8h, v0.h[0]
         fmla v9.8h, v5.8h, v0.h[0]
-        ld1 {v2.8h}, [x10], #16  // cur_input
-        ld1 {v3.4h}, [x10], #8
         ld1 {v6.8h, v7.8h}, [x14], #32         // cur_weight
 
-        fmla v8.8h, v6.8h, v2.h[0]
-        fmla v9.8h, v7.8h, v2.h[0]
+        fmla v8.8h, v6.8h, v1.h[4]
+        fmla v9.8h, v7.8h, v1.h[4]
         subs x19, x19, #2
         beq Bias1
         cmp x19, #2
