@@ -38,7 +38,7 @@ def timer(func_or_times):
 
 def CreateNumpyData(r=row, c=col):
     np.random.seed(0)
-    data = np.random.uniform(low=0, high=10, size=(r, c))
+    data = np.random.uniform(low=0, high=10, size=(r, c)).astype(np.float32)
     return data
 
 
