@@ -85,7 +85,8 @@ void KernelActor::Init() {
 }
 
 void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
-  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
+  MS_LOG(WARNING) << "hello boy ****************************************** kernel actor:" << GetAID()
+                  << " receive  index:" << input_data->index_;
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);

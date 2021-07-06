@@ -53,7 +53,8 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
 
 void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
+  MS_LOG(WARNING) << "hello boy ****************************** gather actor:" << GetAID()
+                  << " receive index:" << input_data->index_;
   auto sequential_num = context->sequential_num_;
   input_data_[sequential_num][input_data->index_].push(input_data->data_);
 
