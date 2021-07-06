@@ -36,7 +36,7 @@ from src.fasttext_train import FastTextTrainOneStepCell, FastTextNetWithLoss
 parser = argparse.ArgumentParser()
 parser.add_argument('--data_path', type=str, required=True, help='FastText input data file path.')
 parser.add_argument('--data_name', type=str, required=True, default='ag', help='dataset name. eg. ag, dbpedia')
-parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
+parser.add_argument('--device_target', type=str, default="GPU", choices=['Ascend', 'GPU'],
                     help='device where the code will be implemented (default: Ascend)')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Run distribute, default: false.')
 
