@@ -205,9 +205,13 @@ bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_datas_num_ != 0) {
     const auto &data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:0";
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:" << data_iter->second.size();
       return false;
     }
   }
@@ -215,9 +219,14 @@ bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_controls_num_ != 0) {
     const auto &control_iter = input_op_controls_.find(context->sequential_num_);
     if (control_iter == input_op_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " control input need:" << input_controls_num_ << " current input:0";
       return false;
     }
     if (control_iter->second.size() != input_controls_num_) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " control input need:" << input_controls_num_
+                      << " current input:" << control_iter->second.size();
       return false;
     }
   }
