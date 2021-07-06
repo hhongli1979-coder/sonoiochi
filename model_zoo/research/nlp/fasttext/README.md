@@ -133,14 +133,26 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 - Running on GPU
 
-    - Start task training on a single device and run the shell script
+    - Start task training on a single device
+
+        ```bash
+        train.py [--data_path DATASET] [--data_name DATANAME][--is_distributed 0]
+        ```
+
+    - run the shell script
 
         ```bash
         cd ./scripts
         sh run_standalone_train_gpu.sh
         ```
 
-    - Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
+    - Task training on multiple device:
+
+        ```bash
+        mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
+        ```
+
+    - Running scripts for distributed training of FastText, run the following command in bash to be executed in `scripts/`
 
         ```bash
         cd ./scripts
