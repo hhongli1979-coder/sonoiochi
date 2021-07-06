@@ -452,6 +452,8 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   auto data_iter = input_data_.find(context->sequential_num_);
   if (data_iter != input_data_.end()) {
     for (auto &input_data : data_iter->second) {
+      MS_LOG(WARNING) << "hello boy ********************************** switch actor:" << GetAID()
+                      << " fetch input, num:" << input_data.first << " from input";
       input_device_tensors_[input_data.first] = input_data.second.top();
       input_data.second.pop();
     }
@@ -460,6 +462,9 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
     auto device_tensor =
       DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second, device_context_->GetDeviceAddressType());
+    MS_LOG(WARNING) << "hello boy ********************************** switch actor:" << GetAID()
+                    << " fetch input, num:" << device_tensor_store_key.first
+                    << " from store by node:" << device_tensor_store_key.second->DebugString();
     if (device_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
