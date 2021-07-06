@@ -20,6 +20,8 @@
 #include <sstream>
 #include <climits>
 #include "ir/anf.h"
+#include "ir/graph_utils.h"
+#include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
@@ -233,4 +235,16 @@ void TraceManager::ClearParseOrResolveDebugInfo() { TraceManager::parse_or_resol
 thread_local std::stack<TraceContextPtr> TraceManager::trace_context_stack_;
 
 thread_local DebugInfoPtr TraceManager::parse_or_resolve_debug_info_ = nullptr;
+
+void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const DebugInfoPtr &debug_info) {
+  if (func_graph == nullptr || scope == nullptr || debug_info == nullptr) {
+    return;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  TraceGuard guard(std::make_shared<TraceGenMetaFuncGraph>(debug_info));
+  for (const auto &node : nodes) {
+    node->set_scope(std::make_shared<Scope>(scope->name()));
+    node->set_debug_info(std::make_shared<NodeDebugInfo>());
+  }
+}
 }  // namespace mindspore
