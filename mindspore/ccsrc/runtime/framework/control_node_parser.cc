@@ -1256,7 +1256,7 @@ std::vector<KernelWithIndex> FetchParameterbyKernelGraph(const KernelGraphPtr &g
 
   for (const auto &graph_parameter : graph_parameters) {
     const auto &external_front_node = graph->GetFrontAnfByBackendAnf(graph_parameter);
-    const auto &internal_front_node_with_index = graph->GetFrontNodeByInternalParameter(graph_parameter).first;
+    const auto &internal_front_node_with_index = graph->GetFrontNodeByInternalParameter(graph_parameter);
     const auto &internal_front_node = internal_front_node_with_index.first;
     if (external_front_node == nullptr && internal_front_node == nullptr) {
       MS_LOG(WARNING) << "Invalid parameter of kernel graph, parameter :"
@@ -1265,7 +1265,7 @@ std::vector<KernelWithIndex> FetchParameterbyKernelGraph(const KernelGraphPtr &g
     }
 
     const auto &front_node_with_index =
-      ((external_front_node != nullptr) ? {external_front_node, 0} : internal_front_node_with_index);
+      ((external_front_node != nullptr) ? KernelWithIndex(external_front_node, 0) : internal_front_node_with_index);
     MS_LOG(WARNING) << "hello boy ************************************* get front node:"
                     << AnfAlgo::GetNodeDebugString(front_node_with_index.first);
     const auto &sub_parameters = FetchAllRealInputNodeByParameter(front_node_with_index);
