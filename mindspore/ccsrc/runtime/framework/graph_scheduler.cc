@@ -685,6 +685,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
   auto result_future = result[0].GetFuture();
   result_future.Wait();
   MsException::Instance().CheckException();
+  MS_LOG(WARNING) << "hello boy *************************** run end.";
   return result_future.IsOK();
 }
 

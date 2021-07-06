@@ -53,6 +53,8 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
   MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
   MS_EXCEPTION_IF_NULL(context);
 
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID()
+                  << " current_count:" << current_count_ << " loop_count" << loop_count;
   current_count_ = loop_count;
   if (loop_count_ == current_count_) {
     if (current_outputs_num_ + device_tensor_store_keys_.size() != outputs_num_) {
