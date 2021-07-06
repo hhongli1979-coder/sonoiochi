@@ -183,8 +183,8 @@ def generate_increment(model, origin_inputs, config):
 
     # Indicate the exact token position
     current_index = valid_length - 1 if valid_length - 1 > 0 else 0
-    current_index = Tensor(np.array([current_index]), mstype.int32)
     batch_valid_length = Tensor(np.array([current_index]), mstype.int32)
+    current_index = Tensor(np.array([current_index]), mstype.int32)
     # For first graph, not_init should be false
     init_true = Tensor([True], mstype.bool_)
     init_false = Tensor([False], mstype.bool_)

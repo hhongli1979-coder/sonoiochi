@@ -94,7 +94,7 @@ https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
 Please refer to the [website](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha) to download the following parts:
 
 - tokenizer: vocab.txt and vocab.model
-- checkpoint file: \*.part\[0-4\] and *.npy under the same parameter size
+- checkpoint file: \*.part\[0-4\] (need to extract) and *.npy under the same parameter size
 - strategy file: a file described how the parameters are sliced across different devices.
 
 Here we suppose the downloaded checkpoint, tokenizer and strategy file is organized as follows:
@@ -112,6 +112,13 @@ ckpts
     ├── vocab10.model
     └── vocab10.vocab
 ```
+
+We provide two predict methods. The first one is the normal way which needs to pad the input to a certain
+length every iteration. Due to the redundant calculation, the latency of this method is quite high and to 
+accelerate the speed performance, we provide the second state reuse (incremental inference) method.
+
+The state reuse method is the default mode, and you can disable it by changing the argument 'use_past' to
+False.
 
 ### Run Prediction on Distributed mode
 

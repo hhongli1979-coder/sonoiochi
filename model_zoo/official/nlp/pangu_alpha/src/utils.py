@@ -259,6 +259,11 @@ def add_inference_params(opt):
                      type=int,
                      default=0,
                      help="Whether use pynative op for postproecess")
+    opt.add_argument("--use_past",
+                     type=str,
+                     default="true",
+                     choices=["true", "false"],
+                     help="Whether enable state reuse")
 
 
 def add_training_params(opt):

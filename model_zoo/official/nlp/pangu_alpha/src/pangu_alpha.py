@@ -399,7 +399,7 @@ class Attention(nn.Cell):
             # The first graph with the input size of (bs, seq_length)
             if self.is_first_iteration:
                 # Get the valid input length without padding
-                valid_length_vector = F.cast(self.less(self.range, batch_valid_length), self.dtype)
+                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(1, 1, -1)), self.dtype)
                 # Cover the key and value numbers corresponding to the padding position
                 key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
                 value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
@@ -732,7 +732,7 @@ class QueryLayerAttention(Attention):
             # The first graph with the input size of (bs, seq_length)
             if self.is_first_iteration:
                 # Get the valid input length without padding
-                valid_length_vector = F.cast(self.less(self.range, batch_valid_length), self.dtype)
+                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(1, 1, -1)), self.dtype)
                 # Cover the key and value numbers corresponding to the padding position
                 key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
                 value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
@@ -909,7 +909,7 @@ class PanguAlpha_Model(nn.Cell):
         self.is_pipeline = (config.stage_num > 1)
         if self.is_pipeline:
             self.top_query_embedding_table = Parameter(initializer(TruncatedNormal(0.02),
-                                                                   [config.vocab_size, config.embedding_size]),
+                                                                   [config.seq_length, config.embedding_size]),
                                                        name='embedding_table', parallel_optimizer=False)
             self.top_query_embedding = EmbeddingLookup()
             for i in range(config.num_layers):
@@ -1171,6 +1171,37 @@ class PanguAlphaWithLoss(nn.Cell):
         output = self.loss(logits, labels, input_mask)
         return output
 
+class AttentionMask(nn.Cell):
+    """
+    Get the attention matrix for self-attention module
+    Args:
+        seq_length: the pre-defined sequence length
+    Inputs:
+        input_mask: the mask indicating whether each position is a valid input
+    Returns:
+        attention_mask: the attention mask matrix with shape (batch_size, seq_length, seq_length)
+    """
+    def __init__(self, seq_length):
+        super(AttentionMask, self).__init__()
+        self.reshape = P.Reshape()
+        self.mul = P.BatchMatMul().shard(
+            ((1, 1, 1), (1, 1, 1)))
+        self.expand_dim = P.ExpandDims().shard(((1, 1),))
+        ones = np.ones(shape=(seq_length, seq_length))
+        self.lower_triangle_mask = Tensor(np.tril(ones), mstype.float32)
+        self.multiply = P.Mul().shard(((1, 1, 1), (1, 1, 1)))
+
+    def construct(self, input_mask):
+        input_shape = P.Shape()(input_mask)
+        shape_right = (input_shape[0], 1, input_shape[1])
+        shape_left = input_shape + (1,)
+        mask_left = self.reshape(input_mask, shape_left)
+        mask_right = self.reshape(input_mask, shape_right)
+        attention_mask = self.mul(mask_left, mask_right)
+        lower_triangle = self.expand_dim(self.lower_triangle_mask, 0)
+        attention_mask = self.multiply(attention_mask, lower_triangle)
+        return attention_mask
+
 class EvalNet(nn.Cell):
     """
     PanguAlpha evaluation net
@@ -1184,7 +1215,7 @@ class EvalNet(nn.Cell):
     Returns:
         outputs: Tensor, corresponding output for different tasks
     """
-    def __init__(self, backbone, generate=False, pad_token=6):
+    def __init__(self, backbone, generate=False, pad_token=6, seq_length=1024):
         super(EvalNet, self).__init__(auto_prefix=False)
         self.backbone = backbone
         self.pad_token = pad_token
@@ -1193,14 +1224,19 @@ class EvalNet(nn.Cell):
         self.topk = P.TopK(sorted=True).shard(((1, 1),))
         self.gather = P.GatherV2().shard(((1, 1), (1,)))
         self.log_softmax = P.LogSoftmax().shard(((1, 1, 1),))
+        self.get_attention_mask = AttentionMask(seq_length)
 
     def construct(self, input_ids, current_index, init_reset=True, batch_valid_length=None):
         """evaluation net"""
         input_mask = F.cast(F.not_equal(input_ids, self.pad_token), mstype.float32)
-        logits = self.backbone(input_ids, input_mask)
+        bs, seq_length = F.shape(input_ids)
+        attention_mask = self.get_attention_mask(input_mask)
+        input_position = F.tuple_to_array(F.make_range(seq_length))
+        input_position = P.Tile()(input_position, (bs, 1))
+        logits = self.backbone(input_ids, input_mask, input_position, attention_mask,
+                               init_reset, batch_valid_length)
         index = current_index.view(1,)
         logits = self.gather(logits, index, 0)
-        bs, _ = F.shape(input_ids)
         logits = logits.view(bs, 1, -1)
         log_probs = self.log_softmax(logits)
         return log_probs
