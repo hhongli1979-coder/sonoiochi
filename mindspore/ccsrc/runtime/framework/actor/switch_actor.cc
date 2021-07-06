@@ -110,6 +110,7 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
       AddInput(func_graph->output(), branch_id);
       return;
     } else if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
+      is_mulit_call_ = true;
       CNodePtr sub_partial = func_graph->output()->cast<CNodePtr>();
       const auto &sub_partial_inputs = sub_partial->inputs();
       if (sub_partial_inputs.size() <= kPartialFuncGraphPos) {
@@ -232,9 +233,11 @@ void SwitchActor::InitSwitchLayer() {
       const auto &func_graph = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
       const auto output = func_graph->output();
       if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
+        is_mulit_call_ = true;
         branch_func_graph_[i - kMakeTupleInputStartPos] =
           GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(kPartialFuncGraphPos));
       } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
+        is_mulit_call_ = true;
         const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(output); 
         if (sub_func_graph->output()->isa<ValueNode>()) {
           MS_LOG(WARNING) << "hello boy ******************************** add value node input of funcgraph output:"
@@ -276,7 +279,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
 
   // Add weight and value node.
   if ((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && node->isa<Parameter>() && HasAbstractRef(node)) ||
-      node->isa<ValueNode>()) {
+      node->isa<ValueNode>() || is_mulit_call_) {
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
