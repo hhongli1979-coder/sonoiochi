@@ -14,10 +14,10 @@
 # ============================================================================
 """FastText for train"""
 import ast
-from mindspore.communication import management as MultiDevice
 import os
 import time
 import argparse
+from mindspore.communication import management as MultiDevice
 from mindspore import context
 from mindspore.nn.optim import Adam
 from mindspore.common import set_seed
@@ -210,6 +210,9 @@ def train_paralle(input_file_path):
 
 
 def set_env_gpu():
+    """
+    set gpu getenv
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_context(device_target="GPU")
     if args.is_distributed:
