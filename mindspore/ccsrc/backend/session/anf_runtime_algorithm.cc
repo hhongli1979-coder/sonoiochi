@@ -2101,7 +2101,10 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
     }
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
-  node->set_abstract(eval_result);
+  auto ori_abs = node->abstract();
+  auto ori_dtype = ori_abs->BuildType();
+  auto new_shape = eval_result->BuildShape();
+  node->set_abstract(abstract::MakeAbstract(new_shape, ori_dtype));
 }
 
 void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
