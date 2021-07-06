@@ -465,12 +465,13 @@ class MultiHeadAttention(Cell):
         self.dense3.matmul.shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
         self.dense3.bias_add.shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
 
-    def construct(self, x, attention_mask, encoder_outputs=None, layer_past=None):
+    def construct(self, from_tensor, to_tensor, attention_mask, layer_past=None):
         """
         self-attention
 
         Inputs:
-            x: output of previous layer
+            from_tensor: the query vector
+            to_tensor: the key and value vector.
             attention_mask: the attention mask matrix with shape (batch_size, 1,
             seq_length, seq_length)
             layer_past: the previous feature map
@@ -480,28 +481,32 @@ class MultiHeadAttention(Cell):
             layer_present: Tensor, the feature map of current layer
         """
 
-        original_shape = F.shape(x)
-        x = F.reshape(x, (-1, original_shape[-1]))
+        from_tensor_original_shape = F.shape(from_tensor)
+        from_tensor = F.reshape(from_tensor, (-1, from_tensor_original_shape[-1]))
+
+        to_tensor_original_shape = F.shape(to_tensor)
+        to_tensor = F.reshape(to_tensor, (-1, to_tensor_original_shape[-1]))
+
         # Self attention: query, key, value are derived from the same inputs
-        query = self.dense1(x)
-        key = self.dense2(x)
-        value = self.dense3(x)
+        query = self.dense1(from_tensor)
+        key = self.dense2(to_tensor)
+        value = self.dense3(to_tensor)
         # [bs, num_heads, seq_length, size_per_head]
         query = self.transpose(
             F.reshape(
                 query,
-                (-1, original_shape[1], self.n_head, self.size_per_head)),
+                (-1, from_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 1, 3))
         # [bs, num_heads, size_per_head, seq_length]
         key = self.transpose(
             F.reshape(
-                key, (-1, original_shape[1], self.n_head, self.size_per_head)),
+                key, (-1, to_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 3, 1))
         # [bs, num_heads, seq_length, size_per_head]
         value = self.transpose(
             F.reshape(
                 value,
-                (-1, original_shape[1], self.n_head, self.size_per_head)),
+                (-1, to_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 1, 3))
         if self.use_past:
             past_value = layer_past[1]
@@ -509,7 +514,7 @@ class MultiHeadAttention(Cell):
             key = self.concat_k((past_key, key))
             value = self.concat_v(past_value, value)
         layer_present = P.Pack()([self.transpose(key, (0, 1, 3, 2)), value])
-        # Self-attention considering attention mask
+        # attention considering attention mask
         attention = self._attn(query, key, value, attention_mask)
         # [bs, seq_length, embedding_size]
         attention_merge = self.merge_heads(attention)
@@ -760,8 +765,9 @@ class TransformerDecoder(Cell):
 
         middle_output = self.cross_attention_layernorm(x)
         middle_output = F.cast(middle_output, self.dtype)
-        # TODO: decoder layer present should be returned
-        cross_attn_output, layer_present = self.cross_attention(middle_output, encode_decode_mask, layer_past)
+        # TODO: decoder layer present should be returned for the incremental decoding
+        cross_attn_output, layer_present = self.cross_attention(middle_output, encoder_output,
+                                                                encode_decode_mask, layer_past)
 
         if self.post_layernorm_residual:
             x = self.add(middle_output, cross_attn_output)

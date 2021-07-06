@@ -451,3 +451,37 @@ def download_data(src_data_url, tgt_data_path, rank):
     # stop
     while not os.path.exists("%s/install.txt" % (EXEC_PATH)):
         time.sleep(1)
+
+
+
+class LossCallBack(Callback):
+    """
+    Monitor the loss in training.
+    If the loss in NAN or INF terminating training.
+    """
+
+    def __init__(self, dataset_size=-1, local_rank=0, has_trained_epoch=0, has_trained_step=0):
+        super(LossCallBack, self).__init__()
+        self._dataset_size = dataset_size
+        self.local_rank = local_rank
+        self.has_trained_epoch = has_trained_epoch
+        self.has_trained_step = has_trained_step
+        print("load has trained epoch :{} and step: {}".format(has_trained_epoch, has_trained_step), flush=True)
+
+    def step_end(self, run_context):
+        """
+        Print loss after each step
+        """
+        cb_params = run_context.original_args()
+        if self._dataset_size > 0 and self.local_rank % 8 == 0:
+            percent, epoch_num = math.modf(cb_params.cur_step_num /
+                                           self._dataset_size)
+            if percent == 0:
+                epoch_num -= 1
+            date = time.asctime(time.localtime(time.time()))
+            print("time: {} local_rank: {}, epoch: {}, step: {}, output is {}, overflow is {}, scale is {}".
+                  format(date, int(self.local_rank), int(epoch_num) + int(self.has_trained_epoch),
+                         cb_params.cur_step_num + int(self.has_trained_step), cb_params.net_outputs[0].asnumpy(),
+                         cb_params.net_outputs[1].asnumpy(), cb_params.net_outputs[2].asnumpy()))
+
+

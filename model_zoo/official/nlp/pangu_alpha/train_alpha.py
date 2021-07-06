@@ -18,7 +18,6 @@ PanguAlpha train script
 
 import os
 import math
-import time
 from mindspore import context
 from mindspore.train.model import Model
 import mindspore.communication.management as D
@@ -26,6 +25,7 @@ from mindspore.context import ParallelMode
 import mindspore.nn as nn
 from mindspore.train.callback import TimeMonitor, Callback
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
+from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell
 import mindspore.common.dtype as mstype
 from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
@@ -36,40 +36,10 @@ from mindspore.nn.layer.transformer import EmbeddingLookup, ParallelConfig, Cros
 
 from src.dataset import create_dataset
 from src.pangu_alpha_config import PANGUALPHAConfig, set_parse
-from src.pangu_alpha_wrapcell import PanguAlphaTrainOneStepWithLossScaleCell, VirtualDatasetOneInputCell
+from src.pangu_alpha_wrapcell import PanguAlphaTrainOneStepWithLossScaleCell,PanguAlphaTrainPipelineWithLossScaleCell
 from src.utils import LearningRate, get_args, FP32StateAdamWeightDecay
-from src.utils import download_data
+from src.utils import download_data, LossCallBack
 
-
-class LossCallBack(Callback):
-    """
-    Monitor the loss in training.
-    If the loss in NAN or INF terminating training.
-    """
-
-    def __init__(self, dataset_size=-1, local_rank=0, has_trained_epoch=0, has_trained_step=0):
-        super(LossCallBack, self).__init__()
-        self._dataset_size = dataset_size
-        self.local_rank = local_rank
-        self.has_trained_epoch = has_trained_epoch
-        self.has_trained_step = has_trained_step
-        print("load has trained epoch :{} and step: {}".format(has_trained_epoch, has_trained_step), flush=True)
-
-    def step_end(self, run_context):
-        """
-        Print loss after each step
-        """
-        cb_params = run_context.original_args()
-        if self._dataset_size > 0 and self.local_rank % 8 == 0:
-            percent, epoch_num = math.modf(cb_params.cur_step_num /
-                                           self._dataset_size)
-            if percent == 0:
-                epoch_num -= 1
-            date = time.asctime(time.localtime(time.time()))
-            print("time: {} local_rank: {}, epoch: {}, step: {}, output is {}, overflow is {}, scale is {}".
-                  format(date, int(self.local_rank), int(epoch_num) + int(self.has_trained_epoch),
-                         cb_params.cur_step_num + int(self.has_trained_step), cb_params.net_outputs[0].asnumpy(),
-                         cb_params.net_outputs[1].asnumpy(), cb_params.net_outputs[2].asnumpy()))
 
 
 project_root = os.path.abspath(
@@ -122,7 +92,7 @@ class LanguageModel(nn.Cell):
         # Configure the shard configure of the Embedding layer
         # TODO: hide these settings
         self.embedding.set_comm_fusion(0)
-        self.embedding.stage = 0
+        self.embedding.pipeline_stage = 0
 
         # Obtain the attention mask from the inputs
         self.get_attention_mask = AttentionMask(seq_length=seq_length,
@@ -159,6 +129,7 @@ class LanguageModel(nn.Cell):
         self.head = Head(weight=self.embedding.get_word_embedding_weight(),
                          hidden_size=hidden_size,
                          parallel_config=parallel_config)
+        self.head = parallel_config.pipeline_stage - 1
 
     def construct(self, encoder_inputs,
                   input_position,
@@ -283,7 +254,8 @@ def run_train(args_opt):
             gradients_mean=False,
             device_num=device_num,
             full_batch=bool(args_opt.full_batch),
-            enable_parallel_optimizer=bool(args_opt.optimizer_shard))
+            pipeline_stages=args_opt.num_stages,
+        enable_parallel_optimizer=bool(args_opt.optimizer_shard))
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
 
@@ -298,8 +270,9 @@ def run_train(args_opt):
     else:
         download_data(src_data_url=args_opt.data_url, tgt_data_path=cache_url, rank=rank)
     # Set model property
+    stages = args_opt.stage_num
     model_parallel_num = args_opt.op_level_model_parallel_num
-    data_parallel_num = int(device_num / model_parallel_num)
+    data_parallel_num = int(device_num / model_parallel_num / stages)
     batch_size = args_opt.per_batch_size * data_parallel_num
     config = PANGUALPHAConfig(
         data_parallel_num=data_parallel_num,
@@ -318,8 +291,9 @@ def run_train(args_opt):
         eod_reset=bool(args_opt.eod_reset),
         param_init_type=mstype.float32 if args_opt.param_init_type == 'fp32' else mstype.float16,
         word_emb_dp=True)
+    config.mp = model_parallel_num
+    config.dp = data_parallel_num
     print("===config is: ", config, flush=True)
-
     # Define network
     parallel_config = ParallelConfig(dp=data_parallel_num, mp=model_parallel_num)
     parallel_config.word_emb_dp = True
@@ -333,8 +307,8 @@ def run_train(args_opt):
                                                network=pangu_alpha,
                                                parallel_config=parallel_config,
                                                loss=loss)
-
-    pangu_alpha_with_loss = VirtualDatasetOneInputCell(pangu_alpha_with_loss)
+    pangu_alpha_with_loss = PipelineCell(pangu_alpha_with_loss, micro_size=4)
+    pangu_alpha_with_loss = _VirtualDatasetCell(pangu_alpha_with_loss)
     print("=====args_opt is: ", args_opt, flush=True)
 
     # Warm-up and cosine decay learning rate
@@ -343,9 +317,12 @@ def run_train(args_opt):
                       warmup_steps=args_opt.warmup_step,
                       decay_steps=200000)
 
+    if parallel_config.pipeline_stage > 1:
+        params = pangu_alpha.infer_param_pipeline_stage()
+    else:
+        params = pangu_alpha.trainable_params()
     # Set weight decay coefficient, zero for bias and layernorm, 1e-1 for rest
     decay_filter = lambda x: 'layernorm' not in x.name.lower() and "bias" not in x.name.lower()
-    params = pangu_alpha.trainable_params()
     decay_params = list(filter(decay_filter, params))
     other_params = list(filter(lambda x: not decay_filter(x), params))
     group_params = [{
@@ -376,9 +353,15 @@ def run_train(args_opt):
         LossCallBack(callback_size, rank, 0, 0)
     ]
     update_cell = DynamicLossScaleUpdateCell(loss_scale_value=loss_scale_value, scale_factor=2, scale_window=1000)
-    pangu_alpha_with_grads = PanguAlphaTrainOneStepWithLossScaleCell(
+    if parallel_config.pipeline_stage > 1:
+        pangu_alpha_with_grads = PanguAlphaTrainPipelineWithLossScaleCell(
         pangu_alpha_with_loss, optimizer=optimizer, scale_update_cell=update_cell, enable_global_norm=True,
         config=config)
+    else:
+        pangu_alpha_with_grads = PanguAlphaTrainOneStepWithLossScaleCell(
+        pangu_alpha_with_loss, optimizer=optimizer, scale_update_cell=update_cell, enable_global_norm=True,
+        config=config)
+        
     model = Model(pangu_alpha_with_grads)
     print("Dataset size: {}, actual_epoch_num: {}".format(ds.get_dataset_size(), actual_epoch_num), flush=True)
     model.train(actual_epoch_num, ds, callbacks=callback, sink_size=callback_size, dataset_sink_mode=True)
