@@ -41,9 +41,11 @@ from src.utils.logging import get_logger
 from src.utils.util import get_param_groups
 from src.vgg import vgg19
 
+from model_utils.moxing_adapter import config
+from model_utils.moxing_adapter import moxing_wrapper
+from model_utils.device_adapter import get_device_id, get_rank_id, get_device_num
 
 set_seed(1)
-
 
 def parse_args(cloud_args=None):
     """parameters"""
@@ -122,8 +124,8 @@ def merge_args(args_opt, cloud_args):
                 args_dict[key_arg] = val
     return args_opt
 
-
-if __name__ == '__main__':
+@moxing_wrapper(pre_process=modelarts_pre_process)
+def run_train():
     args = parse_args()
 
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
@@ -233,3 +235,6 @@ if __name__ == '__main__':
         callbacks.append(ckpt_cb)
 
     model.train(args.max_epoch, dataset, callbacks=callbacks)
+
+if __name__ == '__main__':
+    run_train()
