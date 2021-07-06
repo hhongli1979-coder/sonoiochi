@@ -978,19 +978,13 @@ class AlbumDataset : public Dataset {
   /// \return Status The status code returned
   template <typename T>
   Status WriteBinFile(const std::string &in_file, const std::vector<T> &data) {
-    try {
-      std::ofstream o(in_file, std::ios::binary | std::ios::out);
-      if (!o.is_open()) {
-        return Status(kMDUnexpectedError, "Error opening Bin file to write");
-      }
-      size_t length = data.size();
-      o.write(reinterpret_cast<const char *>(&data[0]), std::streamsize(length * sizeof(T)));
-      o.close();
+    std::ofstream o(in_file, std::ios::binary | std::ios::out);
+    if (!o.is_open()) {
+      return Status(kMDUnexpectedError, "Error opening Bin file to write");
     }
-    // Catch any exception and convert to Status return code
-    catch (const std::exception &err) {
-      return Status(kMDUnexpectedError, "Write bin file failed ");
-    }
+    size_t length = data.size();
+    o.write(reinterpret_cast<const char *>(&data[0]), std::streamsize(length * sizeof(T)));
+    o.close();
     return Status::OK();
   }
 
@@ -1001,18 +995,12 @@ class AlbumDataset : public Dataset {
   /// \return Status The status code returned
   template <typename T>
   Status WriteBinFile(const std::string &in_file, T *data, size_t length) {
-    try {
-      std::ofstream o(in_file, std::ios::binary | std::ios::out);
-      if (!o.is_open()) {
-        return Status(kMDUnexpectedError, "Error opening Bin file to write");
-      }
-      o.write(reinterpret_cast<const char *>(data), std::streamsize(length * sizeof(T)));
-      o.close();
+    std::ofstream o(in_file, std::ios::binary | std::ios::out);
+    if (!o.is_open()) {
+      return Status(kMDUnexpectedError, "Error opening Bin file to write");
     }
-    // Catch any exception and convert to Status return code
-    catch (const std::exception &err) {
-      return Status(kMDUnexpectedError, "Write bin file failed ");
-    }
+    o.write(reinterpret_cast<const char *>(data), std::streamsize(length * sizeof(T)));
+    o.close();
     return Status::OK();
   }
 
