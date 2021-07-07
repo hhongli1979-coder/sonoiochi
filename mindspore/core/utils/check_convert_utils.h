@@ -184,6 +184,7 @@ class CheckAndConvertUtils {
     }
     buffer << iter_to_string->second << match_value << " , but got " << arg_value;
     MS_EXCEPTION(ValueError) << buffer.str();
+    return arg_value;
   }
 
   template <typename T>

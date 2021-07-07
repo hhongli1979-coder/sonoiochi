@@ -46,6 +46,7 @@ TypePtr CheckType(TypePtr type, const TypePtrList &accepts, const std::string &e
     return type;
   } else {
     MS_LOG(EXCEPTION) << error_message_prefix << accepts << " but is " << type->ToString();
+    return nullptr;
   }
 }
 

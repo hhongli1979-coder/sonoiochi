@@ -175,8 +175,13 @@ class LogWriter {
       : location_(location), log_level_(log_level), submodule_(submodule), exception_type_(excp_type) {}
   ~LogWriter() = default;
 
+#if defined(_WIN32) || defined(_WIN64)
+  void operator<(const LogStream &stream) const noexcept __attribute__((dllexport));
+  void operator^(const LogStream &stream) const __attribute__((dllexport));
+#else
   void operator<(const LogStream &stream) const noexcept __attribute__((visibility("default")));
   void operator^(const LogStream &stream) const __attribute__((noreturn, visibility("default")));
+#endif
 
   static void set_exception_handler(ExceptionHandler exception_handler) { exception_handler_ = exception_handler; }
   static void set_trace_provider(TraceProvider trace_provider) { trace_provider_ = trace_provider; }

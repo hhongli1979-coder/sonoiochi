@@ -388,6 +388,7 @@ AbstractBasePtr MakeMonadAbstract(const MonadTypePtr &type) {
     return kIOMonad->ToAbstract();
   }
   MS_EXCEPTION(UnknownError) << "Unsupported to convert type " << type->ToString() << " to monad abstract";
+  return nullptr;
 }
 
 AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type) {
@@ -439,6 +440,7 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
       return std::make_shared<abstract::AbstractUndetermined>();
     }
     MS_LOG(EXCEPTION) << "evaluator return invalid shape " << base_shape->ToString() << "or type. " << type->ToString();
+    return nullptr;
   }
 }
 }  // namespace abstract

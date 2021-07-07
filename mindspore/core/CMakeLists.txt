@@ -20,14 +20,17 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "ops/*.cc"
   "ir/*.cc"
   "utils/*.cc"
-  "load_mindir/*.cc"
   )
+
+if(NOT(BUILD_LITE))
+    file(GLOB_RECURSE MINDIR_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            load_mindir/*.cc)
+    set(CORE_SRC_LIST ${CORE_SRC_LIST} ${MINDIR_SRC})
+endif()
 
 file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
 if(NOT(BUILD_LITE))
     ms_protobuf_generate_py(PROTO_SRCS PY_HDRS PY_PYS ${PROTO_FILE})
-else()
-    ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
@@ -39,14 +42,20 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
 endif()
 
 set_property(SOURCE ${CORE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_CORE)
-add_library(mindspore_core STATIC ${CORE_SRC_LIST} ${PROTO_SRCS})
+
+if(NOT(BUILD_LITE))
+    add_library(mindspore_core STATIC ${CORE_SRC_LIST} ${PROTO_SRCS})
+else()
+    add_library(mindspore_core SHARED ${CORE_SRC_LIST})
+endif()
+
 target_link_libraries(mindspore_core PRIVATE mindspore_gvar)
 if(NOT(BUILD_LITE))
     target_link_libraries(mindspore_core PRIVATE mindrt_mid)
 endif()
 
 if(USE_GLOG)
-  target_link_libraries(mindspore_core PRIVATE mindspore::glog)
+  target_link_libraries(mindspore_core PRIVATE mindspore::glog ${SECUREC_LIBRARY})
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")

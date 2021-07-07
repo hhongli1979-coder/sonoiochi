@@ -49,6 +49,7 @@ size_t CheckInputsAndGetShape(const AbstractBasePtr &input_arg, const string &pr
     return x_shape_data.size();
   } else {
     MS_EXCEPTION(TypeError) << prim_name << " input must be a tuple or Tensor.";
+    return 0;
   }
 }
 

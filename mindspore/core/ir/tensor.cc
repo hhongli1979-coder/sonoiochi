@@ -153,6 +153,7 @@ std::unique_ptr<T[]> CopyData(const ShapeVector &shape, void *const data, TypeId
       break;
   }
   MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
+  return nullptr;
 }
 
 template <typename T>
@@ -463,6 +464,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
       break;
   }
   MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
+  return nullptr;
 }
 
 Tensor::Tensor(const Tensor &tensor)

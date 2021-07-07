@@ -619,6 +619,7 @@ AnfNodePtr Cloner::CloneDisconnected(const AnfNodePtr &root) {
     return iter->second;
   }
   MS_LOG(EXCEPTION) << "Failed in clone for node " << root->DebugString() << ".";
+  return nullptr;
 }
 
 AnfNodePtr Cloner::operator[](const AnfNodePtr &node) {

@@ -64,6 +64,7 @@ AbstractBasePtr InferImplSwitch(const AnalysisEnginePtr &, const PrimitivePtr &p
   }
 
   MS_LOG(EXCEPTION) << "Not support this condition value: " << cond->GetValueTrack()->ToString();
+  return nullptr;
 }
 
 AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

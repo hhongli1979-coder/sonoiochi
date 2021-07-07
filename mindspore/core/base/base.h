@@ -37,7 +37,7 @@ struct is_shared_ptr : public std::false_type {};
 template <typename T>
 struct is_shared_ptr<std::shared_ptr<T>> : public std::true_type {};
 
-class Base : public std::enable_shared_from_this<Base> {
+class MS_EXPORT Base : public std::enable_shared_from_this<Base> {
  public:
   constexpr Base() = default;
   Base(const Base &other) : std::enable_shared_from_this<Base>(other) {}
@@ -133,15 +133,15 @@ using AnfNodePtrList = std::vector<AnfNodePtr>;
 using AnfNodeSet = OrderedSet<AnfNodePtr>;
 using AnfNodeWeakPtr = std::weak_ptr<AnfNode>;
 
-class FuncGraph;
+class MS_EXPORT FuncGraph;
 using FuncGraphPtr = std::shared_ptr<FuncGraph>;
 using FuncGraphWeakPtr = std::weak_ptr<FuncGraph>;
 
 namespace abstract {
-class AbstractBase;
+class MS_EXPORT AbstractBase;
 using AbstractBasePtr = std::shared_ptr<AbstractBase>;
 using AbstractAttribute = std::pair<std::string, AbstractBasePtr>;
-class AnalysisContext;
+class MS_EXPORT AnalysisContext;
 using AnalysisContextPtr = std::shared_ptr<AnalysisContext>;
 }  // namespace abstract
 
