@@ -47,7 +47,7 @@ class MindDataTestDataHelper : public UT::DatasetOpTesting  {
     std::string folder_path = datasets_root_path_ + "/testAlbum/images";
     std::string schema_file = datasets_root_path_ + "/testAlbum/datasetSchema.json";
     std::vector<std::string> column_names = {"image", "label", "id"};
-    // Create a Album Dataset
+    // Create an Album Dataset
     std::shared_ptr<AlbumDataset> dh = Album(folder_path, schema_file, column_names);
  protected:
 };

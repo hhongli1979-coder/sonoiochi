@@ -1510,7 +1510,7 @@ class Dataset:
 
     def get_col_names(self):
         """
-        Renturn the names of the columns in dataset.
+        Return the names of the columns in dataset.
 
         Returns:
             list, list of column names in the dataset.
