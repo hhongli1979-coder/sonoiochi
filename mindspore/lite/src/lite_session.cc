@@ -449,26 +449,6 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
   }
 }
 
-bool LiteSession::IfUseMindrtExecutor() {
-  bool use_mindrt_run = true;
-#ifdef ENABLE_MINDRT
-  use_mindrt_run = (is_train_session_) ? false : true;
-#else
-  use_mindrt_run = false;
-#endif
-
-  for (auto kernel : kernels_) {
-    if (kernel->desc().delegate != nullptr) {
-      continue;
-    }
-    auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-    if (sub_graph->nodes()[0]->type() == schema::PrimitiveType_Merge) {
-      use_mindrt_run = false; /* control-flow model */
-    }
-  }
-  return use_mindrt_run;
-}
-
 int LiteSession::CompileGraph(Model *model) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
@@ -509,9 +489,7 @@ int LiteSession::CompileGraph(Model *model) {
   }
   InitGraphInOutTensors(model);
 
-  bool use_mindrt_run = IfUseMindrtExecutor();
-
-  ret = PrepareKernels(model, use_mindrt_run);
+  ret = PrepareKernels(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare kernels failed: " << ret;
     is_running_.store(false);
@@ -519,7 +497,7 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
 #ifdef ENABLE_MINDRT
-  if (use_mindrt_run) {
+  if (!is_train_session_) {
     IsolateOutputTensor();
     executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
   } else {
@@ -552,7 +530,7 @@ int LiteSession::CompileGraph(Model *model) {
   return RET_OK;
 }
 
-int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
+int LiteSession::PrepareKernels(Model *model) {
   std::vector<kernel::LiteKernel *> all_kernels;
   // find in_kernels and out_kernels for subgraphs
   for (auto kernel : this->kernels_) {
@@ -564,13 +542,6 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
       MS_ASSERT(sub_graph != nullptr);
       auto kernel_in_subgraph = sub_graph->nodes();
       all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
-    }
-  }
-
-  if (!use_mindrt_run) {
-    // find in_kernels and out_kernels for kernels
-    for (auto *kernel : all_kernels) {
-      kernel->FindInoutKernels(all_kernels);
     }
   }
 
