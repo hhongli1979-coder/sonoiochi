@@ -1,0 +1,7 @@
+<!--- SPDX-License-Identifier: BSD 2-Clause license -->
+
+# caffe proto
+
+The caffe.proto file changes from caffe official website.
+
+[caffe.proto](https://github.com/BVLC/caffe/tree/master/src/caffe/proto)
