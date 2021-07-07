@@ -184,6 +184,7 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
 }
 
 BaseRef PrimitivePy::RunCellBpropFunction(const py::tuple &py_args) const {
+  MS_LOG(ERROR) << "lzy_log begin call RunCellBpropFunction ";
   SyncData(py_args);
   auto size = py_args.size();
   constexpr size_t grad_param_nums = 2;

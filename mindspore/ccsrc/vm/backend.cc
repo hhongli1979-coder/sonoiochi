@@ -543,7 +543,7 @@ void RunControlOperator(const KernelGraphPtr &graph, const AnfNodePtr &kernel, s
     VectorRef args;
     (void)std::transform(input_tensors->begin(), input_tensors->end(), std::back_inserter(args.elements_),
                          [](tensor::TensorPtr &tensor) { return std::move(tensor); });
-
+    MS_LOG(ERROR) << "lzy_log bprop() input size: " << args.size();
     BaseRef out = prim->RunHookFunction(args);
 
     if (utils::isa<PyObjectRef>(out)) {
