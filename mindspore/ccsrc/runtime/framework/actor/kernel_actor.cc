@@ -303,10 +303,18 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
       MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
                       << " filename:" << names[GetAID()];
+
+     std::string name = kernel_->fullname_with_scope();
+      for (size_t i = name.size() - 1; i >= 0; --i) {
+       if (name[i] == '/') {
+          name = name.substr(i + 1);
+          break;
+        }
+      }
+
       if (g_site < 500) {
-        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) + "_" +
-                           AnfAlgo::GetCNodeName(kernel_) + "_" + names[GetAID()] + "_" + std::to_string(step_) + "_" +
-                           std::to_string(i);
+        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) + "_" + name + "_" +
+                           std::to_string(step_) + "_" + std::to_string(i);
         save_data(name.c_str(), dst_addr, size);
       }
       delete[] dst_addr;
