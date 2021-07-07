@@ -24,7 +24,7 @@ from .. import operations as P
 from ..operations import _grad_ops as G
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
-from .grad_base import bprop_getters
+from .._grad.grad_base import bprop_getters
 from ..primitive import constexpr
 from ..composite.multitype_ops import _constexpr_utils as const_utils
 

@@ -36,8 +36,8 @@ class Grad(nn.Cell):
         self.grad = GradOperation(get_all=True, sens_param=False)
         self.network = network
 
-    def construct(self, start, end, weight, output_grad):
-        gout = self.grad(self.network)(start, end, weight, output_grad)
+    def construct(self, start, end, weight):
+        gout = self.grad(self.network)(start, end, weight)
         return gout
 
 
@@ -57,8 +57,7 @@ def test_lerp_grad():
     start = Tensor(np.array([[1., 2., 3., 4.]]).astype(np.float32))
     end = Tensor(np.array([[10., 10., 10., 10.]]).astype(np.float32))
     weight = Tensor(np.array([[0.5, 0.5, 0.5, 0.5]]).astype(np.float32))
-    output_grad = Tensor(np.random.randn(1, 4).astype(np.float32))
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     grad_net = Grad(NetLerp())
-    output = grad_net(start, end, weight, output_grad)
-    print(output.asnumpy())
+    output = grad_net(start, end, weight)
+    print(output)
