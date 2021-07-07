@@ -57,6 +57,7 @@ py::tuple ConvertDatatoPyTuple(const VectorRef &args) {
   auto py_args = py::tuple(args.size());
   size_t i = 0;
   for (auto &arg : args) {
+    MS_LOG(ERROR) << "lzy_log convert to py: index  " << i;
     py_args[i] = BaseRefToPyData(arg);
     MS_LOG(DEBUG) << "arg:" << i << ":" << arg.ToString();
     i++;
