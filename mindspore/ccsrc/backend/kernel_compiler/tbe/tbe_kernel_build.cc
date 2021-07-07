@@ -232,8 +232,9 @@ void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> 
   auto def_format = kOpFormat_NCHW;
   auto dtype = GetDeviceInputType(anf_node, real_input_index);
   auto format = GetDeviceInputFormat(anf_node, real_input_index);
-  auto shape = GetDeviceInputShape(anf_node, real_input_index);
-  auto ori_shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, real_input_index);
+  auto shape = GetDeviceInputDetailShape(anf_node, real_input_index);
+  session::KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(anf_node, real_input_index);
+  auto ori_shape = AnfAlgo::GetOutputDetailShape(kernel_with_index.first, kernel_with_index.second)->cast<abstract::ShapePtr>()->shape();
   if (anf_node->isa<CNode>() && IsNeedChangeDefaultFormat(anf_node->cast<CNodePtr>())) {
     def_format = kOpFormat_NCDHW;
   }
@@ -463,11 +464,8 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
     auto dtype = GetDeviceOutputType(anf_node, *output_idx);
     auto format = GetDeviceOutputFormat(anf_node, *output_idx);
 
-    std::vector<int64_t> shape;
-    AnfAlgo::GetRealDynamicShape(GetDeviceOutputShape(anf_node, *output_idx), NOT_NULL(&shape));
-
-    std::vector<int64_t> ori_shape;
-    AnfAlgo::GetRealDynamicShape(AnfAlgo::GetOutputInferShape(anf_node, *output_idx), NOT_NULL(&ori_shape));
+    std::vector<int64_t> shape = GetDeviceOutputDetailShape(anf_node, *output_idx);
+    std::vector<int64_t> ori_shape = AnfAlgo::GetOutputDetailShape(anf_node, *output_idx)->cast<abstract::ShapePtr>()->shape();
     if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
       format = kOpFormat_NCDHW;
     }
@@ -684,6 +682,33 @@ void TbeKernelJsonCreator::ParseAttrDefaultValue(const std::string &type, const 
   } else {
     MS_LOG(EXCEPTION) << "Type: " << type << "not support";
   }
+}
+
+std::vector<int64_t> TbeKernelJsonCreator::GetDeviceInputDetailShape(const AnfNodePtr &anf_node, size_t real_index) const {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::vector<int64_t> shape;
+  session::KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(anf_node, real_index);
+  shape = AnfAlgo::GetOutputDetailShape(kernel_with_index.first, kernel_with_index.second)->cast<abstract::ShapePtr>()->shape();
+
+  if (shape.empty()) {
+    shape.emplace_back(1);
+  }
+  return shape;
+}
+
+std::vector<int64_t> TbeKernelJsonCreator::GetDeviceOutputDetailShape(const AnfNodePtr &anf_node, size_t real_index) const {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::vector<int64_t> shape;
+  if (creater_type_ == OP_SELECT_FORMAT || creater_type_ == CHECK_SUPPORTED) {
+    shape = AnfAlgo::GetOutputDetailShape(anf_node, real_index)->cast<abstract::ShapePtr>()->shape();
+  } else {
+    auto device_shape = AnfAlgo::GetOutputDeviceShape(anf_node, real_index);
+    std::transform(device_shape.begin(), device_shape.end(), std::back_inserter(shape), SizeToLong);
+  }
+  if (shape.empty()) {
+    shape.emplace_back(1);
+  }
+  return shape;
 }
 
 std::vector<size_t> TbeKernelJsonCreator::GetDeviceInputShape(const AnfNodePtr &anf_node, size_t real_index) const {

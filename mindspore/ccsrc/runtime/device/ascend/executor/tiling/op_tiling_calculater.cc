@@ -156,6 +156,7 @@ std::string GetRealOpType(const std::string &op_type) {
     {"Concat", "ConcatD"},
     {"Softmax", "SoftmaxV2"},
     {"DropoutDoMask", "DropOutDoMask"},
+    {"DynamicBroadcastTo", "BroadcastTo"},
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {

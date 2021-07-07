@@ -101,6 +101,7 @@ from .scatter_nd_sub import _scatter_nd_sub_tbe
 from .scatter_non_aliasing_add import _scatter_non_aliasing_add_tbe
 from .reduce_mean import _reduce_mean_tbe
 from .tile import _tile_tbe
+from .tile_ds import _tile_ds_tbe
 from .atomic_addr_clean import _atomic_addr_clean_tbe
 from .gather_v2 import _gather_v2_tbe
 from .gather_v2_ds import _gather_v2_ds_tbe
@@ -322,6 +323,7 @@ from .gru_v2_hidden_grad import _gru_v2_hidden_grad_tbe
 from .lstm_input_grad import _lstm_input_grad_tbe
 from .confusion_matrix import _confusion_matrix_tbe
 from .broadcast_to import _broadcast_to_tbe
+from .broadcast_to_ds import _broadcast_to_ds_tbe
 from .strided_read import _strided_read_tbe
 from .strided_write import _strided_write_tbe
 from .range import _range_tbe
