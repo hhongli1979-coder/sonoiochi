@@ -14,10 +14,10 @@
 # ============================================================================
 """FastText for train"""
 import ast
+from mindspore.communication import management as MultiDevice
 import os
 import time
 import argparse
-from mindspore.communication import management as MultiDevice
 from mindspore import context
 from mindspore.nn.optim import Adam
 from mindspore.common import set_seed
@@ -36,7 +36,7 @@ from src.fasttext_train import FastTextTrainOneStepCell, FastTextNetWithLoss
 parser = argparse.ArgumentParser()
 parser.add_argument('--data_path', type=str, required=True, help='FastText input data file path.')
 parser.add_argument('--data_name', type=str, required=True, default='ag', help='dataset name. eg. ag, dbpedia')
-parser.add_argument('--device_target', type=str, default="GPU", choices=['Ascend', 'GPU'],
+parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
                     help='device where the code will be implemented (default: Ascend)')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Run distribute, default: false.')
 
@@ -210,9 +210,6 @@ def train_paralle(input_file_path):
 
 
 def set_env_gpu():
-    """
-    set gpu getenv
-    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_context(device_target="GPU")
     if args.is_distributed:
