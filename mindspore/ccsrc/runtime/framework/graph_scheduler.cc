@@ -2208,7 +2208,7 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
                                                  const KernelWithIndex &to_node_with_index) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
-  MS_EXCEPTION_IF_NULL(front_node);
+  MS_EXCEPTION_IF_NULL(front_node_with_index.first);
 
   MS_LOG(WARNING) << "hello boy *********************************";
   auto position = from_actor->FetchDataNodePosition(front_node_with_index);
