@@ -854,16 +854,16 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
           char *dst_addr = new char[size];
           device_address->SyncDeviceToHost(size, (void *)dst_addr);
 
-          std::string name = kernel->fullname_with_scope();
-          for (size_t i = name.size() - 1; i >= 0; --i) {
-            if (name[i] == '/') {
-              name = name.substr(i + 1);
+          std::string kernel_name = kernel->fullname_with_scope();
+          for (size_t i = kernel_name.size() - 1; i >= 0; --i) {
+            if (kernel_name[i] == '/') {
+              kernel_name = kernel_name.substr(i + 1);
               break;
             }
           }
 
           if (kernel_num < 500) {
-            std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(kernel_num) + "_" + name +
+            std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(kernel_num) + "_" + kernel_name +
                                "_" + std::to_string(i);
             save_data(name.c_str(), dst_addr, size);
           }
