@@ -49,6 +49,19 @@ void OutputActor::Init() {
   }
 }
 
+
+void save_data(const char *file_name, const char *data, const int size) {
+  int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  int ret = write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
+}
+
+
 void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *context) {
   MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
   MS_EXCEPTION_IF_NULL(context);
@@ -72,6 +85,21 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
       outputs_[device_tensor_store_key.first] =
         CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first);
     }
+
+    static int group = 0;
+    for (size_t i = 0; i < outputs_.size(); ++i) {
+      DeviceTensor *address = outputs_[i]->device_address();
+      size_t size = address->size();
+      char *dst_addr = new char[size];
+      const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
+      if (g_site < 500) {
+        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(group) + "_" + names[GetAID()] + "_" +
+                           std::to_string(i);
+        save_data(name.c_str(), dst_addr, size);
+      }
+      delete[] dst_addr;
+    }
+    group++;
 
     current_outputs_num_ = 0;
     current_count_ = 0;
