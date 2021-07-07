@@ -248,7 +248,7 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
 Inference result is saved in current path, you can find result like this in acc.log file.
 
 ```bash
-'AUC': 0.8091001899667086
+'AUC': 0.8088441692761583
 ```
 
 # [Model Description](#contents)
