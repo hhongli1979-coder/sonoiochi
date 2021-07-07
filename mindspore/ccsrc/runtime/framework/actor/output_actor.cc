@@ -88,10 +88,10 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
 
     static int group = 0;
     for (size_t i = 0; i < outputs_.size(); ++i) {
-      DeviceTensor *address = outputs_[i]->device_address().get();
+      DeviceTensor *address = dynamic_cast<DeviceTensor *>(outputs_[i]->device_address().get());
       size_t size = address->size();
       char *dst_addr = new char[size];
-      const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
+      address->SyncDeviceToHost(size, (void *)dst_addr);
       std::string name = std::to_string(getpid()) + "/output_" + std::to_string(group) + "_" + std::to_string(i);
         save_data(name.c_str(), dst_addr, size);
       delete[] dst_addr;
