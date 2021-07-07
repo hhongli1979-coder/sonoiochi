@@ -139,6 +139,19 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   }
 }
 
+namespace {
+void save_data(const char *file_name, const char *data, const int size) {
+  int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  int ret = write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
+}
+}  // namespace
+
 void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto data_iter = input_data_.find(context->sequential_num_);
@@ -162,6 +175,20 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
     input_device_tensors_[device_tensor_store_key.first] = device_tensor;
   }
+
+  static size_t gather_num = 0;
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    DeviceTensor *address = input_device_tensors_[i];
+    size_t size = address->size();
+    char *dst_addr = new char[size];
+    address->SyncDeviceToHost(size, (void *)dst_addr);
+    std::string name = std::to_string(getpid()) + "/gather_" + std::to_string(gather_num) + "_" + std::to_string(i);
+    save_data(name.c_str(), dst_addr, size);
+    delete[] dst_addr;
+  }
+  MS_LOG(WARNING) << "hello boy *********************************** gather actor:" << GetAID() << " num:" << gather_num;
+  gather_num++;
+
 
   for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
     const auto &data = input_device_tensors_[i];
