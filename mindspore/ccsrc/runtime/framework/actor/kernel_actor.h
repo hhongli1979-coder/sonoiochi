@@ -137,6 +137,7 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> input_device_tensors_;
   std::vector<DeviceTensor *> output_device_tensors_;
   std::vector<DeviceTensor *> workspace_device_tensors_;
+  std::vector<device::DeviceAddressPtr> useless_tensors_;
 
   // The device tensors for memory alloc and free.
   // output + workspace

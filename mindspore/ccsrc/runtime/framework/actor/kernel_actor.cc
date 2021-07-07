@@ -323,6 +323,27 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   }
   step_++;
   g_site++;
+
+
+  for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(kernel_); ++i) {
+    auto device_tensor = AnfAlgo::GetMutableOutputAddr(kernel_, i, false);
+    // The outputs may have the same output node, so need skip when the node has been set to new device tensor.
+    if ((device_tensor == nullptr) || (device_tensor->GetPtr() == nullptr) ||
+        device_tensor->original_ref_count() != SIZE_MAX) {
+      continue;
+    }
+    useless_tensors_.emplace_back(device_tensor);
+
+    auto new_device_tensor = device_context_->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
+                                                                  device_tensor->format(), device_tensor->type_id());
+    MS_LOG(WARNING) << "hello boy ***************************************** kernel actor:" << GetAID()
+                    << " replace output index:" << i;
+    MS_EXCEPTION_IF_NULL(new_device_tensor);
+    new_device_tensor->set_original_ref_count(SIZE_MAX);
+    new_device_tensor->ResetRefCount();
+    AnfAlgo::SetOutputAddr(new_device_tensor, i, kernel_.get());
+  }
+
 }
 
 void KernelActor::FetchOutputDeviceTensor() {
