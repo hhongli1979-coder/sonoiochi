@@ -1255,12 +1255,16 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
   auto front_node = GetFrontNodeByBackendNode(from_kernel);
 
   if (from_kernel->isa<Parameter>() && graph_compiler_info.control_node_parser_->IsCallInputKernelGraph(graph)) {
-    const auto &real_front_node = AnfAlgo::VisitKernelWithReturnType(GetFrontNodeByKernelGraph(from_kernel, graph), 0);
-    if (HasAbstractRef(real_front_node.first)) {
+    const auto &kernel_with_index = GetFrontNodeByKernelGraph(from_kernel, graph);
+    const auto &real_front_node_with_index =
+      AnfAlgo::VisitKernelWithReturnType(kernel_with_index.first, kernel_with_index.second);
+    if (HasAbstractRef(real_front_node_with_index.first)) {
       const auto devcie_tensor_store_key = FetchFrontNodeByBackendNode(from_kernel, graph);
       MS_LOG(WARNING) << "hello boy ******************************* add store key:"
-                      << AnfAlgo::GetNodeDebugString(real_front_node.first) << " to actor:" << to_actor->GetAID();
-      to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, real_front_node.first.get());
+                      << AnfAlgo::GetNodeDebugString(real_front_node_with_index.first)
+                      << " to actor:" << to_actor->GetAID();
+      to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second,
+                                                       real_front_node_with_index.first.get());
       return;
     }
 
@@ -1269,10 +1273,11 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
     auto actor = FetchActor(actor_name);
     MS_EXCEPTION_IF_NULL(actor);
     MS_LOG(WARNING) << "hello boy *************************** backend node:" << AnfAlgo::GetNodeDebugString(from_kernel)
-                    << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node.first)
+                    << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node_with_index.first)
                     << " if backend has a default:" << (HasAbstractRef(from_kernel) ? "true" : "false")
-                    << " if front has a default:" << (HasAbstractRef(real_front_node.first) ? "true" : "false");
-    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), to_actor, real_front_node,
+                    << " if front has a default:"
+                    << (HasAbstractRef(real_front_node_with_index.first) ? "true" : "false");
+    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), to_actor, real_front_node_with_index,
                                 to_kernel_with_input_idx);
     return;
   }
