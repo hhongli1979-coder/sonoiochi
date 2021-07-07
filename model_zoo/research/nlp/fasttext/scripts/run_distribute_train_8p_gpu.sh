@@ -35,7 +35,7 @@ echo $DATANAME
 
 cd ..
 
-mpirun -n 8 python -u train.py --device_target GPU --data_path $DATASET --data_name $DATANAME --is_distributed 1 > mpirun_log_fasttext.log 2>&1 &
+mpirun -n 8  --allow-run-as-root python -u train.py --device_target GPU --data_path $DATASET --data_name $DATANAME --is_distributed 1 > mpirun_log_fasttext.log 2>&1 &
 
 
 # mpirun -n 8 python -u ../train_gpu.py --data_path $DATASET --data_name $DATANAME > mpirun_log_fasttext.log 2>&1 &
