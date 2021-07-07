@@ -66,10 +66,10 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uin
     }
 #ifdef ENABLE_GPU
     auto format = kOpFormat_DEFAULT;
-    MS_LOG(WARNING) << "hello boy ********************************* debug dump addr:" << addr->addr
-                    << " size:" << addr->size;
     auto gpu_addr = std::make_unique<device::gpu::GPUDeviceAddress>(addr->addr, addr->size, format, type);
     string input_tensor_name = input_kernel_name + ':' + "0";
+    MS_LOG(WARNING) << "hello boy ********************************* debug dump addr:" << addr->addr
+                    << " size:" << addr->size << " name:" << input_tensor_name;
     ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, PARAMETER_OUTPUT_INDEX);
     auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order_, format, int_shapes, type, 0, true);
     if (!ret) {
