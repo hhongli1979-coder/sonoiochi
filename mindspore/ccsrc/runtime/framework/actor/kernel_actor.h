@@ -144,6 +144,7 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> input_device_tensors_;
   std::vector<DeviceTensor *> output_device_tensors_;
   std::vector<DeviceTensor *> workspace_device_tensors_;
+  std::vector<device::DeviceAddressPtr> useless_tensors_;
 
   // The device tensors for memory alloc and free.
   // output + workspace
@@ -163,6 +164,7 @@ class KernelActor : public DebugAwareActor {
   std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_by_output_index_;
   //  The output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<OpData<DeviceTensor> *> output_data_;
+  int step_{0};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

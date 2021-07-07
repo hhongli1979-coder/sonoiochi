@@ -24,7 +24,15 @@
 
 namespace mindspore {
 namespace runtime {
+std::unordered_map<string, string> names;
+int g_site = 0;
 void KernelActor::Init() {
+  const auto num = names.size();
+  names[GetAID()] = std::to_string(num);
+  for (const auto name : names) {
+    MS_LOG(WARNING) << "hello boy *************************************** kernel name to filename, kernel:"
+                    << name.first << " file:" << name.second;
+  }
   // Set the number of actor running dependent messages.
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
 
@@ -70,10 +78,15 @@ void KernelActor::Init() {
       std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, device_address, data_arrow->to_input_index_);
     output_data_.emplace_back(data.get());
     output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(std::move(data));
+    MS_LOG(WARNING) << "hello boy ********************************** kernel actor:" << GetAID() << " init, send addr"
+                    << device_address << " index:" << data_arrow->from_output_index_
+                    << " to actor:" << data_arrow->to_op_id_ << " to index:" << data_arrow->to_input_index_;
   }
 }
 
 void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ****************************************** kernel actor:" << GetAID()
+                  << " receive  index:" << input_data->index_;
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_op_datas_[sequential_num].emplace_back(input_data);
@@ -98,6 +111,7 @@ void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
 }
 
 void KernelActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_op_controls_[sequential_num].emplace_back(input_control);
@@ -219,12 +233,17 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
     SendDebugReq(context);
     return;
   }
-
+  MS_LOG(WARNING) << "hello boy ********************************** lauch summary:" << GetAID()
+                  << " filename:" << names[GetAID()];
   PostLaunchKernel(context);
 }
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *context) {
   running_dependent_msg_num_ = 1;
+  for (const auto &input : launch_info_.inputs_) {
+    MS_LOG(WARNING) << "hello boy ************************************ kernel actor:" << GetAID()
+                    << " real addr print, addr:" << input->addr << " size:" << input->size;
+  }
   Async(*debug_aid_, &DebugActor::Debug, kernel_, &launch_info_, device_context_, context, &GetAID());
 }
 
@@ -238,9 +257,13 @@ bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_datas_num_ != 0) {
     const auto &data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:0";
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " data input need:" << input_datas_num_ << " current input:" << data_iter->second.size();
       return false;
     }
   }
@@ -248,12 +271,18 @@ bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   if (input_controls_num_ != 0) {
     const auto &control_iter = input_op_controls_.find(context->sequential_num_);
     if (control_iter == input_op_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " control input need:" << input_controls_num_ << " current input:0";
       return false;
     }
     if (control_iter->second.size() != input_controls_num_) {
+      MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID()
+                      << " control input need:" << input_controls_num_
+                      << " current input:" << control_iter->second.size();
       return false;
     }
   }
+  MS_LOG(WARNING) << "hello boy ********************************** actor:" << GetAID() << " launch";
   return true;
 }
 
@@ -273,6 +302,17 @@ void KernelActor::PushInputDeviceTensor(const std::vector<TensorPtr> *input_tens
       memory_free_list_[input_index] = device_tensor.get();
     }
   }
+}
+
+void save_data(const char *file_name, const char *data, const int size) { 
+  int fd = open(file_name,O_CREAT|O_RDWR,S_IRUSR|S_IWUSR);
+  int ret =write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
 }
 
 void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
@@ -304,6 +344,57 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       memory_free_list_[device_tensor_store_key.first] = device_tensor;
     }
   }
+
+  std::string enable_kernel = getenv("ENABLEKERNEL");
+  if (enable_kernel == "OK") {
+    for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+      DeviceTensor *address = input_device_tensors_[i];
+      size_t size = address->size();
+      char *dst_addr = new char[size];
+      const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
+      MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
+                      << " filename:" << names[GetAID()];
+
+     std::string kernel_name = kernel_->fullname_with_scope();
+      for (size_t i = kernel_name.size() - 1; i >= 0; --i) {
+       if (kernel_name[i] == '/') {
+          kernel_name = kernel_name.substr(i + 1);
+          break;
+        }
+      }
+
+      if (g_site < 500) {
+        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) + "_" + kernel_name + "_" +
+                           std::to_string(step_) + "_" + std::to_string(i);
+        MS_LOG(ERROR) << "hello boy ****************************** launch kernel file name:" << name;
+        save_data(name.c_str(), dst_addr, size);
+      }
+      delete[] dst_addr;
+    }
+  }
+  step_++;
+  g_site++;
+
+
+  for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(kernel_); ++i) {
+    auto device_tensor = AnfAlgo::GetMutableOutputAddr(kernel_, i, false);
+    // The outputs may have the same output node, so need skip when the node has been set to new device tensor.
+    if ((device_tensor == nullptr) || (device_tensor->GetPtr() == nullptr) ||
+        device_tensor->original_ref_count() != SIZE_MAX) {
+      continue;
+    }
+    useless_tensors_.emplace_back(device_tensor);
+
+    auto new_device_tensor = device_context_->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
+                                                                  device_tensor->format(), device_tensor->type_id());
+    MS_LOG(WARNING) << "hello boy ***************************************** kernel actor:" << GetAID()
+                    << " replace output index:" << i;
+    MS_EXCEPTION_IF_NULL(new_device_tensor);
+    new_device_tensor->set_original_ref_count(SIZE_MAX);
+    new_device_tensor->ResetRefCount();
+    AnfAlgo::SetOutputAddr(new_device_tensor, i, kernel_.get());
+  }
+
 }
 
 void KernelActor::FetchOutputDeviceTensor() {
@@ -372,6 +463,7 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *context) {
 
 void KernelActor::SendOutput(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
+
   if (strategy_ == GraphExecutionStrategy::kStep) {
     return;
   }

@@ -56,7 +56,16 @@ using mindspore::device::memswap::MemSwapManager;
 using mindspore::device::memswap::SwapKind;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static thread_local bool cur_thread_device_inited{false};
-
+void save_data(const char *file_name, const char *data, const int size) {
+  int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  int ret = write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
+}
 bool GPUKernelRuntime::SyncStream() {
   if (!GPUDeviceManager::GetInstance().SyncStream(stream_)) {
 #ifdef ENABLE_DUMP_IR
@@ -810,6 +819,68 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
       profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
     }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_LOG(WARNING) << "hello boy **************************************** launch kernel:"
+                    << AnfAlgo::GetCNodeName(kernel);
+
+
+
+    static size_t kernel_num = 0;
+    std::string cmd = "mkdir " + std::to_string(getpid());
+    int ret = system(cmd.c_str());
+    if (ret) {
+      MS_LOG(DEBUG) << "";
+    }
+
+    {
+      size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
+      for (size_t i = 0; i < input_num; ++i) {
+        DeviceAddressPtr device_address;
+        if (mem_reuse_util_->is_all_nop_node()) {
+          // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+          device_address = GetPrevNodeMutableOutputAddr(kernel, i, false);
+        } else {
+          // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+          device_address = GetPrevNodeMutableOutputAddr(kernel, i, true);
+        }
+
+        // Get in-place output_address
+        if (AnfAlgo::IsInplaceNode(kernel, "aggregate")) {
+          auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
+          auto input_index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
+          if (i == input_index) {
+            auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
+            device_address = GetPrevNodeMutableOutputAddr(skip_node, 0, false);
+          }
+        }
+
+
+        {
+          size_t size = device_address->size();
+          char *dst_addr = new char[size];
+          device_address->SyncDeviceToHost(size, (void *)dst_addr);
+
+          std::string kernel_name = kernel->fullname_with_scope();
+          for (size_t i = kernel_name.size() - 1; i >= 0; --i) {
+            if (kernel_name[i] == '/') {
+              kernel_name = kernel_name.substr(i + 1);
+              break;
+            }
+          }
+
+          if (kernel_num < 500) {
+            std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(kernel_num) + "_" + kernel_name +
+                               "_" + std::to_string(i);
+            save_data(name.c_str(), dst_addr, size);
+          }
+          delete[] dst_addr;
+        }
+      }
+      kernel_num++;
+    }
+
+
+
+
     if (!kernel_mod->Launch(inputs, workspaces, outputs, stream_)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }
@@ -848,6 +919,9 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
     GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+
+    MS_LOG(WARNING) << "hello boy **************************************** launch kernel:"
+                    << AnfAlgo::GetCNodeName(kernel);
     auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed.";
@@ -871,6 +945,9 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&end), "Failed to create event.");
 
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(start, stream_), "Failed to record event to stream.");
+
+  MS_LOG(WARNING) << "hello boy **************************************** launch kernel:"
+                  << AnfAlgo::GetCNodeName(kernel);
   CHECK_OP_RET_WITH_EXCEPT(kernel_mod->Launch(inputs, workspace, outputs, stream_), "Launch kernel failed.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(end, stream_), "Failed to record event to stream.");
 
@@ -1045,6 +1122,7 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_num; ++i) {
     DeviceAddressPtr device_address;
@@ -1073,6 +1151,7 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     MS_EXCEPTION_IF_NULL(input);
     input->addr = device_address->ptr_;
     input->size = device_address->size_;
+
     kernel_inputs->emplace_back(input);
   }
   return true;

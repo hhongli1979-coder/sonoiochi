@@ -106,7 +106,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 #endif
 
- protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
   void set_ptr(void *ptr) { ptr_ = ptr; }

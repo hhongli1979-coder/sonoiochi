@@ -80,6 +80,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void Initialize(const ControlNodeParserPtr &parser);
   // Add input for all branches.
   void AddCommonInput(const AnfNodePtr &node);
+  void AddSingleInput(const AnfNodePtr &node, size_t branch) { AddInput(node, branch); }
   // Fetch the input position of the data node.
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
@@ -170,6 +171,8 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
 
   //  The output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_;
+
+  bool is_mulit_call_{false};
 };
 
 using SwitchActorPtr = std::shared_ptr<SwitchActor>;

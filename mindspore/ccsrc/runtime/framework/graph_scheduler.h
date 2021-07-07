@@ -131,6 +131,8 @@ class GraphScheduler {
     return instance;
   }
 
+  void GetActorSetName(ActorSetPtr actor_set);
+  void PrintActorSet(ActorSetPtr actor_set);
   // 1. Thread pool creating.
   // 2. The global actors creating and scheduling.
   void Initialize();
@@ -233,8 +235,9 @@ class GraphScheduler {
 
   // 4. The processing of control flow linking.
   void LinkArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, ActorSet *actor_set);
-  void LinkDataArrowForGatherActor(GatherActor *from_actor, const AnfNodePtr &front_node, KernelActor *to_actor,
-                                   const size_t to_index);
+  void LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
+                                   const KernelWithIndex &front_node_with_index,
+                                   const KernelWithIndex &to_node_with_index);
   void LinkDataArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, SwitchActor *actor);
   // Connect the input of the actor.
   void LinkDataArrowByControlNode(const GraphCompilerInfo &graph_compiler_info, const KernelWithIndex &input_node,
@@ -259,6 +262,7 @@ class GraphScheduler {
   void LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
   void LinkOutputResultArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
   void LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
+
   void PrepareDataForControlNode(HostQueueDataSourceActor *host_data_source_actor,
                                  const ControlNodeParserPtr &control_node_parser,
                                  const std::vector<AnfNodePtr> &origin_parameters,

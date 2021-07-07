@@ -49,9 +49,26 @@ void OutputActor::Init() {
   }
 }
 
+namespace {
+void save_data(const char *file_name, const char *data, const int size) {
+  int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  int ret = write(fd, (void *)data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
+}
+}
+
+
 void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
   MS_EXCEPTION_IF_NULL(context);
 
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID()
+                  << " current_count:" << current_count_ << " loop_count" << loop_count;
   current_count_ = loop_count;
   if (loop_count_ == current_count_) {
     if (current_outputs_num_ + device_tensor_store_keys_.size() != outputs_num_) {
@@ -69,6 +86,18 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
       outputs_[device_tensor_store_key.first] =
         CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first);
     }
+
+    static int group = 0;
+    for (size_t i = 0; i < outputs_.size(); ++i) {
+      DeviceTensor *address = dynamic_cast<DeviceTensor *>(outputs_[i]->device_address().get());
+      size_t size = address->size();
+      char *dst_addr = new char[size];
+      address->SyncDeviceToHost(size, (void *)dst_addr);
+      std::string name = std::to_string(getpid()) + "/output_" + std::to_string(group) + "_" + std::to_string(i);
+        save_data(name.c_str(), dst_addr, size);
+      delete[] dst_addr;
+    }
+    group++;
 
     current_outputs_num_ = 0;
     current_count_ = 0;
@@ -97,7 +126,11 @@ void OutputActor::UpdateOutputDeviceAddress() {
       MS_EXCEPTION_IF_NULL(new_device_tensor);
       new_device_tensor->set_original_ref_count(device_tensor->original_ref_count());
       new_device_tensor->ResetRefCount();
+      MS_LOG(WARNING) << "hello boy ************************************* set output addr start for node:"
+                      << AnfAlgo::GetNodeDebugString(output_node);
       AnfAlgo::SetOutputAddr(new_device_tensor, output_index, output_node.get());
+      MS_LOG(WARNING) << "hello boy ************************************* set output addr end for node:"
+                      << AnfAlgo::GetNodeDebugString(output_node);
     }
   }
 
@@ -107,6 +140,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
 
 void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
                                 OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << GetAID() << " receive";
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(context);
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".

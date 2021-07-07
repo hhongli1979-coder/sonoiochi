@@ -873,6 +873,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   if (runtime::IsCallNode(root_output)) {
     std::vector<AnfNodePtr> call_nodes;
     size_t call_output_num = runtime::FetchOutputSizebyCallNode(root_output, &call_nodes);
+    MS_LOG(WARNING) << "hello boy *********************************** output num:" << call_output_num;
     for (size_t i = 0; i < call_output_num; ++i) {
       outputs.push_back({root_output, i});
     }
@@ -883,6 +884,13 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
       outputs_order[output] = {position++};
     } else {
       outputs_order[output].emplace_back(position++);
+    }
+  }
+
+  for (const auto &output : outputs_order) {
+    for (const auto &pos : output.second) {
+      MS_LOG(WARNING) << "hello boy ************************************ output node:"
+                      << AnfAlgo::GetNodeDebugString(output.first.first) << " outpu pos:" << pos;
     }
   }
 

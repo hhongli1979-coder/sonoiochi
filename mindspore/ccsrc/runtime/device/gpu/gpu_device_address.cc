@@ -127,6 +127,20 @@ void GPUDeviceAddress::ClearDeviceMemory() {
 
 GPUDeviceAddress::~GPUDeviceAddress() { ClearDeviceMemory(); }
 
+namespace {
+
+void save_data(const char *file_name, void *data, const int size) {
+  int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  int ret = write(fd, data, size);
+  if (ret == size) {
+    MS_LOG(DEBUG) << "ok";
+  } else {
+    MS_LOG(EXCEPTION) << "write failed";
+  }
+  close(fd);
+}
+}
+
 bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                                      const ShapeVector &host_shape, TypeId host_type, size_t slot,
                                      bool keep_prev) const {
@@ -136,7 +150,8 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   }
 
   if (Debugger::GetInstance()->TensorExistsInCurrent(tensor_name)) {
-    MS_LOG(INFO) << tensor_name << " already loaded for this step so not loading it again.";
+    MS_LOG(WARNING) << "hello boy ****************************** debug dump " << tensor_name
+                    << " already loaded for this step so not loading it again.";
     return true;
   }
 
@@ -147,6 +162,13 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
     MS_LOG(ERROR) << "Copy device mem to host failed";
     return ret;
   }
+
+  static int store_num = 0;
+  std::stringstream stream;
+  stream << std::hex << ptr_;
+  std::string name = "mem_" + std::to_string(store_num++) + "_0x" + stream.str();
+  save_data(name.c_str(), out_tensor->data_c(), size_);
+  MS_LOG(WARNING) << "hello boy ******************************** debug dump file:" << name;
   auto tensor_data = std::make_shared<mindspore::TensorData>();
   tensor_data->SetName(tensor_name);
   tensor_data->SetExecutionOrder(execution_order);
