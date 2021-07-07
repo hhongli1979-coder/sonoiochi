@@ -543,28 +543,6 @@ bool IsCallNode(const AnfNodePtr &node) {
   return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
 }
 
-std::vector<AnfNodePtr> FetchAllRealInputNodeByParameter(const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> parameters;
-  const auto real_node = AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
-
-  if (real_node->isa<Parameter>()) {
-    if (!HasAbstractRef(real_node) && !HasAbstractMonad(real_node)) {
-      parameters.emplace_back(real_node);
-    }
-  } else if (HasAbstractMonad(real_node)) {
-    return parameters;
-  } else if (AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
-    const auto &inputs = real_node->cast<CNodePtr>()->inputs();
-    for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-      const auto &sub_parameters = FetchAllRealInputNodeByParameter(inputs[i]);
-      parameters.insert(parameters.end(), sub_parameters.begin(), sub_parameters.end());
-    }
-  } else {
-    parameters.emplace_back(real_node);
-  }
-  return parameters;
-}
-
 bool IsSubCallNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
@@ -1464,16 +1442,19 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     const auto &iter = formal_to_real_parameters_.find(front_output);
     if (iter != formal_to_real_parameters_.end()) {
       for (const auto &node : iter->second) {
-    MS_LOG(WARNING) << "hello boy *************************** print start:";
-    MS_LOG(WARNING) << "hello boy ******************************* node:" << AnfAlgo::GetNodeDebugString(front_output);
-    MS_LOG(WARNING) << "hello boy *************************** print end";
-    const auto &iter = formal_to_real_parameters_.find(front_output);
-    MS_LOG(WARNING) << "hello boy **************************************";
-    if (iter != formal_to_real_parameters_.end()) {
-      MS_LOG(WARNING) << "hello boy **************************************";
-      for (const auto &node : iter->second) {
+        MS_LOG(WARNING) << "hello boy *************************** print start:";
+        MS_LOG(WARNING) << "hello boy ******************************* node:"
+                        << AnfAlgo::GetNodeDebugString(front_output);
+        MS_LOG(WARNING) << "hello boy *************************** print end";
+        const auto &iter = formal_to_real_parameters_.find(front_output);
         MS_LOG(WARNING) << "hello boy **************************************";
-        (*results).insert(node);
+        if (iter != formal_to_real_parameters_.end()) {
+          MS_LOG(WARNING) << "hello boy **************************************";
+          for (const auto &node : iter->second) {
+            MS_LOG(WARNING) << "hello boy **************************************";
+            (*results).insert(node);
+          }
+        }
       }
     }
   } else if (front_output->isa<Parameter>()) {
