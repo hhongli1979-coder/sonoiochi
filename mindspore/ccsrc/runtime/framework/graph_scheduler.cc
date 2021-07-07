@@ -1272,8 +1272,8 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
                     << " front node:" << AnfAlgo::GetNodeDebugString(real_front_node.first)
                     << " if backend has a default:" << (HasAbstractRef(from_kernel) ? "true" : "false")
                     << " if front has a default:" << (HasAbstractRef(real_front_node.first) ? "true" : "false");
-    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), real_front_node.first, to_actor,
-                                to_kernel_with_input_idx.second);
+    LinkDataArrowForGatherActor(dynamic_cast<GatherActor *>(actor), to_actor, real_front_node,
+                                to_kernel_with_input_idx);
     return;
   }
 
@@ -1297,7 +1297,7 @@ void GraphScheduler::LinkDataArrow(KernelActor *to_actor, const GraphCompilerInf
       return;
     }
     MS_LOG(WARNING) << "hello boy ***************************";
-    LinkDataArrowForGatherActor(from_actor, front_node, to_actor, to_kernel_with_input_idx.second);
+    LinkDataArrowForGatherActor(from_actor, to_actor, {front_node, 0}, to_kernel_with_input_idx);
   } else if (IsHostQueueDSActor(from_kernel, graph, tensor, graph_compiler_info.origin_parameters_order_,
                                 graph_compiler_info.strategy_)) {
     // Link the data arrows of host queue data source actor.
@@ -2203,16 +2203,18 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
   LinkOutputResultArrowForSwitchActor(graph_compiler_info, actor_set);
 }
 
-void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, const AnfNodePtr &front_node,
-                                                 KernelActor *to_actor, const size_t to_index) {
+void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
+                                                      const KernelWithIndex &front_node_with_index,
+                                                      const KernelWithIndex &to_node_with_index);
+{
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(front_node);
 
   MS_LOG(WARNING) << "hello boy *********************************";
-  auto position = from_actor->FetchDataNodePosition({front_node, 0});
+  auto position = from_actor->FetchDataNodePosition(front_node_with_index);
 
-  auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_index);
+  auto op_arrow = std::make_shared<DataArrow>(position, to_actor->GetAID(), to_node_with_index.second);
   from_actor->output_data_arrows_.emplace_back(op_arrow);
   to_actor->input_datas_num_++;
 }
