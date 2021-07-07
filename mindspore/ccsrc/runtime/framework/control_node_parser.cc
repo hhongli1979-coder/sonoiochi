@@ -351,25 +351,23 @@ std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node, std::
   const auto func_graphs = FetchFuncGraphbyCallNode(call_node);
 
   for (const auto func_graph : func_graphs) {
-    if (func_graph->output()->isa<ValueNode>()) {
-      outputs.push_back(func_graph->output());
-    } else {
-      std::vector<AnfNodePtr> sub_call_nodes;
-      const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
-      for (const auto &graph_output : graph_outputs) {
-        if (graph_output->isa<Parameter>()) {
-          outputs.push_back(graph_output);
-        } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
-          const auto &switch_outputs = FetchOutputBySwitchNode(graph_output, call_nodes, switch_nodes);
-          outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
-        } else if (IsCallNode(graph_output)) {
-          const auto &call_outputs = FetchOutputByCallNode(graph_output, call_nodes, switch_nodes);
-          outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
-        } else if (graph_output->isa<CNode>()) {
-          outputs.emplace_back(graph_output);
-        } else {
-          MS_LOG(EXCEPTION) << "Invalid front output:" << AnfAlgo::GetNodeDebugString(graph_output);
-        }
+    std::vector<AnfNodePtr> sub_call_nodes;
+    const std::vector<AnfNodePtr> graph_outputs = FetchFuncGraphOutput(func_graph, &sub_call_nodes);
+    for (const auto &graph_output : graph_outputs) {
+      if (graph_output->isa<Parameter>()) {
+        outputs.push_back(graph_output);
+      } else if (AnfAlgo::CheckPrimitiveType(graph_output, prim::kPrimSwitch)) {
+        const auto &switch_outputs = FetchOutputBySwitchNode(graph_output, call_nodes, switch_nodes);
+        outputs.insert(outputs.end(), switch_outputs.begin(), switch_outputs.end());
+      } else if (IsCallNode(graph_output)) {
+        const auto &call_outputs = FetchOutputByCallNode(graph_output, call_nodes, switch_nodes);
+        outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
+      } else if (graph_output->isa<CNode>()) {
+        outputs.emplace_back(graph_output);
+      } else if (func_graph->output()->isa<ValueNode>()) {
+        outputs.push_back(func_graph->output());
+      } else {
+        MS_LOG(EXCEPTION) << "Invalid front output:" << AnfAlgo::GetNodeDebugString(graph_output);
       }
     }
   }
