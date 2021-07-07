@@ -37,4 +37,4 @@ echo "start training for standalone GPU device"
 
 cd ..
 
-python train.py --device_target GPU --data_path=$1 --data_name=$DATANAME --is_distributed 0 > log_fasttext.log 2>&1 &
+python train.py --device_target GPU --data_path=$DATASET --data_name=$DATANAME --is_distributed 0 > log_fasttext.log 2>&1 &
