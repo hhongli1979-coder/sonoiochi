@@ -870,7 +870,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
           if (kernel_num < 500) {
             std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(kernel_num) + "_" + kernel_name +
                                "_" + std::to_string(i);
-            save_data(name.c_str(), dst_addr, size);
+            //save_data(name.c_str(), dst_addr, size);
           }
           delete[] dst_addr;
         }
