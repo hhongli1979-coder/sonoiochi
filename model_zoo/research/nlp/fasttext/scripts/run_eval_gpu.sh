@@ -45,4 +45,4 @@ cp -r ../scripts/*.sh ./eval
 cd ./eval || exit
 echo "start eval on standalone GPU"
 
-python eval.py  --device_target GPU --data_path $DATASET --data_name $DATANAME --model_ckpt $MODEL_CKPT> log_fasttext_eval.log 2>&1 &
+python3 eval.py --data_path $DATASET --data_name $DATANAME --model_ckpt $MODEL_CKPT> log_fasttext_eval.log 2>&1 &
