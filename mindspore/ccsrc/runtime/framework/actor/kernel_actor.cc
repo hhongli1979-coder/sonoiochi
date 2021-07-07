@@ -294,20 +294,23 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
     }
   }
 
-  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
-    DeviceTensor *address = input_device_tensors_[i];
-    size_t size = address->size();
-    char *dst_addr = new char[size];
-    const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
-    MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
-                    << " filename:" << names[GetAID()];
-    if (g_site < 500) {
-      std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) +
-                         "_" + AnfAlgo::GetCNodeName(kernel_) + "_" + names[GetAID()] + "_" + std::to_string(step_) +
-                         "_" + std::to_string(i);
-      save_data(name.c_str(), dst_addr, size);
+  std::string enable_kernel = getenv("ENABLEKERNEL");
+  if (enable_kernel == "OK") {
+    for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+      DeviceTensor *address = input_device_tensors_[i];
+      size_t size = address->size();
+      char *dst_addr = new char[size];
+      const auto ret = address->SyncDeviceToHost(size, (void *)dst_addr);
+      MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
+                      << " filename:" << names[GetAID()];
+      if (g_site < 500) {
+        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) + "_" +
+                           AnfAlgo::GetCNodeName(kernel_) + "_" + names[GetAID()] + "_" + std::to_string(step_) + "_" +
+                           std::to_string(i);
+        save_data(name.c_str(), dst_addr, size);
+      }
+      delete[] dst_addr;
     }
-    delete[] dst_addr;
   }
   step_++;
   g_site++;
