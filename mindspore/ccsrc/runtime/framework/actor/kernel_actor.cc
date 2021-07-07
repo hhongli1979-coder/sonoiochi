@@ -304,17 +304,18 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
       MS_LOG(WARNING) << "hello boy ********************************** size:" << size << " ret:" << ret
                       << " filename:" << names[GetAID()];
 
-     std::string name = kernel_->fullname_with_scope();
-      for (size_t i = name.size() - 1; i >= 0; --i) {
-       if (name[i] == '/') {
-          name = name.substr(i + 1);
+     std::string kernel_name = kernel_->fullname_with_scope();
+      for (size_t i = kernel_name.size() - 1; i >= 0; --i) {
+       if (kernel_name[i] == '/') {
+          kernel_name = kernel_name.substr(i + 1);
           break;
         }
       }
 
       if (g_site < 500) {
-        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) + "_" + name + "_" +
+        std::string name = std::to_string(getpid()) + "/kernel_" + std::to_string(g_site) + "_" + kernel_name + "_" +
                            std::to_string(step_) + "_" + std::to_string(i);
+        MS_LOG(ERROR) << "hello boy ****************************** launch kernel file name:" << name;
         save_data(name.c_str(), dst_addr, size);
       }
       delete[] dst_addr;
