@@ -127,9 +127,9 @@ GPUDeviceAddress::~GPUDeviceAddress() { ClearDeviceMemory(); }
 
 namespace {
 
-void save_data(const char *file_name, const char *data, const int size) {
+void save_data(const char *file_name, void *data, const int size) {
   int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
-  int ret = write(fd, (void *)data, size);
+  int ret = write(fd, data, size);
   if (ret == size) {
     MS_LOG(DEBUG) << "ok";
   } else {
