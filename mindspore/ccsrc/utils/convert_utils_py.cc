@@ -118,20 +118,24 @@ py::object ValuePtrToPyData(const ValuePtr &value) {
     py::str v = value->cast<StringImmPtr>()->value();
     ret = v;
   } else if (value->isa<tensor::Tensor>()) {
+    MS_LOG(ERROR) << "lzy_log TensorPtr";
     MS_LOG(DEBUG) << "tensor";
     auto tensor_ptr = value->cast<tensor::TensorPtr>();
     ret = TensorToPyData(tensor_ptr);
   } else if (value->isa<tensor::MetaTensor>()) {
+    MS_LOG(ERROR) << "lzy_log MetaTensorPtr";
     MS_LOG(DEBUG) << "MetaTensor";
     py::tuple v(1);
     v[0] = value->cast<tensor::MetaTensorPtr>();
     ret = v[0];
   } else if (value->isa<RefKey>()) {
     MS_LOG(DEBUG) << "RefKey";
+    MS_LOG(ERROR) << "lzy_log RefKey";
     py::tuple v(1);
     v[0] = value->cast<RefKeyPtr>();
     ret = v[0];
   } else if (value->isa<ValueSequeue>()) {
+    MS_LOG(ERROR) << "lzy_log ValueSequeue";
     MS_LOG(DEBUG) << "tuple or list";
     auto value_sequeue = value->cast<ValueSequeuePtr>()->value();
     py::tuple ret_sequeue(value_sequeue.size());
@@ -229,23 +233,29 @@ py::object BaseRefToPyData(const BaseRef &value) {
   py::object ret;
   MS_LOG(DEBUG) << "BaseRefToPyData " << value.ToString();
   if (utils::isa<int>(value) || utils::isa<float>(value) || utils::isa<double>(value) || utils::isa<bool>(value)) {
+    MS_LOG(ERROR) << "lzy_log int";
     ret = BuiltinsToPyData(value);
   } else if (utils::isa<ValuePtr>(value)) {
     MS_LOG(DEBUG) << "ValuePtr";
+    MS_LOG(ERROR) << "lzy_log ValuePtr";
     ValuePtr v = utils::cast<ValuePtr>(value);
     ret = ValuePtrToPyData(v);
   } else if (utils::isa<tensor::TensorPtr>(value)) {
+    MS_LOG(ERROR) << "lzy_log TensorPtr";
     MS_LOG(DEBUG) << "tensor";
     auto tensor_ptr = utils::cast<tensor::TensorPtr>(value);
     ret = TensorToPyData(tensor_ptr);
   } else if (utils::isa<PyObjectRef>(value)) {
+    MS_LOG(ERROR) << "lzy_log PyObjectRef";
     MS_LOG(DEBUG) << "py obj";
     PyObjectRef py_ref = utils::cast<PyObjectRef>(value);
     ret = py_ref.object_;
   } else if (utils::isa<VectorRef>(value)) {
+    MS_LOG(ERROR) << "lzy_log VectorRef";
     auto vec_ref = utils::cast<VectorRef>(value);
     ret = VectorRefToPyData(vec_ref);
   } else if (utils::isa<TypePtr>(value)) {
+    MS_LOG(ERROR) << "lzy_log TypePtr";
     py::tuple v(1);
     v[0] = utils::cast<TypePtr>(value);
     ret = v[0];

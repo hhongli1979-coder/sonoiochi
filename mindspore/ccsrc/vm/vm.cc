@@ -487,6 +487,7 @@ void FinalVM::SyncData(const py::object &arg) {
 BaseRef FinalVM::RunHook(const PrimitivePtr &prim, const VectorRef &args) {
   MS_LOG(DEBUG) << "input for operation:";
   MS_EXCEPTION_IF_NULL(prim);
+  MS_LOG(ERROR) << "lzy_log old run hook args size: " << args.size();
   return prim->RunHookFunction(args);
 }
 }  // namespace compile

@@ -1324,6 +1324,7 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
   auto value = GetValueNode(value_node);
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<ValueTuple>()) {
+    MS_LOG(ERROR) << "lzy_log is ValueTuple: ";
     auto value_tuple = value->cast<ValueTuplePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
     if (output_index >= value_tuple->size()) {
@@ -1334,6 +1335,7 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
       return tensor_value->cast<tensor::TensorPtr>();
     }
   } else if (value->isa<tensor::Tensor>()) {
+    MS_LOG(ERROR) << "lzy_log is tensor: ";
     if (output_index != 0) {
       MS_LOG(EXCEPTION) << "Index should be 0 for Tensor ValueNode, but is " << output_index;
     }
@@ -1378,6 +1380,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_tensor_info);
   const auto input_tensor_num = AnfAlgo::GetInputTensorNum(cnode);
+  MS_LOG(ERROR) << "lzy_log get input tensor for kernel: " << AnfAlgo::GetCNodeName(cnode);
   for (size_t i = 1; i <= input_tensor_num; i += 1) {
     const auto &input = cnode->input(i);
     auto kernel_with_index = AnfAlgo::VisitKernel(input, 0);
@@ -1385,10 +1388,13 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
     MS_EXCEPTION_IF_NULL(real_input);
     tensor::TensorPtr tensor = nullptr;
     if (real_input->isa<ValueNode>()) {
+      MS_LOG(ERROR) << "lzy_log GetValueNodeOutputTensor output idx: " << kernel_with_index.second;
       tensor = GetValueNodeOutputTensor(real_input, kernel_with_index.second);
     } else if (real_input->isa<Parameter>()) {
+      MS_LOG(ERROR) << "lzy_log is parameter";
       tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
     } else if (real_input->isa<CNode>()) {
+      MS_LOG(ERROR) << "lzy_log is node";
       tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
       if (AnfAlgo::IsControlOpExecInBackend(real_input)) {
         CheckInputTensorShape(tensor, cnode, i - 1);
@@ -1403,6 +1409,39 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
     input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
                                                                               : kParameterDataTensorMask);
     input_tensor_info->input_tensors.emplace_back(tensor);
+  }
+}
+
+tensor::TensorPtr SessionBasic::GetOpInputTensorByIndex(const CNodePtr &cnode,
+                                                        const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
+                                                        const std::map<AnfNodePtr, size_t> &parameter_index,
+                                                        const std::vector<tensor::TensorPtr> &graph_inputs,
+                                                        InputTensorInfo *input_tensor_info, size_t input_index) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(input_tensor_info);
+  MS_LOG(ERROR) << "lzy_log get input tensor for kernel: " << AnfAlgo::GetCNodeName(cnode);
+  if (input_index >= cnode->inputs().size() - 1) {
+    MS_LOG(EXCEPTION) << "Input index is out of range:" << cnode->inputs().size() << ",cnode:" << cnode->DebugString();
+  }
+
+  const auto &input = cnode->input(input_index + 1);
+  auto kernel_with_index = AnfAlgo::VisitKernel(input, 0);
+  auto real_input = kernel_with_index.first;
+  MS_EXCEPTION_IF_NULL(real_input);
+
+  if (real_input->isa<Parameter>()) {
+    MS_LOG(ERROR) << "lzy_log is parameter";
+    return GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
+  } else if (real_input->isa<CNode>()) {
+    MS_LOG(ERROR) << "lzy_log is node";
+    tensor::TensorPtr tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
+    if (AnfAlgo::IsControlOpExecInBackend(real_input)) {
+      CheckInputTensorShape(tensor, cnode, input_index);
+    }
+    input_tensor_info->input_kernel.insert(kernel_with_index);
+    return tensor;
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid input node, node = " << real_input->DebugString();
   }
 }
 
