@@ -44,10 +44,14 @@ void LayerNormGradSplit::CreateOutputsOfLayerNormXBackprop(
   MS_EXCEPTION_IF_NULL(layer_norm_x_backprop);
   layer_norm_x_backprop->set_scope(layer_norm_grad->scope());
 
-  auto types = {AnfAlgo::GetOutputInferDataType(layer_norm_grad, 0)};
-  auto shapes = {AnfAlgo::GetOutputDetailShape(layer_norm_grad, 0)};
-  AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, layer_norm_x_backprop.get());
-
+  auto type = AnfAlgo::GetOutputInferDataType(layer_norm_grad, 0);
+  auto shape = AnfAlgo::GetOutputDetailShape(layer_norm_grad, 0);
+  AnfAlgo::SetOutputTypeAndDetailShape({type}, {shape}, layer_norm_x_backprop.get());
+  if (shape->IsDynamic()) {
+    AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), layer_norm_x_backprop);
+    AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), layer_norm_x_backprop);
+    AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), layer_norm_x_backprop); // ?
+  }
   (*layer_norm_x_backprop_outputs).push_back(layer_norm_x_backprop);
 }
 
@@ -69,10 +73,14 @@ void LayerNormGradSplit::CreateOutputsOfLayerNormBetaGammaBackprop(
 
   auto types = {AnfAlgo::GetOutputInferDataType(layer_norm_grad, kLayerNormGradOutputGammaIndex),
                 AnfAlgo::GetOutputInferDataType(layer_norm_grad, kLayerNormGradOutputBetaIndex)};
-  auto shapes = {AnfAlgo::GetOutputDetailShape(layer_norm_grad, kLayerNormGradOutputGammaIndex),
-                 AnfAlgo::GetOutputDetailShape(layer_norm_grad, kLayerNormGradOutputBetaIndex)};
+  auto shape_gamma = AnfAlgo::GetOutputDetailShape(layer_norm_grad, kLayerNormGradOutputGammaIndex);
+  auto shape_beta = AnfAlgo::GetOutputDetailShape(layer_norm_grad, kLayerNormGradOutputBetaIndex);
+  auto shapes = {shape_gamma, shape_beta};
   AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, layer_norm_beta_gamma_backprop.get());
-
+  if (shape_gamma->IsDynamic() || shape_beta->IsDynamic()) {
+    AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), layer_norm_x_backprop);
+    AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), layer_norm_x_backprop);
+  }
   // get device shape of LayerNormGrad's 5th Input, and convert it to attr
   std::vector<size_t> shape_gamma =
     AnfAlgo::GetPrevNodeOutputInferShape(layer_norm_grad, kLayerNormGradInputGammaIndex);
