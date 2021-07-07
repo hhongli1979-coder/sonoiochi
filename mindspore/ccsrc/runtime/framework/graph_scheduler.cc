@@ -2204,9 +2204,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
 }
 
 void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, KernelActor *to_actor,
-                                                      const KernelWithIndex &front_node_with_index,
-                                                      const KernelWithIndex &to_node_with_index);
-{
+                                                 const KernelWithIndex &front_node_with_index,
+                                                 const KernelWithIndex &to_node_with_index) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(front_node);
