@@ -64,13 +64,13 @@ After dataset preparation, you can start training and evaluation as follows:
     ```bash
     # run training example
     cd ./scripts
-    sh run_standalone_train_gpu.sh [TRAIN_DATASET] [DEVICEID]
+    sh run_standalone_train_gpu.sh [TRAIN_DATASET]
 
     # run distributed training example
-    sh run_distributed_train_gpu.sh [TRAIN_DATASET] [RANK_TABLE_PATH]
+    sh run_distributed_train_8p_gpu.sh [TRAIN_DATASET]
 
     # run evaluation example
-    sh run_eval_gpu.sh [EVAL_DATASET_PATH] [DATASET_NAME] [MODEL_CKPT] [DEVICEID]
+    sh run_eval_gpu.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
     ```
 
 ## [Script Description](#content)
@@ -143,25 +143,29 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
         ```bash
         cd ./scripts
-        sh run_standalone_train_gpu.sh
+        sh run_standalone_train_gpu.sh [TRAIN_DATASET]
         ```
 
     - Task training on multiple device:
 
         ```bash
-        mpirun -n 8 python train.py [--data_path DATASET] [--data_name DATANAME] [--is_distributed 1]
+         mpirun -n 8 --allow-run-as-root python train.py [--data_path DATASET] [--data_name DATANAME][--is_distributed 1]
         ```
 
     - Running scripts for distributed training of FastText, run the following command in bash to be executed in `scripts/`
 
         ```bash
         cd ./scripts
-        sh run_distribute_train_8p_gpu.sh
+        sh run_distributed_train_8p_gpu.sh [TRAIN_DATASET]
         ```
 
 ### [Inference Process](#content)
 
 - Running on GPU
+
+        ```bash
+        eval.py [--data_path DATASET][ --data_name DATANAME][--model_ckpt MODEL_CKPT]
+        ```        
 
     - Running scripts for evaluation of FastText. The commdan as below.
 
