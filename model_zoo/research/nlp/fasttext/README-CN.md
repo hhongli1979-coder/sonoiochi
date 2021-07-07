@@ -152,7 +152,7 @@ sh creat_dataset.sh [SOURCE_DATASET_PATH] [DATASET_NAME]
 
         ```bash
         cd ./scripts
-        sh run_distributed_train_gpu.sh [DATASET_PATH] [NUM_OF_DEVICES]
+        sh run_distributed_train_gpu.sh [DATASET_PATH]
         ```
 
 # 推理过程
