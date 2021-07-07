@@ -49,7 +49,7 @@ void OutputActor::Init() {
   }
 }
 
-
+namespace {
 void save_data(const char *file_name, const char *data, const int size) {
   int fd = open(file_name, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
   int ret = write(fd, (void *)data, size);
@@ -59,6 +59,7 @@ void save_data(const char *file_name, const char *data, const int size) {
     MS_LOG(EXCEPTION) << "write failed";
   }
   close(fd);
+}
 }
 
 
