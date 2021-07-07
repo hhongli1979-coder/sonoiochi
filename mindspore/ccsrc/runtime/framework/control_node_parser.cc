@@ -1442,19 +1442,7 @@ void ControlNodeParser::FetchBackendOutputByFrontOutput(const AnfNodePtr &front_
     const auto &iter = formal_to_real_parameters_.find(front_output);
     if (iter != formal_to_real_parameters_.end()) {
       for (const auto &node : iter->second) {
-        MS_LOG(WARNING) << "hello boy *************************** print start:";
-        MS_LOG(WARNING) << "hello boy ******************************* node:"
-                        << AnfAlgo::GetNodeDebugString(front_output);
-        MS_LOG(WARNING) << "hello boy *************************** print end";
-        const auto &iter = formal_to_real_parameters_.find(front_output);
-        MS_LOG(WARNING) << "hello boy **************************************";
-        if (iter != formal_to_real_parameters_.end()) {
-          MS_LOG(WARNING) << "hello boy **************************************";
-          for (const auto &node : iter->second) {
-            MS_LOG(WARNING) << "hello boy **************************************";
-            (*results).insert(node);
-          }
-        }
+        (*results).insert(node);
       }
     }
   } else if (front_output->isa<Parameter>()) {
