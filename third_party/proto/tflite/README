@@ -1,0 +1,7 @@
+<!--- SPDX-License-Identifier: Apache-2.0 -->
+
+# tflite proto
+
+The schema file in the file comes from tensorflow official website.
+
+[schema.fbs](https://github.com/tensorflow/tensorflow/tree/r2.6/tensorflow/lite/schema/schema.fbs)

@@ -1,0 +1,7 @@
+<!--- SPDX-License-Identifier: Apache-2.0 -->
+
+# tensorflow proto
+
+The proto file in the file comes from tensorflow official website.
+
+[.proto](https://github.com/tensorflow/tensorflow/tree/r2.6/tensorflow/core/framework)
