@@ -193,6 +193,10 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *context) {
   running_dependent_msg_num_ = 1;
+  for (const auto &input : launch_info_.inputs_) {
+    MS_LOG(WARNING) << "hello boy ************************************ kernel actor:" << GetAID()
+                    << " real addr print, addr:" << input->addr << " size:" << input->size;
+  }
   Async(*debug_aid_, &DebugActor::Debug, kernel_, &launch_info_, device_context_, context, &GetAID());
 }
 
