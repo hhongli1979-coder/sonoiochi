@@ -163,9 +163,11 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 - Running on GPU
 
-       ```bash
-       eval.py [--data_path DATASET][ --data_name DATANAME][--model_ckpt MODEL_CKPT]
-       ```       
+    - Running eval.py
+
+        ```bash
+        eval.py [--data_path DATASET][ --data_name DATANAME][--model_ckpt MODEL_CKPT]
+        ```       
 
     - Running scripts for evaluation of FastText. The commdan as below.
 
