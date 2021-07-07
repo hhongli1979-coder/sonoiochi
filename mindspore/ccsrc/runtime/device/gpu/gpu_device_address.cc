@@ -165,7 +165,7 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   stream << std::hex << ptr_;
   std::string name = "mem_" + std::to_string(store_num++) + "_0x" + stream.str();
   save_data(name.c_str(), out_tensor->data_c(), size_);
-
+  MS_LOG(WARNING) << "hello boy ******************************** debug dump file:" << name;
   auto tensor_data = std::make_shared<mindspore::TensorData>();
   tensor_data->SetName(tensor_name);
   tensor_data->SetExecutionOrder(execution_order);
