@@ -55,6 +55,6 @@ if __name__ == '__main__':
         file_name = os.path.join(rst_path, "Pix2Pix_data_bs" + str(args.batch_size) + '_' + str(i) + '_0.bin')
         output = np.fromfile(file_name, np.float32).reshape(3, object_imageSize, object_imageSize)
         print(output.shape)
-        save_image(output, '/home/cwp/cwp/310infer/scripts/generated_img' + str(i + 1))
+        save_image(output, './310_infer_img' + str(i + 1))
         print("=======image", i + 1, "saved success=======")
     print("Generate images success!")
