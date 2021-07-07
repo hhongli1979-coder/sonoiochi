@@ -83,6 +83,43 @@ double VarianceAndMeanCalculator::GetVariance() const {
 
 double VarianceAndMeanCalculator::GetStandardDeviation() { return sqrt(GetVariance()); }
 
+NoChangeCalculator::NoChangeCalculator(std::vector<double>* mean_vector): mean_vector(mean_vector) {}
+
+bool NoChangeCalculator::IsNotChanging(size_t index) { 
+  if (mean_vector->size() - index < (size_t) num_iterations){
+    return false;
+  }
+  size_t begin = mean_vector->size() - num_iterations;
+  double mean = 0, max = mean_vector->at(begin), value;
+  for (size_t i = begin; i < mean_vector->size(); ++i) {
+    value = mean_vector->at(i);
+    mean += value;
+    max = std::max(max, value);
+  } 
+  mean = mean/num_iterations;
+  
+  return std::abs(mean - max) < std::numeric_limits<double>::epsilon();
+}
+
+ValFreqCalculator::ValFreqCalculator(std::vector<double>* mean_vector): mean_vector(mean_vector) {}
+
+bool ValFreqCalculator::IsValFrequent(size_t index){
+  size_t val_count = 0;
+  if (inequality_type == "gt"){
+    val_count = std::count_if(mean_vector->begin() + index, mean_vector->end(), greater_than_value{value});
+  } else if (inequality_type == "lt"){
+    val_count = std::count_if(mean_vector->begin() + index, mean_vector->end(), less_than_value{value});
+  } else{
+    val_count = count(mean_vector->begin() + index, mean_vector->end(), value);
+  }
+
+  size_t actual_size = mean_vector->size() - index;
+  set_actual_frequency((val_count/actual_size)*100);
+  size_t freq_count = (size_t) (actual_size*frequency)/100;
+
+  return val_count > freq_count;
+}
+
 template <typename T>
 TensorSummary<T>::TensorSummary(void *current_tensor_ptr, void *const previous_tensor_ptr, uint32_t num_elements)
     : current_tensor_ptr(reinterpret_cast<T *>(current_tensor_ptr)),
@@ -97,8 +134,24 @@ TensorSummary<T>::TensorSummary(void *current_tensor_ptr, void *const previous_t
       mean_sd_cal_enabled(false) {}
 
 template <typename T>
-void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &wps) {
+TensorSummary<T>::TensorSummary(void *current_tensor_ptr, void *const previous_tensor_ptr, std::vector<double> *previous_n_tensors_ptr, 
+                                uint32_t num_elements)
+    : current_tensor_ptr(reinterpret_cast<T *>(current_tensor_ptr)),
+      prev_tensor_ptr(reinterpret_cast<T *>(previous_tensor_ptr)),
+      previous_n_tensors_ptr(previous_n_tensors_ptr),
+      num_elements(num_elements),
+      min(std::numeric_limits<double>::max()),
+      max(std::numeric_limits<double>::lowest()),
+      inf_count(0),
+      nan_count(0),
+      zero_count(0),
+      epsilon(1.0e-9),
+      mean_sd_cal_enabled(false) {}
+
+template <typename T>
+void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &wps, const bool update_prev_tensors) {
   InitCalculators(wps);
+  double sum = 0;
   for (size_t i = 0; i < num_elements; ++i) {
     auto current_value = static_cast<double>(current_tensor_ptr[i]);
     double previous_value =
@@ -126,12 +179,18 @@ void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoi
         mean.second->ProcessElement(std::abs(current_value));
       }
     }
+    if (update_prev_tensors && (!val_freq.empty() || !no_change.empty())){
+      sum += current_value;
+    }
+  }
+  if (update_prev_tensors && previous_n_tensors_ptr != nullptr && (!val_freq.empty() || !no_change.empty())){
+      previous_n_tensors_ptr->push_back(sum/num_elements);
   }
 }
 
 template <typename T>
 std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>::IsWatchpointHit(
-  DebugServices::watchpoint_t wp) {
+  DebugServices::watchpoint_t wp, size_t index) {
   auto parameter_list = wp.parameter_list;
   bool hit = false;
   const uint8_t bit_size = 32;
@@ -153,11 +212,20 @@ std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>:
     hit = (nan_count + inf_count) > 0;
   } else if (type == CONDITION_TYPE::NOT_CHANGED && prev_tensor_ptr && error_code.none()) {
     hit = all_close[wp.id]->IsAllClose();
+  } else if (type == CONDITION_TYPE::NOT_CHANGED_N && error_code.none()) {
+    hit = no_change[wp.id]->IsNotChanging(index);
+  } else if (type == CONDITION_TYPE::VAL_FREQ && error_code.none()) {
+    hit = val_freq[wp.id]->IsValFrequent(index);
+    parameter_list[0].actual_value = val_freq[wp.id]->get_actual_frequency();
   } else if ((type == CONDITION_TYPE::NOT_CHANGED || type == CONDITION_TYPE::CHANGE_TOO_LARGE ||
               type == CONDITION_TYPE::CHANGE_TOO_SMALL) &&
              !prev_tensor_ptr) {
     // bit 2 denotes absence of previous tensor
     error_code.set(2, true);
+  }
+
+  if (type == CONDITION_TYPE::NOT_CHANGED_N || type == CONDITION_TYPE::VAL_FREQ){
+    return std::make_tuple(hit, static_cast<int32_t>(error_code.to_ulong()), parameter_list);
   }
 
   if (error_code.none()) {
@@ -176,6 +244,7 @@ std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>:
       hit = hit || parameter.hit;
     }
   }
+
   return std::make_tuple(hit, static_cast<int32_t>(error_code.to_ulong()), parameter_list);
 }
 
@@ -268,7 +337,30 @@ void TensorSummary<T>::InitCalculators(const std::vector<DebugServices::watchpoi
       means.insert({"abs_prev_mean", std::make_unique<MeanCalculator>()});
     } else if (wp.abs_mean_enabled()) {
       means.insert({"abs_current_mean", std::make_unique<MeanCalculator>()});
+    } else if (wp.nochange_enabled()) {
+      no_change[wp_id] = std::make_unique<NoChangeCalculator>(previous_n_tensors_ptr);
+      if (!wp.parameter_list[0].disabled) {
+        no_change[wp_id]->set_num_iterations(wp.parameter_list[0].value);
+      }
+    } else if (wp.val_freq_enabled()) {
+      val_freq[wp_id] = std::make_unique<ValFreqCalculator>(previous_n_tensors_ptr);
+      if (!wp.parameter_list[0].disabled) {
+        val_freq[wp_id]->set_frequency(wp.parameter_list[0].value);
+      }
+      std::string inequality_type = "eq";
+      double value = wp.parameter_list[1].value;
+      if (!wp.parameter_list[2].disabled) {
+        inequality_type = "lt";
+        value = wp.parameter_list[2].value;
+      } else if (!wp.parameter_list[3].disabled) {
+        inequality_type = "gt";
+        value = wp.parameter_list[3].value;
+      }
+      
+      val_freq[wp_id]->set_inequality_type(inequality_type);
+      val_freq[wp_id]->set_value(value);
     }
+
   }
 }
 template class TensorSummary<uint8_t>;

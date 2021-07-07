@@ -85,6 +85,7 @@ class TensorLoader {
     auto node_name = tensor->GetName();
     node_name = node_name.substr(0, node_name.find_first_of(":"));
     node_tensor_map.insert({node_name, tensor});
+
     return true;
   }
 
@@ -111,6 +112,18 @@ class TensorLoader {
       return tensor_list_map[tensor_name + ":prev"];
     }
     return nullptr;
+  }
+
+  std::vector<double>* GetPrevNTensors(const std::string &tensor_name) {
+    return &n_tensor_list_map[tensor_name];
+  }
+
+  void EmptyPrevNTensors(const std::string &tensor_name) {
+    n_tensor_list_map.erase(tensor_name);
+  }
+
+  bool ContainsPrevNTensors(const std::string &tensor_name) {
+    return n_tensor_list_map.find(tensor_name) != n_tensor_list_map.end();
   }
 
   std::vector<std::shared_ptr<TensorData>> GetNodeTensorMap(std::string node_name) {
@@ -149,6 +162,8 @@ class TensorLoader {
     tensor_list_map.clear();
     node_tensor_map.clear();
   }
+
+  void EmptyPrevNTensors() { n_tensor_list_map.clear(); }
 
   void set_iter_num(uint32_t iter_num) { this->iter_num = iter_num; }
 
@@ -196,6 +211,8 @@ class TensorLoader {
   std::map<std::string, std::shared_ptr<TensorData>> prev_tensor_list_map;
   uint32_t iter_num;
   std::mutex lock_;
+
+  std::map<std::string, std::vector<double>> n_tensor_list_map;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_TENSOR_LOAD_H_
