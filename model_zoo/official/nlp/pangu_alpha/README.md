@@ -1,4 +1,3 @@
-
 # It is still under development
 
 # Contents
@@ -17,21 +16,22 @@
 # [PanGu-Alpha Description](#pangu-description)
 
 We release the code to explore the new front-edge of training large model with billions or even trillions of parameters.
-By MindSpore's parallel feature, we adopt the efficient model parallel and data parallel technology such as operator level parallelism,
-to minimize the communication cost and maximize computation efficiency.
-The code is easy to scale to thousands of NPUs and trillion parameters with little modifications.
+By MindSpore's parallel feature, we adopt the efficient model parallel and data parallel technology such as operator
+level parallelism, to minimize the communication cost and maximize computation efficiency. The code is easy to scale to
+thousands of NPUs and trillion parameters with little modifications.
 
-In the mean while, we run our parallel training upon a language model, named PanGu-Alpha, to demonstrate the large model can be trained easily
-with our parallel setting. We summarized the training tricks as followings:
+In the mean while, we run our parallel training upon a language model, named PanGu-Alpha, to demonstrate the large model
+can be trained easily with our parallel setting. We summarized the training tricks as followings:
 
 1. Op-level Model Parallelism
 2. Pipeline Model Parallelism
 3. Optimizer Model Parallelism
 
-The above features can be found [here](https://www.mindspore.cn/doc/programming_guide/en/r1.2/auto_parallel.html).
-More amazing features are still under developing.
+The above features can be found [here](https://www.mindspore.cn/doc/programming_guide/en/r1.2/auto_parallel.html). More
+amazing features are still under developing.
 
-The technical report and checkpoint file can be found [here](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-AIpha).
+The technical report and checkpoint file can be
+found [here](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-AIpha).
 
 # [Model Architecture](#contents)
 
@@ -45,7 +45,8 @@ Transformer layers to predict the next token. The diagram of the model is shown 
 
 - Open Source Dataset.
 
-The above dataset is preprocessed with 1024 tokens for each example. The default column key in dataset.py is `input_ids`.
+The above dataset is preprocessed with 1024 tokens for each example. The default column key in dataset.py is `input_ids`
+.
 
 # [Environment Requirements](#contents)
 
@@ -61,7 +62,8 @@ The above dataset is preprocessed with 1024 tokens for each example. The default
 
 ## Generate Dataset
 
-Suppose the text data is under the ./data and each text file ends with 'txt', we can run the following command to generate the mindrecord files with seq_length=1024, feature columns is `input_ids`. The output files is under
+Suppose the text data is under the ./data and each text file ends with 'txt', we can run the following command to
+generate the mindrecord files with seq_length=1024, feature columns is `input_ids`. The output files is under
 `output`.
 
 ```bash
@@ -70,8 +72,7 @@ python src/preprocess.py --input_glob  data/*.txt
 
 ## Run Training
 
-After installing MindSpore via the official website, you can start training 2.6B model
-on 8 cards as follows:
+After installing MindSpore via the official website, you can start training 2.6B model on 8 cards as follows:
 
 ```bash
 
@@ -83,18 +84,19 @@ bash scripts/run_distribute_training.sh /path/dataset /path/hccl.json 8 fp32 2.6
 
 By replacing `2.6B` with `13B`, the program will switch to train 13B model (at least 16P).
 
-For distributed training, an hccl configuration file with JSON format needs to be created in advance.
-Please follow the instructions in the link below:
+For distributed training, an hccl configuration file with JSON format needs to be created in advance. Please follow the
+instructions in the link below:
 https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
 
 ## Prediction
 
 ### Download Checkpoint
 
-Please refer to the [website](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha) to download the following parts:
+Please refer to the [website](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha) to download the following
+parts:
 
 - tokenizer: vocab.txt and vocab.model
-- checkpoint file: \*.part\[0-4\] and *.npy under the same parameter size
+- checkpoint file: \*.part\[0-4\] (need to extract) and *.npy under the same parameter size
 - strategy file: a file described how the parameters are sliced across different devices.
 
 Here we suppose the downloaded checkpoint, tokenizer and strategy file is organized as follows:
@@ -112,6 +114,12 @@ ckpts
     ├── vocab10.model
     └── vocab10.vocab
 ```
+
+We provide two predict methods. The first one is the normal way which needs to pad the input to a certain length every
+iteration. Due to the redundant calculation, the latency of this method is quite high and to accelerate the speed
+performance, we provide the second state reuse (incremental inference) method.
+
+The state reuse method is the default mode, and you can disable it by changing the argument 'use_past' to False.
 
 ### Run Prediction on Distributed mode
 
@@ -136,18 +144,200 @@ ${FILE_PATH}/tokenizer/  ${FILE_PATH}/checkpoint_file filitered 2.6B fp16
 
 ### Run Serving
 
-In directory serving:
+#### Preparation
 
-- Use scripts/run_distribute_export.sh to export MindIR models, and copy all device* to serving_increment/models/.
-- Download [PanGu-Alpha tokenizer repository](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha.git) and copy pangu-alpha/tokenizer to directory pangu/tokenizer.
-- Pip install MindSpore and MindSpore Serving 1.2 whl package.
-- Pip install flask, flask-apscheduler, jieba, sentencepiece whl package.
-- Edit server_agent.py and update the path of pangu-alpha models.
-- Run 'bash start_pangu.sh' to start new execution.
-- Wait for serving to start successfully: observe the serving_server.log file until the message "Serving: gRPC server start success, listening on 127.0.0.1:5500" is output.
-- If any error happened, log can be viewed in serving_server.log, serving_agent.log and flask.log.
-- If anything all right, access address {ip}:5000 in one browser.
-- Run 'bash stop_pangu.sh' to stop the existing execution.
+- Pip install MindSpore and MindSpore Serving 1.3 or later.
+- Pip install flask, flask-apscheduler, jieba, sentencepiece and other whl package if needed.
+- Download [PanGu-Alpha repository](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha), we will need
+  `pangu-alpha/strategy_load_ckpt` and `pangu-alpha/tokenizer` in the following process.
+- Download 13B or 2.6B checkpoint files and `*embedding` files
+  from [PanGu-Alpha repository](https://git.openi.org.cn/PCL-Platform.Intelligence/PanGu-Alpha).
+
+For 13B, we will need `13B_part0` to `13B_part3`, `13B_word_embedding`, `13B_top_query_embedding`
+, `13B_position_embedding`.
+
+For 2.6B, we will need `2.6B_part0` to `2.6B_part3`, `13B_word_embedding`, `2.6B_top_query_embedding`
+, `2.6B_position_embedding`.
+
+Decompress all the `13B_part*` or `2.6B_part*` tar files and a large number of `*ckpt` files will generate. Move
+all `*embedding` to the same directory of `*.ckpt` files.
+
+#### Run 13B or 2.6B in standalone mode[Ascend910/Nvidia GPU]
+
+- Use scripts/run_standalone_export.sh to export MindIR models, and move all device_0/* to
+  'serving_increment/pangu_standalone/pangu/1/'.
+
+```shell
+>>> cd scripts
+>>> bash run_standalone_export.sh ${strategy_file_path} ${ckpt_dir_path}
+```  
+
+Update the parameter `MODE` in `run_standalone_export.sh` from `13B` to `2.6B` if we want to export 2.6B model.
+
+Update the parameter `DEVICE_TARGET` in `run_standalone_export.sh` from `Ascend` to `GPU` when running in GPU environment.
+
+The `${strategy_file_path}` is file path of `pangu-alpha/strategy_load_ckpt/angu_alpha_13B_cktp_strategy.ckpt` for 13B
+and `pangu-alpha/strategy_load_ckpt/angu_alpha_2.6B_cktp_strategy.ckpt` for 2.6B.
+
+The `${ckpt_dir_path}` is the directory the `*ckpt` files generated by decompression and `*embedding` files.
+
+The model will be exported for some minutes. Check log device_0/log0.log, confirm that there is no exception at last.
+Confirm that mindir files have been generated in device_0/ which means that the model is exported successfully.
+
+```shell
+>>> ls device_0
+pangu_alpha_1024_graph.mindir  pangu_alpha_1024_variables  pangu_alpha_1_graph.mindir  pangu_alpha_1_variables
+>>> cd - && mkdir serving_increment/pangu_standalone/pangu/1/
+>>> mv scripts/device_0/* serving_increment/pangu_standalone/pangu/1/
+>>> cd serving_increment
+```  
+
+- Copy `pangu-alpha/tokenizer` to directory serving_increment/pangu_standalone/pangu/tokenizer.
+
+  The directory hierarchy of the required files is shown below. The pangu_alpha_1024_variables and pangu_alpha_1_variables are folded for easy display.
+
+  ```shell
+  >>> tree pangu_distributed
+  pangu_standalone/
+  ├── pangu
+  │   ├── 1
+  │   │   ├── pangu_alpha_1024_graph.mindir
+  │   │   ├── pangu_alpha_1024_variables/
+  │   │   ├── pangu_alpha_1_graph.mindir
+  │   │   └── pangu_alpha_1_variables/
+  │   ├── servable_config.py
+  │   ├── tokenization_jieba.py
+  │   └── tokenizer
+  │       ├── vocab.model
+  │       └── vocab.vocab
+  └── serving_server.py
+  ```
+
+- Run `bash start_pangu_standalone.sh` to start new execution, and wait until the serving and flask server are started
+  successfully.
+- If any error happened, log can be viewed in serving_server.log, serving_logs/*.log and flask.log.
+- If anything all right, access address {ip}:5000 in one browser. It will take some time to return the reply.
+- Run `bash stop_pangu.sh` to stop the existing execution.
+
+#### Run 13B or 2.6B in distributed mode[Ascend910 8 cards]
+
+- Use scripts/run_distribute_export.sh to export MindIR models, and move all device* to
+  'serving_increment/pangu_distributed/models/'.
+
+```shell
+>>> cd scripts
+>>> bash run_distribute_export.sh ${strategy_file_path} ${ckpt_dir_path}
+```
+
+Update the parameter `MODE` in `run_distribute_export.sh` from `13B` to `2.6B` if we want to export 2.6B model.
+
+The `${strategy_file_path}` is file path of `pangu-alpha/strategy_load_ckpt/angu_alpha_13B_cktp_strategy.ckpt` for 13B
+and `pangu-alpha/strategy_load_ckpt/angu_alpha_2.6B_cktp_strategy.ckpt` for 2.6B.
+
+The `${ckpt_dir_path}` is the directory the *ckpt files generated by decompression and *embedding files.
+
+The model will be exported for some minutes. Check log device_[0-7]/log[0-7].log, confirm that there is no exception at
+last. Confirm that mindir files have been generated in device_[0-7]/ which means that the model is exported
+successfully.
+
+```shell
+>>> cd - && mkdir serving_increment/pangu_distributed/models/
+>>> mv scripts/device_* serving_increment/pangu_distributed/models/
+>>> cd serving_increment
+```  
+
+- Update MindIR file name serving_increment/pangu_distributed/serving_agent.py if needed.
+- Copy `pangu-alpha/tokenizer` to directory serving_increment/pangu_distributed/pangu/tokenizer.
+
+  The directory hierarchy of the required files is shown below. The device_1 to device_7 are folded for easy display.
+
+  ```shell
+  >>> tree pangu_distributed
+  pangu_distributed/
+  ├── hccl_8p.json
+  ├── models
+  │   ├── device_0
+  │   │   ├── pangu_alpha_1024_graph.mindir
+  │   │   ├── pangu_alpha_1024_variables
+  │   │   │   ├── data_0
+  │   │   │   ├── data_1
+  │   │   │   ├── data_2
+  │   │   │   ├── data_3
+  │   │   │   └── data_4
+  │   │   ├── pangu_alpha_1_graph.mindir
+  │   │   └── pangu_alpha_1_variables
+  │   │       ├── data_0
+  │   │       ├── data_1
+  │   │       ├── data_2
+  │   │       ├── data_3
+  │   │       └── data_4
+  │   ├── device_1/
+  │   ├── device_2/
+  │   ├── device_3/
+  │   ├── device_4/
+  │   ├── device_5/
+  │   ├── device_6/
+  │   └── device_7/
+  ├── pangu
+  │   ├── servable_config.py
+  │   ├── tokenization_jieba.py
+  │   └── tokenizer
+  │       ├── vocab.model
+  │       └── vocab.vocab
+  ├── serving_agent.py
+  └── serving_server.py
+  ```
+
+- Run `bash start_pangu_distributed.sh` to start new execution, and wait until the serving and flask server are started
+  successfully.
+- If any error happened, log can be viewed in serving_server.log, serving_agent.log, serving_logs/*.log and flask.log.
+- If anything all right, access address {ip}:5000 in one browser. It will take some time to return the reply.
+- Run `bash stop_pangu.sh` to stop the existing execution.
+
+#### Run in distributed mode[Ascend910 8 cards * N machine]
+
+- Generate [rank table file](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
+- In every machine, prepare for checkpoint files and embedding files. We can also use 13B as a test example.
+- In every machine, use scripts/run_cluster_export.sh to export MindIR models, and move all device* to
+  'serving_increment/pangu_distributed/models/'.
+
+```shell
+>>> cd scripts
+>>> bash run_cluster_export.sh ${strategy_file_path} ${ckpt_dir_path} ${rank_table_file} ${rank_size} ${rank_start}
+```
+
+Update the parameter `MODE` in `run_distribute_export.sh` from `200B` to `13B` if we want to export 13B model.
+
+The `${rank_start}` is the first rank id in every machine, likes 0,8,16,24.
+
+The model will be exported for some minutes. Check log device_[0-7]/log[0-7].log, confirm that there is no exception at
+last. Confirm that mindir files have been generated in device_[0-7]/ which means that the model is exported
+successfully.
+
+```shell
+>>> cd - && mkdir serving_increment/pangu_distributed/models/
+>>> mv scripts/device_* serving_increment/pangu_distributed/models/
+>>> cd serving_increment
+```  
+
+- In the first machine, update the parameter `rank_size` and `stage_size`(Pipeline stage size) of `serving_increment/pangu_distributed/pangu/servable_config.py`.
+- In the first machine, update the parameter `rank_table_json_file` of `serving_increment/pangu_distributed/serving_server.py`.
+- In every machine, update MindIR file name serving_increment/pangu_distributed/serving_agent.py if needed.
+- In every machine, update the parameter `distributed_address` of `serving_increment/pangu_distributed/serving_agent.py` and
+  `serving_increment/pangu_distributed/serving_server.py` to the first machine ip address.
+- In the first machine, copy `pangu-alpha/tokenizer` to directory serving_increment/pangu_distributed/pangu/tokenizer.
+- In the first machine, run `bash start_pangu_distributed.sh` to start new execution.
+- Meanwhile, in other machines, run `python serving_agent.py` to start serving agent process.
+
+  ```shell
+  >>> unset http_proxy && unset https_proxy
+  >>> python pangu_distributed/serving_agent.py > serving_agent.log 2>&1 &
+  ```
+
+- Wait until the serving and flask server are started successfully.
+- If any error happened, log can be viewed in serving_server.log, serving_agent.log, serving_logs/*.log and flask.log.
+- If anything all right, access address {first_machine_ip}:5000 in one browser. It will take some time to return the reply.
+- Run `bash stop_pangu.sh` to stop the existing execution in every machine.
 
 # [Script Description](#contents)
 

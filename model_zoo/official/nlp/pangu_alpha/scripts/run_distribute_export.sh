@@ -18,12 +18,12 @@ execute_path=$(pwd)
 script_self=$(readlink -f "$0")
 self_path=$(dirname "${script_self}")
 export RANK_SIZE=8
-export RANK_TABLE_FILE=${execute_path}/../serving_increment/hccl_8p.json
+export RANK_TABLE_FILE=${execute_path}/../serving_increment/pangu_distributed/hccl_8p.json
 export MODE=13B
+export PARAM_INIT_TYPE=fp16
 export STRATEGY=$1
 export CKPT_PATH=$2
-export CKPT_NAME=$3
-export PARAM_INIT_TYPE=$4
+export CKPT_NAME='filerted'
 
 for((i=0;i<$RANK_SIZE;i++));
 do
