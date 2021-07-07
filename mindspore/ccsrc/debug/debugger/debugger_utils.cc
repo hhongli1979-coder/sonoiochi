@@ -57,6 +57,9 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uin
   auto input_size = AnfAlgo::GetInputTensorNum(cnode);
   for (size_t j = 0; j < input_size; ++j) {
     auto input_kernel = cnode->input(j + 1);
+    MS_LOG(WARNING) << "hello boy ****************************************** kernel full name:"
+                    << input_kernel->fullname_with_scope()
+                    << " debug string:" << AnfAlgo::GetNodeDebugString(input_kernel);
     std::string input_kernel_name = input_kernel->fullname_with_scope();
     auto addr = kernel_inputs[j];
     auto type = AnfAlgo::GetOutputInferDataType(input_kernel, PARAMETER_OUTPUT_INDEX);
