@@ -364,7 +364,7 @@ std::vector<AnfNodePtr> FetchOutputByCallNode(const AnfNodePtr &call_node, std::
         outputs.insert(outputs.end(), call_outputs.begin(), call_outputs.end());
       } else if (graph_output->isa<CNode>()) {
         outputs.emplace_back(graph_output);
-      } else if (func_graph->output()->isa<ValueNode>()) {
+      } else if (graph_output->isa<ValueNode>()) {
         outputs.push_back(graph_output);
       } else {
         MS_LOG(EXCEPTION) << "Invalid front output:" << AnfAlgo::GetNodeDebugString(graph_output);
