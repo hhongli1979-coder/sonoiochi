@@ -38,6 +38,7 @@
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
+#include "pipeline/pynative/pynative_execute.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "frontend/optimizer/optimizer.h"
@@ -352,6 +353,11 @@ bool AutoMonadAction(const ResourcePtr &res) {
 }
 
 bool OrderEnforceAction(const ResourcePtr &res) {
+  const auto inst = pynative::PynativeExecutor::GetInstance();
+  MS_EXCEPTION_IF_NULL(inst);
+  if (inst->grad_flag()) {
+    return true;
+  }
   if (res->manager() == nullptr) {
     MS_LOG(EXCEPTION) << "Order-Enforce error, manager is null";
   }

@@ -44,7 +44,9 @@
 #include "pipeline/jit/parse/parse_dynamic.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
+#include "pipeline/jit/static_analysis/order_enforce.h"
 #include "pipeline/jit/pipeline.h"
+#include "pipeline/jit/action.h"
 #include "backend/session/session_factory.h"
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
@@ -2442,12 +2444,15 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const prim::GradOperationPtr &grad, con
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(bprop_graph);
   auto optimized_bg = pipeline::PrimBpropOptimizer::GetPrimBpropOptimizerInst().BpropGraphFinalOpt(resource);
+  (void)pipeline::OrderEnforceAction(resource);
 
   if (cell_stack_.empty()) {
     need_renormalize_ = false;
   }
+  auto final_graph = resource->func_graph();
   DumpGraphIR("after_final_opt.ir", optimized_bg);
-  return optimized_bg;
+  DumpGraphIR("after_order_enforce.ir", final_graph);
+  return final_graph;
 }
 
 py::object GradExecutor::CheckGraph(const py::object &cell, const py::args &args) {
@@ -2776,6 +2781,8 @@ ForwardExecutorPtr PynativeExecutor::forward_executor() const {
 }
 
 void PynativeExecutor::set_grad_flag(bool flag) { grad_executor()->set_grad_flag(flag); }
+
+bool PynativeExecutor::grad_flag() { return grad_executor()->grad_flag(); }
 
 void PynativeExecutor::set_graph_phase(const std::string &graph_phase) {
   grad_executor()->set_graph_phase(graph_phase);

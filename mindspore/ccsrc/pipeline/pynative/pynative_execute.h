@@ -351,6 +351,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ForwardExecutorPtr forward_executor() const;
 
   void set_grad_flag(bool flag);
+  bool grad_flag();
   void set_graph_phase(const std::string &graph_phase);
   void GradMsFunction(const py::object &out, const py::args &args);
   void NewGraph(const py::object &cell, const py::args &args);
