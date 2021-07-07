@@ -66,40 +66,15 @@ class OrderEnforcer {
       // Skip UpdateStates for IO.
       return;
     }
-    auto updated_refs = FindUpdatedRefs(update_state);
-    if (updated_refs.empty()) {
-      // Skip UpdateStates that do not have updated refs.
-      return;
-    }
-    auto &attach = update_state->input(2);
+    const size_t attach_index = 2;
+    auto &attach = update_state->input(attach_index);
     if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
       // Handle UpdateState with Load.
-      EnforceOrderForLoad(update_state, attach->cast<CNodePtr>(), updated_refs);
+      EnforceOrderForLoad(update_state, attach->cast<CNodePtr>());
     } else if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
       // Handle UpdateState with MakeTuple.
-      EnforceOrderForTuple(update_state, attach->cast<CNodePtr>(), updated_refs);
+      EnforceOrderForTuple(update_state, attach->cast<CNodePtr>());
     }
-  }
-
-  std::unordered_set<AnfNodePtr> FindUpdatedRefs(const CNodePtr &update_state) {
-    std::unordered_set<AnfNodePtr> updated_refs;
-    auto &users = manager_->node_users()[update_state];
-    for (auto &user : users) {
-      auto cnode = dyn_cast<CNode>(user.first);
-      if (cnode == nullptr) {
-        continue;
-      }
-      if (cnode->IsApply(prim::kPrimLoad) || cnode->IsApply(prim::kPrimDepend) ||
-          cnode->IsApply(prim::kPrimUpdateState)) {
-        continue;
-      }
-      for (auto &input : cnode->inputs()) {
-        if (IsRef(input)) {
-          updated_refs.insert(input);
-        }
-      }
-    }
-    return updated_refs;
   }
 
   bool IsRef(const AnfNodePtr &node) {
@@ -107,13 +82,8 @@ class OrderEnforcer {
     return abs != nullptr && abs->isa<abstract::AbstractRef>();
   }
 
-  void EnforceOrderForLoad(const CNodePtr &update_state, const CNodePtr &load,
-                           const std::unordered_set<AnfNodePtr> &refs) {
+  void EnforceOrderForLoad(const CNodePtr &update_state, const CNodePtr &load) {
     auto parameter = load->input(1);
-    if (refs.find(parameter) == refs.end()) {
-      // Skip if loaded parameter is not updated.
-      return;
-    }
     // Find load users, ignore processed nodes.
     auto load_users = FindUsers(load, update_state);
     auto parameter_users = FindUsers(parameter, update_state);
@@ -123,8 +93,7 @@ class OrderEnforcer {
     AddInputEdges(update_state, load_users);
   }
 
-  void EnforceOrderForTuple(const CNodePtr &update_state, const CNodePtr &make_tuple,
-                            const std::unordered_set<AnfNodePtr> &refs) {
+  void EnforceOrderForTuple(const CNodePtr &update_state, const CNodePtr &make_tuple) {
     // The UpdateState should be the only one user of the make_tuple.
     // for performance, we only check the number of output edges.
     if (manager_->node_users()[make_tuple].size() != 1) {
@@ -141,10 +110,6 @@ class OrderEnforcer {
       }
       auto load = input->cast<CNodePtr>();
       auto parameter = load->input(1);
-      if (refs.find(parameter) == refs.end()) {
-        // Skip if loaded parameter is not updated.
-        continue;
-      }
       auto load_users = FindUsers(load, make_tuple);
       auto parameter_users = FindUsers(parameter, make_tuple);
       all_load_users.insert(parameter_users.begin(), parameter_users.end());
@@ -260,6 +225,10 @@ class OrderEnforcer {
       }
       auto cnode = dyn_cast<CNode>(user_node);
       MS_EXCEPTION_IF_NULL(cnode);
+      if (cnode->IsApply(prim::kPrimLoad) || cnode->IsApply(prim::kPrimDepend) ||
+          cnode->IsApply(prim::kPrimUpdateState)) {
+        continue;
+      }
       load_param_users.insert(cnode);
     }
     return load_param_users;
