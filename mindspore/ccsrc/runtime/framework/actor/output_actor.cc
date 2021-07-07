@@ -94,7 +94,7 @@ void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *c
       char *dst_addr = new char[size];
       address->SyncDeviceToHost(size, (void *)dst_addr);
       std::string name = std::to_string(getpid()) + "/output_" + std::to_string(group) + "_" + std::to_string(i);
-        save_data(name.c_str(), dst_addr, size);
+        //save_data(name.c_str(), dst_addr, size);
       delete[] dst_addr;
     }
     group++;
