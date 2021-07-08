@@ -204,7 +204,12 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
           run_result="$6_$7_${mode}: ${model_name} pass"; echo ${run_result} >> $5
         else
-          run_result="$6_$7_${mode}: ${model_name} failed"; echo ${run_result} >> $5; return 1
+          run_result="$6_$7_${mode}: ${model_name} failed"; echo ${run_result} >> $5
+          echo ${run_result}
+          ./benchmark --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} --numThreads=${threads}
+          ./benchmark --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} --numThreads=${threads} >> $5
+
+
         fi
       fi
       # run benchmark without clib data recurrently for guarding the repeated graph execution scene
@@ -227,7 +232,10 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
             run_result="$6_$7_${mode}_loop: ${model_name} pass"; echo ${run_result} >> $5
         else
-            run_result="$6_$7_${mode}_loop: ${model_name} failed"; echo ${run_result} >> $5; return 1
+            run_result="$6_$7_${mode}_loop: ${model_name} failed"; echo ${run_result} >> $5
+            echo ${run_result}
+            ./benchmark --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 --numThreads=${threads}
+            ./benchmark --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 --numThreads=${threads} >> $5
         fi
       fi
     done < ${cfg_file}
