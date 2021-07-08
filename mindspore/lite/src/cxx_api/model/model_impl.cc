@@ -19,121 +19,99 @@
 #include <algorithm>
 #include "include/api/types.h"
 #include "include/api/context.h"
+#include "include/api/callback/callback.h"
+#include "include/api/metrics/metrics.h"
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "src/runtime/inner_allocator.h"
+#include "src/cxx_api/callback/callback_adapter.h"
+#include "src/cxx_api/callback/callback_impl.h"
+#include "src/cxx_api/converters.h"
 #include "src/cxx_api/graph/graph_data.h"
+#include "src/cxx_api/metrics/metrics_adapter.h"
+#include "src/cxx_api/metrics/metrics_impl.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "src/cxx_api/tensor_utils.h"
 #include "src/common/log_adapter.h"
+#include "src/train/train_session.h"
 
 namespace mindspore {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
-lite::CpuBindMode ModelImpl::GetCpuBindMode() {
-  auto affinity_mode = context_->GetThreadAffinityMode();
-  switch (affinity_mode) {
-    case 0:
-      return lite::NO_BIND;
-    case 1:
-      return lite::HIGHER_CPU;
-    case 2:
-      return lite::MID_CPU;
-    default:
-      return lite::NO_BIND;
-  }
-}
-
-Status ModelImpl::ConverterContext(lite::Context *model_context) {
-  auto device_list = context_->MutableDeviceInfo();
-  if (device_list.size() == 0) {
-    MS_LOG(ERROR) << "Invalid device list.";
-    return kLiteInputParamInvalid;
-  }
-  if (device_list.size() > 2) {
-    MS_LOG(ERROR) << "Only CPU/CPU & GPU/CPU & NPU mode is supported.";
-    return kLiteInputParamInvalid;
-  }
-
-  model_context->thread_num_ = context_->GetThreadNum();
-  model_context->enable_parallel_ = context_->GetEnableParallel();
-  model_context->affinity_core_list_ = context_->GetThreadAffinityCoreList();
-  model_context->device_list_.clear();
-  if (device_list[0]->GetDeviceType() != kCPU) {
-    MS_LOG(ERROR) << "CPU context must be enabled and in the first place of device list.";
-    return kLiteInputParamInvalid;
-  }
-
-  auto cpu_context = device_list[0]->Cast<CPUDeviceInfo>();
-  model_context->allocator = cpu_context->GetAllocator();
-  if (model_context->allocator == nullptr) {
-    model_context->allocator = Allocator::Create();
-    if (model_context->allocator == nullptr) {
-      MS_LOG(ERROR) << "Create Allocator failed.";
-      return kLiteNullptr;
-    }
-    MS_LOG(DEBUG) << "Set new allocator.";
-    cpu_context->SetAllocator(model_context->allocator);
-  }
-
-  lite::CpuBindMode mode = GetCpuBindMode();
-  lite::DeviceInfo cpu_info = {0};
-  cpu_info.cpu_device_info_ = {cpu_context->GetEnableFP16(), mode};
-  model_context->device_list_.push_back({lite::DT_CPU, cpu_info, cpu_context->GetProvider(),
-                                         cpu_context->GetProviderDevice(), cpu_context->GetAllocator()});
-  if (device_list.size() == 2) {
-    lite::DeviceInfo device_info = {0};
-    if (device_list[1]->GetDeviceType() == kMaliGPU) {
-      auto gpu_context = device_list[1]->Cast<MaliGPUDeviceInfo>();
-      device_info.gpu_device_info_ = {gpu_context->GetEnableFP16()};
-      model_context->device_list_.push_back({lite::DT_GPU, device_info, gpu_context->GetProvider(),
-                                             gpu_context->GetProviderDevice(), gpu_context->GetAllocator()});
-    } else if (device_list[1]->GetDeviceType() == kKirinNPU) {
-      auto npu_context = device_list[1]->Cast<KirinNPUDeviceInfo>();
-      device_info.npu_device_info_ = {npu_context->GetFrequency()};
-      model_context->device_list_.push_back({lite::DT_NPU, device_info});
-    } else {
-      MS_LOG(ERROR) << "Invalid device.";
-      return kLiteInputParamInvalid;
-    }
-  }
-  return kSuccess;
-}
-
 Status ModelImpl::Build() {
   MS_LOG(DEBUG) << "Start build model.";
-  auto model = graph_->graph_data_->lite_model();
-  if (graph_ == nullptr || graph_->graph_data_ == nullptr || model == nullptr) {
+  if (graph_ == nullptr || graph_->graph_data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid graph.";
     return kLiteNullptr;
   }
-  if (model->buf == nullptr) {
-    MS_LOG(ERROR) << "Lite model has been freed.";
-    return kLiteError;
-  }
+
   if (context_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return kLiteNullptr;
   }
+
   lite::Context model_context;
-  auto status = ConverterContext(&model_context);
+  auto status = A2L_ConvertContext(context_.get(), &model_context);
   if (status != kSuccess) {
+    MS_LOG(ERROR) << "Failed to convert Context to Lite Context";
     return status;
   }
 
-  auto session = std::shared_ptr<session::LiteSession>(session::LiteSession::CreateSession(&model_context));
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "Allocate session failed.";
+  auto model = graph_->graph_data_->lite_model();
+  if (model == nullptr || model->buf == nullptr) {
+    MS_LOG(ERROR) << "Lite model is not initialized.";
     return kLiteNullptr;
   }
-  auto ret = session->CompileGraph(model.get());
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Build model failed.";
-    return static_cast<StatusCode>(ret);
+
+  bool is_train_session = graph_->graph_data_->IsTrainModel();
+
+  if (is_train_session) {
+    lite::TrainSession *session = new lite::TrainSession();
+    if (session == nullptr) {
+      MS_LOG(ERROR) << "create session failed";
+      return kLiteNullptr;
+    }
+
+    lite::TrainCfg train_cfg;
+    if (cfg_ != nullptr) {
+      status = A2L_ConvertConfig(cfg_.get(), &train_cfg);
+      if (status != kSuccess) {
+        MS_LOG(ERROR) << "Failed to convert Config to Lite Config";
+        delete session;
+        return status;
+      }
+    }
+
+    auto ret = session->Init(&model_context, &train_cfg);
+    if (ret != mindspore::lite::RET_OK) {
+      MS_LOG(ERROR) << "init session failed";
+      delete session;
+      return kLiteError;
+    }
+
+    ret = session->CompileTrainGraph(model);
+    if (ret != mindspore::lite::RET_OK) {
+      MS_LOG(ERROR) << "Compiling Train Graph session failed";
+      delete session;
+      return kLiteError;
+    }
+    session_.reset(session);
+  } else {
+    auto session = std::shared_ptr<session::LiteSession>(session::LiteSession::CreateSession(&model_context));
+    if (session == nullptr) {
+      MS_LOG(ERROR) << "Allocate session failed.";
+      return kLiteNullptr;
+    }
+    auto ret = session->CompileGraph(model.get());
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Build model failed.";
+      return static_cast<StatusCode>(ret);
+    }
+    session_.swap(session);
+    model->Free();
   }
-  session_.swap(session);
-  model->Free();
+
   MS_LOG(DEBUG) << "Build model success.";
   return kSuccess;
 }
@@ -172,6 +150,9 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
   auto ret = session_->RunGraph(before_call_back, after_call_back);
   return static_cast<StatusCode>(ret);
 }
+
+bool ModelImpl::IsTrainModel() { return (graph_ && graph_->graph_data_ && graph_->graph_data_->IsTrainModel()); }
+
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
   if (outputs == nullptr) {
@@ -439,4 +420,69 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   auto ret = session_->Resize(inner_input, truncated_shape);
   return static_cast<StatusCode>(ret);
 }
+
+Status ModelImpl::PrepareMetrics(Model *model, std::vector<session::Metrics *> *out_ms,
+                                 std::vector<session::Metrics *> *adapter_ms) {
+  if (out_ms == nullptr || adapter_ms == nullptr) {
+    MS_LOG(ERROR) << "Null input callbacks";
+    return kLiteUninitializedObj;
+  }
+  auto model_metrics = GetMetrics();
+  for (auto m : model_metrics) {
+    if (m->metrics_impl_) {
+      // For off-the-shelf metrics it is guaranteed that we have also an MSLite implementation
+      auto internal_m = m->metrics_impl_->GetInternalMetrics();
+      if (internal_m == nullptr) {
+        MS_LOG(ERROR) << "Internal metric is null.";
+        clearVectorOfPointers(adapter_ms);
+        return kLiteUninitializedObj;
+      }
+      out_ms->push_back(internal_m);
+    } else {
+      // For custom metric we use the metric adapter to mediate between MSLite level to API level
+      auto adapter_m = new MetricsAdapter(m);
+      if (adapter_m == nullptr) {  // Error during allocation
+        MS_LOG(ERROR) << "Error during allocation";
+        clearVectorOfPointers(adapter_ms);
+        return kLiteNullptr;
+      }
+      out_ms->push_back(adapter_m);
+      adapter_ms->push_back(adapter_m);
+    }
+  }
+  return kSuccess;
+}
+
+Status ModelImpl::ConvertCallbacks(Model *model, std::vector<TrainCallBack *> *i_cbs,
+                                   std::vector<session::TrainLoopCallBack *> *o_cbs,
+                                   std::vector<session::TrainLoopCallBack *> *adapter_cbs) {
+  if (i_cbs == nullptr || o_cbs == nullptr || adapter_cbs == nullptr) {
+    MS_LOG(ERROR) << "Null input callbacks";
+    return kLiteUninitializedObj;
+  }
+  for (auto cb : *i_cbs) {
+    if (cb->callback_impl_) {
+      // For off-the-shelf callback it is guaranteed that we have also an MSLite implementation
+      auto internal_cb = cb->callback_impl_->GetInternalCallback();
+      if (internal_cb == nullptr) {
+        MS_LOG(ERROR) << "Internal callback is null";
+        clearVectorOfPointers(adapter_cbs);
+        return kLiteUninitializedObj;
+      }
+      o_cbs->push_back(internal_cb);
+    } else {
+      // For custom callbacks we use the callback adapter to mediate between MSLite level to API level
+      auto adapter_cb = new TrainLoopCallBackAdapter(model, cb);
+      if (adapter_cb == nullptr) {  // Error during allocation
+        MS_LOG(ERROR) << "Error during allocation";
+        clearVectorOfPointers(adapter_cbs);
+        return kLiteNullptr;
+      }
+      o_cbs->push_back(adapter_cb);
+      adapter_cbs->push_back(adapter_cb);
+    }
+  }
+  return kSuccess;
+}
+
 }  // namespace mindspore

@@ -17,31 +17,42 @@
 #include "include/api/model.h"
 #include "include/api/types.h"
 #include "include/api/context.h"
+#include "include/api/callback/callback.h"
 #include "include/api/dual_abi_helper.h"
 #include "src/cxx_api/model/model_impl.h"
+#include "src/cxx_api/callback/callback_impl.h"
+#include "src/cxx_api/callback/callback_adapter.h"
 #include "src/common/log_adapter.h"
+#include "include/train/train_loop.h"
+#include "include/train/train_loop_callback.h"
 
 namespace mindspore {
-Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_context) {
+Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_context,
+                    const std::shared_ptr<TrainCfg> &train_cfg) {
+  std::stringstream err_msg;
   if (impl_ != nullptr) {
     MS_LOG(DEBUG) << "Model has been already built.";
     return kSuccess;
   }
   impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
   if (impl_ == nullptr) {
-    MS_LOG(ERROR) << "Model implement is null.";
-    return kLiteNullptr;
+    err_msg << "Model implement is null.";
+    MS_LOG(ERROR) << err_msg.str();
+    return Status(kLiteNullptr, err_msg.str());
   }
   if (graph.GetGraph() == nullptr) {
-    MS_LOG(ERROR) << "Invalid graph.";
-    return kLiteNullptr;
+    err_msg << "Invalid null graph.";
+    MS_LOG(ERROR) << err_msg.str();
+    return Status(kLiteNullptr, err_msg.str());
   }
   if (model_context == nullptr) {
-    MS_LOG(ERROR) << "Invalid context.";
-    return kLiteNullptr;
+    err_msg << "Invalid null context.";
+    MS_LOG(ERROR) << err_msg.str();
+    return Status(kLiteNullptr, err_msg.str());
   }
   impl_->SetContext(model_context);
   impl_->SetGraph(graph.GetGraph());
+  impl_->SetConfig(train_cfg);
   return impl_->Build();
 }
 
@@ -73,10 +84,12 @@ bool Model::CheckModelSupport(enum DeviceType device_type, ModelType model_type)
 
 std::vector<MSTensor> Model::GetInputs() {
   std::vector<MSTensor> empty;
+  // std::cout << "Model::GetInputs " << std::endl;
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Model implement is null.";
     return empty;
   }
+  // std::cout << "Model2::GetInputs " << std::endl;
   return impl_->GetInputs();
 }
 
@@ -122,4 +135,112 @@ std::vector<MSTensor> Model::GetOutputsByNodeName(const std::vector<char> &node_
   }
   return impl_->GetOutputsByNodeName(CharToString(node_name));
 }
+
+Status Model::SetTrainMode(bool train) {
+  if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
+    MS_LOG(ERROR) << "Model is null.";
+    return kLiteUninitializedObj;
+  }
+  auto ret = (train) ? impl_->session_->Train() : impl_->session_->Eval();
+  return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
+}
+
+bool Model::GetTrainMode() const { return ((impl_ != nullptr) && (impl_->session_) && (impl_->session_->IsTrain())); }
+
+Status Model::Train(int epochs, std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> i_cbs) {
+  if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+  auto loop = std::unique_ptr<session::TrainLoop>(session::TrainLoop::CreateTrainLoop((impl_->session_).get()));
+  if (loop == nullptr) {
+    MS_LOG(ERROR) << "Error during allocation of train loop";
+    return kLiteNullptr;
+  }
+
+  // Convert Metrics to MS Lite and init loop
+  std::vector<session::Metrics *> metrics;
+  std::vector<session::Metrics *> adapter_metrics;
+  auto status = impl_->PrepareMetrics(this, &metrics, &adapter_metrics);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Error during preparation of metrics";
+    return status;
+  }
+  loop->Init(metrics);
+
+  // Convert Callbacks to be used by loop
+  std::vector<session::TrainLoopCallBack *> cbs;
+  std::vector<session::TrainLoopCallBack *> adapter_cbs;
+  status = impl_->ConvertCallbacks(this, &i_cbs, &cbs, &adapter_cbs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Error during preparation of callbacks";
+    clearVectorOfPointers(&adapter_metrics);
+    return status;
+  }
+
+  auto ret = loop->Train(epochs, ds.get(), cbs);
+
+  clearVectorOfPointers(&adapter_metrics);
+  clearVectorOfPointers(&adapter_cbs);
+
+  return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
+}
+
+Status Model::Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> i_cbs) {
+  if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+
+  auto loop = std::unique_ptr<session::TrainLoop>(session::TrainLoop::CreateTrainLoop((impl_->session_).get()));
+  if (loop == nullptr) {
+    MS_LOG(ERROR) << "Error during allocation of train loop";
+    return kLiteNullptr;
+  }
+
+  // Convert Metrics to MS Lite and init loop
+  std::vector<session::Metrics *> metrics;
+  std::vector<session::Metrics *> adapter_metrics;
+  auto status = impl_->PrepareMetrics(this, &metrics, &adapter_metrics);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Error during preparation of metrics";
+    return status;
+  }
+  loop->Init(metrics);
+
+  // Convert Callbacks to be used by loop
+  std::vector<session::TrainLoopCallBack *> cbs;
+  std::vector<session::TrainLoopCallBack *> adapter_cbs;
+  status = impl_->ConvertCallbacks(this, &i_cbs, &cbs, &adapter_cbs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Error during preparation of callbacks";
+    clearVectorOfPointers(&adapter_metrics);
+    return status;
+  }
+
+  auto ret = loop->Eval(ds.get(), cbs);
+
+  clearVectorOfPointers(&adapter_metrics);
+  clearVectorOfPointers(&adapter_cbs);
+
+  return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
+}
+
+Status Model::InitMetrics(std::vector<Metrics *> metrics) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->InitMetrics(metrics);
+}
+
+std::vector<Metrics *> Model::GetMetrics() {
+  std::vector<Metrics *> empty;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return empty;
+  }
+  return impl_->GetMetrics();
+}
+
 }  // namespace mindspore
