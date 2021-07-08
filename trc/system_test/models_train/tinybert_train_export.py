@@ -77,7 +77,6 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
             student_rep = selected_student_seq_output[0]
             rep_loss += self.loss_mse(student_rep, label)
             total_loss += rep_loss
-            print('total lost shape=', total_loss.shape)
         return self.cast(total_loss, mstype.float32)
 
 
@@ -173,8 +172,8 @@ bert_student_net_cfg.compute_type=mstype.float32
 #==============Training===============
 nloss = BertNetworkWithLoss_gd(
 bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
-optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=0, beta1=0.5, beta2=0.7,                 
-                      eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
+optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=1e-3, beta1=0.5, beta2=0.7,
+                      eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.1, loss_scale=0.3)
 net = BertTrainCell(nloss, optimizer)
 net.set_train(True)
 y = net(input_ids, token_type_id, input_mask, label)
