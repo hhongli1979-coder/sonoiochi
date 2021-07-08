@@ -16,8 +16,8 @@
 
 echo "=============================================================================================================="
 echo "Please run the script as: "
-echo "bash run_distributed_pretrain_ascend.sh DATA_DIR RANK_TABLE_FILE DEVICE_NUM"
-echo "for example: bash run_distributed_pretrain_ascend.sh /path/dataset /path/hccl.json 8"
+echo "bash run_distributed_train.sh DATA_DIR RANK_TABLE_FILE DEVICE_NUM TYPE MODE"
+echo "for example: bash run_distributed_train.sh /path/dataset /path/hccl.json 8 fp32 2.6B"
 echo "It is better to use absolute path."
 echo "=============================================================================================================="
 
