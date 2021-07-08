@@ -24,6 +24,10 @@
 namespace mindspore {
 std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph);
 
+std::string GetFuncGraphProtoStringWithoutConstant(const FuncGraphPtr &func_graph);
+
+std::string GetFuncGraphProtoConstantString(const FuncGraphPtr &func_graph);
+
 std::string GetOnnxProtoString(const FuncGraphPtr &func_graph);
 
 std::string GetBinaryProtoString(const FuncGraphPtr &func_graph);
