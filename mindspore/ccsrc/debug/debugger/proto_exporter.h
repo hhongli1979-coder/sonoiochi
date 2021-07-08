@@ -36,6 +36,10 @@ class DebuggerProtoExporter {
 
   std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph,
                                       LocDebugDumpMode dump_location = kDebugWholeStack);
+  std::string GetFuncGraphProtoStringWithoutConstant(const FuncGraphPtr &func_graph,
+                                                     LocDebugDumpMode dump_location = kDebugWholeStack);
+  std::string GetFuncGraphProtoConstantString(const FuncGraphPtr &func_graph,
+                                              LocDebugDumpMode dump_location = kDebugWholeStack);
   debugger::ModelProto GetFuncGraphProto(const FuncGraphPtr &func_graph);
 
  private:
