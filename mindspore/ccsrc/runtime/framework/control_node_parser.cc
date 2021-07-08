@@ -69,6 +69,9 @@ void FetchParameterBySwitchNode(const AnfNodePtr &switch_node, FuncGraphToParame
 
   for (size_t i = kSwitchTrueBranchPos; i < kSwitchInputNum; ++i) {
     const auto &partial_node = switch_inputs[i];
+    if (IsValueNode<FuncGraph>(partial_node)) {
+      continue;
+    }
     const auto &func_graph = GetFuncGraphFromPartial(partial_node);
     std::vector<AnfNodePtr> parameters;
     const auto &partial_inputs = partial_node->cast<CNodePtr>()->inputs();
@@ -516,6 +519,25 @@ FuncGraphPtr FetchFuncGraphInNode(const auto &node) {
 }
 }  // namespace
 
+AnfNodePtr FetchRealOutputByCallNode(const AnfNodePtr &node, std::set<AnfNodePtr> *call_nodes) {
+  if (!IsCallNode(node)) {
+    return node;
+  }
+  if ((*call_nodes).find(node) != (*call_nodes).end()) {
+    return nullptr;
+  }
+  (*call_nodes).insert(node);
+
+  const auto &func_graphs = FetchFuncGraphbyCallNode(node);
+  for (const auto &func_graph : func_graphs) {
+    const auto &output = FetchRealOutputByCallNode(func_graph->output(), call_nodes);
+    if (output != nullptr) {
+      return output;
+    }
+  }
+  return nullptr;
+}
+
 // Return true if the node has Ref abstract.
 bool HasAbstractRef(const AnfNodePtr &node) {
   if (node == nullptr) {
@@ -602,6 +624,8 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
       for (size_t i = kSwitchTrueBranchPos; i < cnode_inputs.size(); ++i) {
         if (IsPrimitiveCNode(cnode_inputs[i], prim::kPrimPartial)) {
           func_graphs.emplace_back(GetFuncGraphFromPartial(cnode_inputs[i]));
+        } else if (IsValueNode<FuncGraph>(cnode_inputs[i])) {
+          func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(cnode_inputs[i]));
         }
       }
     } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitchLayer) &&
@@ -659,6 +683,11 @@ size_t FetchOutputSizebyCallNode(const AnfNodePtr &node, std::vector<AnfNodePtr>
             break;
           }
           total_num += call_output_num;
+        } else if (inputs[i]->isa<ValueNode>() && inputs[i]->cast<ValueNodePtr>()->value()->isa<ValueTuple>()) {
+          auto value_tuple = inputs[i]->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>();
+          MS_EXCEPTION_IF_NULL(value_tuple);
+          auto tuple_value = value_tuple->value();
+          total_num += tuple_value.size();
         } else if (!HasAbstractMonad(inputs[i])) {
           ++total_num;
         }
