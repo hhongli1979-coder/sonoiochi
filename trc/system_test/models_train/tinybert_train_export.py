@@ -121,13 +121,30 @@ class BertTrainCell(M.nn.Cell):
         grads = self.grad(self.network, weights)(input_ids,
                                                  input_mask,
                                                  token_type_id,
-                                                 label,
-                                                 self.cast(F.tuple_to_array((self.sens,)),
+                                                 label,self.cast(F.tuple_to_array((self.sens,)),
                                                            mstype.float32))
+                                                
         # apply grad reducer on grads
         grads = self.grad_reducer(grads)
         succ = self.optimizer(grads)
         return F.depend(loss, succ)
+
+def printTuple(output, next=[],level=0, offset=0):
+    if isinstance(output, tuple):
+        for id,x in  enumerate(output):
+            if isinstance(x,tuple):
+                next.append((id,x))
+                print('tupple l={} id={}'.format(level,id))
+            else:
+               if isinstance(x,M.Tensor):
+                    print('shape={}, l={}, id={}'.format(x.shape,level,id+offset))
+               else:
+                    print('value={}, l={}, id={}'.format(x,level,id+offset))
+    else:
+        print('shape={}, l={} id={}'.format(output.shape,level,0))
+    for id,x in next:
+        printTuple(x,[],level+1,id)
+
 
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,
@@ -151,50 +168,72 @@ label = M.Tensor(np.zeros((4096, 384), np.int32))
 
 bert_student_net_cfg.hidden_dropout_prob = 0.0
 bert_student_net_cfg.attention_probs_dropout_prob = 0.0
-#bert_student_net_cfg.compute_type=mstype.float16
+bert_student_net_cfg.compute_type=mstype.float32
+
+#==============Training===============
 nloss = BertNetworkWithLoss_gd(
-    bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
+bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
 optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=0, beta1=0.5, beta2=0.7,                 
                       eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 net = BertTrainCell(nloss, optimizer)
-input_data = [input_ids, token_type_id, input_mask]
-#setupBertGradPrint(net)
 net.set_train(True)
 y = net(input_ids, token_type_id, input_mask, label)
 net.set_train(False)
-_,_,_,y,_ = net.network.bert(input_ids, token_type_id, input_mask)
+out = net.network.bert(input_ids, token_type_id, input_mask)
+printTuple(out)
+y=out[3]
 print('y[0]=',y[0].shape,y[0].dtype)
+
 export(net, input_ids, token_type_id, input_mask, label,
        file_name="tinybert_train", file_format='MINDIR')
+
 saveT(input_ids, '../train_io/tinybert_input1.bin')
 saveT(token_type_id, '../train_io/tinybert_input2.bin')
 saveT(input_mask, '../train_io/tinybert_input4.bin')
 saveT(label, '../train_io/tinybert_input3.bin')
 saveT(y[0],  '../train_io/tinybert_output1.bin')
-word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
-embedding_output = net.network.bert.tinybert_embedding_postprocessor(token_type_id, word_embeddings)
-word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
-token_type_embeddings = net.network.bert.tinybert_embedding_postprocessor.token_type_embedding(token_type_id)
-input=net.network.bert.tinybert_embedding_postprocessor.add(word_embeddings, token_type_embeddings)
-position_embeddings = net.network.bert.tinybert_embedding_postprocessor.full_position_embedding(net.network.bert.tinybert_embedding_postprocessor.position_ids)
-input=net.network.bert.tinybert_embedding_postprocessor.add(input, position_embeddings)
-print('input checksum=',input.asnumpy().flatten().sum())
-print(net.network.bert.tinybert_embedding_postprocessor.use_token_type)
-print(net.network.bert.tinybert_embedding_postprocessor.use_relative_positions)  
-print (embedding_output.shape, embedding_output.asnumpy().flatten().sum())
-print('hidden size={}'.format(bert_student_net_cfg.hidden_size))
-layer_norm=M.nn.LayerNorm((bert_student_net_cfg.hidden_size,))
-out=layer_norm(input)
-saveT(out,"out.bin")
-print('out checksum=',out.asnumpy().flatten().sum())
-mean = input.asnumpy().mean(axis=2)
-var = input.asnumpy().var(axis=2)
-deno = 1.0/(np.sqrt(var + 1e-7))
-print(mean.shape)
-print(var.shape)
-print('mean=',mean.flatten()[0:100])
-print('var=', var.flatten()[0:100])
-print('deno=',deno.flatten()[0:100])
-
+# word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
+# embedding_output = net.network.bert.tinybert_embedding_postprocessor(token_type_id, word_embeddings)
+# word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
+# token_type_embeddings = net.network.bert.tinybert_embedding_postprocessor.token_type_embedding(token_type_id)
+# input=net.network.bert.tinybert_embedding_postprocessor.add(word_embeddings, token_type_embeddings)
+# position_embeddings = net.network.bert.tinybert_embedding_postprocessor.full_position_embedding(net.network.bert.tinybert_embedding_postprocessor.position_ids)
+# input=net.network.bert.tinybert_embedding_postprocessor.add(input, position_embeddings)
+# print('input checksum=',input.asnumpy().flatten().sum())
+# print(net.network.bert.tinybert_embedding_postprocessor.use_token_type)
+# print(net.network.bert.tinybert_embedding_postprocessor.use_relative_positions)  
+# print (embedding_output.shape, embedding_output.asnumpy().flatten().sum())
+# print('hidden size={}'.format(bert_student_net_cfg.hidden_size))
+# layer_norm=M.nn.LayerNorm((bert_student_net_cfg.hidden_size,))
+# out=layer_norm(input)
+# saveT(out,"out.bin")
+# print('out checksum=',out.asnumpy().flatten().sum())
+# mean = input.asnumpy().mean(axis=2)
+# var = input.asnumpy().var(axis=2)
+# deno = 1.0/(np.sqrt(var + 1e-7))
+# print(mean.shape)
+# print(var.shape)
+# print('mean=',mean.flatten()[0:100])
+# print('var=', var.flatten()[0:100])
+# print('deno=',deno.flatten()[0:100])
+#weight = net.network.bert.tinybert_encoder.layers[0].attention.attention.query_layer.weight
+#print('weight sum={}'.format(weight.sum()))
 
 #saveInOut("../train_io/tiny_bert", x, label, net, epoch=epoch_num)
+#====================Inference Only=====================================
+""" net=TinyBertModel(bert_student_net_cfg, False, use_one_hot_embeddings=False)
+out = net(input_ids, token_type_id, input_mask)
+printTuple(out,[],0)
+print('out[1]=',out[1].shape,out[1].dtype)
+
+#export(net, input_ids, token_type_id, input_mask, label,
+#       file_name="tinybert_train", file_format='MINDIR')
+
+export(net, input_ids, token_type_id, input_mask,
+       file_name="tinybert_train", file_format='MINDIR')
+
+saveT(input_ids, '../train_io/tinybert_input2.bin')
+saveT(token_type_id, '../train_io/tinybert_input1.bin')
+saveT(input_mask, '../train_io/tinybert_input3.bin')
+saveT(out[1],  '../train_io/tinybert_output1.bin')
+saveT(out[0],  '../train_io/tinybert_output2.bin') """

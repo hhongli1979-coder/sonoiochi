@@ -5,27 +5,13 @@ in_folder=${base}/trc/system_test/train_io
 model=tinybert
 image=mindspore/mindspore-gpu:1.2.0
 models_path=${base}/trc/system_test/models_train
-pdb_cmd=$(cat <<-ENDM
-    b mindspore/ops/primitive.py:557
-    commands 1
-    p op_name
-    p args[0].shape
-    p args[0].asnumpy().sum()
-    p args[1].shape
-    p output.shape
-    p output.dtype
-    p output.asnumpy().sum()
-    continue
-ENDM
-)
-echo ${pdb_cmd} > ${models_path}/.pdbrc
 
 if [ "$1" = "export" ]; then
    docker run --user "$(id -u):$(id -g)" \
    --env CLOUD_MODEL_ZOO=${base}/model_zoo/ -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \
    -v /opt/share:/opt/share \
    --privileged=true \
-   ${image}  python -m pdb ${models_path}/${model}_train_export.py | tee bert.txt
+   ${image}  python ${models_path}/${model}_train_export.py 
   if [ "$?" != "0" ]; then
     echo "fail in export"
     exit 1
@@ -107,4 +93,4 @@ ${debug} ${app_path} \
    --layerCheckSum=true \
    --timeProfiling=true \
    --numThreads=1 \
-   --lossName="loss_mse" | tee bert_run.txt
+   --lossName="MatMul-op713" | tee bert_run.txt

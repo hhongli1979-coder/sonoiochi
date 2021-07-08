@@ -156,18 +156,30 @@ std::string EnumAttributeType(int type) {
   return label;
 }
 
-void printTensor(TensorProto const &tensor) {
-  union {
-    float x;
-    unsigned char b[4];
-  } val;
+float GetFloatSum(const float *data, int size) {
+  float sum = 0;
+  for (int i = 0; i < size; i++) {
+    sum += data[i];
+  }
+  return sum;
+}
 
-  std::cout << tensor.name();
+void printTensor(int id, TensorProto const &tensor, int limit = 0) {
+  std::cout << id << ")" << tensor.name();
   std::cout << " "
-            << "t:" << EnumTensorType(tensor.data_type()) << " ";
+            << "t:" << EnumTensorType(tensor.data_type()) << "";
   if (tensor.has_raw_data()) {
-    std::cout << "(" << tensor.raw_data().size() << ")\n";
+    const char *data = tensor.raw_data().data();
 
+    std::cout << "(" << tensor.raw_data().size() << ")\n";
+    if (tensor.data_type() == TensorProto_DataType_FLOAT) {
+      const float *float_data = reinterpret_cast<const float *>(data);
+      size_t size = tensor.raw_data().size() / sizeof(float);
+      for (size_t i = 0; i < std::min(size, static_cast<size_t>(limit)); i++) {
+        std::cout << float_data[i] << " ";
+      }
+      std::cout << "\nsum:" << GetFloatSum(float_data, size) << "\n";
+    }
     // const char* tmp =  (tensor.raw_data()).c_str();
     // for(int i=0; i < 1; i++){
     //   for(int j=0; j < sizeof(float); j++) {
@@ -180,7 +192,7 @@ void printTensor(TensorProto const &tensor) {
     switch (tensor.data_type()) {
       case TensorProto_DataType_FLOAT:
         std::cout << "[" << tensor.float_data_size() << "] {";
-        for (int i = 0; i < tensor.float_data_size(); i++) {
+        for (int i = 0; i < std::min(tensor.float_data_size(), limit); i++) {
           std::cout << tensor.float_data(i) << " ";
         }
         std::cout << "}\n";
@@ -188,17 +200,17 @@ void printTensor(TensorProto const &tensor) {
       case TensorProto_DataType_BOOL:
       case TensorProto_DataType_INT32:
         std::cout << "[" << tensor.int32_data_size() << "] {";
-        for (int i = 0; i < tensor.int32_data_size(); i++) std::cout << tensor.int32_data(i) << " ";
+        for (int i = 0; i < std::min(tensor.int32_data_size(), limit); i++) std::cout << tensor.int32_data(i) << " ";
         std::cout << "}\n";
         break;
       case TensorProto_DataType_INT64:
         std::cout << "[" << tensor.int64_data_size() << "] {";
-        for (int i = 0; i < tensor.int64_data_size(); i++) std::cout << tensor.int64_data(i) << " ";
+        for (int i = 0; i < std::min(tensor.int64_data_size(), limit); i++) std::cout << tensor.int64_data(i) << " ";
         std::cout << "}\n";
         break;
       case TensorProto_DataType_STRING:
         std::cout << "[" << tensor.string_data_size() << "] {";
-        for (int i = 0; i < tensor.string_data_size(); i++) std::cout << tensor.string_data(i) << " ";
+        for (int i = 0; i < std::min(tensor.string_data_size(), limit); i++) std::cout << tensor.string_data(i) << " ";
         std::cout << "}\n";
         break;
       default:
@@ -241,7 +253,7 @@ void printNode(int idx, NodeProto const &node) {
     switch (attr.type()) {
       case AttributeProto_AttributeType_TENSOR:
         if (attr.has_t()) {
-          printTensor(attr.t());
+          printTensor(i, attr.t());
         } else {
           std::cout << "no tensor";
         }
@@ -258,7 +270,7 @@ void printNode(int idx, NodeProto const &node) {
         break;
       case AttributeProto_AttributeType_TENSORS:
         std::cout << "\n# tensors:" << attr.tensors_size() << "\n";
-        for (int i = 0; i < attr.tensors_size(); i++) printTensor(attr.tensors(i));
+        for (int i = 0; i < attr.tensors_size(); i++) printTensor(i, attr.tensors(i));
         break;
       case AttributeProto_AttributeType_STRING:
         if (attr.strings_size() == 0) {
@@ -488,6 +500,9 @@ void printGraph(GraphProto const &graph, int flags) {
   if (flags & FLAG_TENSORS) {
     std::cout << "print tensors (" << graph.parameter_size() << ")\n";
     std::cout << "============================= \n";
+    for (int i = 0; i < graph.parameter_size(); i++) {
+      printTensor(i, graph.parameter(i), 5);
+    }
   }
   if (flags & FLAG_NODES) {
     std::cout << "print nodes (" << graph.node_size() << ")\n";
