@@ -237,6 +237,14 @@ size_t MSTensor::DataSize() const {
   return impl_->DataSize();
 }
 
+void MSTensor::SetData(void *data)  {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor inpmlement.";
+  }
+  impl_->SetData(data);
+  return;
+}
+
 bool MSTensor::IsDevice() const {
   MS_LOG(ERROR) << "Unsupported feature.";
   return false;
