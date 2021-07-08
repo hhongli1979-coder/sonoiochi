@@ -783,8 +783,6 @@ void ForwardExecutor::RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_i
   GetOpOutputAbstract(op_exec_info, args_spec_list, &prim_cache_hit);
   // 5.Get output
   GetOpOutput(op_exec_info, args_spec_list, cnode, prim_cache_hit, ret);
-  // 6.Record op info for dynamic(shape) graph judge
-  grad()->RecordGradOpInfo(op_exec_info, ret);
 }
 
 OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) {
@@ -1006,6 +1004,8 @@ void ForwardExecutor::GetOpOutput(const OpExecInfoPtr &op_exec_info,
     node_abs_map_[obj_id] = op_exec_info->abstract;
     grad()->SaveOutputNodeMap(obj_id, out_real, CNode);
     grad()->DoOpGrad(op_exec_info, CNode, out_real);
+    // Record op info for judge whether the construct of cell has been changed
+    grad()->RecordGradOpInfo(op_exec_info, out_real);
   } else {
     node_abs_map_.clear();
   }
@@ -1306,11 +1306,6 @@ TopCellInfoPtr GradExecutor::GetTopCell(const std::string &cell_id) const {
 }
 
 void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info, const py::object &ret) {
-  // Record op info for judge whether the construct of cell has been changed
-  if (!grad_flag_) {
-    MS_LOG(DEBUG) << "grad flag is set to false, no need to record op info";
-    return;
-  }
   // Record input args info (weight or data)
   MS_EXCEPTION_IF_NULL(op_exec_info);
   std::string input_args_info;
@@ -1446,7 +1441,7 @@ void GradExecutor::MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, c
   SetNodeMapInGraphInfoMap(curr_g_, GetId(out), ms_function_cnode);
   // Record ms_function cnode info and update forward tensors
   op_exec_info->op_name = graph_phase;
-  RecordGradOpInfo(op_exec_info);
+  RecordGradOpInfo(op_exec_info, out);
   MS_LOG(DEBUG) << "Ms_function cnode op info: " << op_exec_info->op_info;
   UpdateForwardTensorInfoInBpropGraph(op_exec_info, out);
   // Add out and dout
