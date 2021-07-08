@@ -156,6 +156,10 @@ void SwitchActor::InitPartial(const AnfNodePtr &node, const size_t branch_id) {
                       << " add input:" << AnfAlgo::GetNodeDebugString(partial_inputs[j]);
       AddInput(partial_inputs[j], branch_id);
     }
+  } else if (IsValueNode<FuncGraph>(node)) {
+    const auto func_graph = GetValueNode<FuncGraphPtr>(node);
+    AddInput(func_graph->output(), branch_id);
+    return;
   } else {
     MS_LOG(WARNING) << "hello boy **************************** switch actor:" << GetAID()
                     << " add input:" << AnfAlgo::GetNodeDebugString(node);
@@ -343,6 +347,14 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
                       << AnfAlgo::GetNodeDebugString(real_input.first) << " index:" << real_input.second;
       AddInput({real_input.first, i}, branch);
     }
+  } else if (real_input.first->isa<ValueNode>() && real_input.first->cast<ValueNodePtr>()->value()->isa<ValueTuple>()) {
+    const auto & value = real_input.first->cast<ValueNodePtr>()->value();
+    const auto &tuple_value = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < tuple_value->value().size(); ++i) {
+      MS_LOG(WARNING) << "hello boy ************************************* add outputt node:"
+                      << AnfAlgo::GetNodeDebugString(real_input.first) << " index:" << real_input.second;
+      AddInput({real_input.first, i}, branch);
+    }
   } else {
     AddInput(real_input, branch);
   }
@@ -466,6 +478,9 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
                     << " fetch input, num:" << device_tensor_store_key.first
                     << " from store by node:" << device_tensor_store_key.second->DebugString();
     if (device_tensor == nullptr) {
+      if (input_nodes_[device_tensor_store_key.first].first->isa<ValueNode>()) {
+        continue;
+      }
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
@@ -510,6 +525,11 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     size_t from_index = branch_inputs_pos_[index][result_arrow->from_output_index_];
 
     MS_LOG(DEBUG) << "Switch actor:" << GetAID() << " send result addr:" << input_device_tensors_[from_index];
+    if (input_device_tensors_[from_index] == nullptr && input_nodes_[from_index].first->isa<ValueNode>()) {
+      Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, input_nodes_[from_index].first,
+            input_nodes_[from_index].second, result_arrow->to_input_index_, context);
+      continue;
+    }
     bool is_send = false;
     for (const auto &backend_node : backend_parameters_[from_index]) {
       for (size_t j = 0; j < AnfAlgo::GetOutputTensorNum(backend_node.first); ++j) {
@@ -541,6 +561,13 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[data_arrow->from_output_index_];
+    if (data->data_ == nullptr) {
+      std::string error_info = "Switch actor:" + GetAID().Name() +
+                               " input:" + std::to_string(data_arrow->from_output_index_) +
+                               " deivce address is null, node:" +
+                               AnfAlgo::GetNodeDebugString(input_nodes_[data_arrow->from_output_index_].first);
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
     MS_LOG(WARNING) << "hello boy ******************************** switch actor:" << GetAID()
                     << " send data to actor:" << data_arrow->to_op_id_
                     << "  from index:" << data_arrow->from_output_index_ << " to index:" << data_arrow->to_input_index_;

@@ -229,23 +229,29 @@ py::object BaseRefToPyData(const BaseRef &value) {
   py::object ret;
   MS_LOG(DEBUG) << "BaseRefToPyData " << value.ToString();
   if (utils::isa<int>(value) || utils::isa<float>(value) || utils::isa<double>(value) || utils::isa<bool>(value)) {
+    MS_LOG(WARNING) << "hello boy print ref type double float bool";
     ret = BuiltinsToPyData(value);
   } else if (utils::isa<ValuePtr>(value)) {
+    MS_LOG(WARNING) << "hello boy print ref type value";
     MS_LOG(DEBUG) << "ValuePtr";
     ValuePtr v = utils::cast<ValuePtr>(value);
     ret = ValuePtrToPyData(v);
   } else if (utils::isa<tensor::TensorPtr>(value)) {
+    MS_LOG(WARNING) << "hello boy print ref type tensor";
     MS_LOG(DEBUG) << "tensor";
     auto tensor_ptr = utils::cast<tensor::TensorPtr>(value);
     ret = TensorToPyData(tensor_ptr);
   } else if (utils::isa<PyObjectRef>(value)) {
+    MS_LOG(WARNING) << "hello boy print ref type PyObjectRef";
     MS_LOG(DEBUG) << "py obj";
     PyObjectRef py_ref = utils::cast<PyObjectRef>(value);
     ret = py_ref.object_;
   } else if (utils::isa<VectorRef>(value)) {
+    MS_LOG(WARNING) << "hello boy print ref type VectorRef";
     auto vec_ref = utils::cast<VectorRef>(value);
     ret = VectorRefToPyData(vec_ref);
   } else if (utils::isa<TypePtr>(value)) {
+    MS_LOG(WARNING) << "hello boy print ref type TypePtr";
     py::tuple v(1);
     v[0] = utils::cast<TypePtr>(value);
     ret = v[0];

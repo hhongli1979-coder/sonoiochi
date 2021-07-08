@@ -559,9 +559,9 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   actors_.emplace(actor_set->name_, actor_set);
 
   MS_LOG(WARNING) << "hello boy ****************************************";
-  DumpActor(actor_set.get(), graph_compiler_info);
-  MS_LOG(WARNING) << "hello boy ****************************************";
   PrintActorSet(actor_set);
+  MS_LOG(WARNING) << "hello boy ****************************************";
+  DumpActor(actor_set.get(), graph_compiler_info);
   MS_LOG(WARNING) << "hello boy ****************************************";
   if (!CheckActorValid(actor_set.get(), strategy)) {
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
@@ -1077,14 +1077,15 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.second);
     }
   }
-
-  for (const auto &node : host_queue_ds_actor->data_nodes_) {
-    MS_LOG(WARNING) << "hello boy ************************************ data source node:"
-                    << AnfAlgo::GetNodeDebugString(node);
-  }
-  for (const auto &node : host_queue_ds_actor->data_node_position_map_) {
-    MS_LOG(WARNING) << "hello boy ************************************ data source node map:"
-                    << AnfAlgo::GetNodeDebugString(node.first) << " pos" << node.second;
+  if (host_queue_ds_actor != nullptr) {
+    for (const auto &node : host_queue_ds_actor->data_nodes_) {
+      MS_LOG(WARNING) << "hello boy ************************************ data source node:"
+                      << AnfAlgo::GetNodeDebugString(node);
+    }
+    for (const auto &node : host_queue_ds_actor->data_node_position_map_) {
+      MS_LOG(WARNING) << "hello boy ************************************ data source node map:"
+                      << AnfAlgo::GetNodeDebugString(node.first) << " pos" << node.second;
+    }
   }
 
   return data_source_actors;
@@ -1964,6 +1965,16 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
   MS_EXCEPTION_IF_NULL(to_actor);
 
   size_t number = 0;
+
+  const auto &outputs = graph_compiler_info.origin_outputs_order_;
+  for (const auto &output : outputs) {
+    for (size_t pos : output.second) {
+      MS_LOG(WARNING) << "hello boy ******************************* output node:"
+                      << AnfAlgo::GetNodeDebugString(output.first.first) << " index:" << output.first.second << " pos"
+                      << pos;
+    }
+  }
+
   for (const auto &graph : graph_compiler_info.graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     ++number;
@@ -1971,15 +1982,23 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
     std::set<std::vector<size_t>> unique_output_positions;
     std::set<KernelWithIndex> unique_outputs;
     for (const auto &output : outputs) {
+      MS_LOG(WARNING) << "hello boy **************************************** check output node:"
+                      << AnfAlgo::GetNodeDebugString(output.first) << " index:" << output.second;
+
       if (IsInternalParameter(output.first, graph)) {
         MS_LOG(INFO) << "Ignore the internal parameter node:" << output.first->DebugString();
         continue;
       }
+      MS_LOG(WARNING) << "hello boy **************************************** insert output node:"
+                      << AnfAlgo::GetNodeDebugString(output.first) << " index:" << output.second;
       unique_outputs.insert(output);
     }
     for (const auto &output_with_index : unique_outputs) {
       MS_EXCEPTION_IF_NULL(output_with_index.first);
       auto origin_output_with_index = FetchFrontNodeWithIndexByGraphOutput(output_with_index, graph);
+      MS_LOG(WARNING) << "hello boy ***************************************** real kernel node:"
+                      << AnfAlgo::GetNodeDebugString(origin_output_with_index.first)
+                      << " index:" << origin_output_with_index.second;
       const auto &iter = graph_compiler_info.origin_outputs_order_.find(origin_output_with_index);
       if (iter == graph_compiler_info.origin_outputs_order_.end()) {
         continue;
@@ -1991,6 +2010,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       }
       unique_output_positions.insert(iter->second);
       for (auto &output_position : iter->second) {
+        MS_LOG(WARNING) << "hello boy *************************************** link result arrow for actor";
         to_actor->device_contexts_[output_position] = graph_compiler_info.device_contexts_[number - 1];
         // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
         UpdateRefCount(output_with_index.first, output_with_index.second, true);
@@ -2374,11 +2394,14 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
     MS_EXCEPTION_IF_NULL(actor);
     auto gather_actor = dynamic_cast<GatherActor *>(actor);
 
-    for (const auto &input_with_index : gather_actor->data_nodes_) {
+    for (size_t i = 0; i < gather_actor->data_nodes_.size(); ++i) {
+      const auto &input_with_index = gather_actor->data_nodes_[i];
       const auto &from_func_graph = kernel_graph->GetFuncGraph();
-      MS_LOG(WARNING) << "hello boy *********************************";
-      LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, gather_actor,
-                                 gather_actor->FetchDataNodePosition(input_with_index));
+      MS_LOG(WARNING) << "hello boy ********************************* gather actor link arrow, actor:"
+                      << gather_actor->GetAID() << " from node:" << AnfAlgo::GetNodeDebugString(input_with_index.first)
+                      << " from index:" << input_with_index.second
+                      << " to index:" << gather_actor->FetchDataNodePosition(input_with_index);
+      LinkDataArrowByControlNode(graph_compiler_info, input_with_index, from_func_graph, gather_actor, i);
     }
   }
   LinkBranchArrowForSwitchActor(graph_compiler_info, actor_set);
@@ -2913,6 +2936,8 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       }
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
       const auto &front_node = FetchFrontNodeByBackendNode(value_node, graph);
+      MS_LOG(WARNING) << "hello boy ********************************add value node for kernel graph:"
+                      << graph->ToString() << " value node:" << AnfAlgo::GetNodeDebugString(front_node);
       DeviceTensorStore::GetInstance().Insert(front_node.get(), device_tensor);
       UpdateRefCount(device_tensor.get(), true);
     }
