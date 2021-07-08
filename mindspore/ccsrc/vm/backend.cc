@@ -838,9 +838,12 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
 void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
                                      const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
                                      VectorRef *outputs) {
+  std::set<AnfNodePtr> call_node;
+  const auto real_output_node = runtime::FetchRealOutputByCallNode(output_node, &call_node);
+
   // The makeTuple node need expand and recurse.
-  if (AnfAlgo::CheckPrimitiveType(output_node, prim::kPrimMakeTuple)) {
-    auto make_tuple = output_node->cast<CNodePtr>();
+  if (AnfAlgo::CheckPrimitiveType(real_output_node, prim::kPrimMakeTuple)) {
+    auto make_tuple = real_output_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple);
     VectorRef make_tuple_output;
     for (size_t i = 1; i < make_tuple->inputs().size(); i++) {
@@ -851,16 +854,16 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
   }
 
   // The depend node need get the real node.
-  if (AnfAlgo::CheckPrimitiveType(output_node, prim::kPrimDepend)) {
-    auto depend_node = output_node->cast<CNodePtr>();
+  if (AnfAlgo::CheckPrimitiveType(real_output_node, prim::kPrimDepend)) {
+    auto depend_node = real_output_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_node);
     ConstructOutputs(depend_node->input(kRealInputIndexInDepend), output_tensors, output_position, outputs);
     return;
   }
 
   // The empty value node return the empty VectorRef.
-  if (output_node->isa<ValueNode>()) {
-    auto value = output_node->cast<ValueNodePtr>()->value();
+  if (real_output_node->isa<ValueNode>()) {
+    auto value = real_output_node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(value);
     if (value->isa<ValueTuple>() && (value->cast<ValueTuplePtr>()->size() == 0)) {
       outputs->emplace_back(VectorRef());
@@ -868,8 +871,8 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
     }
   }
 
-  auto outputs_num = AnfAlgo::GetOutputTensorNum(output_node);
-  auto &output_abstract = output_node->abstract();
+  auto outputs_num = AnfAlgo::GetOutputTensorNum(real_output_node);
+  auto &output_abstract = real_output_node->abstract();
   MS_EXCEPTION_IF_NULL(output_abstract);
   // Wrap output to VectorRef if the output is tuple.
   if (output_abstract->isa<abstract::AbstractTuple>()) {
@@ -916,21 +919,34 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   size_t outputs_num = 0;
   const auto &root_output =
     AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem}).first;
+
   size_t position = 0;
-  auto outputs = AnfAlgo::GetAllOutputWithIndex(root_output);
-  if (runtime::IsCallNode(root_output)) {
-    std::vector<AnfNodePtr> call_nodes;
-    size_t call_output_num = runtime::FetchOutputSizebyCallNode(root_output, &call_nodes);
-    for (size_t i = 0; i < call_output_num; ++i) {
-      outputs.push_back({root_output, i});
+  std::vector<AnfNodePtr> tuple_outputs;
+  if (AnfAlgo::CheckPrimitiveType(root_output, prim::kPrimMakeTuple)) {
+    const auto inputs = root_output->cast<CNodePtr>()->inputs();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      tuple_outputs.emplace_back(inputs[i]);
     }
+  } else {
+    tuple_outputs.emplace_back(root_output);
   }
-  outputs_num = outputs.size();
-  for (const auto &output : outputs) {
-    if (outputs_order.count(output) == 0) {
-      outputs_order[output] = {position++};
-    } else {
-      outputs_order[output].emplace_back(position++);
+
+  for (const auto tuple_output : tuple_outputs) {
+    auto outputs = AnfAlgo::GetAllOutputWithIndex(tuple_output);
+    if (runtime::IsCallNode(tuple_output)) {
+      std::vector<AnfNodePtr> call_nodes;
+      size_t call_output_num = runtime::FetchOutputSizebyCallNode(tuple_output, &call_nodes);
+      for (size_t i = 0; i < call_output_num; ++i) {
+        outputs.push_back({tuple_output, i});
+      }
+    }
+    outputs_num = outputs.size();
+    for (const auto &output : outputs) {
+      if (outputs_order.count(output) == 0) {
+        outputs_order[output] = {position++};
+      } else {
+        outputs_order[output].emplace_back(position++);
+      }
     }
   }
 
