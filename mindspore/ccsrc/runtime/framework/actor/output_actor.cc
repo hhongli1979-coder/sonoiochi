@@ -42,8 +42,11 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index,
         return std::make_shared<tensor::Tensor>(GetValue<int64_t>(tuple_value[output_index]),
                                                 tuple_value[output_index]->type());
       }
+    } else if (node_value->isa<tensor::Tensor>()) {
+      return node_value->cast<TensorPtr>();
     }
   }
+
 
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
