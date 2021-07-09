@@ -255,6 +255,7 @@ class GraphScheduler {
 
   void LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
                                       std::vector<KernelActorPtr> *kernel_actors, LoopCountActor *to_actor,
+                                      const ControlNodeParserPtr &parser,
                                       const KernelMapPosition &origin_outputs_order);
   // In control flow, there are scenarios where there are multi-branch outputs, and the gather actor needs to
   // send the branch id to the loop count actor.

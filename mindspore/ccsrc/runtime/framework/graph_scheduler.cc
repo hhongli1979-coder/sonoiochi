@@ -2160,7 +2160,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
                                  graph_compiler_info.control_node_parser_);
 
   LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), &(actor_set->kernel_actors_),
-                                 actor_set->loop_count_actor_.get(), graph_compiler_info.origin_outputs_order_);
+                                 actor_set->loop_count_actor_.get(), graph_compiler_info.control_node_parser_,
+                                 graph_compiler_info.origin_outputs_order_);
 
   LinkOutputResultArrowForSwitchActor(graph_compiler_info, actor_set);
 }
@@ -2401,7 +2402,7 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<KernelActorPtr> 
 
 void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
                                                     std::vector<KernelActorPtr> *kernel_actors,
-                                                    LoopCountActor *to_actor,
+                                                    LoopCountActor *to_actor, const ControlNodeParserPtr &parser,
                                                     const KernelMapPosition &origin_outputs_order) {
   if (to_actor == nullptr || (*switch_actors).empty()) {
     return;
@@ -2414,9 +2415,9 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
       const auto &func_graph = switch_actor->node_->func_graph();
       if (func_graph->output()->isa<ValueNode>()) {
         const auto &actor_name = func_graph->ToString();
-        auto &actor = FetchActor(actor_name);
+        auto actor = FetchActor(actor_name);
         MS_EXCEPTION_IF_NULL(actor);
-        auto &gather_actor = dynamic_cast<GatherActor *>(actor);
+        auto gather_actor = dynamic_cast<GatherActor *>(actor);
         gather_actor->output_control_arrows_.emplace_back(switch_actor->GetAID());
         switch_actor->input_controls_num_++;
       }
