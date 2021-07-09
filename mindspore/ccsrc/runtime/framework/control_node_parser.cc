@@ -1073,8 +1073,6 @@ void ControlNodeParser::CreateBranchIDForFuncGraph(const std::vector<AnfNodePtr>
   for (const auto &control_node : control_nodes) {
     // Root funcgraph does not need to create a gather actor.
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
-      const auto &cnode = control_node->cast<CNodePtr>();
-      const auto &inputs = cnode->inputs();
       auto func_graph = control_node->func_graph();
       func_graph_to_branch_id_[func_graph] = branch_id++;
     }
