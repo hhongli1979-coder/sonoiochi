@@ -88,29 +88,19 @@ void SwitchActor::ParseInput(const ControlNodeParserPtr &parser) {
 void SwitchActor::ParsePartialInput(const AnfNodePtr &node, const size_t branch_id) {
   if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     CNodePtr cnode = node->cast<CNodePtr>();
-
-    // The inputs of the Partial node is:
-    // [0] ValueNode<Primitive> kPartial.
-    // [1] ValueNode<FuncGraphPtr>.
-    // [2..] Inputs.
     auto partial_inputs = cnode->inputs();
     if (partial_inputs.size() <= kPartialFuncGraphPos) {
       MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(cnode);
     }
 
     auto func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
-    if (func_graph->output()->isa<ValueNode>()) {
-      AddInput(func_graph->output(), branch_id);
-      return;
-    }
-
     branch_func_graph_[branch_id] = func_graph;
     for (size_t j = kPartialInputStartPos; j < partial_inputs.size(); ++j) {
       AddInput(partial_inputs[j], branch_id);
     }
   } else if (IsValueNode<FuncGraph>(node)) {
     const auto func_graph = GetValueNode<FuncGraphPtr>(node);
-    AddInput(func_graph->output(), branch_id);
+    branch_func_graph_[branch_id] = func_graph;
     return;
   } else {
     AddInput(node, branch_id);
