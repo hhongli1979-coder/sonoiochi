@@ -38,9 +38,8 @@ AnalysisContextPtr StackFrame::GetParentContext(const BaseFuncGraphEvaluatorPtr 
                                                 const AbstractFunctionPtr &graph_func) {
   AnalysisContextPtr parent_context = nullptr;
   auto func_graph_abs = dyn_cast<FuncGraphAbstractClosure>(graph_func);
-  if (func_graph_abs != nullptr) {  // Find parent context for FuncGraphAbstractClosure.
-    auto branch_fg = func_graph_abs->func_graph();
-    parent_context = func_graph_abs->context()->FindParentContext(branch_fg);
+  if (func_graph_abs != nullptr) {  // Set parent context for FuncGraphAbstractClosure.
+    parent_context = func_graph_abs->context();
   } else if (graph_func->isa<MetaFuncGraphAbstractClosure>()) {  // Or DummyContext for MetaFuncGraphAbstractClosure.
     parent_context = fg_evaluator->parent_context();
     if (parent_context == nullptr) {
@@ -85,7 +84,7 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   // Find parent context and create new context.
   AnalysisContextPtr parent_context = GetParentContext(fg_evaluator, graph_func);
   MS_EXCEPTION_IF_NULL(parent_context);
-  auto new_context = parent_context->NewFuncGraphContext(fg, args_abs_list);
+  auto new_context = parent_context->NewContext(fg, args_abs_list);
 
   // Evaluate the parameters with new context.
   for (size_t i = 0; i < nargs; i++) {
@@ -96,7 +95,6 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   }
 
   // Create a new stack frame and set arguments for it.
-  fg_evaluator->set_context(new_context);
   auto new_stack_frame = std::make_shared<StackFrame>(fg_evaluator, fg, new_context, parent_context);
   new_stack_frame->set_args_abs_list(std::move(args_abs_list));
   return new_stack_frame;
@@ -116,7 +114,14 @@ StackFramePtr StackFrame::Jump(const AnalysisEnginePtr &engine) {
   }
 
   // It's FuncGraph Call or MetaFuncGraph Call. `maybe_func` is definitely a AbstractFunction.
-  return DoJump(engine, cnode, dyn_cast<AbstractFunction>(maybe_func));
+  AnfNodeConfigPtr call_node_conf = engine->MakeConfig(cnode, current_context_);
+  // Enter the call CNode.
+  trace::TraceEvalCNodeEnter(call_node_conf);
+  auto res = DoJump(engine, cnode, dyn_cast<AbstractFunction>(maybe_func));
+  if (res == nullptr) {
+    trace::TraceEvalCNodeLeave();
+  }
+  return res;
 }
 
 // Run one step in current func graph.
@@ -150,6 +155,9 @@ void StackFrame::Back(const AnalysisEnginePtr &engine, const StackFramePtr &last
                 << ", current_context_: " << current_context_->ToString();
   AnfNodeConfigPtr node_conf = engine->MakeConfig(current_node, current_context_);
   engine->SaveEvalResultInCache(node_conf, result);
+
+  // Leave the call CNode.
+  trace::TraceEvalCNodeLeave();
 }
 }  // namespace abstract
 }  // namespace mindspore

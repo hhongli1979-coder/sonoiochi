@@ -42,6 +42,16 @@ parser.add_argument("--client_epoch_num", type=int, default=20)
 parser.add_argument("--client_batch_size", type=int, default=32)
 parser.add_argument("--client_learning_rate", type=float, default=0.1)
 parser.add_argument("--scheduler_manage_port", type=int, default=11202)
+parser.add_argument("--config_file_path", type=str, default="")
+parser.add_argument("--encrypt_type", type=str, default="NOT_ENCRYPT")
+# parameters for encrypt_type='DP_ENCRYPT'
+parser.add_argument("--dp_eps", type=float, default=50.0)
+parser.add_argument("--dp_delta", type=float, default=0.01)  # 1/worker_num
+parser.add_argument("--dp_norm_clip", type=float, default=1.0)
+# parameters for encrypt_type='PW_ENCRYPT'
+parser.add_argument("--share_secrets_ratio", type=float, default=1.0)
+parser.add_argument("--cipher_time_window", type=int, default=300000)
+parser.add_argument("--reconstruct_secrets_threshhold", type=int, default=3)
 
 args, _ = parser.parse_known_args()
 device_target = args.device_target
@@ -56,12 +66,20 @@ start_fl_job_threshold = args.start_fl_job_threshold
 start_fl_job_time_window = args.start_fl_job_time_window
 update_model_ratio = args.update_model_ratio
 update_model_time_window = args.update_model_time_window
+share_secrets_ratio = args.share_secrets_ratio
+cipher_time_window = args.cipher_time_window
+reconstruct_secrets_threshhold = args.reconstruct_secrets_threshhold
 fl_name = args.fl_name
 fl_iteration_num = args.fl_iteration_num
 client_epoch_num = args.client_epoch_num
 client_batch_size = args.client_batch_size
 client_learning_rate = args.client_learning_rate
 scheduler_manage_port = args.scheduler_manage_port
+config_file_path = args.config_file_path
+dp_eps = args.dp_eps
+dp_delta = args.dp_delta
+dp_norm_clip = args.dp_norm_clip
+encrypt_type = args.encrypt_type
 
 ctx = {
     "enable_fl": True,
@@ -76,12 +94,20 @@ ctx = {
     "start_fl_job_time_window": start_fl_job_time_window,
     "update_model_ratio": update_model_ratio,
     "update_model_time_window": update_model_time_window,
+    "share_secrets_ratio": share_secrets_ratio,
+    "cipher_time_window": cipher_time_window,
+    "reconstruct_secrets_threshhold": reconstruct_secrets_threshhold,
     "fl_name": fl_name,
     "fl_iteration_num": fl_iteration_num,
     "client_epoch_num": client_epoch_num,
     "client_batch_size": client_batch_size,
     "client_learning_rate": client_learning_rate,
-    "scheduler_manage_port": scheduler_manage_port
+    "scheduler_manage_port": scheduler_manage_port,
+    "config_file_path": config_file_path,
+    "dp_eps": dp_eps,
+    "dp_delta": dp_delta,
+    "dp_norm_clip": dp_norm_clip,
+    "encrypt_type": encrypt_type
 }
 
 context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=False)

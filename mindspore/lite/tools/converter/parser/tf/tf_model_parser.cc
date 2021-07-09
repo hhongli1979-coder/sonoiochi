@@ -425,9 +425,15 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
 
   std::vector<int64_t> shape;
   if (TensorFlowUtils::FindAttrValue(node, "shape", &attr_value)) {
-    auto &shape_attr = attr_value.shape();
-    for (int i = 0; i < shape_attr.dim_size(); ++i) {
-      shape.push_back(shape_attr.dim(i).size());
+    shape = ConverterContext::GetInstance()->GetGraphInputTensorShape(node.name());
+    if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape.empty()) {
+      MS_LOG(WARNING) << "Can not find name in map. name is " << node.name();
+    }
+    if (shape.empty()) {
+      auto &shape_attr = attr_value.shape();
+      for (int i = 0; i < shape_attr.dim_size(); ++i) {
+        shape.push_back(shape_attr.dim(i).size());
+      }
     }
   }
 
@@ -815,7 +821,8 @@ void TFModelParser::UpdateMap(const CNodePtr &cnode, const FuncGraphPtr &sub_fun
     } else {
       while_body_map_[cnode] = sub_func_graph;
     }
-  } else {
+  }
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimIf)) {
     if (find(if_then_branch_name_.begin(), if_then_branch_name_.end(), sub_graph_name) != if_then_branch_name_.end()) {
       if_then_map_[cnode] = sub_func_graph;
     } else {
@@ -898,7 +905,8 @@ STATUS TFModelParser::ConvertSubgraph() {
 STATUS TFModelParser::ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGraphPtr> &first_func_map,
                                                  const std::map<CNodePtr, FuncGraphPtr> &second_func_map) {
   if (first_func_map.size() != second_func_map.size()) {
-    MS_LOG(ERROR) << "while cond body size error";
+    MS_LOG(ERROR) << "first_func_map.size(): " << first_func_map.size()
+                  << " second_func_map.size(): " << second_func_map.size();
     return RET_ERROR;
   }
   static auto root_func_manager = Manage(res_graph_);

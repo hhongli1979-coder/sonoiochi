@@ -21,7 +21,7 @@
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
 #endif
-#ifdef SUPPORT_GPU
+#ifdef GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
 
@@ -67,7 +67,7 @@ int InnerContext::Init() {
   }
   if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
     int actor_parallel_thread = this->enable_parallel_ ? 2 : 1;
-    thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, kThreadSpin);
+    thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_);
     if (thread_pool_ == nullptr) {
       MS_LOG(ERROR) << "Create ThreadPool failed";
       return RET_NULL_PTR;
@@ -170,7 +170,7 @@ bool InnerContext::IsCpuFloat16Enabled() const {
 }
 
 bool InnerContext::IsGpuFloat16Enabled() const {
-#ifdef SUPPORT_GPU
+#ifdef GPU_OPENCL
   if (!IsGpuEnabled()) {
     return false;
   }

@@ -208,6 +208,10 @@ class Cell(Cell_):
 
     @property
     def parameter_layout_dict(self):
+        """
+        `parameter_layout_dict` represents the tensor layout of a parameter, which is inferred by shard strategy and
+        distributed operator information.
+        """
         return self._parameter_layout_dict
 
     @property
@@ -1313,12 +1317,12 @@ class Cell(Cell_):
         """
         Infer pipeline stages of all parameters in the cell.
 
-        Notes:
+        Note:
             - If a parameter does not belong to any cell which has been set pipeline_stage,
-            the parameter should use add_pipeline_stage to add it's pipeline_stage information.
+              the parameter should use add_pipeline_stage to add it's pipeline_stage information.
             - If a parameter P has been used by two operator in different stages "stageA" and "stageB",
-            the parameter P should use P.add_pipeline_stage(stageA) and P.add_pipeline_stage(stageB)
-             to add it's stage information before use infer_param_pipeline_stage.
+              the parameter P should use P.add_pipeline_stage(stageA) and P.add_pipeline_stage(stageB)
+              to add it's stage information before use infer_param_pipeline_stage.
 
         Returns:
             The params belong to current stage in pipeline parallel.
@@ -1326,10 +1330,10 @@ class Cell(Cell_):
         Raises:
             RuntimeError: If there is a parameter does not belong to any stage.
         """
-        from mindspore.communication import get_group_size, get_rank
+        from mindspore.parallel._utils import _get_global_rank, _get_device_num
         stage_num = context.get_auto_parallel_context("pipeline_stages")
-        device_num = get_group_size()
-        rank_id = get_rank()
+        device_num = _get_device_num()
+        rank_id = _get_global_rank()
         per_stage_devices = device_num // stage_num
         current_stage = rank_id // per_stage_devices
         params = []
@@ -1401,12 +1405,16 @@ class GraphCell(Cell):
         >>> from mindspore import Tensor
         >>> from mindspore.train import export, load
         >>>
-        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> export(net, input, file_name="net", file_format="MINDIR")
         >>> graph = load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input)
+        >>> print(output)
+        [[[[4. 6. 4.]
+           [6. 9. 6.]
+           [4. 6. 4.]]]]
     """
     def __init__(self, graph):
         super(GraphCell, self).__init__(auto_prefix=True)

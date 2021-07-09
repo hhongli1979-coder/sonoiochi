@@ -836,18 +836,34 @@ def set_fl_context(**kwargs):
         fl_server_port (int): The http port of the federated learning server.
                               Normally for each server this should be set to the same value. Default: 6668.
         enable_fl_client (bool): Whether this process is federated learning client. Default: False.
-        start_fl_job_threshold (int): The threshold count of startFLJob. Default: 0.
+        start_fl_job_threshold (int): The threshold count of startFLJob. Default: 1.
         start_fl_job_time_window (int): The time window duration for startFLJob in millisecond. Default: 3000.
-        update_model_ratio (float): The ratio for computing the threshold count of updateModel
-                                    which will be multiplied by start_fl_job_threshold.
-                                    Must be between 0 and 1.0.Default: 1.0.
+        share_secrets_ratio (float): The ratio for computing the threshold count of share secrets. Default: 1.0.
+        update_model_ratio (float): The ratio for computing the threshold count of updateModel. Default: 1.0.
+        cipher_time_window (int): The time window duration for each cipher round in millisecond. Default: 300000.
+        reconstruct_secrets_threshold (int): The threshold count of reconstruct threshold. Default: 0.
         update_model_time_window (int): The time window duration for updateModel in millisecond. Default: 3000.
-        fl_name (str): The federated learning job name. Default: ''.
-        fl_iteration_num (int): Iteration number of federeated learning,
+        fl_name (string): The federated learning job name. Default: ''.
+        fl_iteration_num (int): Iteration number of federated learning,
                                 which is the number of interactions between client and server. Default: 20.
         client_epoch_num (int): Client training epoch number. Default: 25.
         client_batch_size (int): Client training data batch size. Default: 32.
         client_learning_rate (float): Client training learning rate. Default: 0.001.
+        worker_step_num_per_iteration (int): The worker's standalone training step number before communicating with
+                                             server. Default: 65.
+        dp_eps (float): Epsilon budget of differential privacy mechanism. The smaller the dp_eps, the better the
+            privacy protection effect. Default: 50.0.
+        dp_delta (float): Delta budget of differential privacy mechanism, which is usually equals the reciprocal of
+            client number. The smaller the dp_delta, the better the privacy protection effect. Default: 0.01.
+        dp_norm_clip (float): A factor used for clipping model's weights for differential mechanism. Its value is
+            suggested to be 0.5~2. Default: 1.0.
+        encrypt_type (string): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT' or
+            'PW_ENCRYPT'. If 'DP_ENCRYPT', differential privacy schema would be applied for clients and the privacy
+            protection effect would be determined by dp_eps, dp_delta and dp_norm_clip as described above. If
+            'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients' model from stealing.
+            Default: 'NOT_ENCRYPT'.
+        config_file_path (string): Configuration file path used by recovery. Default: ''.
+        scheduler_manage_port (int): scheduler manage port used to scale out/in. Default: 11202.
 
     Raises:
         ValueError: If input key is not the attribute in federated learning mode context.

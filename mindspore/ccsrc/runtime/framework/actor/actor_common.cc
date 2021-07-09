@@ -39,16 +39,16 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num) {
     *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
   }
 
-  const size_t kOMPThreadNumThreshold = 16;
-  if (cpu_core_num <= kOMPThreadNumThreshold) {
-    *OMP_thread_num = cpu_core_num;
-  } else {
-    *OMP_thread_num = cpu_core_num / (*actor_thread_num - 1);
-  }
+  const size_t kOMPThreadMaxNum = 8;
+  *OMP_thread_num = cpu_core_num < kOMPThreadMaxNum ? cpu_core_num : kOMPThreadMaxNum;
 }
 
-bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
+bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
+  if (strategy == GraphExecutionStrategy::kStep) {
+    return false;
+  }
+
   if (node->isa<CNode>() && (AnfAlgo::GetCNodeName(node) == kGetNextOpName)) {
     return true;
   }
@@ -70,12 +70,17 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   return false;
 }
 
-bool IsKernelActor(const AnfNodePtr &node) {
+bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<CNode>() && (AnfAlgo::GetCNodeName(node) != kGetNextOpName)) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  if (strategy == GraphExecutionStrategy::kStep) {
     return true;
   }
-  return false;
+
+  return (AnfAlgo::GetCNodeName(node) != kGetNextOpName);
 }
 
 bool IsSkippedKernelActor(const AnfNodePtr &node) {
@@ -107,6 +112,26 @@ bool IsGatherActor(const AnfNodePtr &front_node,
     }
   }
   return false;
+}
+
+bool Copy(DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
+
+  // Exist the size alignment in some device, so get the min device size.
+  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
+
+  if (src_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+    // CPU device tensor copy to other device tensor.
+    return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
+  } else if (dst_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+    // Other device tensor copy to CPU device tensor.
+    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+  } else {
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->DeviceType()
+                  << ", dst device type: " << dst_device_tensor->DeviceType();
+    return false;
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

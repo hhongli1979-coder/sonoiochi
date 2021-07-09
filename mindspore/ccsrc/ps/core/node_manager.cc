@@ -45,12 +45,11 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message) {
     auto rank_it = std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
       bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::SERVER;
       if (res) {
-        MS_LOG(INFO) << "The server node id:" << item.first << " rank id:" << rank_id << " is not alive.";
+        MS_LOG(INFO) << "The server node id:" << item.first << " rank id:" << item.second.rank_id_ << " is not alive.";
         rank_id = item.second.rank_id_;
       }
       return res;
     });
-
     if (rank_it == registered_nodes_info_.end()) {
       rank_id = ++next_server_rank_id_;
     } else {
@@ -76,19 +75,19 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message) {
     const std::string &ip = register_message.ip();
     uint32_t port = register_message.port();
 
-    auto rank_it = std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
-      bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::WORKER;
-      if (res) {
-        MS_LOG(INFO) << "The worker node id:" << item.first << " rank id:" << rank_id << " is not alive.";
-        rank_id = item.second.rank_id_;
-      }
-      return res;
-    });
-
-    if (rank_it == registered_nodes_info_.end()) {
+    auto worker_rank_it =
+      std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
+        bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::WORKER;
+        if (res) {
+          MS_LOG(INFO) << "The worker node id:" << item.first << " rank id:" << rank_id << " is not alive.";
+          rank_id = item.second.rank_id_;
+        }
+        return res;
+      });
+    if (worker_rank_it == registered_nodes_info_.end()) {
       rank_id = ++next_worker_rank_id_;
     } else {
-      registered_nodes_info_.erase((*rank_it).first);
+      registered_nodes_info_.erase((*worker_rank_it).first);
     }
 
     if (rank_id >= meta_data_->worker_num) {
@@ -242,6 +241,22 @@ void NodeManager::ResetMetadata() {
   heartbeats_.clear();
   next_worker_rank_id_ = -1;
   next_server_rank_id_ = -1;
+}
+
+bool NodeManager::IsWorkerOrServer0() {
+  bool res = std::any_of(registered_nodes_info_.begin(), registered_nodes_info_.end(), [](auto item) {
+    if (item.second.node_role_ == NodeRole::WORKER && item.second.is_alive == false) {
+      return true;
+    }
+
+    if (item.second.node_role_ == NodeRole::SERVER && item.second.is_alive == false && item.second.rank_id_ == 0) {
+      return true;
+    }
+
+    return false;
+  });
+
+  return res;
 }
 
 void NodeManager::set_total_node_num(const int32_t &node_num) { total_node_num_ = node_num; }

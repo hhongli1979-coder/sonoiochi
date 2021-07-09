@@ -69,7 +69,7 @@ NPUDelegate::~NPUDelegate() {
 }
 
 int NPUDelegate::Init() {
-  npu_manager_ = new (std::nothrow) NPUManager();
+  npu_manager_ = new (std::nothrow) NPUManager(frequency_);
   if (npu_manager_ == nullptr) {
     MS_LOG(ERROR) << "New npu manager failed.";
     return RET_ERROR;
@@ -77,11 +77,13 @@ int NPUDelegate::Init() {
   if (!npu_manager_->IsSupportNPU()) {
     MS_LOG(DEBUG) << "Checking that npu is unsupported.";
     free(npu_manager_);
+    npu_manager_ = nullptr;
     return RET_NOT_SUPPORT;
   }
   pass_manager_ = new (std::nothrow) NPUPassManager();
   if (pass_manager_ == nullptr) {
     free(npu_manager_);
+    npu_manager_ = nullptr;
     MS_LOG(ERROR) << "New npu pass manager failed.";
     return RET_ERROR;
   }
@@ -213,6 +215,17 @@ NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primi
     } else {
       MS_LOG(DEBUG) << "Unsupported op type for NPU.";
       return nullptr;
+    }
+  }
+
+  for (auto tensor : in_tensors) {
+    if (tensor->data_type() == kNumberTypeFloat16 && tensor->data() == nullptr) {
+      tensor->set_data_type(kNumberTypeFloat32);
+    }
+  }
+  for (auto tensor : out_tensors) {
+    if (tensor->data_type() == kNumberTypeFloat16) {
+      tensor->set_data_type(kNumberTypeFloat32);
     }
   }
   return npu_op;

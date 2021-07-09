@@ -37,7 +37,7 @@ def _read_file(filename):
         return f.read()
 
 
-version = _read_file('VERSION').replace("\n", "")
+version = _read_file('version.txt').replace("\n", "")
 readme = _read_file('README.md')
 
 
@@ -112,7 +112,6 @@ required_package = [
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
     'scipy >= 1.5.2',
-    'sympy >= 1.4',
     'cffi >= 1.12.3',
     'wheel >= 0.32.0',
     'decorator >= 4.4.0',

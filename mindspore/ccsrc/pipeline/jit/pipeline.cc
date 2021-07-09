@@ -59,10 +59,10 @@
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
-#include "ps/worker/fl_worker.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_cache/ps_cache_manager.h"
-#include "ps/server/server.h"
+#include "fl/server/server.h"
+#include "fl/worker/fl_worker.h"
 #endif
 
 #if ((defined ENABLE_GE) || (defined ENABLE_D))
@@ -445,13 +445,13 @@ void ExecutorPy::DelNetRes(const std::string &id) {
 #endif
   }
   nested_called = false;
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ClearAll();
+#endif
 }
 
 void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ClearAll();
-#endif
   executor_ = nullptr;
 }
 
@@ -673,7 +673,14 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   ResourcePtr resource = std::make_shared<Resource>(obj);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE)) {
+#ifdef ENABLE_PROFILE
+    double t1 = GetTime();
+#endif
     GetCachedFuncGraph(resource, queue_name);
+#ifdef ENABLE_PROFILE
+    double t2 = GetTime();
+    MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
+#endif
   }
 
   auto p_actions = GetPipeline(resource, phase_s, use_vm);
@@ -787,6 +794,19 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   return ret_value;
 }
 
+void CacheValidateFuncGraph(const std::string &phase_s, const ResourcePtr &resource) {
+  if (IsPhaseTrain(phase_s) && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
+#ifdef ENABLE_PROFILE
+    double t1 = GetTime();
+#endif
+    CacheFuncGraph(resource);
+#ifdef ENABLE_PROFILE
+    double t2 = GetTime();
+    MsProfile::StatTime("SaveCacheFuncGraph", t2 - t1);
+#endif
+  }
+}
+
 void Pipeline::Run(const std::string &phase_s) {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
@@ -808,9 +828,7 @@ void Pipeline::Run(const std::string &phase_s) {
       if (action.first == "task_emit") {
         SetGpuLoopSink(resource_);
       } else if (action.first == "validate") {
-        if (IsPhaseTrain(phase_s) && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
-          CacheFuncGraph(resource_);
-        }
+        CacheValidateFuncGraph(phase_s, resource_);
       }
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
@@ -1275,7 +1293,7 @@ void ClearResAtexit() {
     MS_LOG(INFO) << "Start finalizing worker.";
     const std::string &server_mode = ps::PSContext::instance()->server_mode();
     if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid)) {
-      ps::worker::FLWorker::GetInstance().Finalize();
+      fl::worker::FLWorker::GetInstance().Finalize();
     } else {
       ps::Worker::GetInstance().Finalize();
     }

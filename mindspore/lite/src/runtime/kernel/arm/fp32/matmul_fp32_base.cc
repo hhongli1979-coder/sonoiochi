@@ -53,6 +53,8 @@ void MatmulFp32BaseCPUKernel::ResizeParameter() {
 #ifdef ENABLE_AVX
     // vector matmul col is aligned to C8NUM in avx
     col_tile_ = C8NUM;
+#elif defined(ENABLE_ARM64)
+    col_tile_ = 1;
 #endif
     row_tile_ = 1;
   }
@@ -60,6 +62,8 @@ void MatmulFp32BaseCPUKernel::ResizeParameter() {
 #ifdef ENABLE_AVX
   // avx is aligned to col_tile_
   params_->col_align_ = UP_ROUND(params_->col_, col_tile_);
+#elif defined(ENABLE_ARM64)
+  params_->col_align_ = vec_matmul_ ? params_->col_ : UP_ROUND(params_->col_, col_tile_);
 #else
   params_->col_align_ = vec_matmul_ ? params_->col_ : UP_ROUND(params_->col_, col_tile_);
 #endif
@@ -170,12 +174,16 @@ int MatmulFp32BaseCPUKernel::InitMatrixB(const float *src_ptr) {
       if (params_->b_transpose_) {
 #ifdef ENABLE_AVX
         RowMajor2Col32Major(src_data, dst, params_->deep_, params_->col_);
+#elif defined(ENABLE_ARM64)
+        memcpy(dst, src_data, params_->col_ * params_->deep_ * sizeof(float));
 #else
         memcpy(dst, src_data, params_->col_ * params_->deep_ * sizeof(float));
 #endif
       } else {
 #ifdef ENABLE_AVX
         RowMajor2Row32Major(src_data, dst, params_->col_, params_->deep_);
+#elif defined(ENABLE_ARM64)
+        RowMajor2ColMajor(src_data, dst, params_->deep_, params_->col_);
 #else
         RowMajor2ColMajor(src_data, dst, params_->deep_, params_->col_);
 #endif
@@ -248,6 +256,8 @@ int MatmulFp32BaseCPUKernel::FloatRun(int task_id) {
   if (vec_matmul_) {
 #ifdef ENABLE_AVX
     MatVecMulAvxFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc, params_->col_align_);
+#elif defined(ENABLE_ARM64)
+    MatVecMulFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #else
     MatVecMulFp32(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #endif

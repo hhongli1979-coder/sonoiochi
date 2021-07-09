@@ -43,6 +43,18 @@
 
 namespace mindspore {
 namespace abstract {
+void ResetFunctionCallDepth();
+void IncreaseFunctionCallDepth();
+void DecreaseFunctionCallDepth();
+size_t FunctionCallDepth();
+size_t FunctionCallMaxDepth();
+
+void ResetStackFrameDepth();
+void IncreaseStackFrameDepth();
+void DecreaseStackFrameDepth();
+size_t StackFrameDepth();
+size_t StackFrameMaxDepth();
+
 // define attribute value map
 using AttrValueMap = std::unordered_map<std::string, ValuePtr>;
 using AttrValueMapPtr = std::shared_ptr<AttrValueMap>;
@@ -80,7 +92,7 @@ using ConfigPtrList = std::vector<ConfigPtr>;
 class AnfNodeConfig : public Config {
  public:
   AnfNodeConfig(const AnalysisEnginePtr &engine, const AnfNodePtr &node, const AnalysisContextPtr &context)
-      : Config(), engine_(std::weak_ptr<AnalysisEngine>(engine)), node_(node) {
+      : Config(), engine_(std::weak_ptr<AnalysisEngine>(engine)), node_(node), context_(nullptr) {
     FuncGraphPtr fg;
     if (IsValueNode<FuncGraph>(node)) {
       auto v = node->cast<ValueNodePtr>();
@@ -88,9 +100,17 @@ class AnfNodeConfig : public Config {
     } else {
       fg = node->func_graph();
     }
-    context_ = nullptr;
-    if (context != nullptr) {
-      context_ = context->FindParentContext(fg);
+
+    if (context == nullptr) {
+      return;
+    }
+    if (context->func_graph() == fg) {
+      // Usually `node` is CNode and not a FV, or top graph's ValueNodes.
+      context_ = context;
+    } else {
+      // If `node` is FV, FuncGraph, or other graph ValueNodes.
+      // Non-FuncGraph ValueNodes will always get a DummyContext since `fg` is null.
+      context_ = context->FindOwnOrParentContext(fg);
     }
   }
 
@@ -203,12 +223,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  public:
   AnalysisEngine(const PrimEvaluatorMap &prim_evaluator_map, const FuncGraphManagerPtr &func_graph_manager)
       : prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
-    function_call_depth_ = 0;
-    function_call_max_depth_ = 0;
-    stack_frame_depth_ = 0;
-    stack_frame_max_depth_ = 0;
     forward_count_ = 0;
-
     enable_recursive_eval_ = (common::GetEnv("ENV_RECURSIVE_EVAL") == "1");
   }
   ~AnalysisEngine() = default;
@@ -248,51 +263,18 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf);
   const PrimEvaluatorMap &PrimConstructors() const { return prim_constructors_; }
 
+  FuncGraphPtr root_func_graph() const { return root_func_graph_; }
+  AnalysisContextPtr root_context() const { return root_context_; }
+  void set_root_context(const AnalysisContextPtr &context) { root_context_ = context; }
+
   std::unordered_map<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
 
-  void ResetFunctionCallDepth() {
-    function_call_depth_ = 0;
-    function_call_max_depth_ = 0;
-  }
-  void IncreaseFunctionCallDepth() {
-    function_call_depth_++;
-    if (function_call_max_depth_ < function_call_depth_) {
-      function_call_max_depth_ = function_call_depth_.load();
-    }
-  }
-  void DecreaseFunctionCallDepth() {
-    if (function_call_depth_ == 0) {
-      MS_LOG(EXCEPTION) << "Current function call depth is already 0, can not decrease it.";
-    }
-    function_call_depth_--;
-  }
-  size_t function_call_depth() const { return function_call_depth_; }
-  size_t function_call_max_depth() const { return function_call_max_depth_; }
-
-  void ResetStackFrameDepth() {
-    stack_frame_depth_ = 0;
-    stack_frame_max_depth_ = 0;
-  }
-  void IncreaseStackFrameDepth() {
-    stack_frame_depth_++;
-    if (stack_frame_max_depth_ < stack_frame_depth_) {
-      stack_frame_max_depth_ = stack_frame_depth_.load();
-    }
-  }
-  void DecreaseStackFrameDepth() {
-    if (stack_frame_depth_ == 0) {
-      MS_LOG(EXCEPTION) << "Current stack frame depth is already 0, can not decrease it.";
-    }
-    stack_frame_depth_--;
-  }
-  size_t stack_frame_depth() const { return stack_frame_depth_; }
-  size_t stack_frame_max_depth() const { return stack_frame_max_depth_; }
   void CheckNoStackInSameFuncGraph(const AnfNodeConfigPtr &conf);
   bool enable_recursive_eval() const { return enable_recursive_eval_; }
   static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node);
 
  private:
-  void SetUndeterminedFlag(const EvaluatorPtr &evaluator);
+  void SetUndeterminedFlag(const EvaluatorPtr &evaluator, const FuncGraphPtr &possible_parent_fg);
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
                                      const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
                                      bool *continue_flag);
@@ -308,6 +290,9 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   std::list<EvaluatorArgs> eval_trace_;
   std::map<EvaluatorPtr, EvaluatorPtr> multi_poss_;
   std::unordered_set<EvaluatorArgs, EvaluatorArgsHasher, EvaluatorArgsEqual> continued_evals_;
+  // root or top func_graph for static analysis;
+  FuncGraphPtr root_func_graph_{nullptr};
+  AnalysisContextPtr root_context_{nullptr};
 
   AnalysisContextPtr Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
                          const ConfigPtrList &args_conf_list);
@@ -320,13 +305,6 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
                                                      const AnfNodeConfigPtr &out_conf,
                                                      const ConfigPtrList &args_conf_list);
-  // Record current depth of function call stack, including `stack_frame_depth_`.
-  std::atomic_long function_call_depth_;
-  std::atomic_long function_call_max_depth_;
-
-  // Record current depth of stack frames call.
-  std::atomic_long stack_frame_depth_;
-  std::atomic_long stack_frame_max_depth_;
 
   std::atomic_long forward_count_;
 

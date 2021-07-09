@@ -73,6 +73,11 @@ class GraphCompiler {
   void GetSingleOpInputTensors(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
                                const std::map<AnfNodePtr, size_t> &parameter_index,
                                const std::vector<TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info);
+  // Get one input tensor for single control op, such as bprop_cut.
+  TensorPtr GetSingleOpInputTensorByIndex(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
+                                          const std::map<AnfNodePtr, size_t> &parameter_index,
+                                          const std::vector<TensorPtr> &graph_inputs,
+                                          InputTensorInfo *input_tensor_info, size_t input_index);
 
   // Get OpRunInfo and GraphInfo for single op compile and run.
   void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
@@ -101,6 +106,8 @@ class GraphCompiler {
   // operator.
   void ClearAllBucket(const GraphId &graph_id);
 
+  const std::vector<KernelWithIndex> &GetGraphOutputNodes(GraphId graph_id) const;
+
   // Register a summary callback function, which is called in the final stages of summary.
   void RegisterSummaryCallBackFunc(const CallBackFunc &callback) const;
   // Execute graph summary.
@@ -118,6 +125,8 @@ class GraphCompiler {
 
   // Single op kernel graph cache for PyNative mode.
   std::unordered_map<GraphInfo, KernelGraphPtr> run_op_graphs_;
+  // Single op kernel graph output nodes cache for PyNative mode.
+  std::unordered_map<GraphId, std::vector<KernelWithIndex>> run_op_graph_output_nodes_;
 
   // The member variable 'session_' will be removed after removing session module.
   // Now all the GraphCompiler share the same 'session_'.

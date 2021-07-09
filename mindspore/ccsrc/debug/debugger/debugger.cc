@@ -351,6 +351,9 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
         } else if (graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
           // stop only when receive the first sub run graph for each step
           // if we have stopped for the last kernel before, no need to stop again
+          if (pipeline::ExecutorPy::GetDebugTerminate()) {
+            return;
+          }
           if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
             CommandLoop();
           }
@@ -447,9 +450,8 @@ void Debugger::PostExecuteGraphDebugger() {
   for (auto graph : graph_ptr_list_) {
     debugger_->LoadParametersAndConst(graph);
   }
-  bool dump_enabled = debugger_->DumpDataEnabledIteration();
   // debug used for dump
-  if (debugger_ && dump_enabled) {
+  if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
     // Dump Parameters and consts
     for (auto graph : graph_ptr_list_) {
       debugger_->Dump(graph);
@@ -457,9 +459,6 @@ void Debugger::PostExecuteGraphDebugger() {
         debugger_->ClearCurrentData();
       }
     }
-
-  } else {
-    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
   if (debugger_) {
     debugger_->PostExecute();
@@ -694,13 +693,12 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
 
       for (unsigned int i = 0; i < sub_graph_str.size(); i++) {
         chunk.set_buffer(sub_graph_str[i]);
-        chunked_graph_proto_list.push_back(chunk);
         if (i < sub_graph_str.size() - 1) {
           chunk.set_finished(false);
         } else {
           chunk.set_finished(true);
-          chunked_graph_proto_list.push_back(chunk);
         }
+        chunked_graph_proto_list.push_back(chunk);
       }
     } else {
       chunk.set_buffer(str);

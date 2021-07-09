@@ -143,7 +143,7 @@ class JiebaTokenizer(TextTensorOperation):
     @check_jieba_add_word
     def add_word(self, word, freq=None):
         """
-        Add user defined word to JiebaTokenizer's dictionary.
+        Add a user defined word to JiebaTokenizer's dictionary.
 
         Args:
             word (str): The word to be added to the JiebaTokenizer instance.
@@ -172,7 +172,7 @@ class JiebaTokenizer(TextTensorOperation):
     @check_jieba_add_dict
     def add_dict(self, user_dict):
         """
-        Add user defined word to JiebaTokenizer's dictionary.
+        Add a user defined word to JiebaTokenizer's dictionary.
 
         Args:
             user_dict (Union[str, dict]): One of the two loading methods is file path(str) loading
@@ -259,9 +259,11 @@ class Lookup(TextTensorOperation):
 
     Args:
         vocab (Vocab): A vocabulary object.
-        unknown_token (str, optional): Word used for lookup if the word being looked up is out-of-vocabulary (OOV).
-            If unknown_token is OOV, a runtime error will be thrown (default=None).
-        data_type (mindspore.dtype, optional): mindspore.dtype that lookup maps string to (default=mindspore.int32)
+        unknown_token (str, optional): Word is used for lookup. In case of the word is out of vocabulary (OOV),
+            the result of lookup will be replaced with unknown_token. If the unknown_token is not specified or
+            it is OOV, runtime error will be thrown (default={}, means no unknown_token is specified).
+        data_type (mindspore.dtype, optional): The data type that lookup operation maps
+            string to(default=mindspore.int32).
 
     Examples:
         >>> # Load vocabulary from list
@@ -327,9 +329,10 @@ class SentencePieceTokenizer(TextTensorOperation):
     Tokenize scalar token or 1-D tokens to tokens by sentencepiece.
 
     Args:
-        mode (Union[str, SentencePieceVocab]): If the input parameter is a file, then it is of type string.
-            If the input parameter is a SentencePieceVocab object, then it is of type SentencePieceVocab.
-        out_type (SPieceTokenizerOutType): The type of output, the type is int or string
+        mode (Union[str, SentencePieceVocab]): If the input parameter is a file, then its type should be string.
+            If the input parameter is a SentencePieceVocab object, then its type should be SentencePieceVocab.
+        out_type (SPieceTokenizerOutType): The type of output, it can be any of [SPieceTokenizerOutType.STRING,
+            SPieceTokenizerOutType.INT].
 
     Examples:
         >>> from mindspore.dataset.text import SentencePieceModel, SPieceTokenizerOutType
@@ -350,7 +353,7 @@ class SentencePieceTokenizer(TextTensorOperation):
 
 class SlidingWindow(TextTensorOperation):
     """
-    TensorOp to construct a tensor from data (only 1-D for now), where each element in the dimension axis
+    Construct a tensor from given data (only support 1-D for now), where each element in the dimension axis
     is a slice of data starting at the corresponding position, with a specified width.
 
     Args:
@@ -387,15 +390,13 @@ class ToNumber(TextTensorOperation):
     """
     Tensor operation to convert every element of a string tensor to a number.
 
-    Strings are cast according to the rules specified in the following links:
+    Strings are cast according to the rules specified in the following links, except that any strings which represent
+    negative numbers cannot be cast to an unsigned integer type, rules links are as follows:
     https://en.cppreference.com/w/cpp/string/basic_string/stof,
     https://en.cppreference.com/w/cpp/string/basic_string/stoul,
-    except that any strings which represent negative numbers cannot be cast to an
-    unsigned integer type.
 
     Args:
-        data_type (mindspore.dtype): mindspore.dtype to be cast to. Must be
-            a numeric type.
+        data_type (mindspore.dtype): Type to be cast to. Must be a numeric type in mindspore.dtype.
 
     Raises:
         RuntimeError: If strings are invalid to cast, or are out of range after being cast.
@@ -521,7 +522,7 @@ class WordpieceTokenizer(TextTensorOperation):
 
 class PythonTokenizer:
     """
-    Callable class to be used for user-defined string tokenizer.
+    Class that apply user-defined string tokenizer into input string.
 
     Args:
         tokenizer (Callable): Python function that takes a `str` and returns a list of `str` as tokens.
@@ -588,7 +589,7 @@ if platform.system().lower() != 'windows':
             ...                                    preserve_unused_token=True,
             ...                                    with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=False, then output three columns {["token", dtype=str],
+            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
             >>> #                                                   ["offsets_start", dtype=uint32],
             >>> #                                                   ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.BasicTokenizer(lower_case=False,
@@ -631,14 +632,15 @@ if platform.system().lower() != 'windows':
         Args:
             vocab (Vocab): A vocabulary object.
             suffix_indicator (str, optional): Used to show that the subword is the last part of a word (default='##').
-            max_bytes_per_token (int, optional): Tokens exceeding this length will not be further split (default=100).
+            max_bytes_per_token (int, optional): If Tokens exceeding this length, it will not be further
+                split (default=100).
             unknown_token (str, optional): When an unknown token is found, return the token directly if `unknown_token`
                 is an empty string, else return `unknown_token` instead (default='[UNK]').
             lower_case (bool, optional): If True, apply CaseFold, NormalizeUTF8 with `NFD` mode, RegexReplace operation
                 on input text to fold the text to lower case and strip accented characters. If False, only apply
                 NormalizeUTF8 operation with the specified mode on input text (default=False).
             keep_whitespace (bool, optional): If True, the whitespace will be kept in out tokens (default=False).
-            normalization_form (NormalizeForm, optional): Used to specify a specific normalize mode,
+            normalization_form (NormalizeForm, optional): This parameter is used to specify a specific normalize mode,
                 only effective when `lower_case` is False. See NormalizeUTF8 for details (default=NormalizeForm.NONE).
             preserve_unused_token (bool, optional): If True, do not split special tokens like
                 '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]' (default=True).
@@ -659,7 +661,7 @@ if platform.system().lower() != 'windows':
             ...                                   normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
             ...                                   with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=False, then output three columns {["token", dtype=str],
+            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
             >>> #                                                   ["offsets_start", dtype=uint32],
             >>> #                                                   ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.BertTokenizer(vocab=vocab, suffix_indicator='##', max_bytes_per_token=100,
@@ -722,9 +724,9 @@ if platform.system().lower() != 'windows':
             NormalizeUTF8 is not supported on Windows platform yet.
 
         Args:
-            normalize_form (NormalizeForm, optional): Valid values can be any of [NormalizeForm.NONE,
-                NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD,
-                NormalizeForm.NFKD](default=NormalizeForm.NFKC).
+            normalize_form (NormalizeForm, optional): Valid values can be [NormalizeForm.NONE, NormalizeForm.NFC,
+                NormalizeForm.NFKC, NormalizeForm.NFD, NormalizeForm.NFKD] any of the four unicode
+                normalized forms(default=NormalizeForm.NFKC).
                 See http://unicode.org/reports/tr15/ for details.
 
                 - NormalizeForm.NONE, do nothing for input string tensor.
@@ -752,9 +754,9 @@ if platform.system().lower() != 'windows':
 
     class RegexReplace(TextTensorOperation):
         """
-        Replace UTF-8 string tensor with 'replace' according to regular expression 'pattern'.
+        Replace a part of UTF-8 string tensor with given text according to regular expressions.
 
-        See http://userguide.icu-project.org/strings/regexp for support regex pattern.
+        See http://userguide.icu-project.org/strings/regexp for supported regex pattern.
 
         Note:
             RegexReplace is not supported on Windows platform yet.
@@ -786,7 +788,7 @@ if platform.system().lower() != 'windows':
         """
         Tokenize a scalar tensor of UTF-8 string by regex expression pattern.
 
-        See http://userguide.icu-project.org/strings/regexp for support regex pattern.
+        See http://userguide.icu-project.org/strings/regexp for supported regex pattern.
 
         Note:
             RegexTokenizer is not supported on Windows platform yet.
@@ -795,16 +797,16 @@ if platform.system().lower() != 'windows':
             delim_pattern (str): The pattern of regex delimiters.
                 The original string will be split by matched elements.
             keep_delim_pattern (str, optional): The string matched by 'delim_pattern' can be kept as a token
-                if it can be matched by 'keep_delim_pattern'. The default value is an empty str ('')
+                if it can be matched by 'keep_delim_pattern'. The default value is an empty str
                 which means that delimiters will not be kept as an output token (default='').
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens(default=False).
 
         Examples:
-            >>> # If with_offsets=False, default output one column {["text", dtype=str]}
+            >>> # If with_offsets=False, default output is one column {["text", dtype=str]}
             >>> delim_pattern = r"[ |,]"
             >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=False, then output three columns {["token", dtype=str],
+            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
             >>> #                                                   ["offsets_start", dtype=uint32],
             >>> #                                                   ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=True)
@@ -827,7 +829,7 @@ if platform.system().lower() != 'windows':
 
     class UnicodeScriptTokenizer(TextTensorOperation):
         """
-        Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
+        Tokenize a scalar tensor of UTF-8 string based on Unicode script boundaries.
 
         Note:
             UnicodeScriptTokenizer is not supported on Windows platform yet.
@@ -840,9 +842,9 @@ if platform.system().lower() != 'windows':
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
             >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=False, then output three columns {["token", dtype=str],
-            >>> #                                                   ["offsets_start", dtype=uint32],
-            >>> #                                                   ["offsets_limit", dtype=uint32]}
+            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
+            >>> #                                                  ["offsets_start", dtype=uint32],
+            >>> #                                                  ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=True)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op, input_columns=["text"],
             ...                                           output_columns=["token", "offsets_start", "offsets_limit"],

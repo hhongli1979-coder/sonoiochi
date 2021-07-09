@@ -99,7 +99,7 @@ OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAtt
                                     std::vector<Shapes> shape_list);
 
 // Extract strategy from attr
-StrategyPtr ExtractStrategy(std::unordered_map<std::string, ValuePtr> attrs);
+StrategyPtr ExtractStrategy(const ValuePtr &strategy);
 
 Shapes GetNodeShape(const AnfNodePtr &node);
 
@@ -140,7 +140,7 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
 
 ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_depth);
 
-void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes);
+void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root);
 
 // main step of Parallel
 bool StepParallel(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer);

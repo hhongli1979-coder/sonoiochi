@@ -28,4 +28,5 @@ CONFIG_FILE="${BASE_PATH}/../default_config_cpu.yaml"
 
 echo "start evaluation"
 
-python eval.py --config_path=$CONFIG_FILE --dataset_path=$DATA_DIR --checkpoint_path=$CKPT_DIR --platform='CPU'  > eval.log 2>&1 &
+python eval.py --config_path=$CONFIG_FILE --dataset_path=$DATA_DIR --checkpoint_path=$CKPT_DIR \
+--platform='CPU' > eval.log 2>&1 &

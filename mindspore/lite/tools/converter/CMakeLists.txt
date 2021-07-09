@@ -44,6 +44,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/common/pass_manager_extends.cc
         ../optimizer/common/gllo_utils.cc
         ../optimizer/common/format_utils.cc
+        ../optimizer/common/multiple_pattern_process_pass.cc
         ../optimizer/fusion/affine_activation_fusion.cc
         ../optimizer/fusion/affine_fusion.cc
         ../optimizer/fusion/conv_biasadd_fusion.cc
@@ -62,7 +63,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tflite_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
-        ../optimizer/fusion/tf_multi_head_attention_fusion.cc
+        ../optimizer/fusion/multi_head_attention_fusion.cc
+        ../optimizer/fusion/reshape_reshape_fusion.cc
         ../optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.cc
         ../optimizer/fusion/glu_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc
@@ -96,8 +98,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/infershape_pass.cc
         ../optimizer/graph/slice_prepose_pass.cc
         ../optimizer/graph/mindir_adjust_pass.cc
-        ../optimizer/graph/while_pass.cc
-        ../optimizer/graph/if_pass.cc
         ../optimizer/graph/control_flow_pass.cc
         ../optimizer/graph/primitive_adjust_pass.cc
         ../optimizer/graph/unify_format_pass.cc

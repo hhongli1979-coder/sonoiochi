@@ -229,24 +229,22 @@ void SearchSubGraph::ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs) {
       MS_LOG(ERROR) << "New sub graph failed!";
       return;
     }
-    new_sub_graph->name_ = "subgraph-split-" + std::to_string(new_sub_index);
+    new_sub_graph->name_ = "SubSplit" + std::to_string(new_sub_index);
     Model::Node *new_partial_node = new (std::nothrow) Model::Node();
     if (new_partial_node == nullptr) {
       MS_LOG(ERROR) << "New partial node failed!";
       delete new_sub_graph;
       return;
     }
-    new_partial_node->name_ = "Partial-subgraph-split-" + std::to_string(new_sub_index);
+    new_partial_node->name_ = "SubSplitPartial" + std::to_string(new_sub_index);
     if (device_type == DT_CPU) {
-      new_partial_node->name_ = "cpu_" + new_partial_node->name_;
+      new_partial_node->name_ = "Cpu" + new_partial_node->name_;
     } else if (device_type == DT_GPU) {
-      new_partial_node->name_ = "gpu_" + new_partial_node->name_;
-
+      new_partial_node->name_ = "Gpu" + new_partial_node->name_;
     } else if (device_type == DT_NPU) {
-      new_partial_node->name_ = "npu_" + new_partial_node->name_;
-    } else {
-      new_partial_node->name_ = "unknow_" + new_partial_node->name_;
+      new_partial_node->name_ = "Npu" + new_partial_node->name_;
     }
+
     new_partial_node->node_type_ = mindspore::lite::NodeType_ValueNode;
     new_partial_node->primitive_ = CreatePartialPrimitive(new_sub_index);
 
@@ -271,6 +269,16 @@ void SearchSubGraph::ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs) {
             new_sub_graph->input_indices_.end()) {
           continue;
         }
+
+        auto in_tensor_in_nodes = tensors_[input].out_nodes_;
+        if (!in_tensor_in_nodes.empty()) {
+          uint32_t in_tensor_in_node = in_tensor_in_nodes[0];
+          if (std::find(new_sub_graph->node_indices_.begin(), new_sub_graph->node_indices_.end(), in_tensor_in_node) !=
+              new_sub_graph->node_indices_.end()) {
+            continue;
+          }
+        }
+
         new_sub_graph->input_indices_.insert(new_sub_graph->input_indices_.end(), input);
         new_partial_node->input_indices_.insert(new_partial_node->input_indices_.end(), input);
       }
@@ -350,15 +358,22 @@ void SearchSubGraph::SearchMultyInNodes(std::vector<uint32_t> *multy_in_nodes) {
 }
 
 void SearchSubGraph::RemoveConstNode(std::vector<uint32_t> *nodes) {
-  for (int i = nodes->size() - 1; i >= 0; i--) {
-    if (tensors_[nodes->at(i)].type_ == CONST) {
-      VectorErase(nodes, nodes->at(i));
+  bool stop_search = false;
+  while (!stop_search) {
+    stop_search = true;
+    for (size_t i = 0; i < nodes->size(); i++) {
+      if (tensors_[nodes->at(i)].type_ == CONST) {
+        VectorErase(nodes, nodes->at(i));
+        stop_search = false;
+        break;
+      }
     }
   }
+
   return;
 }
 
-void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
+void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph, uint32_t last_index) {
   if (subgraph->search_terminate_) {
     return;
   }
@@ -389,7 +404,7 @@ void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
       subgraph->search_terminate_ = true;
       return;
     }
-    subgraph->heads_.push_back(subgraph->nodes_.front());
+    subgraph->heads_.push_back(last_index);
     return;
   }
 
@@ -405,7 +420,7 @@ void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
   for (uint32_t in : input) {
     auto next_nodes = tensors_[in].out_nodes_;
     for (uint32_t next_node : next_nodes) {
-      InsertNode(next_node, subgraph);
+      InsertNode(next_node, subgraph, index);
     }
   }
   return;
@@ -470,7 +485,7 @@ void SearchSubGraph::InsertHeadNode(uint32_t head_node_index, Subgraph *subgraph
   for (uint32_t in : head_node_inputs) {
     auto next_nodes = tensors_[in].out_nodes_;
     for (uint32_t next_node : next_nodes) {
-      InsertNodeByMid(next_node, subgraph);
+      InsertNodeByMid(next_node, subgraph, head_node_index);
     }
   }
 
@@ -480,7 +495,7 @@ void SearchSubGraph::InsertHeadNode(uint32_t head_node_index, Subgraph *subgraph
   return;
 }
 
-void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph) {
+void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph, uint32_t last_index) {
   Model::Node *node = node_list_.at(node_index);
   if (node == nullptr) {
     return;
@@ -492,17 +507,23 @@ void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph) {
 
     if (IsNodeSubGraphHead(node_index, subgraph->nodes_)) {
       /* this node can not be included in this subgraph */
-      if (!subgraph->nodes_.empty()) subgraph->heads_.push_back(subgraph->nodes_.front());
+      if (!subgraph->nodes_.empty()) subgraph->heads_.push_back(last_index);
       return;
     }
 
-    subgraph->nodes_.push_back(node_index);
-
     /* include this multy-in-unit in current subgraph */
     std::vector<Subgraph> &subs = subs_iter->second;
-    std::set<uint32_t> subs_head;
+
+    /* insert nodes */
+    subgraph->nodes_.push_back(node_index);
     for (Subgraph &sub : subs) {
       subgraph->nodes_.insert(subgraph->nodes_.end(), sub.nodes_.begin(), sub.nodes_.end());
+    }
+
+    /* insert heads */
+    std::set<uint32_t> subs_head;
+    subs_head.insert(node_index);
+    for (Subgraph &sub : subs) {
       for (uint32_t head : sub.heads_) {
         subs_head.insert(head);
       }
@@ -518,7 +539,7 @@ void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph) {
 
       uint32_t input_node = input_nodes.at(0);
       if (!IsNodeSubGraphHead(input_node, subgraph->nodes_)) {
-        InsertNodeByMid(input_node, subgraph);
+        InsertNodeByMid(input_node, subgraph, head_node);
         subs_head_baklist.erase(head_node);
       }
     }
@@ -536,10 +557,8 @@ void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph) {
 
   if (IsNodeSubGraphHead(node_index, subgraph->nodes_)) {
     if (!subgraph->nodes_.empty()) {
-      uint32_t current_node_list_head = subgraph->nodes_.front();
-      if (std::find(subgraph->heads_.begin(), subgraph->heads_.end(), current_node_list_head) ==
-          subgraph->heads_.end()) {
-        subgraph->heads_.push_back(current_node_list_head);
+      if (std::find(subgraph->heads_.begin(), subgraph->heads_.end(), last_index) == subgraph->heads_.end()) {
+        subgraph->heads_.push_back(last_index);
       }
     }
     return;
@@ -555,7 +574,7 @@ void SearchSubGraph::InsertNodeByMid(uint32_t node_index, Subgraph *subgraph) {
       if (!subgraph->nodes_.empty()) subgraph->heads_.push_back(subgraph->nodes_.front());
     } else {
       for (uint32_t next_node : next_nodes) {
-        InsertNodeByMid(next_node, subgraph);
+        InsertNodeByMid(next_node, subgraph, node_index);
       }
     }
   }
@@ -572,13 +591,17 @@ void SearchSubGraph::InitMiddleSubgraph(std::vector<uint32_t> *multy_in_nodes) {
 
       std::vector<uint32_t> input_nodes = tensor->out_nodes_;
       if (input_nodes.empty()) continue;
+      if (input_nodes.size() != 1) continue;
+      uint32_t input_node = input_nodes[0];
 
       Subgraph sub;
-      sub.ends_.push_back(input_nodes[0]);
-      InsertNodeByMid(input_nodes[0], &sub);
+      sub.ends_.push_back(input_node);
+      InsertNodeByMid(input_node, &sub, input_node);
       node_subs.push_back(sub);
     }
-    node_sub_map_.insert(std::make_pair(node_index, node_subs));
+    if (!node_subs.empty()) {
+      node_sub_map_.insert(std::make_pair(node_index, node_subs));
+    }
   }
   return;
 }
@@ -590,6 +613,11 @@ void SearchSubGraph::InitSearchSubGraphByMiddle() {
   std::vector<uint32_t> multy_in_nodes;
 
   SearchMultyInNodes(&multy_in_nodes);
+
+  if (multy_in_nodes.size() > kMaxMultyInNode) {
+    node_sub_map_.clear();
+    return;
+  }
 
   InitMiddleSubgraph(&multy_in_nodes);
 
@@ -606,7 +634,7 @@ void SearchSubGraph::InitSearchSubGraphByOutput() {
   for (uint32_t out : *output_nodes_) {
     Subgraph subgraph;
 
-    InsertNode(out, &subgraph);
+    InsertNode(out, &subgraph, out);
 
     sub_graphs_.push_back(std::move(subgraph));
   }
@@ -714,6 +742,7 @@ void SearchSubGraph::SubgraphFusion(std::vector<Subgraph> *sub_graphs) {
     new_sub.device_ = sub_graphs->at(sub1_index).device_;
     new_sub.thread_ = sub_graphs->at(sub1_index).thread_;
     new_sub.tid_ = sub_graphs->at(sub1_index).tid_;
+    new_sub.cost_ = sub_graphs->at(sub1_index).cost_ + sub_graphs->at(sub2_index).cost_;
 
     Subgraph &sub1 = sub_graphs->at(sub1_index);
     Subgraph &sub2 = sub_graphs->at(sub2_index);
@@ -753,6 +782,10 @@ void SearchSubGraph::CalculateCostModel(std::vector<Subgraph> *sub_graphs) {
 }
 
 void SearchSubGraph::SubGraphSplitByOutput() {
+  if (output_nodes_->size() < kDefalutSubGraphSize) {
+    return;
+  }
+
   InitSearchSubGraphByOutput();
   CalculateCostModel(&sub_graphs_);
   InitSubgraphRuntimeInfo(&sub_graphs_);
@@ -760,6 +793,12 @@ void SearchSubGraph::SubGraphSplitByOutput() {
   for (Subgraph &sub : sub_graphs_) {
     CheckSubHeadEnd(&sub);
   }
+
+  if (sub_graphs_.at(kDefalutFirstSubgraph).cost_.cost() < kMinSubgraphCost ||
+      sub_graphs_.at(kDefalutSecondSubgraph).cost_.cost() < kMinSubgraphCost) {
+    return;
+  }
+
   ConvertSubGraphToModel(&sub_graphs_);
 }
 
@@ -772,11 +811,15 @@ void SearchSubGraph::SubGraphSplitByMiddle() {
     }
 
     CalculateCostModel(&subgraphs);
+    if (total_cost_ < kMinSubgraphCost) {
+      continue;
+    }
+
     InitSubgraphRuntimeInfo(&subgraphs);
     SubgraphFusion(&subgraphs);
 
     MS_ASSERT(subgraphs.size() == kDefalutSubGraphSize);
-    if (std::any_of(subgraphs.begin(), subgraphs.end(), [&](Subgraph &sub) { return sub.nodes_.empty(); })) {
+    if (subgraphs.at(kDefalutFirstSubgraph).nodes_.empty() || subgraphs.at(kDefalutSecondSubgraph).nodes_.empty()) {
       continue;
     }
 
@@ -784,7 +827,8 @@ void SearchSubGraph::SubGraphSplitByMiddle() {
 
     /* redo cost-model and pre-set-info after optimize */
     CalculateCostModel(&subgraphs);
-    if (subgraphs.at(0).cost_.cost() == 0 || subgraphs.at(1).cost_.cost() == 0) {
+    if (subgraphs.at(kDefalutFirstSubgraph).cost_.cost() < kMinSubgraphCost ||
+        subgraphs.at(kDefalutSecondSubgraph).cost_.cost() < kMinSubgraphCost) {
       continue;
     }
 
@@ -816,7 +860,7 @@ void SearchSubGraph::SubGraphSplitByOffLineParallel() {
       std::vector<uint32_t> input_nodes = tensor->out_nodes_;
       Subgraph sub;
       sub.ends_.push_back(input_nodes[0]);
-      InsertNodeByMid(input_nodes[0], &sub);
+      InsertNodeByMid(input_nodes[0], &sub, input_nodes[0]);
       node_subs.push_back(sub);
     }
     node_sub_map_.insert(std::make_pair(node_index, node_subs));
@@ -951,6 +995,10 @@ void SearchSubGraph::CheckSubHeadEnd(Subgraph *sub) {
       in_nodes.insert(in_nodes.begin(), tensors_.at(in_t).out_nodes_.begin(), tensors_.at(in_t).out_nodes_.end());
     }
 
+    if (in_nodes.empty()) {
+      continue;
+    }
+
     bool erase_head = true;
     for (uint32_t in_n : in_nodes) {
       if (std::find(sub->nodes_.begin(), sub->nodes_.end(), in_n) == sub->nodes_.end()) {
@@ -982,6 +1030,12 @@ void SearchSubGraph::CheckSubHeadEnd(Subgraph *sub) {
 bool SearchSubGraph::ValidInParallel() {
   Model::Node *front_node = model_->all_nodes_.at(0);
   if (front_node->quant_type_ != schema::QuantType_QUANT_NONE) {
+    return false;
+  }
+  if (major_dt_ == DT_NPU) {
+    return false;
+  }
+  if (model_->sub_graphs_.size() > 1) {
     return false;
   }
   return true;

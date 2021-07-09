@@ -23,6 +23,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "abstract/abstract_function.h"
+#include "abstract/utils.h"
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "debug/trace.h"
@@ -49,6 +50,19 @@ bool IsVisible(FuncGraphPtr fg, const FuncGraphPtr &parent) {
     fg = fg->parent();
   }
   return fg == parent;
+}
+
+bool CheckAbstractTensor(const AbstractBasePtr &abs_base) {
+  if (abs_base->isa<AbstractTensor>()) {
+    return true;
+  } else if (abs_base->isa<AbstractSequeue>()) {
+    const auto &abs_seq = abs_base->cast<AbstractSequeuePtr>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    const auto &elements = abs_seq->elements();
+    return std::all_of(elements.cbegin(), elements.cend(), [](const auto &v) { return CheckAbstractTensor(v); });
+  } else {
+    return false;
+  }
 }
 }  // namespace
 
@@ -465,7 +479,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   if (func->context() == nullptr) {
     MS_LOG(EXCEPTION) << "Func context is nullptr NodeInfo: " << trace::GetDebugInfo(func_graph_->debug_info());
   }
-  AnalysisContextPtr context = real_eval->MakeContext(engine_, argvals);
+  AnalysisContextPtr context = MakeContext(engine_, real_eval, argvals);
   MS_LOG(DEBUG) << "Specialize function graph: " << context->func_graph()->ToString() << ", args: " << argvals.size()
                 << ", graph: " << context->func_graph()->get_return()->DebugString();
   if (context->func_graph()->stub()) {
@@ -477,6 +491,17 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   FuncGraphPtr v = specializer_->SpecializeFuncGraph(context->func_graph(), context);
   v->set_flag(kFuncGraphFlagUndetermined, false);
   return BuildValueNode(v, abs);
+}
+
+AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &engine,
+                                                     const BaseFuncGraphEvaluatorPtr &evaluator,
+                                                     const AbstractBasePtrList &args_spec_list) {
+  AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
+  normalized_args_spec_list = evaluator->BroadenUndeterminedArgs(normalized_args_spec_list);
+  FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
+  MS_EXCEPTION_IF_NULL(evaluator->parent_context());
+  AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, normalized_args_spec_list);
+  return new_context;
 }
 
 AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &new_node) {
@@ -545,32 +570,52 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
   std::unordered_set<AbstractBasePtrList, AbstractBasePtrListHasher, AbstractBasePtrListEqual> choices;
   EvalResultPtr ret = nullptr;
   AbstractBasePtrList broaded_argvals;
-  EvalResultCache &cache = evalcaches_[eval]->GetCache();
-  for (auto &argvals_map : cache) {
+  std::vector<AbstractBasePtrList> args_vector;
+  auto &origin_eval_cache = evalcaches_[eval]->GetCache();
+  for (auto &argvals_map : origin_eval_cache) {
     auto argvals = argvals_map.first;
+    args_vector.push_back(argvals);
     broaded_argvals.clear();
-
-    (void)std::transform(argvals.begin(), argvals.end(), std::back_inserter(broaded_argvals),
-                         [](const AbstractBasePtr &arg) -> AbstractBasePtr { return arg->Broaden(); });
+    BroadenArgs(argvals, &broaded_argvals);
     (void)choices.insert(broaded_argvals);
     MS_LOG(DEBUG) << "Broaded_argvals: " << broaded_argvals.size() << ", " << ::mindspore::ToString(broaded_argvals);
   }
-
   if (choices.size() == 1) {
-    ConfigPtrList args_conf_list;
-    (void)std::transform(broaded_argvals.begin(), broaded_argvals.end(), std::back_inserter(args_conf_list),
-                         [](AbstractBasePtr v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
-
-    // If broaden return null
-    ret = eval->SingleRun(engine_, args_conf_list, nullptr);
+    if (args_vector.size() < 2) {
+      MS_LOG(EXCEPTION) << "Should have 2 more choices, but: " << args_vector.size();
+    }
+    AbstractBasePtrList joined_argvals = args_vector[0];
+    for (size_t i = 1; i < args_vector.size(); ++i) {
+      joined_argvals = abstract::AbstractJoin(joined_argvals, args_vector[i]);
+    }
+    MS_LOG(DEBUG) << "Joined argvals: " << joined_argvals.size() << ", " << ::mindspore::ToString(joined_argvals);
     EvaluatorCacheMgrPtr real = std::make_shared<EvaluatorCacheMgr>();
-    real->SetValue(broaded_argvals, ret);
-    evalcaches_[eval] = real;
-    return std::make_pair(broaded_argvals, ret->abstract());
-  } else {
-    MS_LOG(DEBUG) << "Choices.size: " << choices.size();
-    return std::make_pair(AbstractBasePtrList(), nullptr);
+    auto joined_eval_result = origin_eval_cache.get(joined_argvals);
+    if (joined_eval_result != nullptr) {
+      MS_LOG(DEBUG) << "Find unique Choices in original eval cache, so use it: " << joined_eval_result->ToString();
+
+      real->SetValue(joined_argvals, joined_eval_result);
+      evalcaches_[eval] = real;
+      return std::make_pair(joined_argvals, joined_eval_result->abstract());
+    } else {
+      bool all_args_tensor = std::all_of(broaded_argvals.cbegin(), broaded_argvals.cend(),
+                                         [](const AbstractBasePtr &v) { return CheckAbstractTensor(v); });
+      if (all_args_tensor) {
+        ConfigPtrList args_conf_list;
+        (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
+                             [](const AbstractBasePtr &v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
+        MS_LOG(WARNING) << "Cannot find joined argvals in cache, run with broaded argsvals: " << broaded_argvals.size()
+                        << ", " << ::mindspore::ToString(broaded_argvals);
+        ret = eval->SingleRun(engine_, args_conf_list, nullptr);
+        MS_EXCEPTION_IF_NULL(ret);
+        real->SetValue(broaded_argvals, ret);
+        evalcaches_[eval] = real;
+        return std::make_pair(broaded_argvals, ret->abstract());
+      }
+    }
   }
+  MS_LOG(DEBUG) << "Choices.size: " << choices.size();
+  return std::make_pair(AbstractBasePtrList(), nullptr);
 }
 
 void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {

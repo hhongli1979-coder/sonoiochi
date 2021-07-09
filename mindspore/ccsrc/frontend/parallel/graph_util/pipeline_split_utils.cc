@@ -60,10 +60,7 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
   int64_t dev_num = 1;
-  auto attrs_temp = prim->attrs();
   std::vector<Shapes> shape_list = ExtractShape(cnode);
   if (shape_list.empty()) {
     MS_LOG(EXCEPTION) << "Failure:node " << cnode->ToString() << " failed to extract shape";
@@ -80,8 +77,7 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     elements.push_back(MakeValue(input_strategy));
   }
   ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
-  attrs_temp[STRATEGY] = strategy;
-  (void)prim->SetAttrs(attrs_temp);
+  cnode->AddPrimalAttr(STRATEGY, strategy);
 }
 
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
@@ -442,6 +438,21 @@ void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
   }
 }
 
+ValuePtr Micro(const CNodePtr &cnode, NodeUsersMap *node_users_map) {
+  if (cnode->HasPrimalAttr(MICRO)) {
+    return cnode->GetPrimalAttr(MICRO);
+  }
+  auto node_users = (*node_users_map)[cnode];
+  for (auto &node_pair : node_users) {
+    auto user_node = node_pair.first->cast<CNodePtr>();
+    auto micro = Micro(user_node, node_users_map);
+    if (micro) {
+      return micro;
+    }
+  }
+  return nullptr;
+}
+
 void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager) {
   auto node_users_map = manager->node_users();
   for (auto &node : all_nodes) {
@@ -449,18 +460,10 @@ void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (!cnode->HasPrimalAttr(MICRO)) {
-      continue;
-    }
-    auto micro = cnode->GetPrimalAttr(MICRO);
     auto prim = GetCNodePrimitive(node);
     if (prim && prim->HasAttr(PARAMETER_START)) {
-      OperatorAttrs attrs_;
-      auto op = CreatOpInstance(attrs_, prim->name(), "");
-      auto value_node = NewValueNode(op);
-      auto new_prim = GetValueNode(value_node)->cast<PrimitivePtr>();
-      new_prim->SetAttrs(prim->attrs());
-      manager->SetEdge(cnode, 0, value_node);
+      auto micro = Micro(cnode, &node_users_map);
+      cnode->AddPrimalAttr(MICRO, micro);
       cnode->AddPrimalAttr(PARAMETER_START, micro);
     }
   }
