@@ -53,6 +53,7 @@ CocoOp::Builder::Builder() : builder_decode_(false), builder_sampler_(nullptr) {
   builder_num_workers_ = cfg->num_parallel_workers();
   builder_op_connector_size_ = cfg->op_connector_size();
   builder_task_type_ = TaskType::Detection;
+  builder_rows_per_buffer_ = kCfgRowsPerBuffer;
 }
 
 Status CocoOp::Builder::Build(std::shared_ptr<CocoOp> *ptr) {
