@@ -58,7 +58,7 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   auto data_ptr = assist_tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
   std::vector<float16> half_data;
-  int64_t dims = 1 * 1 * d * h * w;
+  const int64_t dims = 1 * 1 * d * h * w;
   int64_t counter = dims;
   for (int64_t i = 0; i < dims; i++) {
     half_data.emplace_back(float16(static_cast<float>(counter)));
@@ -66,7 +66,8 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   }
 
   auto elem_num = LongToSize(dims) * kFloat16Len;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->data().nbytes()), half_data.data(), elem_num);
+  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->data().nbytes()),
+                           reinterpret_cast<void *>(half_data.data()), elem_num);
   if (ret_code != 0) {
     MS_LOG(ERROR) << "Failed to copy data into Tensor while creating assist input for MaxPool3dGradGrad op.";
     return nullptr;
@@ -111,8 +112,8 @@ const AnfNodePtr MaxPool3DGradGradFission::Process(const FuncGraphPtr &graph, co
   }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(kMaxPool3DGradGradOpName))};
   auto assist_const = CreateValueNode(cnode);
-  new_inputs.insert(new_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
-  new_inputs.push_back(assist_const);
+  (void)new_inputs.insert(new_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
+  (void)new_inputs.emplace_back(assist_const);
   CNodePtr new_cnode = graph->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(cnode->abstract());

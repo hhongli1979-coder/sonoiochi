@@ -1,3 +1,18 @@
+# MindSpore 1.2.1
+
+## MindSpore 1.2.1 Release Notes
+
+### Major Features and Improvements
+
+
+#### FrontEnd
+
+- [STABLE] Add MaskedSelect aicpu operation.(Ascend)
+
+#### Auto Parallel
+- [STABLE] Support distributed checkpoint loading.(Ascend/GPU)
+
+
 # MindSpore 1.2.0
 
 ## MindSpore 1.2.0 Release Notes
