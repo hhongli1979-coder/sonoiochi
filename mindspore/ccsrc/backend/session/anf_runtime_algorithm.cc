@@ -2101,7 +2101,11 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
     }
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
+  // Shape changed, but dtype not
+  MS_EXCEPTION_IF_NULL(node->abstract());
+  auto pre_dtype = node->abstract()->BuildType();
   node->set_abstract(eval_result);
+  node->abstract()->set_type(pre_dtype);
 }
 
 void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
