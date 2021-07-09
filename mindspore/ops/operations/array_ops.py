@@ -5551,6 +5551,8 @@ class EditDistance(PrimitiveWithInfer):
                         "truth_indices shape[0]", truth_indices_shp[0], Rel.EQ, self.name)
         validator.check("hypothesis_shape", h_shape['shape'][0],
                         "truth_shape", truth_shape['shape'][0], Rel.EQ, self.name)
+        validator.check_int(len(h_shape['value']), 1, Rel.GT, "h_shape length", self.name)
+        validator.check_int(len(truth_shape['value']), 1, Rel.GT, "truth_shape length", self.name)
         hypothesis_shape_v = h_shape['value'].asnumpy()
         truth_shape_v = truth_shape['value'].asnumpy()
         out_shape_rank = len(hypothesis_shape_v) - 1
