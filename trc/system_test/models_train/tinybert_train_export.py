@@ -147,7 +147,7 @@ def printTuple(output, next=[],level=0, offset=0):
 
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,
-                      device_target="GPU", save_graphs=False)
+                      device_target="CPU", save_graphs=False)
 
 # get epoch number
 epoch_num = 1
@@ -176,6 +176,8 @@ optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=1e-3, beta1=0
                       eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.1, loss_scale=0.3)
 net = BertTrainCell(nloss, optimizer)
 net.set_train(True)
+export(net, input_ids, token_type_id, input_mask, label,
+       file_name="tinybert_train", file_format='MINDIR')
 y = net(input_ids, token_type_id, input_mask, label)
 net.set_train(False)
 out = net.network.bert(input_ids, token_type_id, input_mask)
@@ -183,14 +185,18 @@ printTuple(out)
 y=out[3]
 print('y[0]=',y[0].shape,y[0].dtype)
 
-export(net, input_ids, token_type_id, input_mask, label,
-       file_name="tinybert_train", file_format='MINDIR')
+#export(net, input_ids, token_type_id, input_mask, label,
+#       file_name="tinybert_train", file_format='MINDIR')
 
 saveT(input_ids, '../train_io/tinybert_input1.bin')
 saveT(token_type_id, '../train_io/tinybert_input2.bin')
 saveT(input_mask, '../train_io/tinybert_input4.bin')
 saveT(label, '../train_io/tinybert_input3.bin')
 saveT(y[0],  '../train_io/tinybert_output1.bin')
+saveT(net.network.bert.tinybert_embedding_postprocessor.layernorm.gamma,"gamma.bin")
+
+
+
 # word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)
 # embedding_output = net.network.bert.tinybert_embedding_postprocessor(token_type_id, word_embeddings)
 # word_embeddings = net.network.bert.tinybert_embedding_lookup(input_ids)

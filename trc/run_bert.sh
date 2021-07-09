@@ -93,4 +93,4 @@ ${debug} ${app_path} \
    --layerCheckSum=true \
    --timeProfiling=true \
    --numThreads=1 \
-   --lossName="MatMul-op617" | tee bert_run.txt
+   --lossName="MatMul-op246" | tee bert_run.txt
