@@ -33,6 +33,7 @@ class ModelImpl;
 
 class MS_API Model {
  public:
+  explicit Model(const std::shared_ptr<ModelImpl> &impl) : impl_(impl){};
   Model();
   ~Model();
   Model(const Model &) = delete;

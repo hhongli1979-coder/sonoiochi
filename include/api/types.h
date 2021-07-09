@@ -23,6 +23,7 @@
 #include <functional>
 #include "include/api/data_type.h"
 #include "include/api/dual_abi_helper.h"
+#include "include/api/format.h"
 
 #ifdef _WIN32
 #define MS_API __declspec(dllexport)
@@ -40,6 +41,7 @@ enum ModelType : uint32_t {
   kUnknownType = 0xFFFFFFFF
 };
 
+class Allocator;
 class MS_API MSTensor {
  public:
   class Impl;
@@ -59,6 +61,7 @@ class MS_API MSTensor {
   inline MSTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape, const void *data,
                   size_t data_len);
   explicit MSTensor(std::nullptr_t);
+  MSTensor(const MSTensor &other);
   ~MSTensor();
 
   inline std::string Name() const;
@@ -67,7 +70,7 @@ class MS_API MSTensor {
   int64_t ElementNum() const;
 
   std::shared_ptr<const void> Data() const;
-  void *MutableData();
+  void *MutableData() const;
   size_t DataSize() const;
 
   bool IsDevice() const;
@@ -75,6 +78,17 @@ class MS_API MSTensor {
   MSTensor *Clone() const;
   bool operator==(std::nullptr_t) const;
   bool operator!=(std::nullptr_t) const;
+  bool operator==(const MSTensor &tensor) const;
+
+  void SetShape(const std::vector<int64_t> &shape);
+  void SetDataType(enum DataType data_type) const;
+  void SetTensorName(const std::string &name);
+  void SetAllocator(std::shared_ptr<Allocator> allocator);
+  std::shared_ptr<Allocator> allocator() const;
+  void SetFormat(mindspore::Format format);
+  mindspore::Format format() const;
+  void SetData(void *data);
+  const std::shared_ptr<Impl> impl() const { return impl_; }
 
  private:
   // api without std::string
@@ -150,6 +164,7 @@ using Key = struct Key {
   unsigned char key[32];
   Key() : len(0) {}
 };
+
 /// \brief CallBackParam defined input arguments for callBack function.
 struct MSCallBackParam {
   std::string node_name_; /**< node name argument */

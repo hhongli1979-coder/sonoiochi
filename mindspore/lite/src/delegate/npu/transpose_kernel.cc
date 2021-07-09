@@ -141,13 +141,14 @@ int TransposeNPUKernel::Execute() {
     MS_LOG(ERROR) << "NPU transpose op only supports nhwc->nchw or nchw->nhwc.";
     return RET_ERROR;
   }
-  auto shape = inputs()[0]->shape();
+  auto shape = inputs()[0].Shape();
   if (shape.size() != 4) {
     MS_LOG(ERROR) << "NPU transpose op only supports input of 4 dims.";
     return RET_ERROR;
   }
-  auto input = inputs()[0]->data();
-  auto output = outputs()[0]->data();
+  auto in_tensor = inputs()[0];
+  auto input = inputs()[0].MutableData();
+  auto output = outputs()[0].MutableData();
   if (perm_ == nh2nc_perm) {
     PackNHWCToNCHWFp32(input, output, shape[0], shape[1] * shape[2], shape[3]);
   } else if (perm_ == nc2nh_perm) {

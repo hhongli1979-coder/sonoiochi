@@ -75,6 +75,9 @@ endif()
 add_definitions(-DENABLE_V0)
 
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
+
+file(GLOB_RECURSE CXX_SRC ${LITE_DIR}/src/cxx_api/*.cc)
+
 if(MSLITE_ENABLE_CONVERTER)
     set(OPS_SRC ${OPS_SRC})
 endif()
@@ -82,6 +85,7 @@ set(TEST_LITE_SRC
         ${TEST_LITE_SRC}
         ${CCSRC_SRC}
         ${OPS_SRC}
+        ${CXX_SRC}
         ${KERNEL_OP_SRC}
         ${LITE_DIR}/src/runtime/inner_allocator.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
@@ -372,6 +376,8 @@ if(ENABLE_FP16 AND SUPPORT_TRAIN)
     list(APPEND TEST_SRC ${TEST_CASE_KERNEL_FP16_SRC_GRAD})
 endif()
 
+file(GLOB_RECURSE API_SRC ${LITE_DI}/src/cxx_api/*.cc)
+set(TEST_SRC ${TEST_SRC} ${API_SRC})
 add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src)
 

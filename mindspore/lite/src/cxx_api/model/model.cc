@@ -35,6 +35,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
   }
   return kSuccess;
 }
+
 Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_context) {
   if (impl_ != nullptr) {
     MS_LOG(DEBUG) << "Model has been already built.";
