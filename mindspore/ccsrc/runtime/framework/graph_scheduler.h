@@ -130,7 +130,8 @@ class GraphScheduler {
     static GraphScheduler instance;
     return instance;
   }
-
+  void GetActorSetName(ActorSetPtr actor_set);
+  void PrintActorSet(ActorSetPtr actor_set);
   // 1. Thread pool creating.
   // 2. The global actors creating and scheduling.
   void Initialize();
