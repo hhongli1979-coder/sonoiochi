@@ -127,6 +127,9 @@ void OutputActor::UpdateOutputDeviceAddress() {
 
 void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
                                 OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy *************************************** output actor:" << GetAID()
+                  << " receive data, output node:" << AnfAlgo::GetNodeDebugString(output_node)
+                  << " output index:" << output_index << " position:" << output_position;
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(context);
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".

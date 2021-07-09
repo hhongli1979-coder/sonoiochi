@@ -52,6 +52,8 @@ size_t GatherActor::FetchDataNodePosition(const KernelWithIndex &data_node) cons
 }
 
 void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy *************************************** gather actor:" << GetAID()
+                  << " receive data, to index:" << input_data->index_ << " addr:" << input_data->data_;
   MS_EXCEPTION_IF_NULL(context);
   auto sequential_num = context->sequential_num_;
   input_data_[sequential_num][input_data->index_].push(input_data->data_);
@@ -64,6 +66,8 @@ void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
 }
 
 void GatherActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID()
+                  << " receive control from:" << *input_control;
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_op_controls_[sequential_num].emplace_back(input_control);

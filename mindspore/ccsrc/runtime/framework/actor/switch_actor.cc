@@ -39,6 +39,8 @@ void SwitchActor::Init() {
 }
 
 void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy *************************************** switch actor:" << GetAID()
+                  << " receive data, to index:" << input_data->index_ << " addr:" << input_data->data_;
   MS_EXCEPTION_IF_NULL(context);
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_data_[sequential_num];
@@ -52,6 +54,8 @@ void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
 }
 
 void SwitchActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
+  MS_LOG(WARNING) << "hello boy ************************************ switch actor:" << GetAID()
+                  << " receive control from:" << *input_control;
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   if (input_controls_[sequential_num].find(input_control) == input_controls_[sequential_num].end()) {
