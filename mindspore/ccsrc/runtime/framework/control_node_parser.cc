@@ -668,14 +668,18 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
     return;
   }
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse start";
   root_func_graph_ = root_graph;
 
   root_graph_parameters_ = root_graph->parameters();
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   CreateBranchIDForFuncGraph(control_nodes);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   RealToFormalNode real_to_formal_front_parameters;
   FetchFrontToFrontParameter(control_nodes, &real_to_formal_front_parameters);
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
 
   RealToFormalNode formal_to_real_front_parameters;
   for (const auto real_to_formal_front_parameter : real_to_formal_front_parameters) {
@@ -683,29 +687,41 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
       formal_to_real_front_parameters[formal_parameter].emplace_back(real_to_formal_front_parameter.first);
     }
   }
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
 
   FetchFrontToBackendParameter(graphs, device_contexts, control_nodes, real_to_formal_front_parameters,
                                formal_to_real_front_parameters);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchFuncGraphToParameter(control_nodes);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchHostParameterToWeight(real_to_formal_front_parameters);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchCallInputKernelGraph(graphs, device_contexts);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchFrontValueNode(control_nodes, graphs, device_contexts);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchFrontToBackendKernel(graphs, device_contexts);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchCallInputKernelGraph(graphs, device_contexts);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   control_node_parameters_ = FetchControlNodeParameter(control_nodes, device_contexts[0]);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchFuncGraphCallNum(control_nodes);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchBackendInputNode(graphs, device_contexts, real_to_formal_front_parameters, formal_to_real_front_parameters);
 
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
   FetchAutoMonadNode(control_nodes);
+  MS_LOG(WARNING) << "hello boy *************************************************** parse";
 }
 
 std::vector<KernelWithIndex> ControlNodeParser::GetBackendInputByParameter(const AnfNodePtr &parameter) {
