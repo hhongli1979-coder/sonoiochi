@@ -510,6 +510,7 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
+  MS_LOG(WARNING) << "hello boy *********************** transform start";
   // Local maps and vectors clear.
   graph_output_to_actor_.clear();
   front_node_to_actor_.clear();
@@ -522,23 +523,33 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   if (graph_compiler_info.graphs_.size() != graph_compiler_info.device_contexts_.size()) {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
+  MS_LOG(WARNING) << "hello boy *********************** transform";
 
   PersistDeviceTensor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   auto strategy = graph_compiler_info.strategy_;
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   const auto &actor_set = Build(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   GetActorSetName(actor_set);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   CacheGraphOutputToActor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   Link(actor_set.get(), graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;
 
   actors_.emplace(actor_set->name_, actor_set);
   PrintActorSet(actor_set);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   DumpActor(actor_set.get(), graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *********************** transform";
   if (!CheckActorValid(actor_set.get(), strategy)) {
     MS_LOG(EXCEPTION) << "The actor set of " << graph_compiler_info.name_ << " is invalid.";
   }
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
+  MS_LOG(WARNING) << "hello boy *********************** transform end";
   return actor_set.get();
 }
 
@@ -585,6 +596,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 
 void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
                                 const std::vector<std::vector<TensorPtr>> &input_tensors) {
+  MS_LOG(WARNING) << "hello boy *********************** prepare run start, actor set:" << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
   std::vector<TensorPtr> host_tensors;
   std::string actor_name = actor_set->name_ + "_HostDSActor";
@@ -624,6 +636,7 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
     }
   }
 
+  MS_LOG(WARNING) << "hello boy *********************** prepare run";
   // 2.Prepare the continuous memory for communication kernel.
   if (actor_set->loop_count_actor_ != nullptr) {
     auto alloc_list_list = actor_set->loop_count_actor_->continuous_memory_alloc_list_list_;
@@ -646,16 +659,19 @@ void GraphScheduler::PrepareRun(const ActorSet *actor_set, const GraphCompilerIn
     }
   }
 
+  MS_LOG(WARNING) << "hello boy *********************** prepare run";
   // 3.Prepare the data which belongs to control node.
   PrepareDataForControlNode(host_data_source_actor, graph_compiler_info.control_node_parser_,
                             graph_compiler_info.origin_parameters_order_, input_tensors.back(), &host_tensors);
 
+  MS_LOG(WARNING) << "hello boy *********************** prepare run";
   // 4.Prepare the data of host tensor queue(non weighted parameters of graph).
   if (host_data_source_actor != nullptr) {
     const auto &host_tensor_queue = FetchHostQueue(actor_set->name_);
     MS_EXCEPTION_IF_NULL(host_tensor_queue);
     host_tensor_queue->Push(host_tensors);
   }
+  MS_LOG(WARNING) << "hello boy *********************** prepare end";
 }
 
 void GraphScheduler::PrepareRunOp(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
@@ -749,6 +765,7 @@ void GraphScheduler::PrepareDataForControlNode(HostQueueDataSourceActor *host_da
 
 bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strategy,
                          const std::vector<TensorPtr> *input_tensors) {
+  MS_LOG(WARNING) << "hello boy *********************** run start, actor set:" << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
 
   if (strategy == GraphExecutionStrategy::kStep) {
@@ -762,11 +779,13 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
   op_context.sequential_num_ = &sequential_num;
   op_context.results_ = &result;
 
+  MS_LOG(WARNING) << "hello boy *********************** run, actor set:" << actor_set->name_;
   // Trigger data source actor running.
   for (auto &data_source_actor : actor_set->data_source_actors_) {
     MS_EXCEPTION_IF_NULL(data_source_actor);
     Async(data_source_actor->GetAID(), &DataSourceActor::FetchData, &op_context);
   }
+  MS_LOG(WARNING) << "hello boy *********************** run, actor set:" << actor_set->name_;
 
   // Trigger no input kernel actor running.
   for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
@@ -774,6 +793,7 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
     Async(no_input_kernel_actor->GetAID(), &KernelActor::RunOpControl, nullptr, &op_context);
   }
 
+  MS_LOG(WARNING) << "hello boy *********************** run, actor set:" << actor_set->name_;
   // Trigger output actor running when there are no data source actor and kernel actor.
   if ((actor_set->data_source_actors_.size() == 0) && (actor_set->kernel_actors_.size() == 0)) {
     MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
@@ -781,10 +801,12 @@ bool GraphScheduler::Run(const ActorSet *actor_set, GraphExecutionStrategy strat
           &op_context);
   }
 
+  MS_LOG(WARNING) << "hello boy *********************** run, actor set:" << actor_set->name_;
   // Get the run result.
   auto result_future = result[0].GetFuture();
   result_future.Wait();
   MsException::Instance().CheckException();
+  MS_LOG(WARNING) << "hello boy *********************** run end, actor set:" << actor_set->name_;
   return result_future.IsOK();
 }
 
