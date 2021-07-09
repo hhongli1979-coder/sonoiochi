@@ -452,6 +452,7 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
   }
   return parameters;
 }
+}  // namespace
 
 AnfNodePtr FetchRealOutputByCallNode(const AnfNodePtr &node, std::set<AnfNodePtr> *call_nodes) {
   if (!IsCallNode(node)) {
@@ -471,7 +472,6 @@ AnfNodePtr FetchRealOutputByCallNode(const AnfNodePtr &node, std::set<AnfNodePtr
   }
   return nullptr;
 }
-}  // namespace
 
 // Return true if the node has Ref abstract.
 bool HasAbstractRef(const AnfNodePtr &node) {
