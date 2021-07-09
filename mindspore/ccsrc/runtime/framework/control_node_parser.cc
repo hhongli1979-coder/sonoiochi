@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace runtime {
-constexpr size_t kSingleCallDepth = 1;
 namespace {
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
 // Fetch all the weight parameters related to node. It runs like this:
@@ -454,40 +453,6 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
   return parameters;
 }
 
-// Get the number of calls, that is, the number of times the input of the call node is the call node.
-size_t FetchCallDepth(const AnfNodePtr &node) {
-  if (!IsCallNode(node)) {
-    return 0;
-  }
-
-  const auto &cnode = node->cast<CNodePtr>();
-  const auto &inputs = cnode->inputs();
-  return kSingleCallDepth + FetchCallDepth(inputs[0]);
-}
-
-// Get the final subgraph called by fungraph through the depth of calls.
-FuncGraphPtr FetchFuncGraphByCallDepth(const FuncGraphPtr &func_graph, const size_t call_depth) {
-  if (call_depth <= kSingleCallDepth) {
-    return func_graph;
-  }
-
-  const auto &output = func_graph->output();
-  if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
-    const auto &cnode = output->cast<CNodePtr>();
-    const auto &inputs = cnode->inputs();
-    if (inputs.size() < kPartialInputStartPos) {
-      MS_LOG(EXCEPTION) << "Invalid partial node:" << AnfAlgo::GetNodeDebugString(output);
-    }
-    const auto &called_func_graph = GetValueNode<FuncGraphPtr>(inputs[kPartialFuncGraphPos]);
-    return FetchFuncGraphByCallDepth(called_func_graph, call_depth - kSingleCallDepth);
-  } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
-    return FetchFuncGraphByCallDepth(GetValueNode<FuncGraphPtr>(output), call_depth - kSingleCallDepth);
-  } else {
-    MS_LOG(EXCEPTION) << "Invalid output for call depth:" << call_depth << " funcgraph:" << func_graph->ToString()
-                      << " output node:" << AnfAlgo::GetNodeDebugString(output);
-  }
-}
-
 AnfNodePtr FetchRealOutputByCallNode(const AnfNodePtr &node, std::set<AnfNodePtr> *call_nodes) {
   if (!IsCallNode(node)) {
     return node;
@@ -504,36 +469,6 @@ AnfNodePtr FetchRealOutputByCallNode(const AnfNodePtr &node, std::set<AnfNodePtr
       return output;
     }
   }
-  return nullptr;
-}
-
-// Get funcgraph from node, the interface only accepts partial node and funcgraph value node.
-FuncGraphPtr FetchFuncGraphInNode(const auto &node) {
-  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
-    const auto &func_graph = GetFuncGraphFromPartial(node);
-
-    if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
-      return FetchFuncGraphInNode(func_graph->output());
-    } else if (IsValueNode<FuncGraph>(func_graph->output())) {
-      // When the output of funcgraph is a partial node, it needs to return the funcgraph that is finally called.
-      return FetchFuncGraphInNode(func_graph->output());
-    }
-
-    return func_graph;
-  } else if (IsValueNode<FuncGraph>(node)) {
-    const auto &func_graph = GetValueNode<FuncGraphPtr>(node);
-
-    if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
-      // When the output of funcgraph is a funcgraph, it needs to return the funcgraph that is finally called.
-      return FetchFuncGraphInNode(func_graph->output());
-    } else if (IsValueNode<FuncGraph>(func_graph->output())) {
-      // When the output of funcgraph is a partial node, it needs to return the funcgraph that is finally called.
-      return FetchFuncGraphInNode(func_graph->output());
-    }
-
-    return func_graph;
-  }
-
   return nullptr;
 }
 }  // namespace
@@ -554,38 +489,6 @@ bool IsCallNode(const AnfNodePtr &node) {
   const auto &cnode = node->cast<CNodePtr>();
   const auto &inputs = cnode->inputs();
   return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
-}
-
-bool IsSubCallNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-
-  const auto inputs = node->cast<CNodePtr>()->inputs();
-
-  if (!AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
-    return false;
-  }
-
-  const auto &switch_layer_inputs = inputs[0]->cast<CNodePtr>()->inputs();
-  const auto tuple_inputs = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
-  if (tuple_inputs.size() <= kMakeTupleInputStartPos) {
-    return false;
-  }
-
-  // Check whether the funcgraph called by the call node returns funcgraph or partial node.
-  FuncGraphPtr func_graph = nullptr;
-  if (AnfAlgo::CheckPrimitiveType(tuple_inputs[kMakeTupleInputStartPos], prim::kPrimPartial)) {
-    const auto &func_graph_node = tuple_inputs[kMakeTupleInputStartPos]->cast<CNodePtr>()->input(kPartialFuncGraphPos);
-    func_graph = GetValueNode<FuncGraphPtr>(func_graph_node);
-  } else if (tuple_inputs[kMakeTupleInputStartPos]->isa<ValueNode>() &&
-             IsValueNode<FuncGraph>(tuple_inputs[kMakeTupleInputStartPos])) {
-    func_graph = GetValueNode<FuncGraphPtr>(tuple_inputs[kMakeTupleInputStartPos]);
-  }
-
-  const auto &output = func_graph->output();
-  return AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial) ||
-         (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output));
 }
 
 std::vector<KernelWithIndex> FetchAllRealInputNodeByParameter(const KernelWithIndex &node) {
@@ -632,15 +535,13 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
                AnfAlgo::CheckPrimitiveType(cnode_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple)) {
       const auto &tuple_inputs = cnode_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>()->inputs();
 
-      // Fetch all funcgraphs in make tuple node.
       for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
-        const auto func_graph = FetchFuncGraphInNode(tuple_inputs[i]);
-        if (func_graph != nullptr) {
-          func_graphs.emplace_back(func_graph);
+        if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
+          func_graphs.emplace_back(GetFuncGraphFromPartial(tuple_inputs[i]));
+        } else if (IsValueNode<FuncGraph>(tuple_inputs[i])) {
+          func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
         }
       }
-    } else if (IsCallNode(cnode)) {
-      return FetchFuncGraphbyCallNode(cnode);
     } else {
       MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
     }
@@ -1607,6 +1508,7 @@ void ControlNodeParser::FetchAutoMonadNode(const std::vector<AnfNodePtr> &contro
           const auto &iter = front_to_backend_kernels_.find(AnfAlgo::VisitKernelWithReturnType(node, 0));
           if (iter != front_to_backend_kernels_.end()) {
             kernel_to_call_nodes_[iter->second.first.first] = control_node;
+            MS_LOG(DEBUG) << "Add auto monad control arrow for node:" << AnfAlgo::GetNodeDebugString(node);
           }
         }
       }
