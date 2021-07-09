@@ -2159,8 +2159,8 @@ void GraphScheduler::LinkArrowByControlNode(const GraphCompilerInfo &graph_compi
   LinkControlArrowForGatherActor(&(actor_set->kernel_actors_), graph_compiler_info.graphs_,
                                  graph_compiler_info.control_node_parser_);
 
-  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), actor_set->loop_count_actor_.get(),
-                                 graph_compiler_info.origin_outputs_order_);
+  LinkControlArrowForSwitchActor(&(actor_set->switch_actors_), &(actor_set->kernel_actors_),
+                                 actor_set->loop_count_actor_.get(), graph_compiler_info.origin_outputs_order_);
 
   LinkOutputResultArrowForSwitchActor(graph_compiler_info, actor_set);
 }
@@ -2382,9 +2382,62 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<KernelActorPtr> 
     }
   }
 
+  // Link input auto monad control arrow from kernel actor to gather actor.
+  const auto &monad_nodes = parser->kernel_to_call_nodes_;
+  for (const auto node_pair : monad_nodes) {
+    const auto &kernel_actor_name = node_pair.first->fullname_with_scope();
+    const auto &gather_actor_name = node_pair.second->DebugString();
+    auto kernel_op_actor = FetchActor(kernel_actor_name);
+    auto gather_op_actor = FetchActor(gather_actor_name);
+    if (kernel_op_actor == nullptr || gather_op_actor == nullptr) {
+      continue;
+    }
+    auto kernel_actor = dynamic_cast<KernelActor *>(kernel_op_actor);
+    auto gather_actor = dynamic_cast<GatherActor *>(gather_op_actor);
+    kernel_actor->output_control_arrows_.emplace_back(gather_actor->GetAID());
+    gather_actor->input_controls_num_++;
+  }
+}
+
+void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
+                                                    std::vector<KernelActorPtr> *kernel_actors,
+                                                    LoopCountActor *to_actor,
+                                                    const KernelMapPosition &origin_outputs_order) {
+  if (to_actor == nullptr || (*switch_actors).empty()) {
+    return;
+  }
+
+  // If there is no output from the switch actor branch, it means that the subgraph has no input,
+  // and need to connect a control arrow to the corresponding gather actor.
+  for (auto &switch_actor : (*switch_actors)) {
+    if (AnfAlgo::CheckPrimitiveType(switch_actor->node_, prim::kPrimReturn)) {
+      const auto &func_graph = switch_actor->node_->func_graph();
+      if (func_graph->output()->isa<ValueNode>()) {
+        const auto &actor_name = func_graph->ToString();
+        auto &actor = FetchActor(actor_name);
+        MS_EXCEPTION_IF_NULL(actor);
+        auto &gather_actor = dynamic_cast<GatherActor *>(actor);
+        gather_actor->output_control_arrows_.emplace_back(switch_actor->GetAID());
+        switch_actor->input_controls_num_++;
+      }
+    }
+
+    for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
+      const auto &arrows = switch_actor->output_branch_arrows_[i];
+      if (arrows.empty() && switch_actor->branch_func_graph_[i] != nullptr) {
+        const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
+        const auto &actor = FetchActor(actor_name);
+        if (actor != nullptr) {
+          const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
+          switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
+          gather_actor->input_controls_num_++;
+        }
+      }
+    }
+  }
+
   for (auto &kernel_actor : *kernel_actors) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
-
     if ((kernel_actor->output_data_arrows_.size() == 0) && (kernel_actor->output_control_arrows_.size() == 0) &&
         !parser->IsKernelInRootFuncGraph(kernel_actor->kernel_)) {
       // Check whether the kernel actor belongs to the root graph.
@@ -2404,47 +2457,6 @@ void GraphScheduler::LinkControlArrowForGatherActor(std::vector<KernelActorPtr> 
             kernel_actor->output_control_arrows_.emplace_back(switch_actor->GetAID());
             switch_actor->input_controls_num_++;
           }
-        }
-      }
-    }
-  }
-
-  // Link input auto monad control arrow from kernel actor to gather actor.
-  const auto &monad_nodes = parser->kernel_to_call_nodes_;
-  for (const auto node_pair : monad_nodes) {
-    const auto &kernel_actor_name = node_pair.first->fullname_with_scope();
-    const auto &gather_actor_name = node_pair.second->DebugString();
-    auto kernel_op_actor = FetchActor(kernel_actor_name);
-    auto gather_op_actor = FetchActor(gather_actor_name);
-    if (kernel_op_actor == nullptr || gather_op_actor == nullptr) {
-      continue;
-    }
-    auto kernel_actor = dynamic_cast<KernelActor *>(kernel_op_actor);
-    auto gather_actor = dynamic_cast<GatherActor *>(gather_op_actor);
-    kernel_actor->output_control_arrows_.emplace_back(gather_actor->GetAID());
-    gather_actor->input_controls_num_++;
-  }
-}
-
-void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> *switch_actors,
-                                                    LoopCountActor *to_actor,
-                                                    const KernelMapPosition &origin_outputs_order) {
-  if (to_actor == nullptr || (*switch_actors).empty()) {
-    return;
-  }
-
-  // If there is no output from the switch actor branch, it means that the subgraph has no input,
-  // and need to connect a control arrow to the corresponding gather actor.
-  for (auto &switch_actor : (*switch_actors)) {
-    for (size_t i = 0; i < switch_actor->output_branch_arrows_.size(); ++i) {
-      const auto &arrows = switch_actor->output_branch_arrows_[i];
-      if (arrows.empty() && switch_actor->branch_func_graph_[i] != nullptr) {
-        const auto &actor_name = switch_actor->branch_func_graph_[i]->ToString();
-        const auto &actor = FetchActor(actor_name);
-        if (actor != nullptr) {
-          const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
-          switch_actor->output_branch_control_arrows_[i].emplace_back(gather_actor->GetAID());
-          gather_actor->input_controls_num_++;
         }
       }
     }
