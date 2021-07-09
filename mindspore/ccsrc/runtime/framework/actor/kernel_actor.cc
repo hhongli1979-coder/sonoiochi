@@ -102,8 +102,13 @@ void KernelActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
 }
 
 void KernelActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
-  MS_LOG(WARNING) << "hello boy ************************************ kernel actor:" << GetAID()
-                  << " receive control from:" << ((input_control == nullptr) ? "null" : (*input_control));
+  if (input_control == nullptr) {
+    MS_LOG(WARNING) << "hello boy ************************************ kernel actor:" << GetAID()
+                    << " receive control from:null";
+  } else {
+    MS_LOG(WARNING) << "hello boy ************************************ kernel actor:" << GetAID()
+                    << " receive control from:" << (*input_control);
+  }
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_op_controls_[sequential_num].emplace_back(input_control);
