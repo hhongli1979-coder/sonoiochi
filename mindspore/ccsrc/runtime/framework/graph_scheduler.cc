@@ -1233,7 +1233,6 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
     const auto &func_graph = control_node->func_graph();
     const auto &cnode = control_node->cast<CNodePtr>();
-    const auto &inputs = cnode->inputs();
     const auto &return_node = func_graph->get_return();
 
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
