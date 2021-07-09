@@ -120,7 +120,7 @@ CelebFaces Attributes Dataset (CelebA) 是一个大规模的人脸属性数据�
       ├─ loss.py                           # loss计算
     ├─ eval.py                             # 测试脚本
     ├─ train.py                            # 训练脚本
-    └─ README_CN.md                           # AttGAN的文件描述
+    └─ README_CN.md                        # AttGAN的文件描述
 ```
 
 上述脚本目录中，custom用于存放用户想要修改属性的图片文件，list_attr_custom.txt用于设置想要修改的属性，该脚本可以修改13种属性，分别为：Bald Bangs Black_Hair Blond_Hair Brown_Hair Bushy_Eyebrows Eyeglasses Male Mouth_Slightly_Open Mustache No_Beard Pale_Skin Young。
