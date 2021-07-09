@@ -68,13 +68,12 @@ int TensorArrayCPUKernel::Init() {
 }
 
 inline int TensorArrayCPUKernel::Run() {
-  // set handle to outputs, fake malloc, call set_data
+  // set handle to outputs
   lite::Tensor *output = out_tensors_.at(kOutputIndex);
   void *tensor_list = static_cast<void *>(this->tensor_list_.get());
-  void *delta = InnerKernel::context_->allocator->Malloc(sizeof(tensor_list));
+  void *delta = output->data();
   MSLITE_CHECK_PTR(delta);
   memcpy(delta, &tensor_list, sizeof(tensor_list));
-  output->set_data(delta);
   return RET_OK;
 }
 
