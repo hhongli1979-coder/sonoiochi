@@ -4749,3 +4749,39 @@ class IndexAdd(PrimitiveWithInfer):
             if dim != axis:
                 validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
         return x_shape
+
+
+class Lerp(Primitive):
+    """
+    Does a linear interpolation of two tensors start (given by input) and end based on a scalar or tensor weight and returns the resulting out tensor.
+
+    Note:
+        The shapes of start and end must be broadcastable. If weight is a tensor, then the shapes of weight, start, and end must be broadcastable.
+    
+    Inputs:
+        - **start** (Tensor) - the tensor with the starting points.
+        - **end** (Tensor) - the tensor with the ending points.
+        - **weight** (Union[Number, Tensor]) – the weight for the interpolation formula.
+
+    Outputs:
+        Tensor, has the same type and shape as input `start`.
+        
+    Raises:
+        TypeError: If `start` or `end` is not a Tensor.
+        TypeError: If `weight` is neither Number nor Tensor.
+        ValueError: If shape of `end` is not same as the `start`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> start = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
+        >>> lerp = ops.Lerp()
+        >>> output = lerp(start, end, 0.5)
+        >>> print(output)
+        [5.5, 6.0, 6.5, 7.0]
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
