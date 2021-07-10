@@ -2145,6 +2145,10 @@ test_case_nn_ops = [
                         Tensor(np.zeros((1, 1, 2, 2)), mstype.uint16)],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('Roll', {
+        'block': nn.Roll(shift=[1, -2], axis=[0, 1]),
+        'desc_inputs': [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+        'desc_bprop': [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]}),
 ]
 
 test_case_array_ops = [
