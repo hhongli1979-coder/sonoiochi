@@ -319,7 +319,7 @@ std::vector<AnfNodePtr> FetchFuncGraphOutput(const FuncGraphPtr &func_graph, std
   }
 
   (*call_nodes).push_back(real_output.first);
-  std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(real_output.first);
+  const auto &func_graphs = FetchFuncGraphbyCallNode(real_output.first);
   for (const auto &graph : func_graphs) {
     auto single_outputs = FetchFuncGraphOutput(graph, call_nodes);
     outputs.insert(outputs.end(), single_outputs.begin(), single_outputs.end());

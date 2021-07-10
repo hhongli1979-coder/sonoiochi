@@ -2208,7 +2208,7 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
                   << " to index:" << to_index;
   // Fetch all the funcgraph that call node would call.
   const auto cnode = call_node_with_index.first->cast<CNodePtr>();
-  std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(cnode);
+  const auto &func_graphs = FetchFuncGraphbyCallNode(cnode);
 
   // Collect the output of each funcgraph.
   for (const auto &func_graph : func_graphs) {
