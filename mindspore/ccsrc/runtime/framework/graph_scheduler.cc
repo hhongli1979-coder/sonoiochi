@@ -1973,13 +1973,13 @@ void GraphScheduler::LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo
         auto actor = FetchActor(actor_name);
         MS_EXCEPTION_IF_NULL(actor);
         auto switch_actor = dynamic_cast<SwitchActor *>(actor);
-
+        int branch_id = graph_compiler_info.control_node_parser_->GetBranchIDByControlNode(output_node);
         // Set branch index into switch actor.
         size_t branch_index = switch_actor->branch_id_to_index_.size();
-        if (switch_actor->branch_id_to_index_.find(kMainBranchID) != switch_actor->branch_id_to_index_.end()) {
-          branch_index = switch_actor->branch_id_to_index_[kMainBranchID];
+        if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
+          branch_index = switch_actor->branch_id_to_index_[branch_id];
         } else {
-          switch_actor->branch_id_to_index_[kMainBranchID] = branch_index;
+          switch_actor->branch_id_to_index_[branch_id] = branch_index;
         }
 
         // Link output result arrow.
@@ -2499,6 +2499,8 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
 
   // Link the output switch actor of the subgraph to the output actor.
   for (const auto &call_node : call_nodes) {
+    int branch_id = parser->GetBranchIDByControlNode(call_node);
+
     const auto &func_graphs = FetchFuncGraphbyCallNode(call_node);
     for (const auto func_graph : func_graphs) {
       MS_EXCEPTION_IF_NULL(func_graph);
@@ -2508,10 +2510,10 @@ void GraphScheduler::LinkControlArrowForSwitchActor(std::vector<SwitchActorPtr> 
       auto switch_actor = dynamic_cast<SwitchActor *>(actor);
 
       size_t branch_index = switch_actor->branch_id_to_index_.size();
-      if (switch_actor->branch_id_to_index_.find(kMainBranchID) != switch_actor->branch_id_to_index_.end()) {
-        branch_index = switch_actor->branch_id_to_index_[kMainBranchID];
+      if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
+        branch_index = switch_actor->branch_id_to_index_[branch_id];
       } else {
-        switch_actor->branch_id_to_index_[kMainBranchID] = branch_index;
+        switch_actor->branch_id_to_index_[branch_id] = branch_index;
       }
 
       switch_actor->output_branch_control_arrows_[branch_index].emplace_back(to_actor->GetAID());
