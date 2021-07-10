@@ -233,6 +233,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
   int Float16TensorToFloat32Tensor(lite::Tensor *tensor);
 
  private:
+  std::map<lite::Tensor *, DataStore *> origin_input_data_;
   bool support_fp16_ = false;
 };
 #endif
