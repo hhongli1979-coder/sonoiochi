@@ -18,11 +18,11 @@ import glob
 import numpy as np
 from PIL import Image
 
-file_dir = './ascend310_infer/src/result_Files/'
+file_dir = './scripts/result_Files/'
 file_list = glob.glob(file_dir + '*.bin')
 rgb_path = './picture/'
 
-if name == 'main':
+if name == '__main__':
 
     for file_path in file_list:
         file_name = os.path.basename(file_path)[0: 6]
