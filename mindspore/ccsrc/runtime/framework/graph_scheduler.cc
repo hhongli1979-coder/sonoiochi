@@ -2223,8 +2223,8 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
     if (iter != call_node_to_branch_id.end()) {
       branch_id = iter->second;
     }
-    MS_LOG(WARNING) << "hello boy ******************************** link branch arrow for switch actor, branch id:"
-                    << branch_id;
+    MS_LOG(WARNING) << "hello boy ******************************** link branch arrow for switch actor,call node:"
+                    << AnfAlgo::GetNodeDebugString(cnode) << "branch id:" << branch_id;
     if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {
       LinkDataArrowForSwitchActor(switch_actor, call_node_with_index.second, to_actor, to_index,
                                   switch_actor->branch_id_to_index_[branch_id]);
