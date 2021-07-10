@@ -349,6 +349,11 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  ms_execution_mode_ = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  real_execution_mode_ = ms_execution_mode_;
+
   // Compile root graph.
   graph_id_to_device_context_.clear();
   control_nodes_.clear();
@@ -365,10 +370,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph_);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  const bool graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
-  if (graph_mode) {
+  if (real_execution_mode_ == kGraphMode) {
     // Transform graph to actor DAG, and schedule the actor DAG.
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
@@ -383,9 +385,12 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_partition_);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
 
+  bool contain_multi_target;
   // Split graph to segments.
-  const auto &segments = graph_partition_->Partition(func_graph);
+  const auto &segments = graph_partition_->Partition(func_graph, &contain_multi_target);
   MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size:" << segments.size();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
 
   // Foreach the segments to compile graph.
   for (const auto &segment : segments) {
@@ -409,8 +414,19 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
       AnfNodePtrList outputs;
       std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
 
+      // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
+      if (contain_multi_target && ms_execution_mode_ == kPynativeMode) {
+        real_execution_mode_ = kGraphMode;
+        context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+      }
+
       // Compile graph.
       auto graph_id = graph_compiler_->CompileGraph(segment->nodes_, outputs, device_context);
+
+      if (ms_execution_mode_ != real_execution_mode_) {
+        context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, ms_execution_mode_);
+      }
+
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
       // Compile the cut node.
@@ -457,6 +473,49 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
 }
 
 namespace {
+void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, const CNodePtr &front_cnode,
+                       const CNodePtr &backend_cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
+                       const std::map<AnfNodePtr, size_t> &parameter_index,
+                       const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
+                       VectorRef *args) {
+  MS_EXCEPTION_IF_NULL(front_cnode);
+  MS_EXCEPTION_IF_NULL(backend_cnode);
+  size_t input_index = 0;
+  auto inputs = front_cnode->inputs();
+  for (size_t i = 1; i < inputs.size(); i++) {
+    const auto &input_node = inputs[i];
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto kernel_with_index = AnfAlgo::VisitKernel(input_node, 0);
+    auto real_input = kernel_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_input);
+
+    if (!real_input->isa<ValueNode>()) {
+      TensorPtr tensor = graph_compiler->GetSingleOpInputTensorByIndex(backend_cnode, op_output_map, parameter_index,
+                                                                       graph_inputs, input_tensor_info, input_index);
+      MS_EXCEPTION_IF_NULL(tensor);
+      args->emplace_back(tensor);
+      input_index++;
+      continue;
+    }
+
+    // Get value from value node.
+    const auto &value_node = real_input->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    const auto &value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+
+    if (value->isa<ValueSequeue>()) {
+      const auto &value_sequeue = value->cast<ValueSequeuePtr>();
+      MS_EXCEPTION_IF_NULL(value_sequeue);
+      input_index += value_sequeue->size();
+    } else {
+      input_index++;
+    }
+
+    args->emplace_back(value);
+  }
+}
+
 void PlantTensorTupleToVector(const py::tuple &tuple_inputs, std::vector<tensor::TensorPtr> *tensors) {
   MS_EXCEPTION_IF_NULL(tensors);
   for (const auto &input_object : tuple_inputs) {
@@ -503,7 +562,10 @@ void ConvertMultiPyObjectToTensor(const py::object &input_object, std::vector<te
   }
 }
 
-void RunControlOperator(const KernelGraphPtr &graph, const AnfNodePtr &kernel, std::vector<TensorPtr> *input_tensors,
+void RunControlOperator(const std::shared_ptr<GraphCompiler> graph_compiler, const KernelGraphPtr &graph,
+                        const CNodePtr &kernel, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
+                        const std::map<AnfNodePtr, size_t> &parameter_index,
+                        const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
                         VectorRef *op_outputs) {
   AnfNodePtr front_node = graph->GetFrontAnfByBackendAnf(kernel);
   MS_EXCEPTION_IF_NULL(front_node);
@@ -525,8 +587,8 @@ void RunControlOperator(const KernelGraphPtr &graph, const AnfNodePtr &kernel, s
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(fn);
   if (prim->name() == kBpropCutOpName) {
     VectorRef args;
-    (void)std::transform(input_tensors->begin(), input_tensors->end(), std::back_inserter(args.elements_),
-                         [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+    GetControlOpInput(graph_compiler, cnode, kernel, op_output_map, parameter_index, graph_inputs, input_tensor_info,
+                      &args);
 
     BaseRef out = prim->RunHookFunction(args);
 
@@ -650,22 +712,24 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
     }
 
     for (const auto &kernel : graph->execution_order()) {
-      OpRunInfo op_run_info;
-      GraphInfo graph_info;
       InputTensorInfo input_tensor_info;
-      graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
-                                               &input_tensor_info);
-      graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors, &op_run_info,
-                                                      &graph_info);
-
       VectorRef op_outputs;
+
       if (!AnfAlgo::IsControlOpExecInBackend(kernel)) {
+        OpRunInfo op_run_info;
+        GraphInfo graph_info;
+        graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
+                                                 &input_tensor_info);
+        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors, &op_run_info,
+                                                        &graph_info);
+
         const ActorInfo &actor_info = CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask,
                                                    &input_tensor_info.input_tensors);
         RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors,
                  &op_outputs);
       } else {
-        RunControlOperator(graph, kernel, &input_tensor_info.input_tensors, &op_outputs);
+        RunControlOperator(graph_compiler_, graph, kernel, op_output_map, parameter_index, inputs[graph_index],
+                           &input_tensor_info, &op_outputs);
       }
 
       graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
@@ -726,9 +790,8 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
-  auto ms_context = MsContext::GetInstance();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (pynative_mode) {
+  // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
+  if (real_execution_mode_ == kPynativeMode) {
     RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
     return;
   }

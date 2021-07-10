@@ -140,15 +140,13 @@ AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
   return kg->NewValueNode(kUMonad->ToAbstract(), kUMonad);
 }
 
-// Convert:
-// a = former(xxx)
-// b = latter(x, xxx)
-// To:
-// a = former(xxx)
-// d1 = Depend(x, a)
-// b = latter(d1, xxx)
-// ...
-// out = Depend(out, latter)
+// Convert: a = former(xxx)
+//          b = latter(x, xxx)
+// To:      a = former(xxx)
+//          d1 = Depend(x, a)
+//          b = latter(d1, xxx)
+//          ...
+//          out = Depend(out, latter)
 void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &former, const AnfNodePtr &latter) {
   if (latter->isa<CNode>()) {
     auto latter_cnode = latter->cast<CNodePtr>();
@@ -2162,6 +2160,17 @@ bool AnfRuntimeAlgorithm::IsControlOpExecInBackend(const AnfNodePtr &node) {
   // and executed in VM.
   static std::set<std::string> control_ops_exec_in_backend = {kBpropCutOpName};
   return control_ops_exec_in_backend.find(AnfAlgo::GetCNodeName(node)) != control_ops_exec_in_backend.end();
+}
+
+bool AnfRuntimeAlgorithm::IsNodeInputContainMonad(const AnfNodePtr &node) {
+  auto input_size = GetInputTensorNum(node);
+  for (size_t i = 0; i < input_size; ++i) {
+    auto input_with_index = GetPrevNodeOutput(node, i);
+    if (HasAbstractMonad(input_with_index.first)) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace session
 }  // namespace mindspore

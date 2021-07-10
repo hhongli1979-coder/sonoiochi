@@ -24,7 +24,7 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMoni
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank
 from mindspore.common import set_seed
 from mindspore.parallel import set_algo_parameters
 import mindspore.nn as nn
@@ -105,7 +105,8 @@ def set_parameter():
                                               gradients_mean=True)
             set_algo_parameters(elementwise_op_strategy_follow=True)
             if config.net_name == "resnet50" or config.net_name == "se-resnet50":
-                context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
+                if config.acc_mode not in ["O1", "O2"]:
+                    context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
             elif config.net_name == "resnet101":
                 context.set_auto_parallel_context(all_reduce_fusion_config=[80, 210, 313])
             init()
@@ -177,6 +178,18 @@ def run_eval(target, model, ckpt_save_dir, cb):
                                metrics_name="acc")
         cb += [eval_cb]
 
+
+def set_save_ckpt_dir():
+    """set save ckpt dir"""
+    ckpt_save_dir = os.path.join(config.output_path, config.checkpoint_path)
+    if config.enable_modelarts and config.run_distribute:
+        ckpt_save_dir = ckpt_save_dir + "ckpt_" + str(get_rank_id()) + "/"
+    else:
+        if config.run_distribute:
+            ckpt_save_dir = ckpt_save_dir + "ckpt_" + str(get_rank()) + "/"
+    return ckpt_save_dir
+
+
 @moxing_wrapper()
 def train_net():
     """train net"""
@@ -216,7 +229,8 @@ def train_net():
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)
     else:
         model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics=metrics,
-                      amp_level="O2", keep_batchnorm_fp32=False, eval_network=dist_eval_network)
+                      amp_level="O2", acc_level=config.acc_mode, keep_batchnorm_fp32=False,
+                      eval_network=dist_eval_network)
 
     if config.optimizer == "Thor" and config.dataset == "imagenet2012":
         from src.lr_generator import get_thor_damping
@@ -234,8 +248,7 @@ def train_net():
     time_cb = TimeMonitor(data_size=step_size)
     loss_cb = LossMonitor()
     cb = [time_cb, loss_cb]
-    ckpt_save_dir = os.path.join(config.output_path, config.checkpoint_path)
-    ckpt_save_dir = ckpt_save_dir + "ckpt_" + str(get_rank_id()) + "/"
+    ckpt_save_dir = set_save_ckpt_dir()
     if config.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                      keep_checkpoint_max=config.keep_checkpoint_max)
