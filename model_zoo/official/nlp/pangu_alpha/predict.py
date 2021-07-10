@@ -37,33 +37,21 @@ def load_model(args_opt):
     r"""
      The main function for load model
     """
-    device_id = int(os.getenv("DEVICE_ID"))
-    rank_id_str = os.getenv('RANK_ID', '0')
-    rank_id = int(
-        rank_id_str[rank_id_str.rfind('-') +
-                    1:])
-    print('rank_id:{}'.format(rank_id), "rank_id str:{}".format(rank_id_str))
-    device_id = int(os.getenv('DEVICE_ID'))
-    local_rank = rank_id
-    print('local_rank:{}, device id:{} start to run...'.format(local_rank, device_id), flush=True)
     # Set execution mode
     context.set_context(save_graphs=False,
                         mode=context.GRAPH_MODE,
-                        device_target="Ascend",
-                        device_id=device_id)
+                        device_target=args_opt.device_target)
     context.set_context(variable_memory_max_size="30GB")
     # Set parallel context
     if args_opt.distribute == "true":
         D.init()
         device_num = D.get_group_size()
         rank = D.get_rank()
-        print("device_id is {}, rank_id is {}, device_num is {}".format(
-            device_id, rank, device_num))
+        print("rank_id is {}, device_num is {}".format(rank, device_num))
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(
             parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
             gradients_mean=False,
-            device_num=device_num,
             full_batch=True,
             loss_repeated_mean=True,
             enable_parallel_optimizer=False,
@@ -75,8 +63,12 @@ def load_model(args_opt):
     else:
         rank = 0
         device_num = 1
+        context.reset_auto_parallel_context()
+        context.set_auto_parallel_context(
+            strategy_ckpt_load_file=args_opt.strategy_load_ckpt_path)
 
-    use_past = False
+    use_past = (args_opt.use_past == "true")
+    print('local_rank:{}, start to run...'.format(rank), flush=True)
     if args_opt.export:
         use_past = True
     # Set model property
@@ -84,6 +76,9 @@ def load_model(args_opt):
     data_parallel_num = int(device_num / model_parallel_num)
     per_batch_size = args_opt.per_batch_size
     batch_size = per_batch_size * data_parallel_num
+    # Now only support single batch_size for predict
+    if args_opt.run_type == "predict":
+        batch_size = 1
     config = PANGUALPHAConfig(
         data_parallel_num=data_parallel_num,
         model_parallel_num=model_parallel_num,
@@ -117,11 +112,15 @@ def load_model(args_opt):
     inputs_np = Tensor(np.ones(shape=(config.batch_size, config.seq_length)), mstype.int32)
     current_index = Tensor(np.array([0]), mstype.int32)
 
-    if config.use_past:
+    if args_opt.distribute == "false":
+        predict_layout = None
+    elif config.use_past:
         batch_valid_length = Tensor(np.array([0]), mstype.int32)
         init_true = Tensor([True], mstype.bool_)
         inputs_np_1 = Tensor(np.ones(shape=(config.batch_size, 1)), mstype.int32)
+        model_predict.predict_network.add_flags_recursive(is_first_iteration=True)
         predict_layout = model_predict.infer_predict_layout(inputs_np, current_index, init_true, batch_valid_length)
+        model_predict.predict_network.add_flags_recursive(is_first_iteration=False)
         _ = model_predict.infer_predict_layout(inputs_np_1, current_index, init_true, batch_valid_length)
     else:
         predict_layout = model_predict.infer_predict_layout(inputs_np, current_index)

@@ -27,19 +27,19 @@ import java.util.*;
 import java.util.logging.Logger;
 
 public class CustomTokenizer {
-    private static final Logger logger = Logger.getLogger(AdInferBert.class.toString());
+    private static final Logger logger = Logger.getLogger(CustomTokenizer.class.toString());
     private Map<String, Integer> vocabs = new HashMap<>();
     private Boolean doLowerCase = Boolean.TRUE;
     private int maxInputChars = 100;
     private String[] NotSplitStrs = {"UNK"};
     private String unkToken = "[UNK]";
-    private int maxSeqLen = 16;
+    private int maxSeqLen = 8;
     private int vocabSize = 11682;
     private Map<String, Integer> labelMap = new HashMap<String, Integer>() {{
-        put("beauty", 0);
-        put("education", 1);
-        put("hotel", 2);
-        put("travel", 3);
+        put("good", 0);
+        put("leimu", 1);
+        put("xiaoku", 2);
+        put("xin", 3);
         put("other", 4);
     }};
 
@@ -69,9 +69,6 @@ public class CustomTokenizer {
         }
         for (int i = 0; i < idsLines.size(); ++i) {
             vocabs.put(vocabLines.get(i), Integer.parseInt(idsLines.get(i)));
-        }
-        if (!trainMod) {
-            maxSeqLen = 256;
         }
     }
 
@@ -199,6 +196,10 @@ public class CustomTokenizer {
     }
 
     public Feature getFeatures(List<Integer> tokens, String label) {
+        if (!labelMap.containsKey(label)) {
+            logger.severe(Common.addTag("label map not contains label:" + label));
+            return null;
+        }
         int[] segmentIds = new int[maxSeqLen];
         Arrays.fill(segmentIds, 0);
         int[] masks = new int[maxSeqLen];
