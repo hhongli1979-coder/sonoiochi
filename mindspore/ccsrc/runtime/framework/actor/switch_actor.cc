@@ -79,10 +79,12 @@ void SwitchActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor> *
 void SwitchActor::ParseInput(const ControlNodeParserPtr &parser) {
   std::vector<AnfNodePtr> inputs = node_->inputs();
 
-  if (IsPrimitive(inputs[0], prim::kPrimSwitch)) {
+  if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimSwitch)) {
     ParseSwitchInput();
-  } else if (IsPrimitive(inputs[0], prim::kPrimReturn)) {
+  } else if (AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn)) {
     ParseReturnInput(parser);
+  } else if (IsCallNode(node_)) {
+    ParseCallInput(parser);
   } else {
     ParseSwitchLayerInput();
   }
@@ -118,6 +120,38 @@ void SwitchActor::InitVectorSize(const size_t num) {
   output_branch_result_arrows_.resize(num);
   output_branch_control_arrows_.resize(num);
   output_branch_branch_arrows_.resize(num);
+}
+
+void SwitchActor::ParseCallInput(const ControlNodeParserPtr &parser) {
+  const auto inputs = node_->cast<CNodePtr>()->inputs();
+  if (!IsCallNode(inputs[0])) {
+    MS_LOG(EXCEPTION) << "Invalid call node for switch init, node:" << AnfAlgo::GetNodeDebugString(node_);
+  }
+
+  const auto input_func_graphs = FetchFuncGraphbyCallNode(inputs[0]);
+  InitVectorSize(input_func_graphs.size());  
+
+  const auto &sub_inputs = inputs[0]->cast<CNodePtr>()->inputs();
+  if (!AnfAlgo::CheckPrimitiveType(sub_inputs[0], prim::kPrimSwitchLayer)) {
+    MS_LOG(EXCEPTION) << "Invalid sub call input node:" << AnfAlgo::GetNodeDebugString(sub_inputs[0]);
+  }
+
+  const auto cond_node = AnfAlgo::VisitKernelWithReturnType(inputs[0]->cast<CNodePtr>()->input(kSwitchLayerCondPos), 0);
+  input_nodes_.push_back(cond_node);
+  input_datas_num_++;
+
+  size_t position = 0;
+  for (size_t i = 0; i < input_func_graphs.size();++i) {
+    const auto &func_graph= input_func_graphs;
+    size_t output_num = FetchFuncGraphOutputNum(func_graph);
+    for (size_t j = 0; j < output_num; ++j) {
+      AddInput({inputs[0], position++}, i);
+    }
+  }
+
+  for (size_t i = kCallInputStartPos; i < inputs.size(); ++i) {
+    AddCommonInput(inputs[i]);
+  }
 }
 
 void SwitchActor::ParseReturnInput(const ControlNodeParserPtr &parser) {

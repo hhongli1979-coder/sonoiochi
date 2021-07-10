@@ -1196,8 +1196,11 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
 
   // Build switch actor by switch node and switchlayer node.
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
+    const auto inputs = control_node->cast<CNodePtr>()->inputs();
+
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
-        AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
+        AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer) ||
+        (IsCallNode(control_node) && IsCallNode(inputs[0]))) {
       const auto func_graph = control_node->func_graph();
       const auto branch_id = graph_compiler_info.control_node_parser_->GetBranchIDByControlNode(control_node);
       const auto &actor_name = control_node->DebugString();

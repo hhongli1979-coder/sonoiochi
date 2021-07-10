@@ -454,6 +454,19 @@ std::vector<AnfNodePtr> FetchParameterByControlNode(const std::vector<AnfNodePtr
 }
 }  // namespace
 
+size_t FetchFuncGraphOutputNum(const FuncGraphPtr &func_graph) {
+  const auto &output = func_graph->output();
+  if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
+    return output->cast<CNodePtr>()->inputs().size() - kPartialInputStartPos;
+  } else if (IsValueNode<FuncGraph>(output)) {
+    return 0;
+  } else if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimMakeTuple)) {
+    return output->cast<CNodePtr>()->inputs().size() - kMakeTupleInputStartPos;
+  } else {
+    return 1;
+  }
+}
+
 AnfNodePtr FetchRealOutputByCallNode(const AnfNodePtr &node, std::set<AnfNodePtr> *call_nodes) {
   if (!IsCallNode(node)) {
     return node;
