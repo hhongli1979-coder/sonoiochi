@@ -5944,3 +5944,4 @@ class SearchSorted(PrimitiveWithInfer):
         args = {"sequence_dtype": sequence_dtype, "values_dtype": values_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return mstype.tensor_type(mstype.int32) if self.out_int32 else mstype.tensor_type(mstype.int64)
+               

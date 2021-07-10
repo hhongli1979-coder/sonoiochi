@@ -1625,6 +1625,10 @@ test_case_math_ops = [
 ]
 
 test_case_nn_ops = [
+    ('Roll', {
+        'block': nn.Roll(shift=[1, -2], axis=[0, 1]),
+        'desc_inputs': [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]],
+        'desc_bprop': [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]}),
     ('BiasAdd', {
         'block': P.BiasAdd(),
         'desc_inputs': [[1, 3, 3, 3], [3]],

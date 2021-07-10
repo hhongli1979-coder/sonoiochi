@@ -541,3 +541,4 @@ class AdamWeightDecay(PrimitiveWithInfer):
                 "decay": decay}
         validator.check_scalar_or_tensor_types_same(args, [mstype.float32], self.name, True)
         return var_dtype, m_dtype, v_dtype
+        
