@@ -129,8 +129,6 @@ set(CODER_OPCODERS_SRC
 set(LITE_SRC
         ${LITE_DIR}/src/cxx_api/tensor_utils.cc
         ${LITE_DIR}/src/cxx_api/types.cc
-        ${LITE_DIR}/src/cxx_api/tensor/create_impl.cc
-        ${LITE_DIR}/src/cxx_api/tensor/create_impl_interface.cc
         ${LITE_DIR}/src/cxx_api/tensor/tensor_impl.cc
         ${LITE_DIR}/src/common/file_utils.cc
         ${LITE_DIR}/src/common/graph_util.cc
