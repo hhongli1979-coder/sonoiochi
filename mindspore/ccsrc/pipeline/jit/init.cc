@@ -26,6 +26,7 @@
 #include "utils/summary/event_writer.h"
 #include "utils/config_manager.h"
 #include "utils/mpi/mpi_config.h"
+#include "utils/ms_utils.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/costmodel_context.h"
 #ifdef ENABLE_GPU_COLLECTIVE
@@ -57,6 +58,9 @@ using PSContext = mindspore::ps::PSContext;
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
+  // The OMP_NUM_THREADS has no effect when set in backend, so set it here in advance.
+  mindspore::common::SetOMPThreadNum();
+
   m.doc() = "MindSpore c plugin";
 
   auto fns = mindspore::PybindDefineRegister::AllFuncs();
@@ -367,8 +371,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_share_secrets_ratio", &PSContext::set_share_secrets_ratio,
          "Set threshold count ratio for share secrets round.")
     .def("share_secrets_ratio", &PSContext::share_secrets_ratio, "Get threshold count ratio for share secrets round.")
-    .def("set_get_model_ratio", &PSContext::set_get_model_ratio, "Set threshold count ratio for get model round.")
-    .def("get_model_ratio", &PSContext::get_model_ratio, "Get threshold count ratio for get model round.")
+    .def("set_cipher_time_window", &PSContext::set_cipher_time_window, "Set time window for each cipher round.")
     .def("set_reconstruct_secrets_threshhold", &PSContext::set_reconstruct_secrets_threshhold,
          "Set threshold count for reconstruct secrets round.")
     .def("reconstruct_secrets_threshhold", &PSContext::reconstruct_secrets_threshhold,

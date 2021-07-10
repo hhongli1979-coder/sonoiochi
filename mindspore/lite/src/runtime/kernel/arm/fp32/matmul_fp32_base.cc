@@ -63,7 +63,6 @@ void MatmulFp32BaseCPUKernel::ResizeParameter() {
   // avx is aligned to col_tile_
   params_->col_align_ = UP_ROUND(params_->col_, col_tile_);
 #elif defined(ENABLE_ARM64)
-  // no matter vec_matmul_ or not, use col_tile_ to get col_align_
   params_->col_align_ = vec_matmul_ ? params_->col_ : UP_ROUND(params_->col_, col_tile_);
 #else
   params_->col_align_ = vec_matmul_ ? params_->col_ : UP_ROUND(params_->col_, col_tile_);

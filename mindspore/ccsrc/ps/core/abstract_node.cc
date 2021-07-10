@@ -449,7 +449,7 @@ bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client) {
   heartbeat_message.set_node_id(node_info_.node_id_);
 
   if (!SendMessageSync(client, meta, Protos::PROTOBUF, heartbeat_message.SerializeAsString().data(),
-                       heartbeat_message.ByteSizeLong())) {
+                       heartbeat_message.ByteSizeLong(), kCommTimeoutInSeconds)) {
     MS_LOG(WARNING) << "The node id:" << node_info_.node_id_ << " Send heartbeat timeout!";
     return false;
   }
@@ -586,7 +586,6 @@ void AbstractNode::ProcessSendMetadata(std::shared_ptr<TcpConnection> conn, std:
 
   std::lock_guard<std::mutex> lock(client_mutex_);
   connected_nodes_.clear();
-  MS_LOG(INFO) << "The current cluster state:" << CommUtil::ClusterStateToString(current_cluster_state_);
 }
 
 void AbstractNode::ProcessFinish(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,

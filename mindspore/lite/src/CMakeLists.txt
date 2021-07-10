@@ -26,15 +26,20 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
     endif()
+else()
+    if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+        -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+        -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
+    endif()
 endif()
 
-if(TARGET_HIMIX200)
-    set(API_SRC)
-else()
-    set(API_SRC
+set(API_SRC
         ${CORE_DIR}/utils/status.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
@@ -42,7 +47,6 @@ else()
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
         )
-endif()
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})

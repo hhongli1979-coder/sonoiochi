@@ -168,6 +168,10 @@ void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const 
   MS_EXCEPTION_IF_NULL(graph);
   const std::vector<CNodePtr> &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::IsControlOpExecInBackend(kernel)) {
+      continue;
+    }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto output_sizes = kernel_mod->GetOutputSizeList();
@@ -190,6 +194,10 @@ void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, con
   MS_EXCEPTION_IF_NULL(graph);
   const std::vector<CNodePtr> &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::IsControlOpExecInBackend(kernel)) {
+      continue;
+    }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
@@ -371,10 +379,6 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, const
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->OptimizeSingleOpGraph(graph);
 
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpHideNopNode(graph);
-  session_->RunOpRemoveNopNode(graph);
-
   // Generate 'KernelMod' for kernel in graph.
   device_context->CreateKernel(graph->execution_order());
 
@@ -436,6 +440,16 @@ void GraphCompiler::GetSingleOpInputTensors(const CNodePtr &kernel,
                                             InputTensorInfo *input_tensor_info) {
   MS_EXCEPTION_IF_NULL(session_);
   session_->GetOpInputTensors(kernel, op_output, parameter_index, graph_inputs, input_tensor_info);
+}
+
+TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
+                                                       const std::map<KernelWithIndex, TensorPtr> &op_output,
+                                                       const std::map<AnfNodePtr, size_t> &parameter_index,
+                                                       const std::vector<TensorPtr> &graph_inputs,
+                                                       InputTensorInfo *input_tensor_info, size_t input_index) {
+  MS_EXCEPTION_IF_NULL(session_);
+  return session_->GetOpInputTensorByIndex(kernel, op_output, parameter_index, graph_inputs, input_tensor_info,
+                                           input_index);
 }
 
 void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,

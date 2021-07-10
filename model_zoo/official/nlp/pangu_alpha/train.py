@@ -44,12 +44,13 @@ class LossCallBack(Callback):
     If the loss in NAN or INF terminating training.
     """
 
-    def __init__(self, dataset_size=-1, local_rank=0, has_trained_epoch=0, has_trained_step=0):
+    def __init__(self, dataset_size=-1, local_rank=0, has_trained_epoch=0, has_trained_step=0, micro_size=1):
         super(LossCallBack, self).__init__()
         self._dataset_size = dataset_size
         self.local_rank = local_rank
         self.has_trained_epoch = has_trained_epoch
         self.has_trained_step = has_trained_step
+        self.micro_size = micro_size
         print("load has trained epoch :{} and step: {}".format(has_trained_epoch, has_trained_step), flush=True)
 
     def step_end(self, run_context):
@@ -63,9 +64,10 @@ class LossCallBack(Callback):
             if percent == 0:
                 epoch_num -= 1
             date = time.asctime(time.localtime(time.time()))
+            loss_value = cb_params.net_outputs[0].asnumpy() / self.micro_size
             print("time: {} local_rank: {}, epoch: {}, step: {}, output is {}, overflow is {}, scale is {}".
                   format(date, int(self.local_rank), int(epoch_num) + int(self.has_trained_epoch),
-                         cb_params.cur_step_num + int(self.has_trained_step), cb_params.net_outputs[0].asnumpy(),
+                         cb_params.cur_step_num + int(self.has_trained_step), loss_value,
                          cb_params.net_outputs[1].asnumpy(), cb_params.net_outputs[2].asnumpy()))
 
 
@@ -78,26 +80,23 @@ def run_train(args_opt):
     r"""
     The main training process.
     """
-    device_id = int(os.getenv('DEVICE_ID'))
     # Set execution mode
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend",
-                        device_id=device_id)
+                        device_target=args_opt.device_target)
     context.set_context(variable_memory_max_size="30GB")
     # Set parallel context
     if args_opt.distribute == "true":
         D.init()
         device_num = D.get_group_size()
         rank = D.get_rank()
-        print("device_id is {}, rank_id is {}, device_num is {}".format(
-            device_id, rank, device_num))
+        print("rank_id is {}, device_num is {}".format(rank, device_num))
 
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(
             parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
             gradients_mean=False,
-            device_num=device_num,
             full_batch=bool(args_opt.full_batch),
+            strategy_ckpt_load_file=args_opt.strategy_load_ckpt_path,
             enable_parallel_optimizer=bool(args_opt.optimizer_shard))
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
@@ -105,7 +104,7 @@ def run_train(args_opt):
     else:
         rank = 0
         device_num = 1
-
+    context.set_context(save_graphs=False, save_graphs_path="./graphs_of_device_id_" + str(rank))
     # copy data from the cloud to the /cache/Data
     cache_url = '/cache/Data/'
     if args_opt.offline:
@@ -131,6 +130,7 @@ def run_train(args_opt):
         stage_num=args_opt.stage_num,
         micro_size=args_opt.micro_size,
         eod_reset=bool(args_opt.eod_reset),
+        load_ckpt_path=args_opt.load_ckpt_path,
         param_init_type=mstype.float32 if args_opt.param_init_type == 'fp32' else mstype.float16,
         word_emb_dp=bool(args_opt.word_emb_dp))
     print("===config is: ", config, flush=True)
@@ -187,6 +187,17 @@ def run_train(args_opt):
         pangu_alpha_with_loss, optimizer=optimizer, scale_update_cell=update_cell, enable_global_norm=True,
         config=config)
     model = Model(pangu_alpha_with_grads)
+    if args_opt.incremental_training:
+        from mindspore.train.serialization import load_distributed_checkpoint
+        strategy = model.infer_train_layout(train_dataset=ds, sink_size=callback_size)
+        print("======start load_distributed checkpoint", flush=True)
+        # For 2.6B and 13B models, the number of ckpt files is 512.
+        ckpt_name = 'filerted'
+        ckpt_file_list = [os.path.join(args_opt.load_ckpt_path, f"{ckpt_name}_{ckpt_rank}.ckpt") for ckpt_rank in
+                          range(0, 512)]
+        print(f"Loading from path {ckpt_file_list[0]}", flush=True)
+        # Load checkpoint files
+        load_distributed_checkpoint(model.train_network, ckpt_file_list, strategy)
     print("Dataset size: {}, actual_epoch_num: {}".format(ds.get_dataset_size(), actual_epoch_num), flush=True)
     model.train(actual_epoch_num, ds, callbacks=callback, sink_size=callback_size, dataset_sink_mode=True)
 
@@ -194,20 +205,20 @@ def run_train_pipeline(args_opt):
     r"""
     The main training process in pipeline.
     """
-    device_id = int(os.getenv("DEVICE_ID"))
-    context.set_context(save_graphs=False, mode=context.GRAPH_MODE, device_target="Ascend", device_id=device_id)
+    context.set_context(save_graphs=False, mode=context.GRAPH_MODE, device_target=args_opt.device_target)
     context.set_context(variable_memory_max_size="31GB")
     if args_opt.distribute == "true":
         D.init()
         device_num = D.get_group_size()
         rank_id = D.get_rank()
+        print("rank_id is {}, device_num is {}".format(rank_id, device_num))
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(
             parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
             gradients_mean=False,
-            device_num=device_num,
             full_batch=bool(args_opt.full_batch),
             loss_repeated_mean=True,
+            device_num=device_num,
             enable_parallel_optimizer=bool(args_opt.optimizer_shard),
             pipeline_stages=args_opt.stage_num)
         set_algo_parameters(elementwise_op_strategy_follow=True)
@@ -268,20 +279,16 @@ def run_train_pipeline(args_opt):
         optimizer = nn.Lamb(group_params, learning_rate=lr)
     else:
         optimizer = nn.AdamWeightDecay(group_params, learning_rate=lr, beta1=0.9, beta2=0.95, eps=1e-8)
-    if context.get_auto_parallel_context("full_batch"):
-        ds = create_dataset(config.batch_size, data_path=cache_url, eod_reset=True,
-                            data_start_index=0, full_batch=True, column_name=args_opt.data_column_name)
-    else:
-        if batch_size % stage_device_num != 0:
-            raise ValueError("Batch_size should be divisible by device_num")
-        ds = create_dataset(config.batch_size, data_path=cache_url, device_num=stage_device_num,
-                            rank=rank_id, eod_reset=True, data_start_index=0, full_batch=False,
-                            column_name=args_opt.data_column_name)
+
+    ds = create_dataset(config.batch_size, data_path=cache_url, device_num=stage_device_num,
+                        rank=rank_id % stage_device_num, eod_reset=True, data_start_index=0,
+                        full_batch=context.get_auto_parallel_context("full_batch"),
+                        column_name=args_opt.data_column_name)
     epoch_num = args_opt.epoch_size
     step_per_epoch = ds.get_dataset_size()
     callback_size = args_opt.sink_size
     actual_epoch_num = int(epoch_num * step_per_epoch / callback_size)
-    callback = [TimeMonitor(callback_size), LossCallBack(callback_size, rank_id, config.stage_num)]
+    callback = [TimeMonitor(callback_size), LossCallBack(callback_size, rank_id, micro_size=config.micro_size)]
     loss_scale_value = math.pow(2, 32)
     update_cell = DynamicLossScaleUpdateCell(loss_scale_value=loss_scale_value, scale_factor=2, scale_window=1000)
     pangu_alpha_with_grads = PanguAlphaTrainPipelineWithLossScaleCell(
