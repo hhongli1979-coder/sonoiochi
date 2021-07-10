@@ -33,7 +33,7 @@ from ..cell import Cell
 from .activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
-           'Tril', 'Triu', 'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer']
+           'Tril', 'Triu', 'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Roll']
 
 
 class L1Regularizer(Cell):
@@ -1355,3 +1355,78 @@ class MatrixSetDiag(Cell):
         assist = _get_matrix_diag_part_assist(x_shape, x_dtype)
         out_matrix_set_diag = self.matrix_set_diag(input_x, diagonal, assist)
         return out_matrix_set_diag
+
+
+class Roll(Cell):
+    """
+    Rolls the elements of a tensor along an axis.
+
+    The elements are shifted positively (towards larger indices) by the offset of `shift` along the dimension of `axis`. 
+    Negative `shift` values will shift elements in the opposite direction. Elements that roll passed the last position 
+    will wrap around to the first and vice versa. Multiple shifts along multiple axes may be specified.
+
+    Args:
+        shift (Union[list(int), tuple(int), int]): Specifies the number of places by which elements are shifted 
+            positively (towards larger indices) along the specified dimension.Negative shifts will roll the elements in 
+            the opposite direction.
+        axis (Union[list(int), tuple(int), int]): Specifies the dimension indexes of shape to be rolled.
+    
+    Inputs:
+        - **input_x** (Tensor) - Input tensor.
+    
+    Outputs:
+        Tensor, has the same shape and type as `input_x`.
+    
+    Raises:
+        TypeError: If `shift` is not an int, a tuple or a list.
+        TypeError: If `axis` is not an int, a tuple or a list.
+        TypeError: If element of `shift` is not an int.
+        TypeError: If element of `axis` is not an int.
+        ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
+        ValueError: If shape of `shift` is not equal to shape of `axis`.
+    
+    Supported Platforms:
+        ``Ascend``
+    
+    Examples:
+        >>> input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
+        >>> op = nn.Roll(shift=2, axis=0)
+        >>> output = op(input_x)
+        >>> print(output)
+        [3, 4, 0, 1, 2]
+
+        >>> input_x = Tensor(np.array([[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]).astype(np.float32))
+        >>> op = nn.Roll(shift=[1, -2], axis=[0, 1])
+        >>> output = op(input_x)
+        >>> print(output)
+        [[7, 8, 9, 5, 6],
+         [2, 3, 4, 0, 1]]
+    """
+
+    def __init__(self, shift, axis):
+        """Initialize Roll"""
+        super(Roll, self).__init__()
+        self.shift = shift
+        self.axis = axis
+        self.param = []
+
+        if type(self.axis) not in [list, tuple]:
+            self.param.append((self.shift, self.axis))
+        else:
+            for idx, _ in enumerate(self.axis):
+                self.param.append((self.shift[idx], self.axis[idx]))
+
+    def construct(self, input_x):
+        dim_list = []
+        for i in range(len(input_x.shape)):
+            dim_list.append(i)
+
+        for single_shift, single_axis in self.param:
+            transpose_perm = dim_list
+            transpose_perm[0], transpose_perm[single_axis] = single_axis, 0
+            op_roll = inner.Roll(shift=single_shift, axis=0)
+
+            input_x = input_x.transpose(transpose_perm)
+            input_x = op_roll(input_x)
+            input_x = input_x.transpose(transpose_perm)
+        return input_x
