@@ -1199,7 +1199,7 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
     if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
         AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
       const auto func_graph = control_node->func_graph();
-      const auto branch_id = graph_compiler_info.control_node_parser_->GetBranchIDByFuncGraph(func_graph);
+      const auto branch_id = graph_compiler_info.control_node_parser_->GetBranchIDByControlNode(control_node);
       const auto &actor_name = control_node->DebugString();
       auto switch_actor = std::make_shared<SwitchActor>(actor_name, graph_compiler_info.device_contexts_[0],
                                                         control_node->cast<CNodePtr>(), branch_id, false);
@@ -1274,14 +1274,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         parameters.push_back({parameter, 0});
       }
 
-      const auto branch_id = parser->GetBranchIDByFuncGraph(func_graph);
-
       const auto &output_switch_actor = FetchActor(return_node->DebugString());
       MS_EXCEPTION_IF_NULL(output_switch_actor);
       const auto &output_switch_aid = output_switch_actor->GetAID();
 
       auto gather_actor =
-        std::make_shared<GatherActor>(actor_name, parameters, true, output_switch_aid, AID(), branch_id);
+        std::make_shared<GatherActor>(actor_name, parameters, true, output_switch_aid, AID(), kInvalidBranchID);
       gather_actor->FetchBackendInputNode(func_graph, graph_compiler_info.control_node_parser_);
       InsertActor(gather_actor.get());
       gather_actors.emplace_back(gather_actor);
@@ -1305,7 +1303,7 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
       auto func_graph = control_node->func_graph();
       auto actor_name = control_node->DebugString();
-      const auto branch_id = parser->GetBranchIDByFuncGraph(func_graph);
+      const auto branch_id = parser->GetBranchIDByControlNode(control_node);
       const auto &to_func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
       const auto &to_actor = FetchActor(to_func_graph->ToString());
       auto gather_actor =
@@ -2218,11 +2216,11 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
     MS_EXCEPTION_IF_NULL(switch_actor);
     const size_t branch_index = switch_actor->branch_id_to_index_.size();
 
-    const auto &func_graph_to_branch_id = parser->func_graph_to_branch_id_;
-    const auto &iter = func_graph_to_branch_id.find(from_func_graph);
+    const auto &call_node_to_branch_id = parser->control_node_to_branch_id_;
+    const auto &iter = call_node_to_branch_id.find(cnode);
 
     int branch_id = kMainBranchID;
-    if (iter != func_graph_to_branch_id.end()) {
+    if (iter != call_node_to_branch_id.end()) {
       branch_id = iter->second;
     }
     if (switch_actor->branch_id_to_index_.find(branch_id) != switch_actor->branch_id_to_index_.end()) {

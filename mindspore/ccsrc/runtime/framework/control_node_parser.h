@@ -100,7 +100,7 @@ class ControlNodeParser {
   DeviceContext *GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node);
 
   // Get the branch id corresponding to funcgraph.
-  int GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph);
+  int GetBranchIDByControlNode(const AnfNodePtr &node);
 
   // Get the number of calls to funcgraph
   size_t GetCallNumByFuncGraph(const FuncGraphPtr &func_graph);
@@ -215,7 +215,7 @@ class ControlNodeParser {
   // different places. Therefore, a branch id is created for each funcgraph. When funcgraph is called, the branch
   // id needs to be sent to the gather actor corresponding to the funcgraph, and the gather will send the branch id
   // to its output switch actor.
-  std::unordered_map<FuncGraphPtr, int> func_graph_to_branch_id_;
+  std::unordered_map<AnfNodePtr, int> control_node_to_branch_id_;
 
   // host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
   // When initializing the weights, all related weights need to be recorded as the same device tensor.

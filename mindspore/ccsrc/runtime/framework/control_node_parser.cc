@@ -736,13 +736,13 @@ std::set<KernelWithIndex> ControlNodeParser::FetchBackendInputNodeByFrontNode(co
   return results;
 }
 
-int ControlNodeParser::GetBranchIDByFuncGraph(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
+int ControlNodeParser::GetBranchIDByControlNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
 
-  if (func_graph_to_branch_id_.find(func_graph) == func_graph_to_branch_id_.end()) {
-    MS_LOG(EXCEPTION) << "Invalid branch id for funcgraph:" << func_graph->ToString();
+  if (control_node_to_branch_id_.find(node) == control_node_to_branch_id_.end()) {
+    MS_LOG(EXCEPTION) << "Invalid branch id for call node:" << AnfAlgo::GetNodeDebugString(node);
   }
-  return func_graph_to_branch_id_[func_graph];
+  return control_node_to_branch_id_[node];
 }
 
 bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
@@ -1088,9 +1088,13 @@ void ControlNodeParser::CreateBranchIDForFuncGraph(const std::vector<AnfNodePtr>
 
   for (const auto &control_node : control_nodes) {
     // Root funcgraph does not need to create a gather actor.
-    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
-      auto func_graph = control_node->func_graph();
-      func_graph_to_branch_id_[func_graph] = branch_id++;
+    if (IsCallNode(control_node)) {
+      const auto &inputs = control_node->cast<CNodePtr>()->inputs();
+      if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch) ||
+          AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
+        control_node_to_branch_id_[inputs[0]] = branch_id;
+      }
+      control_node_to_branch_id_[control_node] = branch_id++;
     }
   }
 }
