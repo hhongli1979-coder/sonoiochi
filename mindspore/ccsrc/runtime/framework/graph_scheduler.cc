@@ -2203,6 +2203,9 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
 void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_with_index,
                                               const ControlNodeParserPtr &parser, const FuncGraphPtr &from_func_graph,
                                               OpActor<DeviceTensor> *to_actor, const size_t to_index) {
+  MS_LOG(WARNING) << "hello boy ******************************** link data arrow from call node:"
+                  << AnfAlgo::GetNodeDebugString(call_node_with_index.first) << " to actor:" << to_actor->GetAID()
+                  << " to index:" << to_index;
   // Fetch all the funcgraph that call node would call.
   const auto cnode = call_node_with_index.first->cast<CNodePtr>();
   std::vector<FuncGraphPtr> func_graphs = FetchFuncGraphbyCallNode(cnode);
@@ -2216,11 +2219,11 @@ void GraphScheduler::LinkDataArrowByCallInput(const KernelWithIndex &call_node_w
     MS_EXCEPTION_IF_NULL(switch_actor);
     const size_t branch_index = switch_actor->branch_id_to_index_.size();
 
-    const auto &call_node_to_branch_id = parser->control_node_to_branch_id_;
-    const auto &iter = call_node_to_branch_id.find(cnode);
+    const auto &control_node_to_branch_id_ = parser->control_node_to_branch_id_;
+    const auto &iter = control_node_to_branch_id_.find(cnode);
 
     int branch_id = kMainBranchID;
-    if (iter != call_node_to_branch_id.end()) {
+    if (iter != control_node_to_branch_id_.end()) {
       branch_id = iter->second;
     }
     MS_LOG(WARNING) << "hello boy ******************************** link branch arrow for switch actor,call node:"
