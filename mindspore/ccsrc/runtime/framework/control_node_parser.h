@@ -74,7 +74,7 @@ KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const 
 FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node);
 
 // Find all funcgraphs that the call node will call.
-std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node);
+std::set<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node);
 
 // Get parameters in kernel graph.
 std::vector<KernelWithIndex> FetchParameterbyKernelGraph(const KernelGraphPtr &graph);

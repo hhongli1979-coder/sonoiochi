@@ -513,8 +513,8 @@ std::vector<KernelWithIndex> FetchAllRealInputNodeByParameter(const KernelWithIn
   return parameters;
 }
 
-std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
-  std::vector<FuncGraphPtr> func_graphs;
+std::set<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
+  std::set<FuncGraphPtr> func_graphs;
   if (!node->isa<CNode>()) {
     return func_graphs;
   }
@@ -526,9 +526,9 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
     if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
       for (size_t i = kSwitchTrueBranchPos; i < cnode_inputs.size(); ++i) {
         if (IsPrimitiveCNode(cnode_inputs[i], prim::kPrimPartial)) {
-          func_graphs.emplace_back(GetFuncGraphFromPartial(cnode_inputs[i]));
+          func_graphs.insert(GetFuncGraphFromPartial(cnode_inputs[i]));
         } else if (IsValueNode<FuncGraph>(cnode_inputs[i])) {
-          func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(cnode_inputs[i]));
+          func_graphs.insert(GetValueNode<FuncGraphPtr>(cnode_inputs[i]));
         }
       }
     } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitchLayer) &&
@@ -537,16 +537,16 @@ std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node) {
 
       for (size_t i = kMakeTupleInputStartPos; i < tuple_inputs.size(); ++i) {
         if (AnfAlgo::CheckPrimitiveType(tuple_inputs[i], prim::kPrimPartial)) {
-          func_graphs.emplace_back(GetFuncGraphFromPartial(tuple_inputs[i]));
+          func_graphs.insert(GetFuncGraphFromPartial(tuple_inputs[i]));
         } else if (IsValueNode<FuncGraph>(tuple_inputs[i])) {
-          func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
+          func_graphs.insert(GetValueNode<FuncGraphPtr>(tuple_inputs[i]));
         }
       }
     } else {
       MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
     }
   } else if (call_inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(call_inputs[0])) {
-    func_graphs.emplace_back(GetValueNode<FuncGraphPtr>(call_inputs[0]));
+    func_graphs.insert(GetValueNode<FuncGraphPtr>(call_inputs[0]));
   } else {
     MS_LOG(EXCEPTION) << "Unable to identify call node" << node->DebugString();
   }
