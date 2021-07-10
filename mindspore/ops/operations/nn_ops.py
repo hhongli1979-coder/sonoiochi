@@ -287,6 +287,45 @@ class Softmax(Primitive):
             validator.check_value_type("item of axis", item, [int], self.name)
 
 
+class LogSpace(PrimitiveWithInfer):
+    r"""
+    LogSpace function.
+
+    Creates a one-dimensional set tensor. the values are:
+
+    .. math::
+        \text { (base } \left.^{\text {start }}, \text { base }^{\left(\text {start }+
+        \frac{\text { end-start }}{\text { steps }-1}\right)}, \ldots,
+        \text { base }^{\left(\text {start }+(\text { steps }-2) *
+        \frac{\text { end-start }}{\text { steps }-1}\right)}, \text { base }^{\text {end }}\right),
+
+    Inputs:
+        - **start** (Tensor) - A scalar Tensor. The first number in the sequence. It must is float32.
+        - **end** (Tensor) - A scalar Tensor. Upper limit of the sequence, exclusive. It must is float32.
+        - **steps** (Tensor) - A scalar Tensor. The number of sample points. It must is int.
+        - **base** (Tensor) - A scalar Tensor. The base of the exponetial function. It must is float32.
+        - **dtype** (Tensor) - A scalar Tensor. The data type of output. It must is int.
+
+    Outputs:
+        Tensor, with the same type and shape as the logits.
+
+    Raises:
+        TypeError: If `steps` or `dtype` is not an int.
+        TypeError: If `start`, `end` or  `base` is not an float.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['start', 'end', 'steps', 'base', 'dtype'], outputs=['output'])
+        """Initialize LogSpace."""
+
+
 class LogSoftmax(Primitive):
     r"""
     Log Softmax activation function.

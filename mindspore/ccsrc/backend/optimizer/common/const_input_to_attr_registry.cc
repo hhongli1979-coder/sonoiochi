@@ -42,6 +42,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimCentralization->name(), {1});
   Register(prim::kPrimGather->name(), {2});
   Register(prim::kPrimGatherD->name(), {1});
+  Register(prim::kPrimLogSpace->name(), {0, 1, 2, 3, 4});
   Register(prim::kPrimEmbeddingLookup->name(), {2, 3, 4, 5});
   Register(prim::kPrimEmbeddingLookupCommGrad->name(), {1});
   Register(prim::kPrimSubscalar->name(), {1});
