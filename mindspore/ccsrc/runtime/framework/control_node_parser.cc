@@ -1093,7 +1093,11 @@ void ControlNodeParser::CreateBranchIDForFuncGraph(const std::vector<AnfNodePtr>
       if (AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitch) ||
           AnfAlgo::CheckPrimitiveType(inputs[0], prim::kPrimSwitchLayer)) {
         control_node_to_branch_id_[inputs[0]] = branch_id;
+        MS_LOG(WARNING) << "hello boy ***************************************** create branch id for node:"
+                        << AnfAlgo::GetNodeDebugString(inputs[0]) << " branch id:" << branch_id;
       }
+      MS_LOG(WARNING) << "hello boy ***************************************** create branch id for node:"
+                      << AnfAlgo::GetNodeDebugString(control_node) << " branch id:" << branch_id;
       control_node_to_branch_id_[control_node] = branch_id++;
     }
   }
