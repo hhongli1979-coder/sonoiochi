@@ -36,6 +36,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/agnews_node.h"
 
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
@@ -236,6 +237,18 @@ PYBIND_REGISTER(TextFileNode, 2, ([](const py::module *m) {
                       THROW_IF_ERROR(textfile_node->ValidateParams());
                       return textfile_node;
                     }));
+                }));
+
+PYBIND_REGISTER(AGNEWSNode, 2, ([](const py::module *m) {
+                  (void)py::class_<AGNEWSNode, DatasetNode, std::shared_ptr<AGNEWSNode>>(*m, "AGNEWSNode",
+                                                                                         "to create a AGNEWSNode")
+                      .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                       int32_t num_shards, int32_t shard_id) {
+                        auto agnews = std::make_shared<AGNEWSNode>(dataset_dir, num_samples, toShuffleMode(shuffle),
+                                                                   usage, num_shards, shard_id, nullptr);
+                        THROW_IF_ERROR(agnews->ValidateParams());
+                        return agnews;
+                      }));
                 }));
 
 PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
