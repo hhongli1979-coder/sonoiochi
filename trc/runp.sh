@@ -31,7 +31,7 @@ if [ "$?" != "0" ]; then
 echo "copy failed"
 exit 1
 fi
-${base}/trc/check_time.sh -e 1 -t 1 -m $1 $2 $3
+${base}/trc/check_time.sh -e 1 -t 1 -m $@
 exit 0
 
 

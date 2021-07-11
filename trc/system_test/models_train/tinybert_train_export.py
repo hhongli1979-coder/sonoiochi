@@ -14,9 +14,10 @@ sys.path.append('../utils')
 
 model_zoo_path = os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path)
+sys.path.append(model_zoo_path+'/official/nlp/tinybert')
 
 from train_utils import saveInOut, TrainWrap, saveT, setupBertGradPrint
-from official.nlp.tinybert.src.gd_config import bert_student_net_cfg
+from official.nlp.tinybert.src.model_utils.config import config as args_opt, common_cfg, bert_teacher_net_cfg, bert_student_net_cfg
 from official.nlp.tinybert.src.tinybert_model import TinyBertModel
 
 class BertNetworkWithLoss_gd(M.nn.Cell):

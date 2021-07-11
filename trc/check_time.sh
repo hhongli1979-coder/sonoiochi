@@ -44,7 +44,8 @@ adb_cmd=$(cat <<-ENDM
         --layerCheckSum=false \
 	      --enableFp16=${enableFp16} \
         --inferenceFile="${inference}" \
-        --numThreads=${threads}
+        --numThreads=${threads} \
+        --lossName=${loss_name}
 ENDM
    )
 echo ${adb_cmd}
