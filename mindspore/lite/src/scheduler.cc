@@ -278,6 +278,12 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   parameter->quant_type_ = node->quant_type_;
   parameter->thread_num_ = context_->thread_num_;
 
+  auto old_parameter = op_parameters_[node->output_indices_.at(0)];
+  if (old_parameter != nullptr) {
+    free(old_parameter);
+    old_parameter = nullptr;
+  }
+
   op_parameters_[node->output_indices_.at(0)] = parameter;
   if (IsCallNode(primitive)) {
     return InferCallShape(node);
