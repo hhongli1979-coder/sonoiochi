@@ -43,6 +43,10 @@ class FillCPUKernel : public InnerKernel {
   float src_data_ = 0.0f;
   float *out_ptr_ = nullptr;
   int int32_src_data_ = 0;
+#ifdef ENABLE_ARM
+  float16_t *fp16_out_ptr_ = nullptr;
+  float16_t fp16_src_data_ = 0.0f;
+#endif
   int *int32_out_ptr_ = nullptr;
   int thread_count_ = 1;
 };

@@ -25,6 +25,9 @@ extern "C" {
 #endif
 int FillFp32(float *output, int size, float data);
 int FillInt32(int *output, int size, int data);
+#ifdef ENABLE_ARM
+int FillFp16(float16_t *output, int size, float16_t data);
+#endif
 #ifdef __cplusplus
 }
 #endif

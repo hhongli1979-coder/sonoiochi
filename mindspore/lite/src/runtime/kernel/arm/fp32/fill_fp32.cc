@@ -55,6 +55,10 @@ int FillCPUKernel::DoFill(int task_id) {
     ret = FillFp32(out_ptr_ + offset, size, src_data_);
   } else if (input_tensor->data_type() == kNumberTypeInt32 || input_tensor->data_type() == kNumberTypeInt) {
     ret = FillInt32(int32_out_ptr_ + offset, size, int32_src_data_);
+#ifdef ENABLE_ARM
+  } else if (input_tensor->data_type() == kNumberTypeFloat16) {
+    ret = FillFp16(fp16_out_ptr_ + offset, size, fp16_src_data_);
+#endif
   } else {
     return RET_ERROR;
   }
@@ -86,6 +90,12 @@ int FillCPUKernel::Run() {
     auto fill_data = reinterpret_cast<int *>(fill_input->MutableData());
     int32_src_data_ = fill_data[0];
     int32_out_ptr_ = reinterpret_cast<int *>(output->MutableData());
+#ifdef ENABLE_ARM
+  } else if (fill_input->data_type() == kNumberTypeFloat16) {
+    auto fill_data = reinterpret_cast<float16_t *>(fill_input->MutableData());
+    fp16_src_data_ = fill_data[0];
+    fp16_out_ptr_ = reinterpret_cast<float16_t *>(output->MutableData());
+#endif
   } else {
     MS_LOG(ERROR) << "unsupported fill data type " << fill_input->data_type();
     return RET_ERROR;
@@ -100,4 +110,5 @@ int FillCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Fill, LiteKernelCreator<FillCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Fill, LiteKernelCreator<FillCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Fill, LiteKernelCreator<FillCPUKernel>)
 }  // namespace mindspore::kernel

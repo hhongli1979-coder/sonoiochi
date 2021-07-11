@@ -22,6 +22,9 @@
 #include <functional>
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
+#ifdef ENABLE_ARM
+#include <arm_neon.h>
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -258,9 +261,11 @@ std::string Tensor::ToString() const {
     case kNumberTypeFloat32: {
       oss << DataToString<float>(this->data_c(), this->ElementsNum());
     } break;
+#ifdef ENABLE_ARM
     case kNumberTypeFloat16: {
-      oss << DataToString<int16_t>(this->data_c(), this->ElementsNum());
+      oss << DataToString<float16_t>(this->data_c(), this->ElementsNum());
     } break;
+#endif
     case kNumberTypeInt32: {
       oss << DataToString<int32_t>(this->data_c(), this->ElementsNum());
     } break;
