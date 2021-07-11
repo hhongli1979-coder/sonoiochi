@@ -338,8 +338,8 @@ class EmbeddingLookup(Cell):
                 return
             enable_ps = _get_ps_context("enable_ps")
             if not enable_ps:
-                logger.warning("The configuration of 'vocab_cache_size' is valid only in parameter server trainning "
-                               "mode, current mode is not parameter server trainning mode, so it will be ignored.")
+                logger.warning("The configuration of 'vocab_cache_size' is valid only in parameter server training "
+                               "mode, current mode is not parameter server training mode, so it will be ignored.")
                 return
             parallel_mode = _get_parallel_mode()
             is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
