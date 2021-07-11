@@ -80,6 +80,7 @@ class RepeatDataset;
 class SkipDataset;
 class TakeDataset;
 class ZipDataset;
+class AGNEWSDataset;
 
 /// \class Dataset datasets.h
 /// \brief A base class to represent a dataset in the data pipeline.
@@ -95,55 +96,55 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   /// \brief Destructor
   ~Dataset() = default;
 
-  /// \brief Get the dataset size
+  /// \brief Gets the dataset size
   /// \param[in] estimate This is only supported by some of the ops and it's used to speed up the process of getting
   ///     dataset size at the expense of accuracy.
   /// \return Dataset size. If failed, return -1.
   int64_t GetDatasetSize(bool estimate = false);
 
-  /// \brief Get the output type
+  /// \brief Gets the output type
   /// \return A vector contains output DataType of dataset. If failed, return an empty vector.
   std::vector<mindspore::DataType> GetOutputTypes();
 
-  /// \brief Get the output shape
+  /// \brief Gets the output shape
   /// \return A vector contains output TensorShape of dataset. If failed, return an empty vector.
   std::vector<std::vector<int64_t>> GetOutputShapes();
 
-  /// \brief Get the batch size
+  /// \brief Gets the batch size
   /// \return Batch size configuration of dataset.
   int64_t GetBatchSize();
 
-  /// \brief Get the repeat count
+  /// \brief Gets the repeat count
   /// \return Repeat count configuration of dataset.
   int64_t GetRepeatCount();
 
-  /// \brief Get the number of classes
+  /// \brief Gets the number of classes
   /// \return Number of classes of dataset. If failed, return -1.
   int64_t GetNumClasses();
 
-  /// \brief Get the column names
+  /// \brief Gets the column names
   /// \return A vector contains all column names of dataset. If failed, return an empty vector.
   std::vector<std::string> GetColumnNames() { return VectorCharToString(GetColumnNamesCharIF()); }
 
-  /// \brief Get the class indexing
+  /// \brief Gets the class indexing
   /// \return A map of ClassIndexing of dataset. If failed, return an empty map.
   std::vector<std::pair<std::string, std::vector<int32_t>>> GetClassIndexing() {
     return ClassIndexCharToString(GetClassIndexingCharIF());
   }
 
-  /// \brief Function to set runtime number of workers.
+  /// \brief Setter function for runtime number of workers.
   /// \param[in] num_workers The number of threads in this operator.
   /// \return Shared pointer to the original object.
   std::shared_ptr<Dataset> SetNumWorkers(int32_t num_workers);
 
-  /// \brief A Function to create an PullBasedIterator over the Dataset.
+  /// \brief Function to create an PullBasedIterator over the Dataset.
   /// \param[in] columns List of columns to be used to specify the order of columns.
   /// \return Shared pointer to the Iterator.
   std::shared_ptr<PullIterator> CreatePullBasedIterator(std::vector<std::vector<char>> columns = {});
 
   /// \brief Function to create an Iterator over the Dataset pipeline.
   /// \param[in] columns List of columns to be used to specify the order of columns.
-  /// \param[in] num_epochs Number of epochs to run through the pipeline (default=-1, which means infinite epochs).
+  /// \param[in] num_epochs Number of epochs to run through the pipeline, default -1 which means infinite epochs.
   ///     An empty row is returned at the end of each epoch.
   /// \return Shared pointer to the Iterator.
   std::shared_ptr<Iterator> CreateIterator(std::vector<std::string> columns = {}, int32_t num_epochs = -1) {
@@ -674,8 +675,7 @@ class ZipDataset : public Dataset {
 
 /// \brief Function to create a SchemaObj.
 /// \param[in] schema_file Path of schema file.
-/// \note The reason for using this API is that std::string will be constrained by the
-///    compiler option '_GLIBCXX_USE_CXX11_ABI' while char is free of this restriction.
+/// \note This API exists because std::string will constrained by ABI compile option while char don't.
 /// \return Shared pointer to the current schema.
 std::shared_ptr<SchemaObj> SchemaCharIF(const std::vector<char> &schema_file);
 
@@ -1013,7 +1013,7 @@ inline std::shared_ptr<CocoDataset> Coco(const std::string &dataset_dir, const s
 /// \param[in] annotation_file Path to the annotation json.
 /// \param[in] task Set the task type of reading coco data, now support 'Detection'/'Stuff'/'Panoptic'/'Keypoint'.
 /// \param[in] decode Decode the images after reading.
-/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset..
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \param[in] extra_metadata Flag to add extra meta-data to row. (default=false)
 /// \return Shared pointer to the CocoDataset.
@@ -1112,7 +1112,7 @@ class ImageFolderDataset : public Dataset {
 /// \brief Function to create an ImageFolderDataset.
 /// \note A source dataset that reads images from a tree of directories.
 ///     All images within one folder have the same label.
-///     The generated dataset has two columns ["image", "label"].
+///     The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset.
 /// \param[in] decode A flag to decode in ImageFolder.
 /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
@@ -1367,6 +1367,7 @@ inline std::shared_ptr<MindDataDataset> MindData(const std::string &dataset_file
 ///    ShuffleMode::kGlobal - Shuffle both the files and samples.
 ///    ShuffleMode::kInfile - Shuffle samples in file.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MindDataDataset.
 inline std::shared_ptr<MindDataDataset> MindData(
   const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list = {},
@@ -1389,7 +1390,7 @@ inline std::shared_ptr<MindDataDataset> MindData(
 ///    ShuffleMode::kFalse - No shuffling is performed.
 ///    ShuffleMode::kFiles - Shuffle files only.
 ///    ShuffleMode::kGlobal - Shuffle both the files and samples.
-///    ShuffleMode::kInfile - Shuffle data within each file.
+///    ShuffleMode::kInfile - Shuffle samples in file.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MindDataDataset.
 inline std::shared_ptr<MindDataDataset> MindData(const std::vector<std::string> &dataset_files,
@@ -1739,6 +1740,53 @@ inline std::shared_ptr<DatasetCache> CreateDatasetCache(session_id_type id, uint
 /// \return Shared pointer to the ZipDataset.
 inline std::shared_ptr<ZipDataset> Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   return std::make_shared<ZipDataset>(datasets);
+}
+
+class AGNEWSDataset : public Dataset {
+ public:
+  explicit AGNEWSDataset(const std::vector<char> &dataset_dir,
+                         const std::vector<char> &usage, int64_t num_samples,
+                         ShuffleMode shuffle, int32_t num_shards,
+                         int32_t shard_id,
+                         const std::shared_ptr<DatasetCache> &cache);
+  ~AGNEWSDataset() = default;
+};
+
+/// \brief Function to create a AGNEWSDataset.
+/// \note The generated dataset has a variable number of columns.
+/// \param[in] dataset_files List of files to be read to search for a pattern of
+/// files. The list
+///    will be sorted in a lexicographical order.
+/// \param[in] field_delim A char that indicates the delimiter to separate
+/// fields (default=','). \param[in] column_defaults List of default values for
+/// the CSV field (default={}). Each item in the list is
+///    either a valid type (float, int, or string). If this is not provided,
+///    treats all columns as string type.
+/// \param[in] column_names List of column names of the dataset (default={}). If
+/// this is not provided, infers the
+///    column_names from the first row of CSV file.
+/// \param[in] num_samples The number of samples to be included in the dataset.
+///    (Default = 0 means all samples).
+/// \param[in] shuffle The mode for shuffling data every epoch
+/// (Default=ShuffleMode::kGlobal).
+///    Can be any of:
+///    ShuffleMode::kFalse - No shuffling is performed.
+///    ShuffleMode::kFiles - Shuffle files only.
+///    ShuffleMode::kGlobal - Shuffle both the files and samples.
+/// \param[in] num_shards Number of shards that the dataset should be divided
+/// into. (Default = 1) \param[in] shard_id The shard ID within num_shards. This
+/// argument should be
+///    specified only when num_shards is also specified (Default = 0).
+/// \param[in] cache Tensor cache to use.(default=nullptr which means no cache
+/// is used). \return Shared pointer to the AGNEWSDataset
+inline std::shared_ptr<AGNEWSDataset>
+AGNEWS(const std::string &dataset_dir, const std::string &usage = "all",
+       int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
+       int32_t num_shards = 1, int32_t shard_id = 0,
+       const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<AGNEWSDataset>(StringToChar(dataset_dir),
+                                         StringToChar(usage), num_samples,
+                                         shuffle, num_shards, shard_id, cache);
 }
 }  // namespace dataset
 }  // namespace mindspore

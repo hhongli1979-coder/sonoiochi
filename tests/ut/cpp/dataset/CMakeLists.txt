@@ -13,6 +13,7 @@ SET(DE_UT_SRCS
         buddy_test.cc
         build_vocab_test.cc
         c_api_cache_test.cc
+        c_api_dataset_agnews_test.cc
         c_api_dataset_album_test.cc
         c_api_dataset_cifar_test.cc
         c_api_dataset_clue_test.cc
