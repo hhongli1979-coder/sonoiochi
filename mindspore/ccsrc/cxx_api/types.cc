@@ -33,7 +33,7 @@ class Buffer::Impl {
   }
 
   const void *Data() const { return data_.data(); }
-  void *MutableData() const { return data_.data(); }
+  void *MutableData() { return data_.data(); }
   size_t DataSize() const { return data_.size(); }
 
   bool ResizeData(size_t data_len) {

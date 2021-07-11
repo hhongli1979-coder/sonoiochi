@@ -334,6 +334,10 @@ if(MSLITE_ENABLE_CONVERTER)
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/constant_folding_fusion_test.cc
             )
+else()
+    set(TEST_SRC
+            ${TEST_SRC}
+            ${CORE_DIR}/utils/status.cc)
 endif()
 
 if(SUPPORT_TRAIN)
