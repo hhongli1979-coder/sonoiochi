@@ -53,6 +53,14 @@ class LiteOpActor : public OpActor<lite::Tensor> {
       isolate_input_tensor->set_data(nullptr);
       delete isolate_input_tensor;
     }
+    if (call_node_ != nullptr) {
+      delete call_node_;
+      call_node_ = nullptr;
+    }
+    if (partial_node_ != nullptr) {
+      delete partial_node_;
+      partial_node_ = nullptr;
+    }
   }
   void RunOpData(OpData<lite::Tensor> *input_data, OpContext<lite::Tensor> *context = nullptr) override;
   virtual int CompileArrow();
@@ -109,7 +117,24 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 class LiteSwitchOpActor : public LiteOpActor {
  public:
   explicit LiteSwitchOpActor(kernel::LiteKernel *kernel) : LiteOpActor(kernel) {}
-  ~LiteSwitchOpActor() override = default;
+  ~LiteSwitchOpActor() override {
+    if (true_partial_node_ != nullptr) {
+      delete true_partial_node_;
+      true_partial_node_ = nullptr;
+    }
+    if (false_partial_node_ != nullptr) {
+      delete false_partial_node_;
+      true_partial_node_ = nullptr;
+    }
+    if (switch_node_ != nullptr) {
+      delete switch_node_;
+      switch_node_ = nullptr;
+    }
+    if (call_node_ != nullptr) {
+      delete call_node_;
+      call_node_ = nullptr;
+    }
+  };
   void RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *context = nullptr) override;
   int CompileArrow() override;
   int PrepareOutputData() override;
