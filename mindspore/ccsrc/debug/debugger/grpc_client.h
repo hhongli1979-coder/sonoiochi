@@ -27,10 +27,10 @@ using debugger::Chunk;
 using debugger::EventListener;
 using debugger::EventReply;
 using debugger::GraphProto;
+using debugger::Heartbeat;
 using debugger::Metadata;
 using debugger::TensorProto;
 using debugger::WatchpointHit;
-using debugger::Heartbeat;
 
 namespace mindspore {
 class GrpcClient {
