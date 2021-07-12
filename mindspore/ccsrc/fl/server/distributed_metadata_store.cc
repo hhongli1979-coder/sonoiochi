@@ -20,18 +20,18 @@
 #include <vector>
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
-void DistributedMetadataStore::Initialize(const std::shared_ptr<core::ServerNode> &server_node) {
+void DistributedMetadataStore::Initialize(const std::shared_ptr<ps::core::ServerNode> &server_node) {
   server_node_ = server_node;
   MS_EXCEPTION_IF_NULL(server_node);
   local_rank_ = server_node_->rank_id();
-  server_num_ = PSContext::instance()->initial_server_num();
+  server_num_ = ps::PSContext::instance()->initial_server_num();
   InitHashRing();
   return;
 }
 
-void DistributedMetadataStore::RegisterMessageCallback(const std::shared_ptr<core::TcpCommunicator> &communicator) {
+void DistributedMetadataStore::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
   communicator_ = communicator;
   MS_EXCEPTION_IF_NULL(communicator_);
   communicator_->RegisterMsgCallBack(
@@ -100,7 +100,7 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
     metadata_with_name.set_name(name);
     *metadata_with_name.mutable_metadata() = meta;
     std::shared_ptr<std::vector<unsigned char>> update_meta_rsp_msg = nullptr;
-    if (!communicator_->SendPbRequest(metadata_with_name, stored_rank, core::TcpUserCommand::kUpdateMetadata,
+    if (!communicator_->SendPbRequest(metadata_with_name, stored_rank, ps::core::TcpUserCommand::kUpdateMetadata,
                                       &update_meta_rsp_msg)) {
       MS_LOG(ERROR) << "Sending updating metadata message to server " << stored_rank << " failed.";
       return false;
@@ -133,12 +133,12 @@ PBMetadata DistributedMetadataStore::GetMetadata(const std::string &name) {
     PBMetadata get_metadata_rsp;
 
     std::shared_ptr<std::vector<unsigned char>> get_meta_rsp_msg = nullptr;
-    if (!communicator_->SendPbRequest(get_metadata_req, stored_rank, core::TcpUserCommand::kGetMetadata,
+    if (!communicator_->SendPbRequest(get_metadata_req, stored_rank, ps::core::TcpUserCommand::kGetMetadata,
                                       &get_meta_rsp_msg)) {
       MS_LOG(ERROR) << "Sending getting metadata message to server " << stored_rank << " failed.";
       return get_metadata_rsp;
     }
-    get_metadata_rsp.ParseFromArray(get_meta_rsp_msg->data(), get_meta_rsp_msg->size());
+    get_metadata_rsp.ParseFromArray(get_meta_rsp_msg->data(), SizeToInt(get_meta_rsp_msg->size()));
     return get_metadata_rsp;
   }
 }
@@ -174,14 +174,14 @@ void DistributedMetadataStore::InitHashRing() {
   return;
 }
 
-void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr<core::MessageHandler> &message) {
+void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
   if (message == nullptr) {
     MS_LOG(ERROR) << "Message is nullptr.";
     return;
   }
 
   PBMetadataWithName meta_with_name;
-  meta_with_name.ParseFromArray(message->data(), message->len());
+  meta_with_name.ParseFromArray(message->data(), SizeToInt(message->len()));
   const std::string &name = meta_with_name.name();
   MS_LOG(INFO) << "Update metadata for " << name;
 
@@ -196,7 +196,7 @@ void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr
   return;
 }
 
-void DistributedMetadataStore::HandleGetMetadataRequest(const std::shared_ptr<core::MessageHandler> &message) {
+void DistributedMetadataStore::HandleGetMetadataRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
   if (message == nullptr) {
     MS_LOG(ERROR) << "Message is nullptr.";
     return;
@@ -243,11 +243,7 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
     auto update_model_threshold = metadata_[name].mutable_update_model_threshold();
     *update_model_threshold = meta.update_model_threshold();
   } else if (meta.has_prime()) {
-    auto prime_list = metadata_[name].mutable_prime_list();
-    auto &prime_id = meta.prime().prime();
-    if (prime_list->prime_size() == 0) {
-      prime_list->add_prime(prime_id);
-    }
+    metadata_[name] = meta;
   } else if (meta.has_pair_client_keys()) {
     auto &client_keys_map = *metadata_[name].mutable_client_keys()->mutable_client_keys();
     auto &fl_id = meta.pair_client_keys().fl_id();
@@ -271,7 +267,7 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
     auto &client_shares_map = *metadata_[name].mutable_client_shares()->mutable_client_secret_shares();
     auto &fl_id = meta.pair_client_shares().fl_id();
     auto &client_shares = meta.pair_client_shares().client_shares();
-    // google::protobuf::Map< std::string, mindspore::ps::core::SharesPb >::const_iterator iter;
+    // google::protobuf::Map< std::string, mindspore::fl::ps::core::SharesPb >::const_iterator iter;
     // Check whether the new item already exists.
     bool add_flag = true;
     for (auto iter = client_shares_map.begin(); iter != client_shares_map.end(); iter++) {
@@ -303,5 +299,5 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
   return true;
 }
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

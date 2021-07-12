@@ -24,6 +24,7 @@ void AbstractNode::Register(const std::shared_ptr<TcpClient> &client) {
   MS_EXCEPTION_IF_NULL(client);
   auto message_meta = std::make_shared<MessageMeta>();
   message_meta->set_cmd(NodeCommand::REGISTER);
+  message_meta->set_rank_id(node_info_.rank_id_);
 
   RegisterMessage register_message;
   register_message.set_node_id(node_info_.node_id_);
@@ -347,12 +348,11 @@ std::pair<uint32_t, uint64_t> AbstractNode::CollectiveReceiveAsync(const enum No
       auto res = received_data_[std::make_pair(rank_id, rank_request_id)];
       if (*output != nullptr) {
         MS_LOG(WARNING) << "The output is not empty.";
-      } else {
-        *output = res;
-        received_data_.erase(std::make_pair(rank_id, rank_request_id));
-        receive_messages_done_[std::make_pair(rank_id, rank_request_id)] = true;
-        MS_LOG(DEBUG) << "Receive data from rank id:" << rank_id << ", the rank request id is:" << rank_request_id;
       }
+      *output = res;
+      received_data_.erase(std::make_pair(rank_id, rank_request_id));
+      receive_messages_done_[std::make_pair(rank_id, rank_request_id)] = true;
+      MS_LOG(DEBUG) << "Receive data from rank id:" << rank_id << ", the rank request id is:" << rank_request_id;
     };
   }
   receive_callbacks_mutex_.unlock();
@@ -363,6 +363,7 @@ bool AbstractNode::CollectiveWait(std::pair<uint32_t, uint64_t> request_id, cons
   std::unique_lock<std::mutex> lock(receive_callbacks_mutex_);
   bool res =
     receive_cond_.wait_for(lock, std::chrono::seconds(timeout), [&] { return receive_messages_done_[request_id]; });
+  receive_messages_done_[request_id] = true;
   return res;
 }
 
@@ -449,7 +450,7 @@ bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client) {
   heartbeat_message.set_node_id(node_info_.node_id_);
 
   if (!SendMessageSync(client, meta, Protos::PROTOBUF, heartbeat_message.SerializeAsString().data(),
-                       heartbeat_message.ByteSizeLong())) {
+                       heartbeat_message.ByteSizeLong(), kCommTimeoutInSeconds)) {
     MS_LOG(WARNING) << "The node id:" << node_info_.node_id_ << " Send heartbeat timeout!";
     return false;
   }
@@ -586,7 +587,6 @@ void AbstractNode::ProcessSendMetadata(std::shared_ptr<TcpConnection> conn, std:
 
   std::lock_guard<std::mutex> lock(client_mutex_);
   connected_nodes_.clear();
-  MS_LOG(INFO) << "The current cluster state:" << CommUtil::ClusterStateToString(current_cluster_state_);
 }
 
 void AbstractNode::ProcessFinish(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,

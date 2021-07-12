@@ -115,6 +115,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/runtime/device/ascend/ascend_launch_kernel.cc"
         "../../../mindspore/ccsrc/runtime/device/ascend/ascend_launch_mul.cc"
         "../../../mindspore/ccsrc/runtime/device/ascend/ascend_launch_atomic_clean.cc"
+        "../../../mindspore/ccsrc/runtime/device/ascend/ascend_launch_transdata.cc"
         "../../../mindspore/ccsrc/runtime/device/ascend/kernel_select_graph_kernel.cc"
         "../../../mindspore/ccsrc/runtime/device/convert_tensor_utils.cc"
         "../../../mindspore/ccsrc/runtime/device/ascend/ascend_bucket.cc"
@@ -161,7 +162,6 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/fl/*.cc"
         "../../../mindspore/ccsrc/profiler/device/common/*.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl/fp32/adam_fp32.c"
-        "../../../mindspore/ccsrc/armour/*.cc"
         )
 
 list(REMOVE_ITEM MINDSPORE_SRC_LIST

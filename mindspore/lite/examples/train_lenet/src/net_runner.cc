@@ -29,6 +29,7 @@
 #include "include/train/ckpt_saver.h"
 #include "include/train/lr_scheduler.h"
 #include "include/train/accuracy_metrics.h"
+#include "include/train/train_session.h"
 #include "include/train/classification_train_accuracy_monitor.h"
 #include "src/utils.h"
 #include "include/dataset/datasets.h"
@@ -133,6 +134,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
 
 NetRunner::~NetRunner() {
   if (loop_ != nullptr) delete loop_;
+  if (session_ != nullptr) delete session_;
 }
 
 void NetRunner::InitAndFigureInputs() {
@@ -142,7 +144,7 @@ void NetRunner::InitAndFigureInputs() {
   context.device_list_[0].device_type_ = mindspore::lite::DT_CPU;
   context.thread_num_ = 2;
 
-  session_ = mindspore::session::LiteSession::CreateTrainSession(ms_file_, &context, true);
+  session_ = mindspore::session::TrainSession::CreateTrainSession(ms_file_, &context, true);
   MS_ASSERT(session_ != nullptr);
 
   session_->SetupVirtualBatch(virtual_batch_);

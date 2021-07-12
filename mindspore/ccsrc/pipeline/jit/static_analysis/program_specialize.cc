@@ -51,6 +51,19 @@ bool IsVisible(FuncGraphPtr fg, const FuncGraphPtr &parent) {
   }
   return fg == parent;
 }
+
+bool CheckAbstractTensor(const AbstractBasePtr &abs_base) {
+  if (abs_base->isa<AbstractTensor>()) {
+    return true;
+  } else if (abs_base->isa<AbstractSequeue>()) {
+    const auto &abs_seq = abs_base->cast<AbstractSequeuePtr>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    const auto &elements = abs_seq->elements();
+    return std::all_of(elements.cbegin(), elements.cend(), [](const auto &v) { return CheckAbstractTensor(v); });
+  } else {
+    return false;
+  }
+}
 }  // namespace
 
 FuncGraphPtr ProgramSpecializer::Run(const FuncGraphPtr &fg, const AnalysisContextPtr &context) {
@@ -577,7 +590,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
     }
     MS_LOG(DEBUG) << "Joined argvals: " << joined_argvals.size() << ", " << ::mindspore::ToString(joined_argvals);
     EvaluatorCacheMgrPtr real = std::make_shared<EvaluatorCacheMgr>();
-    auto joined_eval_result = origin_eval_cache.get(joined_argvals);
+    const auto joined_eval_result = origin_eval_cache.get(joined_argvals);
     if (joined_eval_result != nullptr) {
       MS_LOG(DEBUG) << "Find unique Choices in original eval cache, so use it: " << joined_eval_result->ToString();
 
@@ -586,7 +599,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
       return std::make_pair(joined_argvals, joined_eval_result->abstract());
     } else {
       bool all_args_tensor = std::all_of(broaded_argvals.cbegin(), broaded_argvals.cend(),
-                                         [](const AbstractBasePtr &v) { return v->isa<AbstractTensor>(); });
+                                         [](const AbstractBasePtr &v) { return CheckAbstractTensor(v); });
       if (all_args_tensor) {
         ConfigPtrList args_conf_list;
         (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
@@ -728,7 +741,7 @@ SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunct
   DumpEvaluatorCache(evaluator_cache_mgr, argvals);
 
   MS_EXCEPTION_IF_NULL(GetEvalCache(eval));
-  EvalResultCache &choices = GetEvalCache(eval)->GetCache();
+  const EvalResultCache &choices = GetEvalCache(eval)->GetCache();
   if (choices.get(argvals) != nullptr) {
     *result = std::make_pair(argvals, GetEvalCache(eval)->GetValue(argvals)->abstract());
     return kSpecializeSuccess;
@@ -829,7 +842,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
 }
 
 AnfNodeConfigPtr FuncGraphSpecializer::MakeConfig(const AnfNodePtr &node) {
-  return engine_->MakeConfig(node, context_);
+  return engine_->MakeConfig(node, context_, func_graph_);  // `func_graph_` is dummy here.
 }
 }  // namespace abstract
 }  // namespace mindspore

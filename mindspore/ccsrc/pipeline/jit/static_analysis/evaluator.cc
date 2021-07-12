@@ -63,10 +63,11 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   // Enter new func graph.
   auto &current_node = current_stack_frame->CurrentNode();
   auto current_context = current_stack_frame->current_context();
-  AnfNodeConfigPtr call_conf = engine->MakeConfig(current_node, current_context);
+  AnfNodeConfigPtr call_conf = engine->MakeConfig(current_node, current_context, current_context->func_graph());
   auto evaluator = new_stack_frame->evaluator();
   MS_EXCEPTION_IF_NULL(evaluator);
-  trace::TraceGraphEvalEnter(evaluator, call_conf);
+  auto new_context = new_stack_frame->current_context();
+  trace::TraceGraphEvalEnter(new_context, call_conf);
 
   // Increase & Check the func graph call depth.
   IncreaseFunctionCallDepth();
@@ -85,13 +86,15 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
 void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &engine,
                                              const StackFramePtr &current_stack_frame) {
   // Leave current func graph.
-  auto evaluator = current_stack_frame->evaluator();
-  MS_EXCEPTION_IF_NULL(evaluator);
-  trace::TraceGraphEvalLeave(evaluator);
+  auto current_context = current_stack_frame->current_context();
+  trace::TraceGraphEvalLeave(current_context);
 
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
   DecreaseStackFrameDepth();
+
+  auto evaluator = current_stack_frame->evaluator();
+  MS_EXCEPTION_IF_NULL(evaluator);
   MS_LOG(DEBUG) << evaluator << "(" << evaluator->type_name() << "/" << evaluator->ToString()
                 << "), leave, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
 }
@@ -155,7 +158,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
   });
   AbstractBasePtr res_base = nullptr;
   for (const auto &node : all_nodes) {
-    AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context);
+    AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context, fg);
     MS_LOG(DEBUG) << "Analysis node begin, func graph: " << fg << "/" << fg->ToString()
                   << ", node_conf: " << node_conf->ToString();
     auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
@@ -177,7 +180,6 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   }
   MS_EXCEPTION_IF_NULL(engine);
 
-  trace::TraceGraphEvalEnter(shared_from_base<Evaluator>(), out_conf);
   // Increase & Check the func graph call depth.
   IncreaseFunctionCallDepth();
   const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
@@ -190,9 +192,11 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
 
-  // Initialize evaluator starter with args_abs_list.
   FuncGraphPtr fg = GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);
+  auto context = parent_context_->NewContext(fg, args_abs_list);
+  trace::TraceGraphEvalEnter(context, out_conf);
+
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
     MS_EXCEPTION(TypeError) << "For function " << fg->ToString() << ", the number of parameters of this function is "
@@ -206,7 +210,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                   << parent_context_->func_graph()->ToString() << "()->" << AnalysisResultCacheMgr::GetThreadid() << ":"
                   << fg->ToString() << "();";
   }
-  auto context = parent_context_->NewContext(fg, args_abs_list);
+
   auto func_graph_evaluator = dyn_cast<FuncGraphEvaluator>(shared_from_base<BaseFuncGraphEvaluator>());
   if (func_graph_evaluator != nullptr) {
     if (engine->root_func_graph() == func_graph_evaluator->func_graph()) {
@@ -217,7 +221,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   for (size_t i = 0; i < nargs; i++) {
     const auto &arg = args_abs_list[i];
     const auto &node = parameters[i];
-    AnfNodeConfigPtr conf = engine->MakeConfig(node, context);
+    AnfNodeConfigPtr conf = engine->MakeConfig(node, context, fg);
     engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
     MS_LOG(DEBUG) << GetInferThread() << "Set Param: " << conf->ToString() << "   =   " << arg->ToString();
   }
@@ -240,7 +244,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   }
   MS_LOG(DEBUG) << GetInferThread() << "} //" << fg->ToString() << " = " << res_base->ToString();
 
-  trace::TraceGraphEvalLeave(shared_from_base<Evaluator>());
+  trace::TraceGraphEvalLeave(context);
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
@@ -505,9 +509,15 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
 }
 EvalResultPtr Evaluator::SingleRun(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                    const AnfNodeConfigPtr &out_conf) {
-  auto result = this->Run(engine, args_conf_list, out_conf);
-
+  EvalResultPtr result;
+  try {
+    result = this->Run(engine, args_conf_list, out_conf);
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "Eval " << ToString() << " throw exception.";
+    HealthPointMgr::GetInstance().HandleException();
+  }
   AnalysisResultCacheMgr::GetInstance().Wait();
+  StaticAnalysisException::Instance().CheckException();
   return result;
 }
 }  // namespace abstract

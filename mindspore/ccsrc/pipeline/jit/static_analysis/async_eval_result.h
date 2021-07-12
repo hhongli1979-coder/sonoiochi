@@ -51,22 +51,22 @@ class HealthPointMgr {
     if (point_ == 0) {
       SetNextRunable();
     } else if (point_ < 0) {
-      MS_LOG(EXCEPTION) << "There is something wrong.";
+      MS_LOG(WARNING) << "There is something wrong. point = " << point_;
     }
   }
 
-  void DropPoint() {
+  void DecrPoint() {
     std::lock_guard<std::recursive_mutex> lock(lock_);
     --point_;
     CheckPoint();
   }
 
-  void AddPoint() {
+  void IncrPoint() {
     std::lock_guard<std::recursive_mutex> lock(lock_);
     ++point_;
   }
 
-  int point() { return point_; }
+  int point() const { return point_; }
 
   void Add2Schedule(const AsyncAbstractPtr &asyncAbastract) {
     std::lock_guard<std::recursive_mutex> lock(lock_);
@@ -83,8 +83,8 @@ class HealthPointMgr {
 
 class HealthPointScopedDrop {
  public:
-  HealthPointScopedDrop() { HealthPointMgr::GetInstance().DropPoint(); }
-  ~HealthPointScopedDrop() { HealthPointMgr::GetInstance().AddPoint(); }
+  HealthPointScopedDrop() { HealthPointMgr::GetInstance().DecrPoint(); }
+  ~HealthPointScopedDrop() { HealthPointMgr::GetInstance().IncrPoint(); }
 };
 
 template <typename KeyType, typename ValueType, typename CacheType>
@@ -144,7 +144,7 @@ class NormalCache {
   using iterator = typename CacheType::iterator;
   using const_iterator = typename CacheType::const_iterator;
 
-  ValueType get(const KeyType &key) {
+  ValueType get(const KeyType &key) const {
     auto it = cache_.find(key);
     if (it != cache_.end()) {
       return it->second;
@@ -156,11 +156,11 @@ class NormalCache {
 
   void clear() { cache_.clear(); }
 
-  size_t size() { return cache_.size(); }
+  size_t size() const { return cache_.size(); }
 
-  bool empty() { return size() == 0; }
+  bool empty() const { return size() == 0; }
 
-  std::string dump() {
+  std::string dump() const {
     std::ostringstream buf;
     for (auto &item : cache_) {
       buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
@@ -192,43 +192,40 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     while (true) {
       ++count_;
       // The point should be dropped if it can't run. It will be added when it can run.
-      bool hasDropPoint = false;
+      bool hasDecrPoint = false;
       if (!runable_) {
-        HealthPointMgr::GetInstance().DropPoint();
-        hasDropPoint = true;
+        HealthPointMgr::GetInstance().DecrPoint();
+        hasDecrPoint = true;
       }
-
       MS_LOG(DEBUG) << this << " runable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
       condition_var_.wait(lock, [this] { return runable_; });
+      if (hasDecrPoint) {
+        HealthPointMgr::GetInstance().IncrPoint();
+      }
       MS_LOG(DEBUG) << this << " continue runable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
+
       StaticAnalysisException::Instance().CheckException();
       runable_ = false;
       if (result_ != nullptr) {
-        if (hasDropPoint) {
-          HealthPointMgr::GetInstance().AddPoint();
-        }
         MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
         return result_;
       }
       // Push to list
       HealthPointMgr::GetInstance().Add2Schedule(shared_from_this());
-      if (hasDropPoint) {
-        HealthPointMgr::GetInstance().AddPoint();
-      }
       // Notify the next asyncAbastract to run.
       HealthPointMgr::GetInstance().SetNextRunable();
       MS_LOG(DEBUG) << this << " SetNextRunable "
                     << " runable: " << runable_ << " result: " << (result_ ? result_.get() : 0)
                     << " point:" << HealthPointMgr::GetInstance().point();
     }
-    return nullptr;
   }
+
   void SetRunable() {
     MS_LOG(DEBUG) << this << " Runable.";
     runable_ = true;
     condition_var_.notify_one();
   }
-  int count() { return count_; }
+  int count() const { return count_; }
 
   bool HasResult() { return result_ != nullptr; }
   // Not wait
@@ -236,7 +233,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     std::lock_guard<std::mutex> lock(lock_);
     return result_;
   }
-  void JoinResult(const AbstractBasePtr &result) {
+  void SetResult(const AbstractBasePtr &result) {
     MS_EXCEPTION_IF_NULL(result);
     std::lock_guard<std::mutex> lock(lock_);
     result_ = result;
@@ -266,7 +263,7 @@ class EvaluatorCacheMgr {
   ~EvaluatorCacheMgr() = default;
 
   void Clear() { eval_result_cache_.clear(); }
-  EvalResultCache &GetCache() { return eval_result_cache_; }
+  const EvalResultCache &GetCache() { return eval_result_cache_; }
   EvalResultPtr GetValue(const AbstractBasePtrList &key) { return eval_result_cache_.get(key); }
   void SetValue(const AbstractBasePtrList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
   size_t GetSize() { return eval_result_cache_.size(); }
@@ -287,7 +284,7 @@ class AnalysisResultCacheMgr {
   inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
   // Wait for async Eval(conf) to finish.
   void Wait();
-  void PushTowait(std::future<void> &&future0, std::future<void> &&future1);
+  void PushToWait(std::future<void> &&future);
   void PushTodo(const AnfNodeConfigPtr &conf);
   void Todo();
   static void UpdateCaller(const std::string &caller);
@@ -295,7 +292,7 @@ class AnalysisResultCacheMgr {
   void InitSwitchValue(const AnfNodeConfigPtr &conf);
   AbstractBasePtr GetSwitchValue(const AnfNodeConfigPtr &conf);
   AbstractBasePtr TryGetSwitchValue(const AnfNodeConfigPtr &conf);
-  void SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr vale);
+  void SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr &vale);
 
  private:
   using AnalysisConfigAsyncResultMap =

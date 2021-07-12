@@ -30,6 +30,14 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/string/*.cc
         )
+list(REMOVE_ITEM KERNEL_OP_SRC ${LITE_DIR}/src/runtime/kernel/arm/base/random_standard_normal.cc)
+
+if(NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+        -fdata-sections -ffast-math")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+        -fdata-sections -ffast-math")
+endif()
 
 file(GLOB KERNEL_OP_TRAIN_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
@@ -76,7 +84,6 @@ set(TEST_LITE_SRC
         ${OPS_SRC}
         ${KERNEL_OP_SRC}
         ${LITE_DIR}/src/runtime/inner_allocator.cc
-        ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/ms_tensor.cc
@@ -111,7 +118,7 @@ set(TEST_LITE_SRC
 file(GLOB KERNEL_REG_SRC ${LITE_DIR}/src/registry/*.cc)
 set(TEST_LITE_SRC ${TEST_LITE_SRC} ${KERNEL_REG_SRC})
 
-if(ENABLE_TOOLS)
+if(MSLITE_ENABLE_TOOLS)
     set(TEST_LITE_SRC
         ${TEST_LITE_SRC}
         ${LITE_DIR}/tools/benchmark/benchmark.cc
@@ -303,7 +310,6 @@ set(TEST_SRC
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
-        ${TEST_DIR}/ut/src/lite_mindrt_test.cc
         ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
         ${TEST_DIR}/ut/src/lite_mindrt_test.cc
@@ -316,6 +322,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${TEST_SRC}
             ${TEST_DIR}/st/converter_test.cc
             ${TEST_DIR}/st/mindrt_parallel_test.cc
+            ${TEST_DIR}/st/graph_test.cc
             ${TEST_DIR}/st/sub_graph_test.cc
             ${TEST_DIR}/common/import_from_meta_graphT.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_biasadd_fusion_test.cc
@@ -353,8 +360,13 @@ if(ENABLE_FP16)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/*.cc
             )
+    file(GLOB_RECURSE KERNEL_FP16_SRC
+            ${LITE_DIR}/src/runtime/kernel/arm/fp16/*.cc
+            )
+
     set(TEST_SRC
             ${TEST_SRC}
+            ${KERNEL_FP16_SRC}
             ${TEST_CASE_KERNEL_FP16_SRC}
             )
 endif()
@@ -372,7 +384,12 @@ if(SUPPORT_TRAIN)
     add_dependencies(lite-test fbs_inner_src)
 endif()
 
-target_link_libraries(lite-test nnacl_mid dl mindspore::gtest)
+target_link_libraries(lite-test
+        nnacl_mid
+        dl
+        mindspore::gtest
+        cpu_kernel_random_standard_normal
+        )
 
 if(PLATFORM_ARM AND ENABLE_FP16)
     target_link_libraries(lite-test nnacl_fp16_mid)
