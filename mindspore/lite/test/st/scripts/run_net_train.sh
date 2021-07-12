@@ -102,6 +102,7 @@ function parse_line() {
     accuracy_limit=0.5
     ret=0
     WEIGHT_QUANT=""
+    enable_transfer=0
     while [[ $i < ${#line_array[@]} ]] ; do
         case ${line_array[i]} in
            "weight_quant")
@@ -122,6 +123,9 @@ function parse_line() {
                ret=1
             fi
             ;;
+          "transfer")
+             enable_transfer=1
+             ;;
           "fp16")
              if [[ "$1" == "arm64" ]]; then
                 enable_fp16="true"
