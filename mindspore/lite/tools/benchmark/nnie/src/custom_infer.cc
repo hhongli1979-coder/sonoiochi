@@ -19,7 +19,7 @@
 #include <iostream>
 #include "include/errorcode.h"
 #include "src/nnie_print.h"
-#include "ir/format.h"
+#include "include/api/format.h"
 
 using mindspore::kernel::KernelInterface;
 using mindspore::lite::RET_ERROR;
