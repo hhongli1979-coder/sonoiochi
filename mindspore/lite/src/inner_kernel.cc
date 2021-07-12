@@ -58,7 +58,8 @@ int InnerKernel::PreProcess() {
 
   for (auto *output : this->out_tensors()) {
     MS_ASSERT(output != nullptr);
-    if (registry_data_type_ == kNumberTypeFloat16 && output->data_type() == kNumberTypeFloat32) {
+    if ((subgraph_data_type_ == kNumberTypeFloat16 || registry_data_type_ == kNumberTypeFloat16) &&
+        output->data_type() == kNumberTypeFloat32) {
       output->set_data_type(kNumberTypeFloat16);
     }
 

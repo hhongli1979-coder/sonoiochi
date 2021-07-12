@@ -201,6 +201,10 @@ class InnerKernel : public Kernel {
 
   virtual bool IsTrainable() const { return this->trainable_; }
 
+  TypeId subgraph_data_type(void) { return subgraph_data_type_; }
+
+  void set_subgraph_data_type(TypeId data_type) { subgraph_data_type_ = data_type; }
+
   TypeId registry_data_type(void) { return registry_data_type_; }
 
   void set_registry_data_type(TypeId data_type) { registry_data_type_ = data_type; }
@@ -225,6 +229,7 @@ class InnerKernel : public Kernel {
   std::vector<lite::Tensor *> out_tensors_;
   bool train_mode_ = false;
   bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
+  TypeId subgraph_data_type_ = kTypeUnknown;
   TypeId registry_data_type_ = kTypeUnknown;
   size_t workspace_size_ = 0;
   void *workspace_ = nullptr;
