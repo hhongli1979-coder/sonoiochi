@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tools/benchmark/benchmark.h"
+#include "tools/benchmark/run_benchmark.h"
 #include "include/version.h"
 
 int main(int argc, const char **argv) {

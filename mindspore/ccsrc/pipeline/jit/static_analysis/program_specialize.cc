@@ -51,6 +51,19 @@ bool IsVisible(FuncGraphPtr fg, const FuncGraphPtr &parent) {
   }
   return fg == parent;
 }
+
+bool CheckAbstractTensor(const AbstractBasePtr &abs_base) {
+  if (abs_base->isa<AbstractTensor>()) {
+    return true;
+  } else if (abs_base->isa<AbstractSequeue>()) {
+    const auto &abs_seq = abs_base->cast<AbstractSequeuePtr>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    const auto &elements = abs_seq->elements();
+    return std::all_of(elements.cbegin(), elements.cend(), [](const auto &v) { return CheckAbstractTensor(v); });
+  } else {
+    return false;
+  }
+}
 }  // namespace
 
 FuncGraphPtr ProgramSpecializer::Run(const FuncGraphPtr &fg, const AnalysisContextPtr &context) {
@@ -466,7 +479,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   if (func->context() == nullptr) {
     MS_LOG(EXCEPTION) << "Func context is nullptr NodeInfo: " << trace::GetDebugInfo(func_graph_->debug_info());
   }
-  AnalysisContextPtr context = real_eval->MakeContext(engine_, argvals);
+  AnalysisContextPtr context = MakeContext(engine_, real_eval, argvals);
   MS_LOG(DEBUG) << "Specialize function graph: " << context->func_graph()->ToString() << ", args: " << argvals.size()
                 << ", graph: " << context->func_graph()->get_return()->DebugString();
   if (context->func_graph()->stub()) {
@@ -478,6 +491,17 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   FuncGraphPtr v = specializer_->SpecializeFuncGraph(context->func_graph(), context);
   v->set_flag(kFuncGraphFlagUndetermined, false);
   return BuildValueNode(v, abs);
+}
+
+AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &engine,
+                                                     const BaseFuncGraphEvaluatorPtr &evaluator,
+                                                     const AbstractBasePtrList &args_spec_list) {
+  AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
+  normalized_args_spec_list = evaluator->BroadenUndeterminedArgs(normalized_args_spec_list);
+  FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
+  MS_EXCEPTION_IF_NULL(evaluator->parent_context());
+  AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, normalized_args_spec_list);
+  return new_context;
 }
 
 AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &new_node) {
@@ -575,7 +599,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
       return std::make_pair(joined_argvals, joined_eval_result->abstract());
     } else {
       bool all_args_tensor = std::all_of(broaded_argvals.cbegin(), broaded_argvals.cend(),
-                                         [](const AbstractBasePtr &v) { return v->isa<AbstractTensor>(); });
+                                         [](const AbstractBasePtr &v) { return CheckAbstractTensor(v); });
       if (all_args_tensor) {
         ConfigPtrList args_conf_list;
         (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
@@ -818,7 +842,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
 }
 
 AnfNodeConfigPtr FuncGraphSpecializer::MakeConfig(const AnfNodePtr &node) {
-  return engine_->MakeConfig(node, context_);
+  return engine_->MakeConfig(node, context_, func_graph_);  // `func_graph_` is dummy here.
 }
 }  // namespace abstract
 }  // namespace mindspore

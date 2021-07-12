@@ -103,6 +103,8 @@ class SubGraphKernel : public LiteKernel {
 
   void InitOutTensorInitRefCount() override;
 
+  void InitInputTensorInitRefCount();
+
   int Init() override { return mindspore::lite::RET_OK; }
 
   std::string ToString() const override;
@@ -163,13 +165,16 @@ class CpuFp16SubGraph : public CpuSubGraph {
     static std::atomic_int index = 0;
     this->set_name("CpuFP16SubGraph" + std::to_string(index++));
     desc_.data_type = kNumberTypeFloat16;
-    const auto *context = this->Context();
-    MS_ASSERT(context != nullptr);
-    support_fp16_ = context->device_and_pkg_support_fp16();
   }
 
   ~CpuFp16SubGraph() override = default;
-  int Init() override { return CpuSubGraph::Init(); }
+  int Init() override {
+    const auto *context = this->Context();
+    MS_ASSERT(context != nullptr);
+    support_fp16_ = context->device_and_pkg_support_fp16();
+    return CpuSubGraph::Init();
+  }
+
   int PreProcess();
   int Execute() override {
     auto ret = PreProcess();
