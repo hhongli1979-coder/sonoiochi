@@ -24,10 +24,10 @@ using debugger::EventListener;
 using debugger::EventReply;
 using debugger::EventReply_Status_FAILED;
 using debugger::GraphProto;
+using debugger::Heartbeat;
 using debugger::Metadata;
 using debugger::TensorProto;
 using debugger::WatchpointHit;
-using debugger::Heartbeat;
 
 namespace mindspore {
 GrpcClient::GrpcClient(const std::string &host, const std::string &port) : stub_(nullptr) { Init(host, port); }
@@ -184,7 +184,7 @@ EventReply GrpcClient::SendWatchpointHits(const std::list<WatchpointHit> &watchp
   return reply;
 }
 
-EventReply GrpcClient::SendHeartbeat(const Heartbeat &heartbeat){
+EventReply GrpcClient::SendHeartbeat(const Heartbeat &heartbeat) {
   EventReply reply;
   grpc::ClientContext context;
 

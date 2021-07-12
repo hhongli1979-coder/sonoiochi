@@ -186,11 +186,8 @@ void Debugger::EnableDebugger() {
     }
     // initialize grpc client
     grpc_client_ = std::make_unique<GrpcClient>(host, port);
-    
-    //initialize sending heartbeat
-    heartbeat_thread_ = std::make_unique<std::thread>([&]() {
-      SendHeartbeat(heartbeat_period_second);
-    });
+    // initialize sending heartbeat
+    heartbeat_thread_ = std::make_unique<std::thread>([&]() { SendHeartbeat(heartbeat_period_second); });
   }
   debug_services_ = std::make_unique<DebugServices>();
 }
@@ -630,7 +627,7 @@ GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   return model.graph();
 }
 
-void Debugger::SendHeartbeat(int32_t period){
+void Debugger::SendHeartbeat(int32_t period) {
   bool heartbeat_enabled_ = true;
   Heartbeat heartbeat;
   heartbeat.set_message("Debugger is alive");
