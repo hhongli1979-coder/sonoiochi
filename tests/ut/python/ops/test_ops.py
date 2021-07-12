@@ -1622,6 +1622,12 @@ test_case_math_ops = [
                         Tensor(np.random.rand(4).astype(np.int32))],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('Lerp', {
+        'block': P.Lerp(),
+        'desc_inputs': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32)),
+                        Tensor(np.array([10., 10., 10., 10.]).astype(np.float32)),
+                        Tensor(0.5, mstype.float32)],
+        'desc_bprop': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))]}),
 ]
 
 test_case_nn_ops = [
