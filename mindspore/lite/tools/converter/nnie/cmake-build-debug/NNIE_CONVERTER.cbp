@@ -1,0 +1,939 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CodeBlocks_project_file>
+	<FileVersion major="1" minor="6"/>
+	<Project>
+		<Option title="NNIE_CONVERTER"/>
+		<Option makefile_is_custom="1"/>
+		<Option compiler="gcc"/>
+		<Option virtualFolders="CMake Files\;CMake Files\data_process\;"/>
+		<Build>
+			<Target title="all">
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug"/>
+				<Option type="4"/>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 all"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="rebuild_cache">
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug"/>
+				<Option type="4"/>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 rebuild_cache"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="mslite_nnie_converter">
+				<Option output="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/libmslite_nnie_converter.so" prefix_auto="0" extension_auto="0"/>
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug"/>
+				<Option object_output="./"/>
+				<Option type="3"/>
+				<Option compiler="gcc"/>
+				<Compiler>
+					<Add option="-DUSE_GLOG"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/opencv-4.2.0/include/opencv4"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/libnnie_mapper/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/registry"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/schema"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/core"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/eigen3"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/securec"/>
+					<Add directory="/usr/include/c++/9"/>
+					<Add directory="/usr/include/x86_64-linux-gnu/c++/9"/>
+					<Add directory="/usr/include/c++/9/backward"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/include"/>
+					<Add directory="/usr/local/include"/>
+					<Add directory="/usr/include/x86_64-linux-gnu"/>
+					<Add directory="/usr/include"/>
+				</Compiler>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 mslite_nnie_converter"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="mslite_nnie_converter/fast">
+				<Option output="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/libmslite_nnie_converter.so" prefix_auto="0" extension_auto="0"/>
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug"/>
+				<Option object_output="./"/>
+				<Option type="3"/>
+				<Option compiler="gcc"/>
+				<Compiler>
+					<Add option="-DUSE_GLOG"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/opencv-4.2.0/include/opencv4"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/libnnie_mapper/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/registry"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/schema"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/core"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/eigen3"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/securec"/>
+					<Add directory="/usr/include/c++/9"/>
+					<Add directory="/usr/include/x86_64-linux-gnu/c++/9"/>
+					<Add directory="/usr/include/c++/9/backward"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/include"/>
+					<Add directory="/usr/local/include"/>
+					<Add directory="/usr/include/x86_64-linux-gnu"/>
+					<Add directory="/usr/include"/>
+				</Compiler>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 mslite_nnie_converter/fast"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="edit_cache">
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug"/>
+				<Option type="4"/>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 edit_cache"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="mslite_nnie_data_process">
+				<Option output="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/libmslite_nnie_data_process.so" prefix_auto="0" extension_auto="0"/>
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process"/>
+				<Option object_output="./"/>
+				<Option type="3"/>
+				<Option compiler="gcc"/>
+				<Compiler>
+					<Add option="-DUSE_GLOG"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/opencv-4.2.0/include/opencv4"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/libnnie_mapper/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/registry"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/schema"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/core"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/eigen3"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/securec"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/data_process/../third_party/opencv-4.2.0/include/opencv4"/>
+					<Add directory="/usr/include/c++/9"/>
+					<Add directory="/usr/include/x86_64-linux-gnu/c++/9"/>
+					<Add directory="/usr/include/c++/9/backward"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/include"/>
+					<Add directory="/usr/local/include"/>
+					<Add directory="/usr/include/x86_64-linux-gnu"/>
+					<Add directory="/usr/include"/>
+				</Compiler>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 mslite_nnie_data_process"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="mslite_nnie_data_process/fast">
+				<Option output="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/libmslite_nnie_data_process.so" prefix_auto="0" extension_auto="0"/>
+				<Option working_dir="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process"/>
+				<Option object_output="./"/>
+				<Option type="3"/>
+				<Option compiler="gcc"/>
+				<Compiler>
+					<Add option="-DUSE_GLOG"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/opencv-4.2.0/include/opencv4"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/libnnie_mapper/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/registry"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/schema"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/core"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/eigen3"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/tools/converter/include/third_party/securec"/>
+					<Add directory="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/data_process/../third_party/opencv-4.2.0/include/opencv4"/>
+					<Add directory="/usr/include/c++/9"/>
+					<Add directory="/usr/include/x86_64-linux-gnu/c++/9"/>
+					<Add directory="/usr/include/c++/9/backward"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/include"/>
+					<Add directory="/usr/local/include"/>
+					<Add directory="/usr/include/x86_64-linux-gnu"/>
+					<Add directory="/usr/include"/>
+				</Compiler>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 mslite_nnie_data_process/fast"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+		</Build>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/activation_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/activation_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/batchnorm_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/batchnorm_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/common_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/common_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/concat_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/concat_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/conv2d_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/conv2d_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/conv2d_transpose_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/conv2d_transpose_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/eltwise_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/eltwise_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/exp_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/exp_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/flatten_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/flatten_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/full_connection_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/full_connection_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/links_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/links_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/log_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/log_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/lrn_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/lrn_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/lstm_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/lstm_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/op_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/op_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/pass_through_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/pass_through_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/pooling_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/pooling_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/pow_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/pow_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/proposal_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/proposal_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/psroi_pooling_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/psroi_pooling_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/reduce_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/reduce_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/reshape_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/reshape_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/roi_pooling_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/roi_pooling_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/scale_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/scale_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/slice_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/slice_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/softmax_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/softmax_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/split_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/split_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/transpose_checker.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/checker/transpose_checker.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/data_transpose_utils.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/data_transpose_utils.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/dynamic_library_loader.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/dynamic_library_loader.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/nnie_infer_util.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/nnie_infer_util.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/utils.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/common/utils.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/conv_weight_to_caffe_pass.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/conv_weight_to_caffe_pass.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/data_process/input_data_process.cc">
+			<Option target="mslite_nnie_data_process"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/data_process/input_data_process.h">
+			<Option target="mslite_nnie_data_process"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_abs_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_abs_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_activation_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_activation_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_add_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_add_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_batchnorm_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_batchnorm_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_bias_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_bias_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_bnll_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_bnll_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_concat_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_concat_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_convolution_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_convolution_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_crop_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_crop_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_custom_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_custom_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_deconvolution_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_deconvolution_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_div_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_div_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_eltwise_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_eltwise_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_elu_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_elu_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_exp_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_exp_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_flatten_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_flatten_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_innerproduct_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_innerproduct_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_log_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_log_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_lrn_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_lrn_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_lstm_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_lstm_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_mul_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_mul_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_node_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_node_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_node_deparser_registry.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_node_deparser_registry.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_normalize_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_normalize_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_pass_through_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_pass_through_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_permute_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_permute_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_pooling_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_pooling_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_power_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_power_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_prelu_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_prelu_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_proposal_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_proposal_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_psroi_pooling_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_psroi_pooling_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_reduce_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_reduce_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_reshape_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_reshape_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_roi_pooling_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_roi_pooling_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_scale_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_scale_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_slice_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_slice_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_softmax_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_softmax_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_sub_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_sub_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_upsample_deparser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/deparser/caffe_upsample_deparser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_custom_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_custom_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_lstm_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_lstm_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_normalize_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_normalize_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_pass_through_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_pass_through_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_proposal_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_proposal_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_psroi_pooling_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_psroi_pooling_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_upsample_infer.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/infer/nnie_upsample_infer.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/mindir_to_wk_pass.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/mindir_to_wk_pass.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/nnie_inplace_fusion_pass.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/nnie_inplace_fusion_pass.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/nnie_pass.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/nnie_pass.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/nnie_segdata_generate.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/nnie_segdata_generate.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_activation_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_activation_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_argmax_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_argmax_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_batchnorm_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_batchnorm_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_concat_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_concat_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_conv_base_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_conv_base_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_convolution_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_convolution_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_crop_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_crop_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_custom_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_custom_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_deconvolution_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_deconvolution_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_depthwise_conv_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_depthwise_conv_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_eltwise_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_eltwise_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_elu_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_elu_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_exp_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_exp_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_flatten_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_flatten_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_innerproduct_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_innerproduct_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_inspector.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_inspector.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_interp_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_interp_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_lrn_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_lrn_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_lstm_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_lstm_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_model_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_model_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_node_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_node_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_node_parser_registry.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_node_parser_registry.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_normalize_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_normalize_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_pass_through_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_pass_through_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_permute_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_permute_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_pooling_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_pooling_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_power_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_power_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_prelu_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_prelu_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_proposal_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_proposal_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_psroi_pooling_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_psroi_pooling_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_reduce_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_reduce_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_reshape_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_reshape_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_roi_pooling_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_roi_pooling_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_scale_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_scale_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_slice_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_slice_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_softmax_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_softmax_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_tile_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_tile_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_upsample_parser.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/caffe_upsample_parser.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/inputs_adjust.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/inputs_adjust.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/parser_utils.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/parser/parser_utils.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/proto/nnie_caffe.pb.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/unify_format_to_caffe_pass.cc">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/unify_format_to_caffe_pass.h">
+			<Option target="mslite_nnie_converter"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/CMakeLists.txt">
+			<Option virtualFolder="CMake Files\"/>
+		</Unit>
+		<Unit filename="/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/data_process/CMakeLists.txt">
+			<Option virtualFolder="CMake Files\data_process\"/>
+		</Unit>
+	</Project>
+</CodeBlocks_project_file>

@@ -26,7 +26,7 @@ if(NOT TARGET_HIMIX200)
     endif()
 endif()
 
-if(MSLITE_COMPILE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
+if(MSLITE_ENABLE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/hi3516_sdk)
     link_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/hi3516_sdk/lib)
     set(CMAKE_SKIP_BUILD_RPATH on)
@@ -35,7 +35,10 @@ if(MSLITE_COMPILE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
 
     add_executable(benchmark
             ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/run_benchmark.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_base.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_unified_api.cc
             ${COMMON_SRC})
 
     add_dependencies(benchmark fbs_src)

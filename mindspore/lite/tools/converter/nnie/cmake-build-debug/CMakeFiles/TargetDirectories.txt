@@ -1,0 +1,6 @@
+/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/CMakeFiles/rebuild_cache.dir
+/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/CMakeFiles/mslite_nnie_converter.dir
+/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/CMakeFiles/edit_cache.dir
+/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/CMakeFiles/rebuild_cache.dir
+/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/CMakeFiles/mslite_nnie_data_process.dir
+/home/jianghui/nnie-ms/mindspore/mindspore/lite/tools/converter/nnie/cmake-build-debug/data_process/CMakeFiles/edit_cache.dir

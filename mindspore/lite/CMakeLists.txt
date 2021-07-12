@@ -187,7 +187,7 @@ else()
     set(RUNTIME_COMPONENT_NAME "linux-x64")
 endif()
 
-if(MSLITE_COMPILE_NNIE AND (NOT PLATFORM_ARM))
+if(MSLITE_ENABLE_NNIE AND (NOT PLATFORM_ARM))
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/nnie)
 endif()
 
