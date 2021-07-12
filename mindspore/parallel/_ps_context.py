@@ -59,7 +59,7 @@ _set_ps_context_func_map = {
     "update_model_time_window": ps_context().set_update_model_time_window,
     "share_secrets_ratio": ps_context().set_share_secrets_ratio,
     "cipher_time_window": ps_context().set_cipher_time_window,
-    "reconstruct_secrets_threshhold": ps_context().set_reconstruct_secrets_threshhold,
+    "reconstruct_secrets_threshold": ps_context().set_reconstruct_secrets_threshold,
     "fl_name": ps_context().set_fl_name,
     "fl_iteration_num": ps_context().set_fl_iteration_num,
     "client_epoch_num": ps_context().set_client_epoch_num,
@@ -92,7 +92,7 @@ _get_ps_context_func_map = {
     "update_model_time_window": ps_context().update_model_time_window,
     "share_secrets_ratio": ps_context().share_secrets_ratio,
     "cipher_time_window": ps_context().set_cipher_time_window,
-    "reconstruct_secrets_threshhold": ps_context().reconstruct_secrets_threshhold,
+    "reconstruct_secrets_threshold": ps_context().reconstruct_secrets_threshold,
     "fl_name": ps_context().fl_name,
     "fl_iteration_num": ps_context().fl_iteration_num,
     "client_epoch_num": ps_context().client_epoch_num,
@@ -146,6 +146,7 @@ def _set_ps_context(**kwargs):
     for key, value in kwargs.items():
         if key not in _set_ps_context_func_map:
             raise ValueError("Set PS context keyword %s is not recognized!" % key)
+        _check_value(key, value)
         set_func = _set_ps_context_func_map[key]
         set_func(value)
 
