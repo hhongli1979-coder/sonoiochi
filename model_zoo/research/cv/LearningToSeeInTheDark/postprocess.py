@@ -1,10 +1,7 @@
-<<<<<<< HEAD
-# Copyright 2021 Huawei Technologies Co., Ltd
+ Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
-=======
->>>>>>> 675c98f21b3166c355d15cadba0b64ef4597f366
 # You may obtain a copy of the License at
 #
 # http://www.apache.org/licenses/LICENSE-2.0
