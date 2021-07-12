@@ -66,7 +66,7 @@ Status CutMixBatchOp::ValidateCutMixBatch(const TensorRow &input) {
   std::vector<int64_t> label_shape = input.at(1)->shape().AsVector();
 
   // Check inputs
-  if (image_shape.size() != 4 || image_shape[0] != label_shape[0]) {
+  if (image_shape.size() != kExpectedImageShapeSize || image_shape[0] != label_shape[0]) {
     RETURN_STATUS_UNEXPECTED(
       "CutMixBatch: please make sure images are HWC or CHW "
       "and batched before calling CutMixBatch.");
@@ -74,17 +74,19 @@ Status CutMixBatchOp::ValidateCutMixBatch(const TensorRow &input) {
   if (!input.at(1)->type().IsInt()) {
     RETURN_STATUS_UNEXPECTED("CutMixBatch: Wrong labels type. The second column (labels) must only include int types.");
   }
-  if (label_shape.size() != 2 && label_shape.size() != 3) {
+  if (label_shape.size() != kMinLabelShapeSize && label_shape.size() != kMaxLabelShapeSize) {
     RETURN_STATUS_UNEXPECTED(
       "CutMixBatch: wrong labels shape. "
       "The second column (labels) must have a shape of NC or NLC where N is the batch size, "
       "L is the number of labels in each row, and C is the number of classes. "
       "labels must be in one-hot format and in a batch.");
   }
-  if ((image_shape[1] != 1 && image_shape[1] != 3) && image_batch_format_ == ImageBatchFormat::kNCHW) {
+  if ((image_shape[dimension_one] != value_one && image_shape[dimension_one] != value_three) &&
+      image_batch_format_ == ImageBatchFormat::kNCHW) {
     RETURN_STATUS_UNEXPECTED("CutMixBatch: image doesn't match the NCHW format.");
   }
-  if ((image_shape[3] != 1 && image_shape[3] != 3) && image_batch_format_ == ImageBatchFormat::kNHWC) {
+  if ((image_shape[dimension_three] != value_one && image_shape[dimension_three] != value_three) &&
+      image_batch_format_ == ImageBatchFormat::kNHWC) {
     RETURN_STATUS_UNEXPECTED("CutMixBatch: image doesn't match the NHWC format.");
   }
 
