@@ -616,6 +616,7 @@ static void Row2Col16Block16(const float16_t *src_ptr, float16_t *dst_ptr, size_
 void RowMajor2Col16MajorFp16Opt(const float16_t *src_ptr, float16_t *dst_ptr, size_t row, size_t col) {
   size_t row_up_16 = UP_ROUND(row, C16NUM);
   size_t row16 = row / C16NUM * C16NUM;
+  size_t row8 = row / C8NUM * C8NUM;
   size_t col8 = col / C8NUM * C8NUM;
   const float16_t *src_r = src_ptr;
   float16_t *dst_r = dst_ptr;
@@ -645,6 +646,31 @@ void RowMajor2Col16MajorFp16Opt(const float16_t *src_ptr, float16_t *dst_ptr, si
     }
     src_r += C16NUM * col;
     dst_r += C16NUM * col;
+  }
+  for (; ri < row8; ri += row8) {
+    size_t ci = 0;
+    for (; ci < col8; ci += C8NUM) {
+      const float16_t *src_c = src_r + ci;
+      float16_t *dst_c = dst_r + ci * C16NUM;
+#ifdef ENABLE_ARM64
+      Transpose8x8ARM64Fp16(src_c, dst_c, col * sizeof(float16_t), C16NUM * sizeof(float16_t));
+#else
+      for (int tr = 0; tr < C8NUM; tr++) {
+        for (int tc = 0; tc < C8NUM; tc++) {
+          dst_c[tc * C16NUM + tr] = src_c[tr * col + tc];
+        }
+      }
+#endif
+    }
+    for (; ci < col; ci++) {
+      const float16_t *src_c = src_r + ci;
+      float16_t *dst_c = dst_r + ci * C16NUM;
+      for (size_t i = 0; i < C8NUM; i++) {
+        dst_c[i] = src_c[i * col];
+      }
+    }
+    src_r += C8NUM * col;
+    dst_r += C8NUM;
   }
   for (; ri < row; ri++) {
     for (size_t i = 0; i < col; ++i) {
