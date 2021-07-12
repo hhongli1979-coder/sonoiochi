@@ -233,6 +233,7 @@ inline const PrimitivePtr kPrimResizeGrad = std::make_shared<Primitive>("ResizeG
 inline const PrimitivePtr kPrimResizeNearestNeighbor = std::make_shared<Primitive>("ResizeNearestNeighbor");
 inline const PrimitivePtr kPrimSort = std::make_shared<Primitive>("Sort");
 inline const PrimitivePtr kPrimMaskedSelect = std::make_shared<Primitive>("MaskedSelect");
+inline const PrimitivePtr kPrimMaskedFill = std::make_shared<Primitive>("MaskedFill");
 
 // NN
 inline const PrimitivePtr kPrimAdam = std::make_shared<Primitive>("Adam");

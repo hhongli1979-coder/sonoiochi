@@ -2441,6 +2441,13 @@ test_case_array_ops = [
                         Tensor([[5, 6]], mstype.float32)],
         'skip': ['backward'],
     }),
+    ('MaskedFill', {
+        'block': P.MaskedFill(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]], mstype.float32)),
+                        Tensor(np.array([[True, True, False]], mstype.bool_)),
+                        Tensor(np.array([[0.0, 0.0, 0.0]], mstype.float32))],
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]], mstype.float32))],
+    }),
 ]
 
 test_case_other_ops = [

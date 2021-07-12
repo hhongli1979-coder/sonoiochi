@@ -5944,3 +5944,37 @@ class SearchSorted(PrimitiveWithInfer):
         args = {"sequence_dtype": sequence_dtype, "values_dtype": values_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return mstype.tensor_type(mstype.int32) if self.out_int32 else mstype.tensor_type(mstype.int64)
+        
+        
+class MaskedFill(Primitive):
+    """
+    Fills elements of self tensor with value where mask is True.
+
+    The shape of mask must be broadcastable with the shape of the underlying tensor.
+
+    Inputs:
+        - **input** (Tensor) - The source tensor.
+        - **mask** (Tensor[bool]) - the boolean mask.
+        - **value** (Union[Number, Tensor]) – the value to fill in with.
+
+    Outputs:
+        Tensor, has the same type and shape as input `input`.
+
+    Raises:
+        TypeError: If `input` or `mask` is not a Tensor.
+        TypeError: If `value` is neither Number nor Tensor.
+        ValueError: If shape of `mask` is not same as the `input`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> mask = Tensor(np.array([True, True, False, True]), mindspore.float32)
+        >>> output = ops.MaskedFilled()(input, mask, 0.5)
+        >>> print(output)
+        [0.5, 0.5, 3.0, 0.5]
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['input', 'mask', 'value'], outputs=['output'])
