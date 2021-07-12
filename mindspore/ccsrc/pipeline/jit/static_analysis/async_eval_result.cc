@@ -34,7 +34,10 @@ void HealthPointMgr::HandleException() {
   // Just record the first exception information.
   if (!StaticAnalysisException::Instance().HasException()) {
     std::ostringstream oss;
-    trace::GetEvalStackInfo(oss);
+    auto trace_provider = LogWriter::trace_provider();
+    if (trace_provider != nullptr) {
+      trace_provider(oss);
+    }
     if (!oss.str().empty()) {
       MS_LOG(ERROR) << oss.str();
     }
