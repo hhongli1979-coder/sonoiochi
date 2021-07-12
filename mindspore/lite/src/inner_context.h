@@ -24,9 +24,6 @@
 #ifdef ENABLE_ARM
 #include "src/cpu_info.h"
 #endif
-#ifdef SUPPORT_NPU
-#include "src/runtime/agent/npu/npu_manager.h"
-#endif
 
 namespace mindspore::lite {
 struct InnerContext : public Context {
@@ -34,9 +31,7 @@ struct InnerContext : public Context {
   InnerContext() = default;
 
   explicit InnerContext(const Context *context);
-#if SUPPORT_NPU
-  InnerContext(const Context *context, NPUManager *npu_manager);
-#endif
+
   int Init();
 
   bool IsCpuFloat16Enabled() const;
@@ -65,6 +60,8 @@ struct InnerContext : public Context {
 
   virtual ~InnerContext();
 
+  bool device_and_pkg_support_fp16() const;
+
  private:
   bool IsAllDeviceTypeValid() const;
 
@@ -76,25 +73,11 @@ struct InnerContext : public Context {
 
   bool IsUserSetNpu() const;
 
-  bool IsSupportFloat16() const;
-
   void SetContextDevice(const Context *context);
 
-  bool fp16_flag_ = false;
+  bool device_and_pkg_support_fp16_ = false;
 
   ActorThreadPool *thread_pool_{nullptr};
-
-#ifdef ENABLE_ARM
-#ifndef MS_COMPILE_IOS
-  CpuInfo *cpu_info_ = nullptr;
-#endif
-#endif
-
-#if SUPPORT_NPU
-#ifndef MS_COMPILE_IOS
-  NPUManager *npu_manager_ = nullptr;
-#endif
-#endif
 };
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);

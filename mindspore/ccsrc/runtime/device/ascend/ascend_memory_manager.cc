@@ -27,14 +27,32 @@ using mindspore::profiler::MemoryProfiling;
 namespace mindspore {
 namespace device {
 namespace ascend {
+namespace {
 constexpr uint64_t kAscendInitDeviceMemGB = 30;
-constexpr uint64_t kAscendMaxDeviceMemGB = 31;
 constexpr uint64_t kMemSizeGB = 30;
 constexpr uint64_t kAscendDeviceMemSize = (kAscendInitDeviceMemGB << kMemSizeGB);
 
+uint64_t GetDeviceHBMSize() {
+  size_t free = 0;
+  size_t total = 0;
+  rtError_t ret = rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free, &total);
+  if (ret != RT_ERROR_NONE || total == 0) {
+    MS_LOG(EXCEPTION) << "Get Device HBM memory size failed, ret = " << ret << ", total =  " << total;
+  }
+  return total;
+}
+
+uint64_t GetDefaultDeviceMemSize() {
+  auto total = GetDeviceHBMSize();
+  auto ret = total * 15 / 16;  // reserved memory is 1/16 of total
+  MS_LOG(INFO) << "The Device HBM memory size is " << total << ", allocate " << ret << " for backend.";
+  return ret;
+}
+}  // namespace
+
 void AscendMemoryManager::MallocDeviceMemory() {
   auto context_mem = GetDeviceMemSizeFromContext();
-  device_mem_size_ = context_mem == 0 ? kAscendDeviceMemSize : context_mem;
+  device_mem_size_ = context_mem == 0 ? GetDefaultDeviceMemSize() : context_mem;
   auto ret = rtMalloc(reinterpret_cast<void **>(&device_mem_base_), device_mem_size_, RT_MEMORY_HBM);
   if (ret != ACL_RT_SUCCESS) {
     if (ret == ACL_ERROR_RT_MEMORY_ALLOCATION) {
@@ -47,13 +65,16 @@ void AscendMemoryManager::MallocDeviceMemory() {
     } else {
       MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << device_mem_size_ << "] fail, ret[" << ret << "]";
     }
+  } else {
+    MS_LOG(INFO) << "Call rtMalloc to allocate device memory Success, size : " << device_mem_size_
+                 << " bytes , address : " << reinterpret_cast<void *>(device_mem_base_);
   }
   AscendMemoryPool::GetInstance().Init(device_mem_base_, device_mem_size_, dynamic_mem_offset_);
 }
 
 uint64_t AscendMemoryManager::GetDeviceMemSize() {
   auto mem_size = GetDeviceMemSizeFromContext();
-  return mem_size == 0 ? kAscendDeviceMemSize : mem_size;
+  return mem_size == 0 ? GetDefaultDeviceMemSize() : mem_size;
 }
 
 uint64_t AscendMemoryManager::GetDeviceMemSizeFromContext() {
@@ -71,8 +92,11 @@ uint64_t AscendMemoryManager::GetDeviceMemSizeFromContext() {
   auto gb_str = variable_memory_max_size.substr(0, pos);
   auto gb_var = std::stoull(gb_str);
   MS_LOG(INFO) << "variable_memory_max_size(GB):" << gb_var;
-  if (gb_var > kAscendMaxDeviceMemGB || gb_var == 0) {
-    MS_LOG(EXCEPTION) << "Invalid allocate memory size:" << gb_var << " which should be in (0-31]GB";
+  auto total_hbm_size_GB = GetDeviceHBMSize() >> kMemSizeGB;
+  auto backend_max_size_GB = total_hbm_size_GB - 1;  // reserved 1 GB for other component
+  if (gb_var > backend_max_size_GB || gb_var == 0) {
+    MS_LOG(EXCEPTION) << "The Total Device Memory Size is " << total_hbm_size_GB << " GB, variable_memory_max_size "
+                      << gb_var << " GB is out of range (0-" << backend_max_size_GB << "]GB";
   }
   return gb_var << kMemSizeGB;
 }
@@ -107,6 +131,12 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
   } else {
     align_size = GetCommonAlignSize(size);
   }
+  auto device_mem_pool_offset = AscendMemoryPool::GetInstance().device_mem_pool_offset();
+  MS_LOG(INFO) << "Malloc Memory for Static: size[" << align_size << "], Memory statistics: total[" << device_mem_size_
+               << "] dynamic [" << total_dynamic_size_ << "] static [" << device_mem_size_ - device_mem_pool_offset
+               << "], Pool statistics: pool total size [" << AscendMemoryPool::GetInstance().total_mem_statistics()
+               << "] used [" << AscendMemoryPool::GetInstance().used_mem_statistics()
+               << "] communication_mem:" << communication_mem;
 
   if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable() && graph_id != kInvalidGraphId) {
     auto node = MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
@@ -136,9 +166,9 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   }
 
   auto device_mem_pool_offset = AscendMemoryPool::GetInstance().device_mem_pool_offset();
-  MS_LOG(INFO) << "Malloc Memory: Dynamic, total[" << device_mem_size_ << "] (dynamic[" << total_dynamic_size_
-               << "] memory pool[" << device_mem_size_ - device_mem_pool_offset << "])"
-               << " malloc [" << align_size << "] communication_mem: " << communication_mem;
+  MS_LOG(INFO) << "Malloc Memory for Dynamic: size[" << align_size << "], Memory statistics: total[" << device_mem_size_
+               << "] dynamic[" << total_dynamic_size_ << "] static[" << device_mem_size_ - device_mem_pool_offset
+               << "] communication_mem: " << communication_mem;
   auto offset = dynamic_mem_offset_;
   auto new_offset = dynamic_mem_offset_ + align_size;
   if (new_offset >= device_mem_pool_offset) {

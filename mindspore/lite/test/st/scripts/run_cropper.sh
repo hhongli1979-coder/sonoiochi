@@ -1,17 +1,5 @@
 #!/bin/bash
-
-# Print start msg after run testcase
-function MS_PRINT_TESTCASE_END_MSG() {
-    echo -e "-----------------------------------------------------------------------------------------------------------------------------------"
-}
-
-# Print start msg before run testcase
-function MS_PRINT_TESTCASE_START_MSG() {
-    echo ""
-    echo -e "-----------------------------------------------------------------------------------------------------------------------------------"
-    echo -e "env                  Testcase                                                                                             Result   "
-    echo -e "---                  --------                                                                                             ------   "
-}
+source ./base_functions.sh
 
 function Print_Cropper_Result() {
     MS_PRINT_TESTCASE_START_MSG
@@ -86,8 +74,8 @@ function Run_cropper() {
 
         echo "mindspore run cropper: ${model_name}, accuracy limit:4" >> "${run_cropper_log_file}"
         echo 'cd  /data/local/tmp/cropper_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/cropper_test;./benchmark --device=NPU --modelFile=/data/local/tmp/benchmark_test/'${model_name}'.ms --loopCount=1 --warmUpLoopCount=0' >> "${run_cropper_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/cropper_test;./benchmark --device=NPU --modelFile=/data/local/tmp/benchmark_test/'${model_name}'.ms --loopCount=1 --warmUpLoopCount=0' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/cropper_test;./benchmark --device=GPU --modelFile=/data/local/tmp/benchmark_test/'${model_name}'.ms --loopCount=1 --warmUpLoopCount=0' >> "${run_cropper_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/cropper_test;./benchmark --device=GPU --modelFile=/data/local/tmp/benchmark_test/'${model_name}'.ms --loopCount=1 --warmUpLoopCount=0' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_cropper_log_file}"
         if [ $? = 0 ]; then
             run_result='run_benchmark: '${model_name}' pass'; echo ${run_result} >> "${run_cropper_result}"
@@ -127,7 +115,7 @@ run_cropper_log_file="${basepath}"/run_cropper_log.txt
 echo 'run cropper logs: ' > "${run_cropper_log_file}"
 
 cropper_config="${basepath}"/../config/models_cropper.cfg
-arm64_path=${release_path}/android_aarch64
+arm64_path=${release_path}/android_aarch64/npu
 x86_path=${release_path}/ubuntu_x86
 
 # Write converter result to temp file

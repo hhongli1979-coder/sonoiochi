@@ -22,6 +22,7 @@
 
 #include "debug/data_dump/dump_json_parser.h"
 #include "common/trans.h"
+#include "debug/anf_ir_utils.h"
 #include "debug/common.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
@@ -67,13 +68,28 @@ void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &d
   const auto &apply_kernels = graph->execution_order();
   for (const auto &node : apply_kernels) {
     MS_EXCEPTION_IF_NULL(node);
-    std::string kernel_name = node->fullname_with_scope();
+    std::string kernel_name = GetKernelNodeName(node);
     if (!dump_json_parser.NeedDump(kernel_name)) {
       continue;
     }
     DumpJsonParser::GetInstance().MatchKernel(kernel_name);
     DumpOutputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
   }
+}
+
+void E2eDump::DumpOutputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.OutputNeedDump()) {
+    return;
+  }
+  bool trans_flag = dump_json_parser.trans_flag();
+  MS_EXCEPTION_IF_NULL(node);
+  std::string kernel_name = GetKernelNodeName(node);
+  if (!dump_json_parser.NeedDump(kernel_name)) {
+    return;
+  }
+  DumpJsonParser::GetInstance().MatchKernel(kernel_name);
+  DumpOutputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
 }
 
 void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
@@ -100,7 +116,7 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output." +
                             std::to_string(j);
     if (IsDeviceTargetGPU()) {
-      DumpGPUMemToFile(file_path, node->fullname_with_scope(), *addr, int_shapes, type, device_type, trans_flag, j,
+      DumpGPUMemToFile(file_path, GetKernelNodeName(node), *addr, int_shapes, type, device_type, trans_flag, j,
                        debugger);
     } else {
       DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -119,13 +135,28 @@ void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &du
   const auto &apply_kernels = graph->execution_order();
   for (const auto &node : apply_kernels) {
     MS_EXCEPTION_IF_NULL(node);
-    std::string kernel_name = node->fullname_with_scope();
+    std::string kernel_name = GetKernelNodeName(node);
     if (!dump_json_parser.NeedDump(kernel_name)) {
       continue;
     }
     DumpJsonParser::GetInstance().MatchKernel(kernel_name);
     DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
   }
+}
+
+void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.InputNeedDump()) {
+    return;
+  }
+  bool trans_flag = dump_json_parser.trans_flag();
+  MS_EXCEPTION_IF_NULL(node);
+  std::string kernel_name = GetKernelNodeName(node);
+  if (!dump_json_parser.NeedDump(kernel_name)) {
+    return;
+  }
+  DumpJsonParser::GetInstance().MatchKernel(kernel_name);
+  DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
 }
 
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
@@ -147,11 +178,11 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     size_t slot;
     if (IsDeviceTargetGPU()) {
       auto input_kernel = node->input(j + 1);
-      std::string input_kernel_name = input_kernel->fullname_with_scope();
+      std::string input_kernel_name = GetKernelNodeName(input_kernel);
       tensor_name = input_kernel_name;
       slot = 0;
     } else {
-      tensor_name = node->fullname_with_scope();
+      tensor_name = GetKernelNodeName(node);
       slot = j;
     }
     ShapeVector int_shapes;
@@ -177,10 +208,10 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
                                 bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
+  if ((!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) || IsValueNode<StringImm>(anf_node)) {
     return;
   }
-  std::string node_name = anf_node->fullname_with_scope();
+  std::string node_name = GetKernelNodeName(anf_node);
   std::string dump_name = node_name;
   if (anf_node->isa<ValueNode>()) {
     auto iter = const_map->find(node_name);
@@ -221,6 +252,9 @@ void E2eDump::DumpParametersAndConst(const session::KernelGraph *graph, const st
                                      const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.OutputNeedDump()) {
+    return;
+  }
   MS_LOG(INFO) << "Start e2e dump parameters and Const values";
   bool trans_flag = dump_json_parser.trans_flag();
   std::map<std::string, size_t> const_map;
@@ -250,9 +284,8 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
     } else if (starting_graph_id == graph_id) {
       dump_json_parser.UpdateDumpIter();
     }
+    MS_LOG(DEBUG) << "sink_mode = " << sink_mode;
   }
-
-  MS_LOG(INFO) << "sink_mode = " << sink_mode;
 
   if (dump_json_parser.async_dump_enabled() && dump_json_parser.IsDumpIter(cur_iter) && !sink_mode) {
     auto zero_dir_dump_path =
@@ -296,8 +329,6 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   uint32_t graph_id = graph->graph_id();
   bool sink_mode = (ConfigManager::GetInstance().dataset_mode() || E2eDump::isDatasetGraph(graph));
-
-  MS_LOG(INFO) << "sink_mode = " << sink_mode;
 
   if (dump_json_parser.GetIterDumpFlag()) {
     MS_LOG(INFO) << "Start e2e dump. Current iteration is " << dump_json_parser.cur_dump_iter();
@@ -344,7 +375,7 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
         command = "mv " + zero_dir_dump_path + "/* " + cur_iter_dump_path + "/.";
         MS_LOG(INFO) << "mv command: " << command;
         if (system(command.c_str())) {
-          MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+          MS_LOG(INFO) << "issue with move command";
         }
       } else {
         MS_LOG(INFO) << "active dump dir, not created yet";
@@ -372,6 +403,32 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
   return success;
 }
 
+bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id, const Debugger *debugger) {
+  bool success = false;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.GetIterDumpFlag()) {
+    std::string dump_path = GenerateDumpPath(graph_id, rank_id);
+    DumpInputSingleNode(node, dump_path, debugger);
+    DumpOutputSingleNode(node, dump_path, debugger);
+    success = true;
+  }
+  return success;
+}
+
+bool E2eDump::DumpParametersAndConstData(const session::KernelGraph *graph, uint32_t rank_id,
+                                         const Debugger *debugger) {
+  bool success = false;
+  uint32_t graph_id = graph->graph_id();
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.GetIterDumpFlag()) {
+    MS_LOG(INFO) << "DumpParametersAndConst. Current iteration is " << dump_json_parser.cur_dump_iter();
+    MS_LOG(INFO) << "Current graph id is " << graph_id;
+    std::string dump_path = GenerateDumpPath(graph_id, rank_id);
+    DumpParametersAndConst(graph, dump_path, debugger);
+    success = true;
+  }
+  return success;
+}
 bool E2eDump::isDatasetGraph(const session::KernelGraph *graph) {
   // check if there is GetNext or InitDataSetQueue node
   const auto &nodes = graph->execution_order();

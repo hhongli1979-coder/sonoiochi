@@ -16,6 +16,7 @@
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore._checkparam import Validator as validator
 from .optimizer import Optimizer
+from .optimizer import opt_init_args_register
 
 _rmsprop_opt = C.MultitypeFuncGraph("rmsprop_opt")
 _centered_rmsprop_opt = C.MultitypeFuncGraph("rmsprop_opt")
@@ -175,6 +176,8 @@ class RMSProp(Optimizer):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
     """
+
+    @opt_init_args_register
     def __init__(self, params, learning_rate=0.1, decay=0.9, momentum=0.0, epsilon=1e-10,
                  use_locking=False, centered=False, loss_scale=1.0, weight_decay=0.0):
         super(RMSProp, self).__init__(learning_rate, params, weight_decay, loss_scale)
@@ -197,7 +200,6 @@ class RMSProp(Optimizer):
         self.momentum = momentum
         self.ms = self.parameters.clone(prefix="mean_square", init='ones')
         self.moment = self.parameters.clone(prefix="moment", init='zeros')
-        self.hyper_map = C.HyperMap()
         self.epsilon = epsilon
         self.decay = decay
 
@@ -209,17 +211,20 @@ class RMSProp(Optimizer):
         lr = self.get_lr()
         if self.centered:
             if self.is_group_lr:
-                success = self.hyper_map(F.partial(_centered_rmsprop_opt, self.opt, self.decay, self.epsilon,
-                                                   self.momentum), lr, params, self.mg, self.ms, self.moment, gradients)
+                success = self.hyper_map_reverse(F.partial(_centered_rmsprop_opt, self.opt, self.decay, self.epsilon,
+                                                           self.momentum),
+                                                 lr, params, self.mg, self.ms, self.moment, gradients)
             else:
-                success = self.hyper_map(F.partial(_centered_rmsprop_opt, self.opt, self.decay, self.epsilon,
-                                                   self.momentum, lr), params, self.mg, self.ms, self.moment, gradients)
-
+                success = self.hyper_map_reverse(F.partial(_centered_rmsprop_opt, self.opt, self.decay, self.epsilon,
+                                                           self.momentum, lr),
+                                                 params, self.mg, self.ms, self.moment, gradients)
         else:
             if self.is_group_lr:
-                success = self.hyper_map(F.partial(_rmsprop_opt, self.opt, self.decay, self.epsilon,
-                                                   self.momentum), lr, params, self.ms, self.moment, gradients)
+                success = self.hyper_map_reverse(F.partial(_rmsprop_opt, self.opt, self.decay, self.epsilon,
+                                                           self.momentum),
+                                                 lr, params, self.ms, self.moment, gradients)
             else:
-                success = self.hyper_map(F.partial(_rmsprop_opt, self.opt, self.decay, self.epsilon,
-                                                   self.momentum, lr), params, self.ms, self.moment, gradients)
+                success = self.hyper_map_reverse(F.partial(_rmsprop_opt, self.opt, self.decay, self.epsilon,
+                                                           self.momentum, lr),
+                                                 params, self.ms, self.moment, gradients)
         return success

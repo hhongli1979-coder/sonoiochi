@@ -418,6 +418,7 @@ void common_log_init(void) {
 #ifdef USE_GLOG
   // do not use glog predefined log prefix
   FLAGS_log_prefix = false;
+  FLAGS_logbufsecs = 0;
   // set default log level to WARNING
   if (mindspore::GetEnv("GLOG_v").empty()) {
     FLAGS_v = mindspore::WARNING;
@@ -432,8 +433,7 @@ void common_log_init(void) {
   if (logtostderr.empty()) {
     FLAGS_logtostderr = true;
   } else if (logtostderr == "0" && mindspore::GetEnv("GLOG_log_dir").empty()) {
-    FLAGS_logtostderr = true;
-    MS_LOG(WARNING) << "`GLOG_log_dir` is not set, output log to screen.";
+    MS_LOG(EXCEPTION) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
   }
 
   // default GLOG_stderrthreshold level to WARNING

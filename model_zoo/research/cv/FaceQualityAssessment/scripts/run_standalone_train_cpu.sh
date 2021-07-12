@@ -22,22 +22,22 @@ fi
 
 BASEPATH=$(cd "`dirname $0`" || exit; pwd)
 export PYTHONPATH=${BASEPATH}:$PYTHONPATH
-if [ -d "../train" ]
-then
-  rm -rf ../train
-fi
 
-mkdir ../train
-cd ../train || exit
+current_exec_path=$(pwd)
+rm -rf ${current_exec_path}/cpu
+mkdir ${current_exec_path}/cpu
+cd ${current_exec_path}/cpu || exit
 
 if [ $2 ] # pretrained ckpt
 then
   python ${BASEPATH}/../train.py \
+            --per_batch_size=256 \
             --train_label_file=$1 \
             --device_target='CPU' \
             --pretrained=$2 > train.log  2>&1 &
 else
   python ${BASEPATH}/../train.py \
+            --per_batch_size=256 \
             --train_label_file=$1 \
             --device_target='CPU' > train.log  2>&1 &
 fi

@@ -28,14 +28,11 @@ class LearningRateScheduler(Callback):
     """
     Change the learning_rate during training.
 
-    Note:
-        This class is not supported on CPU.
-
     Args:
         learning_rate_function (Function): The function about how to change the learning rate during training.
 
     Examples:
-        >>> from _lr_scheduler_callback import LearningRateScheduler
+        >>> from mindspore.train.callback import LearningRateScheduler
         >>> import mindspore.nn as nn
         >>> from mindspore.train import Model
         ...

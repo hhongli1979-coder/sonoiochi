@@ -34,10 +34,11 @@ class Assign(Primitive):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to be assigned.
+          :math:`(N,*)` where :math:`*` means ,any number of additional dimensions, its rank should less than 8.
+        - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.
 
     Outputs:
-        Tensor, has the same type as original `variable`.
+        Tensor, has the same data type and shape as original `variable`.
 
     Raises:
         TypeError: If `variable` is not a Parameter.
@@ -60,7 +61,7 @@ class Assign(Primitive):
         >>> net = Net()
         >>> output = net(x)
         >>> print(output)
-        Parameter (name=y, shape=(1,), dtype=Float32, requires_grad=True)
+        [2.]
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),

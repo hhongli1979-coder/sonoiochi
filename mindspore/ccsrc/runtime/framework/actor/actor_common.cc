@@ -15,29 +15,40 @@
  */
 
 #include "runtime/framework/actor/actor_common.h"
-#include <unistd.h>
-#ifdef __WIN32__
-#include <windows.h>
-#endif
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/framework/device_tensor_store.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace runtime {
-int64_t GetMaxThreadNum() {
-#ifdef __WIN32__
-  SYSTEM_INFO sys_info;
-  GetSystemInfo(&sys_info);
-  auto max_thread_num = sys_info.dwNumberOfProcessors;
-#else
-  auto max_thread_num = sysconf(_SC_NPROCESSORS_ONLN);
-#endif
+void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num) {
+  MS_EXCEPTION_IF_NULL(actor_thread_num);
+  MS_EXCEPTION_IF_NULL(OMP_thread_num);
+  size_t cpu_core_num = std::thread::hardware_concurrency();
 
-  return max_thread_num;
+  const size_t kActorThreadMaxNum = 5;
+  // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
+  const size_t kActorThreadMinNum = 2;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  // The pyNative mode is the step execution strategy, so only need the kActorThreadMinNum.
+  if (context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) == kPynativeMode) {
+    *actor_thread_num = kActorThreadMinNum;
+  } else {
+    *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
+    *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
+  }
+
+  const size_t kOMPThreadMaxNum = 8;
+  *OMP_thread_num = cpu_core_num < kOMPThreadMaxNum ? cpu_core_num : kOMPThreadMaxNum;
 }
 
-bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
+bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
+  if (strategy == GraphExecutionStrategy::kStep) {
+    return false;
+  }
+
   if (node->isa<CNode>() && (AnfAlgo::GetCNodeName(node) == kGetNextOpName)) {
     return true;
   }
@@ -45,35 +56,6 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
 }
 
 bool IsSwitchActor(const AnfNodePtr &node) { return AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch); }
-
-bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph, const TensorPtr &tensor,
-                        const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
-    // There is device address in tensor, indicating the input tensor is certain kernel's output,
-    // so it's unnecessary to put the input node to host queue data source actor.
-    if (strategy == GraphExecutionStrategy::kStep && tensor != nullptr &&
-        std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address()) != nullptr) {
-      return false;
-    }
-
-    if (graph == nullptr) {
-      return true;
-    }
-
-    // In control flow, only the parameters of the root funcgraph are in the host data source.
-    const auto &front_node = graph->GetFrontAnfByBackendAnf(node);
-    bool is_host = ((front_node == nullptr) || host_parameters.empty() ||
-                    find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
-
-    //  Judge whether node is internal parameter.
-    const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(node);
-    if (internal_front_node.first == nullptr && is_host) {
-      return true;
-    }
-  }
-  return false;
-}
 
 bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(node);
@@ -88,12 +70,17 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   return false;
 }
 
-bool IsKernelActor(const AnfNodePtr &node) {
+bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<CNode>() && (AnfAlgo::GetCNodeName(node) != kGetNextOpName)) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  if (strategy == GraphExecutionStrategy::kStep) {
     return true;
   }
-  return false;
+
+  return (AnfAlgo::GetCNodeName(node) != kGetNextOpName);
 }
 
 bool IsSkippedKernelActor(const AnfNodePtr &node) {
@@ -126,9 +113,25 @@ bool IsGatherActor(const AnfNodePtr &front_node,
   }
   return false;
 }
-}  // namespace runtime
 
-// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
-// Return false in the transitional stage.
-bool IsMindRTUsed() { return false; }
+bool Copy(DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
+
+  // Exist the size alignment in some device, so get the min device size.
+  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
+
+  if (src_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+    // CPU device tensor copy to other device tensor.
+    return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
+  } else if (dst_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+    // Other device tensor copy to CPU device tensor.
+    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+  } else {
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->DeviceType()
+                  << ", dst device type: " << dst_device_tensor->DeviceType();
+    return false;
+  }
+}
+}  // namespace runtime
 }  // namespace mindspore

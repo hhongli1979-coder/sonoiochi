@@ -398,41 +398,6 @@ class DihedralForce(PrimitiveWithInfer):
     on the corresponding atoms. Assume the number of dihedral terms is m and
     the number of atoms is n.
 
-    .. math::
-
-        dr_{ab} = (x_b-x_a, y_b-y_a, z_b-z_a)
-    .. math::
-        dr_{cb} = (x_b-x_c, y_b-y_c, z_b-z_c)
-    .. math::
-        dr_{cd} = (x_d-x_c, y_d-y_c, z_d-z_c)
-    .. math::
-        r1 = dr_{ab}*dr_{cb}
-    .. math::
-        r2 = dr_{cd}*dr_{cb}
-    .. math::
-        phi = pi - sign(inner_product(r1*r2), dr_{cb})
-            * arccos(inner_product(r1, r2)/|r1|/|r2|)
-    .. math::
-        dEdphi = n*phi*(k*cos(phi_0)*sin(n*phi) - k*sin(phi_0)*cos(n*phi))/sin(phi)
-    .. math::
-        dphidr1 = r2/|r1|/|r2| + cos(phi)/|r1|^2*r1
-    .. math::
-        dphidr2 = r1/|r1|/|r2| + cos(phi)/|r2|^2*r2
-    .. math::
-        dEdra = dEdphi * dr_{cb} * dphidr1
-    .. math::
-        dEdrd = dEdphi * dphi_dr2 * dr_{cb}
-    .. math::
-        dEdrjpart = dEdphi * ((dr_{ab} * dphidr1) + (dr_{cd} * dphidr2))
-    .. math::
-        F_a = dEdri
-    .. math::
-        F_b = dEdrjpart - dEdri
-    .. math::
-        F_c = - dEdrl - dEdrjpart
-    .. math::
-        F_d = dEdrl
-
     Args:
         dihedral_numbers(int32): the number of dihedral terms m.
 
@@ -520,10 +485,6 @@ class DihedralEnergy(PrimitiveWithInfer):
     """
     Calculate the potential energy caused by dihedral terms for each 4-atom pair.
     Assume our system has n atoms and m dihedral terms.
-
-    .. math::
-
-        E = k(1 + cos(n*phi - phi_0))
 
     Args:
         dihedral_numbers(int32): the number of dihedral terms m.
@@ -2110,7 +2071,7 @@ class LJEnergy(PrimitiveWithInfer):
     .. math::
         E = A/|dr|^{12} - B/|dr|^{6}
 
-    Agrs:
+    Args:
         atom_numbers(int32): the number of atoms, n.
         cutoff_square(float32): the square value of cutoff.
 
@@ -2198,7 +2159,7 @@ class LJForce(PrimitiveWithInfer):
 
         F = (-12*A/|dr|^{14} + 6*B/|dr|^{8}) * dr
 
-    Agrs:
+    Args:
         atom_numbers(int32): the number of atoms, n.
         cutoff_square(float32): the square value of cutoff.
 
@@ -2340,7 +2301,7 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
         validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
         validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
-        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial_shape[1]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
         validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
         validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
         return uint_crd
@@ -2645,17 +2606,17 @@ class MDIterationLeapFrogWithRF(PrimitiveWithInfer):
         - **dt** (float32) - time step for finite difference.
         - **half_dt** (float32) - half of time step for finite difference.
         - **exp_gamma** (float32) - parameter in Liu's dynamic, equals
-        exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
-        dynamics.
+          exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
+          dynamics.
         - **max_velocity** (float32) - the upper limit of velocity, when the
-        veclocity overflows, scale it to the upper limit.
+          veclocity overflows, scale it to the upper limit.
         - **is_max_velocity** (int32) - whether the max velocity control is
-        open or not.
+          open or not.
 
         - **mass_inverse** (Tensor, float32) - [n,], the inverse value of
-        mass of each atom.
+          mass of each atom.
         - **sqrt_mass** (Tensor, float32) - [n,], the inverse square root value
-        of effect mass in Liu's dynamics of each atom.
+          of effect mass in Liu's dynamics of each atom.
         - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
         - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
         - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
@@ -2752,15 +2713,15 @@ class MDIterationLeapFrogLiujian(PrimitiveWithInfer):
 
     Inputs:
         - **inverse_mass** (Tensor, float32) - [n,], the inverse value of
-        mass of each atom.
+          mass of each atom.
         - **sqrt_mass_inverse** (Tensor, float32) - [n,], the inverse square root value
-        of effect mass in Liu's dynamics of each atom.
+          of effect mass in Liu's dynamics of each atom.
         - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
         - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
         - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
         - **acc** (Tensor, float32) - [n, 3], the acceleration of each atom.
         - **rand_state** (Tensor, float32) - [math.ceil(atom_numbers * 3.0 / 4.0) * 16, ], random state to generate
-        random force.
+          random force.
         - **rand_frc** (Tensor, float32) - [n, 3], the random forces.
 
     Outputs:
@@ -2899,7 +2860,7 @@ class TransferCrd(PrimitiveWithInfer):
         - **radial** (Tensor, float32) - [number,], the array of radial transferred from coordinates.
         - **angular** (Tensor, float32) - [number,], the array of angular transferred from coordinates.
         - **nowarp_crd** (Tensor, float32) - [n, 3], the modified coordinate of each atom for
-         computing radial and angular.
+          computing radial and angular.
         - **box_map_times** (Tensor, int32) - [n, 3], the box map times for radial and  angular.
 
     Supported Platforms:

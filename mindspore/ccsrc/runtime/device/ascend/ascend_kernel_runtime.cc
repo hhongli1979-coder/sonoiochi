@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include "runtime/device/ascend/signal_util.h"
+#include "utils/signal_util.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "runtime/device/ascend/ascend_device_address.h"
 #include "utils/ms_context.h"
@@ -32,6 +32,7 @@
 #include "runtime/device/ascend/ge_runtime/model_runner.h"
 #include "runtime/device/ascend/tasksink/task_generator.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_build_client.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
@@ -82,7 +83,7 @@ std::string GetRankId() {
   MS_EXCEPTION_IF_NULL(mpi_config_ptr);
   if (mpi_config_ptr->enable_mpi()) {
     int rank_id = GetMPIRankId();
-    const std::string offset = std::getenv("RANK_OFFSET");
+    const std::string offset = common::GetEnv("RANK_OFFSET");
     if (offset.empty()) {
       try {
         int rank_offset = std::stoi(offset);
@@ -95,15 +96,22 @@ std::string GetRankId() {
     }
     rank_id_str = std::to_string(rank_id);
   } else {
-    rank_id_str = std::getenv("RANK_ID");
+    rank_id_str = common::GetEnv("RANK_ID");
   }
 #else
-  rank_id_str = std::getenv("RANK_ID");
+  rank_id_str = common::GetEnv("RANK_ID");
 #endif
   if (rank_id_str.empty()) {
     MS_LOG(ERROR) << "Get hccl rankid failed, please set env RANK_ID";
   }
   return rank_id_str;
+}
+
+void IntHandler(int, siginfo_t *, void *) {
+  mindspore::kernel::AscendKernelBuildClient::Instance().Close();
+  int this_pid = getpid();
+  MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
+  (void)kill(this_pid, SIGTERM);
 }
 }  // namespace
 
@@ -333,6 +341,11 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                          TypeId type_id, const KernelWithIndex &node_index) {
+  return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
+}
+
 bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
   if (!is_task_sink) {
     GenKernelEvents(graph);
@@ -544,7 +557,7 @@ CNodePtr AscendKernelRuntime::GetErrorNodeName(uint32_t streamid, uint32_t taski
     if (task_id == taskid && stream_id == streamid) {
       auto &execute_node = current_graph_->execution_order();
       auto node = std::find_if(execute_node.begin(), execute_node.end(),
-                               [&iter](const auto &node) { return node->fullname_with_scope() == iter.first; });
+                               [&iter](const auto &node) { return node->UniqueName() == iter.first; });
       if (node != execute_node.end()) {
         return *node;
       }
@@ -580,31 +593,33 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *grap
 
 bool AscendKernelRuntime::Run(session::KernelGraph *const graph, bool is_task_sink) {
   const uint64_t kUSecondInSecond = 1000000;
-  SignalGuard sg;
+  SignalGuard sg(IntHandler);
   MS_EXCEPTION_IF_NULL(graph);
   bool ret = false;
-#if defined(_WIN32) || defined(_WIN64)
-  auto start_time = std::chrono::steady_clock::now();
-#else
-  struct timeval start_time {};
-  struct timeval end_time {};
-  (void)gettimeofday(&start_time, nullptr);
-#endif
+
   if (is_task_sink) {
+#if defined(_WIN32) || defined(_WIN64)
+    auto start_time = std::chrono::steady_clock::now();
+#else
+    struct timeval start_time {};
+    struct timeval end_time {};
+    (void)gettimeofday(&start_time, nullptr);
+#endif
     ret = RunTask(graph);
+#if defined(_WIN32) || defined(_WIN64)
+    auto end_time = std::chrono::steady_clock::now();
+    std::chrono::duration<double, std::ratio<1, kUSecondInSecond>> cost = end_time - start_time;
+    MS_LOG(INFO) << "Call MS Run Success in " << cost.count() << " us";
+#else
+    (void)gettimeofday(&end_time, nullptr);
+    uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+    MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
+#endif
   } else {
     ret = LaunchKernel(graph);
   }
-#if defined(_WIN32) || defined(_WIN64)
-  auto end_time = std::chrono::steady_clock::now();
-  std::chrono::duration<double, std::ratio<1, kUSecondInSecond>> cost = end_time - start_time;
-  MS_LOG(INFO) << "Call MS Run Success in " << cost.count() << " us";
-#else
-  (void)gettimeofday(&end_time, nullptr);
-  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-  MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
-#endif
+
   return ret;
 }
 

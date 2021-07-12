@@ -24,10 +24,12 @@
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 #include "ps/ps_context.h"
-#include "ps/worker/fl_worker.h"
+#include "fl/worker/fl_worker.h"
 
 namespace mindspore {
 namespace kernel {
+// The duration between two uploading requests when return code is ResponseCode_SucNotReady.
+constexpr int kRetryDurationOfPushWeights = 200;
 template <typename T>
 class FusedPushWeightKernel : public CPUKernel {
  public:
@@ -36,19 +38,20 @@ class FusedPushWeightKernel : public CPUKernel {
   ~FusedPushWeightKernel() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
-    MS_LOG(INFO) << "Launch FusedPushWeightKernel.";
+    MS_LOG(DEBUG) << "Launch FusedPushWeightKernel.";
     if (inputs.size() != weight_full_names_.size()) {
       MS_LOG(EXCEPTION) << "Input number is " << inputs.size() << ", but FusedPushWeightKernel needs "
                         << weight_full_names_.size() << " weights as inputs.";
       return false;
     }
 
-    std::shared_ptr<ps::FBBuilder> fbb = std::make_shared<ps::FBBuilder>();
+    std::shared_ptr<fl::FBBuilder> fbb = std::make_shared<fl::FBBuilder>();
     MS_EXCEPTION_IF_NULL(fbb);
 
     total_iteration_++;
     // The worker has to train kWorkerTrainStepNum standalone iterations before it communicates with server.
-    if (total_iteration_ % ps::kWorkerTrainStepNum != ps::kTrainBeginStepNum) {
+    if (total_iteration_ % fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration() !=
+        fl::kTrainBeginStepNum) {
       return true;
     }
 
@@ -58,31 +61,52 @@ class FusedPushWeightKernel : public CPUKernel {
       fl_iteration_ = 1;
     }
 
+    MS_LOG(INFO) << "Start pushing weight for federated learning iteration " << fl_iteration_;
     if (!BuildPushWeightReq(fbb, inputs)) {
       MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
       return false;
     }
 
     // The server number may change after scaling in/out.
-    for (uint32_t i = 0; i < ps::worker::FLWorker::GetInstance().server_num(); i++) {
+    for (uint32_t i = 0; i < fl::worker::FLWorker::GetInstance().server_num(); i++) {
       std::shared_ptr<std::vector<unsigned char>> push_weight_rsp_msg = nullptr;
-      if (!ps::worker::FLWorker::GetInstance().SendToServer(
-            i, fbb->GetBufferPointer(), fbb->GetSize(), ps::core::TcpUserCommand::kPushWeight, &push_weight_rsp_msg)) {
-        MS_LOG(EXCEPTION) << "Sending request for FusedPushWeight to server " << i << " failed.";
-        return false;
-      }
-      MS_EXCEPTION_IF_NULL(push_weight_rsp_msg);
+      const schema::ResponsePushWeight *push_weight_rsp = nullptr;
+      int retcode = schema::ResponseCode_SucNotReady;
+      while (retcode == schema::ResponseCode_SucNotReady) {
+        if (!fl::worker::FLWorker::GetInstance().SendToServer(i, fbb->GetBufferPointer(), fbb->GetSize(),
+                                                              ps::core::TcpUserCommand::kPushWeight,
+                                                              &push_weight_rsp_msg)) {
+          MS_LOG(WARNING) << "Sending request for FusedPushWeight to server " << i
+                          << " failed. This iteration is dropped.";
+          fl::worker::FLWorker::GetInstance().SetIterationCompleted();
+          return true;
+        }
+        MS_EXCEPTION_IF_NULL(push_weight_rsp_msg);
 
-      const schema::ResponsePushWeight *push_weight_rsp =
-        flatbuffers::GetRoot<schema::ResponsePushWeight>(push_weight_rsp_msg->data());
-      auto retcode = push_weight_rsp->retcode();
-      if (retcode != schema::ResponseCode_SUCCEED) {
-        MS_LOG(EXCEPTION) << "FusedPushWeight failed. Server return code: " << push_weight_rsp->retcode()
-                          << ", reason: " << push_weight_rsp->reason()->str();
-        return false;
+        push_weight_rsp = flatbuffers::GetRoot<schema::ResponsePushWeight>(push_weight_rsp_msg->data());
+        retcode = push_weight_rsp->retcode();
+        if (retcode == schema::ResponseCode_SucNotReady) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPushWeights));
+          fl_iteration_ = push_weight_rsp->iteration();
+          MS_LOG(DEBUG) << "Server is not ready for pushing weight yet. Reason: " << push_weight_rsp->reason()->str()
+                        << ". Retry later.";
+          if (!BuildPushWeightReq(fbb, inputs)) {
+            MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+            return false;
+          }
+          continue;
+        } else if (retcode != schema::ResponseCode_SUCCEED) {
+          MS_LOG(EXCEPTION) << "FusedPushWeight failed. Server return code: " << push_weight_rsp->retcode()
+                            << ", reason: " << push_weight_rsp->reason()->str();
+          return false;
+        } else {
+          MS_LOG(DEBUG) << "FusedPushWeight succeed.";
+        }
       }
     }
+
     MS_LOG(INFO) << "Push weights for " << weight_full_names_ << " succeed. Iteration: " << fl_iteration_;
+    fl::worker::FLWorker::GetInstance().SetIterationCompleted();
     return true;
   }
 
@@ -120,7 +144,7 @@ class FusedPushWeightKernel : public CPUKernel {
   void InitSizeLists() { return; }
 
  private:
-  bool BuildPushWeightReq(std::shared_ptr<ps::FBBuilder> fbb, const std::vector<AddressPtr> &weights) {
+  bool BuildPushWeightReq(std::shared_ptr<fl::FBBuilder> fbb, const std::vector<AddressPtr> &weights) {
     std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
     for (size_t i = 0; i < weight_full_names_.size(); i++) {
       const std::string &weight_name = weight_full_names_[i];

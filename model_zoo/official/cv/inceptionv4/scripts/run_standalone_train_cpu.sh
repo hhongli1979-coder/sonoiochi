@@ -24,5 +24,5 @@ mkdir ./train_standalone
 cd ./train_standalone || exit
 env > env.log
 python -u ../train.py --config_path=$CONFIG_FILE \
-    --dataset_path=$DATA_DIR --platform=CPU> log.txt 2>&1 &
+    --dataset_path=$DATA_DIR --platform=CPU > log.txt 2>&1 &
 cd ../

@@ -27,7 +27,7 @@ void NodeManager::InitNode() {
   total_node_num_ = initial_total_node_num_;
 }
 
-uint32_t NodeManager::NextRankId(const RegisterMessage &register_message) {
+uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const std::shared_ptr<MessageMeta> &meta) {
   std::lock_guard<std::mutex> lock(assign_rank_id_mutex_);
   uint32_t rank_id = UINT_MAX;
 
@@ -45,14 +45,18 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message) {
     auto rank_it = std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
       bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::SERVER;
       if (res) {
-        MS_LOG(INFO) << "The server node id:" << item.first << " rank id:" << rank_id << " is not alive.";
+        MS_LOG(INFO) << "The server node id:" << item.first << " rank id:" << item.second.rank_id_ << " is not alive.";
         rank_id = item.second.rank_id_;
       }
       return res;
     });
-
     if (rank_it == registered_nodes_info_.end()) {
-      rank_id = ++next_server_rank_id_;
+      if (meta->rank_id() != UINT32_MAX && UintToInt(meta->rank_id()) <= next_server_rank_id_) {
+        rank_id = meta->rank_id();
+        MS_LOG(INFO) << "Use the old rank id:" << rank_id;
+      } else {
+        rank_id = ++next_server_rank_id_;
+      }
     } else {
       registered_nodes_info_.erase((*rank_it).first);
     }
@@ -76,19 +80,24 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message) {
     const std::string &ip = register_message.ip();
     uint32_t port = register_message.port();
 
-    auto rank_it = std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
-      bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::WORKER;
-      if (res) {
-        MS_LOG(INFO) << "The worker node id:" << item.first << " rank id:" << rank_id << " is not alive.";
-        rank_id = item.second.rank_id_;
+    auto worker_rank_it =
+      std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
+        bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::WORKER;
+        if (res) {
+          MS_LOG(INFO) << "The worker node id:" << item.first << " rank id:" << rank_id << " is not alive.";
+          rank_id = item.second.rank_id_;
+        }
+        return res;
+      });
+    if (worker_rank_it == registered_nodes_info_.end()) {
+      if (meta->rank_id() != UINT32_MAX && UintToInt(meta->rank_id()) <= next_worker_rank_id_) {
+        rank_id = meta->rank_id();
+        MS_LOG(INFO) << "Use the old rank id:" << rank_id;
+      } else {
+        rank_id = ++next_worker_rank_id_;
       }
-      return res;
-    });
-
-    if (rank_it == registered_nodes_info_.end()) {
-      rank_id = ++next_worker_rank_id_;
     } else {
-      registered_nodes_info_.erase((*rank_it).first);
+      registered_nodes_info_.erase((*worker_rank_it).first);
     }
 
     if (rank_id >= meta_data_->worker_num) {
@@ -126,6 +135,21 @@ std::vector<ServersMeta> NodeManager::FetchServersMeta() {
       servers_meta.set_port(it->second.port_);
       servers_meta_list.push_back(servers_meta);
     }
+  }
+  return servers_meta_list;
+}
+
+std::vector<ServersMeta> NodeManager::FetchAllNodesMeta() {
+  std::vector<ServersMeta> servers_meta_list;
+  for (auto it = registered_nodes_info_.begin(); it != registered_nodes_info_.end(); ++it) {
+    ServersMeta servers_meta;
+    servers_meta.set_rank_id(it->second.rank_id_);
+    servers_meta.set_ip(it->second.ip_);
+    servers_meta.set_port(it->second.port_);
+    servers_meta.set_is_alive(it->second.is_alive);
+    servers_meta.set_role(it->second.node_role_);
+    servers_meta.set_node_id(it->second.node_id_);
+    servers_meta_list.push_back(servers_meta);
   }
   return servers_meta_list;
 }
@@ -221,12 +245,37 @@ ClusterState NodeManager::GetClusterState() {
   return cluster_state_;
 }
 
-void NodeManager::ResetMetadata() {
+void NodeManager::ResetMetadata(const std::vector<std::string> &scale_in_nodes) {
   MS_LOG(WARNING) << "Reset metadata.";
+  std::vector<uint32_t> server_rank_ids;
+  if (GetClusterState() == ClusterState::CLUSTER_SCALE_IN) {
+    for (const auto &item : scale_in_nodes) {
+      if (registered_nodes_info_.count(item)) {
+        server_rank_ids.push_back(registered_nodes_info_[item].rank_id_);
+      }
+    }
+    auto min_rank_id = std::min_element(server_rank_ids.begin(), server_rank_ids.end());
+    next_server_rank_id_ = *min_rank_id - 1;
+    MS_LOG(INFO) << "The next server rank id:" << next_server_rank_id_;
+  }
   registered_nodes_info_.clear();
   heartbeats_.clear();
-  next_worker_rank_id_ = -1;
-  next_server_rank_id_ = -1;
+}
+
+bool NodeManager::IsWorkerOrServer0() {
+  bool res = std::any_of(registered_nodes_info_.begin(), registered_nodes_info_.end(), [](auto item) {
+    if (item.second.node_role_ == NodeRole::WORKER && item.second.is_alive == false) {
+      return true;
+    }
+
+    if (item.second.node_role_ == NodeRole::SERVER && item.second.is_alive == false && item.second.rank_id_ == 0) {
+      return true;
+    }
+
+    return false;
+  });
+
+  return res;
 }
 
 void NodeManager::set_total_node_num(const int32_t &node_num) { total_node_num_ = node_num; }

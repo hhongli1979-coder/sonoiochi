@@ -60,6 +60,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr mirror_mini_step_elim_;
   SubstitutionPtr virtual_add_elim_;
   SubstitutionPtr mini_step_allgather_replace_;
+  SubstitutionPtr micro_step_allgather_replace_;
 
   // Env Item Eliminate
   SubstitutionPtr env_get_item_eliminate_;
@@ -84,6 +85,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr float_env_getitem_switch_;
   SubstitutionPtr convert_switch_replacement_;
   SubstitutionPtr exchange_switch_depend_value_;
+
+  SubstitutionPtr switch_partial_eliminater_;
+  SubstitutionPtr switch_layer_partial_eliminater_;
 
   // AddN
   SubstitutionPtr merge_addn_;

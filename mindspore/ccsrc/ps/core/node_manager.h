@@ -56,11 +56,14 @@ class NodeManager {
 
   // When initializing nodes, the initial number of nodes will be assigned to the total number of nodes.
   void InitNode();
-  uint32_t NextRankId(const RegisterMessage &register_message);
+  uint32_t NextRankId(const RegisterMessage &register_message, const std::shared_ptr<MessageMeta> &meta);
 
   void UpdateHeartbeat(const std::string &node_id);
 
   std::vector<ServersMeta> FetchServersMeta();
+  // Fetch metadata information of all nodes.
+  std::vector<ServersMeta> FetchAllNodesMeta();
+
   void UpdateCluster();
   void CheckClusterTimeout();
   void AddFinishNode(const std::string &finish_message);
@@ -103,7 +106,10 @@ class NodeManager {
 
   // When the scheduler receives the scale out or scale in message, the metadata needs to be reset, because all nodes
   // will re-register.
-  void ResetMetadata();
+  void ResetMetadata(const std::vector<std::string> &scale_in_nodes = {});
+
+  // Recovery currently does not support worker or server0 node downtime.
+  bool IsWorkerOrServer0();
 
  private:
   std::mutex node_mutex_;

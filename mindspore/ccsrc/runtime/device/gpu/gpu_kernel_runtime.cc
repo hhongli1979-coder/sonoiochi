@@ -211,6 +211,11 @@ DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t 
   return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                       TypeId type_id, const KernelWithIndex &node_index) {
+  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
+}
+
 bool GPUKernelRuntime::InitDevice() {
   if (GPUDeviceManager::GetInstance().device_count() <= 0) {
     MS_LOG(ERROR) << "No GPU device found.";
@@ -346,6 +351,7 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
   mem_reuse_util_->ResetDynamicUsedRefCount();
   size_t max_sum_size = 0;
   size_t current_sum_size = 0;
+  constexpr size_t kZeroNumber = 0;
   auto &kernels = graph->execution_order();
   for (const auto &cnode : kernels) {
     auto kernel_mode = AnfAlgo::GetKernelMod(cnode);
@@ -359,9 +365,9 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
     const auto &output_size_list = kernel_mode->GetOutputSizeList();
     const auto &workspace_size_list = kernel_mode->GetWorkspaceSizeList();
 
-    size_t input_size = std::accumulate(input_size_list.begin(), input_size_list.end(), 0);
-    size_t output_size = std::accumulate(output_size_list.begin(), output_size_list.end(), 0);
-    size_t workspace_size = std::accumulate(workspace_size_list.begin(), workspace_size_list.end(), 0);
+    size_t input_size = std::accumulate(input_size_list.begin(), input_size_list.end(), kZeroNumber);
+    size_t output_size = std::accumulate(output_size_list.begin(), output_size_list.end(), kZeroNumber);
+    size_t workspace_size = std::accumulate(workspace_size_list.begin(), workspace_size_list.end(), kZeroNumber);
     current_sum_size = current_sum_size + input_size + output_size + workspace_size;
     if (current_sum_size > max_sum_size) {
       max_sum_size = current_sum_size;
@@ -399,6 +405,14 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
   }
   if (max_sum_size > GPUMemoryAllocator::GetInstance().mem_alloc_unit_size()) {
     size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
+    if (unit_size < DYNAMIC_MEM_ALLOC_UNIT_SIZE) {
+      MS_LOG(WARNING) << "Current memory unit size [" << unit_size << "] is too small.";
+      return;
+    }
+    size_t free_mem_size = GPUMemoryAllocator::GetInstance().free_mem_size();
+    constexpr float kValidMemoryRatio = 0.9;
+    free_mem_size = kValidMemoryRatio * free_mem_size;
+    unit_size = std::min(unit_size, free_mem_size);
     GPUMemoryAllocator::GetInstance().set_mem_alloc_unit_size(unit_size);
   }
 }
@@ -748,7 +762,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     if (!mock) {
       LaunchKernelWithoutMock(graph, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, profiling);
 
-      if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
+      if (gpu_kernel != nullptr && dynamic_kernel != nullptr && dynamic_kernel->is_dynamic_shape()) {
         gpu_kernel->PostExecute();
       }
 
@@ -839,7 +853,7 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
       MS_LOG(ERROR) << "Launch kernel failed.";
       return false;
     }
-    if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
+    if (gpu_kernel != nullptr && dynamic_kernel != nullptr && dynamic_kernel->is_dynamic_shape()) {
       gpu_kernel->PostExecute();
     }
   }
@@ -894,11 +908,7 @@ bool GPUKernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bo
         device_address->set_status(DeviceAddressStatus::kInDevice);
       } else if (status == DeviceAddressStatus::kInHost) {
         if (!device_address->ptr_ && !AttemptMallocMem(device_address, device_address->size_, mock)) {
-          auto context_ptr = MsContext::GetInstance();
-          MS_EXCEPTION_IF_NULL(context_ptr);
-          auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-          MS_LOG(EXCEPTION) << "Device(id:" << device_id
-                            << ") memory isn't enough and alloc failed, alloc size:" << device_address->size_;
+          return false;
         }
         float cost_time = 0;
         mem_swap_manager_->AddMemSwapTask(SwapKind::kHostToDevice, device_address, host_address, mock, profiling,
@@ -1002,6 +1012,12 @@ bool GPUKernelRuntime::AttemptMallocMem(const DeviceAddressPtr &device_address, 
 
     ret = mem_manager_->MallocMemFromMemPool(device_address, size);
     if (!ret) {
+      if (!mock) {
+        auto context_ptr = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(context_ptr);
+        auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+        MS_LOG(EXCEPTION) << "Device(id:" << device_id << ") memory isn't enough and alloc failed, alloc size:" << size;
+      }
       return false;
     }
   }
@@ -1076,11 +1092,7 @@ bool GPUKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::Kern
     auto device_address = GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
-      auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      MS_LOG(EXCEPTION) << "Device(id:" << device_id
-                        << ") memory isn't enough and alloc failed, alloc size:" << output_sizes[i];
+      return false;
     }
     kernel::AddressPtr output = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(output);
@@ -1104,11 +1116,7 @@ bool GPUKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::K
     }
     auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, workspace_sizes[i], mock)) {
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
-      auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      MS_LOG(EXCEPTION) << "Device(id:" << device_id
-                        << ") memory isn't enough and alloc failed, alloc size:" << workspace_sizes[i];
+      return false;
     }
     kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(workspace);

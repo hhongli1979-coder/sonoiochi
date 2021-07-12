@@ -34,6 +34,15 @@
 #include "debug/data_dump/e2e_dump.h"
 #include "utils/config_manager.h"
 #include "debug/env_config_parser.h"
+#include "utils/comm_manager.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/anf_ir_utils.h"
+#ifdef ENABLE_DEBUGGER
+#include "debug/debugger/proto_exporter.h"
+#else
+#include "debug/debugger/proto_exporter_stub.h"
+#endif
 
 using debugger::Chunk;
 using debugger::EventReply;
@@ -104,14 +113,14 @@ void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   device_id_ = device_id;
   MS_LOG(INFO) << "Debugger got device_target: " << device_target;
   device_target_ = device_target;
-  version_ = "1.2.0";
+  version_ = "1.3.0";
 }
 
 bool IsTypeDebuggerSupported(TypeId type) {
   if (type < TypeId::kNumberTypeEnd && type > TypeId::kNumberTypeBegin && type != kNumberTypeComplex64) {
     return true;
   } else {
-    MS_LOG(WARNING) << "Debugger does not support type id: " << type;
+    MS_LOG(INFO) << "Debugger does not support type: " << TypeIdLabel(type);
     return false;
   }
 }
@@ -289,6 +298,20 @@ void Debugger::Reset() {
   graph_ptr_list_.clear();
 }
 
+void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs) {
+  // Only GPU is supported for MindRTBackend
+  if (device_target_ != kGPUDevice) {
+    return;
+  }
+  uint32_t graph_sum = graphs.size();
+  for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
+    const auto &graph = graphs[graph_index];
+    if (debugger_) {
+      debugger_->PreExecute(graph, graph_sum);
+    }
+    DumpSetup(graph);
+  }
+}
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
@@ -313,7 +336,6 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
       if (!debugger_enabled_) {
         EnableDebugger();
       }
-
       if (debugger_enabled_) {
         if (graph_proto_list_.size()) {
           // only send compiled graphs once.
@@ -323,11 +345,16 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
           LoadParametersAndConst();
           // revert graph ptr to original value
           graph_ptr_ = dbg_graph_ptr;
+
           SendMultiGraphsAndSuspend(graph_proto_list_);
+
           graph_proto_list_.clear();
         } else if (graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
           // stop only when receive the first sub run graph for each step
           // if we have stopped for the last kernel before, no need to stop again
+          if (pipeline::ExecutorPy::GetDebugTerminate()) {
+            return;
+          }
           if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
             CommandLoop();
           }
@@ -351,6 +378,98 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
   // resets for the new graph
   suspended_at_last_kernel_ = 0;
 }
+bool Debugger::DumpDataEnabledIteration() const {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.e2e_dump_enabled()) {
+    return false;
+  }
+
+  auto cur_iter = dump_json_parser.cur_dump_iter();
+  if (dump_json_parser.IsDumpIter(cur_iter)) {
+    return true;
+  }
+  return false;
+}
+
+uint32_t Debugger::GetRankID() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+  uint32_t rank_id = device_context->GetRankID();
+  return rank_id;
+}
+void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
+  uint32_t rank_id = GetRankID();
+  if (debugger_->DebuggerBackendEnabled()) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
+  } else {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
+  }
+}
+
+void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
+  if (debugger_->DebuggerBackendEnabled()) {
+    uint32_t rank_id = GetRankID();
+    E2eDump::DumpSingleNodeData(node, graph_id, rank_id, debugger_.get());
+  }
+}
+
+void Debugger::DumpSetup(const KernelGraphPtr &kernel_graph) const {
+  MS_LOG(INFO) << "Start!";
+  uint32_t rank_id = GetRankID();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  E2eDump::DumpSetup(kernel_graph.get(), rank_id);
+  MS_LOG(INFO) << "Finish!";
+}
+void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
+  // This function will be called for new GPU runtime using MindRTBackend
+  auto &json_parser = DumpJsonParser::GetInstance();
+  if (json_parser.e2e_dump_enabled()) {
+    uint32_t rank_id = GetRankID();
+    kernel_graph->set_root_graph_id(kernel_graph->graph_id());
+    std::string final_graph = "trace_code_graph_" + std::to_string(kernel_graph->graph_id());
+    std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
+    std::string target_dir = root_dir + "/graphs";
+    std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
+    DumpIRProtoWithSrcInfo(kernel_graph, final_graph, target_dir, kDebugWholeStack);
+    DumpIR("trace_code_graph", kernel_graph, true, kWholeStack, ir_file_path);
+    DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(kernel_graph->graph_id()) + ".csv", root_dir,
+                      kernel_graph->execution_order());
+  }
+}
+
+void Debugger::PostExecuteGraphDebugger() {
+  // On CPU, update dump iteration， Parameters and consts are not dumped here
+  if (device_target_ == kCPUDevice) {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
+    return;
+  }
+  // Only GPU is supported for MindRTBackend
+  if (device_target_ != kGPUDevice) {
+    return;
+  }
+  // LoadParametersAndConst for all the graphs
+  for (auto graph : graph_ptr_list_) {
+    debugger_->LoadParametersAndConst(graph);
+  }
+  // debug used for dump
+  if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
+    // Dump Parameters and consts
+    for (auto graph : graph_ptr_list_) {
+      debugger_->Dump(graph);
+      if (!debugger_->debugger_enabled()) {
+        debugger_->ClearCurrentData();
+      }
+    }
+  }
+  if (debugger_) {
+    debugger_->PostExecute();
+  }
+}
 
 void Debugger::PostExecute() {
   // access lock for public method
@@ -365,6 +484,7 @@ void Debugger::PostExecute() {
         num_step_++;
       }
       SendWatchpoints(CheckWatchpoints());
+
       // no need to suspend at each graph for GPU, suspension happens in preExecute
       if (device_target_ != kGPUDevice) {
         CommandLoop();
@@ -388,7 +508,6 @@ bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) const {
   }
   return false;
 }
-
 void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
@@ -405,6 +524,7 @@ void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
       if (!hits.empty()) {
         SendWatchpoints(hits);
         CommandLoop();
+
         hit_empty_flag = false;
       }
     }
@@ -485,13 +605,13 @@ void Debugger::CheckDatasetGraph() {
   // print parameter node names
   const auto &params = graph_ptr_->inputs();
   for (const auto &param : params) {
-    MS_LOG(INFO) << "param: " << param->fullname_with_scope();
+    MS_LOG(INFO) << "param: " << GetKernelNodeName(param);
   }
   // check if there is GetNext or InitDataSetQueue node
   const auto &nodes = graph_ptr_->execution_order();
   for (const auto &node : nodes) {
     auto node_name = AnfAlgo::GetCNodeName(node);
-    MS_LOG(INFO) << "node: " << node->fullname_with_scope();
+    MS_LOG(INFO) << "node: " << GetKernelNodeName(node);
     if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
       MS_LOG(INFO) << "Not enabling debugger for graph " << graph_ptr_->graph_id() << ": found dataset graph node "
                    << node_name;
@@ -507,7 +627,6 @@ GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   ModelProto model = GetDebuggerFuncGraphProto(graph_ptr);
   return model.graph();
 }
-
 void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
   if (SendMetadata(true)) {
     // send graph to Mindinsight server
@@ -533,7 +652,9 @@ bool Debugger::SendMetadata(bool version_check) {
   MS_LOG(INFO) << "Is training done?" << training_done_;
   // set graph munber to not_dataset_graph_sum_
   metadata.set_graph_num(not_dataset_graph_sum_);
+
   EventReply reply_metadata = grpc_client_->SendMetadata(metadata);
+
   bool ret = false;
   if (reply_metadata.status() == reply_metadata.OK) {
     if (version_check) {
@@ -575,15 +696,15 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
     auto graph_size = graph.ByteSize();
     if (graph_size > g_chunk_size) {
       auto sub_graph_str = grpc_client_->ChunkString(str, graph_size);
+
       for (unsigned int i = 0; i < sub_graph_str.size(); i++) {
         chunk.set_buffer(sub_graph_str[i]);
-        chunked_graph_proto_list.push_back(chunk);
         if (i < sub_graph_str.size() - 1) {
           chunk.set_finished(false);
         } else {
           chunk.set_finished(true);
-          chunked_graph_proto_list.push_back(chunk);
         }
+        chunked_graph_proto_list.push_back(chunk);
       }
     } else {
       chunk.set_buffer(str);
@@ -834,7 +955,6 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   }
   return tensor_list;
 }
-
 void Debugger::Exit() {
   // clear resource before exit
   // debugger will notify main thread to exit because main thread can only exit at step boundary
@@ -1171,9 +1291,16 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
     return;
   }
+  // When MindRT is used, only ValueNodes and ParameterWeights can be loaded from device to host
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) && (device_target_ == kGPUDevice)) {
+    if (!anf_node->isa<ValueNode>() &&
+        !(anf_node->isa<Parameter>() && AnfAlgo::IsParameterWeight(anf_node->cast<ParameterPtr>()))) {
+      return;
+    }
+  }
   // for parameters and value nodes, set its execution order to be 0;
   int exec_order = 0;
-  std::string node_name = anf_node->fullname_with_scope();
+  std::string node_name = GetKernelNodeName(anf_node);
   GetFileKernelName(NOT_NULL(&node_name));
   // check if output adde exists, if not, return;
   if (!AnfAlgo::OutputAddrExist(anf_node, output_index)) {
@@ -1220,6 +1347,24 @@ void Debugger::LoadParametersAndConst() {
   }
 }
 
+void Debugger::LoadParametersAndConst(const KernelGraphPtr &graph) {
+  if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
+  MS_EXCEPTION_IF_NULL(graph);
+  // load parameters
+  MS_LOG(INFO) << "Start to load Parameters for graph " << graph->graph_id();
+  const auto &parameters = graph_ptr_->inputs();
+  for (auto &item : parameters) {
+    LoadSingleAnfnode(item, PARAMETER_OUTPUT_INDEX);
+  }
+  // load value nodes
+  // get all constant avlues from the graph
+  MS_LOG(INFO) << "Start to load value nodes for graph " << graph->graph_id();
+  const auto value_nodes = graph_ptr_->graph_value_nodes();
+  for (auto &item : value_nodes) {
+    LoadSingleAnfnode(item, VALUE_NODE_OUTPUT_INDEX);
+  }
+}
+
 void Debugger::LoadGraphOutputs() {
   if (!(debugger_enabled() && device_target_ == kAscendDevice)) return;
   MS_EXCEPTION_IF_NULL(graph_ptr_);
@@ -1228,7 +1373,7 @@ void Debugger::LoadGraphOutputs() {
   int exec_order = 1;
   for (const auto &node : apply_kernels) {
     MS_EXCEPTION_IF_NULL(node);
-    std::string kernel_name = node->fullname_with_scope();
+    std::string kernel_name = GetKernelNodeName(node);
     auto output_size = AnfAlgo::GetOutputTensorNum(node);
     if (partial_memory_) {
       if (!debug_services_->IsWatchPoint(kernel_name, node)) {
@@ -1237,7 +1382,7 @@ void Debugger::LoadGraphOutputs() {
     }
     for (size_t j = 0; j < output_size; ++j) {
       if (!AnfAlgo::OutputAddrExist(node, j)) {
-        MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << node->fullname_with_scope();
+        MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << kernel_name;
         continue;
       }
       auto addr = AnfAlgo::GetOutputAddr(node, j);
@@ -1263,6 +1408,14 @@ void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
   // update step number if we are processing the first graph (to support multigraph)
   if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()) &&
       (graph->graph_id() == debugger_->GetFirstRunGraphId())) {
+    // access lock for public method
+    std::lock_guard<std::mutex> a_lock(access_lock_);
+    ++num_step_;
+  }
+}
+void Debugger::UpdateStepNumGPU() {
+  // UpdateStepNum with DebugActor::DebugOnStepEnd
+  if (device_target_ == kGPUDevice && (debugger_enabled_ || DumpDataEnabledIteration())) {
     // access lock for public method
     std::lock_guard<std::mutex> a_lock(access_lock_);
     ++num_step_;

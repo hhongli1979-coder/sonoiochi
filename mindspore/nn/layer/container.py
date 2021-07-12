@@ -110,10 +110,10 @@ class SequentialCell(Cell):
         args (list, OrderedDict): List of subclass of Cell.
 
     Inputs:
-        - **input** (Tensor) - Tensor with shape according to the first Cell in the sequence.
+        - **x** (Tensor) - Tensor with shape according to the first Cell in the sequence.
 
     Outputs:
-        Tensor, the output Tensor with shape depending on the input and defined sequence of Cells.
+        Tensor, the output Tensor with shape depending on the input `x` and defined sequence of Cells.
 
     Raises:
         TypeError: If the type of the `args` is not list or OrderedDict.
@@ -250,7 +250,7 @@ class CellList(_CellListBase, Cell):
         args (list, optional): List of subclass of Cell.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> conv = nn.Conv2d(100, 20, 3)
@@ -259,10 +259,10 @@ class CellList(_CellListBase, Cell):
         >>> cell_ls = nn.CellList([bn])
         >>> cell_ls.insert(0, conv)
         >>> cell_ls.append(relu)
-        >>> cell_ls
+        >>> print(cell_ls)
         CellList<
           (0): Conv2d<input_channels=100, output_channels=20, kernel_size=(3, 3),stride=(1, 1),  pad_mode=same,
-          padding=0, dilation=(1, 1), group=1, has_bias=Falseweight_init=normal, bias_init=zeros, format=NCHW>
+          padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=zeros, format=NCHW>
           (1): BatchNorm2d<num_features=20, eps=1e-05, momentum=0.09999999999999998, gamma=Parameter (name=1.gamma,
           shape=(20,), dtype=Float32, requires_grad=True), beta=Parameter (name=1.beta, shape=(20,), dtype=Float32,
           requires_grad=True), moving_mean=Parameter (name=1.moving_mean, shape=(20,), dtype=Float32,

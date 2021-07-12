@@ -17,12 +17,15 @@
         - [Testing](#testing)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
-    - [Convert Process](#convert-process)
-        - [Convert](#convert)
+    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Infer on Ascend310](#infer-on-ascend310)
+        - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
         - [Inference Performance](#inference-performance)
+        - [310Inference Performance](#310inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -102,7 +105,7 @@ step1: prepare pretrained model: train a mobilenet_v2 model by mindspore or use 
 #        The key/cell/module name must as follow, otherwise you need to modify "name_map" function:
 #            --mindspore: as the same as mobilenet_v2_key.ckpt
 #            --pytorch: same as official pytorch model(e.g., official mobilenet_v2-b0353104.pth)
-python convert_weight_mobilenetv2.py --ckpt_fn=./mobilenet_v2_key.ckpt --pt_fn=./mobilenet_v2-b0353104.pth --out_ckpt_fn=./mobilenet_v2.ckpt
+python convert_weight_centerface.py --ckpt_fn=./mobilenet_v2_key.ckpt --pt_fn=./mobilenet_v2-b0353104.pth --out_ckpt_fn=./mobilenet_v2.ckpt
 ```
 
 step2: prepare dataset  
@@ -172,8 +175,111 @@ step6: eval
 # cd ../dependency/evaluate;
 # python setup.py install;
 # cd -; #cd ../../scripts;
-sh eval_all.sh
+sh eval_all.sh [ground_truth_path]
 ```
+
+- Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
+
+    ```bash
+    # Train 8p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "distribute=True" on default_config.yaml file.
+    #          Set "dataset_path='/cache/data'" on default_config.yaml file.
+    #          Set "lr: 0.004" on default_config.yaml file.
+    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "distribute=True" on the website UI interface.
+    #          Add "dataset_path=/cache/data" on the website UI interface.
+    #          Add "lr: 0.004" on the website UI interface.
+    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Prepare model code
+    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
+    # (4) Perform a or b. (suggested option a)
+    #       a. First, zip MindRecord dataset to one zip file.
+    #          Second, upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
+    #       b. Upload the original dataset to S3 bucket.
+    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
+    # (5) Set the code directory to "/path/centerface" on the website UI interface.
+    # (6) Set the startup file to "train.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    #
+    # Train 1p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "dataset_path='/cache/data'" on default_config.yaml file.
+    #          Set "lr: 0.004" on default_config.yaml file.
+    #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "dataset_path='/cache/data'" on the website UI interface.
+    #          Add "lr: 0.004" on the website UI interface.
+    #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Prepare model code
+    # (3) Upload or copy your pretrained model to S3 bucket if you want to finetune.
+    # (4) Perform a or b. (suggested option a)
+    #       a. zip MindRecord dataset to one zip file.
+    #          Second, upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
+    #       b. Upload the original dataset to S3 bucket.
+    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
+    # (5) Set the code directory to "/path/centerface" on the website UI interface.
+    # (6) Set the startup file to "train.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    #
+    # Eval 1p with Ascend
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on default_config.yaml file.
+    #          Set "checkpoint_url='s3://dir_to_your_trained_model/'" on base_config.yaml file.
+    #          Set "checkpoint='./centerface/centerface_trained.ckpt'" on default_config.yaml file.
+    #          Set "dataset_path='/cache/data'" on default_config.yaml file.
+    #          Set other parameters on default_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "checkpoint_url='s3://dir_to_your_trained_model/'" on the website UI interface.
+    #          Add "checkpoint='./centerface/centerface_trained.ckpt'" on the website UI interface.
+    #          Add "dataset_path='/cache/data'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Prepare model code
+    # (3) Upload or copy your trained model to S3 bucket.
+    # (4) Perform a or b. (suggested option a)
+    #       a. First, zip MindRecord dataset to one zip file.
+    #          Second, upload your zip dataset to S3 bucket.(you could also upload the origin mindrecord dataset, but it can be so slow.)
+    #       b. Upload the original dataset to S3 bucket.
+    #           (Data set conversion occurs during training process and costs a lot of time. it happens every time you train.)
+    # (5) Set the code directory to "/path/centerface" on the website UI interface.
+    # (6) Set the startup file to "eval.py" on the website UI interface.
+    # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (8) Create your job.
+    ```
+
+- Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start evaluating as follows)
+
+1. Export s8 multiscale and flip with voc val dataset on modelarts, evaluating steps are as follows:
+
+    ```python
+    # (1) Perform a or b.
+    #       a. Set "enable_modelarts=True" on base_config.yaml file.
+    #          Set "file_name='centerface'" on base_config.yaml file.
+    #          Set "file_format='AIR'" on base_config.yaml file.
+    #          Set "checkpoint_url='/The path of checkpoint in S3/'" on beta_config.yaml file.
+    #          Set "ckpt_file='/cache/checkpoint_path/model.ckpt'" on base_config.yaml file.
+    #          Set other parameters on base_config.yaml file you need.
+    #       b. Add "enable_modelarts=True" on the website UI interface.
+    #          Add "file_name='centerface'" on the website UI interface.
+    #          Add "file_format='AIR'" on the website UI interface.
+    #          Add "checkpoint_url='/The path of checkpoint in S3/'" on the website UI interface.
+    #          Add "ckpt_file='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+    #          Add other parameters on the website UI interface.
+    # (2) Upload or copy your trained model to S3 bucket.
+    # (3) Set the code directory to "/path/centerface" on the website UI interface.
+    # (4) Set the startup file to "export.py" on the website UI interface.
+    # (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+    # (6) Create your job.
+    ```
 
 # [Script Description](#contents)
 
@@ -185,8 +291,13 @@ sh eval_all.sh
         ├── train.py                     // training scripts
         ├── test.py                      // testing training outputs
         ├── export.py                    // convert mindspore model to air model
+        ├── preprocess.py                // 310infer preprocess scripts
+        ├── postprocess.py               // 310infer postprocess scripts
         ├── README.md                    // descriptions about CenterFace
+        ├── ascend310_infer              // application for 310 inference
+        ├── default_config.yaml          // Training parameter profile
         ├── scripts
+        │   ├──run_infer_310.sh          // shell script for infer on ascend310
         │   ├──eval.sh                   // evaluate a single testing result
         │   ├──eval_all.sh               // choose a range of testing results to evaluate
         │   ├──test.sh                   // testing a single model
@@ -198,14 +309,18 @@ sh eval_all.sh
         │   ├──__init__.py
         │   ├──centerface.py             // centerface networks, training entry
         │   ├──dataset.py                // generate dataloader and data processing entry
-        │   ├──config.py                 // centerface unique configs
         │   ├──losses.py                 // losses for centerface
         │   ├──lr_scheduler.py           // learning rate scheduler
         │   ├──mobile_v2.py              // modified mobilenet_v2 backbone
         │   ├──utils.py                  // auxiliary functions for train, to log and preload
         │   ├──var_init.py               // weight initialization
-        │   ├──convert_weight_mobilenetv2.py   // convert pretrained backbone to mindspore
+        │   ├──convert_weight_centerface.py   // convert pretrained backbone to mindspore
         │   ├──convert_weight.py               // CenterFace model convert to mindspore
+        |   └──model_utils
+        |      ├──config.py              // Processing configuration parameters
+        |      ├──device_adapter.py      // Get cloud ID
+        |      ├──local_adapter.py       // Get local ID
+        |     └ ──moxing_adapter.py      // Parameter processing
         └── dependency                   // third party codes: MIT License
             ├──extd                      // training dependency: data augmentation
             │   ├──utils
@@ -306,7 +421,7 @@ Major parameters eval.py as follows:
 step1: user need train a mobilenet_v2 model by mindspore or use the script below:
 
 ```python
-python torch_to_ms_mobilenetv2.py --ckpt_fn=./mobilenet_v2_key.ckpt --pt_fn=./mobilenet_v2-b0353104.pth --out_ckpt_fn=./mobilenet_v2.ckpt
+python torch_to_ms_centerface.py --ckpt_fn=./mobilenet_v2_key.ckpt --pt_fn=./mobilenet_v2-b0353104.pth --out_ckpt_fn=./mobilenet_v2.ckpt
 ```
 
 step2: prepare user rank_table
@@ -444,7 +559,7 @@ cd ../../../scripts;
     ```python
     # you need to change the parameter in eval.sh
     # default eval the ckpt saved in ./scripts/output/centerface/999
-    sh eval.sh
+    sh eval.sh [ground_truth_path]
     ```
 
 2. eval many testing output for user to choose the best one
@@ -452,7 +567,7 @@ cd ../../../scripts;
     ```python
     # you need to change the parameter in eval_all.sh
     # default eval the ckpt saved in ./scripts/output/centerface/[89-140]
-    sh eval_all.sh
+    sh eval_all.sh [ground_truth_path]
     ```
 
 3. test+eval
@@ -468,7 +583,7 @@ sh test_and_eval.sh [MODEL_PATH] [DATASET] [GROUND_TRUTH_MAT] [SAVE_PATH] [CKPT]
 you can see the MAP below by eval.sh
 
 ```log
-(ci3.7) [root@bms-aiserver scripts]# ./eval.sh
+(ci3.7) [root@bms-aiserver scripts]# ./eval.sh ./ground_truth_path
 start eval
 ==================== Results = ==================== ./scripts/output/centerface/999
 Easy   Val AP: 0.923914407045363
@@ -481,7 +596,7 @@ end eval
 you can see the MAP below by eval_all.sh
 
 ```log
-(ci3.7) [root@bms-aiserver scripts]# ./eval_all.sh
+(ci3.7) [root@bms-aiserver scripts]# ./eval_all.sh ./ground_truth_path
 ==================== Results = ==================== ./scripts/output/centerface/89
 Easy   Val AP: 0.8884892849068273
 Medium Val AP: 0.8928813452811216
@@ -509,14 +624,50 @@ Hard   Val AP: 0.7822182013830674
 =================================================
 ```
 
-## [Convert Process](#contents)
-
-### Convert
-
-If you want to infer the network on Ascend 310, you should convert the model to AIR:
+## [Inference process](#contents)
 
 ```python
-python export.py [BATCH_SIZE] [PRETRAINED_BACKBONE]
+# prepare for infer CenterFace
+cd ./dependency/centernet/src/lib/external;
+python setup.py install;
+make;
+cd ../../../../evaluate;
+python setup.py install;
+```
+
+### Export MindIR
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_format [EXPORT_FORMAT] --TEST_BATCH_SIZE [BATCH_SIZE]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"].
+`BATCH_SIZE` current batch_size can only be set to 1.
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must be exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Need to install OpenCV(Version >= 4.0), You can download it from [OpenCV](https://opencv.org/).
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [SAVE_PATH] [LABEL_PATH] [DVPP] [DEVICE_ID]
+```
+
+- `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive. Only support CPU mode .
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in ap.log file.
+
+```bash
+==================== Results = ====================
+Easy   Val AP: 0.924429369476229
+Medium Val AP: 0.918026660923143
+Hard   Val AP: 0.776737419299741
+=================================================
 ```
 
 # [Model Description](#contents)
@@ -557,6 +708,22 @@ CenterFace on 3.2K images(The annotation and data format must be the same as wid
 | outputs                    | box position and sorces, and probability                    |
 | Accuracy                   | Easy 92.2%  Medium 91.5% Hard 78.2% (+-0.5%)                |
 | Model for inference        | 22M (.ckpt file)                                            |
+
+### 310Inference Performance
+
+CenterFace on 3.2K images(The annotation and data format must be the same as widerFace)
+
+| Parameters          | CenterFace                      |
+| ------------------- | --------------------------- |
+| Model Version       | CenterFace                      |
+| Resource            | Ascend 310; CentOS 3.10     |
+| Uploaded Date       | 23/06/2021 (month/day/year) |
+| MindSpore Version   | 1.2.0                       |
+| Dataset             | 3.2K images                 |
+| batch_size          | 1                           |
+| outputs             | box position and sorces, and probability |
+| Accuracy            | Easy 92.4%  Medium 91.8% Hard 77.6% |
+| Model for inference | 22M(.ckpt file)             |
 
 # [Description of Random Situation](#contents)
 

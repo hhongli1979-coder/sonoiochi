@@ -68,8 +68,8 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 
 # [环境要求](#目录)
 
-- 硬件（Ascend）
-    - 请准备具有Ascend处理器的硬件环境.
+- 硬件（Ascend/CPU）
+    - 请准备具有Ascend/CPU处理器的硬件环境.
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 更多的信息请访问以下链接：
@@ -165,7 +165,9 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
     ├── scripts
         ├── run_standalone_train.sh     // Ascend单卡训练shell脚本
         ├── run_distribute_train.sh     // Ascend分布式训练shell脚本
+        ├── run_train_cpu.sh            // CPU训练shell脚本
         ├── run_eval.sh                 // Ascend评估shell脚本
+        ├── run_eval_cpu.sh             // CPU评估shell脚本
         └── run_infer_310.sh            // Ascend310推理shell脚本
     ├── src
         ├── lr_scheduler                // 学习率策略
@@ -184,7 +186,8 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
     ├── train.py                        // 训练脚本
     ├── eval.py                         // 评估脚本
     ├── export.py                       // 导出checkpoint文件
-    ├── imagenet_config.yaml            // 参数配置
+    ├── imagenet_config.yaml            // imagenet参数配置
+    ├── cifar10_config.yaml             // cifar10参数配置
     ├── mindspore_hub_conf.py           // hub配置文件
     └── postprocess.py                  // 310推理后处理脚本
 
@@ -256,6 +259,12 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
   模型checkpoint文件将会保存在当前文件夹下.
   <!-- The model checkpoint will be saved in the current directory.  -->
 
+- 在CPU资源上运行：
+
+  ```python
+  bash scripts/run_train_cpu.sh [TRAIN_DATA_DIR] [cifar10|imagenet]
+  ```
+
 ### [分布式训练](#目录)
 
 - 在Ascend资源上运行：
@@ -305,13 +314,55 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
   accuracy:  {'top_1_accuracy': 0.5871979166666667, 'top_5_accuracy': 0.8175280448717949}
   ```
 
+- 在CPU资源上进行评估
+
+  在运行如下命令前,请确认用于评估的checkpoint文件的路径.checkpoint文件须包含在tinydarknet文件夹内.请将checkpoint路径设置为相对于 eval.py文件 的路径,例如:"./ckpts/train_tinydarknet.ckpt"(ckpts 与 eval.py 同级).
+
+  ```python
+  bash scripts/run_eval.sh [VAL_DATA_DIR] [imagenet|cifar10] [CHECKPOINT_PATH]
+  ```
+
+  可以通过"eval.log"文件查看结果. 测试数据集的准确率将如下面所列:
+
+  ```python
+  # grep "accuracy: " eval.log
+  accuracy:  {'top_5_accuracy': 1.0, 'top_1_accuracy': 0.9829727564102564}
+  ```
+
 ## 推理过程
 
 ### 导出MindIR
 
+- 在本地导出
+
 ```shell
 python export.py --dataset [DATASET] --file_name [FILE_NAME] --file_format [EXPORT_FORMAT]
 ```
+
+- 在ModelArts上导出
+
+  ```python
+  # (1) 上传你的代码到 s3 桶上
+  # (2) 在ModelArts上创建训练任务
+  # (3) 选择代码目录 /{path}/tinydarknet
+  # (4) 选择启动文件 /{path}/tinydarknet/export.py
+  # (5) 执行a或b
+  #     a. 在 /{path}/tinydarknet/default_config.yaml 文件中设置参数
+  #         1. 设置 ”enable_modelarts: True“
+  #         2. 设置 “checkpoint_path: ./{path}/*.ckpt”('checkpoint_path' 指待导出的'*.ckpt'权重文件相对于`export.py`的路径, 且权重文件必须包含在代码目录下)
+  #         3. 设置 ”file_name: tinydarknet“
+  #         4. 设置 ”file_format：MINDIR“
+  #     b. 在 网页上设置
+  #         1. 添加 ”enable_modelarts=True“
+  #         2. 添加 “checkpoint_path=./{path}/*.ckpt”(('checkpoint_path' 指待导出的'*.ckpt'权重文件相对于`export.py`的路径, 且权重文件必须包含在代码目录下)
+  #         3. 添加 ”file_name=tinydarknet“
+  #         4. 添加 ”file_format=MINDIR“
+  # (7) 在网页上勾选数据存储位置，设置“训练数据集”路径(这一步不起作用，但必须要有)
+  # (8) 在网页上设置“训练输出文件路径”、“作业日志路径”
+  # (9) 在网页上的’资源池选择‘项目下， 选择单卡规格的资源
+  # (10) 创建训练作业
+  # 你将在{Output file path}下看到 'tinydarknet.mindir'文件
+  ```
 
 参数没有ckpt_file选项，ckpt文件请按照`imagenet_config.yaml`中参数`checkpoint_path`的路径存放。
 `EXPORT_FORMAT` 可选 ["AIR", "MINDIR"].

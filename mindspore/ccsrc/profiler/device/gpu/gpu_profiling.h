@@ -173,7 +173,7 @@ class GPUProfiler : public Profiler {
   uint64_t op_cupti_time_start_;
   std::string profile_data_path_;
   std::map<std::string, std::shared_ptr<ProfilingOp>> profiling_op_;
-  ProfilingTraceInfo step_trace_op_name;
+  ProfilingTraceInfo step_trace_op_name_;
 };
 }  // namespace gpu
 }  // namespace profiler

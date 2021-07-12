@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,23 @@
 #include <vector>
 #include <memory>
 #include "runtime/device/convert_tensor_utils.h"
+#include "runtime/hardware/cpu/cpu_memory_pool.h"
 #include "debug/data_dump/dump_json_parser.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
+
+CPUDeviceAddress::~CPUDeviceAddress() {
+  if (ptr_ == nullptr) {
+    return;
+  }
+  if (from_mem_pool_) {
+    CPUMemoryPool::GetInstance().FreeTensorMem(ptr_);
+    ptr_ = nullptr;
+  }
+}
+
 bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &, const ShapeVector &host_shape,
                                      TypeId host_type, bool) const {
   bool ret = false;
@@ -36,6 +48,11 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
 }
 
 bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId type, void *host_ptr) const {
+  // The input or output may be empty.
+  if ((size == 0) || (size_ == 0)) {
+    MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
+    return true;
+  }
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
     return false;
@@ -44,9 +61,17 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     MS_LOG(DEBUG) << "host_ptr is equal to ptr_, request ignored.";
     return true;
   }
+
   if (type == type_id_) {
-    auto ret_code = memcpy_s(host_ptr, size, ptr_, size_);
-    if (ret_code != EOK) {
+    if (size > size_) {
+      MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
+      return true;
+    }
+    auto ret_code = memcpy_s(host_ptr, size, ptr_, size);
+    // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
+    if (ret_code == ERANGE) {
+      ConvertSameType(host_ptr, ptr_, size, type);
+    } else if (ret_code != EOK) {
       MS_LOG(ERROR) << "Failed to copy tensor!";
       return false;
     }
@@ -68,6 +93,11 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
 
 bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /* shape */, size_t size, TypeId type, const void *host_ptr,
                                         const std::string &format) const {
+  // The input or output may be empty.
+  if ((size == 0) || (size_ == 0)) {
+    MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
+    return true;
+  }
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
     return false;
@@ -78,11 +108,18 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /* shape */, size_t 
   }
 
   if (type == type_id_) {
-    auto ret_code = memcpy_s(ptr_, size_, host_ptr, size);
-    if (ret_code != EOK) {
-      MS_LOG(ERROR) << "Failed to copy tensor!";
-      return false;
+    if (size > size_) {
+      MS_LOG(WARNING) << "No need sync, host size: " << size << ", device size: " << size_;
+      return true;
     }
+    // Use the tensor host ptr to set the device ptr.
+    if (from_mem_pool_) {
+      CPUMemoryPool::GetInstance().FreeTensorMem(ptr_);
+      from_mem_pool_ = false;
+    }
+    ptr_ = const_cast<void *>(host_ptr);
+    original_ref_count_ = SIZE_MAX;
+    ref_count_ = SIZE_MAX;
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
     HalfToFloat(ptr_, host_ptr, size >> 1);
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {

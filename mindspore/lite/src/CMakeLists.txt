@@ -26,23 +26,35 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
     endif()
+else()
+    if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+        -fdata-sections -ffast-math -fno-rtti")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+        -fdata-sections -ffast-math -fno-rtti")
+    endif()
 endif()
 
-if(TARGET_HIMIX200)
-    set(API_SRC)
-else()
-    set(API_SRC
-        ${CORE_DIR}/utils/status.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/context.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
+file(GLOB CXX_API_SRCS
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/*.cc
         )
-endif()
+
+set(API_SRC
+        ${CORE_DIR}/utils/status.cc
+        ${CXX_API_SRCS}
+        )
+
+file(GLOB CXX_API_TRAIN_SRCS
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/metrics/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/callback/*.cc
+        )
+set(API_TRAIN_SRC
+        ${CXX_API_TRAIN_SRCS}
+        )
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
@@ -50,6 +62,7 @@ endif()
 
 set(LITE_SRC
         ${API_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/context_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
@@ -60,7 +73,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
@@ -118,6 +130,8 @@ if(MSLITE_GPU_BACKEND STREQUAL cuda)
             )
 endif()
 set(TRAIN_SRC
+        ${API_TRAIN_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
@@ -146,11 +160,10 @@ if(ENABLE_MINDRT)
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
 elseif(TARGET_HIMIX200)
-    include_directories(${CORE_DIR}/mindrt)
-    include_directories(${CORE_DIR}/mindrt/include)
-    include_directories(${CORE_DIR}/mindrt/src)
+    file(GLOB MINDRT_ACTOR ${CORE_DIR}/mindrt/src/actor/*.cc)
     set(LITE_SRC
         ${LITE_SRC}
+        ${MINDRT_ACTOR}
         ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
         ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
         ${CORE_DIR}/mindrt/src/thread/threadpool.cc
@@ -199,6 +212,19 @@ if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
+if(SUPPORT_TENSORRT)
+    add_compile_definitions(GPU_TENSORRT)
+    set(TENSORRT_PATH $ENV{TENSORRT_PATH})
+    set(CUDA_PATH $ENV{CUDA_HOME})
+    set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)
+    set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
+    include_directories(${TENSORRT_PATH}/include)
+    include_directories(${CUDA_PATH}/include)
+    add_subdirectory(delegate/tensorrt)
+    target_link_libraries(mindspore-lite tensorrt_kernel_mid)
+    target_link_libraries(mindspore-lite_static tensorrt_kernel_mid)
+endif()
+
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
     target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
@@ -212,7 +238,7 @@ else()
     target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 endif()
 if(SUPPORT_NPU)
-    add_subdirectory(runtime/agent/npu)
+    add_subdirectory(delegate/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
@@ -239,9 +265,12 @@ if(SUPPORT_TRAIN)
   target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
 endif()
 
-if(NOT APPLE AND PLATFORM_ARM AND NOT TARGET_HIMIX200)
+if(NOT APPLE AND PLATFORM_ARM)
     set(NDK_STRIP
         "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+    if(TARGET_HIMIX200)
+        set(NDK_STRIP "arm-himix200-linux-strip")
+    endif()
 endif()
 
 if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")

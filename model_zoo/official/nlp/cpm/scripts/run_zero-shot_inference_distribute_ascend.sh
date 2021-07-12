@@ -49,7 +49,7 @@ for((i=0;i<=1;i++));
 do
     rm -rf ${current_exec_path}/eval$i
     mkdir ${current_exec_path}/eval$i
-    cd ${current_exec_path}/eval$i
+    cd ${current_exec_path}/eval$i || exit
     cp -r ../../*.py ./
     cp -r ../../src ./
     cp -r ../../scripts/*.sh ./
@@ -58,7 +58,7 @@ do
     export DEVICE_ID=$i
     echo "start eval for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
-    python ../../zero-shot.py  --dataset $DATASET --truth_labels_path $LABEL --ckpt_path $MODEL_CKPT  --distribute True --has_train_strategy False> log_cpm.log 2>&1 &
-    cd ${current_exec_path}
+    python ../../zero-shot.py  --dataset $DATASET --truth_labels_path $LABEL --ckpt_path_doc $MODEL_CKPT  --distribute True --has_train_strategy False> log_cpm.log 2>&1 &
+    cd ${current_exec_path} || exit
 done
-cd ${current_exec_path}
+cd ${current_exec_path} || exit

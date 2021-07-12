@@ -36,7 +36,7 @@ from .utils_const import _raise_value_error, _empty, _max, _min, \
     _canonicalize_axis, _list_comprehensions, _ceil, _tuple_slice, _raise_unimplemented_error, \
     _tuple_setitem
 from .array_ops import ravel, concatenate, broadcast_arrays, reshape, broadcast_to, flip, \
-    apply_along_axis, where
+    apply_along_axis, where, moveaxis
 from .dtypes import nan, pi
 
 # According to official numpy reference, the dimension of a numpy array must be less
@@ -525,6 +525,11 @@ def linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=None, axis
         start_expand, incremental_expand, delta_expand = broadcast_arrays(
             start_expand, incremental_expand, delta_expand)
         out = start_expand + (incremental_expand * delta_expand)
+        # recover endpoint
+        if endpoint:
+            out = moveaxis(out, axis, 0)
+            out[-1] = stop
+            out = moveaxis(out, 0, axis)
     elif num == 1:
         delta = nan if endpoint else stop - start
         out = reshape(start, bounds_shape)
@@ -1111,26 +1116,26 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = np.arange(4).reshape(2,2)
+        >>> a = np.arange(4).reshape(2,2).astype(np.float32)
         >>> print(a)
-        [[0 1]
-        [2 3]]
+        [[0. 1.]
+        [2. 3.]]
         >>> output = np.diagonal(a)
         >>> print(output)
-        [0 3]
+        [0. 3.]
         >>> output = np.diagonal(a, 1)
         >>> print(output)
-        [1]
-        >>> a = np.arange(8).reshape(2, 2, 2)
+        [1.]
+        >>> a = np.arange(8).reshape(2, 2, 2).astype(np.float32)
         >>> print(a)
-        [[[0 1]
-        [2 3]]
-        [[4 5]
-        [6 7]]]
+        [[[0. 1.]
+        [2. 3.]]
+        [[4. 5.]
+        [6. 7.]]]
         >>> output = np.diagonal(a, 0, 0, 1)
         >>> print(output)
-        [[0 6]
-        [1 7]]
+        [[0. 6.]
+        [1. 7.]]
     """
     return a.diagonal(offset=offset, axis1=axis1, axis2=axis2)
 
@@ -1684,7 +1689,7 @@ def vander(x, N=None, increasing=False):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> print(np.vander([1,2,3,4,5]))
+        >>> print(np.vander([1., 2., 3., 4., 5.]))
         [[  1   1   1   1   1]
          [ 16   8   4   2   1]
          [ 81  27   9   3   1]
@@ -2059,11 +2064,11 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
         range((float, float), optional): The lower and upper range of the bins. If
             not provided, `range` is simply ``(a.min(), a.max())``. Values outside
             the range are ignored. The first element of the range must be less than
-            or equal to the second.
+            or equal to the second. Default is None.
         weights(Union[int, float, bool, list, tuple, Tensor], optional):  An array of weights,
             of the same shape as `a`. Each value in `a` only contributes its associated weight
             towards the bin count (instead of 1). This is currently not used by any of the bin
-            estimators, but may be in the future.
+            estimators, but may be in the future. Default is None.
 
     Returns:
         Tensor, the edges to pass into `histogram`.
@@ -2098,6 +2103,8 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None): # pylint: disable
         start = F.reduce_min(a)
         end = F.reduce_max(a)
     else:
+        if not isinstance(range, (list, tuple)) or len(range) != 2:
+            _raise_value_error('`range` should take the form (start, end)')
         start, end = range
         if start > end:
             _raise_value_error('max must be larger than min in range parameter')

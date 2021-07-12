@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,6 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <nlohmann/json.hpp>
 #include "runtime/device/device_address.h"
 #include "runtime/device/ascend/ascend_memory_pool.h"
 #include "ir/dtype.h"
@@ -32,12 +31,16 @@ namespace mindspore {
 class Debugger;
 #endif
 namespace device {
+class LaunchKernel;
 namespace ascend {
 class AscendDeviceAddress : public DeviceAddress {
  public:
   explicit AscendDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id)
       : DeviceAddress(ptr, size, format, type_id) {}
+  explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
+                               const KernelWithIndex &node_index)
+      : DeviceAddress(ptr, size, format, type_id, node_index) {}
   ~AscendDeviceAddress() override;
   bool SyncDeviceToHost(size_t size, void *host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
@@ -60,12 +63,12 @@ class AscendDeviceAddress : public DeviceAddress {
                                                         const std::vector<size_t> &device_shape, size_t size,
                                                         mindspore::TypeId type, void *host_ptr) const;
   void SyncStream() const;
-
-  void LaunchTransData(const kernel::KernelModPtr &kernel_mod_ptr, void *output_address_ptr, size_t output_size,
-                       const std::vector<size_t> &workspace_size_list) const;
   std::vector<size_t> GetDeviceShape(std::vector<size_t> *host_shape) const;
-  std::vector<size_t> GetWorkspaceSizeList(const nlohmann::json &kernel_json) const;
-  kernel::KernelModPtr CompileTransDataAndObtainKernelMod(const nlohmann::json &kernel_json) const;
+  std::shared_ptr<LaunchKernel> CreateLaunchTransData(const std::vector<size_t> &host_shape,
+                                                      const std::vector<size_t> &device_shape,
+                                                      const std::string &ori_format,
+                                                      const std::string &dst_format) const;
+  mutable std::shared_ptr<LaunchKernel> launch_transdata_{nullptr};
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
 }  // namespace ascend

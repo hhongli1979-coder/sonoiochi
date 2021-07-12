@@ -21,6 +21,8 @@
 #include <vector>
 #include <unordered_map>
 #include <utility>
+#include <thread>
+#include <algorithm>
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/device/device_address.h"
 #include "backend/session/kernel_graph.h"
@@ -36,6 +38,11 @@ using DeviceTensor = mindspore::device::DeviceAddress;
 constexpr int kSuccess = 0;
 constexpr int kFailure = 1;
 
+enum class GraphExecutionStrategy {
+  kPipeline,  // The actor running is triggered only by data.
+  kStep       // The actor running need be triggered by control in addition.
+};
+
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
     MS_LOG(ERROR) << message;                                  \
@@ -49,23 +56,24 @@ constexpr int kFailure = 1;
     return;                                   \
   }
 
-enum class GraphExecutionStrategy {
-  kPipeline,  // The actor running is triggered only by data.
-  kStep       // The actor running need be triggered by control in addition.
-};
+#define SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, op_context, message) \
+  {                                                                                  \
+    if (strategy == GraphExecutionStrategy::kStep) {                                 \
+      MS_LOG(EXCEPTION) << message;                                                  \
+    }                                                                                \
+    MS_LOG(ERROR) << message;                                                        \
+    op_context.SetFailed(kFailure);                                                  \
+    return;                                                                          \
+  }
 
-// Get the max available thread number of system.
-int64_t GetMaxThreadNum();
+void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num);
 
-bool IsDeviceQueueDSActor(const AnfNodePtr &node);
+bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
-// Host parameters are parameters of root funcgraph, in control flow, only the parameters of the root funcgraph are
-// in the host data source.
-bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
-                        const TensorPtr &tensor = nullptr, const std::vector<AnfNodePtr> &host_parameters = {},
-                        GraphExecutionStrategy strategy = GraphExecutionStrategy::kStep);
-bool IsKernelActor(const AnfNodePtr &node);
+bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
+
 bool IsSwitchActor(const AnfNodePtr &node);
+
 // The skip kernel doesn't run, it exists in the inplace optimizer.
 bool IsSkippedKernelActor(const AnfNodePtr &node);
 
@@ -79,10 +87,10 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 // Judge whether the front node is in a gather actor.
 bool IsGatherActor(const AnfNodePtr &front_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor);
-}  // namespace runtime
 
-// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
-bool IsMindRTUsed();
+// Copy data from src_device_tensor to dst_device_tensor.
+bool Copy(DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
+}  // namespace runtime
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_

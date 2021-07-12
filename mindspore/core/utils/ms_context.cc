@@ -86,6 +86,8 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
   set_param<bool>(MS_CTX_SAVE_COMPILE_CACHE, false);
   set_param<bool>(MS_CTX_LOAD_COMPILE_CACHE, false);
+  set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
+  set_param<bool>(MS_CTX_ALREADY_SET_ENABLE_MINDRT, false);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -116,14 +118,13 @@ void MsContext::CreateTensorPrintThread(PrintThreadCrt ctr) {
   std::string kReceivePrefix = "TF_RECEIVE_";
   std::string channel_name = "_npu_log";
   acl_handle_ = acltdtCreateChannel(device_id, (kReceivePrefix + channel_name).c_str());
-  if (acl_handle_ != nullptr) {
-    MS_LOG(INFO) << "Success to create acltdt handle, tsd reference = " << get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
-    TdtHandle::AddHandle(&acl_handle_);
-  } else {
+  if (acl_handle_ == nullptr) {
     MS_LOG(EXCEPTION) << "Get acltdt handle failed";
   }
+  MS_LOG(INFO) << "Success to create acltdt handle, tsd reference = " << get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
   std::string print_file_path = get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
   acl_tdt_print_ = ctr(print_file_path, acl_handle_);
+  TdtHandle::AddHandle(&acl_handle_, &acl_tdt_print_);
 }
 
 static void JoinAclPrintThread(std::thread *thread) {

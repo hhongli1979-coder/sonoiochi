@@ -18,74 +18,119 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+constexpr size_t MAX_READY_ACTOR_NR = 1024;
+void ActorWorker::CreateThread(ActorThreadPool *pool) {
+  THREAD_RETURN_IF_NULL(pool);
+  pool_ = pool;
+  thread_ = std::thread(&ActorWorker::RunWithSpin, this);
+}
+
+void ActorWorker::RunWithSpin() {
+#ifndef __APPLE__
+  static std::atomic_int index = {0};
+  pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
+#endif
+  while (alive_) {
+    // only run either local KernelTask or PoolQueue ActorTask
+    if (RunLocalKernelTask() || RunQueueActorTask()) {
+      spin_count_ = 0;
+    } else {
+      YieldAndDeactive();
+    }
+    if (spin_count_ >= kDefaultSpinCount) {
+      WaitUntilActive();
+      spin_count_ = 0;
+    }
+  }
+}
+
+bool ActorWorker::RunQueueActorTask() {
+  THREAD_ERROR_IF_NULL(pool_);
+  auto actor = pool_->PopActorFromQueue();
+  if (actor == nullptr) {
+    return false;
+  }
+  actor->Run();
+  return true;
+}
+
+bool ActorWorker::Active() {
+  if (status_ != kThreadIdle) {
+    return false;
+  }
+  status_ = kThreadBusy;
+  cond_var_.notify_one();
+  return true;
+}
+
 ActorThreadPool::~ActorThreadPool() {
   // wait until actor queue is empty
   bool terminate = false;
   do {
-    std::lock_guard<std::mutex> _l(actor_mutex_);
-    if (actor_queue_.empty()) {
-      terminate = true;
-    } else {
+    {
+#ifdef USE_HQUEUE
+      terminate = actor_queue_.Empty();
+#else
+      std::lock_guard<std::mutex> _l(actor_mutex_);
+      terminate = actor_queue_.empty();
+#endif
+    }
+    if (!terminate) {
       std::this_thread::yield();
     }
   } while (!terminate);
-  alive_ = false;
-  DestructThreads();
+  for (auto &worker : workers_) {
+    delete worker;
+    worker = nullptr;
+  }
+  workers_.clear();
+#ifdef USE_HQUEUE
+  actor_queue_.Clean();
+#endif
 }
 
-void ActorThreadPool::AsyncRunMultiTask(Worker *worker) {
-  THREAD_RETURN_IF_NULL(worker);
-  while (alive_) {
-    // only run either local KernelTask or PoolQueue ActorTask
-    bool busy = RunLocalKernelTask(worker) || RunPoolQueueActorTask();
-    if (!busy) {
-      // wait until Actor enqueue or distribute KernelTask
-      std::unique_lock<std::mutex> _l(worker->mutex);
-      worker->status = kThreadIdle;
-      worker->cond_var.wait(_l, [&] { return worker->status == kThreadBusy || !alive_; });
-    }
-  }
-}
-
-bool ActorThreadPool::RunPoolQueueActorTask() {
-  ActorBase *actor = nullptr;
-  if (!PopActorFromQueue(&actor)) {
-    return false;
-  }
-  if (actor != nullptr) {
-    actor->Run();
-  }
-  return true;
-}
-
-bool ActorThreadPool::PopActorFromQueue(ActorBase **actor) {
+ActorBase *ActorThreadPool::PopActorFromQueue() {
+#ifdef USE_HQUEUE
+  return actor_queue_.Dequeue();
+#else
   std::lock_guard<std::mutex> _l(actor_mutex_);
   if (actor_queue_.empty()) {
-    return false;
+    return nullptr;
   }
-  *actor = actor_queue_.front().get();
+  auto actor = actor_queue_.front();
   actor_queue_.pop();
-  return true;
+  return actor;
+#endif
 }
 
-void ActorThreadPool::EnqueReadyActor(const ActorReference &actor) {
+void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
+  if (!actor) {
+    return;
+  }
   {
+#ifdef USE_HQUEUE
+    while (!actor_queue_.Enqueue(actor)) {
+    }
+#else
     std::lock_guard<std::mutex> _l(actor_mutex_);
     actor_queue_.push(actor);
+#endif
   }
   THREAD_INFO("actor[%s] enqueue success", actor->GetAID().Name().c_str());
   // active one idle actor thread if exist
   for (size_t i = 0; i < actor_thread_num_; ++i) {
-    std::lock_guard<std::mutex> _l(workers_[i]->mutex);
-    if (workers_[i]->status == kThreadIdle) {
-      workers_[i]->status = kThreadBusy;
-      workers_[i]->cond_var.notify_one();
+    auto worker = reinterpret_cast<ActorWorker *>(workers_[i]);
+    if (worker->Active()) {
       break;
     }
   }
 }
 
 int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num) {
+#ifdef USE_HQUEUE
+  actor_queue_.Init(MAX_READY_ACTOR_NR);
+#endif
+
   size_t core_num = std::thread::hardware_concurrency();
   THREAD_INFO("ThreadInfo, Actor: [%zu], All: [%zu], CoreNum: [%zu]", actor_thread_num, all_thread_num, core_num);
   actor_thread_num_ = actor_thread_num < core_num ? actor_thread_num : core_num;
@@ -95,9 +140,9 @@ int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_nu
   }
   for (size_t i = 0; i < actor_thread_num_; ++i) {
     std::lock_guard<std::mutex> _l(pool_mutex_);
-    auto worker = new (std::nothrow) Worker();
+    auto worker = new (std::nothrow) ActorWorker();
     THREAD_ERROR_IF_NULL(worker);
-    worker->thread = std::thread(&ActorThreadPool::AsyncRunMultiTask, this, worker);
+    worker->CreateThread(this);
     workers_.push_back(worker);
     THREAD_INFO("create actor thread[%zu]", i);
   }

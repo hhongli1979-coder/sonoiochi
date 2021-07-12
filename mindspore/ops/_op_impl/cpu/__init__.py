@@ -35,6 +35,7 @@ from .gather_nd import _gather_nd_cpu
 from .maximum import _maximum_cpu
 from .maximum_grad import _maximum_grad_cpu
 from .conv2d import _conv2d_cpu
+from .conv3d import _conv3d_cpu
 from .hsigmoid import _hsigmoid_cpu
 from .hsigmoid_grad import _hsigmoid_grad_cpu
 from .hswish import _hswish_cpu
@@ -61,3 +62,4 @@ from .add import _add_cpu
 from .one_hot import _one_hot_cpu
 from .pad import _pad_cpu
 from .range import _range_cpu
+from .tensor_copy_slices import _tensor_copy_slices_cpu

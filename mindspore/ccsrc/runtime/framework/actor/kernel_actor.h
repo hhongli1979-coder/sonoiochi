@@ -44,7 +44,8 @@ using mindspore::tensor::TensorPtr;
 class KernelActor : public DebugAwareActor {
  public:
   KernelActor(const std::string &name, const CNodePtr &kernel, const DeviceContext *device_context,
-              const AID memory_manager_aid, const AID *debug_aid, const AID *recorder_aid)
+              const AID memory_manager_aid, const AID *debug_aid, const AID *recorder_aid,
+              GraphExecutionStrategy strategy)
       : DebugAwareActor(name),
         kernel_(kernel),
         kernel_info_(nullptr),
@@ -55,10 +56,13 @@ class KernelActor : public DebugAwareActor {
         recorder_aid_(recorder_aid),
         input_datas_num_(0),
         input_controls_num_(0),
-        real_input_num_(0) {}
+        real_input_num_(0),
+        running_dependent_msg_num_(1),
+        strategy_(strategy) {}
   ~KernelActor() override = default;
 
   void Init() override;
+  bool IsActive(int msg_num) override { return msg_num >= running_dependent_msg_num_ ? true : false; }
 
   // The kernel actor run when receive the input data.
   void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) override;
@@ -87,6 +91,7 @@ class KernelActor : public DebugAwareActor {
   // Fetch the device tensor for launch.
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *context);
   void FetchOutputDeviceTensor();
+  void CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context);
   // In step mode, push the input tensors which contain valid device address into input_device_tensors_ directly.
   void PushInputDeviceTensor(const std::vector<TensorPtr> *input_tensors);
 
@@ -121,6 +126,13 @@ class KernelActor : public DebugAwareActor {
   size_t input_controls_num_;
   // The real input number of kernel launch.
   size_t real_input_num_;
+  // The dependent messages number of actor running.
+  int running_dependent_msg_num_;
+
+  // The execution strategy of kernel actor.
+  // In pipeline mode, kernel actor executes asynchronously.
+  // In step mode, kernel actor executes synchronously.
+  GraphExecutionStrategy strategy_{GraphExecutionStrategy::kPipeline};
 
   // The dependent input actors.
   std::vector<AID> input_data_arrow_aids_;
@@ -133,6 +145,9 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> input_device_tensors_;
   std::vector<DeviceTensor *> output_device_tensors_;
   std::vector<DeviceTensor *> workspace_device_tensors_;
+  // The received input device type may be different from the device context type in the control flow and host device
+  // scenarios, so it needs to be copied from the input device type to the device context type.
+  std::vector<DeviceTensorPtr> copy_input_device_tensors_;
 
   // The device tensors for memory alloc and free.
   // output + workspace

@@ -44,13 +44,12 @@
 #include "vm/transform.h"
 #include "parse/python_adapter.h"
 #include "frontend/optimizer/py_pass_manager.h"
-#include "runtime/framework/actor/actor_common.h"
 #if (ENABLE_CPU && !_WIN32)
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
-#include "ps/worker/fl_worker.h"
-#include "ps/server/server.h"
+#include "fl/worker/fl_worker.h"
+#include "fl/server/server.h"
 #endif
 
 namespace mindspore {
@@ -119,8 +118,8 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraph
     }
   }
   auto ret = engine->Run(func_graph, args_spec);
-  MS_LOG(INFO) << "function call max depth: " << engine->function_call_max_depth()
-               << ", simulate call max depth: " << engine->stack_frame_max_depth();
+  MS_LOG(INFO) << "function call max depth: " << abstract::FunctionCallMaxDepth()
+               << ", simulate call max depth: " << abstract::StackFrameMaxDepth();
   MS_LOG(DEBUG) << "AbstractAnalyze end";
   return ret;
 }
@@ -280,11 +279,11 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     auto base_graph = cloner->cloned_func_graph()[fg];
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->used_global_parameters().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
+    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
       continue;
     }
     auto &cloned_nodes = *cloner->cloned_node();
-    for (auto &fv : fg->used_global_parameters()) {
+    for (auto &fv : fg->paramter_obj_nodes()) {
       TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
       auto param = base_graph->add_parameter();
       auto &node_users = res->manager()->node_users()[fv];
@@ -298,10 +297,10 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
         repl_n->set_input(IntToSize(n.second), param);
       }
     }
-    MS_LOG(DEBUG) << "Fg0 used_global_parameters size :" << fg->used_global_parameters().size();
+    MS_LOG(DEBUG) << "Fg0 paramter_obj_nodes size :" << fg->paramter_obj_nodes().size();
 
     for (auto &g : graphs) {
-      auto &fvs = g->used_global_parameters();
+      auto &fvs = g->paramter_obj_nodes();
       std::vector<AnfNodePtr> new_node_inputs;
       new_node_inputs.push_back(NewValueNode(base_graph));
       for (auto &p : g->parameters()) {
@@ -565,7 +564,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
   }
 
   // The graph compiling of mindRT.
-  if ((backend == kMsConvert) && IsMindRTUsed()) {
+  if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(res);
     return true;
   }
@@ -595,7 +594,7 @@ bool ExecuteAction(const ResourcePtr &res) {
   std::string backend = MsContext::GetInstance()->backend_policy();
 
   // The graph running of mindRT.
-  if ((backend == kMsConvert) && IsMindRTUsed()) {
+  if ((backend == kMsConvert) && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     ExecuteActionForMindRT(res);
     return true;
   }
@@ -640,7 +639,7 @@ bool StartPSWorkerAction(const ResourcePtr &res) {
   return true;
 }
 bool StartFLWorkerAction(const ResourcePtr &) {
-  ps::worker::FLWorker::GetInstance().Run();
+  fl::worker::FLWorker::GetInstance().Run();
   return true;
 }
 
@@ -666,26 +665,33 @@ bool StartServerAction(const ResourcePtr &res) {
   uint64_t start_fl_job_time_window = ps::PSContext::instance()->start_fl_job_time_window();
   uint64_t update_model_time_window = ps::PSContext::instance()->update_model_time_window();
 
-  std::vector<ps::server::RoundConfig> rounds_config = {
+  std::vector<fl::server::RoundConfig> rounds_config = {
     {"startFLJob", true, start_fl_job_time_window, true, start_fl_job_threshold},
     {"updateModel", true, update_model_time_window, true, update_model_threshold},
     {"getModel"},
     {"pullWeight"},
     {"pushWeight", false, 3000, true, server_num, true}};
 
+  float share_secrets_ratio = ps::PSContext::instance()->share_secrets_ratio();
+  uint64_t cipher_time_window = ps::PSContext::instance()->cipher_time_window();
+  size_t reconstruct_secrets_threshold = ps::PSContext::instance()->reconstruct_secrets_threshold();
+
+  fl::server::CipherConfig cipher_config = {share_secrets_ratio, cipher_time_window, reconstruct_secrets_threshold};
+
   size_t executor_threshold = 0;
   if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
     executor_threshold = update_model_threshold;
-    ps::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, func_graph,
+    fl::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, cipher_config, func_graph,
                                                  executor_threshold);
   } else if (server_mode_ == ps::kServerModePS) {
     executor_threshold = worker_num;
-    ps::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, func_graph, executor_threshold);
+    fl::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, cipher_config, func_graph,
+                                                 executor_threshold);
   } else {
     MS_LOG(EXCEPTION) << "Server mode " << server_mode_ << " is not supported.";
     return false;
   }
-  ps::server::Server::GetInstance().Run();
+  fl::server::Server::GetInstance().Run();
   return true;
 }
 

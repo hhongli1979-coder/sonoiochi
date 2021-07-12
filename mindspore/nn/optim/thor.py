@@ -209,12 +209,12 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
     The updating formulas are as follows,
 
     .. math::
-    \begin{array}{ll} \\
-        A_i = a_i{a_i}^T \\
-        G_i = D_{s_i}{ D_{s_i}}^T \\
-        m_i = \beta * m_i + ({G_i^{(k)}}+\lambda I)^{-1}) g_i ({\overline A_{i-1}^{(k)}}+\lambda I)^{-1} \\
-        w_i = w_i - \alpha * m_i \\
-    \end{array}
+        \begin{array}{ll} \\
+            A_i = a_i{a_i}^T \\
+            G_i = D_{s_i}{ D_{s_i}}^T \\
+            m_i = \beta * m_i + ({G_i^{(k)}}+\lambda I)^{-1}) g_i ({\overline A_{i-1}^{(k)}}+\lambda I)^{-1} \\
+            w_i = w_i - \alpha * m_i \\
+        \end{array}
 
     :math:`D_{s_i}` represents the derivative of the loss function of the output of the i-th layer,
     :math:`a_{i-1}` represents the input of i-th layer,and which is the activations of previous layer,
@@ -256,15 +256,15 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
             only works when the weight_decay > 0. Default: lambda x: x.name not in []
 
         split_indices (list): Set allreduce fusion strategy by A/G layer indices . Only works when distributed
-        computing. ResNet50 as an example, there are 54 layers of A/G respectively, when split_indices is set
-        to [26, 53], it means A/G is divided into two groups to allreduce,  one is 0~26 layer, and the other
-        is 27~53. Default: None
+            computing. ResNet50 as an example, there are 54 layers of A/G respectively, when split_indices is set
+            to [26, 53], it means A/G is divided into two groups to allreduce,  one is 0~26 layer, and the other
+            is 27~53. Default: None
 
         enable_clip_grad (bool): Whether to clip the gradients. Default: False
 
         frequency(int): The update interval of A/G and $A^{-1}/G^{-1}$. When frequency equals N (N is greater than 1),
-        A/G and $A^{-1}/G^{-1}$ will be updated  every N steps, and other steps will use the stale A/G and
-        $A^{-1}/G^{-1}$ to update weights. Default: 100.
+            A/G and $A^{-1}/G^{-1}$ will be updated  every N steps, and other steps will use the stale A/G and
+            $A^{-1}/G^{-1}$ to update weights. Default: 100.
 
     Inputs:
         - **gradients** (tuple[Tensor]) - The gradients of `params`, the shape is the same as `params`.
@@ -318,7 +318,6 @@ class ThorGpu(Optimizer):
         self.params = self.parameters
         self.use_nesterov = Validator.check_bool(use_nesterov)
         self.moments = self.params.clone(prefix="moments", init='zeros')
-        self.hyper_map = C.HyperMap()
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
         self.net = net
         self.matrix_a_cov = ParameterTuple(filter(lambda x: 'matrix_a' in x.name, net.get_parameters()))
@@ -606,7 +605,6 @@ class ThorAscend(Optimizer):
         self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
         self.params = self.parameters
         self.moments = self.params.clone(prefix="moments", init='zeros')
-        self.hyper_map = C.HyperMap()
         self.opt = P.ApplyMomentum()
         self.net = net
         self.matrix_a_cov = ParameterTuple(filter(lambda x: 'matrix_a' in x.name, net.get_parameters()))

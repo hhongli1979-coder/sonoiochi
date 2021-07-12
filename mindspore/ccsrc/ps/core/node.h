@@ -64,11 +64,13 @@ class Node {
   std::string node_id() const;
   uint32_t rank_id() const;
   NodeRole role() const;
+  uint16_t BoundPort() const;
+  std::string BoundIp() const;
 
   bool Wait(uint64_t request_id, const uint32_t &timeout = kCommTimeoutInSeconds);
 
   bool SendMessageSync(const std::shared_ptr<TcpClient> &client, std::shared_ptr<MessageMeta>, const Protos &,
-                       const void *, size_t size, const uint32_t &timeout = kTimeoutInSeconds);
+                       const void *, size_t size, const uint32_t &timeout = kCommTimeoutInSeconds);
 
  protected:
   bool WaitForStart(const uint32_t &timeout);

@@ -17,7 +17,11 @@
 #include "include/api/context.h"
 #include <string>
 #include <memory>
+#ifndef SUPPORT_NNIE
 #include <any>
+#else
+#include <experimental/any>
+#endif
 #include "include/api/types.h"
 #include "include/api/data_type.h"
 #include "src/runtime/inner_allocator.h"
@@ -25,18 +29,27 @@
 
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
-constexpr auto kModelOptionCpuThreadAffinity = "mindspore.option.cpu.thread_affinity";
 constexpr auto kModelOptionMaliGpuEnableFP16 = "mindspore.option.mali_gpu.enable_fp16";
 constexpr auto kModelOptionKirinNpuFrequency = "mindspore.option.kirin_npu.frequency";
+constexpr auto kModelOptionProvider = "mindspore.option.provider";
+constexpr auto kModelOptionProviderDevice = "mindspore.option.provider.device";
 
 struct Context::Data {
   std::vector<std::shared_ptr<DeviceInfoContext>> device_info_list;
   int32_t thread_num = 2;
-  std::shared_ptr<Allocator> allocator = nullptr;
+  bool enable_parallel_ = false;
+  std::vector<int32_t> affinity_core_list_;
+  int affinity_mode_ = 2;
+  std::shared_ptr<Delegate> delegate = nullptr;
 };
 
 struct DeviceInfoContext::Data {
+#ifndef SUPPORT_NNIE
   std::map<std::string, std::any> params;
+#else
+  std::map<std::string, std::experimental::any> params;
+#endif
+  std::shared_ptr<Allocator> allocator = nullptr;
 };
 
 Context::Context() : data_(std::shared_ptr<Data>(new (std::nothrow) Data())) {}
@@ -51,9 +64,13 @@ static const U &GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, c
   if (iter == data->params.end()) {
     return empty_result;
   }
+#ifndef SUPPORT_NNIE
   const std::any &value = iter->second;
-
   return std::any_cast<const U &>(value);
+#else
+  const std::experimental::any &value = iter->second;
+  return std::experimental::any_cast<const U &>(value);
+#endif
 }
 
 void Context::SetThreadNum(int32_t thread_num) {
@@ -71,19 +88,71 @@ int32_t Context::GetThreadNum() const {
   return data_->thread_num;
 }
 
-void Context::SetAllocator(const std::shared_ptr<Allocator> &allocator) {
+void Context::SetEnableParallel(bool is_parallel) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->allocator = allocator;
+  data_->enable_parallel_ = is_parallel;
 }
-std::shared_ptr<Allocator> Context::GetAllocator() const {
+
+bool Context::GetEnableParallel() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return false;
+  }
+
+  return data_->enable_parallel_;
+}
+
+void Context::SetThreadAffinity(int mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->affinity_mode_ = mode;
+
+  return;
+}
+int Context::GetThreadAffinityMode() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return -1;
+  }
+  return data_->affinity_mode_;
+}
+
+void Context::SetThreadAffinity(const std::vector<int> &core_list) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->affinity_core_list_ = core_list;
+
+  return;
+}
+std::vector<int32_t> Context::GetThreadAffinityCoreList() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return {};
+  }
+  return data_->affinity_core_list_;
+}
+
+void Context::SetDelegate(const std::shared_ptr<Delegate> &delegate) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->delegate = delegate;
+}
+
+std::shared_ptr<Delegate> Context::GetDelegate() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return nullptr;
   }
-  return data_->allocator;
+  return data_->delegate;
 }
 
 std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
@@ -96,6 +165,54 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
 }
 
 DeviceInfoContext::DeviceInfoContext() : data_(std::shared_ptr<Data>(new (std::nothrow) Data())) {}
+
+std::string DeviceInfoContext::GetProvider() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return "";
+  }
+  return GetValue<std::string>(data_, kModelOptionProvider);
+}
+
+void DeviceInfoContext::SetProvider(const std::string &provider) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionProvider] = provider;
+}
+
+std::string DeviceInfoContext::GetProviderDevice() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return "";
+  }
+  return GetValue<std::string>(data_, kModelOptionProviderDevice);
+}
+
+void DeviceInfoContext::SetProviderDevice(const std::string &device) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionProviderDevice] = device;
+}
+
+void DeviceInfoContext::SetAllocator(const std::shared_ptr<Allocator> &allocator) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->allocator = allocator;
+}
+
+std::shared_ptr<Allocator> DeviceInfoContext::GetAllocator() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return nullptr;
+  }
+  return data_->allocator;
+}
 
 void CPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   if (data_ == nullptr) {
@@ -110,21 +227,6 @@ bool CPUDeviceInfo::GetEnableFP16() const {
     return false;
   }
   return GetValue<bool>(data_, kModelOptionCpuEnableFP16);
-}
-
-void CPUDeviceInfo::SetThreadAffinity(int affinity) {
-  if (data_ == nullptr) {
-    MS_LOG(ERROR) << "Invalid context.";
-    return;
-  }
-  data_->params[kModelOptionCpuThreadAffinity] = affinity;
-}
-int CPUDeviceInfo::GetThreadAffinity() const {
-  if (data_ == nullptr) {
-    MS_LOG(ERROR) << "Invalid context.";
-    return 0;
-  }
-  return GetValue<int>(data_, kModelOptionCpuThreadAffinity);
 }
 
 void MaliGPUDeviceInfo::SetEnableFP16(bool is_fp16) {
@@ -263,4 +365,5 @@ enum DataType Ascend310DeviceInfo::GetOutputType() const {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return DataType::kTypeUnknown;
 }
+
 }  // namespace mindspore

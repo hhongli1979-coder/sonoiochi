@@ -19,93 +19,97 @@
 
 #include <vector>
 #include <map>
-#include <string>
+#include <functional>
+
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/gpu/cuda_impl/relu_impl.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/prelu_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
 class PReLUGpuKernel : public GpuKernel {
  public:
-  PReLUGpuKernel() { ResetResource(); }
-  ~PReLUGpuKernel() override {}
+  PReLUGpuKernel() = default;
+  ~PReLUGpuKernel() override = default;
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
-    T *input = GetDeviceAddress<T>(inputs, 0);
-    T *weight = GetDeviceAddress<T>(inputs, 1);
-    T *output = GetDeviceAddress<T>(outputs, 0);
+    auto *input = GetDeviceAddress<T>(inputs, 0);
+    auto *weight = GetDeviceAddress<T>(inputs, 1);
+    auto *output = GetDeviceAddress<T>(outputs, 0);
 
-    const int size = input_size_ / sizeof(T);
-    CalPReLU(size, input, weight, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalPReLU(input_length_, weight_length_, per_channel_length_, input, weight, output,
+             reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
+
   bool Init(const CNodePtr &kernel_node) override {
+    ResetResource();
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(ERROR) << "Argument number is " << input_num << ", but ReLUGpuFwdKernel needs 2.";
+      MS_LOG(ERROR) << "PReLU needs 2 inputs, but got " << input_num;
       return false;
     }
-    auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
-    if (is_null_input_) {
-      MS_LOG(ERROR) << "PReLUGpuFwdKernel input is null.";
+    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    if (output_num != 1) {
+      MS_LOG(ERROR) << "ReLU should have 1 output, but got " << input_num;
       return false;
     }
-    size_t size = 1;
-    for (size_t i = 0; i < input_shape.size(); i++) {
-      size *= input_shape[i];
-    }
-    input_size_ = size * sizeof(T);
 
-    auto weight_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
-    is_null_input_ = CHECK_NULL_INPUT(weight_shape);
-    if (is_null_input_) {
-      MS_LOG(ERROR) << "PReLUGpuFwdKernel weight is null.";
-      return false;
+    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    input_length_ = std::accumulate(input_shape.begin(), input_shape.end(), size_t(1), std::multiplies<>());
+    size_t input_rank = input_shape.size();
+    size_t channel_num;
+    if (input_rank == 0) {
+      channel_num = 1;
+      per_channel_length_ = 1;
+    } else if (input_rank == 1) {
+      channel_num = 1;
+      per_channel_length_ = input_shape[0];
+    } else {
+      channel_num = input_shape[1];
+      per_channel_length_ = std::accumulate(input_shape.begin() + 2, input_shape.end(), size_t(1), std::multiplies<>());
     }
-    size = 1;
-    for (size_t i = 0; i < weight_shape.size(); i++) {
-      size *= weight_shape[i];
-    }
-    weight_size_ = size * sizeof(T);
 
+    auto weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+    if (weight_shape.size() != 1 && weight_shape[0] != 1 && weight_shape[0] != channel_num) {
+      MS_LOG(EXCEPTION) << "PReLU requires the rank of weight should be 1, and the elements number should be "
+                           "1 or channels number "
+                        << channel_num << ", but got weight shape " << weight_shape;
+    }
+    weight_length_ = weight_shape[0];
     InitSizeLists();
     return true;
   }
 
   void ResetResource() noexcept override {
-    is_null_input_ = false;
+    input_length_ = 0;
+    weight_length_ = 0;
+    per_channel_length_ = 0;
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
-    input_size_ = 0;
-    workspace_size_ = 0;
   }
 
  protected:
   void InitSizeLists() override {
-    input_size_list_.push_back(input_size_);
-    output_size_list_.push_back(input_size_);
-    workspace_size_list_.push_back(workspace_size_);
+    size_t data_size = sizeof(T);
+    input_size_list_.push_back(input_length_ * data_size);
+    input_size_list_.push_back(weight_length_ * data_size);
+    output_size_list_.push_back(input_length_ * data_size);
   }
 
  private:
-  bool is_null_input_;
+  size_t input_length_{0};
+  size_t weight_length_{0};
+  size_t per_channel_length_{0};
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
-  size_t input_size_;
-  size_t weight_size_;
-  size_t workspace_size_;
 };
 }  // namespace kernel
 }  // namespace mindspore

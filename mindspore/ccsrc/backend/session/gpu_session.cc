@@ -278,11 +278,16 @@ bool UpdatedByAssign(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node)
            user.second == kAssignUpdateIndex && output_cnode->inputs().size() > kAssignInputSize;
   });
 }
-}  // namespace
 
-size_t GPUSession::UpdateGraphInputAbstract(const AnfNodePtr input_node, const tensor::TensorPtr tensor) const {
+size_t UpdateGraphInputAbstract(const AnfNodePtr input_node, const tensor::TensorPtr tensor) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(tensor);
   size_t size = LongToSize(tensor->data().nbytes());
-  if (input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->is_used_by_dynamic_kernel()) {
+  if (!input_node->isa<Parameter>()) {
+    return size;
+  }
+  auto input_param = input_node->cast<ParameterPtr>();
+  if (input_param != nullptr && input_param->has_dynamic_shape()) {
     auto tensor_shape = tensor->shape();
     std::vector<size_t> shape_tmp;
     (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), IntToSize);
@@ -292,6 +297,7 @@ size_t GPUSession::UpdateGraphInputAbstract(const AnfNodePtr input_node, const t
   }
   return size;
 }
+}  // namespace
 
 void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                                const std::vector<tensor::TensorPtr> &inputs_const) const {
@@ -333,7 +339,7 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         }
       }
       if (need_sync) {
-        if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>()) || UpdatedByAssign(kernel_graph, input_node) ||
+        if (AnfAlgo::IsParameterWeight(pk_node) || UpdatedByAssign(kernel_graph, input_node) ||
             ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
           tensor->set_device_address(device_address);
         }
@@ -342,6 +348,9 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0), size, tensor->data_type(),
                                               tensor->data_c())) {
           MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
+        }
+        if (kernel_graph->IsUpdatedParameter(pk_node)) {
+          tensor->SetIsUpdateByDevice();
         }
       }
     }
@@ -538,7 +547,11 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         // address, to avoid that the device address context of tensor be rewritten in the next step or next loop.
         // But one time memory application scenarios need to be skipped, because the memory is not allocated next step:
         // 1. Non cnode 2. Communication kernel.
-        if (node->isa<CNode>() && !AnfAlgo::IsCommunicationOp(node) && !ps::PSContext::instance()->is_ps_mode()) {
+        bool ps_mode = false;
+#if (ENABLE_CPU && !_WIN32)
+        ps_mode = ps::PSContext::instance()->is_ps_mode();
+#endif
+        if (node->isa<CNode>() && !AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
           auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize());
           AnfAlgo::SetOutputAddr(new_address, output_index, node.get());
           if (context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
