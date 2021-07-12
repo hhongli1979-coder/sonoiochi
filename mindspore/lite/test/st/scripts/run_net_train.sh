@@ -48,7 +48,7 @@ function Run_Converter() {
     # Convert mindspore train models:
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
-        WEIGHT_QUANT=""
+        parse_line convert
         if [[ $enable_transfer == 1 ]]; then
             model_prefix=${line_array[0]}'_head'
             model_name=${line_array[0]}'_head'
@@ -59,18 +59,13 @@ function Run_Converter() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        if [[ "${line_array[1]}" == "fp16" ]]; then
+        if [[ "${line_array[@]}" =~ "fp16" ]]; then
             ms_file=$ms_models_path'/'$model_name'.ms'
             if [ -f "$ms_file" ]; then
                 echo $model_name'.ms already exist, continue without convert'    
                 continue
             fi    
         fi
-        if [[ "${line_array[1]}" == "weight_quant" ]]; then
-            WEIGHT_QUANT="--quantType=WeightQuant --bitNum=8 --quantWeightSize=0 --quantWeightChannel=0"
-            model_name=${line_array[0]}'_train_quant'
-        fi
-
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name}' --trainModel=true' ${WEIGHT_QUANT} >> "${run_converter_log_file}"
         ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} --trainModel=true ${WEIGHT_QUANT}
@@ -99,6 +94,55 @@ function Run_Converter() {
     return ${fail}
 }
 
+function parse_line() {
+    i=1
+    loss_name="loss_fn"
+    enable_fp16="false"
+    virtual_batch="false"
+    accuracy_limit=0.5
+    ret=0
+    WEIGHT_QUANT=""
+    while [[ $i < ${#line_array[@]} ]] ; do
+        case ${line_array[i]} in
+           "weight_quant")
+            model_name="${line_array[0]}_train_quant"
+            WEIGHT_QUANT="--quantType=WeightQuant --bitNum=8 --quantWeightSize=0 --quantWeightChannel=0"
+            ;;
+          "vb")
+            virtual_batch="true"
+            suffix_print="_virtual_batch"
+            ;;
+          "loss_name")
+            i=$(($i+1))
+            loss_name=${line_array[i]}
+            ;;
+          "noarm32")
+            if [[ $1 == "arm32" ]]; then
+               run_result=$1': '${model_name}' irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
+               ret=1
+            fi
+            ;;
+          "fp16")
+             if [[ "$1" == "arm64" ]]; then
+                enable_fp16="true"
+                suffix_print="_fp16"
+             else
+               ret=1
+            fi
+            ;;
+          *)
+            check=`echo "${line_array[i]}" | grep -E ^\-?[0-9]*\.?[0-9]+$`
+            if [ check != '' ] ; then
+                accuracy_limit=${line_array[i]}
+            fi
+            ;;
+        esac
+        i=$(($i+1))
+    done
+    return $ret
+}
+
+
 # Run on x86 platform:
 function Run_x86() {
     cd ${x86_path}/mindspore-lite-${version}-linux-x64 || return 1
@@ -115,16 +159,8 @@ function Run_x86() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        if [[ "${line_array[1]}" == "weight_quant" ]]; then
-            model_name=${line_array[0]}'_train_quant'
-            accuracy_limit=${line_array[2]}
-        elif [[ "${line_array[1]}" == "vb" ]]; then
-            virtual_batch="true"
-            suffix_print="_virtual_batch"
-            accuracy_limit=${line_array[2]}
-        elif [[ "${line_array[1]}" != "" ]]; then
-            continue
-        fi
+        parse_line x86
+        if [[ "$?" == "1" ]]; then continue; fi
         model_file="${ms_models_path}/${model_name}.ms"
         bb_model_file=""
         export_file="${ms_models_path}/${model_name}_tod"
@@ -150,14 +186,14 @@ function Run_x86() {
             --inDataFile=${train_io_path}/${model_prefix}_input \
             --expectedDataFile=${train_io_path}/${model_prefix}_output --epochs=${epoch_num} --numThreads=${threads} \
             --accuracyThreshold=${accuracy_limit} --inferenceFile=${inference_file} \
-            --exportFile=${export_file} --virtualBatch=${virtual_batch}" >> "${run_x86_log_file}"
+            --exportFile=${export_file} --virtualBatch=${virtual_batch} --lossName=${loss_name}" >> "${run_x86_log_file}"
         ${run_valgrind} ./tools/benchmark_train/benchmark_train \
             --modelFile=${model_file} \
             --bbModelFile=${bb_model_file} \
             --inDataFile=${train_io_path}/${model_prefix}_input \
             --expectedDataFile=${train_io_path}/${model_prefix}_output --epochs=${epoch_num} --numThreads=${threads} \
             --accuracyThreshold=${accuracy_limit} --inferenceFile=${inference_file} \
-            --exportFile=${export_file} --virtualBatch=${virtual_batch} >> "${run_x86_log_file}"
+            --exportFile=${export_file} --virtualBatch=${virtual_batch} --lossName=${loss_name} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_train: '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -228,36 +264,12 @@ function Run_arm() {
         LFS=" " read -r -a line_array <<< ${line}
         model_prefix=${line_array[0]}
         model_name=${line_array[0]}'_train'
-        accuracy_limit=0.5
-        enable_fp16="false"
-        virtual_batch="false"
         suffix_print=""
         if [[ $model_name == \#* ]]; then
             continue
         fi
-
-        if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
-            run_result=$1': '${model_name}' irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
-            continue
-        fi
-
-        if [[ "${line_array[1]}" == "weight_quant" ]]; then
-            model_name=${line_array[0]}'_train_quant'
-            accuracy_limit=${line_array[2]}
-        elif [[ "${line_array[1]}" == "fp16" ]]; then
-            if [[ "$1" == arm64 ]]; then
-            enable_fp16="true"
-            suffix_print="_fp16"
-            accuracy_limit=${line_array[2]}
-            else
-                continue
-            fi
-        elif [[ "${line_array[1]}" == "vb" ]]; then
-            virtual_batch="true"
-            suffix_print="_virtual_batch"
-            accuracy_limit=${line_array[2]}
-        fi
-
+        parse_line $1
+        if [[ "$?" == "1" ]]; then continue; fi
         export_file="${tmp_dir}/${model_name}_tod"
         inference_file="${tmp_dir}/${model_name}_infer"
         model_file="${model_name}.ms"
@@ -304,7 +316,8 @@ function Run_arm() {
         --enableFp16=${enable_fp16} \
         --inferenceFile=${inference_file} \
         --exportFile=${export_file} \
-        --virtualBatch=${virtual_batch}
+        --virtualBatch=${virtual_batch} \
+        --lossName=${loss_name}
 ENDM
         )
         echo "${adb_cmd}" >> ${run_arm_log_file}
