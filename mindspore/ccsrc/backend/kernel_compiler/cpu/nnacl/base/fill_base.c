@@ -29,3 +29,12 @@ int FillInt32(int *output, int size, int data) {
   }
   return NNACL_OK;
 }
+
+#ifdef ENABLE_ARM
+int FillFp16(float16_t *output, int size, float16_t data) {
+  for (int i = 0; i < size; ++i) {
+    output[i] = data;
+  }
+  return NNACL_OK;
+}
+#endif
