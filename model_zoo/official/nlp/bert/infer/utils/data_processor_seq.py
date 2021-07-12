@@ -151,9 +151,8 @@ def get_label_from_json(line_json):
     text_len = len(line_json["text"])
     labels = ["O"] * text_len
     for k, v in line_json["label"].items():
-        for kk, vv in v.items():
-            for vvv in vv:
-                span = vvv
+        for _, vv in v.items():
+            for span in vv:
                 s = span[0]
                 e = span[1] + 1
                 if e - s == 1:
@@ -171,7 +170,7 @@ def prepare_cluener_data(tokenizer, max_seq_len, label2id, path, out_path):
     Args:
         tokenizer: token class convert word to id according vocab file
         max_seq_len: the length of sentence
-        label2id:  tabel list of word to id
+        label2id:  label list of word to id
         path: dataset path
         out_path: output path of convert result
     """
