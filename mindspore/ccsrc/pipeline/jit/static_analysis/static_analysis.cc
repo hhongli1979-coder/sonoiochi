@@ -127,18 +127,17 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
                          [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
     MS_EXCEPTION_IF_NULL(func_graph_manager_);
     func_graph_manager_->AddFuncGraph(func_graph);
-
     root_func_graph_ = func_graph;
-
-    AnalysisContextPtr empty_context = AnalysisContext::DummyContext();
 
     // Running the analyzer.
     ResetFunctionCallDepth();
     ResetStackFrameDepth();
-    AnalysisContextPtr root_context = Run(func_graph, empty_context, args_conf_list);
+    AnalysisContextPtr dummy_context = AnalysisContext::DummyContext();
+    AnalysisContextPtr root_context = Run(func_graph, dummy_context, args_conf_list);
     MS_EXCEPTION_IF_NULL(root_context);
-    MS_EXCEPTION_IF_NULL(root_context->func_graph());
-    AnfNodeConfigPtr output_conf = MakeConfig(root_context->func_graph()->get_return(), root_context);
+    auto root_context_fg = root_context->func_graph();
+    MS_EXCEPTION_IF_NULL(root_context_fg);
+    AnfNodeConfigPtr output_conf = MakeConfig(root_context_fg->get_return(), root_context, root_context_fg);
     MS_EXCEPTION_IF_NULL(func_graph);
     MS_LOG(INFO) << func_graph->ToString() << ": Run finished.";
 
@@ -291,7 +290,8 @@ AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, co
   return out;
 }
 
-AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context) {
+AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context,
+                                                         const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto &inputs = cnode->inputs();
   if (inputs.empty()) {
@@ -300,29 +300,29 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   AnfNodePtr func_node = inputs[0];
   MS_EXCEPTION_IF_NULL(func_node);
   MS_LOG(DEBUG) << "Current CNode function: " << func_node->DebugString();
-  AnfNodeConfigPtr func_conf = MakeConfig(func_node, context);
+  AnfNodeConfigPtr func_conf = MakeConfig(func_node, context, func_graph);
   MS_EXCEPTION_IF_NULL(func_conf);
   // Keep it in a local variable, otherwise smart pointer will free it.
-  auto maybe_func_eval_result = func_conf->ObtainEvalResult();
-  AbstractBasePtr maybe_func = maybe_func_eval_result->abstract();
-  if (maybe_func == nullptr) {
+  auto possible_func_eval_result = func_conf->ObtainEvalResult();
+  AbstractBasePtr possible_func = possible_func_eval_result->abstract();
+  if (possible_func == nullptr) {
     MS_LOG(EXCEPTION) << "No abstract, func_conf: " << func_conf->ToString();
   }
-  return maybe_func;
+  return possible_func;
 }
 
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
-  AbstractBasePtr maybe_func = GetCNodeOperatorAbstract(cnode, conf->context());
-  if (maybe_func->BuildType()->type_id() == kObjectTypeUndeterminedType) {
+  AbstractBasePtr possible_func = GetCNodeOperatorAbstract(cnode, conf->context(), conf->func_graph());
+  if (possible_func->BuildType()->type_id() == kObjectTypeUndeterminedType) {
     MS_LOG(DEBUG) << "EvalCNode eval Undetermined";
-    return std::make_shared<EvalResult>(maybe_func->Clone(), std::make_shared<AttrValueMap>());
+    return std::make_shared<EvalResult>(possible_func->Clone(), std::make_shared<AttrValueMap>());
   }
 
-  AbstractFunctionPtr func = dyn_cast<AbstractFunction>(maybe_func);
+  AbstractFunctionPtr func = dyn_cast<AbstractFunction>(possible_func);
   if (func == nullptr) {
-    MS_LOG(ERROR) << "Can not cast to a AbstractFunction: " << maybe_func->ToString() << ".";
+    MS_LOG(ERROR) << "Can not cast to a AbstractFunction: " << possible_func->ToString() << ".";
     MS_EXCEPTION(ValueError) << "This may be not defined, and it can't be a operator. Please check code.";
   }
 
@@ -331,7 +331,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   auto &inputs = cnode->inputs();
   for (std::size_t i = 1; i < inputs.size(); i++) {
     const AnfNodePtr &node = inputs[i];
-    args_conf_list.push_back(MakeConfig(node, conf->context()));
+    args_conf_list.push_back(MakeConfig(node, conf->context(), conf->func_graph()));
   }
   std::vector<EvaluatorPtr> evaluators;
 
@@ -816,10 +816,10 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     auto broadAbstract = result->abstract()->Broaden();
     // Notify the thread of waiting for switch node and the main thread to continue.
     AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, broadAbstract);
-    async_result_branch->JoinResult(broadAbstract);
-    async_result_main->JoinResult(broadAbstract);
+    async_result_branch->SetResult(broadAbstract);
+    async_result_main->SetResult(broadAbstract);
     // Health Point will be drop when thread exits.
-    HealthPointMgr::GetInstance().DropPoint();
+    HealthPointMgr::GetInstance().DecrPoint();
     MS_LOG(DEBUG) << GetInferThread() << "async :" << eval->ToString()
                   << " asyncResult address = " << async_result_branch.get()
                   << " value = " << async_result_branch->TryGetResult()->ToString();
@@ -827,7 +827,7 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     MS_LOG(WARNING) << "Eval node: " << out_conf->node()->ToString() << "  " << eval->ToString() << " threw exception.";
     auto abstractErrPtr = std::make_shared<AbstractError>(std::make_shared<StringImm>("Exception"), out_conf->node());
     AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, abstractErrPtr);
-    async_result_main->JoinResult(abstractErrPtr);
+    async_result_main->SetResult(abstractErrPtr);
     HealthPointMgr::GetInstance().HandleException();
   }
 }
@@ -837,18 +837,14 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
                                                                    const ConfigPtrList &args_conf_list) {
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
-  static HealthPointMgr &healthPointMgr = HealthPointMgr::GetInstance();
-  static AnalysisResultCacheMgr &resultCacheMgr = AnalysisResultCacheMgr::GetInstance();
-
   // Release GIL for C++
   py::gil_scoped_release infer_gil_release;
-
   // Wait for the last switch node to finish.
   MS_LOG(DEBUG) << GetInferThread() << "async : entry switch  " << out_conf->ToString();
-  auto eval_result = resultCacheMgr.GetSwitchValue(out_conf);
+  auto eval_result = AnalysisResultCacheMgr::GetInstance().GetSwitchValue(out_conf);
   if (eval_result == nullptr) {
     MS_LOG(INFO) << GetInferThread() << "async : Init switch  " << out_conf->node()->ToString();
-    resultCacheMgr.InitSwitchValue(out_conf);
+    AnalysisResultCacheMgr::GetInstance().InitSwitchValue(out_conf);
   } else {
     return std::make_shared<EvalResult>(eval_result, nullptr);
   }
@@ -866,21 +862,21 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     // Control the order to run.
     AsyncAbstractPtr asyncRunOrder = std::make_shared<AsyncAbstract>();
     // Add point to the async thread.
-    healthPointMgr.AddPoint();
+    HealthPointMgr::GetInstance().IncrPoint();
     MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluator->ToString();
     auto future = std::async(std::launch::async, ExecEvaluator, evaluator, shared_from_this(), args_conf_list, out_conf,
                              threadId, branchAsyncResult, asyncResult_main, asyncRunOrder);
     // Wait for async threads to finish.
-    resultCacheMgr.PushToWait(std::move(future));
+    AnalysisResultCacheMgr::GetInstance().PushToWait(std::move(future));
     // Push to list of running loop
-    asyncRunOrder->JoinResult(std::make_shared<AbstractScalar>(1));
-    healthPointMgr.Add2Schedule(asyncRunOrder);  // Activate order
+    asyncRunOrder->SetResult(std::make_shared<AbstractScalar>(1));
+    HealthPointMgr::GetInstance().Add2Schedule(asyncRunOrder);  // Activate order
     branchAsyncResults.emplace_back(std::move(branchAsyncResult));
   }
 
   MS_LOG(DEBUG) << GetInferThread() << "async : wait for one of async to finish.  " << evaluators[0]->ToString()
                 << " or  " << evaluators[1]->ToString() << "...";
-  healthPointMgr.Add2Schedule(asyncResult_main);  // Third order
+  HealthPointMgr::GetInstance().Add2Schedule(asyncResult_main);  // Third order
   auto firstResult = asyncResult_main->GetResult();
   MS_EXCEPTION_IF_NULL(firstResult);
   MS_LOG(DEBUG) << GetInferThread() << "async main thread result of " << out_conf->node()->ToString() << " = "
@@ -891,21 +887,21 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   if (NeedWaitForBranches(firstResult)) {
     for (size_t i = 0; i < len; ++i) {
       MS_LOG(DEBUG) << GetInferThread() << "async waiting for " << evaluators[i]->ToString();
-      healthPointMgr.Add2Schedule(branchAsyncResults[i]);
+      HealthPointMgr::GetInstance().Add2Schedule(branchAsyncResults[i]);
       auto result = branchAsyncResults[i]->GetResult();
       MS_EXCEPTION_IF_NULL(result);
       out_specs.push_back(result);
     }
   } else {
     // Give one more chance to wait for the result of the branches.
-    healthPointMgr.Add2Schedule(asyncResult_main);
+    HealthPointMgr::GetInstance().Add2Schedule(asyncResult_main);
     (void)asyncResult_main->GetResult();
     for (size_t i = 0; i < len; ++i) {
       // Not wait to get the result of branch.
       auto result = branchAsyncResults[i]->TryGetResult();
       if (result) {
         MS_LOG(DEBUG) << GetInferThread() << "async get " << evaluators[i]->ToString()
-                      << " result =" << result->ToString();
+                      << " result = " << result->ToString();
         out_specs.push_back(result);
       }
     }

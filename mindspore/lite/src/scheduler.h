@@ -29,15 +29,17 @@
 #include "include/model.h"
 #include "src/scheduler_cb.h"
 
-#include "include/delegate.h"
+#include "include/api/delegate.h"
 
 namespace mindspore::lite {
 class Scheduler {
  public:
-  Scheduler(const InnerContext *ctx, Model *src_model, std::vector<Tensor *> *src_tensors,
-            const std::vector<Tensor *> &input_tensors, const std::vector<Tensor *> &output_tensors,
-            bool is_train_session, std::shared_ptr<Delegate> delegate = nullptr)
+  Scheduler(const InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model,
+            std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
+            const std::vector<Tensor *> &output_tensors, bool is_train_session,
+            std::shared_ptr<Delegate> delegate = nullptr)
       : context_(ctx),
+        ms_context_(ms_ctx),
         src_model_(src_model),
         src_tensors_(src_tensors),
         inputs_(input_tensors),
@@ -94,10 +96,14 @@ class Scheduler {
                                                const std::vector<lite::Tensor *> *in_tensors,
                                                const std::vector<lite::Tensor *> *out_tensors,
                                                kernel::SubGraphType type);
-  bool MergeOpIsReady(const kernel::LiteKernel *kernel, std::map<const kernel::LiteKernel *, bool> is_kernel_finish);
   bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::LiteKernel &kernel);
   std::vector<kernel::LiteKernel *> FindAllSubGraphKernels(
     std::vector<kernel::LiteKernel *> head_kernels, std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map);
+  std::vector<kernel::LiteKernel *> ScheduleMainSubGraphToKernels();
+  kernel::LiteKernel *SchedulePartialToSubGraphKernel(const int &subgraph_index);
+  kernel::SubGraphType PartialSubGraphType(const std::vector<kernel::LiteKernel *> &kernels);
+  bool IsControlFlowParttern(const std::vector<kernel::LiteKernel *> &kernels);
+  int ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels);
 
   // other methods
   static TypeId GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors);
@@ -109,9 +115,11 @@ class Scheduler {
   void SubGraphMarkScheduled(const int &index);
   void SetSubgraphForPartialNode();
   bool IsControlFlowPattern(const lite::Model::Node &partial_node);
+  int SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_data_type);
 
  protected:
   const InnerContext *context_ = nullptr;
+  const mindspore::Context *ms_context_ = nullptr;
   Model *src_model_ = nullptr;
   std::vector<Tensor *> *src_tensors_;
   const std::vector<Tensor *> &inputs_;

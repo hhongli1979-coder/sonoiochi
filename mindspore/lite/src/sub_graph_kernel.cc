@@ -103,8 +103,7 @@ int SubGraphKernel::ReSize() {
       output->FreeData();
     }
     auto ret =
-      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(),
-                             static_cast<const lite::InnerContext *>(kernel->kernel()->context())->GetProviders());
+      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders());
     if (ret == lite::RET_NOT_SUPPORT) {
       auto parameter = kernel->op_parameter();
       if (parameter == nullptr) {
@@ -133,11 +132,7 @@ int SubGraphKernel::ReSize() {
   }
   return RET_OK;
 }
-
-void SubGraphKernel::InitOutTensorInitRefCount() {
-  for (auto *node : nodes_) {
-    node->InitOutTensorInitRefCount();
-  }
+void SubGraphKernel::InitInputTensorInitRefCount() {
   for (auto &input : this->in_tensors()) {
     int input_init_ref_count = input->init_ref_count();
     for (auto *node : nodes_) {
@@ -146,6 +141,12 @@ void SubGraphKernel::InitOutTensorInitRefCount() {
       }
     }
     input->set_init_ref_count(input_init_ref_count);
+  }
+}
+
+void SubGraphKernel::InitOutTensorInitRefCount() {
+  for (auto *node : nodes_) {
+    node->InitOutTensorInitRefCount();
   }
 }
 

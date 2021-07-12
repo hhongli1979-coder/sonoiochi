@@ -40,6 +40,9 @@
 #include "debug/debugger/debugger.h"
 #endif
 #include "debug/data_dump/dump_json_parser.h"
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 namespace compile {
@@ -804,6 +807,9 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   // Debugger pre-execute graph.
   PrepareForDebuggr(graph_compiler_info);
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set)) {
+#ifdef ENABLE_DUMP_IR
+    mindspore::RDR::TriggerAll();
+#endif
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
 
@@ -862,8 +868,9 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
   if (output_node->isa<ValueNode>()) {
     auto value = output_node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<ValueTuple>() && (value->cast<ValueTuplePtr>()->size() == 0)) {
-      outputs->emplace_back(VectorRef());
+    if (value->isa<ValueTuple>()) {
+      outputs->emplace_back(value);
+      (*output_position) += CountValueNum(value->cast<ValueTuplePtr>());
       return;
     }
   }
