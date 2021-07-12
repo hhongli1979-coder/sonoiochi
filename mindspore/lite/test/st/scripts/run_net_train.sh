@@ -59,7 +59,7 @@ function Run_Converter() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        if [[ "${line_array[@]}" =~ "fp16" ]]; then
+        if [[ "${line_array[*]}" =~ "fp16" ]]; then
             ms_file=$ms_models_path'/'$model_name'.ms'
             if [ -f "$ms_file" ]; then
                 echo $model_name'.ms already exist, continue without convert'    
@@ -135,8 +135,8 @@ function parse_line() {
             fi
             ;;
           *)
-            check=`echo "${line_array[i]}" | grep -E ^\-?[0-9]*\.?[0-9]+$`
-            if [ check != '' ] ; then
+            check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
+            if [ ${check} != '' ] ; then
                 accuracy_limit=${line_array[i]}
             fi
             ;;
