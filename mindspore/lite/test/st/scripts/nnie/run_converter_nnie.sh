@@ -1,10 +1,49 @@
 #!/bin/bash
 
+# Build x86 tar.gz file for nnie
+function Run_Build_x86() {
+  export MSLITE_ENABLE_NNIE=on
+  export MSLITE_ENABLE_CONVERTER=off
+  export MSLITE_ENABLE_TRAIN=off
+  bash ${mindspore_top_dir}/build.sh -I x86_64 -j 64
+  if [ $? = 0 ]; then
+    echo "build x86 for nnie success"
+    cp ${mindspore_top_dir}/mindspore/lite/build/tools/converter/nnie/libmslite_nnie_converter.so ${x86_path}/mindspore-lite-${version}-linux-x64/tools/converter/providers/Hi3516D/ || exit 1
+    cp ${mindspore_top_dir}/mindspore/lite/build/tools/converter/nnie/data_process/libmslite_nnie_data_process.so ${x86_path}/mindspore-lite-${version}-linux-x64/tools/converter/providers/Hi3516D/ || exit 1
+    echo "cp new nnie so to release pkg success"
+  else
+    echo "build x86 for nnie failed"; return 1
+  fi
+}
+
+# Build arm32 tar.gz file for nnie
+function Run_Build_arm32() {
+  # enable hi3516 compile
+  export TOOLCHAIN_FILE=${mindspore_top_dir}/cmake/toolchains/himix200.toolchain.cmake
+  export TOOLCHAIN_NAME=himix200
+
+  # disable gpu & npu & train
+  export MSLITE_GPU_BACKEND=off
+  export MSLITE_ENABLE_NPU=off
+  export MSLITE_ENABLE_TRAIN=off
+  export MSLITE_ENABLE_NNIE=on
+
+  bash ${mindspore_top_dir}/build.sh -I arm32 -j 64
+  if [ $? = 0 ]; then
+    echo "build arm32 for nnie success"
+    cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/benchmark ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
+    cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/nnie/libmslite_nnie.so ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
+    cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/nnie_proposal/libnnie_proposal.so ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
+    echo "cp new nnie so to release pkg success"
+  else
+    echo "build arm32 for nnie failed"; return 1
+  fi
+}
+
 # Run converter for NNIE models on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and converter
     cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
 
     cp tools/converter/converter/converter_lite ./ || exit 1
@@ -51,14 +90,13 @@ function Run_Converter() {
 # Run benchmark on hi3516:
 function Run_Hi3516() {
   cd ${arm32_path} || exit 1
-  tar -zxf mindspore-lite-${version}-linux-aarch32.tar.gz || exit 1
   cd ${arm32_path}/mindspore-lite-${version}-linux-aarch32 || return 1
 
-  chmod +x ./tools/benchmark/benchmark
+  chmod +x ./providers/Hi3516D/benchmark
   # copy related files to benchmark_test
   cp -a ./providers/Hi3516D/libmslite_nnie.so ${benchmark_test_path}/libmslite_nnie.so || exit 1
   cp -a ./providers/Hi3516D/libnnie_proposal.so ${benchmark_test_path}/libnnie_proposal.so || exit 1
-  cp -a ./tools/benchmark/benchmark ${benchmark_test_path}/benchmark || exit 1
+  cp -a ./providers/Hi3516D/benchmark ${benchmark_test_path}/benchmark || exit 1
   cp -a ./runtime/lib/libmindspore-lite.so ${benchmark_test_path}/libmindspore-lite.so || exit 1
 
   # cp files to nfs shared folder
@@ -76,13 +114,14 @@ function Run_Hi3516() {
 basepath=$(pwd)
 echo ${basepath}
 #set -e
+mindspore_top_dir=${basepath}/../../../..
 
 # Example:sh run_nnie_nets.sh r /home/temp_test -m /home/temp_test/models -e arm32_3516D -d 192.168.1.1
 while getopts "r:m:d:e:" opt; do
     case ${opt} in
         r)
             release_path=${OPTARG}
-            echo "release_path is ${OPTARG}"
+            echo "release_path is ${release_path}"
             ;;
         m)
             models_path=${OPTARG}
@@ -116,12 +155,74 @@ function Print_Converter_Result() {
     MS_PRINT_TESTCASE_END_MSG
 }
 
-x86_path=${release_path}/ubuntu_x86
-arm32_path=${release_path}/linux_aarch32
+# get release pkg url
+read release_pkg_url version <<< "$(python ${basepath}/scripts/nnie/get_release_pkg.py)"
+release_pkg_url=${release_pkg_url:2:${#release_pkg_url}-4}
+version=${version:1:${#version}-3}
+echo "release_pkg_url is ${release_pkg_url}"
+echo "mindspore lite version is ${version}"
+x86_release_pkg_url=${release_pkg_url}/lite/ubuntu_x86/nnie/3516D/mindspore-lite-${version}-linux-x64.tar.gz
+aarch32_release_pkg_url=${release_pkg_url}/lite/linux_aarch32/mindspore-lite-${version}-linux-aarch32.tar.gz
 
-file_name=$(ls ${x86_path}/*linux-x64.tar.gz)
-IFS="-" read -r -a file_name_array <<< "$file_name"
-version=${file_name_array[2]}
+x86_path=${mindspore_top_dir}/release_pkg/ubuntu_x86
+rm -rf ${x86_path}
+mkdir -p ${x86_path}
+echo "x86_path is ${x86_path}"
+
+arm32_path=${mindspore_top_dir}/release_pkg/linux_aarch32
+rm -rf ${arm32_path}
+mkdir -p ${arm32_path}
+echo "arm32_path is ${arm32_path}"
+
+wget -P ${x86_path} ${x86_release_pkg_url} || exit 1
+wget -P ${arm32_path} ${aarch32_release_pkg_url} || exit 1
+
+# cp release pkg to corresponding path
+cd ${x86_path} || exit 1
+tar xf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+cd ${arm32_path} || exit 1
+tar xf mindspore-lite-${version}-linux-aarch32.tar.gz || exit 1
+rm ${x86_path}/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+rm ${arm32_path}/mindspore-lite-${version}-linux-aarch32.tar.gz || exit 1
+rm -rf ${mindspore_top_dir}/mindspore/lite/tools/converter/nnie/third_party/ms_lite || exit 1
+rm -rf ${mindspore_top_dir}/mindspore/lite/tools/benchmark/nnie/third_patry/runtime || exit 1
+rm -rf ${mindspore_top_dir}/mindspore/lite/tools/benchmark/nnie_proposal/third_patry/runtime || exit 1
+mkdir -p ${mindspore_top_dir}/mindspore/lite/tools/converter/nnie/third_party/ms_lite
+mkdir -p ${mindspore_top_dir}/mindspore/lite/tools/benchmark/nnie/third_patry/
+mkdir -p ${mindspore_top_dir}/mindspore/lite/tools/benchmark/nnie_proposal/third_patry/
+cp -r ${x86_path}/mindspore-lite-${version}-linux-x64/* ${mindspore_top_dir}/mindspore/lite/tools/converter/nnie/third_party/ms_lite/ || exit 1
+cp -r ${arm32_path}/mindspore-lite-${version}-linux-aarch32/runtime ${mindspore_top_dir}/mindspore/lite/tools/benchmark/nnie/third_patry/ || exit 1
+cp -r ${arm32_path}/mindspore-lite-${version}-linux-aarch32/runtime ${mindspore_top_dir}/mindspore/lite/tools/benchmark/nnie_proposal/third_patry/ || exit 1
+
+# build x86
+echo "start building x86..."
+Run_Build_x86 &
+Run_build_x86_PID=$!
+sleep 1
+
+wait ${Run_build_x86_PID}
+Run_build_x86_status=$?
+if [[ ${Run_build_x86_status} = 0 ]];then
+    echo "Run build x86 success"
+else
+    echo "Run build x86 failed"
+    exit 1
+fi
+
+# build arm32
+echo "start building arm32..."
+Run_Build_arm32 &
+Run_build_arm32_PID=$!
+sleep 1
+
+wait ${Run_build_arm32_PID}
+Run_build_arm32_status=$?
+if [[ ${Run_build_arm32_status} = 0 ]];then
+    echo "Run build arm32 success"
+else
+    echo "Run build arm32 failed"
+    exit 1
+fi
 
 # Set models config filepath
 models_nnie_config=${basepath}/../config/models_nnie.cfg
@@ -169,10 +270,6 @@ cp -a ${run_hi3516_script} ${benchmark_test_path} || exit 1
 
 if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
     # Run on hi3516
-    file_name=$(ls ${arm32_path}/*linux-aarch32.tar.gz)
-    IFS="-" read -r -a file_name_array <<< "$file_name"
-    version=${file_name_array[2]}
-
     Run_Hi3516 &
     Run_hi3516_PID=$!
     sleep 1
