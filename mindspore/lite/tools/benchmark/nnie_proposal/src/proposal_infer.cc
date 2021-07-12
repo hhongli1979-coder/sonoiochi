@@ -19,7 +19,7 @@
 #include <vector>
 #include "include/errorcode.h"
 #include "src/proposal.h"
-#include "ir/format.h"
+#include "include/api/format.h"
 
 using mindspore::kernel::KernelInterface;
 using mindspore::lite::RET_ERROR;

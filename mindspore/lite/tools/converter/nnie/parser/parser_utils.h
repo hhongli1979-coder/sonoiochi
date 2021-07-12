@@ -19,7 +19,7 @@
 
 #include <set>
 #include "ir/anf.h"
-#include "ir/format.h"
+#include "include/api/format.h"
 #include "ir/func_graph.h"
 #include "utils/log_adapter.h"
 
