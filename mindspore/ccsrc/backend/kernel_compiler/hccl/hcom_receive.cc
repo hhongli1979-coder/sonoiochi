@@ -16,12 +16,25 @@
 
 #include "backend/kernel_compiler/hccl/hcom_receive.h"
 #include <memory>
-#include "utils/ms_context.h"
+#include "runtime/hccl_adapter/hccl_adapter.h"
+
 namespace mindspore {
 namespace kernel {
 bool HcomReceiveKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                               const std::vector<AddressPtr> &, void *) {
+                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   MS_LOG(INFO) << "HcomReceive launch";
+  if (outputs.empty()) {
+    MS_LOG(ERROR) << "Invalid HcomReceive outputs size(" << outputs.size() << ").";
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(outputs[0]);
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclRecv(outputs[0]->addr, hccl_count_, hccl_data_type_list_[0],
+                                                               src_rank_, stream_ptr, group_);
+  if (hccl_result != HCCL_SUCCESS) {
+    MS_LOG(ERROR) << "HcomReceive failed, ret:" << hccl_result;
+    return false;
+  }
   return true;
 }
 }  // namespace kernel

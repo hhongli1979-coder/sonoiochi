@@ -87,6 +87,12 @@ def init(backend_name=None):
     if _is_role_pserver() or _is_role_sched():
         return
     device_target = context.get_context("device_target")
+    task_sink = context.get_context("task_sink")
+    mode = context.get_context("mode")
+    host_init = False
+    if not task_sink and mode == context.GRAPH_MODE:
+        host_init = True
+
     if backend_name is None:
         if device_target == "Ascend":
             backend_name = "hccl"
@@ -101,9 +107,12 @@ def init(backend_name=None):
     if backend_name == "hccl":
         if device_target != "Ascend":
             raise RuntimeError("Device target should be 'Ascend' to init hccl, but got {}".format(device_target))
-        _check_parallel_envs()
+        if not host_init:
+            _check_parallel_envs()
+            GlobalComm.BACKEND = Backend("hccl")
+        else:
+            GlobalComm.BACKEND = Backend("mpi")
         init_hccl()
-        GlobalComm.BACKEND = Backend("hccl")
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
         GlobalComm.INITED = True
     elif backend_name == "nccl":

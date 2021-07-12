@@ -16,13 +16,26 @@
 
 #include "backend/kernel_compiler/hccl/hcom_all_gather.h"
 #include <memory>
-#include "utils/ms_context.h"
+#include "runtime/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {
 namespace kernel {
-bool HcomAllGatherKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                 const std::vector<AddressPtr> &, void *) {
+bool HcomAllGatherKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                 const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   MS_LOG(INFO) << "HcomAllGather launch";
+  if (inputs.empty() || outputs.empty()) {
+    MS_LOG(ERROR) << "Invalid AllGather input output size(" << inputs.size() << ", " << outputs.size() << ").";
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(inputs[0]);
+  MS_EXCEPTION_IF_NULL(outputs[0]);
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(inputs[0]->addr, outputs[0]->addr, hccl_count_,
+                                                                    hccl_data_type_list_[0], stream_ptr, group_);
+  if (hccl_result != HCCL_SUCCESS) {
+    MS_LOG(ERROR) << "HcclAllGather faled, ret:" << hccl_result;
+    return false;
+  }
   return true;
 }
 }  // namespace kernel

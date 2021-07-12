@@ -34,6 +34,10 @@ except RuntimeError:
 
 if _HCCL_AVAILABLE:
     from . import _hccl_management as hccl
+    try:
+        import mindspore._ascend_mpi as mpi
+    except ImportError:
+        raise RuntimeError("can not import _ascend_mpi.")
 else:
     try:
         import hccl_test.manage.api as hccl
@@ -68,6 +72,7 @@ class Backend:
     UNDEFINED = "undefined"
     HCCL = "hccl"
     NCCL = "nccl"
+    MPI = "mpi"
 
     def __new__(cls, name):
         """Create instance object of Backend."""
@@ -169,7 +174,9 @@ def _get_rank_helper(group, backend):
     if _is_role_pserver() or _is_role_sched():
         rank_id = 0
         return rank_id
-    if backend == Backend.HCCL:
+    if backend == "mpi":
+        rank_id = mpi.get_rank_id(group)
+    elif backend == Backend.HCCL:
         if group == HCCL_WORLD_COMM_GROUP:
             rank_id = hccl.get_rank_id()
         else:
@@ -197,7 +204,9 @@ def _get_local_rank_helper(group, backend):
         Integer. The local rank id of the calling process.
     """
     rank_id = None
-    if backend == Backend.HCCL:
+    if backend == "mpi":
+        rank_id = mpi.get_rank_id(group)
+    elif backend == Backend.HCCL:
         if group == HCCL_WORLD_COMM_GROUP:
             rank_id = hccl.get_local_rank_id()
         else:
@@ -228,7 +237,9 @@ def _get_size_helper(group, backend):
     if _is_role_pserver() or _is_role_sched():
         size = 1
         return size
-    if backend == Backend.HCCL:
+    if backend == "mpi":
+        size = mpi.get_rank_size(group)
+    elif backend == Backend.HCCL:
         if group == HCCL_WORLD_COMM_GROUP:
             size = hccl.get_rank_size()
         else:

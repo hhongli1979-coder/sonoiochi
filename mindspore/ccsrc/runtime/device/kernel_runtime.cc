@@ -474,9 +474,12 @@ void KernelRuntime::GenKernelEvents(const session::KernelGraph *graph) {
     for (size_t j = i + 1; j < kernels.size(); ++j) {
       auto &child = kernels[j];
       MS_EXCEPTION_IF_NULL(child);
+      if (AnfAlgo::IsCommunicationOp(child)) {
+        continue;
+      }
       auto input_size = child->inputs().size() - 1;
       for (size_t k = 0; k < input_size; ++k) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0);
+        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0, true);
         if (kernel_index.first == kernel) {
           found_nearest_child = true;
           break;
@@ -607,10 +610,12 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
   if (addr_size.empty()) {
     return;
   }
-
   if (type == kSomasReuseDynamicMem) {
+    auto device = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+    auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
     bool not_reuse = KernelMemNotReuse(node);
-    if (not_reuse) {
+    if (not_reuse || (device == kAscendDevice && mode == kGraphMode && !is_task_sink)) {
       type = kDynamicMem;
       MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s input.";
     }

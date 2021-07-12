@@ -508,7 +508,7 @@ def _check_target_specific_cfgs(device, arg_key):
     return False
 
 
-@args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
+@args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool, task_sink=bool,
                  save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,

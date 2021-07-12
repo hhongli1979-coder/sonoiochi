@@ -26,7 +26,10 @@
 #include "hccl/hcom.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/ms_context.h"
 #include "runtime/hccl_adapter/converter.h"
+#include "runtime/device/ascend/distribute/ascend_collective.h"
+using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 
 static constexpr const char *kHcclPluginFileName = "libhccl_plugin.so";
 static constexpr const char *kHcclDeployModeEnv = "DEPLOY_MODE";
@@ -100,6 +103,10 @@ void HcclAdapter::InitPlugin() {
   finalize_hccl_comm_ = DlsymFuncObj(HcclCommDestroy);
   launch_hccl_broadcast_ = DlsymFuncObj(HcclBroadcast);
   launch_hccl_all_reduce_ = DlsymFuncObj(HcclAllReduce);
+  launch_hccl_reduce_scatter_ = DlsymFuncObj(HcclReduceScatter);
+  launch_hccl_all_gather_ = DlsymFuncObj(HcclAllGather);
+  launch_hccl_send_ = DlsymFuncObj(HcclSend);
+  launch_hccl_recv_ = DlsymFuncObj(HcclRecv);
   hccl_create_group_ = DlsymFuncObj(HcomCreateGroup);
   hccl_destroy_group_ = DlsymFuncObj(HcomDestroyGroup);
   hccl_get_rank_id_ = DlsymFuncObj(HcomGetRankId);
@@ -113,7 +120,6 @@ void HcclAdapter::FinalizePlugin() {
   if (plugin_handle_ == nullptr) {
     return;
   }
-
   init_hcom_graph_adapter_ = nullptr;
   finalize_hcom_graph_adapter_ = nullptr;
   get_hccl_kernel_info_store_ = nullptr;
@@ -122,6 +128,10 @@ void HcclAdapter::FinalizePlugin() {
   finalize_hccl_comm_ = nullptr;
   launch_hccl_broadcast_ = nullptr;
   launch_hccl_all_reduce_ = nullptr;
+  launch_hccl_reduce_scatter_ = nullptr;
+  launch_hccl_all_gather_ = nullptr;
+  launch_hccl_send_ = nullptr;
+  launch_hccl_recv_ = nullptr;
   hccl_create_group_ = nullptr;
   hccl_destroy_group_ = nullptr;
   hccl_get_rank_id_ = nullptr;
@@ -131,6 +141,19 @@ void HcclAdapter::FinalizePlugin() {
   hccl_exec_enqueue_op_ = nullptr;
   (void)dlclose(plugin_handle_);
   plugin_handle_ = nullptr;
+}
+
+bool HcclAdapter::InitHccl() {
+  MS_LOG(INFO) << "Start init hccl adapter.";
+  std::lock_guard<std::mutex> lock(init_mutex_);
+  if (init_flag_) {
+    MS_LOG(INFO) << "Hccl has been inited, skip.";
+    return true;
+  }
+  InitPlugin();
+  init_flag_ = true;
+  MS_LOG(INFO) << "Init hccl adapter success.";
+  return true;
 }
 
 bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id, std::string_view rank_file) {
@@ -150,12 +173,10 @@ bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id, std::st
   if (!ret) {
     return false;
   }
-
   ret = InitHcclExec();
   if (!ret) {
     return false;
   }
-
   init_flag_ = true;
   MS_LOG(INFO) << "Init hccl adapter success.";
   return true;
@@ -253,9 +274,63 @@ HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType da
 }
 
 HcclResult HcclAdapter::HcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
-                                      HcclReduceOp op, aclrtStream stream) const {
+                                      HcclReduceOp op, aclrtStream stream, const std::string &group) const {
   MS_EXCEPTION_IF_NULL(launch_hccl_all_reduce_);
-  return launch_hccl_all_reduce_(sendBuf, recvBuf, count, dataType, op, hccl_comm_, stream);
+  HcclComm hccl_comm;
+  if (hccl_comm_ != nullptr) {
+    hccl_comm = hccl_comm_;
+  } else {
+    hccl_comm = HcclCollectiveGroup::instance().GetGroupComm(group);
+  }
+  return launch_hccl_all_reduce_(sendBuf, recvBuf, count, dataType, op, hccl_comm, stream);
+}
+
+HcclResult HcclAdapter::HcclReduceScatter(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
+                                          HcclReduceOp op, aclrtStream stream, const std::string &group) const {
+  MS_EXCEPTION_IF_NULL(launch_hccl_reduce_scatter_);
+  HcclComm hccl_comm;
+  if (hccl_comm_ != nullptr) {
+    hccl_comm = hccl_comm_;
+  } else {
+    hccl_comm = HcclCollectiveGroup::instance().GetGroupComm(group);
+  }
+  return launch_hccl_reduce_scatter_(sendBuf, recvBuf, count, dataType, op, hccl_comm, stream);
+}
+
+HcclResult HcclAdapter::HcclAllGather(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType,
+                                      aclrtStream stream, const std::string &group) const {
+  MS_EXCEPTION_IF_NULL(launch_hccl_all_gather_);
+  HcclComm hccl_comm;
+  if (hccl_comm_ != nullptr) {
+    hccl_comm = hccl_comm_;
+  } else {
+    hccl_comm = HcclCollectiveGroup::instance().GetGroupComm(group);
+  }
+  return launch_hccl_all_gather_(sendBuf, recvBuf, count, dataType, hccl_comm, stream);
+}
+
+HcclResult HcclAdapter::HcclSend(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank,
+                                 aclrtStream stream, const std::string &group) const {
+  MS_EXCEPTION_IF_NULL(launch_hccl_send_);
+  HcclComm hccl_comm;
+  if (hccl_comm_ != nullptr) {
+    hccl_comm = hccl_comm_;
+  } else {
+    hccl_comm = HcclCollectiveGroup::instance().GetGroupComm(group);
+  }
+  return launch_hccl_send_(sendBuf, count, dataType, destRank, hccl_comm, stream);
+}
+
+HcclResult HcclAdapter::HcclRecv(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
+                                 aclrtStream stream, const std::string &group) const {
+  MS_EXCEPTION_IF_NULL(launch_hccl_recv_);
+  HcclComm hccl_comm;
+  if (hccl_comm_ != nullptr) {
+    hccl_comm = hccl_comm_;
+  } else {
+    hccl_comm = HcclCollectiveGroup::instance().GetGroupComm(group);
+  }
+  return launch_hccl_recv_(recvBuf, count, dataType, srcRank, hccl_comm, stream);
 }
 
 bool HcclAdapter::InitKernelInfoStore(uint32_t device_id, std::string_view rank_id, std::string_view rank_file) {
@@ -352,6 +427,7 @@ bool HcclAdapter::InitHcclComm(std::string_view rank_id, std::string_view rank_f
 
 bool HcclAdapter::FinalizeHcclComm() {
   MS_LOG(INFO) << "Start finalize hccl comm.";
+  HcclCollectiveGroup::instance().DestroyCommGroup();
   if (hccl_comm_ == nullptr) {
     return true;
   }

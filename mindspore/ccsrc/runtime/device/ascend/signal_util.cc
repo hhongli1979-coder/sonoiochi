@@ -18,7 +18,8 @@
 #include <csignal>
 #include "utils/log_adapter.h"
 #include "backend/session/kernel_build_client.h"
-
+#include "runtime/device/ascend/distribute/ascend_collective.h"
+using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 namespace mindspore {
 SignalGuard::SignalGuard() { RegisterHandlers(); }
 
@@ -46,6 +47,9 @@ void SignalGuard::RegisterHandlers() {
 }
 
 void SignalGuard::IntHandler(int, siginfo_t *, void *) {
+#if ENABLE_D && ENABLE_MPI
+  HcclCollectiveGroup::instance().FinalizeCollective();
+#endif
   kernel::AscendKernelBuildClient::Instance().Close();
   int this_pid = getpid();
   MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
