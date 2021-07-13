@@ -74,50 +74,78 @@ void ActorBase::Quit() {
 }
 
 void ActorBase::Run() {
-  for (;;) {
-    auto msgs = actorPolicy->GetMsgs();
-    if (msgs == nullptr) {
-      return;
-    }
-    for (auto it = msgs->begin(); it != msgs->end(); ++it) {
-      std::unique_ptr<MessageBase> &msg = *it;
-      if (msg == nullptr) {
-        continue;
+  auto msgHandler = [this](std::unique_ptr<MessageBase> &msg) {
+    AddMsgRecord(msg->Name());
+    switch (msg->GetType()) {
+      case MessageBase::Type::KMSG:
+      case MessageBase::Type::KUDP: {
+        if (Filter(msg)) {
+          return ERRORCODE_SUCCESS;
+        }
+        this->HandlekMsg(msg);
+        return ERRORCODE_SUCCESS;
       }
-      //            std::cout << "dequeue message]actor=" << id.Name() << ",msg=" << msg->Name() << std::endl;
-      AddMsgRecord(msg->Name());
-      switch (msg->GetType()) {
-        case MessageBase::Type::KMSG:
-        case MessageBase::Type::KUDP: {
-          if (Filter(msg)) {
-            continue;
-          }
-          this->HandlekMsg(msg);
-          break;
+      case MessageBase::Type::KHTTP: {
+        this->HandleHttp(std::move(msg));
+        return ERRORCODE_SUCCESS;
+      }
+      case MessageBase::Type::KASYNC: {
+        msg->Run(this);
+        return ERRORCODE_SUCCESS;
+      }
+      case MessageBase::Type::KLOCAL: {
+        this->HandleLocalMsg(std::move(msg));
+        return ERRORCODE_SUCCESS;
+      }
+      case MessageBase::Type::KTERMINATE: {
+        this->Quit();
+        return ACTOR_TERMINATED;
+      }
+      case MessageBase::Type::KEXIT: {
+        this->Exited(msg->From());
+        return ERRORCODE_SUCCESS;
+      }
+    }
+    return ERRORCODE_SUCCESS;
+  };
+  for (;;) {
+    if (this->actorPolicy->takeAllMsgsEachLoop) {
+      auto msgs = actorPolicy->GetMsgs();
+      if (msgs == nullptr) {
+        actorPolicy->ready = false;
+        msgs = actorPolicy->GetMsgs();
+        if (msgs == nullptr) {
+          return;
+        } else {
+          actorPolicy->ready = true;
         }
-        case MessageBase::Type::KHTTP: {
-          this->HandleHttp(std::move(msg));
-          break;
+      }
+      for (auto it = msgs->begin(); it != msgs->end(); ++it) {
+        std::unique_ptr<MessageBase> &msg = *it;
+        if (msg == nullptr) {
+          continue;
         }
-        case MessageBase::Type::KASYNC: {
-          msg->Run(this);
-          break;
-        }
-        case MessageBase::Type::KLOCAL: {
-          this->HandleLocalMsg(std::move(msg));
-          break;
-        }
-        case MessageBase::Type::KTERMINATE: {
-          this->Quit();
+        MS_LOG_DEBUG << "dequeue message]actor=" << id.Name() << ",msg=" << msg->Name();
+        if (msgHandler(msg) == ACTOR_TERMINATED) {
           return;
         }
-        case MessageBase::Type::KEXIT: {
-          this->Exited(msg->From());
-          break;
+      }
+      msgs->clear();
+    } else {
+      auto msg = actorPolicy->GetMsg();
+      if (msg == nullptr) {
+        actorPolicy->ready = false;
+        msg = actorPolicy->GetMsg();
+        if (msg == nullptr) {
+          return;
+        } else {
+          actorPolicy->ready = true;
         }
       }
+      if (msgHandler(msg) == ACTOR_TERMINATED) {
+        return;
+      }
     }
-    msgs->clear();
   }
 }
 

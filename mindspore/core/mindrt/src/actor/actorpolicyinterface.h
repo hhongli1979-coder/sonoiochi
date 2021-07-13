@@ -24,11 +24,10 @@ namespace mindspore {
 
 class ActorPolicy {
  public:
-  ActorPolicy() : mailbox1(), mailbox2() {
+  ActorPolicy()
+      : msgCount(0), start(false), takeAllMsgsEachLoop(false), ready(false), terminated(false), mailbox1(), mailbox2() {
     enqueMailbox = &mailbox1;
     dequeMailbox = &mailbox2;
-    msgCount = 0;
-    start = false;
   }
   virtual ~ActorPolicy() {}
   inline void SwapMailbox() {
@@ -44,18 +43,22 @@ class ActorPolicy {
   virtual void Terminate(const ActorBase *actor) = 0;
   virtual int EnqueMessage(std::unique_ptr<MessageBase> &&msg) = 0;
   virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs() = 0;
+  virtual std::unique_ptr<MessageBase> GetMsg() = 0;
   virtual void Notify() = 0;
 
   std::list<std::unique_ptr<MessageBase>> *enqueMailbox;
   std::list<std::unique_ptr<MessageBase>> *dequeMailbox;
 
-  int msgCount;
-  bool start;
+  std::atomic_int msgCount;
+  std::atomic_bool start;
   std::mutex mailboxLock;
+  bool takeAllMsgsEachLoop;
+  std::atomic_bool ready;  // indicate if the actor is in ready queue
+  std::atomic_bool terminated;
 
  private:
   friend class ActorBase;
-
+  friend class ActorMgr;
   std::list<std::unique_ptr<MessageBase>> mailbox1;
   std::list<std::unique_ptr<MessageBase>> mailbox2;
 };

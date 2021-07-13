@@ -28,6 +28,7 @@
 #include "actor/actor.h"
 #include "thread/actor_threadpool.h"
 #include "thread/hqueue.h"
+#include "actor/actorpolicyinterface.h"
 
 namespace mindspore {
 
@@ -71,6 +72,7 @@ class ActorMgr {
       MS_LOG(ERROR) << "ThreadPool is nullptr, actor: " << actor->GetAID().Name();
       return;
     }
+    actor->actorPolicy->ready = true;
     pool->PushActorToQueue(actor.get());
   }
   void SetActorStatus(const AID &pid, bool start);

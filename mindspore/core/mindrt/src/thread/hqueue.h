@@ -161,6 +161,7 @@ class HQueue {
     return false;
   }
 
+ private:
   std::atomic<Pointer> qhead;
   std::atomic<Pointer> qtail;
   std::vector<HQNode<T> *> nodes;

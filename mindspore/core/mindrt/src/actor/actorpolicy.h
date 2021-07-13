@@ -20,25 +20,25 @@
 #include <memory>
 #include <string>
 #include <utility>
-
+#include <atomic>
 #include "actor/actorpolicyinterface.h"
+#include "thread/hqueue.h"
 
 namespace mindspore {
 
-class ShardedThread : public ActorPolicy {
+class SharedThread : public ActorPolicy {
  public:
-  explicit ShardedThread(const std::shared_ptr<ActorBase> &actor);
-  virtual ~ShardedThread();
+  explicit SharedThread(const std::shared_ptr<ActorBase> &actor);
+  virtual ~SharedThread();
 
  protected:
   virtual void Terminate(const ActorBase *actor);
   virtual int EnqueMessage(std::unique_ptr<MessageBase> &&msg);
   virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs();
   virtual void Notify();
+  virtual std::unique_ptr<MessageBase> GetMsg() { return nullptr; }
 
  private:
-  bool ready;
-  bool terminated;
   std::shared_ptr<ActorBase> actor;
 };
 
@@ -52,9 +52,28 @@ class SingleThread : public ActorPolicy {
   virtual int EnqueMessage(std::unique_ptr<MessageBase> &&msg);
   virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs();
   virtual void Notify();
+  virtual std::unique_ptr<MessageBase> GetMsg() { return nullptr; }
 
  private:
   std::condition_variable conditionVar;
+};
+
+class SharedWithHQue : public ActorPolicy {
+ public:
+  explicit SharedWithHQue(const std::shared_ptr<ActorBase> &actor);
+  virtual ~SharedWithHQue();
+
+ protected:
+  virtual void Terminate(const ActorBase *actor);
+  virtual int EnqueMessage(std::unique_ptr<MessageBase> &&msg);
+  virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs() { return nullptr; }
+  virtual void Notify();
+  virtual std::unique_ptr<MessageBase> GetMsg();
+
+ private:
+  HQueue<MessageBase> msgQue;
+  std::shared_ptr<ActorBase> actor;
+  static const int32_t MAX_MSG_QUE_SIZE = 1024;
 };
 
 };  // end of namespace mindspore

@@ -185,7 +185,8 @@ AID ActorMgr::Spawn(ActorReference &actor, bool shareThread, bool start) {
   std::unique_ptr<ActorPolicy> threadPolicy;
 
   if (shareThread) {
-    threadPolicy.reset(new (std::nothrow) ShardedThread(actor));
+    // threadPolicy.reset(new (std::nothrow) SharedThread(actor));
+    threadPolicy.reset(new (std::nothrow) SharedWithHQue(actor));
     MINDRT_OOM_EXIT(threadPolicy);
     actor->Spawn(actor, std::move(threadPolicy));
 
