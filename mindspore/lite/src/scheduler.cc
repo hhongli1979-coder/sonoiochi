@@ -162,6 +162,18 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     return ret;
   }
 
+  for (size_t i = 0; i < dst_kernels->size(); i++) {
+    auto &subgraph = dst_kernels->at(i);
+    if (subgraph->context_->GetAllocator() == nullptr) {
+      subgraph->set_allocator(context_->GetAllocator());
+    }
+    for (auto &out_tensor : subgraph->outputs) {
+      if (out_tensor->allocator() == nullptr) {
+        out_tensor->set_allocator(context_->GetAllocator());
+      }
+    }
+  }
+
   MS_LOG(DEBUG) << "schedule kernels success.";
   return RET_OK;
 }
