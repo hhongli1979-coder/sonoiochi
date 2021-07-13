@@ -20,6 +20,7 @@ sample script of CLUE infer using SDK run in docker
 import argparse
 import glob
 import os
+import time
 
 import MxpiDataType_pb2 as MxpiDataType
 import numpy as np
@@ -254,6 +255,7 @@ def run():
         return
 
     stream_name = b'im_bertbase'
+    end_time = 0
     # input_ids file list, every file content a tensor[1,128]
     file_list = glob.glob(os.path.join(os.path.realpath(args.data_dir), "00_data", "*.bin"))
     for input_ids in file_list:
@@ -263,7 +265,9 @@ def run():
         # Obtain the inference result by specifying streamName and uniqueId.
         key_vec = StringVector()
         key_vec.push_back(b'mxpi_tensorinfer0')
+        start_time = time.time()
         infer_result = stream_manager_api.GetProtobuf(stream_name, 0, key_vec)
+        end_time += time.time() - start_time
         if infer_result.size() == 0:
             print("inferResult is null")
             return
@@ -280,6 +284,8 @@ def run():
         print("Recall {:.6f} ".format(recall))
         print("F1 {:.6f} ".format(2 * precision * recall / (precision + recall)))
         print("==============================================================")
+    print("Infer images sum: {}, cost total time: {:.6f} sec.".format(len(file_list), end_time))
+    print("The throughput: {:.6f} bin/sec.".format(len(file_list) / end_time))
     # destroy streams
     stream_manager_api.DestroyAllStreams()
 
