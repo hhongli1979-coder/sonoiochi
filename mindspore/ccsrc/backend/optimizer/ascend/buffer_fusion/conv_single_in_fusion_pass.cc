@@ -65,8 +65,10 @@ void ConvSingleInFusionPass::MatchSingleFusionPattern(const session::KernelGraph
     }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    // remove Conv2D_ReLUV2 fusion since it is slower
     if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL &&
-        AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE && cnode->inputs().size() == ELTWISE_INPUT_SIZE) {
+        AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE && cnode->inputs().size() == ELTWISE_INPUT_SIZE &&
+        !AnfAlgo::CheckPrimitiveType(node, prim::kPrimReluV2)) {
       MatchConvSingleInEltwise(cnode, kernel_graph, candidate_fusion);
     }
   }
