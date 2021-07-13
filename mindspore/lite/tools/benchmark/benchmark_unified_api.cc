@@ -162,17 +162,7 @@ void BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context
   device_info->SetEnableFP16(flags_->enable_fp16_);
   device_list.push_back(device_info);
 
-  if (flags_->device_ == "GPU") {
-    std::shared_ptr<MaliGPUDeviceInfo> gpu_device_info = std::make_shared<MaliGPUDeviceInfo>();
-    gpu_device_info->SetEnableFP16(flags_->enable_fp16_);
-    device_list.push_back(gpu_device_info);
-  }
 
-  if (flags_->device_ == "NPU") {
-    std::shared_ptr<KirinNPUDeviceInfo> npu_device_info = std::make_shared<KirinNPUDeviceInfo>();
-    npu_device_info->SetFrequency(3);
-    device_list.push_back(npu_device_info);
-  }
 }
 
 int BenchmarkUnifiedApi::CompareOutput() {
