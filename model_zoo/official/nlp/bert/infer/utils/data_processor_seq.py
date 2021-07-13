@@ -110,10 +110,6 @@ def process_one_example(tokenizer, label2id, text, label, max_seq_len=128):
         segment_ids.append(0)
         label_ids.append(0)
         ntokens.append("**NULL**")
-    assert len(input_ids) == max_seq_len
-    assert len(input_mask) == max_seq_len
-    assert len(segment_ids) == max_seq_len
-    assert len(label_ids) == max_seq_len
 
     feature = (input_ids, input_mask, segment_ids, label_ids)
     return feature
