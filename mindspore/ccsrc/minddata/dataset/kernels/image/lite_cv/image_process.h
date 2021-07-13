@@ -72,6 +72,7 @@ struct BoxesConfig {
 /// \param[in] dst_h The length of the output image.
 bool ResizeBilinear(const LiteMat &src, LiteMat &dst, int dst_w, int dst_h);
 
+// update run master
 /// \brief Init Lite Mat from pixel, the conversion of currently supports is rbgaTorgb and rgbaTobgr.
 /// \note The length of the pointer must be the same as that of the multiplication of w and h.
 /// \param[in] data Input image data.
