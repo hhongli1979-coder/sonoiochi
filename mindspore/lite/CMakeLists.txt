@@ -187,6 +187,11 @@ else()
     set(RUNTIME_COMPONENT_NAME "linux-x64")
 endif()
 
+if(MSLITE_ENABLE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
+    add_subdirectory(tools/benchmark/nnie)
+    add_subdirectory(tools/benchmark/nnie_proposal)
+endif()
+
 if(MSLITE_ENABLE_NNIE AND (NOT PLATFORM_ARM))
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/nnie)
 endif()
