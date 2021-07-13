@@ -178,10 +178,52 @@ void PSContext::set_server_mode(const std::string &server_mode) {
                       << " or " << kServerModeHybrid;
     return;
   }
+  MS_LOG(INFO) << "Server mode: " << server_mode << " is used for Server and Worker. Scheduler will ignore it.";
   server_mode_ = server_mode;
 }
 
 const std::string &PSContext::server_mode() const { return server_mode_; }
+
+void PSContext::set_encrypt_type(const std::string &encrypt_type) {
+  if (encrypt_type != kNotEncryptType && encrypt_type != kDPEncryptType && encrypt_type != kPWEncryptType) {
+    MS_LOG(EXCEPTION) << encrypt_type << " is invalid. Encrypt type must be " << kNotEncryptType << " or "
+                      << kDPEncryptType << " or " << kPWEncryptType;
+    return;
+  }
+  encrypt_type_ = encrypt_type;
+}
+const std::string &PSContext::encrypt_type() const { return encrypt_type_; }
+
+void PSContext::set_dp_eps(float dp_eps) {
+  if (dp_eps > 0) {
+    dp_eps_ = dp_eps;
+  } else {
+    MS_LOG(EXCEPTION) << dp_eps << " is invalid, dp_eps must be larger than 0.";
+    return;
+  }
+}
+
+float PSContext::dp_eps() const { return dp_eps_; }
+
+void PSContext::set_dp_delta(float dp_delta) {
+  if (dp_delta > 0 && dp_delta < 1) {
+    dp_delta_ = dp_delta;
+  } else {
+    MS_LOG(EXCEPTION) << dp_delta << " is invalid, dp_delta must be in range of (0, 1).";
+    return;
+  }
+}
+float PSContext::dp_delta() const { return dp_delta_; }
+
+void PSContext::set_dp_norm_clip(float dp_norm_clip) {
+  if (dp_norm_clip > 0) {
+    dp_norm_clip_ = dp_norm_clip;
+  } else {
+    MS_LOG(EXCEPTION) << dp_norm_clip << " is invalid, dp_norm_clip must be larger than 0.";
+    return;
+  }
+}
+float PSContext::dp_norm_clip() const { return dp_norm_clip_; }
 
 void PSContext::set_ms_role(const std::string &role) {
   if (server_mode_ != kServerModeFL && server_mode_ != kServerModeHybrid) {
@@ -198,7 +240,11 @@ void PSContext::set_ms_role(const std::string &role) {
 void PSContext::set_worker_num(uint32_t worker_num) {
   // Hybrid training mode only supports one worker for now.
   if (server_mode_ == kServerModeHybrid && worker_num != 1) {
-    MS_LOG(EXCEPTION) << "The worker number should be set to 1 for now in hybrid training mode.";
+    MS_LOG(EXCEPTION) << "The worker number should be set to 1 in hybrid training mode.";
+    return;
+  }
+  if (server_mode_ == kServerModeFL && worker_num != 0) {
+    MS_LOG(EXCEPTION) << "The worker number should be 0 in federated learning mode.";
     return;
   }
   worker_num_ = worker_num;
@@ -240,8 +286,9 @@ void PSContext::GenerateResetterRound() {
     return;
   }
 
-  binary_server_context = (is_parameter_server_mode << 0) | (is_federated_learning_mode << 1) |
-                          (is_mixed_training_mode << 2) | (secure_aggregation_ << 3);
+  binary_server_context = ((unsigned int)is_parameter_server_mode << 0) |
+                          ((unsigned int)is_federated_learning_mode << 1) |
+                          ((unsigned int)is_mixed_training_mode << 2) | ((unsigned int)secure_aggregation_ << 3);
   if (kServerContextToResetRoundMap.count(binary_server_context) == 0) {
     resetter_round_ = ResetterRound::kNoNeedToReset;
   } else {
@@ -289,6 +336,37 @@ void PSContext::set_update_model_time_window(uint64_t update_model_time_window) 
 
 uint64_t PSContext::update_model_time_window() const { return update_model_time_window_; }
 
+void PSContext::set_share_secrets_ratio(float share_secrets_ratio) {
+  if (share_secrets_ratio > 0 && share_secrets_ratio <= 1) {
+    share_secrets_ratio_ = share_secrets_ratio;
+  } else {
+    MS_LOG(EXCEPTION) << share_secrets_ratio << " is invalid, share_secrets_ratio must be in range of (0, 1].";
+    return;
+  }
+}
+
+float PSContext::share_secrets_ratio() const { return share_secrets_ratio_; }
+
+void PSContext::set_cipher_time_window(uint64_t cipher_time_window) {
+  if (cipher_time_window_ < 0) {
+    MS_LOG(EXCEPTION) << "cipher_time_window should not be less than 0.";
+    return;
+  }
+  cipher_time_window_ = cipher_time_window;
+}
+
+uint64_t PSContext::cipher_time_window() const { return cipher_time_window_; }
+
+void PSContext::set_reconstruct_secrets_threshold(uint64_t reconstruct_secrets_threshold) {
+  if (reconstruct_secrets_threshold <= 0) {
+    MS_LOG(EXCEPTION) << "reconstruct_secrets_threshold should be positive.";
+    return;
+  }
+  reconstruct_secrets_threshold_ = reconstruct_secrets_threshold;
+}
+
+uint64_t PSContext::reconstruct_secrets_threshold() const { return reconstruct_secrets_threshold_; }
+
 void PSContext::set_fl_name(const std::string &fl_name) { fl_name_ = fl_name; }
 
 const std::string &PSContext::fl_name() const { return fl_name_; }
@@ -308,6 +386,12 @@ uint64_t PSContext::client_batch_size() const { return client_batch_size_; }
 void PSContext::set_client_learning_rate(float client_learning_rate) { client_learning_rate_ = client_learning_rate; }
 
 float PSContext::client_learning_rate() const { return client_learning_rate_; }
+
+void PSContext::set_worker_step_num_per_iteration(uint64_t worker_step_num_per_iteration) {
+  worker_step_num_per_iteration_ = worker_step_num_per_iteration;
+}
+
+uint64_t PSContext::worker_step_num_per_iteration() const { return worker_step_num_per_iteration_; }
 
 bool PSContext::enable_ssl() const { return enable_ssl_; }
 

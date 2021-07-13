@@ -16,6 +16,7 @@
 
 #include "src/delegate/npu/npu_delegate.h"
 #include <queue>
+#include "include/errorcode.h"
 #include "src/delegate/npu/op/npu_op.h"
 #include "src/delegate/npu/op/activation_npu.h"
 #include "src/delegate/npu/op/argmax_npu.h"
@@ -54,6 +55,9 @@
 #include "src/delegate/npu/pass/npu_insert_transform_pass.h"
 #include "src/delegate/npu/pass/npu_fusion_pass.h"
 
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
+
 namespace mindspore {
 NPUDelegate::~NPUDelegate() {
   if (npu_manager_ != nullptr) {
@@ -69,7 +73,7 @@ NPUDelegate::~NPUDelegate() {
 }
 
 int NPUDelegate::Init() {
-  npu_manager_ = new (std::nothrow) NPUManager();
+  npu_manager_ = new (std::nothrow) NPUManager(frequency_);
   if (npu_manager_ == nullptr) {
     MS_LOG(ERROR) << "New npu manager failed.";
     return RET_ERROR;
@@ -77,11 +81,13 @@ int NPUDelegate::Init() {
   if (!npu_manager_->IsSupportNPU()) {
     MS_LOG(DEBUG) << "Checking that npu is unsupported.";
     free(npu_manager_);
+    npu_manager_ = nullptr;
     return RET_NOT_SUPPORT;
   }
   pass_manager_ = new (std::nothrow) NPUPassManager();
   if (pass_manager_ == nullptr) {
     free(npu_manager_);
+    npu_manager_ = nullptr;
     MS_LOG(ERROR) << "New npu pass manager failed.";
     return RET_ERROR;
   }
@@ -200,31 +206,42 @@ int NPUDelegate::Build(DelegateModel *model) {
 }
 
 NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primitive) {
-  auto in_tensors = kernel->inputs();
-  auto out_tensors = kernel->outputs();
   auto name = kernel->name();
   NPUOp *npu_op = nullptr;
   auto node_type = primitive->value_type();
   if (node_type == schema::PrimitiveType_Conv2DFusion) {
-    npu_op = GetNPUConvOp(primitive, in_tensors, out_tensors, name);
+    npu_op = GetNPUConvOp(primitive, kernel->inputs(), kernel->outputs(), name);
   } else {
     if (op_func_lists_.find(node_type) != op_func_lists_.end()) {
-      npu_op = op_func_lists_[node_type](primitive, in_tensors, out_tensors, name);
+      npu_op = op_func_lists_[node_type](primitive, kernel->inputs(), kernel->outputs(), name);
     } else {
       MS_LOG(DEBUG) << "Unsupported op type for NPU.";
       return nullptr;
     }
   }
+
+  for (int i = 0; i < kernel->inputs().size(); i++) {
+    mindspore::MSTensor tensor = kernel->inputs()[i];
+    if (tensor.DataType() == DataType::kNumberTypeFloat16 && tensor.Data() == nullptr) {
+      tensor.SetDataType(DataType::kNumberTypeFloat32);
+    }
+  }
+  for (int i = 0; i < kernel->outputs().size(); i++) {
+    mindspore::MSTensor tensor = kernel->outputs()[i];
+    if (tensor.DataType() == DataType::kNumberTypeFloat16) {
+      tensor.SetDataType(DataType::kNumberTypeFloat32);
+    }
+  }
   return npu_op;
 }
 
-std::vector<tensor::MSTensor *> GraphInTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                               KernelIter end) {
+std::vector<mindspore::MSTensor> GraphInTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
+                                                KernelIter end) {
   auto in_tensors = NPUGraphUtils::GetGraphInTensors(ops);
-  std::vector<tensor::MSTensor *> all_in_tensors;
+  std::vector<mindspore::MSTensor> all_in_tensors;
   for (auto op : ops) {
     for (auto in_tensor : op->inputs()) {
-      if (in_tensor->data() != nullptr && find(in_tensors.begin(), in_tensors.end(), in_tensor) == in_tensors.end()) {
+      if (in_tensor.Data() != nullptr && find(in_tensors.begin(), in_tensors.end(), in_tensor) == in_tensors.end()) {
         all_in_tensors.push_back(in_tensor);
       }
     }
@@ -244,10 +261,10 @@ std::vector<tensor::MSTensor *> GraphInTensors(const std::vector<NPUOp *> &ops, 
   return in_tensors;
 }
 
-std::vector<tensor::MSTensor *> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                                KernelIter end) {
+std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
+                                                 KernelIter end) {
   auto out_tensors = NPUGraphUtils::GetGraphOutTensors(ops);
-  std::vector<tensor::MSTensor *> all_out_tensors;
+  std::vector<mindspore::MSTensor> all_out_tensors;
   for (auto op : ops) {
     for (auto out_tensor : op->outputs()) {
       if (find(out_tensors.begin(), out_tensors.end(), out_tensor) == out_tensors.end()) {

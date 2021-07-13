@@ -425,6 +425,16 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   return cnode;
 }
 
+CNodePtr KernelGraph::NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, const CNodePtr &ori_cnode) {
+  auto cnode = NewCNode(inputs);
+  if (ori_cnode != nullptr) {
+    cnode->set_attrs(ori_cnode->attrs());
+    cnode->set_primal_attrs(ori_cnode->primal_attrs());
+    cnode->set_primal_debug_infos(ori_cnode->primal_debug_infos());
+  }
+  return cnode;
+}
+
 void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) {
   auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -1132,8 +1142,15 @@ FuncGraphPtr KernelGraph::GetFuncGraph() {
   if (front_backend_anf_map_.empty()) {
     return nullptr;
   }
-  const auto &front_node = front_backend_anf_map_.begin()->first;
-  return front_node->func_graph();
+
+  for (const auto &front_backend_anf : front_backend_anf_map_) {
+    const auto &front_node = front_backend_anf.first;
+    const auto &func_graph = front_node->func_graph();
+    if (func_graph != nullptr) {
+      return func_graph;
+    }
+  }
+  return nullptr;
 }
 
 void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtr &backend_graph_output,

@@ -64,12 +64,16 @@ class DenseThor(Cell):
     Raises:
         ValueError: If the shape of `weight_init` or `bias_init` is incorrect.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> x = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
-        >>> net = nn.DenseThor(3, 4)
-        >>> net(x)
-        [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
-         [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
+        >>> x = Tensor(np.array([[1, 2, 3], [3, 4, 5]]), mindspore.float32)
+        >>> net = nn.DenseThor(3, 4, weight_init="ones")
+        >>> output = net(x)
+        >>> print(output)
+        [[  6.  6.  6.  6.]
+         [ 12. 12. 12. 12. ]]
     """
     def __init__(self,
                  in_channels,
@@ -351,6 +355,9 @@ class Conv2dThor(_ConvThor):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.Conv2dThor(120, 240, 4, has_bias=False, weight_init='normal')
         >>> x = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
@@ -512,8 +519,8 @@ class Conv2dThor(_ConvThor):
         return output
 
     def extend_repr(self):
-        s = 'input_channels={}, output_channels={}, kernel_size={},' 'stride={},  ' \
-            'pad_mode={}, padding={}, dilation={}, ' 'group={}, has_bias={},' \
+        s = 'input_channels={}, output_channels={}, kernel_size={}, stride={}, ' \
+            'pad_mode={}, padding={}, dilation={}, group={}, has_bias={}, ' \
             'weight_init={}, bias_init={}'.format(self.in_channels, self.out_channels, self.kernel_size,
                                                   self.stride, self.pad_mode, self.padding, self.dilation,
                                                   self.group, self.has_bias, self.weight_init, self.bias_init)
@@ -549,6 +556,9 @@ class EmbeddingThor(Cell):
 
     Outputs:
         Tensor of output shape :math:`(\text{batch_size}, \text{x_length}, \text{embedding_size})`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> net = nn.EmbeddingThor(20000, 768,  True)

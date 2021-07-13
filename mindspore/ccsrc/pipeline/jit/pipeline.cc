@@ -53,17 +53,16 @@
 #include "load_mindir/load_model.h"
 #include "pipeline/jit/prim_bprop_optimizer.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/framework/actor/actor_common.h"
 #include "utils/crypto.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
-#include "ps/worker/fl_worker.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_cache/ps_cache_manager.h"
-#include "ps/server/server.h"
+#include "fl/server/server.h"
+#include "fl/worker/fl_worker.h"
 #endif
 
 #if ((defined ENABLE_GE) || (defined ENABLE_D))
@@ -168,7 +167,7 @@ void SetGpuLoopSink(const ResourcePtr &resource) {
     auto manager = func_graph->manager();
     size_t graph_nums = manager->func_graphs().size();
     int64_t sinksize = ConfigManager::GetInstance().iter_num();
-    if (graph_nums == 1 || IsMindRTUsed()) {
+    if (graph_nums == 1 || MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
       resource->set_gpu_loopsink(true, sinksize);
     } else {
       resource->set_gpu_loopsink(false, sinksize);
@@ -446,13 +445,13 @@ void ExecutorPy::DelNetRes(const std::string &id) {
 #endif
   }
   nested_called = false;
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ClearAll();
+#endif
 }
 
 void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ClearAll();
-#endif
   executor_ = nullptr;
 }
 
@@ -633,7 +632,8 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 #endif
 
   if (use_vm && backend != "ge" && !is_air) {
-    // Create backend and session
+    compile::SetMindRTEnable();
+    // Create backend.
     auto backend_ptr = compile::CreateBackend();
     // Connect session to debugger
     backend_ptr->SetDebugger();
@@ -673,7 +673,14 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   ResourcePtr resource = std::make_shared<Resource>(obj);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE)) {
+#ifdef ENABLE_PROFILE
+    double t1 = GetTime();
+#endif
     GetCachedFuncGraph(resource, queue_name);
+#ifdef ENABLE_PROFILE
+    double t2 = GetTime();
+    MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
+#endif
   }
 
   auto p_actions = GetPipeline(resource, phase_s, use_vm);
@@ -787,6 +794,19 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   return ret_value;
 }
 
+void CacheValidateFuncGraph(const std::string &phase_s, const ResourcePtr &resource) {
+  if (IsPhaseTrain(phase_s) && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
+#ifdef ENABLE_PROFILE
+    double t1 = GetTime();
+#endif
+    CacheFuncGraph(resource);
+#ifdef ENABLE_PROFILE
+    double t2 = GetTime();
+    MsProfile::StatTime("SaveCacheFuncGraph", t2 - t1);
+#endif
+  }
+}
+
 void Pipeline::Run(const std::string &phase_s) {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
@@ -808,9 +828,7 @@ void Pipeline::Run(const std::string &phase_s) {
       if (action.first == "task_emit") {
         SetGpuLoopSink(resource_);
       } else if (action.first == "validate") {
-        if (IsPhaseTrain(phase_s) && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
-          CacheFuncGraph(resource_);
-        }
+        CacheValidateFuncGraph(phase_s, resource_);
       }
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
@@ -1115,10 +1133,11 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   // Before the graph compiling, need reset the iter num.
   ConfigManager::GetInstance().ResetIterNum();
 
+  compile::SetMindRTEnable();
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
   // The data set graph compiling and running of mindRT.
-  if (IsMindRTUsed()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
@@ -1274,7 +1293,7 @@ void ClearResAtexit() {
     MS_LOG(INFO) << "Start finalizing worker.";
     const std::string &server_mode = ps::PSContext::instance()->server_mode();
     if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid)) {
-      ps::worker::FLWorker::GetInstance().Finalize();
+      fl::worker::FLWorker::GetInstance().Finalize();
     } else {
       ps::Worker::GetInstance().Finalize();
     }

@@ -26,6 +26,7 @@ def get_WideDeep_net(config):
     return eval_net
 
 def create_network(name, *args, **kwargs):
+    """create_network about wide_and_deep"""
     if name == 'wide_and_deep':
         eval_net = get_WideDeep_net(cfg)
         return eval_net

@@ -203,7 +203,7 @@ class Flatten(Cell):
         >>> print(f"before flatten the x shape is {x.shape}")
         before flatten the x shape is  (2, 2, 2)
         >>> print(f"after flatten the output shape is {output.shape}")
-        after flatten the output shape is (2，4)
+        after flatten the output shape is (2, 4)
     """
 
     def __init__(self):
@@ -636,7 +636,7 @@ class OneHot(Cell):
          [1. 0. 0. 0.]
          [0. 0. 1. 0.]]
         >>> print(output.shape)
-        (4， 4)
+        (4, 4)
     """
 
     def __init__(self, axis=-1, depth=1, on_value=1.0, off_value=0.0, dtype=mstype.float32):
@@ -667,7 +667,7 @@ class Pad(Cell):
             - mode = "CONSTANT".
             - paddings = [[1,1], [2,2]].
             - x = [[1,2,3], [4,5,6], [7,8,9]].
-            - The above can be seen: 1st dimension of x is 3, 2nd dimension of x is 3.
+            - The above can be seen: 1st dimension of `x` is 3, 2nd dimension of `x` is 3.
             - Substitute into the formula to get:
             - 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 4.
             - 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
@@ -712,7 +712,7 @@ class Pad(Cell):
         ...         self.pad = nn.Pad(paddings=((1, 1), (2, 2)), mode="CONSTANT")
         ...     def construct(self, x):
         ...         return self.pad(x)
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindsprore.float32)
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.float32)
         >>> pad = Net()
         >>> output = pad(x)
         >>> print(output)
@@ -760,7 +760,7 @@ class Pad(Cell):
         ...         self.pad = nn.Pad(paddings=((1, 1), (2, 2)), mode="REFLECT")
         ...     def construct(self, x):
         ...         return self.pad(x)
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindsprore.float32)
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.float32)
         >>> pad = Net()
         >>> output = pad(x)
         >>> print(output)
@@ -775,7 +775,7 @@ class Pad(Cell):
         ...         self.pad = nn.Pad(paddings=((1, 1), (2, 2)), mode="SYMMETRIC")
         ...     def construct(self, x):
         ...         return self.pad(x)
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindsprore.float32)
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.float32)
         >>> pad = Net()
         >>> output = pad(x)
         >>> print(output)
@@ -1007,9 +1007,9 @@ class Tril(Cell):
 
     Examples:
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> tril = nn.Tril()
         >>> result = tril(x)
         >>> print(result)
@@ -1018,9 +1018,9 @@ class Tril(Cell):
          [10, 11, 12,  0],
          [14, 15, 16, 17]]))
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> tril = nn.Tril()
         >>> result = tril(x, 1)
         >>> print(result)
@@ -1029,9 +1029,9 @@ class Tril(Cell):
          [10, 11, 12,  13],
          [14, 15, 16, 17]]))
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> tril = nn.Tril()
         >>> result = tril(x, 2)
         >>> print(result)
@@ -1040,9 +1040,9 @@ class Tril(Cell):
          [10, 11, 12,  13],
          [14, 15, 16, 17]]))
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> tril = nn.Tril()
         >>> result = tril(x, -1)
         >>> print(result)
@@ -1094,9 +1094,9 @@ class Triu(Cell):
 
     Examples:
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> triu = nn.Triu()
         >>> result = triu(x)
         >>> print(result)
@@ -1105,9 +1105,9 @@ class Triu(Cell):
          [ 0,  0, 12, 13],
          [ 0,  0,  0, 17]]))
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> triu = nn.Triu()
         >>> result = triu(x, 1)
         >>> print(result)
@@ -1116,9 +1116,9 @@ class Triu(Cell):
          [ 0,  0,  0, 13],
          [ 0,  0,  0,  0]]))
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> triu = nn.Triu()
         >>> result = triu(x, 2)
         >>> print(result)
@@ -1127,9 +1127,9 @@ class Triu(Cell):
          [ 0,  0,  0,  0],
          [ 0,  0,  0,  0]]))
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        >>>                      [ 5,  6,  7,  8],
-        >>>                      [10, 11, 12, 13],
-        >>>                      [14, 15, 16, 17]]))
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
         >>> triu = nn.Triu()
         >>> result = triu(x, -1)
         >>> print(result)
@@ -1277,7 +1277,7 @@ class MatrixDiagPart(Cell):
         >>> x = Tensor([[-1, 0, 0, 1],
         ...             [-1, 0, 0, 1],
         ...             [-1, 0, 0, 1],
-        ...             [-1, 0, 0, 1], mindspore.float32)
+        ...             [-1, 0, 0, 1]], mindspore.float32)
         >>> matrix_diag_part = nn.MatrixDiagPart()
         >>> output = matrix_diag_part(x)
         >>> print(output)

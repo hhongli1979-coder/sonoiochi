@@ -103,8 +103,7 @@ int SubGraphKernel::ReSize() {
       output->FreeData();
     }
     auto ret =
-      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(),
-                             static_cast<const lite::InnerContext *>(kernel->kernel()->context())->GetProviders());
+      lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders());
     if (ret == lite::RET_NOT_SUPPORT) {
       auto parameter = kernel->op_parameter();
       if (parameter == nullptr) {
@@ -133,12 +132,24 @@ int SubGraphKernel::ReSize() {
   }
   return RET_OK;
 }
+void SubGraphKernel::InitInputTensorInitRefCount() {
+  for (auto &input : this->in_tensors()) {
+    int input_init_ref_count = input->init_ref_count();
+    for (auto *node : nodes_) {
+      if (lite::IsContain(node->in_tensors(), input)) {
+        input_init_ref_count++;
+      }
+    }
+    input->set_init_ref_count(input_init_ref_count);
+  }
+}
 
 void SubGraphKernel::InitOutTensorInitRefCount() {
   for (auto *node : nodes_) {
     node->InitOutTensorInitRefCount();
   }
 }
+
 void SubGraphKernel::DropNode(LiteKernel *node) {
   lite::VectorErase(&nodes_, node);
   lite::VectorErase(&in_nodes_, node);
@@ -155,7 +166,7 @@ int CustomSubGraph::Prepare() {
   }
   auto provider = nodes_[0]->desc().provider;
   auto context = this->Context();
-  AllocatorPtr allocator = nullptr;
+  AllocatorPtr allocator = context->allocator;
   auto iter = std::find_if(context->device_list_.begin(), context->device_list_.end(),
                            [&provider](const auto &dev) { return dev.provider_ == provider; });
   if (iter != context->device_list_.end()) {
@@ -173,7 +184,7 @@ int CustomSubGraph::Prepare() {
   auto node = nodes_[nodes_.size() - 1];
   for (auto tensor : node->out_tensors()) {
     MS_ASSERT(tensor != nullptr);
-    tensor->set_allocator(this->Context()->allocator);
+    tensor->set_allocator(context->allocator);
   }
   return RET_OK;
 }
@@ -202,6 +213,9 @@ int CpuSubGraph::Prepare() {
       tensor->set_allocator(this->Context()->allocator);
     }
   }
+  for (auto &out : this->out_tensors()) {
+    out->set_allocator(this->Context()->allocator);
+  }
   return RET_OK;
 }
 
@@ -226,7 +240,7 @@ int CpuSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &aft
   }
   return RET_OK;
 }
-#ifdef ENABLE_FP16
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
 void CpuFp16SubGraph::FreeOriginInputData() {
   for (auto &iter : this->origin_input_data_) {
     auto *data_store = iter.second;
@@ -269,7 +283,7 @@ int CpuFp16SubGraph::Float32TensorToFloat16Tensor(lite::Tensor *tensor) {
     return RET_ERROR;
   }
   MS_ASSERT(tensor->data_c() != nullptr);
-  Float32ToFloat16_fp16_handler(float32_data, tensor->data_c(), tensor->ElementsNum());
+  Float32ToFloat16_fp16_handler(float32_data, tensor->data_c(), tensor->ElementsNum(), support_fp16_);
   if (tensor->allocator() != nullptr) {
     tensor->allocator()->SetRefCount(tensor->data_c(), tensor->allocator()->RefCount(float32_data));
   }
@@ -302,7 +316,7 @@ int CpuFp16SubGraph::Float16TensorToFloat32Tensor(lite::Tensor *tensor) {
     return RET_ERROR;
   }
   MS_ASSERT(tensor->data_c() != nullptr);
-  Float16ToFloat32_fp16_handler(float16_data, tensor->data_c(), tensor->ElementsNum());
+  Float16ToFloat32_fp16_handler(float16_data, tensor->data_c(), tensor->ElementsNum(), support_fp16_);
   if (tensor->allocator() != nullptr) {
     tensor->allocator()->SetRefCount(tensor->data_c(), tensor->allocator()->RefCount(float16_data));
     tensor->allocator()->Free(float16_data);

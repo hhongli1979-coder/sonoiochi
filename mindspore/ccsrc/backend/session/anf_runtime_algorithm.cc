@@ -140,15 +140,13 @@ AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
   return kg->NewValueNode(kUMonad->ToAbstract(), kUMonad);
 }
 
-// Convert:
-// a = former(xxx)
-// b = latter(x, xxx)
-// To:
-// a = former(xxx)
-// d1 = Depend(x, a)
-// b = latter(d1, xxx)
-// ...
-// out = Depend(out, latter)
+// Convert: a = former(xxx)
+//          b = latter(x, xxx)
+// To:      a = former(xxx)
+//          d1 = Depend(x, a)
+//          b = latter(d1, xxx)
+//          ...
+//          out = Depend(out, latter)
 void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &former, const AnfNodePtr &latter) {
   if (latter->isa<CNode>()) {
     auto latter_cnode = latter->cast<CNodePtr>();
@@ -321,6 +319,22 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
     return ret;
   }
 
+  // Value node need get all the elements.
+  if (node->isa<ValueNode>()) {
+    auto value = node->cast<ValueNodePtr>()->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<ValueTuple>()) {
+      auto value_tuple = value->cast<ValueTuplePtr>();
+      auto value_tuple_size = CountValueNum(value_tuple);
+      for (size_t i = 0; i < value_tuple_size; ++i) {
+        ret.push_back({node, i});
+      }
+    } else {
+      ret.push_back({node, 0});
+    }
+    return ret;
+  }
+
   const std::vector<PrimitivePtr> return_types = {prim::kPrimDepend, prim::kPrimMakeTuple};
   size_t outputs_num = 1;
   if (IsRealCNodeKernel(node)) {
@@ -328,7 +342,7 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
   }
   // The output may be the tuple of node, so need visit all the outputs of node.
   for (size_t i = 0; i < outputs_num; ++i) {
-    const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(node, i, false, return_types);
+    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(node, i, false, return_types);
     MS_EXCEPTION_IF_NULL(output_with_index.first);
 
     // The depend and makeTuple node need recurse.
@@ -337,15 +351,6 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
       auto output_vector = GetAllOutputWithIndex(output_with_index.first);
       (void)std::copy(output_vector.begin(), output_vector.end(), std::back_inserter(ret));
       continue;
-    }
-
-    // Skip the empty value node.
-    if (output_with_index.first->isa<ValueNode>()) {
-      auto value = output_with_index.first->cast<ValueNodePtr>()->value();
-      MS_EXCEPTION_IF_NULL(value);
-      if (value->isa<ValueTuple>() && (value->cast<ValueTuplePtr>()->size() == 0)) {
-        continue;
-      }
     }
 
     // Ignore the output of front call node.
@@ -1013,7 +1018,7 @@ bool AnfRuntimeAlgorithm::OutputAddrExist(const AnfNodePtr &node, size_t output_
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->inputs().size() > 1) {
       auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(cnode, 0);
-      return OutputAddrExist(kernel_with_index.first, kernel_with_index.second);
+      return OutputAddrExist(kernel_with_index.first, kernel_with_index.second, visit_nop_node);
     }
     return false;
   }
@@ -2158,6 +2163,17 @@ bool AnfRuntimeAlgorithm::IsControlOpExecInBackend(const AnfNodePtr &node) {
   // and executed in VM.
   static std::set<std::string> control_ops_exec_in_backend = {kBpropCutOpName};
   return control_ops_exec_in_backend.find(AnfAlgo::GetCNodeName(node)) != control_ops_exec_in_backend.end();
+}
+
+bool AnfRuntimeAlgorithm::IsNodeInputContainMonad(const AnfNodePtr &node) {
+  auto input_size = GetInputTensorNum(node);
+  for (size_t i = 0; i < input_size; ++i) {
+    auto input_with_index = GetPrevNodeOutput(node, i);
+    if (HasAbstractMonad(input_with_index.first)) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace session
 }  // namespace mindspore

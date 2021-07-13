@@ -24,13 +24,13 @@ public class LocalFLParameter {
     public static final int SEED_SIZE = 32;
     public static final int IVEC_LEN = 16;
     public static final String LENET = "lenet";
-    public static final String ADBERT = "adbert";
+    public static final String ALBERT = "albert";
     private List<String> classifierWeightName = new ArrayList<>();
     private List<String> albertWeightName = new ArrayList<>();
 
     private String flID;
-    private String encryptLevel = "NotEncrypt";
-    private String earlyStopMod = "NotEarlyStop";
+    private String encryptLevel = EncryptLevel.NOT_ENCRYPT.toString();
+    private String earlyStopMod = EarlyStopMod.NOT_EARLY_STOP.toString();
     private String serverMod = ServerMod.HYBRID_TRAINING.toString();
     private String safeMod = "The cluster is in safemode.";
 

@@ -31,8 +31,8 @@ std::string Node::BoundIp() const { return node_info_.ip_; }
 
 bool Node::WaitForStart(const uint32_t &timeout) {
   std::unique_lock<std::mutex> lock(wait_start_mutex_);
-  bool res = wait_start_cond_.wait_for(lock, std::chrono::seconds(timeout), [&] {
-    bool res = is_ready_.load();
+  bool res = wait_start_cond_.wait_for(lock, std::chrono::seconds(timeout), [this] {
+    bool res = this->is_ready_.load();
     if (res) {
       MS_LOG(INFO) << "The node id:" << node_info_.node_id_ << " is success start!";
     }
@@ -103,7 +103,12 @@ void Node::NotifyMessageArrival(std::shared_ptr<MessageMeta> meta) {
   std::lock_guard<std::mutex> lock(message_tracker_mutex_);
   uint64_t request_id = meta->request_id();
 
-  message_tracker_[request_id].second++;
+  if (message_tracker_.count(request_id)) {
+    message_tracker_[request_id].second++;
+  } else {
+    MS_LOG(WARNING) << "The request id:" << request_id << " is removed.";
+  }
+
   message_tracker_cond_.notify_all();
 }
 }  // namespace core

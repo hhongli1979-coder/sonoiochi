@@ -42,6 +42,9 @@ using GraphArgPair = std::pair<KernelGraphPtr, std::vector<AnfNodePtr>>;
 // We start label id from 0, and use 0xFFFFFFFF to indicate label not set.
 constexpr uint32_t kNoLabel = 0xFFFFFFFF;
 
+// We start input index from 2 for AssignOp, as for inputs[2] is input, inputs[1] is output;
+constexpr size_t kInputIndex = 2;
+
 // Primitive attribute for argument link assign.
 const char LINK[] = "link";
 
@@ -151,6 +154,25 @@ bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractB
   if (a1 == a2) {
     return true;
   }
+  // Check AbstractTuple.
+  if (a1->isa<abstract::AbstractTuple>() && a2->isa<abstract::AbstractTuple>()) {
+    auto &a1_tuple = static_cast<abstract::AbstractTuple &>(*a1);
+    auto &a2_tuple = static_cast<abstract::AbstractTuple &>(*a2);
+    auto &a1_elements = a1_tuple.elements();
+    auto &a2_elements = a2_tuple.elements();
+    if (a1_elements.size() != a2_elements.size()) {
+      return false;
+    }
+    for (size_t i = 0; i < a1_elements.size(); i++) {
+      MS_EXCEPTION_IF_NULL(a1_elements[i]);
+      MS_EXCEPTION_IF_NULL(a2_elements[i]);
+      if (!IsCompatible(a1_elements[i], a2_elements[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  // Check AbstractTensor and AbstractRef.
   auto type1 = a1->BuildType();
   auto type2 = a2->BuildType();
   if (type1 != type2 && *type1 != *type2) {
@@ -855,9 +877,8 @@ class AscendAutoMonadConverter {
                      std::vector<CNodePtr> *stack_pushs) {
     uint32_t start_index = 1;
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimAssign)) {
-      start_index = 2;
+      start_index = kInputIndex;
     }
-    // auto node_inputs = node->inputs();
     for (uint32_t i = start_index; i < node->inputs().size(); i++) {
       auto node_input = node->input(i);
       // not need to save monad.

@@ -1435,12 +1435,12 @@ OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAtt
   return operator_;
 }
 
-StrategyPtr ExtractStrategy(std::unordered_map<std::string, ValuePtr> attrs) {
-  ValueTuplePtr var = attrs[STRATEGY]->cast<ValueTuplePtr>();
+StrategyPtr ExtractStrategy(const ValuePtr &stra) {
+  ValueTuplePtr var = stra->cast<ValueTuplePtr>();
   StrategyPtr strategyPtr;
   int64_t stage_id = g_device_manager->stage_id();
 
-  MS_LOG(INFO) << "Extract information: strategy " << attrs[STRATEGY]->ToString();
+  MS_LOG(INFO) << "Extract information: strategy " << stra->ToString();
   if (var == nullptr) {
     MS_LOG(EXCEPTION) << "Strategy value is nullptr";
   }
@@ -1763,7 +1763,8 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   for (auto &param_pair : param_sub_set) {
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
+    if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
+        !IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
       OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
       if (distribute_operator == nullptr) {
         MS_LOG(DEBUG) << "Parallel optimizer: " << GetPrimName(cnode) << " 's OperatorInfoPtr is nullptr";
@@ -2180,12 +2181,14 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes, bool is_traini
     }
     bool load_strategy_from_ckpt =
       StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
-    if ((!StrategyFound(attrs) && !load_strategy_from_ckpt)) {
+    if ((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(STRATEGY)) {
       MS_LOG(INFO) << "ExtractInformation: the strategy of node " << node->ToString() << " prim " << prim->name()
                    << " is empty, using batch parallel";
       strategyPtr = GenerateBatchParallelStrategy(operator_, prim);
+    } else if (cnode->HasPrimalAttr(STRATEGY)) {
+      strategyPtr = ExtractStrategy(cnode->GetPrimalAttr(STRATEGY));
     } else if (StrategyFound(attrs)) {
-      strategyPtr = ExtractStrategy(attrs);
+      strategyPtr = ExtractStrategy(attrs[STRATEGY]);
     } else {
       strategyPtr = stra_map[strategy_key_name];
     }
@@ -2990,7 +2993,7 @@ bool IsGatherPInfo(const std::string &name) {
   return false;
 }
 
-void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes) {
+void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   StrategyMap stra_map;
   TensorInfoMap tensor_info_map;
   ManualShapeMap manual_shape_map;
@@ -3033,7 +3036,21 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes) {
       }
     }
   }
+  for (auto &cloned_parameter_node : root->parameters()) {
+    MS_EXCEPTION_IF_NULL(cloned_parameter_node);
+    auto cloned_parameter = cloned_parameter_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(cloned_parameter);
 
+    if (!ParameterIsCloned(cloned_parameter_node)) {
+      continue;
+    }
+    std::string cloned_param_name = cloned_parameter_node->cast<ParameterPtr>()->name();
+    auto cloned_param_layout = cloned_parameter_node->user_data<TensorLayout>();
+    if (cloned_param_layout == nullptr) {
+      continue;
+    }
+    tensor_info_map[cloned_param_name] = cloned_param_layout;
+  }
   if (StrategyCheckpoint::GetInstance().Save(stra_map, tensor_info_map, &manual_shape_map) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Save strategy checkpoint failed";
   }
@@ -3783,7 +3800,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   // save strategy as checkpoint for multi-train
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
-    CheckpointStrategy(all_nodes);
+    CheckpointStrategy(all_nodes, root);
   }
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);

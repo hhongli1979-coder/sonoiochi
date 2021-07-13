@@ -208,6 +208,10 @@ class Cell(Cell_):
 
     @property
     def parameter_layout_dict(self):
+        """
+        `parameter_layout_dict` represents the tensor layout of a parameter, which is inferred by shard strategy and
+        distributed operator information.
+        """
         return self._parameter_layout_dict
 
     @property
@@ -231,6 +235,18 @@ class Cell(Cell_):
         self._parallel_parameter_name_list = value
 
     @property
+    def pipeline_stage(self):
+        return self._pipeline_stage
+
+    @pipeline_stage.setter
+    def pipeline_stage(self, value):
+        if not isinstance(value, int):
+            raise TypeError("'pipeline_stage' must be int type.")
+        self._pipeline_stage = value
+        for item in self.trainable_params():
+            item.add_pipeline_stage(value)
+
+    @property
     def parallel_parameter_merge_net_dict(self):
         return self._parallel_parameter_merge_net_dict
 
@@ -242,7 +258,8 @@ class Cell(Cell_):
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
-        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time), "anf_ir", True)
+        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time) + '.' + str(id(self)),
+                                               "anf_ir", True)
 
     def __getattr__(self, name):
         if '_params' in self.__dict__:
@@ -1297,6 +1314,41 @@ class Cell(Cell_):
         for cell in self.cells():
             cell.recompute(mode, True)
 
+    def infer_param_pipeline_stage(self):
+        """
+        Infer pipeline stages of all parameters in the cell.
+
+        Note:
+            - If a parameter does not belong to any cell which has been set pipeline_stage,
+              the parameter should use add_pipeline_stage to add it's pipeline_stage information.
+            - If a parameter P has been used by two operator in different stages "stageA" and "stageB",
+              the parameter P should use P.add_pipeline_stage(stageA) and P.add_pipeline_stage(stageB)
+              to add it's stage information before use infer_param_pipeline_stage.
+
+        Returns:
+            The params belong to current stage in pipeline parallel.
+
+        Raises:
+            RuntimeError: If there is a parameter does not belong to any stage.
+        """
+        from mindspore.parallel._utils import _get_global_rank, _get_device_num
+        stage_num = context.get_auto_parallel_context("pipeline_stages")
+        device_num = _get_device_num()
+        rank_id = _get_global_rank()
+        per_stage_devices = device_num // stage_num
+        current_stage = rank_id // per_stage_devices
+        params = []
+        for param in self.trainable_params():
+            if not param._pipeline_stage_list:
+                raise RuntimeError("The parameter {} does not belong to any stage, "
+                                   "please check whether the cell where the param locates"
+                                   " has been set pipeline_stage. "
+                                   "Otherwise, the parameter should use add_pipeline_stage "
+                                   "to add its stage information".format(param.name))
+            if current_stage in param._pipeline_stage_list:
+                params.append(param)
+        return params
+
 
 class GraphKernel(Cell):
     """
@@ -1354,12 +1406,16 @@ class GraphCell(Cell):
         >>> from mindspore import Tensor
         >>> from mindspore.train import export, load
         >>>
-        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> export(net, input, file_name="net", file_format="MINDIR")
         >>> graph = load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input)
+        >>> print(output)
+        [[[[4. 6. 4.]
+           [6. 9. 6.]
+           [4. 6. 4.]]]]
     """
     def __init__(self, graph):
         super(GraphCell, self).__init__(auto_prefix=True)

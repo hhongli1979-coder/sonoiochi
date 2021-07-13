@@ -21,6 +21,7 @@
 #include <string>
 #include <memory>
 #include <set>
+#include <map>
 #include <utility>
 #include <unordered_map>
 #include <algorithm>
@@ -38,14 +39,19 @@ constexpr int kMainBranchID = 0;
 constexpr int kSubBranchStartID = 1;
 
 using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::pair<AnfNodePtr, DeviceContext *>>;
+using FrontToBackendKernelWithContext = std::map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
 using FuncGraphToParameter = std::unordered_map<FuncGraphPtr, std::vector<std::vector<AnfNodePtr>>>;
 using HostParameterToWeight = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
 using NodeWithDeviceContext = std::vector<std::pair<AnfNodePtr, DeviceContext *>>;
+using RealToFormalNode = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
 
 // Check whether node is a call node, there are two types of call nodes:
 // 1. First input of node is a cnode.
 // 2. First input of node is a funcgraph value node.
 bool IsCallNode(const AnfNodePtr &node);
+
+// Check if the call node is the input of another call node.
+bool IsSubCallNode(const AnfNodePtr &node);
 
 // Check whether the parameter is a weight. In the control flow, weight is passed to the subgraph, and in the subgraph,
 // it is determined whether it is a weight.
@@ -63,7 +69,7 @@ AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node);
 
 // Get the front node corresponding to the backend node, if the front node is not a parameter node, return the
 // corresponding cnode.
-AnfNodePtr GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
+KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
 
 // Get the funcgraph to which the node belongs.
 FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node);
@@ -71,8 +77,8 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node);
 // Find all funcgraphs that the call node will call.
 std::vector<FuncGraphPtr> FetchFuncGraphbyCallNode(const AnfNodePtr &node);
 
-// Recursive interface, get all input of make tuple node.
-std::vector<AnfNodePtr> FetchInputsByMakeTuple(const AnfNodePtr &node);
+// Get parameters in kernel graph.
+std::vector<KernelWithIndex> FetchParameterbyKernelGraph(const KernelGraphPtr &graph);
 
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
@@ -89,7 +95,7 @@ class ControlNodeParser {
 
   // Get all possible input nodes of the output node. When the switch actor is the output, it need to send the node
   // which device address belongs, so switch actor need to get all the possible nodes.
-  std::vector<KernelWithIndex> FetchBackendInputNodeByFrontNode(const AnfNodePtr &front_output);
+  std::set<KernelWithIndex> FetchBackendInputNodeByFrontNode(const AnfNodePtr &front_output);
 
   // Get the device context corresponding to the value node.
   DeviceContext *GetFrontValueNodeDeviceContext(const AnfNodePtr &value_node);
@@ -106,6 +112,21 @@ class ControlNodeParser {
 
   // Check whether there is a call node in the front input nodes of the kernel graph.
   bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
+
+  // Check whether the kernel actor belongs to the root graph.
+  // In general, all no output nodes belong to the root funcgraph, and the corresponding switch actor for output should
+  // be empty. In control flow, the control arrow of the no output node in the sub funcgraph should be sent to the
+  // output switch actor.
+  bool IsKernelInRootFuncGraph(const AnfNodePtr &kernel);
+
+  // Get the backend node corresponding to the weight node in the subgraph.
+  AnfNodePtr FetchBackendNodebyWeightNode(const AnfNodePtr &node);
+
+  KernelWithIndex GetBackendKernelByFrontKernel(const KernelWithIndex &front_node_with_index) {
+    return front_to_backend_kernels_[front_node_with_index].first;
+  }
+
+  AnfNodePtr FetchRootGraphFrontNodeBySubFrontNode(const AnfNodePtr &sub_front_node);
 
  private:
   friend class GraphScheduler;
@@ -126,40 +147,53 @@ class ControlNodeParser {
   // 2. The parameter from control nodes.
   void FetchFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs,
                                     const std::vector<DeviceContext *> &device_contexts,
-                                    const std::vector<AnfNodePtr> &control_nodes);
+                                    const std::vector<AnfNodePtr> &control_nodes,
+                                    const RealToFormalNode &real_to_formal_front_parameters,
+                                    const RealToFormalNode &formal_to_real_front_parameters);
   // Get the relationship between the front and backend of the executable kernel in all kernel graphs.
   void FetchFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
   // Get inputs of control node which come from the host actor. These inputs generally come from the partial
   // nodes and call nodes of the root funcgraph.
-  std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
+  std::vector<AnfNodePtr> FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes,
+                                                    DeviceContext *device_context);
   // Get all the input parameters of funcgraph. The call of funcgraph is realized through the call node,
   // and the input of the call node is the input parameter of the corresponding funcgraph.
   void FetchFuncGraphToParameter(const std::vector<AnfNodePtr> &control_nodes);
   // Get all the front weight parameters related to the weight in the host parameter.
-  void FetchHostParameterToWeight(const std::vector<AnfNodePtr> &control_nodes);
+  void FetchHostParameterToWeight(const RealToFormalNode &real_to_formal_front_parameters);
   // The relationship between front parameters indicates that the parameter is directly used as the input of the
   // funcgraph. There are two situations:
   // 1. The parameter is used as the input of the call node,
   // 2. The parameter is used as the input of the partial and will be input to the funcgraph of the partial in the
   //    subsequent call node.
-  void FetchFrontToFrontParameterMap(const std::vector<AnfNodePtr> &control_nodes,
-                                     std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
+  void FetchFrontToFrontParameter(const std::vector<AnfNodePtr> &control_nodes,
+                                  std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> *front_to_front_parameter);
   // Get the number of calls to all subgraphs in the whole funcgraph.
   void FetchFuncGraphCallNum(const std::vector<AnfNodePtr> &control_nodes);
   // Get all the kernel graphs where the input node has a call node.
   void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
+  // Get the relationship of all real and formal nodes in the whole funcgraph.
+  void FetchBackendInputNode(const std::vector<KernelGraphPtr> &graphs,
+                             const std::vector<DeviceContext *> &device_contexts,
+                             const RealToFormalNode &real_to_formal_front_parameters,
+                             const RealToFormalNode &formal_to_real_front_parameters);
   // Get the relationship of all real and formal parameters in the whole funcgraph.
-  void FetchBackendInputNode();
-
+  void FetchBackendParameterNode(const std::vector<KernelGraphPtr> &graphs,
+                                 const std::vector<DeviceContext *> &device_contexts,
+                                 const RealToFormalNode &real_to_formal_front_parameters,
+                                 const RealToFormalNode &formal_to_real_front_parameters,
+                                 FrontToBackendNodeWithContext *front_to_backend_parameters);
   // Get all possible input node of real parameter.
-  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter);
+  void FetchBackendInputNodebyFrontNode(const AnfNodePtr &real_parameter, const AnfNodePtr &formal_parameter,
+                                        const FrontToBackendNodeWithContext &front_to_backend_parameters);
   // Recursive interface, get all Backend node by front_output.
-  std::vector<KernelWithIndex> FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output,
-                                                               std::set<AnfNodePtr> *call_nodes,
-                                                               std::set<AnfNodePtr> *switch_nodes);
+  void FetchBackendOutputByFrontOutput(const AnfNodePtr &front_output, std::set<AnfNodePtr> *call_nodes,
+                                       std::set<AnfNodePtr> *switch_nodes, std::set<KernelWithIndex> *results);
 
+  // Get the dependency between kernel and call node in auto monad.
+  void FetchAutoMonadNode(const std::vector<AnfNodePtr> &control_nodes);
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   FrontToBackendNodeWithContext front_to_backend_parameters_;
 
@@ -170,11 +204,14 @@ class ControlNodeParser {
   std::unordered_map<AnfNodePtr, std::vector<KernelWithIndex>> formal_to_real_parameters_;
 
   // Relationship between the front and backend of the executable kernel in all kernel graphs.
-  FrontToBackendNodeWithContext front_to_backend_kernels_;
+  FrontToBackendKernelWithContext front_to_backend_kernels_;
 
   // The funcgraph to parameters map records the input parameters of funcgraph and is used to initialize
   // the input node of gather.
   FuncGraphToParameter func_graph_to_parameters_;
+
+  // The relationship between the valuenode inputs of the call node and the backend parameter
+  std::map<KernelWithIndex, std::pair<AnfNodePtr, DeviceContext *>> call_node_to_backend_parameters_;
 
   // Branch id of funcgraph.
   // In control flow, funcgraph will be called in multiple places, and the output of funcgraph needs to return to
@@ -186,20 +223,29 @@ class ControlNodeParser {
   // host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
   // When initializing the weights, all related weights need to be recorded as the same device tensor.
   HostParameterToWeight host_parameter_to_weights_;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> sub_front_node_to_root_front_node_;
+
   // The front value node saves all value nodes that are not in the kernel graph. These nodes are generally the
   // input of the control node.
   NodeWithDeviceContext front_value_nodes_;
-  // The front output_node is used to link the output actor in multi-branch output scenario.
-  std::vector<AnfNodePtr> front_output_nodes_;
+  // The front value node saves all parameters that are not in the kernel graph. These nodes are generally the
+  // output of subgraph, or the switch condition node.
+  NodeWithDeviceContext front_parameters_;
+
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
   // The number of calls to func_graph.
   std::unordered_map<FuncGraphPtr, size_t> func_graph_to_call_num_;
-  // The kernel graph of call exists in the front-end input node.
-  std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
+  // The kernel graph of call exists in the front input node.
   // In the scene of funcgrarph recursive call, general input and call input are passed recursively, so a gather actor
   // is created for kernel graph which has a call input.
+  std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
+  // Root funcgraph and its parameters.
+  FuncGraphPtr root_func_graph_;
   std::vector<AnfNodePtr> root_graph_parameters_;
+
+  // The dependency between kernel and call node in auto monad.
+  std::unordered_map<AnfNodePtr, AnfNodePtr> kernel_to_call_nodes_;
 };
 
 using ControlNodeParserPtr = std::shared_ptr<ControlNodeParser>;

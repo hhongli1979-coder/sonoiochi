@@ -16,19 +16,27 @@
 package com.mindspore.flclient;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Random;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class Common {
     public static final String LOG_TITLE = "<FLClient> ";
     private static final Logger LOGGER = Logger.getLogger(Common.class.toString());
-    private static List<String> flNameTrustList = new ArrayList<>(Arrays.asList("lenet", "adbert"));
+    private static List<String> flNameTrustList = new ArrayList<>(Arrays.asList("lenet", "albert"));
 
-    public static String generateUrl(boolean useElb, String ip, int port, int serverNum) {
+    public static String generateUrl(boolean useHttps, boolean useElb, String ip, int port, int serverNum) {
+        if (useHttps) {
+            ip = "https://" + ip + ":";
+        } else {
+            ip = "http://" + ip + ":";
+        }
         String url;
         if (useElb) {
             Random rand = new Random();
@@ -118,16 +126,45 @@ public class Common {
         return (new String(message)).contains(safeModTag);
     }
 
+    public static String getRealPath (String path) {
+        LOGGER.info(addTag("[original path] " + path));
+        String[] paths = path.split(",");
+        for (int i = 0; i < paths.length; i++) {
+            LOGGER.info(addTag("[original path " + i + "] " + paths[i]));
+            File file = new File(paths[i]);
+            try {
+                paths[i] = file.getCanonicalPath();
+            } catch (IOException e) {
+                LOGGER.severe(addTag("[checkPath] catch IOException in file.getCanonicalPath(): " + e.getMessage()));
+                throw new RuntimeException();
+            }
+        }
+        path = String.join(",", Arrays.asList(paths));
+        LOGGER.info(addTag("[real path] " + path));
+        return path;
+    }
+
     public static boolean checkPath(String path) {
         boolean tag = true;
-        String [] paths = path.split(",");
+        String[] paths = path.split(",");
         for (int i = 0; i < paths.length; i++) {
-            LOGGER.info(addTag("[check path]:" + paths[i]));
+            LOGGER.info(addTag("[check path " + i + "] " + paths[i]));
             File file = new File(paths[i]);
             if (!file.exists()) {
                 tag = false;
             }
         }
         return tag;
+    }
+
+    public static boolean checkIP(String ip) {
+        String regex = "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])[.](25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])";
+        Pattern pattern = Pattern.compile(regex);
+        Matcher matcher = pattern.matcher(ip);
+        return matcher.matches();
+    }
+
+    public static boolean checkPort(int port) {
+        return port > 0 && port <= 65535;
     }
 }
