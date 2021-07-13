@@ -112,7 +112,11 @@ def read_label_file(label_file):
     Returns:
         label list
     """
-    return open(label_file).readlines()
+    label_list = []
+    with open(label_file) as f:
+        for label in f:
+            label_list.append(label.strip())
+    return label_list
 
 
 def process_infer_to_cluner(args, logit_id, each_label_length=4):
