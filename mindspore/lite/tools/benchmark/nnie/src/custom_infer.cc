@@ -119,7 +119,8 @@ int CustomInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector
     return RET_ERROR;
   }
   if (inputs_shape.size() != (inputs->size() - 1)) {
-    LOGW("inputs num diff inputs_shape num.");
+    LOGE("inputs num diff inputs_shape num.");
+    return RET_ERROR;
   }
   if (inputs_shape[0].size() != (*inputs)[0].Shape().size()) {
     LOGE("shape size err.");

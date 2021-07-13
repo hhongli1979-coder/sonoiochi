@@ -45,7 +45,7 @@ int CustomCPUKernel::Prepare() {
 
     if (nnie::NNIEManager::GetInstance()->Init(reinterpret_cast<char *>(inputs_[inputs_.size() - 1].MutableData()),
                                                static_cast<int>(inputs_[inputs_.size() - 1].ElementNum()), inputs_)) {
-      LOGW("Load WK Model Fail");
+      // LOGW("Load WK Model Fail");
       return RET_OK;
     }
     load_model_ = true;
