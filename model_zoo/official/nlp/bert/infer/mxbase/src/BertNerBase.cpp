@@ -153,7 +153,7 @@ APP_ERROR BertNerBase::Inference(const std::vector<MxBase::TensorBase> &inputs,
     MxBase::DynamicInfo dynamicInfo = {};
     dynamicInfo.dynamicType = MxBase::DynamicType::STATIC_BATCH;
     auto startTime = std::chrono::high_resolution_clock::now();
-     APP_ERROR ret = model_->ModelInference(inputs, *outputs, dynamicInfo);
+    APP_ERROR ret = model_->ModelInference(inputs, *outputs, dynamicInfo);
     auto endTime = std::chrono::high_resolution_clock::now();
     double costMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
     g_inferCost.push_back(costMs);
