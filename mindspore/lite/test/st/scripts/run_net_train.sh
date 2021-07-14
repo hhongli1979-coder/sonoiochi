@@ -187,7 +187,7 @@ function Run_x86() {
         fi
         # start running benchmark
         local run_result
-        echo ${model_name} >> "${run_x86_log_file}"
+        echo ${model_name} >> ${run_x86_log_file}
         echo "${run_valgrind} ./tools/benchmark_train/benchmark_train \
             --modelFile=${model_file} \
             --bbModelFile=${bb_model_file} \
@@ -195,8 +195,8 @@ function Run_x86() {
             --expectedDataFile=${train_io_path}/${model_prefix}_output --epochs=${epoch_num} --numThreads=${threads} \
             --accuracyThreshold=${accuracy_limit} --inferenceFile=${inference_file} \
             --exportFile=${export_file} \
-            --virtualBatch=${virtual_batch} 
-            --lossName=${loss_name} " >> "${run_x86_log_file}"
+            --virtualBatch=${virtual_batch} \
+            --lossName=${loss_name} " >> ${run_x86_log_file}
         ${run_valgrind} ./tools/benchmark_train/benchmark_train \
             --modelFile=${model_file} \
             --bbModelFile=${bb_model_file} \
@@ -509,7 +509,6 @@ echo ' ' > ${run_benchmark_train_result_file}
 # Create log files
 run_x86_log_file=${logs_path}/run_x86_log.txt
 echo 'run x86 logs: ' > ${run_x86_log_file}
-
 run_arm64_log_file=${logs_path}/run_arm64_log.txt
 echo 'run arm64 logs: ' > ${run_arm64_log_file}
 adb_push_arm64_log_file=${logs_path}/adb_push_arm64_log.txt

@@ -3,6 +3,8 @@ base=`git rev-parse --show-toplevel`
 version=1.3.0
 image=mindspore/mindspore-gpu:1.2.0
 models_path=${base}/trc/system_test/models_train
+rm -f ${base}/trc/system_test/models_train/$1_fwd.mindir
+rm -f ${base}/trc/system_test/models_train/$1_train.mindir
 docker run --user "$(id -u):$(id -g)" \
 --env CLOUD_MODEL_ZOO=${base}/model_zoo/ -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \
 -v /opt/share:/opt/share \
@@ -12,7 +14,7 @@ if [ "$?" != "0" ]; then
   echo "fail in export"
   exit 1
 fi
-lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${versoion}-linux-x64
+lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64
 model_name=${models_path}/$1_train.mindir
 LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
 ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \

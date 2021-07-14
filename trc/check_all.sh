@@ -75,12 +75,12 @@ run_script_lock() {
 ) 200> /var/lock/mylock
 }
 
-backend=x86_train
+backend=train
 run_script
-backend=arm64_train
-run_script_lock
-backend=arm32_train
-run_script_lock
+#backend=arm64_train
+#run_script_lock
+#backend=arm32_train
+#run_script_lock
 popd
 popd
 
