@@ -8,7 +8,7 @@ checkpoint_url: ""
 data_path: "/cache/data"
 output_path: "/cache/train"
 load_path: "/cache/checkpoint_path"
-device_target: "Ascend" # ['Ascend', 'GPU']
+device_target: "GPU" # ['Ascend', 'GPU']
 need_modelarts_dataset_unzip: True
 modelarts_dataset_unzip_name: "coco2014"
 

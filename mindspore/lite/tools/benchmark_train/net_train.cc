@@ -329,8 +329,18 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
 
   TrainCfg train_cfg;
   if (flags_->loss_name_ != "") {
-    train_cfg.loss_name_ = flags_->loss_name_;
+    train_cfg.loss_name_.clear();
+    std::string delimiter = ",";
+    size_t pos = 0;
+    std::string token;
+    while ((pos = flags_->loss_name_.find(delimiter)) != std::string::npos) {
+      token = flags_->loss_name_.substr(0, pos);
+      flags_->loss_name_.erase(0, pos + delimiter.length());    // change to delim without deletion
+      train_cfg.loss_name_.emplace_back(token);
+    }
+    if (!(flags_->loss_name_.empty())) train_cfg.loss_name_.emplace_back(flags_->loss_name_);
   }
+
   std::unique_ptr<session::LiteSession> session;
   if (train_session) {
     MS_LOG(INFO) << "CreateTrainSession from model file" << filename.c_str();

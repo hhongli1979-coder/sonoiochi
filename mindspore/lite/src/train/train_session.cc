@@ -143,8 +143,12 @@ int TrainSession::InitCallBack() {
         is_fp16 = false;
       }
       // loss function runs in fp32
-      if ((node_name.find(get_loss_name()) != std::string::npos)) {
-        is_fp16 = false;
+      auto v = get_loss_name();
+      for (auto &s: v) {
+        if (node_name.find(s) != std::string::npos) {
+          is_fp16 = false;
+          break;
+        }
       }
       // run bn according to user configuration
       if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) &&
@@ -244,8 +248,16 @@ void TrainSession::FreeRestoreTensors() {
 
 bool TrainSession::IsLossTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
+  bool isLoss = false;
   auto t_n = tensor->tensor_name();
-  return (t_n.find(get_loss_name()) != std::string::npos);
+  auto v = get_loss_name();
+  for (auto &s: v) {
+    if (t_n.find(s) != std::string::npos) {
+      isLoss = true;
+      break;
+    }
+  }
+  return isLoss;
 }
 
 bool TrainSession::AllInputsNeedScale(kernel::LiteKernel *kernel) {
@@ -448,6 +460,7 @@ void TrainSession::CompileEvalOutputs() {
         // insert if not already in
         if (eval_output_node_map_.find(in_kernel->name()) == eval_output_node_map_.end()) {
           auto *ms_tensor = in_kernel->out_tensors().at(0);
+          std::cout << "Add in->kernel: " << in_kernel->name() << std::endl;
           if (ms_tensor != nullptr) {
             ms_tensor->set_init_ref_count(ms_tensor->init_ref_count() + 1);
             eval_output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
@@ -649,13 +662,14 @@ int TrainSession::OptimizerStep() {
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
-  return (kernel->type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
-          kernel->type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
-          kernel->type() == schema::PrimitiveType_SmoothL1Loss ||
-          kernel->type() == schema::PrimitiveType_SmoothL1LossGrad ||
-          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
-          kernel->type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
-         kernel->name().find(cfg_.loss_name_) != std::string::npos;
+  bool isLoss = false;
+  for (auto &s: cfg_.loss_name_) {
+    if (kernel->name().find(s) != std::string::npos) {
+      isLoss = true;
+      break;
+    }
+  }
+  return isLoss;
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
