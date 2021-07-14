@@ -29,7 +29,6 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
   if (kernel_cnodes.empty()) {
     return true;
   }
-  int kernel_out_ref_num = 0;
   for (auto &kernel_cnode : kernel_cnodes) {
 #ifdef MEM_REUSE_DEBUG
     MemReuseChecker::GetInstance().CheckSignalOps(kernel_cnode);
@@ -80,9 +79,8 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
           }
         }
         kernel_refs.push_back(kernel_ref);
-        kernel_out_ref_num++;
         total_refs_list_.push_back(kernel_ref);
-        output_index++;
+        ++output_index;
       }
       if (!kernel_refs.empty()) {
         kernel_output_refs_[key] = kernel_refs;
@@ -194,15 +192,8 @@ void MemReuseUtil::SetInputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr
         }
       }
 
-      if (ref_ptr->reftype() == kStaticRefCount) {
-        continue;
-      } else if (ref_ptr->reftype() == kDynamicRefCount) {
-        auto iter = kernel_def_ptr->inputs_.find(key);
-        if (iter == kernel_def_ptr->inputs_.end()) {
-          kernel_def_ptr->inputs_[key].push_back(ref_ptr);
-        } else {
-          iter->second.push_back(ref_ptr);
-        }
+      if (ref_ptr->reftype() == kDynamicRefCount) {
+        kernel_def_ptr->inputs_[key].emplace_back(ref_ptr);
       }
     }
   }
@@ -217,11 +208,7 @@ void MemReuseUtil::SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_pt
   MS_EXCEPTION_IF_NULL(kernel_mod);
   for (size_t k = 0; k < kernel_mod->GetOutputSizeList().size(); ++k) {
     KernelRefCountPtr kernel_ref = kernel_output_refs_[key][k];
-    if (iter == kernel_def_ptr->outputs_.end()) {
-      kernel_def_ptr->outputs_[key].push_back(kernel_ref);
-    } else {
-      iter->second.push_back(kernel_ref);
-    }
+    kernel_def_ptr->outputs_[key].emplace_back(kernel_ref);
   }
 }
 
@@ -231,17 +218,17 @@ void MemReuseUtil::SetWkMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr) {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto key = kernel.get();
+  const auto &iter = kernel_workspace_refs_.find(key);
+  if (iter == kernel_workspace_refs_.end()) {
+    MS_LOG(EXCEPTION) << "kernel_workspace_refs_ init error";
+  }
+  const auto &wk_refs = iter->second;
   for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
-    if (kernel_workspace_refs_.find(key) != kernel_workspace_refs_.end()) {
-      auto wk_refs = kernel_workspace_refs_[key];
-      if (i < wk_refs.size()) {
-        auto wk_ref = wk_refs[i];
-        kernel_def_ptr->wk_space_[key].push_back(wk_ref);
-      } else {
-        MS_LOG(EXCEPTION) << "current index: " << i << " larger than wk_refs size " << wk_refs.size();
-      }
+    if (i < wk_refs.size()) {
+      auto wk_ref = wk_refs[i];
+      kernel_def_ptr->wk_space_[key].emplace_back(wk_ref);
     } else {
-      MS_LOG(EXCEPTION) << "kernel_workspace_refs_ init error";
+      MS_LOG(EXCEPTION) << "current index: " << i << " larger than wk_refs size " << wk_refs.size();
     }
   }
 }
@@ -353,8 +340,8 @@ void MemReuseUtil::SetReuseRefCount() {
       auto iter = def->inputs_.find(key);
       if (iter != def->inputs_.end()) {
         for (auto &input : iter->second) {
-          input->ref_count_++;
-          input->ref_count_dynamic_use_++;
+          ++(input->ref_count_);
+          ++(input->ref_count_dynamic_use_);
         }
       }
     }

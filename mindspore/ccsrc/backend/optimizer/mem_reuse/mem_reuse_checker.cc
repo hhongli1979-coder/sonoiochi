@@ -46,8 +46,8 @@ void MemReuseChecker::CheckWorkSpace(const std::vector<size_t> &max_list) {
 void MemReuseChecker::CheckOutRef(const KernelRefs &kernel_refs, const CNodePtr &c_node, size_t output_idx) {
   auto key = c_node.get();
   auto iter = kernel_refs.find(key);
-  auto node_name = AnfAlgo::GetCNodeName(c_node);
   if (iter == kernel_refs.end()) {
+    auto node_name = AnfAlgo::GetCNodeName(c_node);
     MS_LOG(EXCEPTION) << "kernel [" << node_name << "] has no output tensor, node: " << c_node->DebugString()
                       << " output index: " << output_idx;
   }
