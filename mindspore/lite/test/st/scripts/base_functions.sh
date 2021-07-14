@@ -82,19 +82,19 @@ function Convert() {
 
 function Push_Files() {
     # $1:packagePath; $2:platform; $3:version; $4:localPath; $5:logFile; $6:deviceID; 
-    cd $1 || exit 1
-    tar -zxf mindspore-lite-$3-android-$2.tar.gz || exit 1
+    cd $1
+    tar -zxf mindspore-lite-$3-android-$2.tar.gz
 
     # If build with minddata, copy the minddata related libs
-    cd $4 || exit 1
+    cd $4
     if [ -f $1/mindspore-lite-$3-android-$2/runtime/lib/libminddata-lite.so ]; then
-        cp -a $1/mindspore-lite-$3-android-$2/runtime/lib/libminddata-lite.so $4/libminddata-lite.so || exit 1
+        cp -a $1/mindspore-lite-$3-android-$2/runtime/lib/libminddata-lite.so $4/libminddata-lite.so
     fi
-    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai.so $4/libhiai.so || exit 1
-    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_ir.so $4/libhiai_ir.so || exit 1
-    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_ir_build.so $4/libhiai_ir_build.so || exit 1
-    cp -a $1/mindspore-lite-$3-android-$2/runtime/lib/libmindspore-lite.so $4/libmindspore-lite.so || exit 1
-    cp -a $1/mindspore-lite-$3-android-$2/tools/benchmark/benchmark $4/benchmark || exit 1
+    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai.so $4/libhiai.so
+    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_ir.so $4/libhiai_ir.so
+    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_ir_build.so $4/libhiai_ir_build.so
+    cp -a $1/mindspore-lite-$3-android-$2/runtime/lib/libmindspore-lite.so $4/libmindspore-lite.so
+    cp -a $1/mindspore-lite-$3-android-$2/tools/benchmark/benchmark $4/benchmark
 
     # adb push all needed files to the phone
     adb -s $6 push $4 /data/local/tmp/ > $5
@@ -131,6 +131,7 @@ function Run_Benchmark() {
       if [[ ${model_name##*.} == "caffemodel" ]]; then
         model_name=${model_name%.*}
       fi
+      echo "Running benchmark ${model_name} $6 $7 ..."
       # adjust benchmark mode
       benchmark_mode="calib"
       if [[ $6 == "arm64" && $7 == "CPU" && ! ${cfg_file} =~ "fp16" ]]; then

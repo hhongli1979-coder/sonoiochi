@@ -4,11 +4,11 @@ source ./scripts/base_functions.sh
 # Run converter on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     rm -rf ${ms_models_path}
@@ -64,7 +64,7 @@ function Run_x86() {
     echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-x64' >> "${run_x86_log_file}"
     cd ${x86_path}/mindspore-lite-${version}-linux-x64 || return 1
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
-    cp tools/benchmark/benchmark ./ || exit 1
+    cp tools/benchmark/benchmark ./
 
     # Run tflite parallel split converted models:
     while read line; do
@@ -140,11 +140,11 @@ function Run_x86() {
 
 # Run on x86 sse platform:
 function Run_x86_sse() {
-    cd ${x86_path}/sse || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+    cd ${x86_path}/sse
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
     cd ${x86_path}/sse/mindspore-lite-${version}-linux-x64 || return 1
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
-    cp tools/benchmark/benchmark ./ || exit 1
+    cp tools/benchmark/benchmark ./
 
     # Run tflite post training quantization converted models:
     while read line; do
@@ -186,11 +186,11 @@ function Run_x86_sse() {
 
 # Run on x86 avx platform:
 function Run_x86_avx() {
-    cd ${x86_path}/avx || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+    cd ${x86_path}/avx
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
     cd ${x86_path}/avx/mindspore-lite-${version}-linux-x64 || return 1
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
-    cp tools/benchmark/benchmark ./ || exit 1
+    cp tools/benchmark/benchmark ./
 
     # Run tflite post training quantization converted models:
     while read line; do
@@ -232,11 +232,11 @@ function Run_x86_avx() {
 
 # Run on x86 java platform:
 function Run_x86_java() {
-    cd ${x86_path} || exit 1
-    mkdir java || exit 1
-    cp ${x86_path}/avx/mindspore-lite-${version}-linux-x64.tar.gz ./java/ || exit 1
-    cd ./java || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+    cd ${x86_path}
+    mkdir java
+    cp ${x86_path}/avx/mindspore-lite-${version}-linux-x64.tar.gz ./java/
+    cd ./java
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${x86_path}/java/mindspore-lite-${version}-linux-x64/runtime/lib:${x86_path}/java/mindspore-lite-${version}-linux-x64/runtime/third_party/libjpeg-turbo/lib
     # compile benchmark
     echo "javac -cp ${x86_path}/java/mindspore-lite-${version}-linux-x64/runtime/lib/mindspore-lite-java.jar ${basepath}/java/src/main/java/Benchmark.java -d ."
