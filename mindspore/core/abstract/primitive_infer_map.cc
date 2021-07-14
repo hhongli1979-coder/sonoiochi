@@ -167,7 +167,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSparseTensorGetDenseShape, {InferImplSparseTensorGetDenseShape, nullptr, true}},
     // RowTensor
     {prim::kPrimMakeRowTensor, {InferImplMakeRowTensor, nullptr, true}},
-
+    {prim::kPrimReduceMean, {InferImplReduceFunc, nullptr, true}},
+    {prim::kPrimCast, {InferImplCast, nullptr, true}},
     {prim::kPrimRowTensorGetValues, {InferImplRowTensorGetValues, nullptr, true}},
     {prim::kPrimRowTensorGetIndices, {InferImplRowTensorGetIndices, nullptr, true}},
     {prim::kPrimRowTensorGetDenseShape, {InferImplRowTensorGetDenseShape, nullptr, true}},

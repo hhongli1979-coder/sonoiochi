@@ -136,9 +136,7 @@ void InferImplReduceFuncCalShape(ShapeVector *shape, const ShapeVector &x_shape,
 // ReduceAll, ReduceAny, ReduceMax, ReduceMin.
 AbstractBasePtr InferImplReduceFunc(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const AbstractBasePtrList &args_spec_list) {
-  const auto kReduceInputNum = 1;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kReduceInputNum);
   auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_x->element());
@@ -151,6 +149,9 @@ AbstractBasePtr InferImplReduceFunc(const AnalysisEnginePtr &, const PrimitivePt
   bool keep_dims_value = GetValue<bool>(keep_dims);
 
   ValuePtr axis = primitive->GetAttr("axis");
+  if (axis == nullptr) {
+    axis = args_spec_list[1]->BuildValue();
+  }
   MS_EXCEPTION_IF_NULL(axis);
 
   ShapeVector shape = {};

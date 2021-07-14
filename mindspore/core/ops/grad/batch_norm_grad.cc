@@ -59,9 +59,9 @@ AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto reserve_1 = input_args[3]->Broaden();
   auto reserve_2 = input_args[4]->Broaden();
 
-  AbstractBasePtrList rets = {dx, dscale, dscale, reserve_1, reserve_2};
+  AbstractBasePtrList rets = {dx, dscale, dscale};
   return std::make_shared<abstract::AbstractTuple>(rets);
 }
-REGISTER_PRIMITIVE_C(kNameBatchNormGrad, BatchNormGrad);
+REGISTER_PRIMITIVE_EVAL_IMPL(BatchNormGrad, prim::kPrimBatchNormGrad, BatchNormGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

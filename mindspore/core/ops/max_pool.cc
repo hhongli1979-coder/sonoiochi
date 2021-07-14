@@ -83,14 +83,35 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto format_ptr = primitive->GetAttr(kFormat);
+  auto format = NHWC;
+  if (format_ptr->isa<Int64Imm>()) {
+    format = Format(GetValue<int64_t>(format_ptr));
+  } else {
+    auto format_string = GetValue<std::string>(format_ptr);
+    if (format_string == "NCHW") {
+      format = NCHW;
+    } else {
+      MS_LOG(EXCEPTION) << "got format " << format_string;
+    }
+  }
   if (format == NHWC) {
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
   }
   CheckAndConvertUtils::CheckInteger("x_rank", in_shape.size(), kEqual, 4, op_name);
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
   auto pad_mode_value = (primitive->GetAttr(kPadMode));
-  auto pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+  PadMode pad_mode = SAME;
+  if (pad_mode_value->isa<StringImm>()) {
+    auto pad_mode_string = GetValue<std::string>(pad_mode_value);
+    if (pad_mode_string == "SAME") {
+      pad_mode = SAME;
+    } else {
+      MS_LOG(EXCEPTION) << "the pad mode is not supported" << pad_mode_string;
+    }
+  } else {
+    pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+  }
   auto batch = in_shape[0];
   auto channel = in_shape[1];
   auto in_h = in_shape[2];
@@ -140,6 +161,6 @@ AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_C(kNameMaxPool, MaxPool);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPool, MaxPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

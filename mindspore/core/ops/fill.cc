@@ -52,12 +52,15 @@ AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   } else if (x_type_id == kNumberTypeFloat || x_type_id == kNumberTypeFloat32) {
     auto num = GetValue<float>(x_value);
     SetTensorData(tensor->data_c(), num, mem_size);
+  } else if (x_type_id == kNumberTypeInt64) {
+    auto num = GetValue<int64_t>(x_value);
+    SetTensorData(tensor->data_c(), num, mem_size);
   } else {
     MS_LOG(ERROR) << " Fill not supported to flod the constant type " << input_args[2]->ToString();
   }
   abs->set_value(tensor);
   return abs;
 }
-REGISTER_PRIMITIVE_C(kNameFill, Fill);
+REGISTER_PRIMITIVE_EVAL_IMPL(Fill, prim::kPrimFill, FillInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

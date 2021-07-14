@@ -28,6 +28,6 @@ AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const Prim
   auto element = tensor_type->element();
   return std::make_shared<abstract::AbstractTensor>(element, x1_shape);
 }
-REGISTER_PRIMITIVE_C(kNameMaxPoolGrad, MaxPoolGrad);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolGrad, prim::kPrimMaxPoolGrad, MaxPoolGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

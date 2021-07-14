@@ -23,7 +23,7 @@
 #include "abstract/param_validator.h"
 #include "utils/shape_utils.h"
 #include "ops/op_utils.h"
-
+#include "utils/tensor_construct_utils.h"
 namespace mindspore {
 namespace abstract {
 AbstractBasePtr InferImplScalarToArray(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -32,7 +32,17 @@ AbstractBasePtr InferImplScalarToArray(const AnalysisEnginePtr &, const Primitiv
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
   AbstractScalarPtr arg = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
-  return std::make_shared<AbstractTensor>(arg, std::make_shared<Shape>());
+  auto num = args_spec_list[0]->BuildValue();
+  if (!num->isa<Int64Imm>()) {
+    MS_LOG(ERROR) << "Error Not Supported " << num->ToString();
+    return std::make_shared<AbstractTensor>(arg, std::make_shared<Shape>());
+  }
+  int64_t value = GetValue<int64_t>(num);
+  float16 value_fp16 = float16(float(value));
+  auto tensor = TensorConstructUtils::CreateTensor(kFloat16, std::vector<int64_t>(), &value_fp16);
+  auto return_value = std::make_shared<AbstractTensor>(arg, std::make_shared<Shape>());
+  return_value->set_value(tensor);
+  return return_value;
 }
 
 AbstractBasePtr InferImplArrayToScalar(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

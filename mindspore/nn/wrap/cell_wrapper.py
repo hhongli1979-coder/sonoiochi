@@ -344,7 +344,7 @@ class TrainOneStepCell(Cell):
             self.weights = self.optimizer.parameters
         self.train_strategy = getattr(self.optimizer, 'train_strategy', None)
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
-        self.sens = sens
+        self.sens = 1024.0
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
