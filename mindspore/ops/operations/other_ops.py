@@ -821,6 +821,21 @@ class GetModel(PrimitiveWithInfer):
     def infer_dtype(self, weights):
         return mstype.float32
 
+class PushMetrics(PrimitiveWithInfer):
+    """
+    Push metrics like loss and accuracy for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=["loss", "accuracy"], outputs=["result"])
+
+    def infer_shape(self, loss, accuracy):
+        return [1]
+
+    def infer_dtype(self, loss, accuracy):
+        return mstype.float32
 
 class identity(Primitive):
     """

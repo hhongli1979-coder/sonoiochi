@@ -35,6 +35,7 @@ using FBBuilder = flatbuffers::FlatBufferBuilder;
 // The step number for worker to judge whether to communicate with server.
 constexpr uint32_t kTrainBeginStepNum = 1;
 constexpr uint32_t kTrainEndStepNum = 0;
+constexpr uint32_t kOneStepPerIteration = 1;
 
 // The sleeping time of the worker thread before the networking is completed.
 constexpr uint32_t kWorkerSleepTimeForNetworking = 1000;
