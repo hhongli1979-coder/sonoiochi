@@ -294,7 +294,7 @@ def _get_vocab_size(target_column_number, worker_size, total_vocab_size, multipl
 
     index_offsets = [0]
 
-    # The gold feature numbers ared used to caculate the offset
+    # The gold feature numbers ared used to calculate the offset
     features = [item for item in new_vocab_size]
 
     # According to the per_vocab_size, maxize the vocab size
@@ -356,12 +356,3 @@ def create_dataset(data_dir, train_mode=True, epochs=1, batch_size=1000,
     if rank_size > 1:
         raise RuntimeError("please use tfrecord dataset.")
     return _get_h5_dataset(data_dir, train_mode, epochs, batch_size)
-
-
-if __name__ == "__main__":
-    data_path = '../data/mindrecord/'
-    batch_size = 1000
-    dataset_type = DataType.MINDRECORD
-    ds_train = create_dataset(data_path, train_mode=True, epochs=10,
-                              batch_size=16000, data_type=dataset_type)
-    print("ds_train.size: {}".format(ds_train.get_dataset_size()))

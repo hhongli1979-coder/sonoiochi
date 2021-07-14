@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,9 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""
-callbacks
-"""
+"""callbacks"""
+
+
 import time
 from mindspore.train.callback import Callback
 from mindspore import context
@@ -50,7 +50,7 @@ class LossCallBack(Callback):
     def step_end(self, run_context):
         """Monitor the loss in training."""
         cb_params = run_context.original_args()
-        loss  = cb_params.net_outputs.asnumpy()
+        loss = cb_params.net_outputs.asnumpy()
         cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num + 1
         cur_num = cb_params.cur_step_num
         rank_id = 0
@@ -61,7 +61,7 @@ class LossCallBack(Callback):
 
         print("===loss===", rank_id, cb_params.cur_epoch_num, cur_step_in_epoch,
               loss, flush=True)
-
+        
         # raise ValueError
         if self._per_print_times != 0 and cur_num % self._per_print_times == 0 and self.config is not None:
             loss_file = open(self.config.loss_file_name, "a+")

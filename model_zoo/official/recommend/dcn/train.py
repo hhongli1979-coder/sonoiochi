@@ -1,3 +1,20 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""train dcn"""
+
+
 import os
 from mindspore import Model, context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor
@@ -6,19 +23,18 @@ from src.callbacks import LossCallBack
 from src.datasets import create_dataset, DataType
 from src.config import DeepCrossConfig
 from mindspore.communication.management import init, get_group_size
-from mindspore.context import ParallelMode
+
 
 def get_DCN_net(configure):
     """
     Get network of deep&cross model.
     """
     DCN_net = DeepCrossModel(configure)
-
     loss_net = NetWithLossClass(DCN_net)
     train_net = TrainStepWrap(loss_net)
     eval_net = PredictWithSigmoid(DCN_net)
-
     return train_net, eval_net
+
 
 class ModelBuilder():
     """
@@ -41,6 +57,7 @@ class ModelBuilder():
     def get_net(self, configure):
         return get_DCN_net(configure)
 
+
 def test_train(configure):
     """
     test_train
@@ -58,7 +75,8 @@ def test_train(configure):
         #context.reset_auto_parallel_context()
         context.set_context(mode=context.GRAPH_MODE)
     else:
-        context.set_context(mode=context.GRAPH_MODE, device_target=configure.device_target, device_id=configure.device_id)
+        context.set_context(mode=context.GRAPH_MODE, 
+                device_target=configure.device_target, device_id=configure.device_id)
 
     data_path = configure.data_path
     batch_size = configure.batch_size
@@ -79,16 +97,6 @@ def test_train(configure):
     train_net, _ = net_builder.get_net(configure)
     train_net.set_train()
     model = Model(train_net)
-    
-    #dcn = DeepCrossModel(configure)
-    #for item in ds_train.create_dict_iterator():
-    #    print(type(item['feat_ids']))
-    #    print(type(item['feat_vals']))
-    #    print(type(item['label']))
-    #    loss =  train_net.construct(item['feat_ids'], item['feat_vals'], item['label'])
-    #    print(loss)
-    #    exit()
-    
     callback = LossCallBack(config=configure)
     ckptconfig = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size(),
                                   keep_checkpoint_max=5)
@@ -96,9 +104,7 @@ def test_train(configure):
     model.train(epochs, ds_train, callbacks=[TimeMonitor(ds_train.get_dataset_size()), callback, ckpoint_cb])
 
 
-
 if __name__ == "__main__":
     config = DeepCrossConfig()
     config.argparse_init()
     test_train(config)
-
