@@ -97,7 +97,7 @@ function Run_Converter() {
 
 function parse_line() {
     i=1
-    loss_name=""
+    loss_name="\"\""
     enable_fp16="false"
     virtual_batch="false"
     accuracy_limit=0.5
