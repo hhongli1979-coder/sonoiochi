@@ -42,15 +42,15 @@ cfg_unet_medical = {
 cfg_unet_nested = {
     'model': 'unet_nested',
     'crop': None,
-    'img_size': [576, 576],
+    'img_size': [96, 96],
     'lr': 0.0001,
     'epochs': 400,
-    'repeat': 400,
+    'repeat': 10,
     'distribute_epochs': 1600,
-    'batchsize': 16,
+    'batchsize': 100,
     'cross_valid_ind': 1,
     'num_classes': 2,
-    'num_channels': 1,
+    'num_channels': 3,
 
     'keep_checkpoint_max': 10,
     'weight_decay': 0.0005,
@@ -174,7 +174,7 @@ cfg_unet_simple_coco = {
     'val_coco_dir': '/data/coco2017/val2017'
 }
 
-cfg_unet = cfg_unet_simple
+cfg_unet = cfg_unet_nested
 if not ('dataset' in cfg_unet and cfg_unet['dataset'] == 'Cell_nuclei') and cfg_unet['eval_resize']:
     print("ISBI dataset not support resize to original image size when in evaluation.")
     cfg_unet['eval_resize'] = False
