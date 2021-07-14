@@ -7518,7 +7518,10 @@ class DynamicRNN(PrimitiveWithInfer):
 
         validator.check("b_shape[-1]", b_shape[-1], "w_shape[-1]", w_shape[-1], Rel.EQ, self.name)
         if w_shape[-1] % 4 != 0:
-            raise ValueError(f"For {self.name}, w_shape[-1] should multiple of 4.")
+            raise ValueError(f"For {self.name}, w_shape[-1] should multiple of 4, but got {w_shape[-1]}.")
+        if hidden_size % 16 != 0:
+            raise ValueError(f"For {self.name}, hidden_size in shape of inputs must be multiple of 16, "
+                             f"but got {hidden_size}.")
         validator.check("w_shape[0]", w_shape[0], "input_size + hidden_size",
                         input_size + hidden_size, Rel.EQ, self.name)
         validator.check("b_shape[0]", b_shape[0], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
