@@ -561,7 +561,7 @@ class BaseTimelineGenerator:
                 os.chmod(display_file_path, stat.S_IREAD | stat.S_IWRITE)
         except (IOError, OSError) as err:
             logger.error('Error occurred when write timeline display file: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
     def write_timeline_summary(self):
         """Write timeline summary to json."""
@@ -578,7 +578,7 @@ class BaseTimelineGenerator:
             os.chmod(timeline_summary_file_path, stat.S_IREAD | stat.S_IWRITE)
         except (IOError, OSError) as err:
             logger.error('Error occurred when write timeline summary file: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
     @staticmethod
     def _update_num_of_streams(timeline, stream_count_dict):
@@ -733,6 +733,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
     _output_op_execute_time_file_path = "gpu_op_execute_timestamp_{}.txt"
     _output_activity_execute_time_file_path = "activity_execute_timestamp_{}.txt"
     _output_gpu_activity_info_file_path = "gpu_activity_data_{}.csv"
+    _step_trace_original_filename = 'step_trace_profiling_{}.txt'
     _activity_keys_list = []
 
     def __init__(self, profiling_dir, device_id):
@@ -811,7 +812,12 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         # Generate step time.
         factor_start_time_uint_to_duration = 1e-3
         self._set_step_start_and_end_op_name(timeline_list)
-        step_time_list = self._get_step_time_list(timeline_list, factor_start_time_uint_to_duration)
+        # Fit gpu kernel async launch solution.
+        if self.is_gpu_kernel_async_launch():
+            step_time_list = self._get_step_time_list_from_step_trace()
+        else:
+            step_time_list = self._get_step_time_list(timeline_list, factor_start_time_uint_to_duration)
+
         # Add Scope Name.
         default_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "Default",
                                                                       factor_start_time_uint_to_duration)
@@ -846,7 +852,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                 gpu_start_time = int(lines[1].strip().split(':')[-1])
         except (IOError, OSError) as err:
             logger.error(f'Error occurred when read {start_time_file_path}: {err}')
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
         time_diff = gpu_start_time - host_monotonic_start_time
         for idx, time_item in enumerate(timeline_list):
@@ -868,7 +874,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                         op_timeline_list.append(line_list)
         except (IOError, OSError) as err:
             logger.error('Error occurred when load operator timeline data intermediate file: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
         return op_timeline_list
 
@@ -892,7 +898,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                     activity_timeline_list.append(line_list)
         except (IOError, OSError) as err:
             logger.error('Error occurred when load activity timeline data intermediate file: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
         return activity_timeline_list
 
@@ -934,6 +940,54 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                 return True
         return False
 
+    def _get_step_time_list_from_step_trace(self):
+        """Produce the time of each step based on step_trace_profiling file."""
+        # Record the time of each step.
+        step_time_list = []
+        step_start_op_name = []
+        step_end_op_name = []
+        step_num = 1
+        tid = "Steps"
+        step_trace_profiling_path = self._get_and_validate_path(
+            self._step_trace_original_filename
+        )
+
+        try:
+            with open(step_trace_profiling_path, 'r') as f_obj:
+                for line in f_obj:
+                    line = line.strip().split()
+                    step_start_op_name.append(line[0].split(',')[0])
+                    step_end_op_name.append(line[3].split(',')[0])
+                    cur_step_start_time = float(line[0].split(',')[1])
+                    cur_step_end_time = float(line[3].split(',')[1])
+                    # convert duration time unit from ns to us.
+                    cur_step_duration_time = (cur_step_end_time - cur_step_start_time) / 1e3
+                    step_time_item = [str(step_num), tid, cur_step_start_time, cur_step_duration_time]
+                    step_time_list.append(step_time_item)
+                    step_num += 1
+        except (IOError, OSError) as err:
+            logger.error(f'Error occurred when read {step_trace_profiling_path}: {err}')
+            raise ProfilerIOException()
+
+        return step_time_list
+
+    def is_gpu_kernel_async_launch(self):
+        """Recognize the solution that launch the gpu kernel async."""
+        step_trace_profiling_path = self._get_and_validate_path(
+            self._step_trace_original_filename
+        )
+        try:
+            with open(step_trace_profiling_path, 'r') as f_obj:
+                line = next(f_obj)
+                first_string = line.strip().split()[0]
+                # the data format of launch the gpu kernel async is "Default/op1,160123 op-name"
+                # otherwise, the data format is "Default/op1 160123,12 "
+                return bool(len(first_string.split(',')) == 2)
+        except (IOError, OSError) as err:
+            logger.error(f'Error occurred when read {step_trace_profiling_path}: {err}')
+            raise ProfilerIOException()
+
+
 class AscendTimelineGenerator(BaseTimelineGenerator):
     """Generate ascend Timeline data from file."""
     _display_filename = 'ascend_timeline_display_{}.json'
@@ -964,7 +1018,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                         timeline_list.append(line_list)
         except (IOError, OSError) as err:
             logger.error('Error occurred when read timeline intermediate file: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
         return timeline_list
 
@@ -1085,7 +1139,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                 host_monotonic = int(lines[2].strip().split(':')[1])
         except (IOError, OSError) as err:
             logger.error('Error occurred when read host_start.log: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
         try:
             with open(dev_start_file_path) as f_obj:
                 lines = f_obj.readlines()
@@ -1093,7 +1147,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                 dev_cntvct = int(lines[2].strip().split(':')[1])
         except (IOError, OSError) as err:
             logger.error('Error occurred when read dev_start.log: %s', err)
-            raise ProfilerIOException
+            raise ProfilerIOException()
 
         factor_ns_to_ms = 1e-6
         factor_ten_ns_to_ns = 10

@@ -31,6 +31,7 @@
 #include "tools/converter/parser/tflite/tflite_inputs_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
 
+using mindspore::lite::converter::FmkType_TFLITE;
 namespace mindspore::lite {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
@@ -50,9 +51,9 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const std::st
   return tflite::UnPackModel(tflite_model_buf_);
 }
 
-FuncGraphPtr TfliteModelParser::Parse(const converter::Flags &flag) {
-  auto model_file = flag.modelFile;
-  quant_type_ = flag.quantType;
+FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters &flag) {
+  auto model_file = flag.model_file_;
+  quant_type_ = flag.quant_type_;
   // load graph
   tflite_model_ = ReadTfliteModel(model_file);
   if (tflite_model_ == nullptr) {
@@ -425,9 +426,14 @@ STATUS TfliteModelParser::ConvertGraphInputs() {
     }
     auto parameter = res_graph_->add_parameter();
     const auto &tensor = tflite_subgraph->tensors.at(tflite_graph_input);
-    std::vector<int64_t> shape_vector;
-    (void)std::transform(tensor->shape.begin(), tensor->shape.end(), std::back_inserter(shape_vector),
-                         [](const int32_t &value) { return static_cast<int64_t>(value); });
+    std::vector<int64_t> shape_vector = ConverterContext::GetInstance()->GetGraphInputTensorShape(tensor->name);
+    if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape_vector.empty()) {
+      MS_LOG(WARNING) << "Can not find name in map. name is " << tensor->name;
+    }
+    if (shape_vector.empty()) {
+      (void)std::transform(tensor->shape.begin(), tensor->shape.end(), std::back_inserter(shape_vector),
+                           [](const int32_t &value) { return static_cast<int64_t>(value); });
+    }
     auto dtype = GetTfliteDataType(tensor->type);
     auto abstract_tensor = CreateTensorAbstract(shape_vector, dtype);
     if (abstract_tensor == nullptr) {
@@ -628,5 +634,5 @@ int TfliteModelParser::Tflite2AnfAdjust(const std::set<FuncGraphPtr> &all_func_g
   return RET_OK;
 }
 
-REG_MODEL_PARSER(TFLITE, LiteModelParserCreator<TfliteModelParser>)
+REG_MODEL_PARSER(FmkType_TFLITE, LiteModelParserCreator<TfliteModelParser>)
 }  // namespace mindspore::lite

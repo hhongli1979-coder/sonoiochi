@@ -192,6 +192,9 @@ class PrimLib:
         'UnPadAkg': Prim(OPAQUE),
         'PadAkg': Prim(OPAQUE),
         'Conv2D': Prim(OPAQUE),
+        'CReal': Prim(ELEMWISE),
+        'CImag': Prim(ELEMWISE),
+        'Complex': Prim(ELEMWISE),
     }
 
     default_primtive = Prim(UNKNOWN)
@@ -320,8 +323,8 @@ class Operator:
 
     def __str__(self):
         args = ', '.join([str(t) for t in self.all_inputs])
-        expr = "%s = %s.%s(%s)" % (
-            str(self.output), self.prim, self.output.dtype, args)
+        expr = "%s = %s.%s(%s) id:%s" % (
+            str(self.output), self.prim, self.output.dtype, args, id(self))
         return expr if not self.attrs else '%s // %s' % (expr, str(self.attrs))
 
     def __repr__(self):
@@ -331,12 +334,13 @@ class Operator:
 class Graph:
     """Graph"""
 
-    def __init__(self, name, ops, stitch_info=None):
+    def __init__(self, name, ops, stitch_info=None, recompute_ops=None):
         self.name = name
         self.ops = ops  # in topo order, can not use set
         self.inputs = []
         self.outputs = []
         self.stitch_info = stitch_info
+        self.recompute_ops = recompute_ops
 
     def set_processor(self, processor):
         """Set processor"""
@@ -465,6 +469,7 @@ class GraphVisitor:
             for i in range(len(graph.ops)-1, -1, -1):
                 self.visit(graph.ops[i])
 
+
 class AlignShape(GraphVisitor):
     """Align shape"""
 
@@ -482,6 +487,7 @@ class AlignShape(GraphVisitor):
                     align_dim = len(t.shape)
             if align_dim > out_dim:
                 op.output.shape = [1] * (align_dim - out_dim) + op.output.shape
+
 
 class AddControlBuddy(GraphVisitor):
     """Add control buddy"""

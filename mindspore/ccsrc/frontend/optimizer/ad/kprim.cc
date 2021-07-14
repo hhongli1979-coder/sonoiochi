@@ -120,7 +120,7 @@ void ExportBpropToMindIR(const PrimitivePtr &prim, const FuncGraphPtr &func_grap
     return;
   }
   std::ofstream fout(bprop_mindir_realpath.value());
-  mind_ir::ModelProto fg_model = GetBinaryProto(func_graph);
+  mind_ir::ModelProto fg_model = GetBinaryProto(func_graph, false);
   if (!fg_model.SerializeToOstream(&fout)) {
     MS_LOG(WARNING) << "Failed to cache the bprop of op \"" << prim->name() << "\" to file \""
                     << bprop_mindir_realpath.value() << "\".";
@@ -326,6 +326,11 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     MS_LOG(EXCEPTION) << "Failed convert " << prim->name()
                       << " prim bprop function to J expanded func graph. NodeInfo: "
                       << trace::GetDebugInfo(bprop_fg->debug_info());
+  }
+  if (lift_fv_before_grad && IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
+    // Inline fprop_switch before renormalize;
+    expanded_fg->set_flag(FUNC_GRAPH_FLAG_FORCE_INLINE, true);
+    MS_LOG(DEBUG) << "set force_inline for fg: " << expanded_fg->ToString();
   }
 
   return expanded_fg;

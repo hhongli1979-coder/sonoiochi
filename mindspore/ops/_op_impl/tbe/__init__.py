@@ -337,6 +337,8 @@ from .inplace_update import _inplace_update_tbe
 from .splitv import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
 from .lin_space import _lin_space_tbe
+from .diag import _diag_tbe
+from .diag_part import _diag_part_tbe
 from .matrix_diag import _matrix_diag_tbe
 from .matrix_diag_part import _matrix_diag_part_tbe
 from .matrix_set_diag import _matrix_set_diag_tbe
@@ -377,3 +379,10 @@ from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .selu import _selu_tbe
 from .centralization import _centralization_tbe
+from .exp_ds import _exp_ds_tbe
+from .log_ds import _log_ds_tbe
+from .neg_ds import _neg_ds_tbe
+from .not_equal_ds import _not_ds_equal_tbe
+from .reciprocal_ds import _reciprocal_ds_tbe
+from .ctc_loss_v2 import _ctc_loss_v2_tbe
+from .ctc_loss_v2_grad import _ctc_loss_v2_grad_tbe

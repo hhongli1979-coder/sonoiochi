@@ -21,7 +21,7 @@ namespace ps {
 namespace core {
 bool FileConfiguration::Initialize() {
   if (!CommUtil::IsFileExists(file_path_)) {
-    MS_LOG(ERROR) << "The file path:" << file_path_ << " is not exist.";
+    MS_LOG(INFO) << "The file path:" << file_path_ << " is not exist.";
     return false;
   }
 
@@ -42,7 +42,7 @@ std::string FileConfiguration::Get(const std::string &key, const std::string &de
     MS_LOG(WARNING) << "The key:" << key << " is not exist.";
     return defaultvalue;
   }
-  std::string res = js.at(key);
+  std::string res = js.at(key).dump();
   return res;
 }
 

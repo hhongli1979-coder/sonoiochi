@@ -25,6 +25,7 @@
 #include "pybind_api/api_register.h"
 #include "utils/log_adapter.h"
 #include "utils/utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace profiler {
@@ -210,7 +211,10 @@ std::string GetKernelFuncName(std::string kernel_name) {
   return kernel_name.substr(func_name_begin_iter);
 }
 
-std::shared_ptr<GPUProfiler> &GPUProfiler::GetInstance() { return profiler_inst_; }
+std::shared_ptr<GPUProfiler> &GPUProfiler::GetInstance() {
+  MS_EXCEPTION_IF_NULL(profiler_inst_);
+  return profiler_inst_;
+}
 
 void GPUProfiler::SyncEnable(const bool enable_flag) {
   MS_LOG(INFO) << "GPU Profiler synchronous enable flag:" << enable_flag;
@@ -432,6 +436,10 @@ void GPUProfiler::OpDataProducerBegin(const std::string op_name, void *stream) {
     op_cupti_time_start_ = GetCUPTITimeStamp();
   }
   SetRunTimeData(op_name, stream);
+
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    RecordOneStepStartEndInfo(op_name);
+  }
 }
 
 void GPUProfiler::OpDataProducerEnd() {
@@ -487,8 +495,7 @@ void GPUProfiler::SaveProfileData() {
   if (profile_data_path_.empty()) {
     MS_LOG(WARNING) << "Profile data path is empty, skip save profile data.";
   } else {
-    GpuDataSaver dataSaver;
-    dataSaver.SetStepTraceOpName(step_trace_op_name);
+    GpuDataSaver dataSaver(step_trace_op_name_, all_step_start_end_info_);
     dataSaver.ParseOpInfo(op_info_map_);
     dataSaver.ParseEvent(events_);
     dataSaver.WriteFile(profile_data_path_, base_time_);
@@ -520,7 +527,12 @@ void CUPTIAPI ActivityAllocBuffer(uint8_t **buffer, size_t *size, size_t *maxNum
 
 void CUPTIAPI ActivityProcessBuffer(CUcontext ctx, uint32_t streamId, uint8_t *buffer, size_t size, size_t validSize) {
   PROFILER_ERROR_IF_NULLPTR(buffer);
-  GPUProfiler::GetInstance()->ProcessBuffer(ctx, streamId, buffer, size, validSize);
+  auto gpu_profiler_inst = GPUProfiler::GetInstance();
+  if (gpu_profiler_inst == nullptr) {
+    MS_LOG(ERROR) << "GPU profiler instance is nullptr";
+    return;
+  }
+  gpu_profiler_inst->ProcessBuffer(ctx, streamId, buffer, size, validSize);
 }
 
 void ProcessActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record, CUpti_ActivityMemcpy *memcpy) {
@@ -670,9 +682,10 @@ void GPUProfiler::HandleActivityRecord(CUpti_Activity *record) {
   AddEvent(std::move(profilingData));
 }
 
-void GPUProfiler::SetStepTraceOpName(ProfilingTraceInfo trace_op_name) { step_trace_op_name = trace_op_name; }
+void GPUProfiler::SetStepTraceOpName(ProfilingTraceInfo trace_op_name) { step_trace_op_name_ = trace_op_name; }
 
 void GPUProfiler::RegisterProfilingOp(std::shared_ptr<ProfilingOp> node) {
+  PROFILER_ERROR_IF_NULLPTR(node);
   if (profiling_op_.find(node->Name()) != profiling_op_.end()) {
     return;
   }
@@ -681,6 +694,8 @@ void GPUProfiler::RegisterProfilingOp(std::shared_ptr<ProfilingOp> node) {
 }
 
 void CUPTIAPI GPUProfiler::AllocBuffer(uint8_t **buffer, size_t *size, size_t *maxNumRecords) {
+  PROFILER_ERROR_IF_NULLPTR(size);
+  PROFILER_ERROR_IF_NULLPTR(maxNumRecords);
   int stat = posix_memalign(reinterpret_cast<void **>(buffer), ALIGN_SIZE, BUF_SIZE);
   if (stat) {
     MS_LOG(ERROR) << "Out of memory, activity buffer alloc failed.";

@@ -94,11 +94,19 @@ class Primitive(Primitive_):
 
     def add_prim_attr(self, name, value):
         """
-        Adds primitive attribute.
+        Add primitive attribute.
 
         Args:
             name (str): Attribute Name.
             value (Any): Attribute value.
+
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a = a.add_prim_attr("attr",1)
+            >>> out = a.attrs["attr"]
+            >>> print(out)
+            1
         """
         self.__dict__[name] = value
         self.attrs[name] = value
@@ -107,10 +115,17 @@ class Primitive(Primitive_):
 
     def del_prim_attr(self, name):
         """
-        Del primitive attribute.
+        Delete primitive attribute.
 
         Args:
             name (str): Attribute Name.
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a = a.add_prim_attr("attr",1)
+            >>> a = a.del_prim_attr("attr")
+            >>> a.attrs
+            {'input_names': ['x', 'y'], 'output_names' : ['output']}
         """
         if name in self.__dict__ and name in self.attrs:
             del self.__dict__[name]
@@ -125,9 +140,13 @@ class Primitive(Primitive_):
         Note:
             It is valid only in semi auto parallel.
             In other parallel modes, please set it to be 0.
-
         Args:
-            stage (int): The stage id for the current operation
+            stage (int): The stage id for the current operation.
+        Examples:
+            >>> from mindspore.ops import operations as P
+            >>> add = P.Add()
+            >>> print(add.set_stage(0))
+            Prim[Add]<stage=0>
         """
         self.add_prim_attr("stage", stage)
         return self
@@ -142,14 +161,19 @@ class Primitive(Primitive_):
 
         Args:
             strategy (tuple): Strategy describes the distributed parallel mode of the current primitive.
+        Examples:
+            >>> from mindspore.ops import operations as P
+            >>> add = P.Add()
+            >>> print(add.shard(((1, 1), (1, 1))))
+            Prim[Add]<strategy=((1, 1), (1, 1))>
         """
         mode = context.get_auto_parallel_context("parallel_mode")
         if strategy is not None:
             if not isinstance(strategy, tuple):
-                raise TypeError('strategy must be tuple type.')
+                raise TypeError(f'strategy must be tuple type, but got:{type(strategy)}')
             for ele in strategy:
                 if not isinstance(ele, tuple):
-                    raise TypeError('The element of strategy must be tuple type.')
+                    raise TypeError(f'The element of strategy must be tuple type, but got:{type(ele)}')
         if not _is_in_auto_parallel_mode() and strategy:
             logger.warning(f"The shard strategy {strategy} of {self.name} is not valid in {mode}. "
                            f"Please use semi auto or auto parallel mode.")
@@ -165,6 +189,12 @@ class Primitive(Primitive_):
 
         Args:
             instance_name (str): Instance name of primitive operator set by user.
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a.set_prim_instance_name("add")
+            >>> a.instance_name
+            'add'
         """
         self.set_instance_name(instance_name)
         self.instance_name = instance_name
@@ -188,8 +218,8 @@ class Primitive(Primitive_):
 
         Returns:
             A tuple consisting of two elements.
-            The first element means if the primitive can be calculated in compiling stage
-            the second element is calculated result .
+            The first element means if the primitive can be calculated in compiling stage,
+            the second element is calculated result.
 
         Examples:
             >>> class AddN(Primitive):
@@ -206,7 +236,7 @@ class Primitive(Primitive_):
             >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
             >>> output = addn.check_elim((input_x,))
             >>> print(output)
-            (True, Tensor(shape = [3], dtype = Float32, value = [1.0000000e+00,2.0000000e+00，3.0000000e+00]))
+            (True, Tensor(shape = [3], dtype = Float32, value = [1.0000000e+00,2.0000000e+00,3.0000000e+00]))
     """
         return (False, None)
 
@@ -234,11 +264,19 @@ class Primitive(Primitive_):
 
     def init_prim_io_names(self, inputs, outputs):
         """
-        Initializes the name of inputs and outputs of Tensor or attributes.
+        Initialize the name of inputs and outputs of Tensor or attributes.
 
         Args:
             inputs (list[str]): list of inputs names.
             outputs (list[str]): list of outputs names.
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a.init_prim_io_names(["x","y"],["sum"])
+            >>> a.input_names
+            ['x','y']
+            >>> a.output_names
+            ['sum']
         """
         # for checking para names with kernel implementation
         self.add_prim_attr("input_names", inputs)
@@ -263,6 +301,12 @@ class Primitive(Primitive_):
 
         Args:
             mode (bool): Specifies whether the primitive is recomputed. Default: True.
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a = a.recompute()
+            >>> a.recompute
+            True
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise TypeError("Recompute is not supported in pynative mode currently.")

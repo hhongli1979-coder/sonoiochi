@@ -1653,16 +1653,16 @@ def flip(m, axis=None):
         >>> A = np.arange(8.0).reshape((2,2,2))
         >>> output = np.flip(A)
         >>> print(output)
-        [[[7, 6],
-        [5, 4]],
-        [[3, 2],
-        [1, 0]]]
+        [[[7. 6]
+        [5. 4]]
+        [[3. 2]
+        [1. 0]]]
         >>> output = np.flip(A, (0, 2))
         >>> print(output)
-        [[[5, 4],
-        [7, 6]],
-        [[1, 0],
-        [3, 2]]]
+        [[[5. 4]
+        [7. 6]]
+        [[1. 0]
+        [3. 2]]]
     """
     _check_input_tensor(m)
     ndim = F.rank(m)
@@ -1707,10 +1707,10 @@ def flipud(m):
         >>> A = np.arange(8.0).reshape((2,2,2))
         >>> output = np.flipud(A)
         >>> print(output)
-        [[[4., 5.],
-        [6., 7.]],
-        [[0., 1.],
-        [2., 3.]]]
+        [[[4. 5.]
+        [6. 7.]]
+        [[0. 1.]
+        [2. 3.]]]
     """
     return flip(m, 0)
 
@@ -1740,10 +1740,10 @@ def fliplr(m):
         >>> A = np.arange(8.0).reshape((2,2,2))
         >>> output = np.fliplr(A)
         >>> print(output)
-        [[[2., 3.],
-        [0., 1.]],
-        [[6., 7.],
-        [4., 5.]]]
+        [[[2. 3.]
+        [0. 1.]]
+        [[6. 7.]
+        [4. 5.]]]
     """
     return flip(m, 1)
 
@@ -1825,6 +1825,8 @@ def _check_indices(dims, indices, mode, allow_negative_index=True):
         _raise_unimplemented_error('"raise" mode is not implemented')
     if mode == 'wrap':
         return _mod(indices, F.fill(mstype.float32, shape, dims)).astype(dtype)
+    if mode != 'clip':
+        _raise_value_error('invalid mode. Expected "raise", "wrap", or "clip"')
     zeros = F.fill(dtype, shape, 0)
     clipped = F.select(out_of_lowerbounds, zeros, indices)
     clipped = F.select(out_of_upperbounds, upperbounds, clipped)
@@ -2093,7 +2095,7 @@ def _get_grid(shape):
 def choose(a, choices, mode='clip'):
     """
     Construct an array from an index array and a list of arrays to choose from.
-    Given an “index” array `a`` of integers and a sequence of n arrays (choices),
+    Given an “index” array `a` of integers and a sequence of n arrays (choices),
     `a` and each choice array are first broadcast, as necessary, to arrays of a
     common shape; calling these `Ba` and `Bchoices[i], i = 0,…,n-1` we have that,
     necessarily, ``Ba.shape == Bchoices[i].shape`` for each `i`. Then, a new array
@@ -2179,6 +2181,7 @@ def choose(a, choices, mode='clip'):
     else:
         choices = _to_tensor(choices)
         shape_choice = _infer_out_shape(F.shape(a), F.shape(choices)[1:])
+        choices = F.reshape(choices, choices.shape[:1] + _add_unit_axes(choices.shape[1:], len(shape_choice)))
         choices = broadcast_to(choices, (F.shape(choices)[0],) + shape_choice)
 
     if F.rank(a) == 0 or F.rank(choices) == 0:
@@ -2236,6 +2239,7 @@ def array_str(a):
 
     Note:
         Numpy argument `max_line_width`, `precision` and `suppress_small` are not supported.
+        Graph mode dose not support the function.
 
     Args:
         a (Tensor): Input data.

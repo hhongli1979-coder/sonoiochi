@@ -20,9 +20,13 @@
 #include "actor/iomgr.h"
 
 namespace mindspore {
+ActorBase::ActorBase() : actorPolicy(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
 
 ActorBase::ActorBase(const std::string &name)
     : actorPolicy(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+
+ActorBase::ActorBase(const std::string &name, ActorThreadPool *pool)
+    : actorPolicy(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions(), pool_(pool) {}
 
 ActorBase::~ActorBase() {}
 
@@ -63,9 +67,10 @@ int ActorBase::EnqueMessage(std::unique_ptr<MessageBase> &&msg) { return actorPo
 
 void ActorBase::Quit() {
   Finalize();
-  actorPolicy->Terminate(this);
   // lock at spawn(), unlock here.
   waiterLock.unlock();
+
+  actorPolicy->Terminate(this);
 }
 
 void ActorBase::Run() {

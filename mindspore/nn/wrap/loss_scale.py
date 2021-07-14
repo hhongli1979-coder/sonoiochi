@@ -15,6 +15,7 @@
 """Loss scale cell for loss scale training."""
 import mindspore.context as context
 from mindspore.context import ParallelMode
+from mindspore.parallel._utils import _get_enable_parallel_optimizer
 from .cell_wrapper import TrainOneStepCell
 from ..cell import Cell
 from ...common import Tensor, RowTensor
@@ -29,10 +30,12 @@ reciprocal = P.Reciprocal()
 
 
 @_grad_scale.register("Tensor", "Tensor")
+
 def tensor_grad_scale(scale, grad):
     return grad * F.cast(reciprocal(scale), F.dtype(grad))
 
 @_grad_scale.register("Tensor", "RowTensor")
+
 def tensor_grad_scale_row_tensor(scale, grad):
     return RowTensor(grad.indices,
                      grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)),
@@ -43,10 +46,12 @@ grad_overflow = P.FloatStatus()
 
 
 @_grad_overflow.register("Tensor")
+
 def _tensor_grad_overflow(grad):
     return grad_overflow(grad)
 
 @_grad_overflow.register("RowTensor")
+
 def _tensor_grad_overflow_row_tensor(grad):
     return grad_overflow(grad.values)
 
@@ -68,11 +73,11 @@ class DynamicLossScaleUpdateCell(Cell):
         scale_window (int): Maximum continuous training steps that do not have overflow.
 
     Inputs:
-        - **inputs** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
-        - **label** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
+        - **loss_scale** (Tensor) - The loss scale value during training with shape :math:`()`.
+        - **overflow** (bool) - Whether the overflow occurs or not.
 
     Outputs:
-        Tensor, a scalar Tensor with shape :math:`()`.
+        bool, the input `overflow`.
 
     Raises:
         TypeError: If dtype of `inputs` or `label` is neither float16 nor float32.
@@ -160,6 +165,13 @@ class FixedLossScaleUpdateCell(Cell):
 
     Args:
         loss_scale_value (float): Initializes loss scale.
+
+    Inputs:
+        - **loss_scale** (Tensor) - The loss scale value during training with shape :math:`()`, that will be ignored.
+        - **overflow** (bool) - Whether the overflow occurs or not.
+
+    Outputs:
+        bool, the input `overflow`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -328,7 +340,11 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
     def set_sense_scale(self, sens):
         """
         If the user has set the sens in the training process and wants to reassign the value, he can call
-        this function again to make modification, and sens needs to be of type Tensor."""
+        this function again to make modification, and sens needs to be of type Tensor.
+
+        Inputs:
+            - **sens** (Tensor) - The new sense whose shape and type are the same with original `scale_sense`.
+        """
         if self.scale_sense and isinstance(sens, Tensor):
             self.scale_sense.set_data(sens)
         else:
@@ -343,15 +359,15 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         overflow in the process of gradient calculation. In this case, pre_cond should be the output of the loss
         function, and compute_input should be the input of gradients-computing function.
 
-        Args:
-            pre_cond(object): A precondition for starting overflow detection. It determines the executing order of
-                overflow state clearing and prior processions. It makes sure that the function 'start_overflow' clears
-                status after finishing the process of precondition.
-            compute_input(object): The input of subsequent process. Overflow detection should be performed on a certain
-                computation. Set `compute_input` as the input of the computation, to ensure overflow status is cleared
-                before executing the computation.
+        Inputs:
+            - **pre_cond** (Tensor) - A precondition for starting overflow detection. It determines the executing order
+              of overflow state clearing and prior processions. It makes sure that the function 'start_overflow'
+              clears status after finishing the process of precondition.
+            - **compute_input** (object) - The input of subsequent process. Overflow detection should be performed on a
+              certain computation. Set `compute_input` as the input of the computation, to ensure overflow status is
+              cleared before executing the computation.
 
-        Returns:
+        Outputs:
             Tuple[object, object], the first value is False for GPU backend, while it is a instance of
             NPUAllocFloatStatus for other backend. The status is used to detect overflow during overflow detection.
             The second value is the same as the input of `compute_input`, but contains some information about the
@@ -373,12 +389,13 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
         Get overflow results after executing the target process for overflow detection.
 
-        Args:
-            status(object): A status instance used to detect the overflow.
-            compute_output: Overflow detection should be performed on a certain computation. Set `compute_output` as
-                the output of the computation, to ensure overflow status is acquired before executing the computation.
+        Inputs:
+            - **status** (object) - A status instance used to detect the overflow.
+            - **compute_output** - Overflow detection should be performed on a certain computation. Set `compute_output`
+              as the output of the computation, to ensure overflow status is acquired before executing the
+              computation.
 
-        Returns:
+        Outputs:
             bool, whether the overflow occurs or not.
         """
         if not self.gpu_target:
@@ -405,12 +422,109 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         """
         Calculate loss scale according to the overflow.
 
-        Args:
-            overflow(bool): Whether the overflow occurs or not.
+        Inputs:
+            - **overflow** (bool) - Whether the overflow occurs or not.
 
-        Returns:
+        Outputs:
             bool, overflow value.
         """
         if self.loss_scaling_manager is not None:
             return self.loss_scaling_manager(self.scale_sense, overflow)
         return overflow
+
+
+grad_scale = C.MultitypeFuncGraph("grad_scale")
+shard_grad_scale = C.MultitypeFuncGraph("shard_grad_scale")
+reciprocal = P.Reciprocal()
+
+
+@grad_scale.register("Tensor", "Tensor", "Tensor")
+def tensor_grad_scale_pipeline(scale, grad, accu_grad):
+    accu_grad = F.depend(accu_grad, grad)
+    new_grad = accu_grad * reciprocal(scale)
+    accu_grad = F.depend(accu_grad, new_grad)
+    zeros = F.tensor_mul(accu_grad, 0.0)
+    new_grad = F.depend(new_grad, F.assign(accu_grad, zeros))
+    return new_grad
+
+
+@shard_grad_scale.register("Tensor", "Tensor", "Tensor")
+def tensor_shard_grad_scale_pipeline(scale, grad, accu_grad):
+    new_grad = grad * reciprocal(scale)
+    accu_grad = F.depend(accu_grad, new_grad)
+    new_grad = F.depend(new_grad, F.assign(accu_grad, F.zeros_like(accu_grad)))
+    return new_grad
+
+
+class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
+    """
+    Append an optimizer to the training network after that the construct
+    function can be called to create the backward graph.
+
+    Args:
+        network (Cell): The training network. Note that loss function should have been added.
+        optimizer (Optimizer): Optimizer for updating the weights.
+        scale_sense (Cell): Cell to do the loss scale.
+    """
+    def __init__(self, network, optimizer, scale_sense):
+        super(_TrainPipelineWithLossScaleCell, self).__init__(network, optimizer, sens=None)
+        self.network = network
+        self.network.add_flags(defer_inline=True)
+        self.weights = optimizer.parameters
+        self.accu_grads = self.weights.clone(prefix="accu_grads", init="zeros")
+        self.optimizer = optimizer
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        self.grad_reducer = F.identity
+        self.degree = 1
+        self.cast = P.Cast()
+        self.alloc_status = P.NPUAllocFloatStatus()
+        self.get_status = P.NPUGetFloatStatus()
+        self.clear_before_grad = P.NPUClearFloatStatus()
+        self.reduce_sum = P.ReduceSum(keep_dims=False)
+        self.base = Tensor(1, mstype.float32)
+        self.less_equal = P.LessEqual()
+        self.hyper_map = C.HyperMap()
+        self.reshape = P.Reshape()
+        self.loss_scaling_manager = None
+        if isinstance(scale_sense, Cell):
+            self.loss_scaling_manager = scale_sense
+            self.scale_sense = Parameter(Tensor(scale_sense.get_loss_scale(), dtype=mstype.float32),
+                                         name="scale_sense")
+        elif isinstance(scale_sense, Tensor):
+            if scale_sense.shape == (1,) or scale_sense.shape == ():
+                self.scale_sense = Parameter(scale_sense, name='scale_sense')
+            else:
+                raise ValueError("The shape of scale_sense must be (1,) or (), but got {}".format(scale_sense.shape))
+        else:
+            raise TypeError("The scale_sense must be Cell or Tensor, but got {}".format(type(scale_sense)))
+        self.opt_shard = _get_enable_parallel_optimizer()
+
+    def construct(self, *inputs):
+        weights = self.weights
+        loss = self.network(*inputs)
+        scaling_sens = self.scale_sense
+        init = self.alloc_status()
+        status_clear = self.clear_before_grad(init)
+        scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+        grads = self.grad(self.network, weights)(*inputs, scaling_sens_filled)
+        init = F.depend(init, grads)
+        get_status = self.get_status(init)
+        init = F.depend(init, get_status)
+        flag_sum = self.reduce_sum(init, (0,))
+        loss = F.depend(loss, status_clear)
+        if self.opt_shard:
+            grads = self.grad_reducer(grads)
+            grads = self.hyper_map(F.partial(shard_grad_scale, scaling_sens * self.degree), grads, self.accu_grads)
+        else:
+            accu_grads = self.grad_reducer(self.accu_grads)
+            grads = self.hyper_map(F.partial(grad_scale, scaling_sens * self.degree), grads, accu_grads)
+        cond = self.less_equal(self.base, flag_sum)
+        overflow = cond
+        if self.loss_scaling_manager is not None:
+            overflow = self.loss_scaling_manager(self.scale_sense, cond)
+        if overflow:
+            succ = False
+        else:
+            succ = self.optimizer(grads)
+        ret = (loss, overflow, scaling_sens)
+        return F.depend(ret, succ)

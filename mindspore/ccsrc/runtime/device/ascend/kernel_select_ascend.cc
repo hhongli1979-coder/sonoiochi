@@ -355,10 +355,21 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), kernel_node.get());
 }
 
-void SetWeightFormat(const AnfNodePtr &real_input_node, const std::vector<string> &output_format,
-                     const CNodePtr &kernel_node, size_t input_index, bool force_fresh = false) {
+void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format, const CNodePtr &kernel_node,
+                     size_t input_index, bool force_fresh = false) {
   if (real_input_node->isa<CNode>() || AnfAlgo::OutputAddrExist(real_input_node, 0)) {
     return;
+  }
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool disable_convert = real_input_node->isa<Parameter>() || real_input_node->isa<ValueNode>();
+  if (disable_convert && context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK)) {
+    disable_convert =
+      trans::kTransFormatMapOfHostToDevice.find(output_format[0]) == trans::kTransFormatMapOfHostToDevice.end();
+  }
+  // if not find in host convert format map means the host has not registered the convert function of this format
+  if (output_format[0] != kOpFormat_DEFAULT && disable_convert) {
+    output_format = {AnfAlgo::GetOutputFormat(real_input_node, 0)};
   }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   // we set special device info of a input tensor.
@@ -427,11 +438,6 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
     }
     auto refresh_format = selected_kernel_info->GetInputFormat(input_index);
     std::vector<std::string> output_format = {refresh_format};
-    // if not find in host convert format map means the host has not registered the convert function of this format
-    if (trans::kTransFormatMapOfHostToDevice.find(refresh_format) == trans::kTransFormatMapOfHostToDevice.end() &&
-        refresh_format != kOpFormat_DEFAULT) {
-      output_format = {AnfAlgo::GetOutputFormat(real_input_node, 0)};
-    }
     SetWeightFormat(real_input_node, output_format, kernel_node, input_index);
   }
 }

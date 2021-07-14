@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 #if defined(_WIN32) || defined(_WIN64)
 #undef HAVE_STDDEF_H
@@ -182,13 +183,12 @@ Status CropAndResize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
 
 /// \brief Returns rotated image
 /// \param input: Tensor of shape <H,W,C> or <H,W> and any OpenCv compatible type, see CVTensor.
-/// \param fx: rotation center x coordinate
-/// \param fy: rotation center y coordinate
+/// \param center: rotation center
 /// \param degree: degree to rotate
 /// \param expand: if reshape is necessary
 /// \param output: rotated image of same input type.
-Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float fx, float fy, float degree,
-              InterpolationMode interpolation = InterpolationMode::kNearestNeighbour, bool expand = false,
+Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> center,
+              float degree, InterpolationMode interpolation = InterpolationMode::kNearestNeighbour, bool expand = false,
               uint8_t fill_r = 0, uint8_t fill_g = 0, uint8_t fill_b = 0);
 
 /// \brief Returns Normalized image
@@ -299,6 +299,12 @@ Status RgbaToRgb(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 /// \return Status code
 Status RgbaToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 
+/// \brief Take in a 3 channel image in RBG to BGR
+/// \param[in] input The input image
+/// \param[out] output The output image
+/// \return Status code
+Status RgbToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
+
 /// \brief Take in a 3 channel image in RBG to GRAY
 /// \param[in] input The input image
 /// \param[out] output The output image
@@ -332,6 +338,25 @@ Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 Status GaussianBlur(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t kernel_size_x,
                     int32_t kernel_size_y, float sigma_x, float sigma_y);
 
+/// \brief Slice tensor to multiple patches.
+/// \param[in] input Input Tensor
+/// \param[out] output Vector of Output Tensor
+/// \param[in] num_height Number of patches in vertical direction.
+/// \param[in] num_width Number of patches in horizontal direction.
+/// \param[in] slice_mode Mode represents padding or drop.
+/// \param[in] fill_value The value of filled pixel in right and bottom border when padding.
+Status SlicePatches(const std::shared_ptr<Tensor> &input, std::vector<std::shared_ptr<Tensor>> *output,
+                    int32_t num_height, int32_t num_width, SliceMode slice_mode, uint8_t fill_value);
+
+/// \brief Compute patch height and width.
+/// \param[in] input Input CVTensor
+/// \param[out] patch_size Size of patch
+/// \param[in] num_height Number of patches in vertical direction.
+/// \param[in] num_width Number of patches in horizontal direction.
+/// \param[in] slice_mode Mode represents padding or drop.
+Status ComputePatchSize(const std::shared_ptr<CVTensor> &input_cv,
+                        std::shared_ptr<std::pair<int32_t, int32_t>> *patch_size, int32_t num_height, int32_t num_width,
+                        SliceMode slice_mode);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_IMAGE_UTILS_H_

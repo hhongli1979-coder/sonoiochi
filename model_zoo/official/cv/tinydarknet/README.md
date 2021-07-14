@@ -60,13 +60,13 @@ Dataset used can refer to [paper](<https://ieeexplore.ieee.org/abstract/document
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend or GPU processor.
+- Hardware（Ascend/CPU）
+    - Prepare hardware environment with Ascend/CPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information,please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -158,7 +158,9 @@ For more details, please refer the specify script.
     ├── scripts
         ├── run_standalone_train.sh     // shell script for single on Ascend
         ├── run_distribute_train.sh     // shell script for distributed on Ascend
+        ├── run_train_cpu.sh            // shell script for distributed on CPU
         ├── run_eval.sh                 // shell script for evaluation on Ascend
+        ├── run_eval_cpu.sh             // shell script for evaluation on CPU
         ├── run_infer_310.sh            // shell script for inference on Ascend310
     ├── src
         ├── lr_scheduler                //learning rate scheduler
@@ -177,7 +179,8 @@ For more details, please refer the specify script.
     ├── train.py                        // training script
     ├── eval.py                         //  evaluation script
     ├── export.py                       // export checkpoint file into air/onnx
-    ├── imagenet_config.yaml            // parameter configuration
+    ├── imagenet_config.yaml            // imagenet parameter configuration
+    ├── cifar10_config.yaml             // cifar10 parameter configuration
     ├── mindspore_hub_conf.py           // hub config
     ├── postprocess.py                  // postprocess script
 
@@ -227,7 +230,7 @@ For more configuration details, please refer the script `imagenet_config.yaml`.
 - running on Ascend：
 
   ```python
-  bash scripts/run_standalone_train.sh [DEVICE_ID]
+  bash ./scripts/run_standalone_train.sh [DEVICE_ID]
   ```
 
   The command above will run in the background, you can view the results through the file train.log.
@@ -248,6 +251,12 @@ For more configuration details, please refer the script `imagenet_config.yaml`.
 
   The model checkpoint file will be saved in the current folder.
   <!-- The model checkpoint will be saved in the current directory.  -->
+
+- running on CPU
+
+  ```python
+  bash scripts/run_train_cpu.sh [TRAIN_DATA_DIR] [cifar10|imagenet]
+  ```
 
 ### [Distributed Training](#contents)
 
@@ -298,13 +307,55 @@ For more configuration details, please refer the script `imagenet_config.yaml`.
   accuracy:  {'top_1_accuracy': 0.5871979166666667, 'top_5_accuracy': 0.8175280448717949}
   ```
 
+- evaluation on cifar-10 dataset when running on CPU:
+
+  Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "/username/tinydaeknet/train_tinydarknet.ckpt".
+
+  ```python
+  bash scripts/run_eval.sh [VAL_DATA_DIR] [imagenet|cifar10] [CHECKPOINT_PATH]
+  ```
+
+  You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
+
+  ```python
+  # grep "accuracy: " eval.log
+  accuracy:  {'top_5_accuracy': 1.0, 'top_1_accuracy': 0.9829727564102564}
+  ```
+
 ## [Inference process](#contents)
 
 ### Export MindIR
 
+- Export on local
+
 ```shell
 # Ascend310 inference
 python export.py --dataset [DATASET] --file_name [FILE_NAME] --file_format [EXPORT_FORMAT]
+```
+
+- Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start as follows)
+
+```python
+# (1) Upload the code folder to S3 bucket.
+# (2) Click to "create training task" on the website UI interface.
+# (3) Set the code directory to "/{path}/tinydarknet" on the website UI interface.
+# (4) Set the startup file to /{path}/tinydarknet/export.py" on the website UI interface.
+# (5) Perform a or b.
+#     a. setting parameters in /{path}/tinydarknet/default_config.yaml.
+#         1. Set ”enable_modelarts: True“
+#         2. Set “checkpoint_path: ./{path}/*.ckpt”('checkpoint_path' indicates the path of the weight file to be exported relative to the file `export.py`, and the weight file must be included in the code directory.)
+#         3. Set ”file_name: tinydarknet“
+#         4. Set ”file_format：MINDIR“
+#     b. adding on the website UI interface.
+#         1. Add ”enable_modelarts=True“
+#         2. Add “checkpoint_path=./{path}/*.ckpt”('checkpoint_path' indicates the path of the weight file to be exported relative to the file `export.py`, and the weight file must be included in the code directory.)
+#         3. Add ”file_name=tinydarknet“
+#         4. Add ”file_format=MINDIR“
+# (7) Check the "data storage location" on the website UI interface and set the "Dataset path" path (This step is useless, but necessary.).
+# (8) Set the "Output file path" and "Job log path" to your path on the website UI interface.
+# (9) Under the item "resource pool selection", select the specification of a single card.
+# (10) Create your job.
+# You will see tinydarknet.mindir under {Output file path}.
 ```
 
 The parameter does not have the ckpt_file option. Please store the ckpt file according to the path of the parameter `checkpoint_path` in `imagenet_config.yaml`.

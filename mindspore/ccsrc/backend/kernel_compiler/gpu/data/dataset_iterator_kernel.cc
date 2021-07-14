@@ -72,6 +72,7 @@ bool DatasetIteratorKernel::Init(const CNodePtr &kernel_node) {
   if (profiling_enable_) {
     std::string path = profiler_inst->ProfileDataPath();
     profiling_op_ = std::make_shared<GetNextProfiling>(path);
+    MS_EXCEPTION_IF_NULL(profiling_op_);
     profiler_inst->RegisterProfilingOp(profiling_op_);
   }
   return true;
@@ -104,12 +105,7 @@ bool DatasetIteratorKernel::ReadDevice(void **addr, size_t *len) {
         MS_LOG(INFO) << "Waiting for data...(" << repeat << " / 10)";
         continue;
       } else {
-        MS_LOG(ERROR) << "Get data timeout";
-        if (profiling_enable_) {
-          uint64_t end_time_stamp = profiling_op_->GetTimeStamp();
-          profiling_op_->RecordData(queue_size, start_time_stamp, end_time_stamp);
-        }
-        return false;
+        MS_LOG(EXCEPTION) << "Get data timeout";
       }
     }
 

@@ -29,6 +29,18 @@
 
 namespace mindspore {
 namespace parallel {
+const std::set<PrimitivePtr> END_NODE_BLACK_LIST = {prim::kPrimDepend, prim::kPrimTupleGetItem, prim::kPrimAdd,
+                                                    prim::kPrimSoftmaxCrossEntropyWithLogits};
+
+static bool IsInEndNodeBlackList(const CNodePtr &cnode) {
+  for (auto &prim : END_NODE_BLACK_LIST) {
+    if (IsPrimitiveCNode(cnode, prim)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 AnfNodePtr FindAccuGrad(const CNodePtr &cnode) {
   auto pre_node = cnode->input(1);
   while (true) {
@@ -60,10 +72,7 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
   int64_t dev_num = 1;
-  auto attrs_temp = prim->attrs();
   std::vector<Shapes> shape_list = ExtractShape(cnode);
   if (shape_list.empty()) {
     MS_LOG(EXCEPTION) << "Failure:node " << cnode->ToString() << " failed to extract shape";
@@ -80,21 +89,23 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     elements.push_back(MakeValue(input_strategy));
   }
   ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
-  attrs_temp[STRATEGY] = strategy;
-  (void)prim->SetAttrs(attrs_temp);
+  cnode->AddPrimalAttr(STRATEGY, strategy);
 }
 
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter) {
   auto cnode = node_user.first->cast<CNodePtr>();
-  if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag() ||
-      ((IsPrimitiveCNode(node_user.first, prim::kPrimSend) || IsPrimitiveCNode(node_user.first, prim::kPrimDepend)) &&
-       ParallelContext::GetInstance()->enable_parallel_optimizer())) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag()) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && enable_parallel_optimizer) {
     return;
   }
   auto prim = GetCNodePrimitive(cnode);
   if (prim == nullptr) {
-    MS_LOG(WARNING) << cnode->DebugString() << " can not insert _VirtualAssignAd";
+    MS_LOG(WARNING) << cnode->DebugString() << " can not insert _VirtualAssignAdd.";
     return;
   }
   OperatorAttrs attrs;
@@ -154,10 +165,12 @@ void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> 
     auto node_users = node_users_map[node];
     for (auto &temp_user : node_users) {
       auto temp_node = temp_user.first;
+      // Micro virtual operator might be inserted after cast
       if (IsPrimitiveCNode(temp_node, prim::kPrimCast)) {
         temp_node = node_users_map[temp_node].begin()->first;
       }
-      if (IsPrimitiveCNode(temp_node, prim::kPrimMirrorMicroStep)) {
+      if (IsPrimitiveCNode(temp_node, prim::kPrimMirrorMicroStep) ||
+          IsPrimitiveCNode(temp_node, prim::kPrimMicroStepAllGather)) {
         auto node_set = node_users_map[temp_node];
         for (auto &node_user : node_set) {
           InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter);
@@ -182,10 +195,12 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
     auto node_users = node_users_map[parameter];
     for (auto &temp_user : node_users) {
       auto temp_node = temp_user.first;
+      // Micro virtual operator might be inserted after cast
       if (IsPrimitiveCNode(temp_node, prim::kPrimCast)) {
         temp_node = node_users_map[temp_node].begin()->first;
       }
-      if (IsPrimitiveCNode(temp_node, prim::kPrimMirrorMicroStep)) {
+      if (IsPrimitiveCNode(temp_node, prim::kPrimMirrorMicroStep) ||
+          IsPrimitiveCNode(temp_node, prim::kPrimMicroStepAllGather)) {
         auto node_set = node_users_map[temp_node];
         for (auto &node_user : node_set) {
           InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter);
@@ -223,8 +238,9 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
     if (rank_tag2 == nullptr) {
       rank_tag2 = prim2->GetAttr(DEST_RANK);
     }
-    MS_EXCEPTION_IF_NULL(rank_tag1);
-    MS_EXCEPTION_IF_NULL(rank_tag2);
+    if (!rank_tag1 || !rank_tag2) {
+      return false;
+    }
     auto rank1_value = GetValue<int64_t>(rank_tag1);
     auto rank2_value = GetValue<int64_t>(rank_tag2);
     if (rank1_value == rank2_value) {
@@ -347,10 +363,14 @@ PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncG
   auto manager = root->manager();
   for (int64_t i = 0; i <= micro_max; ++i) {
     temp_vec.clear();
-    for (auto &node : node_vector) {
-      auto node_micro = GetMicroBatch(node);
-      if (node_micro == i) {
-        temp_vec.push_back(node);
+    if (!root->has_flag(TRAINING)) {
+      temp_vec = node_vector;
+    } else {
+      for (auto &node : node_vector) {
+        auto node_micro = GetMicroBatch(node);
+        if (node_micro == i) {
+          temp_vec.push_back(node);
+        }
       }
     }
     if (temp_vec.size() <= 1) {
@@ -389,7 +409,7 @@ void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, con
 AnfNodePtr GetPreNode(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+  if (IsInEndNodeBlackList(cnode)) {
     return GetPreNode(cnode->input(1));
   }
   return cnode;
@@ -435,6 +455,21 @@ void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
   }
 }
 
+ValuePtr Micro(const CNodePtr &cnode, NodeUsersMap *node_users_map) {
+  if (cnode->HasPrimalAttr(MICRO)) {
+    return cnode->GetPrimalAttr(MICRO);
+  }
+  auto node_users = (*node_users_map)[cnode];
+  for (auto &node_pair : node_users) {
+    auto user_node = node_pair.first->cast<CNodePtr>();
+    auto micro = Micro(user_node, node_users_map);
+    if (micro) {
+      return micro;
+    }
+  }
+  return nullptr;
+}
+
 void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager) {
   auto node_users_map = manager->node_users();
   for (auto &node : all_nodes) {
@@ -442,18 +477,10 @@ void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (!cnode->HasPrimalAttr(MICRO)) {
-      continue;
-    }
-    auto micro = cnode->GetPrimalAttr(MICRO);
     auto prim = GetCNodePrimitive(node);
     if (prim && prim->HasAttr(PARAMETER_START)) {
-      OperatorAttrs attrs_;
-      auto op = CreatOpInstance(attrs_, prim->name(), "");
-      auto value_node = NewValueNode(op);
-      auto new_prim = GetValueNode(value_node)->cast<PrimitivePtr>();
-      new_prim->SetAttrs(prim->attrs());
-      manager->SetEdge(cnode, 0, value_node);
+      auto micro = Micro(cnode, &node_users_map);
+      cnode->AddPrimalAttr(MICRO, micro);
       cnode->AddPrimalAttr(PARAMETER_START, micro);
     }
   }
@@ -566,10 +593,13 @@ void Reorder(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   std::vector<AnfNodePtr> allreduce_params;
   GetBorderNode(&forward_start, &forward_end, &backward_start, &backward_end, &forward_params, &backward_params,
                 &allreduce_params, root);
-  auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
-  auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
-  MS_EXCEPTION_IF_NULL(micro_size);
-  auto micro_max = GetValue<int64_t>(micro_size);
+  int64_t micro_max = 0;
+  if (root->has_flag(TRAINING)) {
+    auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
+    auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
+    MS_EXCEPTION_IF_NULL(micro_size);
+    micro_max = GetValue<int64_t>(micro_size);
+  }
   auto backward_start_pair = Deduplicate(backward_start, root, micro_max);
   auto backward_end_pair = Deduplicate(backward_end, root, micro_max);
   auto forward_start_pair = Deduplicate(forward_start, root, micro_max);

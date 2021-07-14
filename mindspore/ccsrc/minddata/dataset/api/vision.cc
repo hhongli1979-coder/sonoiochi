@@ -61,10 +61,12 @@
 #include "minddata/dataset/kernels/ir/vision/resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgba_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
-#include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
+#include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
@@ -180,9 +182,6 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
   }
   return std::make_shared<CenterCropOperation>(data_->size_);
 }
-
-// RGB2GRAY Transform Operation.
-std::shared_ptr<TensorOperation> RGB2GRAY::Parse() { return std::make_shared<RgbToGrayOperation>(); }
 
 // Crop Transform Operation.
 struct Crop::Data {
@@ -863,6 +862,12 @@ std::shared_ptr<TensorOperation> ResizeWithBBox::Parse() {
   return std::make_shared<ResizeWithBBoxOperation>(data_->size_, data_->interpolation_);
 }
 
+// RGB2BGR Transform Operation.
+std::shared_ptr<TensorOperation> RGB2BGR::Parse() { return std::make_shared<RgbToBgrOperation>(); }
+
+// RGB2GRAY Transform Operation.
+std::shared_ptr<TensorOperation> RGB2GRAY::Parse() { return std::make_shared<RgbToGrayOperation>(); }
+
 // RgbaToBgr Transform Operation.
 RGBA2BGR::RGBA2BGR() {}
 
@@ -872,6 +877,24 @@ std::shared_ptr<TensorOperation> RGBA2BGR::Parse() { return std::make_shared<Rgb
 RGBA2RGB::RGBA2RGB() {}
 
 std::shared_ptr<TensorOperation> RGBA2RGB::Parse() { return std::make_shared<RgbaToRgbOperation>(); }
+
+// SlicePatches Transform Operation.
+struct SlicePatches::Data {
+  Data(int32_t num_height, int32_t num_width, SliceMode slice_mode, uint8_t fill_value)
+      : num_height_(num_height), num_width_(num_width), slice_mode_(slice_mode), fill_value_(fill_value) {}
+  int32_t num_height_;
+  int32_t num_width_;
+  SliceMode slice_mode_;
+  uint8_t fill_value_;
+};
+
+SlicePatches::SlicePatches(int32_t num_height, int32_t num_width, SliceMode slice_mode, uint8_t fill_value)
+    : data_(std::make_shared<Data>(num_height, num_width, slice_mode, fill_value)) {}
+
+std::shared_ptr<TensorOperation> SlicePatches::Parse() {
+  return std::make_shared<SlicePatchesOperation>(data_->num_height_, data_->num_width_, data_->slice_mode_,
+                                                 data_->fill_value_);
+}
 
 // SoftDvppDecodeRandomCropResizeJpeg Transform Operation.
 struct SoftDvppDecodeRandomCropResizeJpeg::Data {

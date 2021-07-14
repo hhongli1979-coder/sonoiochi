@@ -249,7 +249,10 @@ void Executor::OnEvent(const ExecutorEvent &event) {
 }
 
 void Executor::OnClear() {
-  WorkerJoin();
+  {
+    mindspore::ScopedLongRunning long_running;
+    WorkerJoin();
+  }
   ClearDoneTasks();
 }
 
@@ -372,7 +375,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   // maintain a copy of output vector
   task->outputs_ = *outputs;
   // sync run graph without output tensor(int dataset graph)
-  if (!TensorInVector(outputs)) {
+  if (!TensorInVector(outputs) && !graph->HasPostGraph()) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;
@@ -381,6 +384,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
     if (!IsTaskReady(task)) {
+      ClearDoneTasks();
       pending_tasks_.push_back(task);
       return;
     }

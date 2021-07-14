@@ -43,23 +43,6 @@ constexpr size_t kFusionNodeNumThreshold = 2;
 constexpr auto kOpAttrFusionId = "fusion_id";
 
 #ifdef DEBUG
-std::string GetFusionTypeName(const kernel::FusionType &type) {
-  switch (type) {
-    case kernel::FusionType::COMMREDUCE:
-      return "COMMREDUCE";
-    case kernel::FusionType::SEGMENT:
-      return "SEGMENT";
-    case kernel::FusionType::ELEMWISE:
-      return "ELEMWISE";
-    case kernel::FusionType::CONVLUTION:
-      return "CONVLUTION";
-    case kernel::FusionType::OPAQUE:
-      return "OPAQUE";
-    default:
-      return "OPAQUE";
-  }
-}
-
 void DumpFusionScopeInfo(const kernel::FusionScopeInfo &info) {
   MS_LOG(INFO) << "=== Dump FusionScopeInfo start id: " << info.scope_id;
   for (auto &node : info.input_nodes) {
@@ -69,8 +52,8 @@ void DumpFusionScopeInfo(const kernel::FusionScopeInfo &info) {
     MS_LOG(INFO) << "=== Output: " << node->DebugString();
   }
   for (auto &node : info.compute_nodes) {
-    MS_LOG(INFO) << "=== Compute: (" << node->DebugString() << ")-(" << GetFusionTypeName(AnfAlgo::GetFusionType(node))
-                 << ")";
+    MS_LOG(INFO) << "=== Compute: (" << node->DebugString() << ")-("
+                 << mindspore::kekernel::tbe::GetFusionTypeName(AnfAlgo::GetFusionType(node)) << ")";
   }
   MS_LOG(INFO) << "=== Dump FusionScopeInfo end";
 }
@@ -99,6 +82,14 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
   ValuePtr output_names_v = MakeValue(output_names);
   fusion_op->set_attr("input_names", input_names_v);
   fusion_op->set_attr("output_names", output_names_v);
+  for (auto node : anf_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
+      auto fracz_group = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrFracZGroup);
+      fusion_op->set_attr(kAttrFracZGroup, MakeValue(fracz_group));
+      break;
+    }
+  }
   std::vector<AnfNodePtr> fusion_inputs_list = inputs_list;
   auto value_node = std::make_shared<ValueNode>(fusion_op);
   (void)fusion_inputs_list.insert(fusion_inputs_list.begin(), value_node);
@@ -329,6 +320,18 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
   }
 }
 
+void SetOutputUsedNumAttr(const session::KernelGraph &kernel_graph,
+                          const std::unordered_map<int64_t, BufferFusionInfo_t> &buffer_fusion_infos) {
+  for (auto &fusion_info : buffer_fusion_infos) {
+    auto &fusion_nodes = fusion_info.second.anf_nodes;
+    for (auto iter = fusion_nodes.begin(); iter != fusion_nodes.end() - 1; ++iter) {
+      auto node = *iter;
+      auto output_used_num = GetNodeOutputUsedNum(kernel_graph, node);
+      AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), node);
+    }
+  }
+}
+
 void SetFusionOpRefInfos(session::KernelGraph *kernel_graph, const std::vector<AnfNodePtr> &outputs_list,
                          const AnfNodePtr &fusion_kernel) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -402,6 +405,7 @@ void UbPatternFusion::GetBufferFusionInfo(session::KernelGraph *kernel_graph,
   GetFusionScopeOutputNodeList(kernel_graph, buffer_fusion_infos);
   // Remove the fusion infos which will produce a circle if do fusion
   RemoveCircle(*kernel_graph, buffer_fusion_infos);
+  SetOutputUsedNumAttr(*kernel_graph, *buffer_fusion_infos);
 
   for (auto &buffer_fusion_info : *buffer_fusion_infos) {
     buffer_fusion_info.second.kernel_build_info =

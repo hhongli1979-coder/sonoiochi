@@ -51,7 +51,7 @@ if(ENABLE_CPU)
         list(REMOVE_ITEM CPU_SRC_LIST ${qcc})
     endforeach()
 
-    if(ENABLE_CPU AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux"
+    if(${CMAKE_SYSTEM_NAME} MATCHES "Linux"
         AND ${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "x86_64")
         message("compiled quantum kernel_compiler")
         set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
@@ -63,16 +63,8 @@ if(ENABLE_CPU)
         set(QUANTUM_SRC_LIST "")
     endif()
 
-    if("${ARM_SIMD}" STREQUAL "neon")
-        set(CPU_SIMD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/cpu/adam_weight_decay_cpu_kernel.cc")
-        add_compile_definitions(ENABLE_NEON)
-        set_property(SOURCE ${CPU_SIMD_SRC} PROPERTY COMPILE_OPTIONS -O3 -ffast-math)
-    endif()
-
-    if("${X86_64_SIMD}" STREQUAL "avx")
-        set(CPU_SIMD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/cpu/adam_weight_decay_cpu_kernel.cc")
-        add_compile_definitions(ENABLE_AVX512)
-        set_property(SOURCE ${CPU_SIMD_SRC} PROPERTY COMPILE_OPTIONS -O3 -fopenmp -mavx512f -ffast-math)
+    if(PLATFORM_ARM64)
+        add_compile_definitions(ENABLE_ARM)
     endif()
 endif()
 

@@ -55,9 +55,9 @@ class AnfTransform {
 
   int DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  void GetAllFuncGraph(const FuncGraphPtr &func_graph);
+  static void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
 
-  std::set<FuncGraphPtr> func_graphs_{};
+  int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
 };
 }  // namespace lite
 }  // namespace mindspore

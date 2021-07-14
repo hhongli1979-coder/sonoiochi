@@ -17,7 +17,6 @@
 export RANK_SIZE=1
 export DEVICE_ID=$1
 DATA_DIR=$2
-
 BASE_PATH=$(cd ./"`dirname $0`" || exit; pwd)
 CONFIG_FILE="${BASE_PATH}/../default_config.yaml"
 

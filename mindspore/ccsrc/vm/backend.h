@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -42,6 +43,7 @@ using GraphCompiler = runtime::GraphCompiler;
 using GraphCompilerInfo = runtime::GraphCompilerInfo;
 using ControlNodeParser = runtime::ControlNodeParser;
 using ControlNodeParserPtr = runtime::ControlNodeParserPtr;
+using KernelWithIndex = session::KernelWithIndex;
 
 enum SwitchCondStatus {
   kCondOk = 0,
@@ -118,6 +120,9 @@ class MindRTBackend : public Backend {
   // Run Graph in the pyNative mode.
   void RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info, const std::vector<int64_t> *tensors_mask,
                 const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs);
+#ifdef ENABLE_DEBUGGER
+  void SetDebuggerInit();
+#endif
 
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
@@ -144,17 +149,22 @@ class MindRTBackend : public Backend {
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
   // the corresponding device_context.
-  std::unordered_map<GraphId, DeviceContext *> graph_id_to_device_context_;
-  std::unordered_map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
+  std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
+  std::map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
   std::vector<AnfNodePtr> control_nodes_;
 
   std::unordered_map<ActorInfo, std::unique_ptr<GraphCompilerInfo>> actor_to_graph_compiler_info_;
+
+  // Cache output tensor ref count of kernels for back propagation graph in PyNative mode.
+  std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;
 
   FuncGraphPtr root_graph_;
   GraphPartitionPtr graph_partition_;
   std::shared_ptr<GraphCompiler> graph_compiler_;
   std::string device_name_;
   uint32_t device_id_;
+  int ms_execution_mode_{kGraphMode};
+  int real_execution_mode_{kGraphMode};
 };
 }  // namespace compile
 }  // namespace mindspore

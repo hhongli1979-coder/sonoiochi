@@ -46,6 +46,30 @@ def _init_allreduce_operators(length, split_indices):
     return op_list
 
 
+def _init_allreduce_operators_by_parameters(parameters):
+    """ initialize allreduce communication operators by parameters"""
+    op_list = ()
+    param_fusion = False
+    last_comm_fusion = None
+    first_parameter_flag = True
+    for parameter in parameters:
+        comm_fusion = parameter.comm_fusion
+        if first_parameter_flag:
+            last_comm_fusion = comm_fusion
+            first_parameter_flag = False
+        elif not param_fusion:
+            if comm_fusion != last_comm_fusion:
+                param_fusion = True
+                last_comm_fusion = comm_fusion
+        op = AllReduce('sum', GlobalComm.WORLD_COMM_GROUP)
+        op.add_prim_attr('fusion', comm_fusion)
+        op.add_prim_attr('index', comm_fusion)
+        op_list = op_list + (op,)
+    if not param_fusion:
+        op_list = ()
+    return op_list, param_fusion
+
+
 @reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "Tensor")
 def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, grad):
     """
@@ -71,6 +95,7 @@ def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, gra
 
 
 @reduce_opt.register("Tensor", "Bool", "Bool", "Tensor")
+
 def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
     """
     Apply allreduce on gradient in PyNative mode.
@@ -94,6 +119,7 @@ def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
 
 
 @reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "Tensor", "Bool")
+
 def _tensors_allreduce_ps(degree, mean, allgather, allreduce, allreduce_filter, grad, ps_parameter):
     """
     Apply allreduce on gradient.
@@ -122,6 +148,7 @@ def _tensors_allreduce_ps(degree, mean, allgather, allreduce, allreduce_filter, 
 
 
 @reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "RowTensor")
+
 def _tensors_allreduce_with_sparse(degree, mean, allgather, allreduce, allreduce_filter, grad):
     """
     Apply allgather on gradient instead of allreduce for sparse feature.
@@ -148,6 +175,7 @@ def _tensors_allreduce_with_sparse(degree, mean, allgather, allreduce, allreduce
 
 
 @reduce_opt.register("Tensor", "Bool", "Function", "Function", "Bool", "RowTensor", "Bool")
+
 def _tensors_allreduce_with_sparse_ps(degree, mean, allgather, allreduce, allreduce_filter, grad, ps_parameter):
     """
     Apply allgather on gradient instead of allreduce for sparse feature.
@@ -181,6 +209,7 @@ _get_datatype = C.MultitypeFuncGraph("_get_datatype")
 
 
 @_get_datatype.register("Tensor")
+
 def _tensors_get_datatype(grad):
     """
     Acquire gradient datatype.
@@ -195,6 +224,7 @@ def _tensors_get_datatype(grad):
 
 
 @_get_datatype.register("RowTensor")
+
 def _tensors_get_datatype_with_sparse(grad):
     """
     Acquire gradient datatype.
@@ -212,6 +242,7 @@ _cast_datatype = C.MultitypeFuncGraph("_cast_datatype")
 
 
 @_cast_datatype.register("TypeType", "Tensor")
+
 def _tensors_cast_datatype(datatype, grad):
     """
     Cast gradient to datatype.
@@ -227,6 +258,7 @@ def _tensors_cast_datatype(datatype, grad):
 
 
 @_cast_datatype.register("TypeType", "RowTensor")
+
 def _tensors_cast_datatype_with_sparse(datatype, grad):
     """
     Cast gradient to datatype.
@@ -259,7 +291,7 @@ class DistributedGradReducer(Cell):
         ValueError: If degree is not a int or less than 0.
 
     Supported Platforms:
-        ``Ascend``, ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> # This example should be run with multiple processes.
@@ -352,8 +384,11 @@ class DistributedGradReducer(Cell):
             self.split_fusion = True
             self.op_list = _init_allreduce_operators(len(parameters), split_indices)
         else:
-            self.split_fusion = False
-            self.allreduce = AllReduce().add_prim_attr('fusion', fusion_type)
+            self.split_fusion = True
+            self.op_list, param_fusion = _init_allreduce_operators_by_parameters(parameters)
+            if not param_fusion:
+                self.split_fusion = False
+                self.allreduce = AllReduce().add_prim_attr('fusion', fusion_type)
         self.allgather = AllGather(GlobalComm.WORLD_COMM_GROUP)
         ps_filter = lambda x: x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in parameters)

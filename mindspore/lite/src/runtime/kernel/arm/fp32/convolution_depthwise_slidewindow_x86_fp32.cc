@@ -28,8 +28,14 @@ ConvolutionDepthwiseSWCPUKernelX86::~ConvolutionDepthwiseSWCPUKernelX86() {
     delete sliding_;
     sliding_ = nullptr;
   }
-  FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
-  FreeAlignedData(reinterpret_cast<void **>(&packed_bias_));
+  if (packed_weight_ != nullptr) {
+    free(packed_weight_);
+    packed_weight_ = nullptr;
+  }
+  if (packed_bias_ != nullptr) {
+    free(packed_bias_);
+    packed_bias_ = nullptr;
+  }
 }
 
 int ConvolutionDepthwiseSWCPUKernelX86::InitWeightBias() {
@@ -39,7 +45,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::InitWeightBias() {
   MS_ASSERT(origin_weight_ != nullptr);
   int oc_algin = UP_DIV(weight_tensor->Batch(), oc_tile_);
   int pack_weight_size = oc_algin * oc_tile_ * weight_tensor->Height() * weight_tensor->Width();
-  packed_weight_ = reinterpret_cast<float *>(MallocAlignedData(alignment, pack_weight_size * sizeof(float)));
+  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "Malloc packed_weight_ is failed!";
     return RET_NULL_PTR;
@@ -50,7 +56,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::InitWeightBias() {
     auto bias_size = oc_algin * oc_tile_;
     auto bias_tensor = in_tensors_.at(kBiasIndex);
     auto ori_bias = reinterpret_cast<float *>(bias_tensor->data_c());
-    packed_bias_ = reinterpret_cast<float *>(MallocAlignedData(alignment, bias_size * sizeof(float)));
+    packed_bias_ = reinterpret_cast<float *>(malloc(bias_size * sizeof(float)));
     if (packed_bias_ == nullptr) {
       MS_LOG(ERROR) << "Malloc bias_data buffer failed.";
       return RET_NULL_PTR;
@@ -67,7 +73,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::InitPackedInputOutput() {
     int ic_algin = UP_DIV(conv_param_->input_channel_, oc_tile_);
     int pack_input_size =
       conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * oc_tile_ * ic_algin;
-    packed_input_ = reinterpret_cast<float *>(context_->allocator->Malloc(pack_input_size * sizeof(float)));
+    packed_input_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(pack_input_size * sizeof(float)));
     if (packed_input_ == nullptr) {
       MS_LOG(ERROR) << "Malloc packed_input_ buffer is failed.";
       return RET_NULL_PTR;
@@ -78,7 +84,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::InitPackedInputOutput() {
     int oc_algin = UP_DIV(conv_param_->output_channel_, oc_tile_);
     int pack_output_size =
       conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * oc_tile_ * oc_algin;
-    packed_output_ = reinterpret_cast<float *>(context_->allocator->Malloc(pack_output_size * sizeof(float)));
+    packed_output_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(pack_output_size * sizeof(float)));
     if (packed_output_ == nullptr) {
       MS_LOG(ERROR) << "Malloc packed_output_ buffer is failed.";
       return RET_NULL_PTR;
@@ -161,7 +167,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::Run() {
     packed_output_ = output_ptr;
   }
 
-  ret = ParallelLaunch(this->context_, ConvDwSWAvxRun, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, ConvDwSWAvxRun, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwSWAvxRun error: error_code[" << ret << "]";
   }
@@ -176,11 +182,11 @@ int ConvolutionDepthwiseSWCPUKernelX86::Run() {
 
 void ConvolutionDepthwiseSWCPUKernelX86::FreePackedInputOutput() {
   if (input_need_align_) {
-    context_->allocator->Free(packed_input_);
+    ms_context_->allocator->Free(packed_input_);
     packed_input_ = nullptr;
   }
   if (output_need_align_) {
-    context_->allocator->Free(packed_output_);
+    ms_context_->allocator->Free(packed_output_);
     packed_output_ = nullptr;
   }
 }

@@ -218,6 +218,7 @@ union PrimitiveType {
     TensorArrayRead,
     TensorArrayWrite,
     Affine,
+    Attention,
 }
 
 table Abs {
@@ -1125,14 +1126,11 @@ table Custom {
 }
 
 table SplitWithOverlap {
+    split_dim: long;
     number_split: long;
     ratio: [long];
     extend_top: [long];
     extend_bottom: [long];
-    split_dim: long;
-    split_stride: long;
-    pad_top: long;
-    trans_format: bool = false;
 }
 
 table GenOP {
@@ -1196,4 +1194,7 @@ table Affine {
     activation_type: ActivationType = 0;
     transpose_a: bool = false;
     transpose_b: bool = false;
+}
+
+table Attention {
 }

@@ -23,13 +23,20 @@ function Run_Converter() {
 
 # Run on npu platform:
 function Run_npu() {
-    # Push files to the phone
-    Push_Files $arm64_path "aarch64" $version $benchmark_test_path "adb_push_log.txt" $device_id
     # Prepare the config file list
     local npu_cfg_file_list=("$models_npu_config")
     # Run converted models:
     # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
     Run_Benchmark "${npu_cfg_file_list[*]}" . '/data/local/tmp' $run_npu_log_file $run_benchmark_result_file 'arm64' 'NPU' $device_id
+}
+
+# Run on npu and fp16 platform:
+function Run_npu_fp16() {
+    # Prepare the config file list
+    local npu_fp16_cfg_file_list=("$models_npu_fp16_config")
+    # Run converted models:
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
+    Run_Benchmark "${npu_fp16_cfg_file_list[*]}" . '/data/local/tmp' $run_npu_fp16_log_file $run_benchmark_result_file 'arm64' 'NPU' $device_id
 }
 
 basepath=$(pwd)
@@ -62,14 +69,15 @@ while getopts "r:m:d:e:" opt; do
 done
 
 # mkdir train
-
 x86_path=${release_path}/ubuntu_x86
+arm64_path=${release_path}/android_aarch64/npu
 file_name=$(ls ${x86_path}/*linux-x64.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
 models_npu_config=${basepath}/../config/models_npu.cfg
+models_npu_fp16_config=${basepath}/../config/models_npu_fp16.cfg
 
 ms_models_path=${basepath}/ms_models
 
@@ -84,8 +92,6 @@ echo ' ' > ${run_converter_result_file}
 echo "start Run converter ..."
 Run_Converter
 Run_converter_status=$?
-sleep 1
-
 # Check converter result and return value
 if [[ ${Run_converter_status} = 0 ]];then
     echo "Run converter success"
@@ -104,6 +110,9 @@ echo ' ' > ${run_benchmark_result_file}
 run_npu_log_file=${basepath}/run_npu_log.txt
 echo 'run npu logs: ' > ${run_npu_log_file}
 
+run_npu_fp16_log_file=${basepath}/run_npu_fp16_log.txt
+echo 'run npu fp16 logs: ' > ${run_npu_fp16_log_file}
+
 # Copy the MindSpore models:
 echo "Push files to the arm and run benchmark"
 benchmark_test_path=${basepath}/benchmark_test
@@ -111,41 +120,46 @@ rm -rf ${benchmark_test_path}
 mkdir -p ${benchmark_test_path}
 cp -a ${ms_models_path}/*.ms ${benchmark_test_path} || exit 1
 
+# Push files to the phone
+Push_Files $arm64_path "aarch64" $version $benchmark_test_path "adb_push_log.txt" $device_id
+
 backend=${backend:-"all"}
 isFailed=0
-
-if [[ $backend == "all" || $backend == "npu" ]]; then
+if [[ $backend == "all" || $backend == "npu" || $backend == "npu_fp32" ]]; then
     # Run on npu
-    arm64_path=${release_path}/android_aarch64
-    # mv ${arm64_path}/*train-android-aarch64* ./train
-    file_name=$(ls ${arm64_path}/*android-aarch64.tar.gz)
-    IFS="-" read -r -a file_name_array <<< "$file_name"
-    version=${file_name_array[2]}
-
     echo "start Run npu ..."
     Run_npu
     Run_npu_status=$?
-    sleep 1
+    # Run_npu_PID=$!
+    # sleep 1
+fi
+if [[ $backend == "all" || $backend == "npu" || $backend == "npu_fp16" ]]; then
+    echo "start Run npu fp16 ..."
+    Run_npu_fp16
+    Run_npu_fp16_status=$?
+    # Run_npu_fp16_PID=$!
+    # sleep 1
+fi
+
+if [[ $backend == "all" || $backend == "npu" || $backend == "npu_fp32" ]]; then
+    # wait ${Run_npu_PID}
+    # Run_npu_status=$?
     if [[ ${Run_npu_status} != 0 ]];then
         echo "Run_npu failed"
         cat ${run_npu_log_file}
         isFailed=1
     fi
 fi
-
-# guard cropper
-if [[ $backend == "all" || $backend == "npu" ]]; then
-    cd ${basepath} || exit 1
-    bash ${basepath}/scripts/run_cropper.sh -r ${release_path} -d ${device_id}
-    Run_cropper_status=$?
-    if [[ ${Run_cropper_status} != 0 ]];then
-        echo "Run cropper failed"
-        cat ${run_npu_log_file}
+if [[ $backend == "all" || $backend == "npu" || $backend == "npu_fp16" ]]; then
+    # wait ${Run_npu_fp16_PID}
+    # Run_npu_fp16_status=$?
+    if [[ ${Run_npu_fp16_status} != 0 ]];then
+        echo "Run_npu_fp16 failed"
+        cat ${run_npu_fp16_log_file}
         isFailed=1
-        exit 1
     fi
 fi
 
-echo "Run_npu and Run_cropper is ended"
+echo "Run_npu and Run_npu_fp16 ended"
 Print_Benchmark_Result $run_benchmark_result_file
 exit ${isFailed}

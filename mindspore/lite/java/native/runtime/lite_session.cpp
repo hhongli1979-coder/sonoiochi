@@ -356,8 +356,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_lite_LiteSession_setLea
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_lite_LiteSession_setupVirtualBatch(JNIEnv *env, jobject thiz,
                                                                                            jlong session_ptr,
-                                                                                           jint virtualBatchMultiplier,
-                                                                                           jfloat learningRate,
+                                                                                           jint virtual_batch_factor,
+                                                                                           jfloat learning_rate,
                                                                                            jfloat momentum) {
   auto *session_pointer = reinterpret_cast<void *>(session_ptr);
   if (session_pointer == nullptr) {
@@ -365,7 +365,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_lite_LiteSession_setupV
     return (jboolean) false;
   }
   auto *lite_session_ptr = static_cast<mindspore::session::LiteSession *>(session_pointer);
-  auto ret = lite_session_ptr->SetupVirtualBatch(virtualBatchMultiplier, learningRate, momentum);
+  auto ret = lite_session_ptr->SetupVirtualBatch(virtual_batch_factor, learning_rate, momentum);
   return (jboolean)(ret == mindspore::lite::RET_OK);
 }
 

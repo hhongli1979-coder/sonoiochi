@@ -22,6 +22,7 @@
 #include "src/runtime/kernel/arm/fp16/group_convolution_fp16.h"
 #include "src/runtime/kernel/arm/fp16/convolution_depthwise_fp16.h"
 #include "src/runtime/kernel/arm/fp16/convolution_depthwise_slidewindow_fp16.h"
+#include "src/runtime/kernel/arm/fp16/convolution_depthwise_3x3_fp16.h"
 #include "src/runtime/kernel/arm/base/group_convolution_creator.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -38,10 +39,12 @@ void ConvolutionDelegateFP16CPUKernel::FreeCopiedData() {
   if ((origin_weight_ != nullptr) && (need_free_ & WEIGHT_NEED_FREE)) {
     free(origin_weight_);
     origin_weight_ = nullptr;
+    need_free_ = need_free_ & ~WEIGHT_NEED_FREE;
   }
   if ((origin_bias_ != nullptr) && (need_free_ & BIAS_NEED_FREE)) {
     free(origin_bias_);
     origin_bias_ = nullptr;
+    need_free_ = need_free_ & ~BIAS_NEED_FREE;
   }
 }
 
@@ -96,11 +99,11 @@ static void SetInputOutputShapeInfo(ConvParameter *conv_param, lite::Tensor *inp
 int ConvolutionDelegateFP16CPUKernel::ReSize() {
   // Update shape info of input and output
   kernel::SetInputOutputShapeInfo(reinterpret_cast<ConvParameter *>(op_parameter_), in_tensors_.front(),
-                                  out_tensors_.front(), static_cast<const lite::InnerContext *>(this->context_));
+                                  out_tensors_.front(), static_cast<const lite::InnerContext *>(this->ms_context_));
   if (fp16_conv_kernel_ == nullptr) {
     fp16_conv_kernel_ =
       CpuConvFp16KernelSelect(in_tensors_, out_tensors_, op_parameter_,
-                              static_cast<const lite::InnerContext *>(context_), origin_weight_, origin_bias_);
+                              static_cast<const lite::InnerContext *>(ms_context_), origin_weight_, origin_bias_);
     if (fp16_conv_kernel_ == nullptr) {
       MS_LOG(ERROR) << "Selecting execute kernel failed for conv_kernel, got a nullptr.";
       return RET_ERROR;
@@ -117,6 +120,17 @@ kernel::InnerKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *
   MS_ASSERT(opParameter != nullptr);
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::InnerKernel *kernel = nullptr;
+#if defined(ENABLE_ARM)
+  if (CheckConvDw1DWinograd(conv_param, ctx->thread_num_)) {
+    kernel = new (std::nothrow) kernel::ConvolutionDepthwise3x3Fp16CPUKernel(opParameter, inputs, outputs, ctx);
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "kernel is nullptr.";
+      free(opParameter);
+      return nullptr;
+    }
+    return kernel;
+  }
+#endif
   if (conv_param->input_channel_ < 32) {
     kernel = new (std::nothrow) kernel::ConvolutionDepthwiseSWFp16CPUKernel(opParameter, inputs, outputs, ctx);
   } else {

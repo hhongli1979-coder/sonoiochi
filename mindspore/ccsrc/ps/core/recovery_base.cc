@@ -19,7 +19,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-
 void RecoveryBase::Initialize(const std::string &config_json) {
   nlohmann::json recovery_config;
   try {
@@ -28,14 +27,13 @@ void RecoveryBase::Initialize(const std::string &config_json) {
     MS_LOG(ERROR) << "Parse the json:" << config_json;
   }
 
-  MS_LOG(INFO) << "The scheduelr is support recovery.";
+  MS_LOG(INFO) << "The node is support recovery.";
   std::string storage_file_path = "";
-  std::string type = recovery_config.at(kStoreType);
+  std::string type = recovery_config.at(kStoreType).dump();
   if (type == kFileStorage) {
     storage_type_ = StorageType::kFileStorage;
 
     storage_file_path = recovery_config.at(kStoreFilePath);
-
     if (storage_file_path == "") {
       MS_LOG(EXCEPTION) << "If the scheduler support recovery, and if the persistent storage is a file, the path of "
                            "the file must be configured";

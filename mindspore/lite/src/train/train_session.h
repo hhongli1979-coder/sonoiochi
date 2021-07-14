@@ -22,6 +22,7 @@
 #include <memory>
 #include <map>
 #include "include/train/train_cfg.h"
+#include "include/train/train_session.h"
 #include "src/lite_session.h"
 
 /*
@@ -42,7 +43,6 @@
 
 namespace mindspore {
 namespace lite {
-std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size);
 using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::KernelCreator>;
 class TrainSession : virtual public lite::LiteSession {
  public:
@@ -52,12 +52,14 @@ class TrainSession : virtual public lite::LiteSession {
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  virtual int CompileTrainGraph(lite::Model *model);
+  virtual int CompileTrainGraph(std::shared_ptr<Model> model);
 
   virtual int Init(const Context *context, const TrainCfg *train_cfg);
 
   int Train() override;
   int Eval() override;
+  bool IsTrain() override { return train_mode_; }
+  bool IsEval() override { return !train_mode_; }
   int SetLearningRate(float learning_rate) override;
   float GetLearningRate() override;
   int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) override;
@@ -111,7 +113,7 @@ class TrainSession : virtual public lite::LiteSession {
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
   virtual int InitCallBack();
-  Model *model_ = nullptr;
+  std::shared_ptr<Model> model_ = nullptr;
   // TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;

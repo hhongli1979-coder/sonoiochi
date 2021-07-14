@@ -107,6 +107,8 @@ Processor GetProcessorFromContext();
 std::string GetStrProcessorFromContext();
 float Scaling(size_t in_size, size_t out_size, bool align_corners);
 float ScaleGrid(const int x, const float scale);
+FusionType GetFusionTypeByName(const std::string &name);
+std::string GetFusionNameByType(const kernel::FusionType &type);
 struct CachedInterpolation {
   size_t lower;
   size_t upper;
@@ -133,6 +135,15 @@ inline T ComputeLerp(T top_left, T top_right, T bottom_left, T bottom_right, T x
   T bottom = bottom_left + (bottom_right - bottom_left) * x_lerp;
   return top + (bottom - top) * y_lerp;
 }
+
+void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape);
+void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
+                     const std::vector<int64_t> &step, const std::vector<int64_t> &input_shape);
+size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop, const std::vector<int64_t> &step,
+                 const std::vector<int64_t> &dim_offset);
+std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape);
+size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int64_t> &start,
+                   const std::vector<int64_t> &stop);
 }  // namespace kernel
 }  // namespace mindspore
 
