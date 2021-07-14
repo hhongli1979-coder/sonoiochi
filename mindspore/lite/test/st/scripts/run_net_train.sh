@@ -104,6 +104,7 @@ function parse_line() {
     ret=0
     WEIGHT_QUANT=""
     enable_transfer=0
+    suffix_print=""
     model_name=${line_array[0]}_train
     while [[ $i < ${#line_array[@]} ]] ; do
         case ${line_array[i]} in
@@ -160,7 +161,6 @@ function Run_x86() {
         
         LFS=" " read -r -a line_array <<< ${line}
         local model_prefix=${line_array[0]}
-        local suffix_print=""
         local log_suffix="_train"
         parse_line x86
         if [[ "$?" == "1" ]]; then continue; fi
@@ -278,7 +278,6 @@ function Run_arm() {
         local line_array
         LFS=" " read -r -a line_array <<< ${line}
         local model_prefix=${line_array[0]}
-        local suffix_print=""
         local run_result=""
         local log_suffix="_train"
         parse_line $1
