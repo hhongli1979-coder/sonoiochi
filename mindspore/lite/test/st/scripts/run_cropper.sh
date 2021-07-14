@@ -11,19 +11,19 @@ function Print_Cropper_Result() {
 }
 
 function Run_cropper() {
-    cd ${arm64_path} || exit 1
-    tar -zxf mindspore-lite-${version}-android-aarch64.tar.gz || exit 1
-    cd mindspore-lite-${version}-android-aarch64 || exit 1
-    cp -a ./runtime/third_party/hiai_ddk/lib/libhiai.so "${cropper_test_path}"/libhiai.so || exit 1
-    cp -a ./runtime/third_party/hiai_ddk/lib/libhiai_ir.so "${cropper_test_path}"/libhiai_ir.so || exit 1
-    cp -a ./runtime/third_party/hiai_ddk/lib/libhiai_ir_build.so "${cropper_test_path}"/libhiai_ir_build.so || exit 1
+    cd ${arm64_path}
+    tar -zxf mindspore-lite-${version}-android-aarch64.tar.gz
+    cd mindspore-lite-${version}-android-aarch64
+    cp -a ./runtime/third_party/hiai_ddk/lib/libhiai.so "${cropper_test_path}"/libhiai.so
+    cp -a ./runtime/third_party/hiai_ddk/lib/libhiai_ir.so "${cropper_test_path}"/libhiai_ir.so
+    cp -a ./runtime/third_party/hiai_ddk/lib/libhiai_ir_build.so "${cropper_test_path}"/libhiai_ir_build.so
 
-    cp -a ./runtime/lib/libmindspore-lite.a "${cropper_test_path}"/libmindspore-lite.a || exit 1
-    cp -a ./tools/benchmark/benchmark "${cropper_test_path}"/benchmark || exit 1
+    cp -a ./runtime/lib/libmindspore-lite.a "${cropper_test_path}"/libmindspore-lite.a
+    cp -a ./tools/benchmark/benchmark "${cropper_test_path}"/benchmark
 
-    cp -r "${x86_path}"/mindspore-lite-${version}-linux-x64/tools/cropper/ "${cropper_test_path}" || exit 1
+    cp -r "${x86_path}"/mindspore-lite-${version}-linux-x64/tools/cropper/ "${cropper_test_path}"
 
-    cd "${cropper_test_path}" || exit 1
+    cd "${cropper_test_path}"
     echo "${cropper_test_path}"
 
     # adb push all needed files to the phone

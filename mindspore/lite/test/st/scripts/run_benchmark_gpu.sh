@@ -4,11 +4,11 @@ source ./scripts/base_functions.sh
 # Run converter on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     rm -rf ${ms_models_path}
@@ -160,7 +160,7 @@ echo "Push files to the arm and run benchmark"
 benchmark_test_path=${basepath}/benchmark_test
 rm -rf ${benchmark_test_path}
 mkdir -p ${benchmark_test_path}
-cp -a ${ms_models_path}/*.ms ${benchmark_test_path} || exit 1
+cp -a ${ms_models_path}/*.ms ${benchmark_test_path}
 
 backend=${backend:-"all"}
 isFailed=0
@@ -186,7 +186,7 @@ fi
 
 # guard cropper
 if [[ $backend == "all" || $backend == "gpu" ]]; then
-    cd ${basepath} || exit 1
+    cd ${basepath}
     bash ${basepath}/scripts/run_cropper.sh -r ${release_path} -d ${device_id}
     Run_cropper_status=$?
     if [[ ${Run_cropper_status} != 0 ]];then

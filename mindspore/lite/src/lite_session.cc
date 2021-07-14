@@ -461,6 +461,9 @@ bool LiteSession::IfUseMindrtExecutor() {
 }
 
 int LiteSession::CompileGraph(Model *model) {
+  MS_LOG(DEBUG) << "=================================="
+                << "CompilingGraph"
+                << "---------------------------";
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
     MS_LOG(ERROR) << "Not support multi-threading";
