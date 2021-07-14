@@ -539,13 +539,12 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
       auto sub_graph_str = grpc_client_->ChunkString(str, graph_size);
       for (unsigned int i = 0; i < sub_graph_str.size(); i++) {
         chunk.set_buffer(sub_graph_str[i]);
-        chunked_graph_proto_list.push_back(chunk);
         if (i < sub_graph_str.size() - 1) {
           chunk.set_finished(false);
         } else {
           chunk.set_finished(true);
-          chunked_graph_proto_list.push_back(chunk);
         }
+        chunked_graph_proto_list.push_back(chunk);
       }
     } else {
       chunk.set_buffer(str);
@@ -1040,14 +1039,14 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
             MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name;
             continue;
           }
-          const uint32_t offset = 313;
+          const uint32_t offset = 321;
           (void)infile.seekg(offset, std::ios::beg);
           std::vector<char> buffer;
           const size_t buf_size = 256;
           buffer.resize(buf_size);
           (void)infile.read(buffer.data(), buf_size);
-          const uint8_t stream_id_offset = 8;
-          const uint8_t task_id_offset = 16;
+          const uint8_t stream_id_offset = 16;
+          const uint8_t task_id_offset = 24;
           // The stream_id and task_id in the dump file are 8 byte fields for extensibility purpose, but only hold 4
           // byte values currently.
           uint64_t stream_id = BytestoUInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));
