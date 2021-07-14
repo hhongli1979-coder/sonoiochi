@@ -4,11 +4,11 @@ source ./scripts/base_functions.sh
 # Run converter on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     rm -rf ${ms_models_path}
@@ -62,7 +62,7 @@ function Run_mindrt_parallel() {
         if [ $? = 0 ]; then
             run_result='mindrt_parallel_CPU_CPU: '${model_name}' pass'; echo ${run_result} >> ${run_parallel_result_file}
         else
-            run_result='mindrt_parallel_CPU_CPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file}; return 1
+            run_result='mindrt_parallel_CPU_CPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file};
         fi
 
         ########## RUN CPU-GPU parallel
@@ -76,7 +76,7 @@ function Run_mindrt_parallel() {
         if [ $? = 0 ]; then
             run_result='mindrt_parallel_CPU_GPU: '${model_name}' pass'; echo ${run_result} >> ${run_parallel_result_file}
         else
-            run_result='mindrt_parallel_CPU_GPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file}; return 1
+            run_result='mindrt_parallel_CPU_GPU: '${model_name}' failed'; echo ${run_result} >> ${run_parallel_result_file};
         fi
     done < ${models_mindrt_parallel_config}
 }
@@ -160,7 +160,7 @@ echo "Push files to the arm and run benchmark"
 benchmark_test_path=${basepath}/benchmark_test
 rm -rf ${benchmark_test_path}
 mkdir -p ${benchmark_test_path}
-cp -a ${ms_models_path}/*.ms ${benchmark_test_path} || exit 1
+cp -a ${ms_models_path}/*.ms ${benchmark_test_path}
 
 backend=${backend:-"all"}
 isFailed=0
@@ -180,19 +180,19 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
     if [[ ${Run_gpu_status} != 0 ]];then
         echo "Run_gpu failed"
         cat ${run_gpu_log_file}
-        isFailed=1
+
     fi
 fi
 
 # guard cropper
 if [[ $backend == "all" || $backend == "gpu" ]]; then
-    cd ${basepath} || exit 1
+    cd ${basepath}
     bash ${basepath}/scripts/run_cropper.sh -r ${release_path} -d ${device_id}
     Run_cropper_status=$?
     if [[ ${Run_cropper_status} != 0 ]];then
         echo "Run cropper failed"
         cat ${run_gpu_log_file}
-        isFailed=1
+
     fi
 fi
 
@@ -220,10 +220,6 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
 
     echo "Run_parallel is ended"
     Print_Parallel_Result $run_parallel_result_file
-
-    if [[ ${Run_mindrt_parallel_status} != 0 ]];then
-        isFailed=1
-    fi
 fi
 ########## mindrt parallel test end ##############
 exit ${isFailed}

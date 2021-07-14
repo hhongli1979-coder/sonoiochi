@@ -4,11 +4,11 @@ source ./scripts/base_functions.sh
 # Run converter on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     rm -rf ${ms_models_path}
@@ -45,7 +45,7 @@ function Run_x86_codegen() {
         echo ${model_name} >> "$4"
         ${CODEGEN_PATH}/codegen --codePath=$1 --modelPath=$2/${model_name}.ms --supportParallel=${support_parallel} >> $4
         # 1. build benchmark
-        mkdir -p $1/${model_name}/build && cd $1/${model_name}/build || exit 1
+        mkdir -p $1/${model_name}/build && cd $1/${model_name}/build
         cmake -DPKG_PATH=${x86_path}/mindspore-lite-${version}-linux-x64 $1/${model_name} >> $4
         make >> $4
         # 2. run benchmark
@@ -55,7 +55,7 @@ function Run_x86_codegen() {
         if [ $? = 0 ]; then
             run_result='x86_codegen '${suffix}': '${model_name}' pass'; echo ${run_result} >> $5
         else
-            run_result='x86_codegen '${suffix}': '${model_name}' failed'; echo ${run_result} >> $5; return 1
+            run_result='x86_codegen '${suffix}': '${model_name}' failed'; echo ${run_result} >> $5;
         fi
     done < $3
 
@@ -79,8 +79,8 @@ function Run_arm_codegen() {
       toolchain_name="clang"
       package_path=${arm32_path}
     fi
-    cd ${package_path} || exit 1
-    tar -zxf mindspore-lite-${version}-android-${package_suffix}.tar.gz || exit 1
+    cd ${package_path}
+    tar -zxf mindspore-lite-${version}-android-${package_suffix}.tar.gz
     local PKG_PATH=${package_path}/mindspore-lite-${version}-android-${package_suffix}
     local CODEGEN_PATH=${x86_path}/mindspore-lite-${version}-linux-x64/tools/codegen
 
@@ -101,7 +101,7 @@ function Run_arm_codegen() {
         } >> $4
 
         rm -rf $1/benchmark
-        mkdir -p $1/benchmark && cd $1/benchmark || exit 1
+        mkdir -p $1/benchmark && cd $1/benchmark
 
         {
             echo "cmake -DCMAKE_BUILD_TYPE=Release
@@ -124,9 +124,9 @@ function Run_arm_codegen() {
         } >> $4
 
         rm -rf $1/codegen_test
-        mkdir $1/codegen_test && cd $1/codegen_test || exit 1
-        cp -a $1/benchmark/benchmark $1/codegen_test/benchmark || exit 1
-        cp -a $1/${model_name}/src/net.bin $1/codegen_test/net.bin || exit 1
+        mkdir $1/codegen_test && cd $1/codegen_test
+        cp -a $1/benchmark/benchmark $1/codegen_test/benchmark
+        cp -a $1/${model_name}/src/net.bin $1/codegen_test/net.bin
 
         {
             echo 'ls ${build_path}/codegen_test'
@@ -158,7 +158,7 @@ function Run_arm_codegen() {
         if [ $? = 0 ]; then
             run_result=$7'_codegen: '${model_name}' pass'; echo ${run_result} >> $5
         else
-            run_result=$7'_codegen: '${model_name}' failed'; echo ${run_result} >> $5; return 1
+            run_result=$7'_codegen: '${model_name}' failed'; echo ${run_result} >> $5;
         fi
     done < $3
 
@@ -251,7 +251,7 @@ echo "Push files to the arm and run benchmark"
 benchmark_test_path=${basepath}/benchmark_test
 rm -rf ${benchmark_test_path}
 mkdir -p ${benchmark_test_path}
-cp -a ${ms_models_path}/*.ms ${benchmark_test_path} || exit 1
+cp -a ${ms_models_path}/*.ms ${benchmark_test_path}
 
 echo "input backend is ${backend}"
 backend=${backend:-"all"}
@@ -293,7 +293,7 @@ if [[ $backend == "all" || $backend == "codegen" || $backend == "x86_codegen" ||
     if [[ ${Run_x86_codegen_status} != 0 ]];then
         echo "Run_x86 codegen failed"
         cat ${run_x86_codegen_log_file}
-        isFailed=1
+
     fi
 fi
 if [[ $backend == "all" || $backend == "codegen" || $backend == "x86_codegen" || $backend == "x86_codegen_parallel" || $backend == "codegen&train" ]]; then
@@ -303,21 +303,21 @@ if [[ $backend == "all" || $backend == "codegen" || $backend == "x86_codegen" ||
     if [[ ${Run_x86_codegen_parallel_status} != 0 ]];then
         echo "Run_x86 codegen parallel failed"
         cat ${run_x86_codegen_log_file}
-        isFailed=1
+
     fi
 fi
 if [[ $backend == "all" || $backend == "codegen" || $backend == "arm64_codegen" || $backend == "codegen&train" ]]; then
     if [[ ${Run_arm64_codegen_status} != 0 ]];then
         echo "Run_arm64_codegen failed"
         cat ${run_arm64_fp32_codegen_log_file}
-        isFailed=1
+
     fi
 fi
 if [[ $backend == "all" || $backend == "codegen" || $backend == "arm32_codegen" || $backend == "codegen&train" ]]; then
     if [[ ${Run_arm32_codegen_status} != 0 ]];then
         echo "Run_arm32_codegen failed"
         cat ${run_arm32_fp32_codegen_log_file}
-        isFailed=1
+
     fi
 fi
 
