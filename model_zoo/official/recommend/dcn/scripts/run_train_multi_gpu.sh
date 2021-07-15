@@ -9,4 +9,4 @@ echo "==========================================================================
 
 
 mpirun -n 8 python train.py \
-      	--device_target="GPU" --is_distributed=1 > output.multi_gpu.train.log 2>&1 &
+        --device_target="GPU" --is_distributed=1 > output.multi_gpu.train.log 2>&1 &

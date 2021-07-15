@@ -63,7 +63,6 @@ def test_eval(configure):
     """
     data_path = configure.data_path
     batch_size = configure.batch_size
-    epochs = configure.epochs
     field_size = configure.field_size
     if configure.dataset_type == "tfrecord":
         dataset_type = DataType.TFRECORD

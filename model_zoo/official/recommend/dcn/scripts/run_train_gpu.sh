@@ -9,6 +9,4 @@ echo "==========================================================================
 
 
 python train.py  \
-	--device_target="GPU" > output.train.log 2>&1 &
-
-
+    --device_target="GPU" > output.train.log 2>&1 &

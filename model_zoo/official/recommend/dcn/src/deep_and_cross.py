@@ -30,13 +30,14 @@ from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.communication.management import get_group_size
 from mindspore import Tensor
-from mindspore.ops import Squeeze 
+from mindspore.ops import Squeeze
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 
 
 ms_type = mstype.float32
 ds_type = mstype.int32
+
 
 def init_method(method, shape, name, max_val=1.0):
     '''
@@ -120,41 +121,33 @@ class CrossLayer(nn.Cell):
     """
     Dense Layer for Deep Layer of WideDeep Model;
     Containing: activation, matmul, bias_add;
-    Args:
     """
-
     def __init__(self, cross_raw_dim, cross_col_dim, weight_bias_init, convert_dtype=True):
         super(CrossLayer, self).__init__()
         weight_init, bias_init = weight_bias_init
-        self.cross_weight = init_method(
-            weight_init, [cross_col_dim, 1], name="weight")
+        self.cross_weight = init_method(weight_init, [cross_col_dim, 1], name="weight")
         self.cross_bias = init_method(bias_init, [cross_col_dim, 1], name="bias")
-        #self.cross_mul = P.MatMul(transpose_a=, transpose_b=False)
         self.matmul =  nn.MatMul()
         self.bias_add = P.BiasAdd()
         self.tensor_add = P.TensorAdd()
-        #self.transpose = P.Transpose()
         self.reshape = P.Reshape()
         self.cast = P.Cast()
         self.expand_dims = P.ExpandDims()
-        
         self.convert_dtype = convert_dtype
-        self.squeeze = Squeeze(2) 
+        self.squeeze = Squeeze(2)
+
     def construct(self, inputs, x_0):
         '''
         Construct Cross layer
         '''
         x_0 = self.expand_dims(x_0, 2)
         x_l = self.expand_dims(inputs, 2)
-
         x_lw = C.tensor_dot(x_l, self.cross_weight, ((1,),(0,)))
-
-        #x_lw = self.squeeze(x_lw)
         dot = self.matmul(x_0, x_lw)
-        y_l = dot + self.cross_bias + x_l
-            
+        y_l = dot + self.cross_bias + x_l    
         y_l = self.squeeze(y_l)
         return y_l
+
 
 class EmbeddingLookup(nn.Cell):
     """
@@ -219,19 +212,28 @@ class DeepCrossModel(nn.Cell):
         self.cross_layer_num = config.cross_layer_num
         self.keep_prob = config.keep_prob
 
-        self.cross_layer_1 = CrossLayer(self.batch_size, self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_2 = CrossLayer(self.batch_size, self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_3 = CrossLayer(self.batch_size, self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_4 = CrossLayer(self.batch_size, self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_5 = CrossLayer(self.batch_size, self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_6 = CrossLayer(self.batch_size, self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_1 = CrossLayer(self.batch_size, 
+                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_2 = CrossLayer(self.batch_size, 
+                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_3 = CrossLayer(self.batch_size, 
+                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_4 = CrossLayer(self.batch_size, 
+                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_5 = CrossLayer(self.batch_size, 
+                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_6 = CrossLayer(self.batch_size, 
+                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
 
-        self.dense_layer_1 = DenseLayer(self.input_size, self.deep_layer_dim[0], weight_bias_init=['normal', 'normal'], 
-                act_str="relu", keep_prob = self.keep_prob , convert_dtype=False, drop_out=False)
-        self.dense_layer_2 = DenseLayer(self.deep_layer_dim[0], self.deep_layer_dim[1], weight_bias_init=['normal', 'normal'],
-                act_str="relu", keep_prob = self.keep_prob, convert_dtype=False, drop_out=False)
-        self.dense_layer_3 = DenseLayer(self.input_size + self.deep_layer_dim[1], 1, weight_bias_init=['normal', 'normal'], 
-                act_str="sigmoid", keep_prob = self.keep_prob, use_activation=False, convert_dtype=False, drop_out=False)
+        self.dense_layer_1 = DenseLayer(self.input_size, self.deep_layer_dim[0], 
+                weight_bias_init=['normal', 'normal'], act_str="relu", keep_prob = self.keep_prob, 
+                convert_dtype=False, drop_out=False)
+        self.dense_layer_2 = DenseLayer(self.deep_layer_dim[0], self.deep_layer_dim[1], 
+                weight_bias_init=['normal', 'normal'], act_str="relu", keep_prob = self.keep_prob, 
+                convert_dtype=False, drop_out=False)
+        self.dense_layer_3 = DenseLayer(self.input_size + self.deep_layer_dim[1], 
+                1, weight_bias_init=['normal', 'normal'], act_str="sigmoid", keep_prob = self.keep_prob, 
+                use_activation=False, convert_dtype=False, drop_out=False)
 
     def construct(self, id_hldr, wt_hldr):
         mask = self.reshape(wt_hldr, (self.batch_size, self.field_size, 1))
@@ -240,7 +242,6 @@ class DeepCrossModel(nn.Cell):
         input_x = self.deep_reshape(vx, (-1, self.field_size * self.emb_dim))
         d_1 = self.dense_layer_1(input_x)
         d_2 = self.dense_layer_2(d_1)
-
         c_1 = self.cross_layer_1(input_x, input_x)
         c_2 = self.cross_layer_2(c_1, input_x)
         c_3 = self.cross_layer_3(c_2, input_x)
@@ -251,6 +252,7 @@ class DeepCrossModel(nn.Cell):
         out = self.dense_layer_3(out)
         return out
 
+
 class NetWithLossClass(nn.Cell):
     """
     NetWithLossClass definition.
@@ -259,9 +261,7 @@ class NetWithLossClass(nn.Cell):
         super(NetWithLossClass, self).__init__(auto_prefix=False)
         self.loss = P.SigmoidCrossEntropyWithLogits()
         self.network = network
-        #self.Square = P.Square()
         self.ReduceMean = P.ReduceMean(keep_dims=False)
-        #self.ReduceSum_false = P.ReduceSum(keep_dims=False)
 
     def construct(self, batch_ids, batch_wts, label):
         predict = self.network(batch_ids, batch_wts)
@@ -269,6 +269,7 @@ class NetWithLossClass(nn.Cell):
         mean_log_loss = self.ReduceMean(log_loss)
         loss = mean_log_loss
         return loss
+
 
 class TrainStepWrap(nn.Cell):
     """
@@ -288,14 +289,8 @@ class TrainStepWrap(nn.Cell):
     def construct(self, batch_ids, batch_wts, label):
         weights = self.weights
         loss = self.network(batch_ids, batch_wts, label)
-        sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens) #
-        #print(type(batch_ids), type(batch_wts), type(label))
-        #grads_f = self.grad(self.network, weights)
-        #print("ids{}".format(type(batch_ids)))
-        #print(type(batch_wts))
-        #print(type(label))
+        sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(batch_ids, batch_wts, label, sens)
-        #o = self.optimizer(grads)
         return F.depend(loss, self.optimizer(grads))
 
 class PredictWithSigmoid(nn.Cell):
@@ -310,56 +305,4 @@ class PredictWithSigmoid(nn.Cell):
     def construct(self, batch_ids, batch_wts, labels):
         logits = self.network(batch_ids, batch_wts)
         pred_probs = self.sigmoid(logits)
-
         return logits, pred_probs, labels
-"""
-
-def test():
-    input_x = Tensor(np.ones(shape=[1,3120]), ms_type)
-    cross_layer_1 = CrossLayer(1,3120,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-    cross_layer_2 = CrossLayer(1,3120,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-    cross_layer_3 = CrossLayer(1,3120,weight_bias_init=['normal', 'normal'], convert_dtype=False)
-
-    dense_layer_1 = DenseLayer(3120,1024,weight_bias_init=['normal', 'normal'],act_str="relu",convert_dtype=False, drop_out=False)
-    dense_layer_2 = DenseLayer(1024,1024,weight_bias_init=['normal', 'normal'],act_str="relu",convert_dtype=False, drop_out=False)
-    dense_layer_3 = DenseLayer(4144,1,weight_bias_init=['normal', 'normal'], act_str="sigmoid",use_activation=False,convert_dtype=False, drop_out=False)
-    #vx = Tensor(np.array([1,2,1,2,1,2,1,4,5,6]), ms_type)
-    #input_x = Tensor(np.ones(shape=[10,1]), ms_type)
-    #net(input_x)
-    #print(net.cross_weight)
-    print(input_x)
-    #print(net.cross_bias)
-    #print(net.construct(input_x))
-    c_1 = cross_layer_1(input_x, input_x)
-    c_2 = cross_layer_2(c_1, input_x)
-    c_3 = cross_layer_3(c_2, input_x)
-
-    d_1 = dense_layer_1(input_x)
-    d_2 = dense_layer_2(d_1)
-    
-    print(c_3)
-    print("c_3 above-----------")
-    print(d_2)
-    print("d_2 above-----------")
-    concat = P.Concat(axis=1)
-    out = concat((d_2, c_3))
-    print(out)
-    out = dense_layer_3(out)
-
-    print("-----out:\n{}\n-----out----".format(out))
-"""
-
-
-if __name__ == '__main__':
-    d = CrossLayer(160, 1170, weight_bias_init=['normal', 'normal'], convert_dtype=False)
-    x = Tensor(np.random.randn(160,1170), ms_type)
-    out = d.construct(x, x)
-    print(out)
-    print(out.shape)
-    #DeepCross_net = DeepCrossModel()
-    #input_x = Tensor()
-    #input_x = Tensor(np.ones(shape=[16000,39]), ds_type)
-    #input_weight = Tensor(np.ones(shape=[16000,39]), ms_type)
-    #print('-----------result----------')
-    #print(DeepCross_net(input_x, input_weight))
-
