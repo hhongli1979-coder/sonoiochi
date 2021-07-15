@@ -3683,7 +3683,7 @@ class SamplerFn:
 
 
 def _subprocess_handle(eof, signum, frame):
-    eof.set()
+    threading.Thread(target=eof.set()).start()
 
 
 def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiprocessing):
@@ -3982,6 +3982,7 @@ class GeneratorDataset(MappableDataset):
             self.source_len = len(self.source)
 
         self.max_rowsize = max_rowsize
+        self.sample_fn = None
 
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
