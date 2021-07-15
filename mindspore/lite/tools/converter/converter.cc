@@ -75,7 +75,6 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
-
   // load plugin
   static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
   if (!flag->pluginsPath.empty()) {
