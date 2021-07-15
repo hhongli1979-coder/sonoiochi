@@ -11,7 +11,6 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule, PolynomialDecayLR, WarmUpLR, CosineDecayLR
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.communication.management import get_rank, get_group_size, create_group
-from .utils import ClipByGlobalNorm
 
 def filter_weight_decay_params(params, weight_decay=1e-1):
     decay_filter = lambda x: 'layernorm' not in x.name.lower() and "bias" not in x.name.lower()

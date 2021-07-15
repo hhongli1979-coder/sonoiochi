@@ -29,5 +29,9 @@ def get_args(inference=False):
                         default="predict",
                         choices=["train", "predict"],
                         help="The run type")
-
-    return args_opt
+    parser.add_argument("--batch_size",
+                        type=int,
+                        default=4,
+                        help="The batch size")
+    args = parser.parse_args()
+    return args

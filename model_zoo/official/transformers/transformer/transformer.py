@@ -38,23 +38,25 @@ from mindspore.context import ParallelMode
 import mindspore.nn as nn
 from mindspore.train.callback import TimeMonitor, Callback
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
-from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
 import mindspore.common.dtype as mstype
 from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 
-
 __all__ = [
-           "Dropout",
-           "LayerNorm",
-           "MultiHeadAttention",
-           "FeedForwardLayer",
-           "TransformerEncoder",
-           "TransformerDecoder",
-           "TransformerEncoderCell",
-           "TransformerDecoderCell"]
+    "Dropout",
+    "LayerNorm",
+    "ParallelEmbeddingLookup",
+    "MultiHeadAttention",
+    "FeedForwardLayer",
+    "TransformerEncoder",
+    "TransformerDecoder",
+    "TransformerEncoderCell",
+    "TransformerDecoderCell",
+    "ParallelConfig"]
+
 
 class ParallelConfig:
     dp = 1
@@ -66,11 +68,11 @@ class ParallelConfig:
 
     @staticmethod
     def set_global_parallel_config(dp=1,
-                                     mp=1,
-                                     recompute=True,
-                                     stages=1,
-                                     optimizer_shard=True,
-                                     fusion_group=4):
+                                   mp=1,
+                                   recompute=True,
+                                   stages=1,
+                                   optimizer_shard=True,
+                                   fusion_group=4):
         ParallelConfig.dp = dp
         ParallelConfig.mp = mp
         ParallelConfig.pipeline_stages = stages
@@ -81,10 +83,8 @@ class ParallelConfig:
 
 # TODO: what if the user want to data parallel?
 def set_parallel_env(config=None):
-
-    device_id = int(os.getenv('DEVICE_ID'))
+    device_id = int(os.getenv('DEVICE_ID', '0'))
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend",
                         device_id=device_id,
                         variable_memory_max_size="30GB")
 
@@ -98,23 +98,13 @@ def set_parallel_env(config=None):
 
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(
-        parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
-        pipeline_stages=config.pipeline_stages,
-        enable_parallel_optimizer=bool(config.optimizer_shard))
+            parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+            pipeline_stages=config.pipeline_stages,
+            enable_parallel_optimizer=bool(config.optimizer_shard))
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
     else:
         logging.info("Single machine mode running...")
-
-class BaseCell(Cell):
-    def __init__(self):
-        super(BaseCell, self).__init__()
-
-    def dp(self):
-        return ParallelConfig.dp
-
-    def mp(self):
-        return ParallelConfig.mp
 
 class Dropout(Cell):
     r"""
@@ -339,7 +329,7 @@ class FeedForwardLayer(Cell):
         return output
 
 
-#TODO Generate the full matrix or not
+# TODO Generate the full matrix or not
 class AttentionMask(Cell):
     r"""
     Get the attention matrix for self-attention module
@@ -682,18 +672,18 @@ class TransformerEncoder(Cell):
         self.layernorm2 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         self.attention = MultiHeadAttention(hidden_size=hidden_size,
-                                   seq_length=seq_length,
-                                   num_heads=num_heads,
-                                   dropout_rate=dropout_rate,
-                                   scale=scale,
-                                   layer_idx=layer_idx,
-                                   parallel_config=parallel_config)
+                                            seq_length=seq_length,
+                                            num_heads=num_heads,
+                                            dropout_rate=dropout_rate,
+                                            scale=scale,
+                                            layer_idx=layer_idx,
+                                            parallel_config=parallel_config)
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
-                             dropout_rate=dropout_rate,
-                             expand_ratio=4,  # TODO: make expand ratio as the input args?
-                             scale=scale,
-                             parallel_config=parallel_config)
+                                       dropout_rate=dropout_rate,
+                                       expand_ratio=4,  # TODO: make expand ratio as the input args?
+                                       scale=scale,
+                                       parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
         # Last activation of this layer will be saved for recompute in backward process
@@ -756,27 +746,27 @@ class TransformerDecoder(Cell):
         self.layernorm2 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         self.attention = MultiHeadAttention(hidden_size=hidden_size,
-                                   seq_length=seq_length,
-                                   num_heads=num_heads,
-                                   dropout_rate=dropout_rate,
-                                   scale=scale,
-                                   layer_idx=layer_idx,
-                                   parallel_config=parallel_config)
+                                            seq_length=seq_length,
+                                            num_heads=num_heads,
+                                            dropout_rate=dropout_rate,
+                                            scale=scale,
+                                            layer_idx=layer_idx,
+                                            parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
-                                         seq_length=seq_length,
-                                         num_heads=num_heads,
-                                         scale=scale,
-                                         layer_idx=layer_idx,
-                                         parallel_config=parallel_config)
+                                                  seq_length=seq_length,
+                                                  num_heads=num_heads,
+                                                  scale=scale,
+                                                  layer_idx=layer_idx,
+                                                  parallel_config=parallel_config)
         self.cross_attention_layernorm = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
-                             dropout_rate=dropout_rate,
-                             expand_ratio=4,  # TODO: make expand ratio as the input args?
-                             scale=scale,
-                             parallel_config=parallel_config)
+                                       dropout_rate=dropout_rate,
+                                       expand_ratio=4,  # TODO: make expand ratio as the input args?
+                                       scale=scale,
+                                       parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
         # Last activation of this layer will be saved for recompute in backward process
@@ -821,8 +811,6 @@ class TransformerDecoder(Cell):
         else:
             output = self.add(x, mlp_logit)
         return output, layer_present
-
-
 
 
 class TransformerEncoderCell(Cell):

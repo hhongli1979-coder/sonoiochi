@@ -1,4 +1,41 @@
 from mindspore import nn
+import math
+import numpy as np
+import mindspore.nn as nn
+from mindspore.common.tensor import Tensor
+from mindspore.nn import Cell
+import logging
+from mindspore.ops import composite as C
+import mindspore.nn as nn
+import mindspore.common.dtype as mstype
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+from .transformer import ParallelEmbeddingLookup, TransformerEncoderCell, TransformerDecoderCell
+from .utils import ClipByGlobalNorm, grad_scale
+from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
+from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
+
+
+class EmbeddingCell(nn.Cell):
+    def __init__(self, config):
+        super(EmbeddingCell, self).__init__()
+        self.word_embedding = ParallelEmbeddingLookup(vocab_size=config.vocab_size,
+                                                      embedding_size=config.embedding_size,
+                                                      parallel_config=config.parallel_config)
+        self.position_embedding = ParallelEmbeddingLookup(vocab_size=config.seq_length,
+                                                          embedding_size=config.embedding_size,
+                                                          parallel_config=config.parallel_config)
+
+    def construct(self, input_ids, input_position):
+        word_embedding, _ = self.word_embedding(input_ids)
+        position_embedding, _ = self.position_embedding(input_position)
+
+        return word_embedding + position_embedding
+
+    def get_word_embedding_weight(self):
+        return self.word_embedding.weight
+
+
 class LanguageModel(nn.Cell):
     def __init__(self,
                  vocab_size,
@@ -23,10 +60,6 @@ class LanguageModel(nn.Cell):
         # TODO: hide these settings
         self.embedding.set_comm_fusion(0)
         self.embedding.stage = 0
-
-        # Obtain the attention mask from the inputs
-        self.get_attention_mask = AttentionMask(seq_length=seq_length,
-                                                parallel_config=parallel_config)
 
         # The shard setting of Transformer is set within the class StackedTransformer
         if encoder_layers > 0:

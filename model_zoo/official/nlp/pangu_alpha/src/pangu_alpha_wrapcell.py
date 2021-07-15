@@ -21,10 +21,6 @@ from mindspore.ops import functional as F
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
-from mindspore import context, Parameter
-from mindspore.context import ParallelMode
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore.communication.management import get_group_size
 from src.utils import ClipByGlobalNorm
 from mindspore import context
 from mindspore.context import ParallelMode

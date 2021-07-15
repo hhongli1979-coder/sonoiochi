@@ -1,8 +1,9 @@
-from transformers.pangu_modeling import PanGUForGeneration, PanGUConfig, PanguAlphaTrainOneStepWithLossScaleCell
-from transformers.transformer import ParallelConfig, set_parallel_env
-from transformers.args import get_args
-from transformers.dataset import load_dataset
-from transformers.utils import filter_weight_decay_params, LearningRate, LossCallBack
+from transformer.pangu_modeling import PanGUForGeneration, PanGUConfig, PanguAlphaTrainOneStepWithLossScaleCell
+from transformer.transformer import ParallelConfig, set_parallel_env
+from transformer.args import get_args
+from transformer.dataset import ToyDataset
+from transformer.utils import filter_weight_decay_params, LearningRate, LossCallBack
+from transformer.tokenizer import Tokenzier
 from mindspore import nn
 from mindspore.train.callback import TimeMonitor
 from mindspore.train.model import Model
@@ -17,7 +18,12 @@ def main():
     pangu_config = PanGUConfig()
     pangu = PanGUForGeneration(pangu_config)
 
-    ds = load_dataset(dataset='languagle_model')
+    tokenizer = Tokenzier()
+    task = ToyDataset(file_path='/home/mark/下载/dev-v2.0.json',
+                      tokenizer=tokenizer,
+                      seq_length=64)
+    ds = task.get_dataset()
+    ds = ds.batch(args.batch_size)
 
     params = filter_weight_decay_params(pangu.trainable_params(), weight_decay=0.1)
 
