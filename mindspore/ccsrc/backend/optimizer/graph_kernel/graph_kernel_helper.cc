@@ -200,7 +200,11 @@ bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *i
     for (size_t i = 1; i < inputs.size(); ++i) {
       const auto &tnode = inputs[i];
       auto tensor = GetValueNode<tensor::TensorPtr>(tnode);
-      if (tensor == nullptr || tensor->DataSize() == 1) {
+      if (tensor == nullptr) {
+        continue;
+      }
+      if (tensor->DataSize() == 1) {
+        scalar_tensors.push_back(tnode);
         continue;
       }
       auto tensor_iter = std::find_if(
