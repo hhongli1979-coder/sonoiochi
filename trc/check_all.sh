@@ -2,7 +2,8 @@ export ANDROID_NDK=/opt/tools/android-ndk-r21d
 export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
 export MSLITE_ENABLE_TOOLS=on
 export MSLITE_ENABLE_TESTCASES=on
-version=1.2.0
+export MSLITE_ENABLE_NPU=on
+version=1.3.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
     case ${opt} in
@@ -30,11 +31,11 @@ pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I arm64  -j 30 || exit 1
-  mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
+  mkdir -p ${base}/trc/system_test/release/android_aarch64/npu || exit 1
   cp output/mindspore-lite-${version}-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I arm32 -j 30 || exit 1
-  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
+  mkdir -p ${base}/trc/system_test/release/android_aarch32/npu || exit 1
   cp output/mindspore-lite-${version}-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I x86_64 -j 30 || exit 1
@@ -74,12 +75,12 @@ run_script_lock() {
 ) 200> /var/lock/mylock
 }
 
-backend=x86-train
+backend=train
 run_script
-backend=arm64_train
-run_script_lock
-backend=arm32_train
-run_script_lock
+#backend=arm64_train
+#run_script_lock
+#backend=arm32_train
+#run_script_lock
 popd
 popd
 

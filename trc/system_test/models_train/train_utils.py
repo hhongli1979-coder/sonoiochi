@@ -151,6 +151,11 @@ def setupGradPrint(net):
   for _, cell in net.network._backbone.cells_and_names():
     cell.register_backward_hook(myGradPrint)
 
+def setupBertGradPrint(net):
+  for _, cell in net.network.bert.cells_and_names():
+    cell.register_backward_hook(myGradPrint)
+
+
 def printConvWeight(net):
   for _, m in net.cells_and_names():
     if isinstance(m, (M.nn.Conv2d)):
