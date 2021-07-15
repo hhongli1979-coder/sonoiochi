@@ -263,6 +263,8 @@ KernelModPtr ParallelBuildManager::GenKernelMod(const std::vector<size_t> &input
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   kernel_mod_ptr->SetInputSizeList(input_size_list);
   kernel_mod_ptr->SetOutputSizeList(output_size_list);
+
+  // TODO: Set After Tbe Build Success.
   kernel_mod_ptr->SetWorkspaceSizeList(kernel_json_info.workspaces);
   return kernel_mod_ptr;
 }

@@ -243,7 +243,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                              const std::vector<tensor::TensorPtr> &inputs_const) const {}
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
-                     const std::vector<tensor::TensorPtr> &input_tensors) const;
+                     const std::vector<tensor::TensorPtr> &input_tensors, std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
   void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
   void Summary(KernelGraph *graph);
   // create graph output for RunOp

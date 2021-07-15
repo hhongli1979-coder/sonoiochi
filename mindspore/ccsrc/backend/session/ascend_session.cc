@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <list>
+#include <future>
 
 #include "base/core_ops.h"
 #include "base/base_ref_utils.h"
@@ -643,12 +644,41 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   run_op_graphs_[graph_info] = graph;
 }
 
-void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
-                              std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                              const std::vector<int64_t> &tensors_mask) {
-  MS_EXCEPTION_IF_NULL(input_tensors);
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+void AscendSession::ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task) {
+  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  kernel_runtime->SetContext();
+  Execute(kernel_graph, is_task);
+}
+
+void BindAddressToTensor(const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  for (const auto &item : tensor_to_node) {
+    auto &tensor = item.first;
+    auto &node = item.second.first;
+    auto &output_index = item.second.second;
+    DeviceAddressPtr address = nullptr;
+    if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+      address = AnfAlgo::GetMutableOutputAddr(node, output_index, false);
+    } else {
+      address = AnfAlgo::GetMutableOutputAddr(node, output_index);
+    }
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_device_address(address);
+  }
+}
+
+void AscendSession::RunOpImplAsync(const GraphInfo &graph_info,
+                                   OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                                   VectorRef *outputs, const std::vector<int64_t> &tensors_mask,
+                                   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node) {
+  MS_LOG(INFO) << "Start RunOpImplAsync";
+  // Wait for Build Finish
+  future_.wait();
+  MS_LOG(INFO) << "BuilOp finish, start RunOp:" << op_run_info->op_name;
+  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  kernel_runtime->SetContext();
+
   EraseValueNodeTensor(tensors_mask, input_tensors);
 
   // wait for allreduce
@@ -663,6 +693,10 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   // malloc mem
   RunOpRemoveNopNode(graph);
   RunOpMemoryAlloc(*input_tensors, graph.get());
+
+  // ===== Update Tensor Address After MemoryAllocate =====
+  BindAddressToTensor(tensor_to_node);
+
   RunOpGenKernelEvent(graph.get());
   // Build dynamic kernel
   if (op_run_info->is_dynamic_shape) {
@@ -670,15 +704,60 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   }
   // load input data to device
   LoadInputData(graph, *input_tensors);
+
   // run op
   Execute(graph, false);
-  // get output
-  UpdateOutputs(graph, outputs, *input_tensors);
+
+  RunOpMemoryClear(graph.get());
+  MS_LOG(INFO) << "RunOpImplAsync end";
+}
+
+void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+                              std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                              const std::vector<int64_t> &tensors_mask) {
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+
+  bool need_build = false;
+  if (!GraphCacheExist(graph_info)) {
+    const auto &graph = PreBuildOp(*op_run_info, *input_tensors, tensors_mask);
+    MS_EXCEPTION_IF_NULL(graph);
+    // init runtime resource
+    InitRuntimeResource();
+
+    run_op_graphs_[graph_info] = graph;
+    need_build = true;
+
+    // Move From RunOpAdjustKernel
+    RunOpHideNopNode(graph);
+  }
+
+  auto &graph = run_op_graphs_[graph_info];
+  future_ = std::async(std::launch::async, [&](){
+    if (need_build) {
+      // build kernel
+      RunOpAdjustKernel(graph);
+      BuildKernel(graph);
+    }
+  });
+
+  // BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+
+  std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
+  // Create Output Tensor
+  UpdateOutputs(graph, outputs, *input_tensors, &tensor_to_node);
   // update output abstract of dynamic op to op_run_info
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(graph, op_run_info);
   }
-  RunOpMemoryClear(graph.get());
+
+  thread_ = std::thread(&AscendSession::RunOpImplAsync, this, graph_info, op_run_info, input_tensors,
+                        outputs, tensors_mask, tensor_to_node);
+
+  // Test sync run.
+  thread_.join();
+
+  // RunOpMemoryClear(graph.get());  // Execute in Launch Thread
 }
 
 KernelGraphPtr AscendSession::PreBuildOp(const OpRunInfo &op_run_info,
@@ -889,7 +968,7 @@ void AscendSession::AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_grap
 
 void AscendSession::RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
-  RunOpHideNopNode(kernel_graph);
+  // RunOpHideNopNode(kernel_graph);
   // Insert CLearZero op
   // prepare for next step from json get atomic info
   BuildKernel(kernel_graph);

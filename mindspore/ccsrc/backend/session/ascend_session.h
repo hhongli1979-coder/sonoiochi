@@ -26,6 +26,7 @@
 #include <map>
 #include <tuple>
 #include <set>
+#include <future>
 #include "backend/session/session_basic.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/kernel.h"
@@ -62,6 +63,9 @@ class AscendSession : public SessionBasic {
                    const std::vector<int64_t> &tensors_mask) override;
   void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
                  VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
+  void RunOpImplAsync(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+                      std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                      const std::vector<int64_t> &tensors_mask, std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node);
   void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                        const std::vector<tensor::TensorPtr> &graph_inputs,
                        const std::map<KernelWithIndex, size_t> &cnode_refcount) override;
@@ -136,6 +140,11 @@ class AscendSession : public SessionBasic {
   GraphId final_graph_id_;
   // record graph ids of bp graphs that has been built in PyNative mode
   std::set<GraphId> built_graph_id_;
+
+  std::thread thread_;
+  std::future<void> future_;
+
+  void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);
 };
 MS_REG_SESSION(kAscendDevice, AscendSession);
 }  // namespace session
