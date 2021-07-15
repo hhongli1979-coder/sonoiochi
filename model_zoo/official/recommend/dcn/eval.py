@@ -12,9 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ====================================================================================
-"""eval DCN"""
 
-
+"""Parse arguments"""
 import os
 from mindspore import Model, context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -36,7 +35,6 @@ def get_DCN_net(configure):
     eval_net = PredictWithSigmoid(DCN_net)
 
     return train_net, eval_net
-
 
 class ModelBuilder():
     """
@@ -65,6 +63,7 @@ def test_eval(configure):
     """
     data_path = configure.data_path
     batch_size = configure.batch_size
+    epochs = configure.epochs
     field_size = configure.field_size
     if configure.dataset_type == "tfrecord":
         dataset_type = DataType.TFRECORD
@@ -73,7 +72,7 @@ def test_eval(configure):
     else:
         dataset_type = DataType.H5
     ds_eval = create_dataset(data_path, train_mode=False, epochs=1,
-                            batch_size=batch_size, data_type=dataset_type, target_column=field_size+1)
+            batch_size=batch_size, data_type=dataset_type, target_column=field_size+1)
     print("ds_eval.size: {}".format(ds_eval.get_dataset_size()))
     net_builder = ModelBuilder()
     train_net, eval_net = net_builder.get_net(configure)

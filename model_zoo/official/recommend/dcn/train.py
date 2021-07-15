@@ -22,7 +22,7 @@ from src.deep_and_cross import PredictWithSigmoid, TrainStepWrap, NetWithLossCla
 from src.callbacks import LossCallBack
 from src.datasets import create_dataset, DataType
 from src.config import DeepCrossConfig
-from mindspore.communication.management import init, get_group_size
+from mindspore.communication.management import init
 
 
 def get_DCN_net(configure):
@@ -70,9 +70,8 @@ def test_train(configure):
             context.set_context(device_target=configure.device_target)
             init("nccl")
 
-        configure.group_size = get_group_size()
-        device_num = configure.group_size
-        #context.reset_auto_parallel_context()
+        #configure.group_size = get_group_size()
+        #device_num = configure.group_size
         context.set_context(mode=context.GRAPH_MODE)
     else:
         context.set_context(mode=context.GRAPH_MODE, 
@@ -91,7 +90,7 @@ def test_train(configure):
     else:
         dataset_type = DataType.H5
     ds_train = create_dataset(data_path, train_mode=True, epochs=1,
-                              batch_size=batch_size, data_type=dataset_type, target_column=target_column)
+            batch_size=batch_size, data_type=dataset_type, target_column=target_column)
     print("ds_train.size: {}".format(ds_train.get_dataset_size()))
     net_builder = ModelBuilder()
     train_net, _ = net_builder.get_net(configure)
