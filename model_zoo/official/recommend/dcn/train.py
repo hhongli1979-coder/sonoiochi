@@ -18,11 +18,11 @@
 import os
 from mindspore import Model, context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor
+from mindspore.communication.management import init
 from src.deep_and_cross import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, DeepCrossModel
 from src.callbacks import LossCallBack
 from src.datasets import create_dataset, DataType
 from src.config import DeepCrossConfig
-from mindspore.communication.management import init
 
 
 def get_DCN_net(configure):
