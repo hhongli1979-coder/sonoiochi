@@ -15,7 +15,11 @@
  */
 
 #ifdef ENABLE_SSE
+#ifdef SUPPORT_MSVC
+#include <immintrin.h>
+#else
 #include <x86intrin.h>
+#endif
 #include "nnacl/fp32/matmul_fp32.h"
 #include "nnacl/op_base.h"
 #include "nnacl/matmul_parameter.h"

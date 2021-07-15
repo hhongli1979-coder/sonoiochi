@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 #if defined(ENABLE_SSE) && !defined(ENABLE_AVX)
+#ifdef SUPPORT_MSVC
+#include <immintrin.h>
+#else
 #include <x86intrin.h>
+#endif
 #include "nnacl/fp32/common_func_fp32.h"
 
 static inline void TiledC4MatmulFp32_Transfer(__m128 *dst1, __m128 *dst2, __m128 *dst3, __m128 *dst4,
@@ -34,6 +38,20 @@ static inline void TiledC4MatmulFp32_LoadData(__m128 *src1, __m128 *src2, __m128
   *src4 = _mm_loadu_ps(src + 12);
 }
 
+#ifdef SUPPORT_MSVC
+void TiledC4MatmulFp32Store(float *dst, __m128 dst1, __m128 dst2, __m128 dst3, __m128 dst4, __m128 dst5, __m128 dst6,
+                            __m128 dst7, __m128 dst8) {
+  _mm_storeu_ps(dst, dst1);
+  _mm_storeu_ps(dst + 4, dst2);
+  _mm_storeu_ps(dst + 8, dst3);
+  _mm_storeu_ps(dst + 12, dst4);
+  _mm_storeu_ps(dst + 16, dst5);
+  _mm_storeu_ps(dst + 20, dst6);
+  _mm_storeu_ps(dst + 24, dst7);
+  _mm_storeu_ps(dst + 28, dst8);
+  // dst = dst_tmp + cal_num;
+}
+
 void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t cal_num, size_t ic4, size_t oc4) {
   const float *src_tmp = src;
   for (int i = 0; i < oc4; ++i) {
@@ -51,15 +69,118 @@ void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t
     weight_data[2] = _mm_loadu_ps(weight + 8);
     weight_data[3] = _mm_loadu_ps(weight + 12);
     weight += 16;
+    __m128 dst1 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src1.m128_f32[0]));
+    __m128 dst2 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src2.m128_f32[0]));
+    __m128 dst3 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src3.m128_f32[0]));
+    __m128 dst4 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src4.m128_f32[0]));
+    for (int j = 1; j < 4; ++j) {
+      TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[j], src1.m128_f32[j], src2.m128_f32[j],
+                                 src3.m128_f32[j], src4.m128_f32[j]);
+    }
+    TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
+    src += 16;
+    __m128 dst5 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src1.m128_f32[0]));
+    __m128 dst6 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src2.m128_f32[0]));
+    __m128 dst7 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src3.m128_f32[0]));
+    __m128 dst8 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src4.m128_f32[0]));
+    for (int j = 1; j < 4; ++j) {
+      TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[j], src1.m128_f32[j], src2.m128_f32[j],
+                                 src3.m128_f32[j], src4.m128_f32[j]);
+    }
+    if (ic4_tmp != 0) {
+      ic4_tmp -= 1;
+      TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
+      src += 16;
+      weight_data[0] = _mm_loadu_ps(weight);
+      weight_data[1] = _mm_loadu_ps(weight + 4);
+      weight += 8;
+      dst1 = _mm_add_ps(dst1, _mm_mul_ps(weight_data[0], _mm_set_ps1(src1.m128_f32[0])));
+      dst2 = _mm_add_ps(dst2, _mm_mul_ps(weight_data[0], _mm_set_ps1(src2.m128_f32[0])));
+      for (; ic4_tmp != 0; ic4_tmp -= 1) {
+        dst3 = _mm_add_ps(dst3, _mm_mul_ps(weight_data[0], _mm_set_ps1(src3.m128_f32[0])));
+        dst4 = _mm_add_ps(dst4, _mm_mul_ps(weight_data[0], _mm_set_ps1(src4.m128_f32[0])));
+        TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[1], src1.m128_f32[1], src2.m128_f32[1],
+                                   src3.m128_f32[1], src4.m128_f32[1]);
+        weight_data[2] = _mm_loadu_ps(weight);
+        weight_data[3] = _mm_loadu_ps(weight + 4);
+        weight += 8;
+        TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[2], src1.m128_f32[2], src2.m128_f32[2],
+                                   src3.m128_f32[2], src4.m128_f32[2]);
+        dst1 = _mm_add_ps(dst1, _mm_mul_ps(weight_data[3], _mm_set_ps1(src1.m128_f32[3])));
+        dst2 = _mm_add_ps(dst2, _mm_mul_ps(weight_data[3], _mm_set_ps1(src2.m128_f32[3])));
+        src1 = _mm_loadu_ps(src);
+        src2 = _mm_loadu_ps(src + 4);
+        dst3 = _mm_add_ps(dst3, _mm_mul_ps(weight_data[3], _mm_set_ps1(src3.m128_f32[3])));
+        dst4 = _mm_add_ps(dst4, _mm_mul_ps(weight_data[3], _mm_set_ps1(src4.m128_f32[3])));
+        src3 = _mm_loadu_ps(src + 8);
+        src4 = _mm_loadu_ps(src + 12);
+        src += 16;
+        TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[0], src1.m128_f32[0], src2.m128_f32[0],
+                                   src3.m128_f32[0], src4.m128_f32[0]);
+        TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[1], src1.m128_f32[1], src2.m128_f32[1],
+                                   src3.m128_f32[1], src4.m128_f32[1]);
+        TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[2], src1.m128_f32[2], src2.m128_f32[2],
+                                   src3.m128_f32[2], src4.m128_f32[2]);
+        weight_data[0] = _mm_loadu_ps(weight);
+        weight_data[1] = _mm_loadu_ps(weight + 4);
+        weight += 8;
+        TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[3], src1.m128_f32[3], src2.m128_f32[3],
+                                   src3.m128_f32[3], src4.m128_f32[3]);
+        TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
+        src += 16;
+        dst1 = _mm_add_ps(dst1, _mm_mul_ps(weight_data[0], _mm_set_ps1(src1.m128_f32[0])));
+        dst2 = _mm_add_ps(dst2, _mm_mul_ps(weight_data[0], _mm_set_ps1(src2.m128_f32[0])));
+      }
+      dst3 = _mm_add_ps(dst3, _mm_mul_ps(weight_data[0], _mm_set_ps1(src3.m128_f32[0])));
+      dst4 = _mm_add_ps(dst4, _mm_mul_ps(weight_data[0], _mm_set_ps1(src4.m128_f32[0])));
+      TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[1], src1.m128_f32[1], src2.m128_f32[1],
+                                 src3.m128_f32[1], src4.m128_f32[1]);
+      weight_data[2] = _mm_loadu_ps(weight);
+      weight_data[3] = _mm_loadu_ps(weight + 4);
+      weight += 8;
+      TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[2], src1.m128_f32[2], src2.m128_f32[2],
+                                 src3.m128_f32[2], src4.m128_f32[2]);
+      TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[3], src1.m128_f32[3], src2.m128_f32[3],
+                                 src3.m128_f32[3], src4.m128_f32[3]);
+      TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
+      src += 16;
+      for (int j = 0; j < 4; ++j) {
+        TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[j], src1.m128_f32[j], src2.m128_f32[j],
+                                   src3.m128_f32[j], src4.m128_f32[j]);
+      }
+    }
+  }
+}
+#else
+void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t cal_num, size_t ic4, size_t oc4) {
+  const float *src_tmp = src;
+  for (int i = 0; i < oc4; ++i) {
+    float *dst_tmp = dst;
+    src = src_tmp;
+    size_t ic4_tmp = ic4 - 1;
+    __m128 src1 = _mm_loadu_ps(src);
+    __m128 src2 = _mm_loadu_ps(src + 4);
+    __m128 src3 = _mm_loadu_ps(src + 8);
+    __m128 src4 = _mm_loadu_ps(src + 12);
+    src += 16;
+    __m128 weight_data[4];
+    weight_data[0] = _mm_loadu_ps(weight);
+    weight_data[1] = _mm_loadu_ps(weight + 4);
+    weight_data[2] = _mm_loadu_ps(weight + 8);
+    weight_data[3] = _mm_loadu_ps(weight + 12);
+    weight += 16;
+
     __m128 dst1 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src1[0]));
     __m128 dst2 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src2[0]));
     __m128 dst3 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src3[0]));
     __m128 dst4 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src4[0]));
+
     for (int j = 1; j < 4; ++j) {
       TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[j], src1[j], src2[j], src3[j], src4[j]);
     }
     TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
     src += 16;
+
     __m128 dst5 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src1[0]));
     __m128 dst6 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src2[0]));
     __m128 dst7 = _mm_mul_ps(weight_data[0], _mm_set_ps1(src3[0]));
@@ -77,10 +198,10 @@ void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t
 
       dst1 = _mm_add_ps(dst1, _mm_mul_ps(weight_data[0], _mm_set_ps1(src1[0])));
       dst2 = _mm_add_ps(dst2, _mm_mul_ps(weight_data[0], _mm_set_ps1(src2[0])));
+
       for (; ic4_tmp != 0; ic4_tmp -= 1) {
         dst3 = _mm_add_ps(dst3, _mm_mul_ps(weight_data[0], _mm_set_ps1(src3[0])));
         dst4 = _mm_add_ps(dst4, _mm_mul_ps(weight_data[0], _mm_set_ps1(src4[0])));
-
         TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[1], src1[1], src2[1], src3[1], src4[1]);
 
         weight_data[2] = _mm_loadu_ps(weight);
@@ -88,21 +209,20 @@ void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t
         weight += 8;
 
         TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[2], src1[2], src2[2], src3[2], src4[2]);
-
         dst1 = _mm_add_ps(dst1, _mm_mul_ps(weight_data[3], _mm_set_ps1(src1[3])));
         dst2 = _mm_add_ps(dst2, _mm_mul_ps(weight_data[3], _mm_set_ps1(src2[3])));
+
         src1 = _mm_loadu_ps(src);
         src2 = _mm_loadu_ps(src + 4);
         dst3 = _mm_add_ps(dst3, _mm_mul_ps(weight_data[3], _mm_set_ps1(src3[3])));
         dst4 = _mm_add_ps(dst4, _mm_mul_ps(weight_data[3], _mm_set_ps1(src4[3])));
+
         src3 = _mm_loadu_ps(src + 8);
         src4 = _mm_loadu_ps(src + 12);
         src += 16;
 
         TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[0], src1[0], src2[0], src3[0], src4[0]);
-
         TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[1], src1[1], src2[1], src3[1], src4[1]);
-
         TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[2], src1[2], src2[2], src3[2], src4[2]);
 
         weight_data[0] = _mm_loadu_ps(weight);
@@ -112,7 +232,6 @@ void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t
         TiledC4MatmulFp32_Transfer(&dst5, &dst6, &dst7, &dst8, weight_data[3], src1[3], src2[3], src3[3], src4[3]);
         TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
         src += 16;
-
         dst1 = _mm_add_ps(dst1, _mm_mul_ps(weight_data[0], _mm_set_ps1(src1[0])));
         dst2 = _mm_add_ps(dst2, _mm_mul_ps(weight_data[0], _mm_set_ps1(src2[0])));
       }
@@ -120,15 +239,12 @@ void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t
       dst4 = _mm_add_ps(dst4, _mm_mul_ps(weight_data[0], _mm_set_ps1(src4[0])));
 
       TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[1], src1[1], src2[1], src3[1], src4[1]);
-
       weight_data[2] = _mm_loadu_ps(weight);
       weight_data[3] = _mm_loadu_ps(weight + 4);
       weight += 8;
 
       TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[2], src1[2], src2[2], src3[2], src4[2]);
-
       TiledC4MatmulFp32_Transfer(&dst1, &dst2, &dst3, &dst4, weight_data[3], src1[3], src2[3], src3[3], src4[3]);
-
       TiledC4MatmulFp32_LoadData(&src1, &src2, &src3, &src4, src);
       src += 16;
       for (int j = 0; j < 4; ++j) {
@@ -146,4 +262,5 @@ void TiledC4MatmulFp32(float *dst, const float *src, const float *weight, size_t
     dst = dst_tmp + cal_num;
   }
 }
+#endif  // SUPPORT_MSVC
 #endif

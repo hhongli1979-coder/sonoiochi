@@ -622,8 +622,13 @@ void ConvDw3x3Line(float *dst, float **lines, const float *weight, const float *
         MS_STQ_F32(cur_dst + ori_channel, res1);
       } else {
         for (int i = 0; i < channel; i++) {
+#ifdef SUPPORT_MSVC
+          cur_dst[i] = res0.m128_f32[i];
+          cur_dst[ori_channel + i] = res1.m128_f32[i];
+#else
           cur_dst[i] = res0[i];
           cur_dst[ori_channel + i] = res1[i];
+#endif
         }
       }
       cur_dst += 2 * ori_channel;
@@ -653,7 +658,11 @@ void ConvDw3x3Line(float *dst, float **lines, const float *weight, const float *
         MS_STQ_F32(cur_dst, res0);
       } else {
         for (int i = 0; i < channel; i++) {
+#ifdef SUPPORT_MSVC
+          cur_dst[i] = res0.m128_f32[i];
+#else
           cur_dst[i] = res0[i];
+#endif
         }
       }
     }

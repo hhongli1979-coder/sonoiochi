@@ -21,7 +21,11 @@
 #endif
 #include "nnacl/fp32/matmul_fp32.h"
 
+#ifdef SUPPORT_MSVC
+void AddMatrix(const float *__restrict v1, float *__restrict v2, float beta, int row, int col, int stride) {
+#else
 void AddMatrix(const float *restrict v1, float *restrict v2, float beta, int row, int col, int stride) {
+#endif
   const float *src_ptr = v1;
   float *dst_ptr = v2;
   for (int r = 0; r < row; r++) {
@@ -86,8 +90,13 @@ static void RowMajor2Row12MajorStride(const float *src_ptr, float *dst_ptr, int 
   return;
 }
 
+#ifdef SUPPORT_MSVC
+static void RowMajor2Col12MajorStride(const float *__restrict src_ptr, float *__restrict dst_ptr, size_t row,
+                                      size_t col, int lead) {
+#else
 static void RowMajor2Col12MajorStride(const float *restrict src_ptr, float *restrict dst_ptr, size_t row, size_t col,
                                       int lead) {
+#endif
   size_t row_up_12 = UP_ROUND(row, C12NUM);
   size_t row12 = row / C12NUM * C12NUM;
   size_t col4 = col / C4NUM * C4NUM;
@@ -218,11 +227,11 @@ static void RowMajor2Col12MajorStride(const float *restrict src_ptr, float *rest
         : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
         : "r10", "r12", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11", "q12", "q13", "q14", "q15");
 #else
-      for (int tr = 0; tr < C12NUM; tr++) {
-        for (int tc = 0; tc < C4NUM; tc++) {
-          dst_c[tc * C12NUM + tr] = src_c[tr * lead + tc];
-        }
+    for (int tr = 0; tr < C12NUM; tr++) {
+      for (int tc = 0; tc < C4NUM; tc++) {
+        dst_c[tc * C12NUM + tr] = src_c[tr * lead + tc];
       }
+    }
 #endif
     }
     for (; ci < col; ci++) {

@@ -38,7 +38,11 @@ static inline float StdPowerScalar(float x, const void *exponent) { return powf(
 static inline MS_FLOAT32X4 StdPowerSimd(MS_FLOAT32X4 x, const void *exponent) {
   MS_FLOAT32X4 result;
   for (int i = 0; i < 4; ++i) {
+#ifdef SUPPORT_MSVC
+    result.m128_f32[i] = powf(x.m128_f32[i], *(float *)exponent);
+#else
     result[i] = powf(x[i], *(float *)exponent);
+#endif
   }
   return result;
 }
