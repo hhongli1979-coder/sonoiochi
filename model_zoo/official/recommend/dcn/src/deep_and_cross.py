@@ -135,7 +135,7 @@ class CrossLayer(nn.Cell):
         '''
         x_0 = self.expand_dims(x_0, 2)
         x_l = self.expand_dims(inputs, 2)
-        x_lw = C.tensor_dot(x_l, self.cross_weight,((1, ),(0, )))
+        x_lw = C.tensor_dot(x_l, self.cross_weight, ((1,), (0,)))
         dot = self.matmul(x_0, x_lw)
         y_l = dot + self.cross_bias + x_l
         y_l = self.squeeze(y_l)
