@@ -1,6 +1,4 @@
 import math
-import numpy as np
-import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 from mindspore.nn import Cell
 import logging

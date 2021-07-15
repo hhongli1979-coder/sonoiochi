@@ -1,19 +1,6 @@
-from mindspore import nn
-import math
-import numpy as np
 import mindspore.nn as nn
-from mindspore.common.tensor import Tensor
-from mindspore.nn import Cell
-import logging
-from mindspore.ops import composite as C
-import mindspore.nn as nn
-import mindspore.common.dtype as mstype
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
 from .transformer import ParallelEmbeddingLookup, TransformerEncoderCell, TransformerDecoderCell
-from .utils import ClipByGlobalNorm, grad_scale
-from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
-from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
+
 
 
 class EmbeddingCell(nn.Cell):

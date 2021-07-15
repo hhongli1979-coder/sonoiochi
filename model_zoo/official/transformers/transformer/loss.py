@@ -1,15 +1,7 @@
-import math
-import numpy as np
-import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter
 import mindspore.common.dtype as mstype
-from mindspore.common.initializer import initializer, Normal, TruncatedNormal
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore import context
-from mindspore.common.seed import _get_graph_seed
-from mindspore._checkparam import Validator
 from mindspore.nn import Cell
 
 

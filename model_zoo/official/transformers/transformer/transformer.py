@@ -194,7 +194,7 @@ class LayerNorm(Cell):
         return output
 
 
-class Mapping(Cell):
+class LinearRowParallel(Cell):
     """
     A mapping function with a 3d input
     Args:
@@ -213,7 +213,7 @@ class Mapping(Cell):
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16,
                  scale=1.0, parallel_config=None):
-        super(Mapping, self).__init__()
+        super(LinearRowParallel, self).__init__()
         self.output_size = output_size
         self.input_size = input_size
         self.weight = Parameter(initializer(Normal(sigma=0.02 * scale),
@@ -240,7 +240,7 @@ class Mapping(Cell):
         return output
 
 
-class Mapping_output(Cell):
+class LinearColumnParallel(Cell):
     """
     A mapping function with a 3d input
     Args:
@@ -258,7 +258,7 @@ class Mapping_output(Cell):
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16,
                  scale=1.0, parallel_config=None):
-        super(Mapping_output, self).__init__()
+        super(LinearColumnParallel, self).__init__()
         self.output_size = output_size
         self.input_size = input_size
         self.weight = Parameter(initializer(Normal(sigma=0.02 * scale),
@@ -305,12 +305,12 @@ class FeedForwardLayer(Cell):
         input_size = hidden_size
         output_size = hidden_size * expand_ratio
         # Project to expand_ratio*embedding_size
-        self.mapping = Mapping_output(input_size=input_size,
+        self.mapping = LinearColumnParallel(input_size=input_size,
                                       output_size=output_size,
                                       scale=scale,
                                       parallel_config=parallel_config)
         # Project back to embedding_size
-        self.projection = Mapping(input_size=output_size,
+        self.projection = LinearRowParallel(input_size=output_size,
                                   output_size=input_size,
                                   scale=scale,
                                   parallel_config=parallel_config)
@@ -422,7 +422,7 @@ class MultiHeadAttention(Cell):
                  parallel_config=None):
         super(MultiHeadAttention, self).__init__()
         # Output layer
-        self.projection = Mapping(input_size=hidden_size,
+        self.projection = LinearRowParallel(input_size=hidden_size,
                                   output_size=hidden_size,
                                   scale=scale,
                                   compute_dtype=compute_dtype,

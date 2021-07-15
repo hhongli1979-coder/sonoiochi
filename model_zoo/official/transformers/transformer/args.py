@@ -1,6 +1,6 @@
 import argparse
 
-def get_args(inference=False):
+def get_args():
     """train function for Transformers"""
     parser = argparse.ArgumentParser(description="PanguAlpha training")
     parser.add_argument('--device_id',
