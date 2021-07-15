@@ -17,6 +17,7 @@
 #ifndef MINDQUANTUM_ENGINE_CHAMILTONIAN_H_
 #define MINDQUANTUM_ENGINE_CHAMILTONIAN_H_
 #include "projectq/backends/_sim/_cppkernels/simulator.hpp"
+#include "utils/log_adapter.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/gates/basic_gates.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/sparse.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
@@ -28,6 +29,7 @@ class Hamiltonian {
   sparse::GoodHamilt ham_;
   Index n_qubits_;
   sparse::DequeSparseHam ham_sparse_;
+  sparse::SparseMatrix matrix_;
   Simulator::TermsDict td_;
   Simulator::ComplexTermsDict ctd_;
   int final_size_ = 1;
@@ -36,13 +38,19 @@ class Hamiltonian {
  public:
   Hamiltonian();
   Hamiltonian(const sparse::GoodHamilt &, Index);
-  sparse::DequeSparseHam TransHamiltonianPhaseOne(int, const sparse::GoodHamilt &, Index);
-  int TransHamiltonianPhaseTwo(sparse::DequeSparseHam &, int, int);
-  void SparseHamiltonian(int, int, int);
+  sparse::DequeSparseHam TransHamiltonianPhaseOne(const sparse::GoodHamilt &, Index);
+  int TransHamiltonianPhaseTwo(sparse::DequeSparseHam &);
+  void SparseHamiltonian();
   void SetTermsDict(Simulator::TermsDict const &);
   void Sparsed(bool);
+  void SetNQubits(Index);
+  void GenerateGoodHamilt();
+  void SetSparseMatrix(const std::vector<float> &, const std::vector<int64_t> &, const std::vector<int64_t> &, int64_t);
+  const bool IsSparsed() const;
   const Simulator::ComplexTermsDict &GetCTD() const;
   const Simulator::TermsDict &GetTD() const;
+  const sparse::DequeSparseHam &GetSparsedHam() const;
+  const sparse::SparseMatrix &GetSparsedMatrix() const;
   ~Hamiltonian() {}
 };
 }  // namespace mindquantum

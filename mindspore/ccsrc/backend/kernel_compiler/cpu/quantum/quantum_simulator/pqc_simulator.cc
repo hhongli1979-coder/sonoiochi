@@ -121,7 +121,8 @@ std::vector<std::vector<float>> PQCSimulator::CalcGradient(const std::shared_ptr
       e0[h_index] = s_left.Measure(proj.GetMasks(), true);
     } else {
       auto &hamiltonian = hamiltonians->at(h_index);
-      s_left.apply_qubit_operator(hamiltonian.GetCTD(), ordering_);
+      // s_left.apply_qubit_operator(hamiltonian.GetCTD(), ordering_);
+      s_left.ApplyHamiltonian(hamiltonian);
       e0[h_index] = static_cast<float>(ComplexInnerProduct(vec_, s_left.vec_, len_).real());
     }
     if (dummy_circuit_) {
@@ -180,9 +181,26 @@ std::size_t PQCSimulator::GetControlMask(Indexes const &ctrls) {
 }
 
 void PQCSimulator::ApplyHamiltonian(const Hamiltonian &ham) {
-  Simulator::apply_qubit_operator(ham.GetCTD(), ordering_);
+  if (ham.IsSparsed()) {
+    PQCSimulator::ApplySparseHamiltonian(ham);
+  } else {
+    Simulator::apply_qubit_operator(ham.GetCTD(), ordering_);
+  }
 }
-
+void PQCSimulator::ApplySparseHamiltonian(const Hamiltonian &ham) {
+  if (ham.IsSparsed()) {
+    Eigen::Map<sparse::EigenComplexVector> eigen_psi_before(reinterpret_cast<complex_type *>(vec_), len_ >> 1);
+    auto &ham_sparse = ham.GetSparsedMatrix();
+    sparse::EigenComplexVector eigen_psi_after = ham_sparse * eigen_psi_before;
+    auto tmp = reinterpret_cast<calc_type *>(eigen_psi_after.data());
+#pragma omp parallel for schedule(static)
+    for (Index i = 0; i < len_; i++) {
+      vec_[i] = tmp[i];
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Not sparsed hamiltonian!";
+  }
+}
 CalcType PQCSimulator::GetExpectationValue(const Hamiltonian &ham) {
   return Simulator::get_expectation_value(ham.GetTD(), ordering_);
 }

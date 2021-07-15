@@ -47,5 +47,13 @@ ComplexType ComplexInnerProductWithControl(const Simulator::StateVector &v1, con
   ComplexType result = {real_part, imag_part};
   return result;
 }
+std::pair<Index, Index> FindMinMax(const Simulator::Term &term) {
+  auto s = term.size();
+  if (s == 0) {
+    return std::make_pair(0, 0);
+  } else {
+    return std::make_pair(term[0].first, term[s - 1].first);
+  }
+}
 }  // namespace mindquantum
 }  // namespace mindspore

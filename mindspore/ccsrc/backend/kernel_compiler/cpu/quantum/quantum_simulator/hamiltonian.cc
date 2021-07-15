@@ -21,11 +21,11 @@ namespace mindquantum {
 Hamiltonian::Hamiltonian() {}
 Hamiltonian::Hamiltonian(const sparse::GoodHamilt &ham, Index n) : ham_(ham), n_qubits_(n) {}
 
-sparse::DequeSparseHam Hamiltonian::TransHamiltonianPhaseOne(int n_thread1, const sparse::GoodHamilt &ham, Index n) {
+sparse::DequeSparseHam Hamiltonian::TransHamiltonianPhaseOne(const sparse::GoodHamilt &ham, Index n) {
   sparse::DequeSparseHam ham_sparse;
   ham_sparse.resize(ham.size());
   int step = 0;
-#pragma omp parallel for schedule(static) num_threads(n_thread1)
+#pragma omp parallel for schedule(static)
   for (Index i = 0; i < ham.size(); i++) {
     auto &gt = ham.at(i);
     if (gt.second[0].first.size() == 0) {
@@ -39,7 +39,8 @@ sparse::DequeSparseHam Hamiltonian::TransHamiltonianPhaseOne(int n_thread1, cons
   return ham_sparse;
 }
 
-int Hamiltonian::TransHamiltonianPhaseTwo(sparse::DequeSparseHam &ham_sparse, int n_thread2, int n_split) {
+int Hamiltonian::TransHamiltonianPhaseTwo(sparse::DequeSparseHam &ham_sparse) {
+  int n_split = 1;
   int n = ham_sparse.size();
   while (n > 1) {
     int half = n / 2 + n % 2;
@@ -58,9 +59,9 @@ int Hamiltonian::TransHamiltonianPhaseTwo(sparse::DequeSparseHam &ham_sparse, in
   return n;
 }
 
-void Hamiltonian::SparseHamiltonian(int n_thread1, int n_thread2, int n_split) {
-  ham_sparse_ = Hamiltonian::TransHamiltonianPhaseOne(n_thread1, ham_, n_qubits_);
-  final_size_ = Hamiltonian::TransHamiltonianPhaseTwo(ham_sparse_, n_thread2, n_split);
+void Hamiltonian::SparseHamiltonian() {
+  ham_sparse_ = Hamiltonian::TransHamiltonianPhaseOne(ham_, n_qubits_);
+  final_size_ = Hamiltonian::TransHamiltonianPhaseTwo(ham_sparse_);
 }
 
 void Hamiltonian::SetTermsDict(Simulator::TermsDict const &d) {
@@ -73,7 +74,42 @@ void Hamiltonian::SetTermsDict(Simulator::TermsDict const &d) {
 }
 
 void Hamiltonian::Sparsed(bool s) { ham_sparsed_ = s; }
+void Hamiltonian::SetNQubits(Index n) { n_qubits_ = n; }
+const bool Hamiltonian::IsSparsed() const { return ham_sparsed_; }
+void Hamiltonian::GenerateGoodHamilt() {
+  ham_.resize(td_.size());
+  int id = 0;
+  for (auto &t : td_) {
+    auto coeff = t.second;
+    int s = 1;
+    if (coeff < 0) {
+      s = -1;
+    }
+    auto &term = t.first;
+    std::vector<sparse::PauliTerm> pt;
+    pt.push_back(std::make_pair(term, s));
+    auto pair = FindMinMax(term);
+    sparse::GoodTerm gt = std::make_pair(std::make_pair(coeff, pair), pt);
+    ham_[id] = gt;
+    id += 1;
+  }
+}
 const Simulator::ComplexTermsDict &Hamiltonian::GetCTD() const { return ctd_; }
 const Simulator::TermsDict &Hamiltonian::GetTD() const { return td_; }
+const sparse::DequeSparseHam &Hamiltonian::GetSparsedHam() const { return ham_sparse_; }
+const sparse::SparseMatrix &Hamiltonian::GetSparsedMatrix() const { return matrix_; }
+void Hamiltonian::SetSparseMatrix(const std::vector<float> &data, const std::vector<int64_t> &row,
+                                  const std::vector<int64_t> &col, int64_t n_qubits) {
+  n_qubits_ = n_qubits;
+  matrix_ = sparse::SparseMatrix(1UL << n_qubits, 1UL << n_qubits);
+  if (row.size() != col.size() || data.size() / 2 != row.size() || data.size() / 2 != row.size()) {
+    MS_LOG(EXCEPTION) << "size of sparse data and row and col not match!";
+  }
+  // #pragma omp parallel for schedule(static)
+  for (Index i = 0; i < row.size(); i++) {
+    matrix_.insert(row[i], col[i]) = {data[2 * i], data[2 * i + 1]};
+  }
+  matrix_.makeCompressed();
+}
 }  // namespace mindquantum
 }  // namespace mindspore

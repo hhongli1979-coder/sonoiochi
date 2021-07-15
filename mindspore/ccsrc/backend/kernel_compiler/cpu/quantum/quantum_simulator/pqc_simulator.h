@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/transformer.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/projector.h"
+#include "backend/kernel_compiler/cpu/quantum/quantum_simulator/sparse.h"
 
 namespace mindspore {
 namespace mindquantum {
@@ -58,6 +59,7 @@ class PQCSimulator : public Simulator {
   void Evolution(const BasicCircuit &, const ParameterResolver &);
   CalcType Measure(const Indexes &, bool);
   void ApplyHamiltonian(const Hamiltonian &);
+  void ApplySparseHamiltonian(const Hamiltonian &);
   CalcType GetExpectationValue(const Hamiltonian &);
   std::vector<std::vector<float>> CalcGradient(const std::shared_ptr<CalcGradientParam> &, PQCSimulator &,
                                                PQCSimulator &, PQCSimulator &);

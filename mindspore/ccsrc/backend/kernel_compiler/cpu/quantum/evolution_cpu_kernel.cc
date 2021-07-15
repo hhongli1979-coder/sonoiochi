@@ -42,6 +42,10 @@ void EvolutionCPUKernel::InitPQCStructure(const CNodePtr &kernel_node) {
     AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisWordsType>(kernel_node, mindquantum::kHamsPauliWord);
   hams_pauli_qubit_ =
     AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisQubitsType>(kernel_node, mindquantum::kHamsPauliQubit);
+  hams_sparse_ = AnfAlgo::GetNodeAttr<std::vector<bool>>(kernel_node, mindquantum::kHamsSparse);
+  hams_sparse_data_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<float>>>(kernel_node, mindquantum::kHamsSparseData);
+  hams_sparse_row_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseRow);
+  hams_sparse_col_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseCol);
 }
 
 void EvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -56,7 +60,9 @@ void EvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   auto circs = mindquantum::transformer::CircuitTransfor(gate_names_, gate_matrix_, gate_obj_qubits_, gate_ctrl_qubits_,
                                                          gate_params_names_, gate_coeff_, gate_requires_grad_);
   circ_ = circs[0];
-  hams_ = mindquantum::transformer::HamiltoniansTransfor(hams_pauli_coeff_, hams_pauli_word_, hams_pauli_qubit_);
+  hams_ =
+    mindquantum::transformer::HamiltoniansTransfor(hams_pauli_coeff_, hams_pauli_word_, hams_pauli_qubit_, hams_sparse_,
+                                                   hams_sparse_data_, hams_sparse_row_, hams_sparse_col_, n_qubits_);
   if (hams_.size() > 1) {
     MS_LOG(EXCEPTION) << "evolution only work for single hamiltonian or no hamiltonian.";
   }

@@ -37,6 +37,8 @@ using ParaMapType = std::map<std::string, CalcType>;
 ComplexType ComplexInnerProduct(const Simulator::StateVector &, const Simulator::StateVector &, Index);
 ComplexType ComplexInnerProductWithControl(const Simulator::StateVector &, const Simulator::StateVector &, Index,
                                            std::size_t);
+std::pair<Index, Index> FindMinMax(const Simulator::Term &);
+
 const char kNThreads[] = "n_threads";
 const char kNQubits[] = "n_qubits";
 const char kParamNames[] = "param_names";
@@ -52,6 +54,10 @@ const char kGateRequiresGrad[] = "gate_requires_grad";
 const char kHamsPauliCoeff[] = "hams_pauli_coeff";
 const char kHamsPauliWord[] = "hams_pauli_word";
 const char kHamsPauliQubit[] = "hams_pauli_qubit";
+const char kHamsSparse[] = "hams_sparse";
+const char kHamsSparseData[]="hams_sparse_data";
+const char kHamsSparseCol[]="hams_sparse_col";
+const char kHamsSparseRow[] = "hams_sparse_row";
 const char kIsProjector[] = "is_projector";
 const char kProjectors[] = "projectors";
 }  // namespace mindquantum

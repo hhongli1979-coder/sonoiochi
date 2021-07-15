@@ -52,7 +52,10 @@ using PaulisQubitsType = std::vector<PauliQubitsType>;
 using Hamiltonians = std::vector<Hamiltonian>;
 using Projectors = std::vector<Projector>;
 
-Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &, const PaulisWordsType &, const PaulisQubitsType &);
+Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &, const PaulisWordsType &, const PaulisQubitsType &,
+                                  const std::vector<bool> &, const std::vector<std::vector<float>> &,
+                                  const std::vector<std::vector<int64_t>> &, const std::vector<std::vector<int64_t>> &,
+                                  int64_t);
 
 std::vector<BasicCircuit> CircuitTransfor(const NamesType &, const ComplexMatrixsType &, const Indexess &,
                                           const Indexess &, const ParasNameType &, const CoeffsType &,

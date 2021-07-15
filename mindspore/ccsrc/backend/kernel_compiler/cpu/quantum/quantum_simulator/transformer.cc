@@ -93,7 +93,10 @@ std::vector<BasicCircuit> CircuitTransfor(const NamesType &names, const ComplexM
 }
 
 Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &paulis_coeffs, const PaulisWordsType &paulis_words,
-                                  const PaulisQubitsType &paulis_qubits) {
+                                  const PaulisQubitsType &paulis_qubits, const std::vector<bool> &sparse,
+                                  const std::vector<std::vector<float>> &sparse_data,
+                                  const std::vector<std::vector<int64_t>> &sparse_row,
+                                  const std::vector<std::vector<int64_t>> &sparse_col, int64_t n_qubits) {
   Hamiltonians hams;
   for (Index n = 0; n < paulis_coeffs.size(); n++) {
     Hamiltonian ham;
@@ -105,6 +108,12 @@ Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &paulis_coeffs, const P
       td.push_back(std::make_pair(term, paulis_coeffs[n][i]));
     }
     ham.SetTermsDict(td);
+    if (sparse[n]) {
+      ham.Sparsed(sparse[n]);
+      ham.SetSparseMatrix(sparse_data[n], sparse_row[n], sparse_col[n], n_qubits);
+      // ham.GenerateGoodHamilt();
+      // ham.SparseHamiltonian();
+    }
     hams.push_back(ham);
   }
   return hams;

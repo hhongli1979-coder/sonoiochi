@@ -58,6 +58,10 @@ class EvolutionCPUKernel : public CPUKernel {
   mindquantum::transformer::PaulisCoeffsType hams_pauli_coeff_;
   mindquantum::transformer::PaulisWordsType hams_pauli_word_;
   mindquantum::transformer::PaulisQubitsType hams_pauli_qubit_;
+  std::vector<bool> hams_sparse_;
+  std::vector<std::vector<float>> hams_sparse_data_;
+  std::vector<std::vector<int64_t>> hams_sparse_row_;
+  std::vector<std::vector<int64_t>> hams_sparse_col_;
 };
 
 MS_REG_CPU_KERNEL(Evolution, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),

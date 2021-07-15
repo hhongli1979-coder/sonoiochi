@@ -151,6 +151,10 @@ void PQCCPUKernel::InitPQCStructure(const CNodePtr &kernel_node) {
     AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisWordsType>(kernel_node, mindquantum::kHamsPauliWord);
   hams_pauli_qubit_ =
     AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisQubitsType>(kernel_node, mindquantum::kHamsPauliQubit);
+  hams_sparse_ = AnfAlgo::GetNodeAttr<std::vector<bool>>(kernel_node, mindquantum::kHamsSparse);
+  hams_sparse_data_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<float>>>(kernel_node, mindquantum::kHamsSparseData);
+  hams_sparse_row_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseRow);
+  hams_sparse_col_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseCol);
   projector_strs_ = AnfAlgo::GetNodeAttr<mindquantum::transformer::NamesType>(kernel_node, mindquantum::kProjectors);
   is_projector_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, mindquantum::kIsProjector);
 }
@@ -184,7 +188,9 @@ void PQCCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   circ_ = circs[0];
   herm_circ_ = circs[1];
 
-  hams_ = mindquantum::transformer::HamiltoniansTransfor(hams_pauli_coeff_, hams_pauli_word_, hams_pauli_qubit_);
+  hams_ =
+    mindquantum::transformer::HamiltoniansTransfor(hams_pauli_coeff_, hams_pauli_word_, hams_pauli_qubit_, hams_sparse_,
+                                                   hams_sparse_data_, hams_sparse_row_, hams_sparse_col_, n_qubits_);
   projectors_ = mindquantum::transformer::ProjectorsTransfor(projector_strs_);
 
   n_threads_user_ = std::min(n_threads_user_, common::ThreadPool::GetInstance().GetSyncRunThreadNum());
