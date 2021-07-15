@@ -729,10 +729,6 @@ LiteSession::~LiteSession() {
       tensor->set_data(nullptr);
     }
 
-    /* situation : user set graph-output-tensor data */
-    if (tensor->IsGraphOutput() && tensor->allocator() == nullptr) {
-      tensor->set_data(nullptr);
-    }
     delete tensor;
     tensor = nullptr;
   }
