@@ -15,7 +15,6 @@
 """deep and cross net"""
 
 
-import copy
 import numpy as np
 from mindspore import nn
 from mindspore import ParameterTuple
@@ -26,12 +25,8 @@ from mindspore.ops import operations as P
 from mindspore.nn import Dropout
 from mindspore.nn.optim import Adam
 from mindspore.common.initializer import Uniform, initializer
-from mindspore.context import ParallelMode
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore.communication.management import get_group_size
 from mindspore import Tensor
 from mindspore.ops import Squeeze
-from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 
 
@@ -140,7 +135,7 @@ class CrossLayer(nn.Cell):
         '''
         x_0 = self.expand_dims(x_0, 2)
         x_l = self.expand_dims(inputs, 2)
-        x_lw = C.tensor_dot(x_l, self.cross_weight, ((1, ),(0, )))
+        x_lw = C.tensor_dot(x_l, self.cross_weight,((1, ),(0, )))
         dot = self.matmul(x_0, x_lw)
         y_l = dot + self.cross_bias + x_l
         y_l = self.squeeze(y_l)
@@ -215,28 +210,30 @@ class DeepCrossModel(nn.Cell):
 
         self.cross_layer_1 = CrossLayer(self.batch_size,
                                         self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_2 = CrossLayer(self.batch_size, 
+        self.cross_layer_2 = CrossLayer(self.batch_size,
                                         self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_3 = CrossLayer(self.batch_size, 
+        self.cross_layer_3 = CrossLayer(self.batch_size,
                                         self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_4 = CrossLayer(self.batch_size, 
+        self.cross_layer_4 = CrossLayer(self.batch_size,
                                         self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_5 = CrossLayer(self.batch_size, 
+        self.cross_layer_5 = CrossLayer(self.batch_size,
                                         self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
-        self.cross_layer_6 = CrossLayer(self.batch_size, 
+        self.cross_layer_6 = CrossLayer(self.batch_size,
                                         self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
 
         self.dense_layer_1 = DenseLayer(self.input_size, self.deep_layer_dim[0],
                                         weight_bias_init=['normal', 'normal'], act_str="relu",
-                                        keep_prob = self.keep_prob, convert_dtype=False, drop_out=False)
+                                        keep_prob=self.keep_prob, convert_dtype=False, drop_out=False)
         self.dense_layer_2 = DenseLayer(self.deep_layer_dim[0], self.deep_layer_dim[1],
                                         weight_bias_init=['normal', 'normal'], act_str="relu",
-                                        keep_prob = self.keep_prob, convert_dtype=False, drop_out=False)
+                                        keep_prob=self.keep_prob, convert_dtype=False, drop_out=False)
         self.dense_layer_3 = DenseLayer(self.input_size + self.deep_layer_dim[1],
                                         1, weight_bias_init=['normal', 'normal'], act_str="sigmoid",
-                                        keep_prob = self.keep_prob, use_activation=False, convert_dtype=False, drop_out=False)
+                                        keep_prob=self.keep_prob, use_activation=False,
+                                        convert_dtype=False, drop_out=False)
 
     def construct(self, id_hldr, wt_hldr):
+        """dcn construct"""
         mask = self.reshape(wt_hldr, (self.batch_size, self.field_size, 1))
         deep_id_embs, _ = self.deep_embeddinglookup(id_hldr)
         vx = self.deep_mul(deep_id_embs, mask)
