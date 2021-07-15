@@ -22,50 +22,6 @@ import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.common.dtype as mstype
 
-
-def get_input_data_batch_slice_map(input_ids, eod_id, rank, dis, eod_reset):
-    """
-    Generate position_id and attention_mask according to input_ids considering eod reset
-
-    Inputs:
-        input_ids: the input token ids
-        eod_id: the id for <EOD>
-        rank: the current rank
-        dis: the slice value for each rank
-        eod_reset: whether to open eod reset or not
-    returns:
-        input_ids: the input token ids
-        position_id: the position ids cosidering eod reset
-        attention_mask: the attention mask considering eod reset
-    """
-    rank = int(rank)
-    input_ids = input_ids[rank*dis: (rank+1)*dis]
-    if not eod_reset:
-        return input_ids
-    seq_length = input_ids.shape[1] - 1
-    # Initialize position_ids and attention_mask
-    batch_input_ids = input_ids
-    batch_position_ids = np.ones((dis, seq_length))
-    batch_attention_mask = np.ones((dis, seq_length, seq_length))
-
-    # Loop through batches
-    for bs_i, _ in enumerate(range(len(input_ids))):
-        # Get normal position_ids and attention_mask
-        local_ids = input_ids[bs_i]
-        batch_attention_mask[bs_i] = np.tril(np.ones(shape=(seq_length, seq_length)))
-        batch_position_ids[bs_i] = np.arange(seq_length)
-        # Find eod_of_document
-        eod_index = batch_position_ids[bs_i, local_ids[:-1] == eod_id].astype(np.int32)
-        prev_index = 0
-        for i in range(eod_index.size):
-            # Reset position_ids and attention_mask considering EOD
-            index = eod_index[i]
-            batch_attention_mask[bs_i, (index+1):, :(index+1)] = 0
-            batch_position_ids[bs_i, (index+1):] -= (index + 1 - prev_index)
-            prev_index = index + 1
-    return batch_input_ids, batch_position_ids, batch_attention_mask
-
-
 def create_dataset(batch_size, data_path, device_num=1, rank=0, drop=True, full_batch=False, data_start_index=0,
                    eod_reset=False, eod_id=9, column_name='input_ids', epoch=1):
     """
@@ -85,6 +41,8 @@ def create_dataset(batch_size, data_path, device_num=1, rank=0, drop=True, full_
         dataset_restore: the dataset for training or evaluating
     """
     ds.config.set_seed(1)
+    # Control the size of data queue in the consideration of the memory
+    ds.config.set_prefetch_size(1)
 
     # Get path for source data files
     home_path = os.path.join(os.getcwd(), data_path)
@@ -106,9 +64,10 @@ def create_dataset(batch_size, data_path, device_num=1, rank=0, drop=True, full_
     else:
         # Each card slice a small batch from the full batch
         dis = int(batch_size / device_num)
-        if dis <= 0:
+        if batch_size % device_num != 0:
             raise ValueError(
-                "batch size {} should be a multiple of device number {}.".format(batch_size, device_num))
+                f"batch size {batch_size} should be a multiple of device number {device_num}."
+                " You should change the args: per_batch_size.")
 
     map_func = (lambda input_ids: get_input_data_batch_slice_map(input_ids, eod_id, rank, dis, eod_reset))
     # If eod_reset enabled, another two inputs will be generated through input_ids
