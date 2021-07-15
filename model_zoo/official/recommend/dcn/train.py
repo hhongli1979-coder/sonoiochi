@@ -69,13 +69,10 @@ def test_train(configure):
         elif configure.device_target == "GPU":
             context.set_context(device_target=configure.device_target)
             init("nccl")
-
-        #configure.group_size = get_group_size()
-        #device_num = configure.group_size
         context.set_context(mode=context.GRAPH_MODE)
     else:
-        context.set_context(mode=context.GRAPH_MODE, 
-                device_target=configure.device_target, device_id=configure.device_id)
+        context.set_context(mode=context.GRAPH_MODE,
+                            device_target=configure.device_target, device_id=configure.device_id)
 
     data_path = configure.data_path
     batch_size = configure.batch_size
@@ -90,7 +87,7 @@ def test_train(configure):
     else:
         dataset_type = DataType.H5
     ds_train = create_dataset(data_path, train_mode=True, epochs=1,
-            batch_size=batch_size, data_type=dataset_type, target_column=target_column)
+                              batch_size=batch_size, data_type=dataset_type, target_column=target_column)
     print("ds_train.size: {}".format(ds_train.get_dataset_size()))
     net_builder = ModelBuilder()
     train_net, _ = net_builder.get_net(configure)

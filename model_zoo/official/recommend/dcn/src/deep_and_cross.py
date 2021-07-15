@@ -63,9 +63,8 @@ def normal_weight(shape, num_units):
 
 class DenseLayer(nn.Cell):
     """
-    Dense Layer for Deep Layer of WideDeep Model;
+    Dense Layer for DCN Model;
     Containing: activation, matmul, bias_add;
-    Args:
     """
 
     def __init__(self, input_dim, output_dim, weight_bias_init, act_str,
@@ -119,15 +118,14 @@ class DenseLayer(nn.Cell):
 
 class CrossLayer(nn.Cell):
     """
-    Dense Layer for Deep Layer of WideDeep Model;
-    Containing: activation, matmul, bias_add;
+    Cross Layer for  DCN Model;
     """
     def __init__(self, cross_raw_dim, cross_col_dim, weight_bias_init, convert_dtype=True):
         super(CrossLayer, self).__init__()
         weight_init, bias_init = weight_bias_init
         self.cross_weight = init_method(weight_init, [cross_col_dim, 1], name="weight")
         self.cross_bias = init_method(bias_init, [cross_col_dim, 1], name="bias")
-        self.matmul =  nn.MatMul()
+        self.matmul = nn.MatMul()
         self.bias_add = P.BiasAdd()
         self.tensor_add = P.TensorAdd()
         self.reshape = P.Reshape()
@@ -142,9 +140,9 @@ class CrossLayer(nn.Cell):
         '''
         x_0 = self.expand_dims(x_0, 2)
         x_l = self.expand_dims(inputs, 2)
-        x_lw = C.tensor_dot(x_l, self.cross_weight, ((1,),(0,)))
+        x_lw = C.tensor_dot(x_l, self.cross_weight, ((1, ),(0, )))
         dot = self.matmul(x_0, x_lw)
-        y_l = dot + self.cross_bias + x_l    
+        y_l = dot + self.cross_bias + x_l
         y_l = self.squeeze(y_l)
         return y_l
 
@@ -196,7 +194,10 @@ class EmbeddingLookup(nn.Cell):
 
 
 class DeepCrossModel(nn.Cell):
-    def __init__(self,config):
+    """
+    Deep and Cross Model
+    """
+    def __init__(self, config):
         super(DeepCrossModel, self).__init__()
         self.concat = P.Concat(axis=1)
         self.reshape = P.Reshape()
@@ -212,28 +213,28 @@ class DeepCrossModel(nn.Cell):
         self.cross_layer_num = config.cross_layer_num
         self.keep_prob = config.keep_prob
 
-        self.cross_layer_1 = CrossLayer(self.batch_size, 
-                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+        self.cross_layer_1 = CrossLayer(self.batch_size,
+                                        self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
         self.cross_layer_2 = CrossLayer(self.batch_size, 
-                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+                                        self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
         self.cross_layer_3 = CrossLayer(self.batch_size, 
-                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+                                        self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
         self.cross_layer_4 = CrossLayer(self.batch_size, 
-                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+                                        self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
         self.cross_layer_5 = CrossLayer(self.batch_size, 
-                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+                                        self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
         self.cross_layer_6 = CrossLayer(self.batch_size, 
-                self.input_size,weight_bias_init=['normal', 'normal'], convert_dtype=False)
+                                        self.input_size, weight_bias_init=['normal', 'normal'], convert_dtype=False)
 
-        self.dense_layer_1 = DenseLayer(self.input_size, self.deep_layer_dim[0], 
-                weight_bias_init=['normal', 'normal'], act_str="relu", keep_prob = self.keep_prob, 
-                convert_dtype=False, drop_out=False)
-        self.dense_layer_2 = DenseLayer(self.deep_layer_dim[0], self.deep_layer_dim[1], 
-                weight_bias_init=['normal', 'normal'], act_str="relu", keep_prob = self.keep_prob, 
-                convert_dtype=False, drop_out=False)
-        self.dense_layer_3 = DenseLayer(self.input_size + self.deep_layer_dim[1], 
-                1, weight_bias_init=['normal', 'normal'], act_str="sigmoid", keep_prob = self.keep_prob, 
-                use_activation=False, convert_dtype=False, drop_out=False)
+        self.dense_layer_1 = DenseLayer(self.input_size, self.deep_layer_dim[0],
+                                        weight_bias_init=['normal', 'normal'], act_str="relu",
+                                        keep_prob = self.keep_prob, convert_dtype=False, drop_out=False)
+        self.dense_layer_2 = DenseLayer(self.deep_layer_dim[0], self.deep_layer_dim[1],
+                                        weight_bias_init=['normal', 'normal'], act_str="relu",
+                                        keep_prob = self.keep_prob, convert_dtype=False, drop_out=False)
+        self.dense_layer_3 = DenseLayer(self.input_size + self.deep_layer_dim[1],
+                                        1, weight_bias_init=['normal', 'normal'], act_str="sigmoid",
+                                        keep_prob = self.keep_prob, use_activation=False, convert_dtype=False, drop_out=False)
 
     def construct(self, id_hldr, wt_hldr):
         mask = self.reshape(wt_hldr, (self.batch_size, self.field_size, 1))
