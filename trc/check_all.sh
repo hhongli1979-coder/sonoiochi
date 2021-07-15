@@ -75,8 +75,8 @@ run_script_lock() {
 ) 200> /var/lock/mylock
 }
 
-backend=train
-run_script_lock
+backend=x86_train
+run_script
 #backend=arm64_train
 #run_script_lock
 #backend=arm32_train

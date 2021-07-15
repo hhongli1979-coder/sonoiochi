@@ -56,6 +56,7 @@ function Run_Converter() {
           continue
         fi
         if [[ "${enable_transfer}" == "1" ]]; then
+            model_prefix="${line_array[0]}_head"
             model_name=${line_array[0]}'_head'
         fi
         if [[ ${check_convert} == "1" ]]; then
@@ -80,7 +81,7 @@ function Run_Converter() {
             model_name=${line_array[0]}'_bb'
             echo ${model_name} >> "${run_converter_log_file}"
             echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
-            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_name}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
+            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
             if [ $? = 0 ]; then
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
             else
@@ -94,7 +95,7 @@ function Run_Converter() {
 
 function parse_line() {
     i=1
-    loss_name="\"\""
+    loss_name=
     enable_fp16="false"
     virtual_batch="false"
     accuracy_limit=0.5
