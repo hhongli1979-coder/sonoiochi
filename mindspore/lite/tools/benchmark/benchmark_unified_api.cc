@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tools/benchmark/benchmark_unified_api.h"
+#include "lite/tools/benchmark/benchmark_unified_api.h"
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
@@ -25,8 +25,6 @@
 #include "include/ms_tensor.h"
 #include "include/version.h"
 #include "schema/model_generated.h"
-#include "src/common/common.h"
-#include "src/tensor.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -161,8 +159,6 @@ void BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context
   std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
   device_info->SetEnableFP16(flags_->enable_fp16_);
   device_list.push_back(device_info);
-
-
 }
 
 int BenchmarkUnifiedApi::CompareOutput() {

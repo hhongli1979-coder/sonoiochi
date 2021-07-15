@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "tools/common/flag_parser.h"
-#include "src/common/log_adapter.h"
+#include "lite/tools/common/flag_parser.h"
+#include "lite/src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
