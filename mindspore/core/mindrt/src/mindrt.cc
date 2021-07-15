@@ -63,6 +63,7 @@ class MindrtExit {
   ~MindrtExit() {
     MS_LOG(DEBUG) << "trace: enter ~MindrtExit()---------";
     mindspore::Finalize();
+    MS_LOG(DEBUG) << "trace: exit ~MindrtExit()---------";
   }
 };
 

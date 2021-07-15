@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <unistd.h>
 #include <map>
 #include <list>
 #include <string>
@@ -44,7 +45,7 @@ ActorMgr::ActorMgr() : actors(), procotols(), urls() {
   urls.clear();
 }
 
-ActorMgr::~ActorMgr() {}
+ActorMgr::~ActorMgr() { MS_LOG(DEBUG) << "start ~ActorMgr()---------"; }
 
 const std::string ActorMgr::GetUrl(const std::string &protocol) {
   auto it = procotols.find(protocol);
@@ -208,6 +209,7 @@ AID ActorMgr::Spawn(ActorReference &actor, bool shareThread, bool start) {
 }
 
 void ActorMgr::Terminate(const AID &id) {
+  MS_LOG(DEBUG) << "trace: enter Terminate()---------";
   auto actor = GetActor(id);
   if (actor != nullptr) {
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
@@ -215,6 +217,9 @@ void ActorMgr::Terminate(const AID &id) {
     (void)actor->EnqueMessage(std::move(msg));
     actor->SetRunningStatus(true);
   }
+  MS_LOG(DEBUG) << "start sleep 3 seconds---------";
+  sleep(3000);
+  MS_LOG(DEBUG) << "trace: exit Terminate()---------";
 }
 
 void ActorMgr::SetActorStatus(const AID &pid, bool start) {

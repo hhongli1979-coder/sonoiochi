@@ -760,8 +760,10 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
 int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", ""); }
 
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list) {
+  MS_LOG(DEBUG) << "trace: enter MindrtTerminate()---------";
   for (const auto &actor : actor_list) {
     mindspore::Terminate(actor->GetAID());
   }
+  MS_LOG(DEBUG) << "trace: exit MindrtTerminate()---------";
 }
 }  // namespace mindspore::lite
