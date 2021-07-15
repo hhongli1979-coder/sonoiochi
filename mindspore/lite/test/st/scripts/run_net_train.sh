@@ -50,18 +50,15 @@ function Run_Converter() {
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
         parse_line convert
+        local model_prefix=${line_array[0]}_train
         if [[ "$?" == "1" ]]; then continue; fi
         if [[ $model_name == \#* ]]; then
           continue
         fi
         if [[ "${enable_transfer}" == "1" ]]; then
-            model_prefix=${line_array[0]}'_head'
             model_name=${line_array[0]}'_head'
-        else
-            model_prefix=${line_array[0]}'_train'
-            model_name=${line_array[0]}'_train'
         fi
-        if [[ "${line_array[*]}" =~ "fp16" ]]; then
+        if [[ ${check_convert} == "1" ]]; then
             ms_file=$ms_models_path'/'$model_name'.ms'
             if [ -f "$ms_file" ]; then
                 echo $model_name'.ms already exist, continue without convert'
@@ -82,8 +79,8 @@ function Run_Converter() {
             model_prefix=${line_array[0]}'_bb'
             model_name=${line_array[0]}'_bb'
             echo ${model_name} >> "${run_converter_log_file}"
-            echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
-            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
+            echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
+            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_name}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
             if [ $? = 0 ]; then
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
             else
@@ -105,6 +102,7 @@ function parse_line() {
     WEIGHT_QUANT=""
     enable_transfer=0
     suffix_print=""
+    check_convert=0
     model_name=${line_array[0]}_train
     while [[ $i < ${#line_array[@]} ]] ; do
         case ${line_array[i]} in
@@ -115,6 +113,7 @@ function parse_line() {
           "vb")
             virtual_batch="true"
             suffix_print="_virtual_batch"
+            check_convert=1
             ;;
           "loss_name")
             i=$(($i+1))
@@ -136,6 +135,7 @@ function parse_line() {
              elif [[ "$1" != "convert" ]]; then
                ret=1
              fi
+             check_convert=1
             ;;
           *)
             check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
