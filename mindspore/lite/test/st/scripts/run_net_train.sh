@@ -54,7 +54,7 @@ function Run_Converter() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        if [[ $enable_transfer == 1 ]]; then
+        if [[ "${enable_transfer}" == "1" ]]; then
             model_prefix=${line_array[0]}'_head'
             model_name=${line_array[0]}'_head'
         else
@@ -78,7 +78,7 @@ function Run_Converter() {
             fail=1
         fi
         # If Transfer sesstion convert backbone model
-        if [[ $enable_transfer == 1 ]]; then
+        if [[ "${enable_transfer}" == "1" ]]; then
             model_prefix=${line_array[0]}'_bb'
             model_name=${line_array[0]}'_bb'
             echo ${model_name} >> "${run_converter_log_file}"
@@ -133,9 +133,9 @@ function parse_line() {
              if [[ "$1" == "arm64" ]]; then
                 enable_fp16="true"
                 suffix_print="_fp16"
-             else
+             elif [[ "$1" != "convert" ]]; then
                ret=1
-            fi
+             fi
             ;;
           *)
             check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
@@ -216,27 +216,27 @@ function Run_x86() {
     return ${fail}
 }
 
-# Run on arm platform: 
+# Run on arm platform:
 # Gets two parameters
 function Run_arm() {
     # $1:platform(arm64/arm32); $2:cfgFileList
     tmp_dir=/data/local/tmp/benchmark_train_test
     local arm_path process_unit version_arm run_arm_log_file adb_cmd_run_file adb_push_log_file adb_cmd_file adb_cmd
-    if [ "$1" == arm64 ]; then
+    if [ "$1" == "arm64" ]; then
         arm_path=${arm64_path}
         process_unit="aarch64"
         version_arm=${version_arm64}
-        run_arm_log_file=${run_arm64_log_file} 
-        adb_cmd_run_file=${adb_cmd_arm64_run_file} 
-        adb_push_log_file=${adb_push_arm64_log_file} 
+        run_arm_log_file=${run_arm64_log_file}
+        adb_cmd_run_file=${adb_cmd_arm64_run_file}
+        adb_push_log_file=${adb_push_arm64_log_file}
         adb_cmd_file=${adb_cmd_arm64_file}
-    elif [ "$1" == arm32 ]; then
+    elif [ "$1" == "arm32" ]; then
         arm_path=${arm32_path}
         process_unit="aarch32"
         version_arm=${version_arm32}
-        run_arm_log_file=${run_arm32_log_file} 
-        adb_cmd_run_file=${adb_cmd_arm32_run_file} 
-        adb_push_log_file=${adb_push_arm32_log_file} 
+        run_arm_log_file=${run_arm32_log_file}
+        adb_cmd_run_file=${adb_cmd_arm32_run_file}
+        adb_push_log_file=${adb_push_arm32_log_file}
         adb_cmd_file=${adb_cmd_arm32_file}
     else
         echo 'type ' $1 'is not supported'
@@ -465,7 +465,7 @@ if [[ $enable_export == 1 ]]; then
     # Run export
     Run_Export
     Print_Result ${export_result_file}
-fi 
+fi
 
 # Write converter result to temp file
 run_converter_log_file=${logs_path}/run_converter_log.txt
@@ -540,7 +540,7 @@ fi
 if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen&train" ]]; then
     # Run on arm64
     echo "Start Run arm64 ..."
-    Run_arm arm64 
+    Run_arm arm64
     Run_arm64_status=$?
 #   Run_arm64_PID=$!
 #   sleep 1

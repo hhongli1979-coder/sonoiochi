@@ -25,10 +25,16 @@ if [ "$?" != "0" ]; then
   exit 1
 fi
 
- echo "copy file"
+ echo "copy files"
  rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
-
+ chmod u+w ${base}/mindspore/lite/examples/export_models/mindir/$1_train.mindir
+ cp ${models_path}/$1_train.mindir ${base}/mindspore/lite/examples/export_models/mindir || exit 1
+ chmod u-w /home/yoni/git-proj/mindspore/mindspore/lite/examples/export_models/mindir
+ rm ${base}/mindspore/lite/examples/export_models/train_io/$1_input*.bin
+ cp ${base}/trc/system_test/train_io/$1_input*.bin ${base}/mindspore/lite/examples/export_models/train_io
+ rm -f ${base}/mindspore/lite/examples/export_models/train_io/$1_output*.bin
+ cp ${base}/trc/system_test/train_io/$1_output*.bin ${base}/mindspore/lite/examples/export_models/train_io
 if [ "$?" != "0" ]; then
 echo "copy failed"
 exit 1

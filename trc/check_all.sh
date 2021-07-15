@@ -76,7 +76,7 @@ run_script_lock() {
 }
 
 backend=train
-run_script
+run_script_lock
 #backend=arm64_train
 #run_script_lock
 #backend=arm32_train
