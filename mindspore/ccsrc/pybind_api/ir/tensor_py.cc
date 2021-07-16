@@ -20,6 +20,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <complex>
 
 #include "pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
@@ -78,6 +79,10 @@ static TypeId GetDataType(const py::buffer_info &buf) {
       case '?':
         return TypeId::kNumberTypeBool;
     }
+  } else if (buf.format.size() == 2) {
+    if (buf.format == "Zf") {
+      return TypeId::kNumberTypeComplex64;
+    }
   }
   MS_LOG(WARNING) << "Unsupported DataType format " << buf.format << " item size " << buf.itemsize;
   return TypeId::kTypeUnknown;
@@ -109,6 +114,8 @@ static std::string GetPyTypeFormat(TypeId data_type) {
       return py::format_descriptor<int64_t>::format();
     case TypeId::kNumberTypeBool:
       return py::format_descriptor<bool>::format();
+    case TypeId::kNumberTypeComplex64:
+      return py::format_descriptor<std::complex<float>>::format();
     default:
       MS_LOG(WARNING) << "Unsupported DataType " << data_type << ".";
       return "";

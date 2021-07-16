@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <type_traits>
 #include <typeinfo>
+#include <complex>
 
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
@@ -73,7 +74,9 @@ std::unique_ptr<T[]> NewData(const U *input, size_t size) {
     return nullptr;
   }
   auto data = std::make_unique<T[]>(size);
-  if constexpr (!std::is_same<T, U>::value && (std::is_same<T, float16>::value || std::is_same<U, float16>::value)) {
+  if constexpr (!std::is_same<T, U>::value && (std::is_same<T, std::complex<float>>::value || std::is_same<U, std::complex<float>>::value)) {
+    MS_LOG(EXCEPTION) << "Cast to or from complex number is not supputed now!";
+  } else if constexpr (!std::is_same<T, U>::value && (std::is_same<T, float16>::value || std::is_same<U, float16>::value)) {
     // Because float16 do not support implicit cast from/to other types,
     // We can not use std::copy() on array of float16, use a loop here.
     for (size_t i = 0; i < size; ++i) {
@@ -146,7 +149,7 @@ std::unique_ptr<T[]> CopyData(const ShapeVector &shape, void *const data, TypeId
       return NewData<T>(buf, size);
     }
     case kNumberTypeComplex64: {
-      auto buf = static_cast<double *>(data);
+      auto buf = static_cast<std::complex<float> *>(data);
       return NewData<T>(buf, size);
     }
     default:
@@ -229,7 +232,7 @@ class TensorDataImpl : public TensorData {
       std::is_same<T, bool>::value || std::is_same<T, uint8_t>::value || std::is_same<T, int8_t>::value ||
       std::is_same<T, int16_t>::value || std::is_same<T, int32_t>::value || std::is_same<T, int64_t>::value ||
       std::is_same<T, uint16_t>::value || std::is_same<T, uint32_t>::value || std::is_same<T, uint64_t>::value ||
-      std::is_same<T, float16>::value || std::is_same<T, float>::value || std::is_same<T, double>::value;
+      std::is_same<T, float16>::value || std::is_same<T, float>::value || std::is_same<T, double>::value || std::is_same<T, std::complex<float>>::value;
     static_assert(valid, "Type is invalid");
     if (data_size_ == 0) {
       return "";
@@ -301,7 +304,9 @@ class TensorDataImpl : public TensorData {
     constexpr int linefeedThreshold = isFloat ? kThreshold1DFloat : (isBool ? kThreshold1DBool : kThreshold1DInt);
     for (ssize_t i = start; i < end && (cursor + i) < static_cast<ssize_t>(data_size_); i++) {
       const auto value = data_[cursor + i];
-      if constexpr (isFloat) {
+      if constexpr (std::is_same<T, std::complex<float>>::value) {
+        ss << value.real() << '+' << value.imag() << 'j';
+      } else if constexpr (isFloat) {
         OutputFloatDataString(ss, isScalar, value);
       } else if (isBool) {
         OutputBoolDataString(ss, isScalar, value);
@@ -454,7 +459,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
     case kNumberTypeFloat64:
       return std::make_shared<TensorDataImpl<double>>(shape, args...);
     case kNumberTypeComplex64:
-      return std::make_shared<TensorDataImpl<double>>(shape, args...);
+      return std::make_shared<TensorDataImpl<std::complex<float>>>(shape, args...);
     case kObjectTypeString:
       return std::make_shared<TensorDataImpl<uint8_t>>(shape, args...);
     case kObjectTypeTensorType:

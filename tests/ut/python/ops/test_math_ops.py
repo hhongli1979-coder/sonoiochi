@@ -56,6 +56,22 @@ def test_multiply():
     assert np.all(diff < error)
     assert np.all(-diff < error)
 
+def test_complex_multiply():
+    """ test_complex_multiply """
+    numpy_input_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], dtype=np.complex64)
+    numpy_input_y = np.array([[0.1, 0.3, -3.6], [0.4, 0.5, -3.2]], dtype=np.complex64)
+    input_x = Tensor(numpy_input_x, dtype=ms.Complex64)
+    input_y = Tensor(numpy_input_y, dtype=ms.Complex64)
+
+    mul = P.Mul()
+    result = mul(input_x, input_y)
+    expect = numpy_input_x * numpy_input_y
+    print('numpy output:', expect)
+    print('mindspore output:', result)
+    diff = result.asnumpy() - expect
+    error = np.ones(shape=[2, 3]) * 1.0e-6
+    assert np.all(diff < error)
+    assert np.all(-diff < error)
 
 def test_sub():
     """ test_sub """

@@ -419,5 +419,13 @@ MS_REG_GPU_KERNEL_ONE(
 MS_REG_GPU_KERNEL_ONE(
   LogicalOr, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
   BroadcastOpGpuKernel, bool)
+
+// complex
+MS_REG_GPU_KERNEL_TWO(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  BroadcastOpTwoTypsGpuKernel, thrust::complex<float>, thrust::complex<float>)
+MS_REG_GPU_KERNEL_TWO(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeComplex64),
+  BroadcastOpTwoTypsGpuKernel, thrust::complex<float>, float)
 }  // namespace kernel
 }  // namespace mindspore

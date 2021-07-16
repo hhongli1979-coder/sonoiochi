@@ -167,9 +167,19 @@ struct MulFunc {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return (lhs * rhs); }
 };
 
+template <typename T1, typename T2>
+struct MulTwoTypesFunc {
+  __device__ __host__ __forceinline__ T1 operator()(const T1 &lhs, const T2 &rhs) { return (lhs * rhs); }
+};
+
 template <typename T>
 struct SubFunc {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return (lhs - rhs); }
+};
+
+template <typename T1, typename T2>
+struct SubTwoTypesFunc {
+  __device__ __host__ __forceinline__ T1 operator()(const T1 &lhs, const T2 &rhs) { return (lhs - rhs); }
 };
 
 template <typename T>
@@ -467,6 +477,13 @@ __global__ void ElewiseArithKernel(const int nums, const T *x0, const T *x1, T *
   }
 }
 
+template <typename T1, typename T2, typename Func>
+__global__ void ElewiseArithKernel(const int nums, const T1 *x0, const T2 *x1, T1 *y) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < nums; pos += blockDim.x * gridDim.x) {
+    y[pos] = Func()(x0[pos], x1[pos]);
+  }
+}
+
 template <typename T>
 void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, const T *x1, T *y, cudaStream_t stream) {
   switch (op) {
@@ -505,8 +522,37 @@ void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, c
   }
 }
 
+template <>
+void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const thrust::complex<float> *x0, const thrust::complex<float> *x1, thrust::complex<float> *y, cudaStream_t stream) {
+  switch (op) {
+    case BROADCAST_TYPE_MUL:
+      return ElewiseArithKernel<thrust::complex<float>, MulFunc<thrust::complex<float>>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_SUB:
+      return ElewiseArithKernel<thrust::complex<float>, SubFunc<thrust::complex<float>>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    default:
+      break;
+  }
+}
+
+template <typename T1, typename T2>
+void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T1 *x0, const T2 *x1, T1 *y, cudaStream_t stream) {
+  switch (op) {
+    case BROADCAST_TYPE_MUL:
+      return ElewiseArithKernel<T1, T2, MulTwoTypesFunc<T1, T2>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_SUB:
+      return ElewiseArithKernel<T1, T2, SubTwoTypesFunc<T1, T2>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    default:
+      break;
+  }
+}
+
 template <typename T>
 void ElewiseArith(const int &nums, enum BroadcastOpType op, const T *x0, const T *x1, T *y, cudaStream_t stream) {
+  return ElewiseArithKernel(nums, op, x0, x1, y, stream);
+}
+
+template <typename T1, typename T2>
+void ElewiseArith(const int &nums, enum BroadcastOpType op, const T1 *x0, const T2 *x1, T1 *y, cudaStream_t stream) {
   return ElewiseArithKernel(nums, op, x0, x1, y, stream);
 }
 
@@ -545,6 +591,10 @@ template void ElewiseArith(const int &nums, enum BroadcastOpType op, const uint3
 template void ElewiseArith(const int &nums, enum BroadcastOpType op, const uint64_t *x0, const uint64_t *x1,
                            uint64_t *y, cudaStream_t stream);
 template void ElewiseArith(const int &nums, enum BroadcastOpType op, const bool *x0, const bool *x1, bool *y,
+                           cudaStream_t stream);
+template void ElewiseArith(const int &nums, enum BroadcastOpType op, const thrust::complex<float> *x0, const thrust::complex<float> *x1, thrust::complex<float> *y,
+                           cudaStream_t stream);
+template void ElewiseArith(const int &nums, enum BroadcastOpType op, const thrust::complex<float> *x0, const float *x1, thrust::complex<float> *y,
                            cudaStream_t stream);
 // Broadcast comparison
 __device__ __forceinline__ size_t Index(const size_t &index, const size_t &dim) { return dim == 1 ? 0 : index; }

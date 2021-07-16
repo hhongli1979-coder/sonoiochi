@@ -38,7 +38,8 @@ __dtype__ = [
     "number", "tensor",
     "string", "type_none",
     "tensor_type",
-    "Type", "Int"
+    "Type", "Int",
+    "Complex64"
 ]
 
 __method__ = [
@@ -77,6 +78,7 @@ float32 = typing.Float(32)
 single = float32
 float64 = typing.Float(64)
 double = float64
+Complex64 = typing.Complex64()
 
 number = typing.Number()
 int_ = typing.Int()
@@ -124,7 +126,8 @@ number_type = (int8,
                uint64,
                float16,
                float32,
-               float64,)
+               float64,
+               Complex64,)
 
 int_type = (int8, int16, int32, int64,)
 uint_type = (uint8, uint16, uint32, uint64,)
