@@ -13,32 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """PanguAlpha model"""
-import math
+
 import numpy as np
-import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
-import mindspore.common.dtype as mstype
 from mindspore.common.initializer import initializer, Normal, TruncatedNormal
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from mindspore import context
 from mindspore.common.seed import _get_graph_seed
 from mindspore._checkparam import Validator
 from mindspore.nn import Cell
 import logging
-from mindspore import context
-
 import os
 import math
 from mindspore import context
-from mindspore.train.model import Model
 import mindspore.communication.management as D
 from mindspore.context import ParallelMode
 import mindspore.nn as nn
-from mindspore.train.callback import TimeMonitor, Callback
-from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
-from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
 import mindspore.common.dtype as mstype
 from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
@@ -90,6 +79,7 @@ def set_parallel_env(config=None):
 
     # Set parallel context
     if config:
+        logging.info("Ealing parallel running...")
         D.init()
         device_num = D.get_group_size()
         rank = D.get_rank()
@@ -103,15 +93,17 @@ def set_parallel_env(config=None):
             enable_parallel_optimizer=bool(config.optimizer_shard))
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
+
     else:
         logging.info("Single machine mode running...")
+
 
 class Dropout(Cell):
     r"""
         A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
     """
 
-    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
+    def __init__(self, keep_prob=0.5, dtype=mstype.float32, parallel_config=None):
         super(Dropout, self).__init__()
         if keep_prob <= 0 or keep_prob > 1:
             raise ValueError(
@@ -194,60 +186,17 @@ class LayerNorm(Cell):
         return output
 
 
-class LinearRowParallel(Cell):
+#  TODO: add Linear normal inputs like the Linear used in nn
+#  or inherit from it?
+class Linear(Cell):
     """
-    A mapping function with a 3d input
+    A Linear function with shard config.
     Args:
         input_size: the size of the last dimension of the input tensor
         output_size: the desired size of the last dimension of the output tensor
         dtype: the compute datatype
         scale: the scale factor for initialization
-    Inputs:
-        x: the 3d input
-    Returns:
-        output: Tensor, a 3d tensor after projection
-    """
-
-    # 优化：matmul，dtype, mapping_output
-    def __init__(self, input_size, output_size,
-                 param_init_type=mstype.float32,
-                 compute_dtype=mstype.float16,
-                 scale=1.0, parallel_config=None):
-        super(LinearRowParallel, self).__init__()
-        self.output_size = output_size
-        self.input_size = input_size
-        self.weight = Parameter(initializer(Normal(sigma=0.02 * scale),
-                                            [input_size, output_size], param_init_type),
-                                name="mapping_weight")
-        self.bias = Parameter(initializer("zeros", [
-            output_size,
-        ], param_init_type),
-                              name="mapping_bias",
-                              parallel_optimizer=False)
-        self.dtype = compute_dtype
-        self.cast = P.Cast()
-        self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
-        self.matmul = P.MatMul().shard(
-            ((parallel_config.dp, parallel_config.mp), (parallel_config.mp, 1)))
-
-    def construct(self, x):
-        out_shape = P.Shape()(x)[:-1] + (self.output_size,)
-        x = P.Reshape()(x, (-1, self.input_size))
-        weight = self.cast(self.weight, self.dtype)
-        x = self.matmul(x, weight)
-        x = self.add(x, self.cast(self.bias, self.dtype))
-        output = P.Reshape()(x, out_shape)
-        return output
-
-
-class LinearColumnParallel(Cell):
-    """
-    A mapping function with a 3d input
-    Args:
-        input_size: the size of the last dimension of the input tensor
-        output_size: the desired size of the last dimension of the output tensor
-        dtype: the compute datatype
-        scale: the scale factor for initialization
+        shard_output: If true,
     Inputs:
         x: the 3d input
     Returns:
@@ -257,22 +206,26 @@ class LinearColumnParallel(Cell):
     def __init__(self, input_size, output_size,
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16,
-                 scale=1.0, parallel_config=None):
-        super(LinearColumnParallel, self).__init__()
+                 shard_output=True, parallel_config=None):
+        super(Linear, self).__init__()
         self.output_size = output_size
         self.input_size = input_size
-        self.weight = Parameter(initializer(Normal(sigma=0.02 * scale),
+        self.weight = Parameter(initializer(Normal(sigma=0.02),
                                             [input_size, output_size],
                                             param_init_type),
                                 name="mapping_weight")
         self.bias = Parameter(initializer("zeros", [
             output_size,
         ], param_init_type),
-                              name="mapping_bias")
+                              name="mapping_bias", parallel_optimizer=not shard_output)
         self.dtype = compute_dtype
         self.cast = P.Cast()
-        self.add = P.TensorAdd().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
-        self.matmul = P.MatMul().shard(((parallel_config.dp, 1), (1, parallel_config.mp)))
+        if shard_output:
+            self.matmul = P.MatMul().shard(((parallel_config.dp, 1), (1, parallel_config.mp)))
+            self.add = P.TensorAdd().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
+        else:
+            self.matmul = P.MatMul().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp, 1)))
+            self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
 
     def construct(self, x):
         out_shape = P.Shape()(x)[:-1] + (self.output_size,)
@@ -297,23 +250,23 @@ class FeedForwardLayer(Cell):
     """
 
     def __init__(self, hidden_size,
-                 expand_ratio,
+                 ffn_hidden_size,
                  dropout_rate,
                  scale=1.0,
                  parallel_config=None):
         super(FeedForwardLayer, self).__init__()
         input_size = hidden_size
-        output_size = hidden_size * expand_ratio
+        output_size = ffn_hidden_size
         # Project to expand_ratio*embedding_size
-        self.mapping = LinearColumnParallel(input_size=input_size,
-                                      output_size=output_size,
-                                      scale=scale,
-                                      parallel_config=parallel_config)
+        self.mapping = Linear(input_size=input_size,
+                              output_size=output_size,
+                              parallel_config=parallel_config,
+                              shard_output=True)
         # Project back to embedding_size
-        self.projection = LinearRowParallel(input_size=output_size,
-                                  output_size=input_size,
-                                  scale=scale,
-                                  parallel_config=parallel_config)
+        self.projection = Linear(input_size=output_size,
+                                 output_size=input_size,
+                                 parallel_config=parallel_config,
+                                 shard_output=False)
         self.activation = nn.GELU()
         self.activation.gelu.shard(((parallel_config.dp, 1, parallel_config.mp),))
         self.dropout = Dropout(1 - dropout_rate)
@@ -370,7 +323,7 @@ class AttentionMask(Cell):
         return attention_mask
 
 
-class ParallelEmbeddingLookup(Cell):
+class EmbeddingLookup(Cell):
     """
     The embedding lookup table for vocabulary
     Args:
@@ -384,7 +337,7 @@ class ParallelEmbeddingLookup(Cell):
     """
 
     def __init__(self, vocab_size, embedding_size, parallel_config):
-        super(ParallelEmbeddingLookup, self).__init__()
+        super(EmbeddingLookup, self).__init__()
         self.vocab_size = vocab_size
         self.embedding_size = embedding_size
         self.weight = Parameter(initializer(
@@ -417,17 +370,15 @@ class MultiHeadAttention(Cell):
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16,
                  use_past=False,
-                 scale=1.0,
-                 layer_idx=None,
                  parallel_config=None):
         super(MultiHeadAttention, self).__init__()
         # Output layer
-        self.projection = LinearRowParallel(input_size=hidden_size,
-                                  output_size=hidden_size,
-                                  scale=scale,
-                                  compute_dtype=compute_dtype,
-                                  param_init_type=param_init_type,
-                                  parallel_config=parallel_config)
+        self.projection = Linear(input_size=hidden_size,
+                                 output_size=hidden_size,
+                                 compute_dtype=compute_dtype,
+                                 param_init_type=param_init_type,
+                                 parallel_config=parallel_config,
+                                 shard_output=False)
         self.transpose = P.Transpose().shard(((parallel_config.dp, 1, parallel_config.mp, 1),))
         self.merger_head_transpose = P.Transpose().shard(
             ((parallel_config.dp, parallel_config.mp, 1, 1),))
@@ -442,7 +393,6 @@ class MultiHeadAttention(Cell):
         ], dtype=mstype.float32)
         self.batch_matmul = P.BatchMatMul().shard(
             ((parallel_config.dp, parallel_config.mp, 1, 1), (parallel_config.dp, parallel_config.mp, 1, 1)))
-        self.scale = scale
         self.real_div = P.RealDiv().shard(((parallel_config.dp, parallel_config.mp, 1, 1), ()))
         self.sub = P.Sub().shard(
             ((1,), (parallel_config.dp, 1, 1, 1)))
@@ -451,11 +401,7 @@ class MultiHeadAttention(Cell):
         self.add = P.TensorAdd().shard(
             ((parallel_config.dp, 1, 1, 1), (parallel_config.dp, parallel_config.mp, 1, 1)))
         # Normalize factor for attention, sqrt(dk) as widely used
-        if self.scale:
-            self.scale_factor = Tensor(math.sqrt(self.size_per_head))
-        if layer_idx is not None:
-            self.coeff = math.sqrt(layer_idx * math.sqrt(self.size_per_head))
-            self.coeff = Tensor(self.coeff)
+        self.scale_factor = Tensor(math.sqrt(self.size_per_head))
         self.use_past = use_past
         self.dropout = Dropout(1 - dropout_rate)
         self.dropout.dropout_gen_mask.shard(((parallel_config.dp, 1, 1),))
@@ -472,36 +418,20 @@ class MultiHeadAttention(Cell):
         dense_shape = [hidden_size, hidden_size]
         bias_shape = [hidden_size]
         # Query
-        self.dense1 = nn.Dense(hidden_size,
-                               hidden_size,
-                               weight_init=initializer(init='normal', shape=dense_shape,
-                                                       dtype=param_init_type),
-                               bias_init=initializer(init='zeros', shape=bias_shape,
-                                                     dtype=param_init_type)).to_float(compute_dtype)
-        self.dense1.matmul.shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
-        self.dense1.bias_add.shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
+        self.dense1 = Linear(hidden_size,
+                             hidden_size,
+                             parallel_config=parallel_config,
+                             shard_output=True).to_float(compute_dtype)
         # Key
-        self.dense2 = nn.Dense(hidden_size,
-                               hidden_size,
-                               weight_init=initializer(init='normal',
-                                                       shape=dense_shape,
-                                                       dtype=param_init_type),
-                               bias_init=initializer(init='zeros',
-                                                     shape=bias_shape,
-                                                     dtype=param_init_type)).to_float(compute_dtype)
-        self.dense2.matmul.shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
-        self.dense2.bias_add.shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
+        self.dense2 = Linear(hidden_size,
+                             hidden_size,
+                             parallel_config=parallel_config,
+                             shard_output=True).to_float(compute_dtype)
         # Value
-        self.dense3 = nn.Dense(hidden_size,
-                               hidden_size,
-                               weight_init=initializer(init='normal',
-                                                       shape=dense_shape,
-                                                       dtype=param_init_type),
-                               bias_init=initializer(init='zeros',
-                                                     shape=bias_shape,
-                                                     dtype=param_init_type)).to_float(compute_dtype)
-        self.dense3.matmul.shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
-        self.dense3.bias_add.shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
+        self.dense3 = Linear(hidden_size,
+                             hidden_size,
+                             parallel_config=parallel_config,
+                             shard_output=True).to_float(compute_dtype)
 
     def construct(self, from_tensor, to_tensor, attention_mask, layer_past=None):
         """
@@ -607,17 +537,12 @@ class MultiHeadAttention(Cell):
             weighted_values: Tensor, the weighted sum scores
         """
         # Normalize query and key before MatMul, default off
-        if not self.scale:
-            query = query / F.cast(self.coeff, F.dtype(query))
-            key = key / F.cast(self.coeff, F.dtype(key))
-
         # Attention score [bs, num_heads, seq_length, seq_length]
         score = self.batch_matmul(query, key)
-        # Normalize after query and key MatMul, default on
-        if self.scale:
-            score = self.real_div(
-                score,
-                P.Cast()(self.scale_factor, P.DType()(score)))
+        # Normalize after query and key MatMul
+        score = self.real_div(
+            score,
+            P.Cast()(self.scale_factor, P.DType()(score)))
 
         ori_dtype = P.DType()(score)
         score = P.Cast()(score, mstype.float32)
@@ -643,7 +568,7 @@ class MultiHeadAttention(Cell):
         return weighted_values
 
 
-class TransformerEncoder(Cell):
+class TransformerEncoderLayer(Cell):
     """
     The Transformer Encoder Block
     Args:
@@ -658,7 +583,9 @@ class TransformerEncoder(Cell):
         layer_present: Tensor, the feature map of current layer
     """
 
-    def __init__(self, hidden_size,
+    def __init__(self,
+                 hidden_size,
+                 ffn_hidden_size,
                  num_heads,
                  seq_length,
                  dropout_rate,
@@ -666,7 +593,7 @@ class TransformerEncoder(Cell):
                  scale=1,
                  post_layernorm_residual=False,
                  parallel_config=None):
-        super(TransformerEncoder, self).__init__()
+        super(TransformerEncoderLayer, self).__init__()
 
         self.layernorm1 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
         self.layernorm2 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
@@ -681,7 +608,7 @@ class TransformerEncoder(Cell):
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
                                        dropout_rate=dropout_rate,
-                                       expand_ratio=4,  # TODO: make expand ratio as the input args?
+                                       ffn_hidden_size=ffn_hidden_size,
                                        scale=scale,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
@@ -717,7 +644,7 @@ class TransformerEncoder(Cell):
         return output, layer_present
 
 
-class TransformerDecoder(Cell):
+class TransformerDecoderLayer(Cell):
     """
     The Transformer Decoder Block
     Args:
@@ -733,14 +660,14 @@ class TransformerDecoder(Cell):
     """
 
     def __init__(self, hidden_size,
+                 ffn_hidden_size,
                  num_heads,
                  seq_length,
                  dropout_rate,
-                 layer_idx,
                  scale=1,
                  post_layernorm_residual=False,
                  parallel_config=None):
-        super(TransformerDecoder, self).__init__()
+        super(TransformerDecoderLayer, self).__init__()
 
         self.layernorm1 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
         self.layernorm2 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
@@ -749,22 +676,18 @@ class TransformerDecoder(Cell):
                                             seq_length=seq_length,
                                             num_heads=num_heads,
                                             dropout_rate=dropout_rate,
-                                            scale=scale,
-                                            layer_idx=layer_idx,
                                             parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
                                                   seq_length=seq_length,
                                                   num_heads=num_heads,
-                                                  scale=scale,
-                                                  layer_idx=layer_idx,
                                                   parallel_config=parallel_config)
         self.cross_attention_layernorm = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
                                        dropout_rate=dropout_rate,
-                                       expand_ratio=4,  # TODO: make expand ratio as the input args?
+                                       ffn_hidden_size=ffn_hidden_size,
                                        scale=scale,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
@@ -797,7 +720,6 @@ class TransformerDecoder(Cell):
         # TODO: decoder layer present should be returned for the incremental decoding
         cross_attn_output, layer_present = self.cross_attention(middle_output, encoder_output,
                                                                 encode_decode_mask, layer_past)
-
         if self.post_layernorm_residual:
             x = self.add(middle_output, cross_attn_output)
         else:
@@ -813,32 +735,38 @@ class TransformerDecoder(Cell):
         return output, layer_present
 
 
-class TransformerEncoderCell(Cell):
+def set_parallel_configure_for_layer(network, layer_id, offset, layers, parallel_config):
+    # Used for the pipeline's stages setting
+    network.pipeline_stage = (layer_id + offset) * parallel_config.pipeline_stage // layers
+    # Used for optimizer's fusion tag
+    network.set_comm_fusion(int(layer_id / parallel_config.fusion_group))
+    # Used for enabling recomputation of the block
+    if parallel_config.recompute:
+        network.recompute()
+
+class TransformerEncoder(Cell):
     def __init__(self,
                  num_layers,
                  hidden_size,
+                 ffn_hidden_size,
                  seq_length,
                  num_heads,
                  dropout_rate,
                  parallel_config,
                  offset=0):
-        super(TransformerEncoderCell, self).__init__()
+        super(TransformerEncoder, self).__init__()
         self.num_layers = num_layers
         self.blocks = nn.CellList()
         for i in range(num_layers):
-            block = TransformerEncoder(hidden_size=hidden_size,
-                                       seq_length=seq_length,
-                                       dropout_rate=dropout_rate,
-                                       num_heads=num_heads,
-                                       layer_idx=i,  # TODO do we need the layer index?
-                                       parallel_config=parallel_config)
-            # Used for the pipeline's stages setting
-            block.pipeline_stage = (i + offset) * parallel_config.pipeline_stage // num_layers
-            # Used for optimizer's fusion tag
-            block.set_comm_fusion(int(i / parallel_config.fusion_group))
-            # Used for enabling recomputation of the block
-            if parallel_config.recompute:
-                block.recompute()
+            block = TransformerEncoderLayer(hidden_size=hidden_size,
+                                            ffn_hidden_size=ffn_hidden_size,
+                                            seq_length=seq_length,
+                                            dropout_rate=dropout_rate,
+                                            num_heads=num_heads,
+                                            parallel_config=parallel_config)
+            # TODO: the user can define this
+            set_parallel_configure_for_layer(block, layer_id=i, offset=offset,
+                                             layers=num_layers, parallel_config=parallel_config)
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, layer_past=None):
@@ -856,8 +784,7 @@ class TransformerEncoderCell(Cell):
         return hidden_states, present_layer
 
 
-# TODO : make a base class named Cell and let the DecoderCell inherit it.
-class TransformerDecoderCell(Cell):
+class TransformerDecoder(Cell):
     def __init__(self,
                  num_layers,
                  hidden_size,
@@ -866,23 +793,19 @@ class TransformerDecoderCell(Cell):
                  dropout_rate,
                  parallel_config,
                  offset=0):
-        super(TransformerDecoderCell, self).__init__()
+        super(TransformerDecoder, self).__init__()
         self.num_layers = num_layers
         self.blocks = nn.CellList()
         for i in range(num_layers):
-            block = TransformerDecoder(hidden_size=hidden_size,
-                                       seq_length=seq_length,
-                                       dropout_rate=dropout_rate,
-                                       num_heads=num_heads,
-                                       layer_idx=i,
-                                       parallel_config=parallel_config)
+            block = TransformerDecoderLayer(hidden_size=hidden_size,
+                                            seq_length=seq_length,
+                                            dropout_rate=dropout_rate,
+                                            num_heads=num_heads,
+                                            parallel_config=parallel_config)
+
             # Used for the pipeline's stages setting
-            block.pipeline_stage = (i + offset) * parallel_config.pipeline_stage // num_layers
-            # Used for optimizer's fusion tag
-            block.set_comm_fusion(int(i / parallel_config.fusion_group))
-            # Used for enabling recomputation of the block
-            if parallel_config.recompute:
-                block.recompute()
+            set_parallel_configure_for_layer(block, layer_id=i, offset=offset,
+                                             layers=num_layers, parallel_config=parallel_config)
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, encoder_output=None, encoder_masks=None, layer_past=None):
@@ -900,3 +823,62 @@ class TransformerDecoderCell(Cell):
             present_layer = present_layer + (present,)
 
         return hidden_states, present_layer
+
+class Transformer(nn.Cell):
+    def __init__(self,
+                 hidden_size,
+                 seq_length,
+                 encoder_layers=3,
+                 decoder_layers=3,  # TODO: move these param configure to the model_config
+                 num_heads=2,
+                 dropout_rate=0.1,
+                 parallel_config=None):
+        super(Transformer, self).__init__()
+
+        # The shard setting of Transformer is set within the class StackedTransformer
+        if encoder_layers > 0:
+            self.encoder = TransformerEncoder(num_layers=encoder_layers,
+                                              hidden_size=hidden_size,
+                                              num_heads=num_heads,
+                                              seq_length=seq_length,
+                                              dropout_rate=dropout_rate,
+                                              parallel_config=parallel_config)
+        else:
+            self.encoder = None
+
+        # Offset is needed as the encoder has consumed some flags.
+        # so the decoder need to increase the flags based on the encoder layer
+        if decoder_layers > 0:
+            self.decoder = TransformerDecoder(num_layers=decoder_layers,
+                                              hidden_size=hidden_size,
+                                              parallel_config=parallel_config,
+                                              num_heads=num_heads,
+                                              seq_length=seq_length,
+                                              dropout_rate=dropout_rate,
+                                              offset=encoder_layers)
+        else:
+            self.decoder = None
+
+    def construct(self, encoder_inputs,
+                  input_position,
+                  encoder_masks,
+                  decoder_inputs,
+                  decoder_masks):
+
+        encoder_output = None
+        output = None
+        if self.encoder is not None:
+            # encoder_mask = self.create_encoder_mask(encoder_masks)
+            encoder_output, encoder_layer_present = self.encoder(encoder_inputs, encoder_masks)
+            output = encoder_output
+
+        if self.decoder is not None:
+            # decoder mask can be created outside of the model
+            # decoder_mask = self.create_decoder_mask(decoder_masks)
+            # Cross attention requires the output of the encoder.
+            decoder_output, decoder_layer_present = self.decoder(decoder_inputs,
+                                                                 encoder_masks,
+                                                                 encoder_output,
+                                                                 decoder_masks)
+            output = decoder_output
+        return output
