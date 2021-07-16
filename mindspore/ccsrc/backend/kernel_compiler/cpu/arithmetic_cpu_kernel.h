@@ -62,6 +62,34 @@ class ArithmeticCPUKernel : public CPUKernel {
   TypeId target_dtype_{kTypeUnknown};
 };
 
+template <typename T1, typename T2>
+class ArithmeticTwoTypesCPUKernel : public CPUKernel {
+ public:
+  ArithmeticTwoTypesCPUKernel() = default;
+  ~ArithmeticTwoTypesCPUKernel() override = default;
+
+  void InitKernel(const CNodePtr &kernel_node) override;
+
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs) override;
+
+ private:
+  void Sub(const T1 *input1, const T2 *input2, T1 *out);
+  void Add(const T1 *input1, const T2 *input2, T1 *out);
+  void Mul(const T1 *input1, const T2 *input2, T1 *out);
+
+  std::vector<size_t> input_shape1_;
+  std::vector<size_t> input_shape2_;
+  std::vector<size_t> input_element_num1_;
+  std::vector<size_t> input_element_num2_;
+  std::vector<size_t> output_shape_;
+  std::vector<size_t> output_element_num_;
+  size_t output_size_;
+  OperateType operate_type_{ADD};
+  TypeId dtype_{kTypeUnknown};
+  TypeId target_dtype_{kTypeUnknown};
+};
+
 MS_REG_CPU_KERNEL_T(Sub, KernelAttr(), ArithmeticCPUKernel, int32_t);
 MS_REG_CPU_KERNEL_T(Sub, KernelAttr(), ArithmeticCPUKernel, float);
 MS_REG_CPU_KERNEL_T(Sub, KernelAttr(), ArithmeticCPUKernel, int64_t);
@@ -129,6 +157,11 @@ MS_REG_CPU_KERNEL_T(
   Atan2,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
   ArithmeticCPUKernel, float);
+MS_REG_CPU_KERNEL_T_S(
+  Mul, KernelAttr(), ArithmeticTwoTypesCPUKernel, std::complex<float>, std::complex<float>);
+MS_REG_CPU_KERNEL_T_S(
+  Mul, KernelAttr(), ArithmeticTwoTypesCPUKernel, std::complex<float>, float);
+
 }  // namespace kernel
 }  // namespace mindspore
 
