@@ -1,8 +1,13 @@
 # add shared link library
+
+add_compile_definitions(USE_GLOG)
 set(COMMON_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/log_adapter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/gvar/logging_level.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/gvar/log_adapter_common.cc
         )
 if(NOT TARGET_HIMIX200)
     add_executable(benchmark
@@ -43,3 +48,4 @@ if(MSLITE_COMPILE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
     target_link_libraries(benchmark mindspore-lite mindspore::json pthread nnie_proposal
             mslite_nnie dl nnie mpi  VoiceEngine upvqe dnvqe securec)
 endif()
+

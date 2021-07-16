@@ -1,4 +1,8 @@
 add_compile_definitions(USE_ANDROID_LOG)
+if(NOT PLATFORM_ARM)
+    add_compile_definitions(USE_GLOG)
+endif()
+
 if(ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
@@ -324,4 +328,9 @@ endif()
 if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+endif()
+
+
+if(NOT PLATFORM_ARM)
+    target_link_libraries(mindspore-lite mindspore::glog)
 endif()
