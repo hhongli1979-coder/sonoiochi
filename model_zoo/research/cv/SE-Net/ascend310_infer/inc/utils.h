@@ -24,7 +24,7 @@
 #include <memory>
 #include "include/api/types.h"
 
-std::vector<std::string> GetAllFiles(std::string_view dirName);
+std::vector<std::string> GetAllFiles(std::string_view dirName, int max_depth = 2);
 DIR *OpenDir(std::string_view dirName);
 std::string RealPath(std::string_view path);
 mindspore::MSTensor ReadFileToTensor(const std::string &file);
