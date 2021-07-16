@@ -23,8 +23,8 @@
 #include <set>
 #include <string>
 #include <utility>
-#include "src/common/log_adapter.h"
-#include "tools/common/option.h"
+#include "lite/src/common/log_adapter.h"
+#include "lite/tools/common/option.h"
 #include "include/errorcode.h"
 
 namespace mindspore {

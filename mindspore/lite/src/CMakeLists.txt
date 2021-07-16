@@ -154,19 +154,19 @@ endif()
 if(ENABLE_MINDRT)
     add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC
-        ${LITE_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
-        )
+            ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
+            )
 elseif(TARGET_HIMIX200)
     file(GLOB MINDRT_ACTOR ${CORE_DIR}/mindrt/src/actor/*.cc)
     set(LITE_SRC
-        ${LITE_SRC}
-        ${MINDRT_ACTOR}
-        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-        ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
-        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-        )
+            ${LITE_SRC}
+            ${MINDRT_ACTOR}
+            ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
+            ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
+            ${CORE_DIR}/mindrt/src/thread/threadpool.cc
+            )
 endif()
 
 add_subdirectory(ops)
@@ -251,22 +251,22 @@ if(BUILD_MINDDATA STREQUAL "lite")
 endif()
 
 if(SUPPORT_TRAIN)
-  add_library(mindspore-lite-train SHARED ${TRAIN_SRC})
-  set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-  add_dependencies(mindspore-lite-train fbs_src fbs_inner_src)
-  set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
-  target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
+    add_library(mindspore-lite-train SHARED ${TRAIN_SRC})
+    set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
+    add_dependencies(mindspore-lite-train fbs_src fbs_inner_src)
+    set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
+    target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
 
-  add_library(mindspore-lite-train_static STATIC ${TRAIN_SRC})
-  set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
-  add_dependencies(mindspore-lite-train_static fbs_inner_src)
-  set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
-  target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
+    add_library(mindspore-lite-train_static STATIC ${TRAIN_SRC})
+    set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
+    add_dependencies(mindspore-lite-train_static fbs_inner_src)
+    set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
+    target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
 endif()
 
 if(NOT APPLE AND PLATFORM_ARM)
     set(NDK_STRIP
-        "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+            "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
     if(TARGET_HIMIX200)
         set(NDK_STRIP "arm-himix200-linux-strip")
     endif()

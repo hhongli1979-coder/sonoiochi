@@ -31,11 +31,11 @@
 #include <cfloat>
 #include <utility>
 #include <nlohmann/json.hpp>
-#include "tools/benchmark/benchmark_base.h"
+#include "lite/tools/benchmark/benchmark_base.h"
 #include "include/model.h"
-#include "tools/common/flag_parser.h"
-#include "src/common/file_utils.h"
-#include "src/common/utils.h"
+#include "lite/tools/common/flag_parser.h"
+#include "lite/src/common/file_utils.h"
+#include "lite/src/common/utils.h"
 #include "include/api/types.h"
 #include "include/api/model.h"
 

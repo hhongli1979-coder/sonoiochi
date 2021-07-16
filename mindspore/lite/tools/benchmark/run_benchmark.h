@@ -16,8 +16,8 @@
 
 #ifndef MINNIE_BENCHMARK_RUN_BENCHMARK_H_
 #define MINNIE_BENCHMARK_RUN_BENCHMARK_H_
-#include "tools/benchmark/benchmark.h"
-#include "tools/benchmark/benchmark_unified_api.h"
+#include "lite/tools/benchmark/benchmark.h"
+#include "lite/tools/benchmark/benchmark_unified_api.h"
 
 namespace mindspore::lite {
 
