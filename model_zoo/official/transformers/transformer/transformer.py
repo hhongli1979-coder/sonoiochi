@@ -37,14 +37,42 @@ from mindspore.ops import functional as F
 __all__ = [
     "Dropout",
     "LayerNorm",
-    "ParallelEmbeddingLookup",
+    "Linear",
+    "EmbeddingLookup",
     "MultiHeadAttention",
     "FeedForwardLayer",
     "TransformerEncoder",
     "TransformerDecoder",
-    "TransformerEncoderCell",
-    "TransformerDecoderCell",
+    "TransformerEncoderLayer",
+    "TransformerDecoderLayer",
+    "Transformer",
+    "position_encoding",
     "ParallelConfig"]
+
+
+def position_encoding(length,
+                      depth,
+                      min_timescale=1,
+                      max_timescale=1e4):
+    """
+    Create Tensor of sinusoids of different frequencies.
+
+    Args:
+        length (int): Length of the Tensor to create, i.e. Number of steps.
+        depth (int): Hidden size.
+        min_timescale (float): Default: 1.
+        max_timescale (float): Default: 10000.
+
+    Returns:
+        Tensor of shape (length, depth)
+    """
+    depth = depth // 2
+    positions = np.arange(length, dtype=np.float32)
+    log_timescale_increment = (np.log(max_timescale / min_timescale) / (depth - 1))
+    inv_timescales = min_timescale * np.exp(np.arange(depth, dtype=np.float32) * -log_timescale_increment)
+    scaled_time = np.expand_dims(positions, 1) * np.expand_dims(inv_timescales, 0)
+    x = np.concatenate([np.sin(scaled_time), np.cos(scaled_time)], axis=1)
+    return x
 
 
 class ParallelConfig:
@@ -54,6 +82,7 @@ class ParallelConfig:
     recompute = True
     optimizer_shard = True
     fusion_group = 1
+    parallel_mode = ParallelMode.SEMI_AUTO_PARALLEL
 
     @staticmethod
     def set_global_parallel_config(dp=1,
@@ -61,25 +90,30 @@ class ParallelConfig:
                                    recompute=True,
                                    stages=1,
                                    optimizer_shard=True,
-                                   fusion_group=4):
+                                   fusion_group=4,
+                                   parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL):
         ParallelConfig.dp = dp
         ParallelConfig.mp = mp
         ParallelConfig.pipeline_stages = stages
         ParallelConfig.optimizer_shard = optimizer_shard
         ParallelConfig.fusion_group = fusion_group
         ParallelConfig.recompute = recompute
+        ParallelMode.parallel_mode = parallel_mode
 
 
 # TODO: what if the user want to data parallel?
 def set_parallel_env(config=None):
+    """
+        Set parallel mode according to the config file.
+    """
     device_id = int(os.getenv('DEVICE_ID', '0'))
     context.set_context(mode=context.GRAPH_MODE,
                         device_id=device_id,
                         variable_memory_max_size="30GB")
 
     # Set parallel context
-    if config:
-        logging.info("Ealing parallel running...")
+    if config.pipeline_stages != 1 or config.mp != 1 or config.dp != 1:
+        logging.info("Eanbling parallel running...")
         D.init()
         device_num = D.get_group_size()
         rank = D.get_rank()
@@ -98,9 +132,11 @@ def set_parallel_env(config=None):
         logging.info("Single machine mode running...")
 
 
+# TODO support GPU
 class Dropout(Cell):
     r"""
-        A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
+        A Dropout Implements
+        with supported shard interface.
     """
 
     def __init__(self, keep_prob=0.5, dtype=mstype.float32, parallel_config=None):
@@ -155,7 +191,7 @@ class LayerNorm(Cell):
         A self-defined layer norm operation using reduce sum and reduce mean
     """
 
-    def __init__(self, normalized_shape, dp=4, eps=1e-5, scale=1e-3):
+    def __init__(self, normalized_shape, dp=4, eps=1e-5):
         super(LayerNorm, self).__init__()
         self.gamma = Parameter(initializer('ones', normalized_shape), name="gamma", parallel_optimizer=False)
         self.beta = Parameter(initializer('zeros', normalized_shape), name="beta", parallel_optimizer=False)
@@ -169,9 +205,6 @@ class LayerNorm(Cell):
         self.mul = P.Mul().shard(((dp, 1, 1), (1,)))
         self.add2 = P.TensorAdd().shard(((dp, 1, 1), (1,)))
         self.real_div = P.RealDiv().shard(((dp, 1, 1), (dp, 1, 1)))
-        self.scale_div = P.RealDiv().shard(((dp, 1, 1), ()))
-        self.scale_mul = P.Mul().shard(((dp, 1, 1), ()))
-        self.scale = scale
 
     def construct(self, x):
         r"""
@@ -186,40 +219,27 @@ class LayerNorm(Cell):
         return output
 
 
-#  TODO: add Linear normal inputs like the Linear used in nn
-#  or inherit from it?
-class Linear(Cell):
-    """
-    A Linear function with shard config.
-    Args:
-        input_size: the size of the last dimension of the input tensor
-        output_size: the desired size of the last dimension of the output tensor
-        dtype: the compute datatype
-        scale: the scale factor for initialization
-        shard_output: If true,
-    Inputs:
-        x: the 3d input
-    Returns:
-        output: Tensor, a 3d tensor after projection
-    """
-
-    def __init__(self, input_size, output_size,
-                 param_init_type=mstype.float32,
+class Linear(nn.Dense):
+    def __init__(self,
+                 in_channels,
+                 out_channels,
+                 weight_init='normal',
+                 bias_init='zeros',
+                 has_bias=True,
+                 activation=None,
                  compute_dtype=mstype.float16,
-                 shard_output=True, parallel_config=None):
-        super(Linear, self).__init__()
-        self.output_size = output_size
-        self.input_size = input_size
-        self.weight = Parameter(initializer(Normal(sigma=0.02),
-                                            [input_size, output_size],
-                                            param_init_type),
-                                name="mapping_weight")
-        self.bias = Parameter(initializer("zeros", [
-            output_size,
-        ], param_init_type),
-                              name="mapping_bias", parallel_optimizer=not shard_output)
+                 shard_output=True,
+                 parallel_config=None):
+        super(Linear, self).__init__(in_channels=in_channels,
+                                     out_channels=out_channels,
+                                     weight_init=weight_init,
+                                     bias_init=bias_init,
+                                     has_bias=has_bias,
+                                     activation=activation)
         self.dtype = compute_dtype
         self.cast = P.Cast()
+        if has_bias:
+            self.bias.parallel_optimizer = not shard_output
         if shard_output:
             self.matmul = P.MatMul().shard(((parallel_config.dp, 1), (1, parallel_config.mp)))
             self.add = P.TensorAdd().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
@@ -239,10 +259,10 @@ class Linear(Cell):
 
 class FeedForwardLayer(Cell):
     """
-    The output mapping module for each layer
+    The feedforward layer for each layer with two linear layers.
+    The first linear is shard
     Args:
         config(PanguAlphaConfig): the config of network
-        scale: scale factor for initialization
     Inputs:
         x: output of the self-attention module
     Returns:
@@ -252,19 +272,18 @@ class FeedForwardLayer(Cell):
     def __init__(self, hidden_size,
                  ffn_hidden_size,
                  dropout_rate,
-                 scale=1.0,
                  parallel_config=None):
         super(FeedForwardLayer, self).__init__()
         input_size = hidden_size
         output_size = ffn_hidden_size
-        # Project to expand_ratio*embedding_size
-        self.mapping = Linear(input_size=input_size,
-                              output_size=output_size,
+        # Project to ffn_hidden_size
+        self.mapping = Linear(in_channels=input_size,
+                              out_channels=output_size,
                               parallel_config=parallel_config,
                               shard_output=True)
         # Project back to embedding_size
-        self.projection = Linear(input_size=output_size,
-                                 output_size=input_size,
+        self.projection = Linear(in_channels=output_size,
+                                 out_channels=input_size,
                                  parallel_config=parallel_config,
                                  shard_output=False)
         self.activation = nn.GELU()
@@ -336,13 +355,12 @@ class EmbeddingLookup(Cell):
         self.embedding_table: Tensor, the embedding table for the vocabulary
     """
 
-    def __init__(self, vocab_size, embedding_size, parallel_config):
+    def __init__(self, vocab_size, embedding_size, param_init, parallel_config):
         super(EmbeddingLookup, self).__init__()
         self.vocab_size = vocab_size
         self.embedding_size = embedding_size
-        self.weight = Parameter(initializer(
-            Normal(0.02), [vocab_size, embedding_size]),
-            name="embedding_table")
+        self.weight = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size]),
+                                name='embedding_table')
         if parallel_config.word_emb_dp:
             self.gather = P.GatherV2().shard(((1, 1), (parallel_config.dp, 1)))
         else:
@@ -359,24 +377,20 @@ class MultiHeadAttention(Cell):
 
     Args:
         config(PanguAlphaConfig): the config of network
-        scale: scale factor for initialization
-        layer_idx: current layer index
     """
 
     def __init__(self, hidden_size,
                  seq_length,
                  num_heads,
                  dropout_rate=0.1,
-                 param_init_type=mstype.float32,
                  compute_dtype=mstype.float16,
                  use_past=False,
                  parallel_config=None):
         super(MultiHeadAttention, self).__init__()
         # Output layer
-        self.projection = Linear(input_size=hidden_size,
-                                 output_size=hidden_size,
+        self.projection = Linear(in_channels=hidden_size,
+                                 out_channels=hidden_size,
                                  compute_dtype=compute_dtype,
-                                 param_init_type=param_init_type,
                                  parallel_config=parallel_config,
                                  shard_output=False)
         self.transpose = P.Transpose().shard(((parallel_config.dp, 1, parallel_config.mp, 1),))
@@ -589,8 +603,6 @@ class TransformerEncoderLayer(Cell):
                  num_heads,
                  seq_length,
                  dropout_rate,
-                 layer_idx,
-                 scale=1,
                  post_layernorm_residual=False,
                  parallel_config=None):
         super(TransformerEncoderLayer, self).__init__()
@@ -602,14 +614,11 @@ class TransformerEncoderLayer(Cell):
                                             seq_length=seq_length,
                                             num_heads=num_heads,
                                             dropout_rate=dropout_rate,
-                                            scale=scale,
-                                            layer_idx=layer_idx,
                                             parallel_config=parallel_config)
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
                                        dropout_rate=dropout_rate,
                                        ffn_hidden_size=ffn_hidden_size,
-                                       scale=scale,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
@@ -664,7 +673,6 @@ class TransformerDecoderLayer(Cell):
                  num_heads,
                  seq_length,
                  dropout_rate,
-                 scale=1,
                  post_layernorm_residual=False,
                  parallel_config=None):
         super(TransformerDecoderLayer, self).__init__()
@@ -688,7 +696,6 @@ class TransformerDecoderLayer(Cell):
         self.output = FeedForwardLayer(hidden_size=hidden_size,
                                        dropout_rate=dropout_rate,
                                        ffn_hidden_size=ffn_hidden_size,
-                                       scale=scale,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
@@ -744,6 +751,7 @@ def set_parallel_configure_for_layer(network, layer_id, offset, layers, parallel
     if parallel_config.recompute:
         network.recompute()
 
+
 class TransformerEncoder(Cell):
     def __init__(self,
                  num_layers,
@@ -788,6 +796,7 @@ class TransformerDecoder(Cell):
     def __init__(self,
                  num_layers,
                  hidden_size,
+                 ffn_hidden_size,
                  seq_length,
                  num_heads,
                  dropout_rate,
@@ -798,6 +807,7 @@ class TransformerDecoder(Cell):
         self.blocks = nn.CellList()
         for i in range(num_layers):
             block = TransformerDecoderLayer(hidden_size=hidden_size,
+                                            ffn_hidden_size=ffn_hidden_size,
                                             seq_length=seq_length,
                                             dropout_rate=dropout_rate,
                                             num_heads=num_heads,
@@ -824,14 +834,21 @@ class TransformerDecoder(Cell):
 
         return hidden_states, present_layer
 
+
 class Transformer(nn.Cell):
     def __init__(self,
                  hidden_size,
-                 seq_length,
+                 ffn_hidden_size,
+                 src_seq_length,
+                 tgt_seq_length,
                  encoder_layers=3,
                  decoder_layers=3,  # TODO: move these param configure to the model_config
                  num_heads=2,
                  dropout_rate=0.1,
+                 activation='gelu',
+                 layer_norm_eps=1e-5,
+                 custom_encoer=None,
+                 custom_decoder=None,
                  parallel_config=None):
         super(Transformer, self).__init__()
 
@@ -839,8 +856,9 @@ class Transformer(nn.Cell):
         if encoder_layers > 0:
             self.encoder = TransformerEncoder(num_layers=encoder_layers,
                                               hidden_size=hidden_size,
+                                              ffn_hidden_size=ffn_hidden_size,
                                               num_heads=num_heads,
-                                              seq_length=seq_length,
+                                              seq_length=src_seq_length,
                                               dropout_rate=dropout_rate,
                                               parallel_config=parallel_config)
         else:
@@ -851,9 +869,10 @@ class Transformer(nn.Cell):
         if decoder_layers > 0:
             self.decoder = TransformerDecoder(num_layers=decoder_layers,
                                               hidden_size=hidden_size,
+                                              ffn_hidden_size=ffn_hidden_size,
                                               parallel_config=parallel_config,
                                               num_heads=num_heads,
-                                              seq_length=seq_length,
+                                              seq_length=tgt_seq_length,
                                               dropout_rate=dropout_rate,
                                               offset=encoder_layers)
         else:
