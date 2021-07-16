@@ -23,7 +23,9 @@
 using mindspore::MSTensor;
 using mindspore::DataType;
 
-std::vector<std::string> GetAllFiles(std::string_view dirName) {
+
+std::vector<std::string> GetAllFiles(std::string_view dirName, int max_depth) {
+    max_depth -= 1;
     struct dirent *filename;
     DIR *dir = OpenDir(dirName);
     if (dir == nullptr) {
@@ -31,10 +33,13 @@ std::vector<std::string> GetAllFiles(std::string_view dirName) {
     }
     std::vector<std::string> res;
     std::vector<std::string> res_temp;
+    if (max_depth < 0) {
+        return res;
+    }
     while ((filename = readdir(dir)) != nullptr) {
         std::string dName = std::string(filename->d_name);
         if (dName != "." && dName != ".." && filename->d_type == DT_DIR) {
-            res_temp = GetAllFiles(std::string(dirName) + "/" + filename->d_name);
+            res_temp = GetAllFiles(std::string(dirName) + "/" + filename->d_name, max_depth);
             for (int i = 0; i < static_cast<int>(res_temp.size()); i++) {
                 res.emplace_back(res_temp[i]);
             }
