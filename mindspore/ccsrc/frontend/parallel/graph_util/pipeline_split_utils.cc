@@ -29,7 +29,7 @@
 
 namespace mindspore {
 namespace parallel {
-const std::set<PrimitivePtr> END_NODE_BLACK_LIST = {prim::kPrimDepend, prim::kPrimTupleGetItem,
+const std::set<PrimitivePtr> END_NODE_BLACK_LIST = {prim::kPrimDepend, prim::kPrimTupleGetItem, prim::kPrimAdd,
                                                     prim::kPrimSoftmaxCrossEntropyWithLogits};
 
 static bool IsInEndNodeBlackList(const CNodePtr &cnode) {
@@ -96,6 +96,11 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
                             const AnfNodePtr &accu_parameter) {
   auto cnode = node_user.first->cast<CNodePtr>();
   if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag()) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && enable_parallel_optimizer) {
     return;
   }
   auto prim = GetCNodePrimitive(cnode);

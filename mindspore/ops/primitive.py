@@ -100,12 +100,12 @@ class Primitive(Primitive_):
             name (str): Attribute Name.
             value (Any): Attribute value.
 
-        Example:
-            >>>import mindspore.ops as P
-            >>>a = P.Add()
-            >>>a = a.add_prim_attr("attr",1)
-            >>>out = a.attrs["attr"]
-            >>>print(out)
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a = a.add_prim_attr("attr",1)
+            >>> out = a.attrs["attr"]
+            >>> print(out)
             1
         """
         self.__dict__[name] = value
@@ -119,12 +119,12 @@ class Primitive(Primitive_):
 
         Args:
             name (str): Attribute Name.
-        Example:
-            >>>import mindspore.ops as P
-            >>>a = P.Add()
-            >>>a = a.add_prim_attr("attr",1)
-            >>>a = a.del_prim_attr("attr")
-            >>>a.attrs
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a = a.add_prim_attr("attr",1)
+            >>> a = a.del_prim_attr("attr")
+            >>> a.attrs
             {'input_names': ['x', 'y'], 'output_names' : ['output']}
         """
         if name in self.__dict__ and name in self.attrs:
@@ -142,11 +142,11 @@ class Primitive(Primitive_):
             In other parallel modes, please set it to be 0.
         Args:
             stage (int): The stage id for the current operation.
-        Example:
-        >>> from mindspore.ops import operations as P
-        >>> add = P.Add()
-        >>> print(add.set_stage(0))
-        Prim[Add]<stage=0>
+        Examples:
+            >>> from mindspore.ops import operations as P
+            >>> add = P.Add()
+            >>> print(add.set_stage(0))
+            Prim[Add]<stage=0>
         """
         self.add_prim_attr("stage", stage)
         return self
@@ -161,11 +161,11 @@ class Primitive(Primitive_):
 
         Args:
             strategy (tuple): Strategy describes the distributed parallel mode of the current primitive.
-        Example:
-        >>> from mindspore.ops import operations as P
-        >>> add = P.Add()
-        >>> print(add.shard(((1, 1), (1, 1))))
-        Prim[Add]<strategy=((1, 1), (1, 1))>
+        Examples:
+            >>> from mindspore.ops import operations as P
+            >>> add = P.Add()
+            >>> print(add.shard(((1, 1), (1, 1))))
+            Prim[Add]<strategy=((1, 1), (1, 1))>
         """
         mode = context.get_auto_parallel_context("parallel_mode")
         if strategy is not None:
@@ -189,11 +189,11 @@ class Primitive(Primitive_):
 
         Args:
             instance_name (str): Instance name of primitive operator set by user.
-        Example:
-            >>>import mindspore.ops as P
-            >>>a = P.Add()
-            >>>a.set_prim_instance_name("add")
-            >>>a.instance_name
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a.set_prim_instance_name("add")
+            >>> a.instance_name
             'add'
         """
         self.set_instance_name(instance_name)
@@ -236,7 +236,7 @@ class Primitive(Primitive_):
             >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
             >>> output = addn.check_elim((input_x,))
             >>> print(output)
-            (True, Tensor(shape = [3], dtype = Float32, value = [1.0000000e+00,2.0000000e+00，3.0000000e+00]))
+            (True, Tensor(shape = [3], dtype = Float32, value = [1.0000000e+00,2.0000000e+00,3.0000000e+00]))
     """
         return (False, None)
 
@@ -269,13 +269,13 @@ class Primitive(Primitive_):
         Args:
             inputs (list[str]): list of inputs names.
             outputs (list[str]): list of outputs names.
-        Example:
-            >>>import mindspore.ops as P
-            >>>a = P.Add()
-            >>>a.init_prim_io_names(["x","y"],["sum"])
-            >>>a.input_names
+        Examples:
+            >>> import mindspore.ops as P
+            >>> a = P.Add()
+            >>> a.init_prim_io_names(["x","y"],["sum"])
+            >>> a.input_names
             ['x','y']
-            >>>a.output_names
+            >>> a.output_names
             ['sum']
         """
         # for checking para names with kernel implementation
@@ -298,15 +298,41 @@ class Primitive(Primitive_):
 
             - If the computation involves something like randomization or global variable, the equivalence
               is not guaranteed currently.
+            - Not supported in pynative mode
 
         Args:
             mode (bool): Specifies whether the primitive is recomputed. Default: True.
-        Example:
-            >>>import mindspore.ops as P
-            >>>a = P.Add()
-            >>>a = a.recompute()
-            >>>a.recompute
-            True
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore.common.tensor import Tensor
+            >>> import mindspore.ops as ops
+            >>> import mindspore.ops import operator as P
+            >>> import mindspore.nn as nn
+            >>> import numpy as np
+            >>> class NetRecompute(nn.Cell):
+            ...     def __init__(self):
+            ...         super(NetRecompute,self).__init__()
+            ...         self.relu = P.ReLU().recompute()
+            ...         self.sqrt = P.Sqrt()
+            ...     def construct(self, x):
+            ...         out = self.relu(x)
+            ...         return self.sqrt(out)
+            ...
+            >>> class GradNet(nn.Cell):
+            ...     def __init__(self, network):
+            ...         super(GradNet,self).__init__()
+            ...         self.network = network
+            ...         self.grad = ops.GradOperation()
+            ...     def construct(self, x):
+            ...         g_out = self.grad(self.network)(x)
+            ...         return g_out
+            ...
+            >>> x = Tensor(np.array([-1,1]).astype(np.float32))
+            >>> net = NetRecompute()
+            >>> grad = GradNet(net)
+            >>> a = grad(x)
+            >>> print(a)
+            [0. 0.5]
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise TypeError("Recompute is not supported in pynative mode currently.")

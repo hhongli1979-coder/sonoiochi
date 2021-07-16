@@ -16,17 +16,20 @@
         - [生成和处理合成数据](#生成和处理合成数据)
     - [训练过程](#训练过程)
         - [单机训练](#单机训练)
+        - [单机训练缓存模式](#单机训练缓存模式)
         - [分布式训练](#分布式训练)
         - [参数服务器](#参数服务器)
     - [评估过程](#评估过程)
+    - [Evaluation Process](#evaluation-process)
     - [推理过程](#推理过程)
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
-        - [结果](#结果)
+        - [result](#result)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
         - [评估性能](#评估性能)
+        - [极致性能体验](#极致性能体验)
 - [随机情况说明](#随机情况说明)
     - [ModelZoo主页](#modelzoo主页)
 
@@ -53,8 +56,8 @@ Wide&Deep模型训练了宽线性模型和深度学习神经网络，结合了�
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -455,8 +458,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATA_TYPE] [NEED_PREPROCESS]
 | 参数               |  Ascend单机             | GPU单机                 | 数据并行模式-8卡                | 主机设备模式-8卡             |
 | ------------------------ | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
 | 资源                 |Ascend 910；系统 Euler2.8                | Tesla V100-PCIE 32G             | Ascend 910；系统 Euler2.8                      | Ascend 910；系统 Euler2.8                      |
-| 上传日期            | 2020-08-21     |  2020-08-21    | 2020-08-21   | 2020-08-21     |
-| MindSpore版本        | 0.6.0-beta                      | master                          | 0.6.0-beta                      | 0.6.0-beta                      |
+| 上传日期            | 2021-07-05     |  2021-07-05    | 2021-07-05   | 2021-07-05     |
+| MindSpore版本        | 1.3.0                      | 1.3.0                          | 1.3.0                      | 1.3.0                      |
 | 数据集                  | [1]                             | [1]                             | [1]                             | [1]                             |
 | 训练参数      | Epoch=15,<br />batch_size=16000 | Epoch=15,<br />batch_size=16000 | Epoch=15,<br />batch_size=16000 | Epoch=15,<br />batch_size=16000 |
 | 优化器                | FTRL,Adam                       | FTRL,Adam                       | FTRL,Adam                       | FTRL,Adam                       |
@@ -476,8 +479,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATA_TYPE] [NEED_PREPROCESS]
 | 参数        | Wide&Deep                   |
 | ----------------- | --------------------------- |
 | 资源          | Ascend 910；系统 Euler2.8                 |
-| 上传日期     | 2020-08-21 |
-| MindSpore版本 | 0.6.0-beta                  |
+| 上传日期     | 2021-07-05 |
+| MindSpore版本 | 1.3.0                  |
 | 数据集           | [1]                         |
 | 批次大小        | 16000                       |
 | 输出           | AUC                         |

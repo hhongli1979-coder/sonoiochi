@@ -47,7 +47,7 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -1360,7 +1360,7 @@ void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &dist
     InsertMirrorOps(root, mirror_ops, node);
   }
   // insert virtual div op
-  if (!virtual_div_op.empty() && is_loss_cnode) {
+  if (!virtual_div_op.empty() && is_loss_cnode && IsLastStage()) {
     MS_LOG(INFO) << "insert virtual div op for " << distribute_operator->name();
     InsertVirtualDivOp(virtual_div_op, node);
   }
@@ -1763,7 +1763,8 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   for (auto &param_pair : param_sub_set) {
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
+    if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
+        !IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
       OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
       if (distribute_operator == nullptr) {
         MS_LOG(DEBUG) << "Parallel optimizer: " << GetPrimName(cnode) << " 's OperatorInfoPtr is nullptr";

@@ -246,7 +246,7 @@ sh run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 
 ## 训练过程
 
-运行`train.py`训练模型。如果`mindrecord_dir`为空，则会通过`coco_root`（coco数据集）或`image_dir`和`anno_path`（自己的数据集）生成[MindRecord](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/convert_dataset.html)文件。**注意，如果mindrecord_dir不为空，将使用mindrecord_dir代替原始图像。**
+运行`train.py`训练模型。如果`mindrecord_dir`为空，则会通过`coco_root`（coco数据集）或`image_dir`和`anno_path`（自己的数据集）生成[MindRecord](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/convert_dataset.html)文件。**注意，如果mindrecord_dir不为空，将使用mindrecord_dir代替原始图像。**
 
 ### Ascend上训练
 
@@ -468,8 +468,8 @@ mAP: 0.33880018942412393
 | -------------------------- | -------------------------------------------------------------| -------------------------------------------------------------|
 | 模型版本 | SSD V1 | SSD V1 |
 | 资源 | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8 | NV SMX2 V100-16G |
-| 上传日期 | 2020-06-01  | 2020-09-24 |
-| MindSpore版本          | 0.3.0-alpha                                                  | 1.0.0                                                        |
+| 上传日期 | 2021-07-05  | 2020-09-24 |
+| MindSpore版本          | 1.3.0                                                  | 1.0.0                                                        |
 | 数据集                   | COCO2017                                                     | COCO2017                                                     |
 | 训练参数    | epoch = 500,  batch_size = 32                                | epoch = 800,  batch_size = 32                                |
 | 优化器               | Momentum                                                     | Momentum                                                     |
@@ -485,8 +485,8 @@ mAP: 0.33880018942412393
 | ------------------- | ----------------------------| ----------------------------|
 | 模型版本       | SSD V1                      | SSD V1                      |
 | 资源           | Ascend 910；系统 Euler2.8                   | GPU                         |
-| 上传日期  | 2020-06-01  | 2020-09-24 |
-| MindSpore版本    | 0.3.0-alpha                 | 1.0.0                       |
+| 上传日期  | 2021-07-05  | 2020-09-24 |
+| MindSpore版本    | 1.3.0                 | 1.0.0                       |
 | 数据集         | COCO2017                    | COCO2017                    |
 | batch_size          | 1                           | 1                           |
 | 输出 | mAP | mAP |
