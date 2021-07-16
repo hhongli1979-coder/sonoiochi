@@ -24,8 +24,8 @@
 #include <iostream>
 #include <memory>
 #include <fstream>
-#include "lite/src/common/utils.h"
-#include "lite/src/common/log_adapter.h"
+#include "src/common/utils.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {

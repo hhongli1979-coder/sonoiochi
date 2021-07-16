@@ -21,8 +21,8 @@
 #include <map>
 #include <utility>
 #include <string>
-#include "lite/src/common/utils.h"
-#include "lite/tools/common/option.h"
+#include "src/common/utils.h"
+#include "tools/common/option.h"
 
 namespace mindspore {
 namespace lite {

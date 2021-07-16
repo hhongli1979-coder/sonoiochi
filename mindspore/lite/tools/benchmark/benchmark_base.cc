@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "lite/tools/benchmark/benchmark_base.h"
+#include "tools/benchmark/benchmark_base.h"
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
@@ -25,6 +25,8 @@
 #include "include/ms_tensor.h"
 #include "include/version.h"
 #include "schema/model_generated.h"
+#include "src/common/common.h"
+#include "src/tensor.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -178,11 +180,10 @@ void BenchmarkFlags::InitInputDataList() {
   snprintf(input_list, this->in_data_file_.length() + 1, "%s", this->in_data_file_.c_str());
   char *cur_input;
   const char *split_c = ",";
-  char *save_ptr = nullptr;
-  cur_input = strtok_r(input_list, split_c, &save_ptr);
+  cur_input = strtok(input_list, split_c);
   while (cur_input != nullptr) {
     input_data_list_.emplace_back(cur_input);
-    cur_input = strtok_r(nullptr, split_c, &save_ptr);
+    cur_input = strtok(nullptr, split_c);
   }
   delete[] input_list;
 }

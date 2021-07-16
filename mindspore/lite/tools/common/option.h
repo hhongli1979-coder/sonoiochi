@@ -19,7 +19,7 @@
 
 #include <type_traits>
 #include <utility>
-#include "lite/src/common/log_adapter.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {

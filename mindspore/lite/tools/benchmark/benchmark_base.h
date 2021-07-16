@@ -32,9 +32,9 @@
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "include/model.h"
-#include "lite/tools/common/flag_parser.h"
-#include "lite/src/common/file_utils.h"
-#include "lite/src/common/utils.h"
+#include "tools/common/flag_parser.h"
+#include "src/common/file_utils.h"
+#include "src/common/utils.h"
 #include "ir/dtype/type_id.h"
 #include "schema/model_generated.h"
 
