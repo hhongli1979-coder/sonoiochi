@@ -75,7 +75,6 @@ ls = SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
 opt = nn.Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), 0.01, 0.9)
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor
 from mindspore import load_checkpoint, load_param_into_net
-import os
 from mindspore import Model
 model = Model(net, loss_fn=ls, optimizer=opt, metrics={'acc'})
 # As for train, users could use model.train
