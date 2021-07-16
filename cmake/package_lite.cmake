@@ -187,6 +187,10 @@ if(PLATFORM_ARM64)
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir_build.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(EXISTS "${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so")
+            install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so
+                    DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
     endif()
     if(SUPPORT_TRAIN)
         install(DIRECTORY ${TOP_DIR}/mindspore/lite/include/ DESTINATION ${RUNTIME_INC_DIR}
@@ -229,6 +233,18 @@ if(PLATFORM_ARM64)
     if(MSLITE_ENABLE_TESTCASES)
         install(FILES ${TOP_DIR}/mindspore/lite/build/test/lite-test DESTINATION ${TEST_CASE_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(SUPPORT_NPU)
+            install(FILES ${DDK_LIB_PATH}/libhiai.so DESTINATION ${TEST_CASE_DIR}
+                    COMPONENT ${RUNTIME_COMPONENT_NAME})
+            install(FILES ${DDK_LIB_PATH}/libhiai_ir.so DESTINATION ${TEST_CASE_DIR}
+                    COMPONENT ${RUNTIME_COMPONENT_NAME})
+            install(FILES ${DDK_LIB_PATH}/libhiai_ir_build.so DESTINATION ${TEST_CASE_DIR}
+                    COMPONENT ${RUNTIME_COMPONENT_NAME})
+            if(EXISTS "${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so")
+                install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so
+                        DESTINATION ${TEST_CASE_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            endif()
+        endif()
     endif()
 elseif(PLATFORM_ARM32)
     if(SUPPORT_NPU)
@@ -238,6 +254,10 @@ elseif(PLATFORM_ARM32)
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir_build.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(EXISTS "${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so")
+            install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so
+                    DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
     endif()
     if(SUPPORT_TRAIN)
         install(DIRECTORY ${TOP_DIR}/mindspore/lite/include/ DESTINATION ${RUNTIME_INC_DIR}
