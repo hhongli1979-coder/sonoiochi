@@ -15,7 +15,11 @@
  */
 
 #if defined(ENABLE_SSE) && !defined(ENABLE_AVX)
+#ifdef SUPPORT_MSVC
+#include <immintrin.h>
+#else
 #include <x86intrin.h>
+#endif
 #include "nnacl/fp32/common_func_fp32.h"
 
 void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weight_ptr, size_t num_pixels,

@@ -23,7 +23,11 @@
 #endif
 
 #if defined(ENABLE_SSE) || defined(ENABLE_AVX)
+#ifdef SUPPORT_MSVC
+#include <immintrin.h>
+#else
 #include <x86intrin.h>
+#endif
 #endif
 
 #ifdef ENABLE_ARM
@@ -209,10 +213,17 @@ static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
 
 static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
+#ifdef SUPPORT_MSVC
+  dst.m128_f32[0] = erff(src.m128_f32[0]);
+  dst.m128_f32[1] = erff(src.m128_f32[1]);
+  dst.m128_f32[2] = erff(src.m128_f32[2]);
+  dst.m128_f32[3] = erff(src.m128_f32[3]);
+#else
   dst[0] = erff(src[0]);
   dst[1] = erff(src[1]);
   dst[2] = erff(src[2]);
   dst[3] = erff(src[3]);
+#endif
   return dst;
 }
 
