@@ -23,3 +23,4 @@ if((PLATFORM_ARM32 OR PLATFORM_ARM64) AND NOT TARGET_HIMIX200)
 else()
     target_link_libraries(benchmark mindspore-lite mindspore::json pthread)
 endif()
+
