@@ -16,6 +16,7 @@ def main():
     set_parallel_env(config=ParallelConfig)
 
     pangu_config = PanGUConfig()
+    pangu_config.parallel_config = ParallelConfig
     pangu = PanGUForGeneration(pangu_config)
 
     tokenizer = Tokenzier()

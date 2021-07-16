@@ -7,7 +7,7 @@ import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from .transformer import ParallelEmbeddingLookup, TransformerEncoderCell
+from .transformer import EmbeddingLookup, Transformer
 from .utils import ClipByGlobalNorm, grad_scale
 from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
@@ -28,6 +28,7 @@ class PanGUConfig:
                  seq_length=1024,
                  vocab_size=50257,
                  embedding_size=768,
+                 ffn_hidden_size=768,
                  num_layers=12,
                  num_heads=12,
                  expand_ratio=4,
@@ -57,15 +58,15 @@ class PanGUConfig:
         return info
 
 
-class EmbeddingCell(nn.Cell):
+class EmbeddingLayer(nn.Cell):
     def __init__(self, config):
-        super(EmbeddingCell, self).__init__()
-        self.word_embedding = ParallelEmbeddingLookup(vocab_size=config.vocab_size,
-                                                      embedding_size=config.embedding_size,
-                                                      parallel_config=config.parallel_config)
-        self.position_embedding = ParallelEmbeddingLookup(vocab_size=config.seq_length,
-                                                          embedding_size=config.embedding_size,
-                                                          parallel_config=config.parallel_config)
+        super(EmbeddingLayer, self).__init__()
+        self.word_embedding = EmbeddingLookup(vocab_size=config.vocab_size,
+                                              embedding_size=config.embedding_size,
+                                              parallel_config=config.parallel_config)
+        self.position_embedding = EmbeddingLookup(vocab_size=config.seq_length,
+                                                  embedding_size=config.embedding_size,
+                                                  parallel_config=config.parallel_config)
 
     def construct(self, input_ids, input_position):
         word_embedding, _ = self.word_embedding(input_ids)
@@ -115,7 +116,7 @@ class PanGuHead(Cell):
 class PanGUEncoder(Cell):
     def __init__(self, config):
         super(PanGUEncoder, self).__init__()
-        self.embedding = EmbeddingCell(config)
+        self.embedding = EmbeddingLayer(config)
 
         # Configure the shard configure of the Embedding layer
         # TODO: hide these settings
@@ -123,12 +124,15 @@ class PanGUEncoder(Cell):
         self.embedding.stage = 0
 
         # The shard setting of Transformer is set within the class StackedTransformer
-        self.encoder = TransformerEncoderCell(num_layers=config.encoder_layers,
-                                              hidden_size=config.hidden_size,
-                                              num_heads=config.num_heads,
-                                              seq_length=config.seq_length,
-                                              dropout_rate=config.dropout_rate,
-                                              parallel_config=config.parallel_config)
+        self.encoder = Transformer(encoder_layers=config.encoder_layers,
+                                   decoder_layers=0,
+                                   hidden_size=config.hidden_size,
+                                   ffn_hidden_size=config.ffn_hidden_size,
+                                   num_heads=config.num_heads,
+                                   src_seq_length=config.seq_length,
+                                   tgt_seq_length=0,
+                                   dropout_rate=config.dropout_rate,
+                                   parallel_config=config.parallel_config)
 
         self.head = PanGuHead(weight=self.embedding.get_word_embedding_weight(),
                               hidden_size=config.hidden_size,
@@ -163,10 +167,14 @@ class PanGUForGeneration(Cell):
         output: Tensor, the loss of the network
     """
 
-    def __init__(self, batch_size, seq_length,
-                 network, loss, eos_token=6, parallel_config=None):
+    def __init__(self, config):
         super(PanGUForGeneration, self).__init__(auto_prefix=False)
-        self.network = network
+        self.batch_size = config.batch_size
+        self.seq_length = config.seq_length
+        self.eos_token = config.eos_token
+
+
+        self.network = PanGUEncoder(config=config)
         self.loss = loss
         # id for end_of_sentence, 6 in the vocabulary
         self.eos_token = eos_token
