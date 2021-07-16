@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "lite/tools/benchmark/run_benchmark.h"
+#include "tools/benchmark/run_benchmark.h"
 #include <string>
 namespace mindspore {
 namespace lite {

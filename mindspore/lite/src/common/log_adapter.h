@@ -25,7 +25,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
-#include "core/utils/overload.h"
+#include "utils/overload.h"
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HEAR_FILE_REL_PATH' must be changed
 #define LOG_HEAR_FILE_REL_PATH "mindspore/lite/src/common/log_adapter.h"
 

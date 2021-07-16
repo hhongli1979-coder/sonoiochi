@@ -643,7 +643,7 @@ build_lite()
     if [ "$(uname)" == "Darwin" ]; then
       xcodebuild ONLY_ACTIVE_ARCH=NO -configuration Release -scheme mindspore-lite_static -target mindspore-lite_static -sdk iphoneos -quiet
     else
-      make -j$THREAD_NUM
+      make -j$THREAD_NUM && make install && make package
       if [[ "${local_lite_platform}" == "x86_64" ]]; then
         if [ "${JAVA_HOME}" ]; then
             echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
@@ -665,8 +665,8 @@ build_lite()
           tar -zcvf ${pkg_name}.tar.gz mindspore-lite.framework/
           sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
           rm -r mindspore-lite.framework
-        #else
-          #mv ${BASEPATH}/output/tmp/*.tar.gz* ${BASEPATH}/output/
+        else
+          mv ${BASEPATH}/output/tmp/*.tar.gz* ${BASEPATH}/output/
         fi
         [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output/tmp/
         echo "---------------- mindspore lite: build success ----------------"

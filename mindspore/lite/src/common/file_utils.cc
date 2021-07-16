@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "lite/src/common/file_utils.h"
+#include "src/common/file_utils.h"
 #ifdef _WIN32
 #include <direct.h>
 #include <io.h>

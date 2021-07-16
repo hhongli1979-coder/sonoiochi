@@ -18,7 +18,7 @@
 #include <sys/auxv.h>
 #include <asm/hwcap.h>
 #endif
-#include "lite/src/common/utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {
