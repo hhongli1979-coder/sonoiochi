@@ -28,6 +28,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/stl10_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
@@ -70,6 +71,16 @@ PYBIND_REGISTER(Cifar10Node, 2, ([](const py::module *m) {
                       auto cifar10 = std::make_shared<Cifar10Node>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(cifar10->ValidateParams());
                       return cifar10;
+                    }));
+                }));
+
+PYBIND_REGISTER(STL10Node, 2, ([](const py::module *m) {
+                  (void)py::class_<STL10Node, DatasetNode, std::shared_ptr<STL10Node>>(*m, "STL10Node",
+                                                                                           "to create a STL10Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto stl10 = std::make_shared<STL10Node>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(stl10->ValidateParams());
+                      return stl10;
                     }));
                 }));
 
