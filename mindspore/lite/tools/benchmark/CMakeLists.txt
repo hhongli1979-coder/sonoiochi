@@ -24,11 +24,19 @@ if(NOT TARGET_HIMIX200)
     else()
         target_link_libraries(benchmark mindspore-lite mindspore::json pthread)
     endif()
-endif()
+else()
 
-if(MSLITE_ENABLE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../lite)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../core)
+
+
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/runtime)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/runtime/include)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/runtime/include/third_party)
+
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/hi3516_sdk)
     link_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/hi3516_sdk/lib)
+    link_directories(${CMAKE_CURRENT_SOURCE_DIR}/nnie/third_patry/runtime/lib)
     set(CMAKE_SKIP_BUILD_RPATH on)
 
     add_executable(benchmark
@@ -43,4 +51,5 @@ if(MSLITE_ENABLE_NNIE AND TARGET_HIMIX200 AND PLATFORM_ARM)
 
     target_link_libraries(benchmark mindspore-lite mindspore::json pthread mslite_proposal
             mslite_nnie dl nnie mpi  VoiceEngine upvqe dnvqe securec)
+
 endif()

@@ -26,7 +26,8 @@ def get_release_pkg_url_and_version():
     web_content = BeautifulSoup(html, 'html.parser')
     release_pkg_url = ""
     for href in web_content.find_all('a'):
-        release_pkg_url = href.get('href')
+        if "master" in href.get('href'):
+            release_pkg_url = href.get('href')
     # get release pkg version
     x86_release_pkg_url = url + "/" + release_pkg_url + "lite/ubuntu_x86/nnie/3516D"
     x86_html = urlopen(x86_release_pkg_url)

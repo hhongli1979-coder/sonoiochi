@@ -33,7 +33,7 @@ function Run_Build_arm32() {
     echo "build arm32 for nnie success"
     cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/benchmark ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
     cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/nnie/libmslite_nnie.so ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
-    cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/nnie_proposal/libnnie_proposal.so ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
+    cp ${mindspore_top_dir}/mindspore/lite/build/tools/benchmark/nnie_proposal/libmslite_proposal.so ${arm32_path}/mindspore-lite-${version}-linux-aarch32/providers/Hi3516D/ || exit 1
     echo "cp new nnie so to release pkg success"
   else
     echo "build arm32 for nnie failed"; return 1
@@ -95,7 +95,7 @@ function Run_Hi3516() {
   chmod +x ./providers/Hi3516D/benchmark
   # copy related files to benchmark_test
   cp -a ./providers/Hi3516D/libmslite_nnie.so ${benchmark_test_path}/libmslite_nnie.so || exit 1
-  cp -a ./providers/Hi3516D/libnnie_proposal.so ${benchmark_test_path}/libnnie_proposal.so || exit 1
+  cp -a ./providers/Hi3516D/libmslite_proposal.so ${benchmark_test_path}/libmslite_proposal.so || exit 1
   cp -a ./providers/Hi3516D/benchmark ${benchmark_test_path}/benchmark || exit 1
   cp -a ./runtime/lib/libmindspore-lite.so ${benchmark_test_path}/libmindspore-lite.so || exit 1
 
@@ -161,7 +161,7 @@ release_pkg_url=${release_pkg_url:2:${#release_pkg_url}-4}
 version=${version:1:${#version}-3}
 echo "release_pkg_url is ${release_pkg_url}"
 echo "mindspore lite version is ${version}"
-x86_release_pkg_url=${release_pkg_url}/lite/ubuntu_x86/nnie/3516D/mindspore-lite-${version}-linux-x64.tar.gz
+x86_release_pkg_url=${release_pkg_url}/lite/ubuntu_x86/mindspore-lite-${version}-linux-x64.tar.gz
 aarch32_release_pkg_url=${release_pkg_url}/lite/linux_aarch32/mindspore-lite-${version}-linux-aarch32.tar.gz
 
 x86_path=${mindspore_top_dir}/release_pkg/ubuntu_x86
