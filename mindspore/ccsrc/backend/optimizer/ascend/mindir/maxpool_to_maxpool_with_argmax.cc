@@ -133,6 +133,10 @@ const AnfNodePtr MaxPool2MaxPoolWithArgmax::Process(const FuncGraphPtr &graph, c
   MS_EXCEPTION_IF_NULL(maxpool_grad);
   auto maxpool = GetMaxPool(maxpool_grad);
   MS_EXCEPTION_IF_NULL(maxpool);
+  if (GetCNodePrimitive(maxpool)->GetAttr("pad_mode")->ToString() == "CALCULATED") {
+    MS_LOG(WARNING) << "pad_mode is pad, use maxpoolv3.";
+    return nullptr;
+  }
 
   auto maxpool_argmax = CreateMaxPoolWithArgmax(graph, maxpool);
   std::vector<AnfNodePtr> maxpool_argmax_outputs;

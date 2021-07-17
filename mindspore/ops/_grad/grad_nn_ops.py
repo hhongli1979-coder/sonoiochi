@@ -244,9 +244,21 @@ def get_bprop_max_pool_grad(self):
         strides=self.strides,
         pad_mode=self.pad_mode,
         data_format=self.format)
+    maxpool_v3_grad = G.MaxPoolV3Grad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        pad=self.pad,
+        data_format=self.format,
+        global_pooling=self.global_pooling,
+        ceil_mode=self.ceil_mode)
+    pad_mode = self.pad_mode
 
     def bprop(x, out, dout):
-        dx = maxpool_grad(x, out, dout)
+        if pad_mode != "CALCULATED":
+            dx = maxpool_grad(x, out, dout)
+        else:
+            dx = maxpool_v3_grad(x, out, dout)
         return (dx,)
 
     return bprop

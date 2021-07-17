@@ -1612,12 +1612,12 @@ class _Pool(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
+    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW", pad=0):
         """Initialize _Pool."""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
         validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.is_maxpoolwithargmax = (self.name == "MaxPoolWithArgmax")
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
@@ -1637,6 +1637,20 @@ class _Pool(PrimitiveWithInfer):
             self.strides = (1, self.strides[-2], self.strides[-1], 1)
         self.add_prim_attr("strides", self.strides)
 
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 4
+        else:
+            validator.check_equal_int(len(pad), 4, 'pad size', self.name)
+        if self.pad_mode != "PAD" and pad != (0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', pad must be zero when pad_mode is '{pad_mode}'.")
+        if self.pad_mode == 'PAD':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+        self.pad = pad
+        self.add_prim_attr("pads", pad)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+
     def infer_shape(self, x_shape):
         x_shape_norm = x_shape if self.format == "NCHW" else [x_shape[0], x_shape[3], x_shape[1], x_shape[2]]
         validator.check_equal_int(len(x_shape_norm), 4, "x rank", self.name)
@@ -1654,6 +1668,16 @@ class _Pool(PrimitiveWithInfer):
         elif self.pad_mode == "SAME":
             out_h = math.ceil(input_h / stride_h)
             out_w = math.ceil(input_w / stride_w)
+        else:
+            out_h = (input_h + self.pad[0] + self.pad[1] - (kernel_h - 1) - 1) / stride_h + 1
+            out_w = (input_w + self.pad[2] + self.pad[3] - (kernel_w - 1) - 1) / stride_w + 1
+            if self.ceil_mode:
+                out_h = math.ceil(out_h)
+                out_w = math.ceil(out_w)
+            else:
+                out_h = math.floor(out_h)
+                out_w = math.floor(out_w)
+
         out_shape = [batch, channel, out_h, out_w] if self.format == "NCHW" else [batch, out_h, out_w, channel]
 
         for shape_value in out_shape:
@@ -1690,7 +1714,6 @@ class MaxPool(_Pool):
             represent height and width of movement respectively. Default: 1.
         pad_mode (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
             Default: "valid".
-
             - same: Adopts the way of completion. The height and width of the output will be the same as
               the input. The total number of padding will be calculated in horizontal and vertical
               directions and evenly distributed to top and bottom, left and right if possible.
@@ -1698,6 +1721,11 @@ class MaxPool(_Pool):
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
+
+            - pad: Implicit paddings on both sides of the input `x`. The number of `pad` will be padded to the input
+              Tensor borders. `pad` must be greater than or equal to 0.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+        global_pooling (bool): It will set pads with 0 and pad_mode with 'valid'. Default: False.
         data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
             Default: 'NCHW'.
 
@@ -1731,9 +1759,22 @@ class MaxPool(_Pool):
     """
 
     @prim_attr_register
-    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
+    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW",
+                 pad=0, global_pooling=False, ceil_mode=False):
         """Initialize MaxPool."""
-        super(MaxPool, self).__init__(kernel_size, strides, pad_mode, data_format)
+        super(MaxPool, self).__init__(kernel_size, strides, pad_mode, data_format, pad)
+        if self.pad_mode == "PAD" and context.get_context("device_target") == "GPU":
+            raise ValueError("pad mode only support on Ascend target")
+        if self.pad_mode == 'PAD':
+            self.add_prim_attr("pad_mode", "CALCULATED")
+        self.add_prim_attr("pad_mode", self.pad_mode)
+
+        validator.check_value_type("global_pooling", global_pooling, [bool], self.name)
+        self.add_prim_attr("global_pooling", global_pooling)
+
+        validator.check_value_type("ceil_mode", ceil_mode, [bool], self.name)
+        self.add_prim_attr("ceil_mode", ceil_mode)
+        print("pad_mode", self.pad_mode)
 
 
 class MaxPoolWithArgmax(_Pool):
