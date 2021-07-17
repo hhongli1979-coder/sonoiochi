@@ -1054,6 +1054,9 @@ kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*src_node, &inputs, &outputs);
+  for (const auto tensor : outputs) {
+    tensor->set_allocator(context_->allocator);
+  }
   auto *kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
