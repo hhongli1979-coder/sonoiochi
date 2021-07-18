@@ -37,6 +37,7 @@ from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
+from ..._c_expression import Tensor as Tensor_
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -3156,25 +3157,53 @@ class StridedSlice(PrimitiveWithInfer):
         validator.check_non_negative_int(new_axis_mask, 'new_axis_mask', self.name)
         validator.check_non_negative_int(shrink_axis_mask, 'shrink_axis_mask', self.name)
 
+    def _check_and_get_value(self, input, name):
+        input_value = input['value']
+        if input_value is None:
+            validator.check_tensor_dtype_valid(name, input['dtype'], [mstype.int64], self.name)
+            input_shape = input['shape']
+            if len(input_shape) != 1:
+                raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "
+                                 f"but got {name} shape: {input_shape}.")
+            # not support scalar
+            return input_value, input_shape[0]
+
+        if isinstance(input_value, Tensor_):
+            validator.check_tensor_dtype_valid(name, input['dtype'], [mstype.int64], self.name)
+            input_value = input_value.asnumpy().tolist()
+        elif not isinstance(input_value, tuple):
+            raise TypeError(f"For '{self.name}', both the 'begin', 'end', and 'strides' must be a tuple or Tensor, "
+                            f"but got '{name}': {input_value}.")
+
+        if tuple(filter(lambda x: not isinstance(x, int), input_value)):
+            raise TypeError(f"For '{self.name}', the elements of 'begin', 'end', and 'strides' must be int, "
+                            f"but got {name}: {input_value}.")
+        return input_value, len(input_value)
+
     def __infer__(self, x, begin, end, strides):
-        begin_v, end_v, strides_v = begin['value'], end['value'], strides['value']
-        validator.check_value_type("begin", begin_v, [tuple], self.name)
-        validator.check_value_type("end", end_v, [tuple], self.name)
-        validator.check_value_type("strides", strides_v, [tuple], self.name)
+        is_slice_dynamic = False
+        begin_v, begin_len = self._check_and_get_value(begin, 'begin')
+        end_v, end_len = self._check_and_get_value(end, 'end')
+        strides_v, strides_len = self._check_and_get_value(strides, 'strides')
+        if None in (strides_v, begin_v, end_v):
+            is_slice_dynamic = True
 
-        if tuple(filter(lambda x: not isinstance(x, int), begin_v + end_v + strides_v)):
-            raise TypeError(f"For {self.name}, both the 'begin', 'end', and 'strides' must be a tuple of int, "
-                            f"but got 'begin': {begin_v}, 'end': {end_v}, 'strides': {strides_v}.")
-
-        if tuple(filter(lambda x: x == 0, strides_v)):
+        if strides_v is not None and tuple(filter(lambda x: x == 0, strides_v)):
             raise ValueError(f"For '{self.name}', the 'strides' cannot contain 0, but got 'strides': {strides_v}.")
 
-        if len(end_v) != len(begin_v) or len(strides_v) != len(begin_v):
+        if begin_len != end_len or strides_len != begin_len:
             raise ValueError(f"For '{self.name}', the length of 'begin' index and the length of 'end' index "
-                             f"must be the same as 'strides', but got the length of 'begin': {begin_v}, "
-                             f"'end' index: {end_v} and 'strides': {strides_v}.")
+                             f"must be the same as 'strides', but got the length of 'begin': {begin_len}, "
+                             f"'end' index: {end_len} and 'strides': {strides_len}.")
 
-        ret_shape = self._compute_slicing_shape(x['shape'], begin_v, end_v, strides_v)
+        x_shape = x['shape']
+        ret_shape = self._compute_slicing_shape(x_shape, begin_v, end_v, strides_v, begin_len)
+        if -1 not in x_shape and is_slice_dynamic:
+            return {'shape': ret_shape,
+                    'dtype': x['dtype'],
+                    'value': None,
+                    'max_shape': x_shape,
+                    'min_shape': [1] * len(x_shape)}
 
         if all(ret_shape):
             value = None
@@ -3207,11 +3236,15 @@ class StridedSlice(PrimitiveWithInfer):
                 'dtype': x['dtype'],
                 'value': value}
 
-    def _compute_slicing_shape(self, x_shape, begin_v, end_v, strides_v):
+    def _compute_slicing_shape(self, x_shape, begin_v, end_v, strides_v, slice_len):
         """Computes the shape of the slicing."""
         x_rank = len(x_shape)
-        slice_len = len(begin_v)
-
+        is_slice_dynamic = False
+        if begin_v is None or end_v is None or strides_v is None:
+            is_slice_dynamic = True
+            if self.begin_mask != 0 or self.end_mask != 0 or self.ellipsis_mask or self.new_axis_mask != 0 \
+                or self.shrink_axis_mask != 0:
+                raise ValueError("When slice dynamic, mask is currently not supported.")
         # After the integer is converted to binary, it is a str and the first two chars are the flag char '0b'.
         begin_pos = bin(self.begin_mask)[-1:1:-1]
         end_pos = bin(self.end_mask)[-1:1:-1]
@@ -3224,7 +3257,9 @@ class StridedSlice(PrimitiveWithInfer):
         has_ellipsis = False
         while i < x_rank or j < slice_len:
             if j < slice_len:
-                begin, end, stride = begin_v[j], end_v[j], strides_v[j]
+                begin = begin_v[j] if begin_v is not None else -1
+                end = end_v[j] if end_v is not None else -1
+                stride = strides_v[j] if strides_v is not None else -1
 
                 if j < len(ellipsis_pos) and ellipsis_pos[j] == '1':
                     # When there is ellipsis, the latter part of the ellipsis will be processed separately.
@@ -3250,8 +3285,9 @@ class StridedSlice(PrimitiveWithInfer):
                     continue
             else:
                 begin, end, stride = 0, x_shape[i], 1
-
-            slicing_length = _compute_slicing_length(begin, end, stride, x_shape, i)
+            slicing_length = -1
+            if not is_slice_dynamic:
+                slicing_length = _compute_slicing_length(begin, end, stride, x_shape, i)
             ret_shape.append(slicing_length)
             i += 1
             j += 1
