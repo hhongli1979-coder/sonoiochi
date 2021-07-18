@@ -13,24 +13,23 @@
 # limitations under the License.
 # ============================================================================
 
+"""tinybert_train_export."""
 
 import os
 import sys
 import numpy as np
-import copy
 import mindspore as M
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 from mindspore.train.serialization import export
-
-
-if (len(sys.argv) > 1):
-    path=sys.argv[1]
+#pylint: disable=wrong-import-position
+if len(sys.argv) > 1:
+    path = sys.argv[1]
     del sys.argv[1]
 else:
-    path=''
+    path = ''
 sys.path.append(os.environ['CLOUD_MODEL_ZOO'] + 'official/nlp/tinybert')
 
 from official.nlp.tinybert.src.tinybert_model import TinyBertModel
@@ -70,14 +69,14 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
         self.dtype = student_config.dtype
 
     def construct(self,
-                  input_ids,
-                  input_mask,
-                  token_type_id,
-                  label):
+                  input_ids_,
+                  input_mask_,
+                  token_type_id_,
+                  label_):
         """general distill network with loss"""
         # student model
         _, _, _, student_seq_output, student_att_output = self.bert(
-            input_ids, token_type_id, input_mask)
+            input_ids_, token_type_id_, input_mask_)
         total_loss = 0
         if self.is_att_fit:
             selected_student_att_output = ()
@@ -88,7 +87,7 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
                 student_att = selected_student_att_output[i]
                 student_att = self.select(student_att <= self.cast(-100.0, mstype.float32), self.zeroslike(student_att),
                                           student_att)
-                att_loss += self.loss_mse(student_att, label)
+                att_loss += self.loss_mse(student_att, label_)
             total_loss += att_loss
         if self.is_rep_fit:
             selected_student_seq_output = ()
@@ -97,7 +96,7 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
             selected_student_seq_output += (fit_dense_out,)
             rep_loss = 0
             student_rep = selected_student_seq_output[0]
-            rep_loss += self.loss_mse(student_rep, label)
+            rep_loss += self.loss_mse(student_rep, label_)
             total_loss += rep_loss
         return self.cast(total_loss, mstype.float32)
 
@@ -115,12 +114,12 @@ class BertTrainCell(M.nn.Cell):
         sens (Number): The adjust parameter. Default: 1.0.
     """
 
-    def __init__(self, network, optimizer, sens=1.0):
+    def __init__(self, network, optimizer_, sens=1.0):
         super(BertTrainCell, self).__init__(auto_prefix=False)
         self.network = network
         self.network.set_grad()
-        self.weights = optimizer.parameters
-        self.optimizer = optimizer
+        self.weights = optimizer_.parameters
+        self.optimizer = optimizer_
         self.sens = sens
         self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
@@ -131,19 +130,19 @@ class BertTrainCell(M.nn.Cell):
         self.hyper_map = C.HyperMap()
 
     def construct(self,
-                  input_ids,
-                  input_mask,
-                  token_type_id, label):
+                  input_ids_,
+                  input_mask_,
+                  token_type_id_, label_):
         """Defines the computation performed."""
         weights = self.weights
-        loss = self.network(input_ids,
-                            input_mask,
-                            token_type_id, label)
-        grads = self.grad(self.network, weights)(input_ids,
-                                                 input_mask,
-                                                 token_type_id,
-                                                 label, self.cast(F.tuple_to_array((self.sens,)),
-                                                                  mstype.float32))
+        loss = self.network(input_ids_,
+                            input_mask_,
+                            token_type_id_, label_)
+        grads = self.grad(self.network, weights)(input_ids_,
+                                                 input_mask_,
+                                                 token_type_id_,
+                                                 label_, self.cast(F.tuple_to_array((self.sens,)),
+                                                                   mstype.float32))
 
         # apply grad reducer on grads
         grads = self.grad_reducer(grads)
@@ -157,9 +156,9 @@ M.context.set_context(mode=M.context.PYNATIVE_MODE,
 # get epoch number
 epoch_num = 1
 
-input_ids = np.abs(np.random.randn(32, 128)*2)
-input_ids = np.clip(input_ids, 0, 1)
-input_ids = M.Tensor(input_ids, M.int32)
+input_ids_rnd = np.abs(np.random.randn(32, 128)*2)
+input_ids_np = np.clip(input_ids_rnd, 0, 1)
+input_ids = M.Tensor(input_ids_np, M.int32)
 token_type_id = M.Tensor(np.zeros((32, 128), np.int32))
 input_mask = M.Tensor(np.zeros((32, 128), np.int32))
 label = M.Tensor(np.zeros((4096, 384), np.int32))
@@ -188,4 +187,4 @@ if len(sys.argv) > 1:
     save_t(token_type_id, path + 'tinybert_input2.bin')
     save_t(input_mask, path + 'tinybert_input4.bin')
     save_t(label, path + 'tinybert_input3.bin')
-    save_t(y[0],  path + 'tinybert_output1.bin')
+    save_t(y[0], path + 'tinybert_output1.bin')
