@@ -36,16 +36,6 @@ void EvolutionCPUKernel::InitPQCStructure(const CNodePtr &kernel_node) {
   gate_coeff_ = AnfAlgo::GetNodeAttr<mindquantum::transformer::CoeffsType>(kernel_node, mindquantum::kGateCoeff);
   gate_requires_grad_ =
     AnfAlgo::GetNodeAttr<mindquantum::transformer::RequiresType>(kernel_node, mindquantum::kGateRequiresGrad);
-  hams_pauli_coeff_ =
-    AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisCoeffsType>(kernel_node, mindquantum::kHamsPauliCoeff);
-  hams_pauli_word_ =
-    AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisWordsType>(kernel_node, mindquantum::kHamsPauliWord);
-  hams_pauli_qubit_ =
-    AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisQubitsType>(kernel_node, mindquantum::kHamsPauliQubit);
-  hams_sparse_ = AnfAlgo::GetNodeAttr<std::vector<bool>>(kernel_node, mindquantum::kHamsSparse);
-  hams_sparse_data_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<float>>>(kernel_node, mindquantum::kHamsSparseData);
-  hams_sparse_row_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseRow);
-  hams_sparse_col_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseCol);
 }
 
 void EvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -60,12 +50,6 @@ void EvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   auto circs = mindquantum::transformer::CircuitTransfor(gate_names_, gate_matrix_, gate_obj_qubits_, gate_ctrl_qubits_,
                                                          gate_params_names_, gate_coeff_, gate_requires_grad_);
   circ_ = circs[0];
-  hams_ =
-    mindquantum::transformer::HamiltoniansTransfor(hams_pauli_coeff_, hams_pauli_word_, hams_pauli_qubit_, hams_sparse_,
-                                                   hams_sparse_data_, hams_sparse_row_, hams_sparse_col_, n_qubits_);
-  if (hams_.size() > 1) {
-    MS_LOG(EXCEPTION) << "evolution only work for single hamiltonian or no hamiltonian.";
-  }
 }
 
 bool EvolutionCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
@@ -83,9 +67,6 @@ bool EvolutionCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, c
     pr.SetData(param_names_.at(i), param_data[i]);
   }
   sim.Evolution(circ_, pr);
-  if (hams_.size() == 1) {
-    sim.ApplyHamiltonian(hams_[0]);
-  }
   if (state_len_ != (1UL << n_qubits_)) {
     MS_LOG(EXCEPTION) << "simulation error number of quantum qubit!";
   }

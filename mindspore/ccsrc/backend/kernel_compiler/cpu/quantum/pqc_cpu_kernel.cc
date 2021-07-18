@@ -48,6 +48,7 @@ struct ComputeParam {
 };
 
 void ComputerForwardBackward(const std::shared_ptr<ComputeParam> &input_params, size_t start, size_t end, size_t id) {
+  MS_LOG(INFO) << "MQ@Start compute forward backward for sample " << start << " to " << end;
   MS_EXCEPTION_IF_NULL(input_params);
   MS_EXCEPTION_IF_NULL(input_params->encoder_data_cp);
   MS_EXCEPTION_IF_NULL(input_params->ansatz_data_cp);
@@ -93,7 +94,10 @@ void ComputerForwardBackward(const std::shared_ptr<ComputeParam> &input_params, 
     }
     auto sim = tmp_sims->at(id)[3];
     sim->SetZeroState();
+    MS_LOG(INFO) << "MQ@Evolution begin for sample " << n;
     sim->Evolution(*circ, pr);
+    MS_LOG(INFO) << "MQ@Evolution end for sample " << n;
+    MS_LOG(INFO) << "MQ@Calculate gradient for sample " << n;
     auto calc_gradient_param = std::make_shared<mindquantum::CalcGradientParam>();
     calc_gradient_param->circuit_cp = circ;
     calc_gradient_param->circuit_hermitian_cp = herm_circ;
@@ -107,6 +111,7 @@ void ComputerForwardBackward(const std::shared_ptr<ComputeParam> &input_params, 
 
     auto e0_grad1_grad_2 =
       sim->CalcGradient(calc_gradient_param, *tmp_sims->at(id)[0], *tmp_sims->at(id)[1], *tmp_sims->at(id)[2]);
+    MS_LOG(INFO) << "MQ@Calculate gradient for sample " << n << " finished";
     auto energy = e0_grad1_grad_2[0];
     auto grad_encoder = e0_grad1_grad_2[1];
     auto grad_ansatz = e0_grad1_grad_2[2];
@@ -151,7 +156,7 @@ void PQCCPUKernel::InitPQCStructure(const CNodePtr &kernel_node) {
     AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisWordsType>(kernel_node, mindquantum::kHamsPauliWord);
   hams_pauli_qubit_ =
     AnfAlgo::GetNodeAttr<mindquantum::transformer::PaulisQubitsType>(kernel_node, mindquantum::kHamsPauliQubit);
-  hams_sparse_ = AnfAlgo::GetNodeAttr<std::vector<bool>>(kernel_node, mindquantum::kHamsSparse);
+  hams_sparse_ = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, mindquantum::kHamsSparse);
   hams_sparse_data_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<float>>>(kernel_node, mindquantum::kHamsSparseData);
   hams_sparse_row_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseRow);
   hams_sparse_col_ = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, mindquantum::kHamsSparseCol);
@@ -193,10 +198,14 @@ void PQCCPUKernel::InitKernel(const CNodePtr &kernel_node) {
                                                    hams_sparse_data_, hams_sparse_row_, hams_sparse_col_, n_qubits_);
   projectors_ = mindquantum::transformer::ProjectorsTransfor(projector_strs_);
 
+  MS_LOG(INFO) << "MQ@n_threads_users_ set by user " << n_threads_user_;
+  MS_LOG(INFO) << "MQ@System max thread " << common::ThreadPool::GetInstance().GetSyncRunThreadNum();
   n_threads_user_ = std::min(n_threads_user_, common::ThreadPool::GetInstance().GetSyncRunThreadNum());
   if (n_samples_ < n_threads_user_) {
     n_threads_user_ = n_samples_;
   }
+  MS_LOG(INFO) << "MQ@real batch parallel threads " << n_threads_user_;
+  MS_LOG(INFO) << "MQ@max omp threads " << omp_get_max_threads();
 }
 
 bool PQCCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,

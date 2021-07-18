@@ -42,7 +42,6 @@ class EvolutionCPUKernel : public CPUKernel {
   int64_t n_qubits_;
   size_t state_len_;
   mindquantum::BasicCircuit circ_;
-  mindquantum::transformer::Hamiltonians hams_;
   mindquantum::transformer::NamesType param_names_;
 
   // quantum circuit
@@ -53,15 +52,6 @@ class EvolutionCPUKernel : public CPUKernel {
   mindquantum::transformer::ParasNameType gate_params_names_;
   mindquantum::transformer::CoeffsType gate_coeff_;
   mindquantum::transformer::RequiresType gate_requires_grad_;
-
-  // hamiltonian
-  mindquantum::transformer::PaulisCoeffsType hams_pauli_coeff_;
-  mindquantum::transformer::PaulisWordsType hams_pauli_word_;
-  mindquantum::transformer::PaulisQubitsType hams_pauli_qubit_;
-  std::vector<bool> hams_sparse_;
-  std::vector<std::vector<float>> hams_sparse_data_;
-  std::vector<std::vector<int64_t>> hams_sparse_row_;
-  std::vector<std::vector<int64_t>> hams_sparse_col_;
 };
 
 MS_REG_CPU_KERNEL(Evolution, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),

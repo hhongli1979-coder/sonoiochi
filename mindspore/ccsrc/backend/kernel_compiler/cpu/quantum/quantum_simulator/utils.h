@@ -16,6 +16,7 @@
 
 #ifndef MINDQUANTUM_ENGINE_UTILS_H_
 #define MINDQUANTUM_ENGINE_UTILS_H_
+#include <omp.h>
 #include <string>
 #include <complex>
 #include <vector>
@@ -23,6 +24,7 @@
 #include <set>
 #include "projectq/backends/_sim/_cppkernels/intrin/alignedallocator.hpp"
 #include "projectq/backends/_sim/_cppkernels/simulator.hpp"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace mindquantum {
@@ -55,8 +57,8 @@ const char kHamsPauliCoeff[] = "hams_pauli_coeff";
 const char kHamsPauliWord[] = "hams_pauli_word";
 const char kHamsPauliQubit[] = "hams_pauli_qubit";
 const char kHamsSparse[] = "hams_sparse";
-const char kHamsSparseData[]="hams_sparse_data";
-const char kHamsSparseCol[]="hams_sparse_col";
+const char kHamsSparseData[] = "hams_sparse_data";
+const char kHamsSparseCol[] = "hams_sparse_col";
 const char kHamsSparseRow[] = "hams_sparse_row";
 const char kIsProjector[] = "is_projector";
 const char kProjectors[] = "projectors";

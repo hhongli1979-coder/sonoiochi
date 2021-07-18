@@ -38,8 +38,8 @@ class Hamiltonian {
  public:
   Hamiltonian();
   Hamiltonian(const sparse::GoodHamilt &, Index);
-  sparse::DequeSparseHam TransHamiltonianPhaseOne(const sparse::GoodHamilt &, Index);
-  int TransHamiltonianPhaseTwo(sparse::DequeSparseHam &);
+  void TransHamiltonianPhaseOne();
+  void TransHamiltonianPhaseTwo();
   void SparseHamiltonian();
   void SetTermsDict(Simulator::TermsDict const &);
   void Sparsed(bool);

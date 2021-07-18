@@ -53,7 +53,7 @@ using Hamiltonians = std::vector<Hamiltonian>;
 using Projectors = std::vector<Projector>;
 
 Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &, const PaulisWordsType &, const PaulisQubitsType &,
-                                  const std::vector<bool> &, const std::vector<std::vector<float>> &,
+                                  const std::vector<int64_t> &, const std::vector<std::vector<float>> &,
                                   const std::vector<std::vector<int64_t>> &, const std::vector<std::vector<int64_t>> &,
                                   int64_t);
 

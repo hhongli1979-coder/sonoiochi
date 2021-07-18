@@ -56,6 +56,7 @@ std::vector<BasicCircuit> CircuitTransfor(const NamesType &names, const ComplexM
                                           const Indexess &objs_qubits, const Indexess &ctrls_qubits,
                                           const ParasNameType &paras_name, const CoeffsType &coeffs,
                                           const RequiresType &requires_grad) {
+  MS_LOG(INFO) << "MQ@Begin transfor circuit ...";
   BasicCircuit circuit = BasicCircuit();
   BasicCircuit herm_circuit = BasicCircuit();
   circuit.AppendBlock();
@@ -89,16 +90,18 @@ std::vector<BasicCircuit> CircuitTransfor(const NamesType &names, const ComplexM
       herm_circuit.AppendParameterGate(
         names[tail], obj, ctrl, ParameterResolverConverter(paras_name[tail], coeffs[tail], requires_grad[tail], true));
   }
+  MS_LOG(INFO) << "MQ@Transfor circuit finished";
   return {circuit, herm_circuit};
 }
 
 Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &paulis_coeffs, const PaulisWordsType &paulis_words,
-                                  const PaulisQubitsType &paulis_qubits, const std::vector<bool> &sparse,
+                                  const PaulisQubitsType &paulis_qubits, const std::vector<int64_t> &sparse,
                                   const std::vector<std::vector<float>> &sparse_data,
                                   const std::vector<std::vector<int64_t>> &sparse_row,
                                   const std::vector<std::vector<int64_t>> &sparse_col, int64_t n_qubits) {
   Hamiltonians hams;
   for (Index n = 0; n < paulis_coeffs.size(); n++) {
+    MS_LOG(INFO) << "MQ@Begin transfor " << n << "th hamiltonian ...";
     Hamiltonian ham;
     Simulator::TermsDict td;
     for (Index i = 0; i < paulis_coeffs[n].size(); i++) {
@@ -108,13 +111,17 @@ Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &paulis_coeffs, const P
       td.push_back(std::make_pair(term, paulis_coeffs[n][i]));
     }
     ham.SetTermsDict(td);
-    if (sparse[n]) {
-      ham.Sparsed(sparse[n]);
+    if (sparse[n]==1) {
+      ham.Sparsed(true);
       ham.SetSparseMatrix(sparse_data[n], sparse_row[n], sparse_col[n], n_qubits);
-      // ham.GenerateGoodHamilt();
-      // ham.SparseHamiltonian();
+    }else if(sparse[n]==2){
+      ham.Sparsed(true);
+      ham.SetNQubits(n_qubits);
+      ham.GenerateGoodHamilt();
+      ham.SparseHamiltonian();
     }
     hams.push_back(ham);
+    MS_LOG(INFO) << "MQ@Transfor " << n << "th hamiltonian finished";
   }
   return hams;
 }
@@ -122,9 +129,11 @@ Hamiltonians HamiltoniansTransfor(const PaulisCoeffsType &paulis_coeffs, const P
 Projectors ProjectorsTransfor(const NamesType &proj_strs) {
   Projectors projs;
   for (Index n = 0; n < proj_strs.size(); n++) {
+    MS_LOG(INFO) << "MQ@Begin transfor " << n << "th projector ...";
     Projector proj = Projector(proj_strs[n]);
     proj.HandleMask();
     projs.push_back(proj);
+    MS_LOG(INFO) << "MQ@Transfor " << n << "th projector finished";
   }
   return projs;
 }

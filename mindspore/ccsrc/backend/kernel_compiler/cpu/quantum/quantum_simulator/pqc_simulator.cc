@@ -114,6 +114,7 @@ std::vector<std::vector<float>> PQCSimulator::CalcGradient(const std::shared_ptr
 
   // #pragma omp parallel for
   for (size_t h_index = 0; h_index < mea_size; h_index++) {
+    MS_LOG(INFO) << "MQ@Calculate gradient for " << h_index << "th measurement";
     s_right.set_wavefunction(vec_, ordering_);
     s_left.set_wavefunction(s_right.vec_, ordering_);
     if (is_projector) {
@@ -122,7 +123,9 @@ std::vector<std::vector<float>> PQCSimulator::CalcGradient(const std::shared_ptr
     } else {
       auto &hamiltonian = hamiltonians->at(h_index);
       // s_left.apply_qubit_operator(hamiltonian.GetCTD(), ordering_);
+      MS_LOG(INFO) << "MQ@applying " << h_index << "th hamiltonian";
       s_left.ApplyHamiltonian(hamiltonian);
+      MS_LOG(INFO) << "MQ@applying " << h_index << "th hamiltonian finished";
       e0[h_index] = static_cast<float>(ComplexInnerProduct(vec_, s_left.vec_, len_).real());
     }
     if (dummy_circuit_) {
@@ -157,6 +160,7 @@ std::vector<std::vector<float>> PQCSimulator::CalcGradient(const std::shared_ptr
         s_left.ApplyGate(circ_herm_gate_blocks.at(0)[i], *paras, false);
       }
     }
+    MS_LOG(INFO) << "MQ@Calculate gradient for " << h_index << "th measurement finished";
   }
   std::vector<float> grad1;
   std::vector<float> grad2;
