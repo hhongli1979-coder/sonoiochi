@@ -431,7 +431,7 @@ Model *Model::Import(const char *filename) {
   if (buf == nullptr) {
     return nullptr;
   }
-  return ImportFromBuffer(buf, size, false);
+  return ImportFromBuffer(buf, size, true);
 }
 
 int Model::Export(Model *model, char *buffer, size_t *len) {
@@ -477,7 +477,11 @@ int Model::Export(Model *model, const char *filename) {
   ofs.seekp(0, std::ios::beg);
   ofs.write(liteModel->buf, liteModel->buf_size_);
   ofs.close();
+#ifdef SUPPORT_MSVC
+  return RET_OK;
+#else
   return chmod(filename, S_IRUSR);
+#endif
 }
 
 }  // namespace mindspore::lite
