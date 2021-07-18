@@ -44,10 +44,7 @@ void OptAllocator::Reorder(size_t addr) {
     arena_.erase(post);
   }
   // connect to lower block
-  decltype(arena_)::iterator itr;
-  for (itr = arena_.begin(); itr != arena_.end(); itr++) {
-    if (itr->first >= addr) break;
-  }
+  auto itr = arena_.upper_bound(addr);
   if (itr != arena_.begin()) {
     itr--;
     size_t last = itr->first;
