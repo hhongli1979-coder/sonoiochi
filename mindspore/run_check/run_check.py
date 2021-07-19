@@ -30,6 +30,8 @@ def _check_mul():
         ms = import_module("mindspore")
     except ModuleNotFoundError:
         ms = None
+    finally:
+        pass
 
     print(f"MindSpore version:", ms.__version__)
 
@@ -56,3 +58,5 @@ def run_check():
     except Exception as e:
         print("MindSpore running check failed.")
         print(str(e))
+    finally:
+        pass
