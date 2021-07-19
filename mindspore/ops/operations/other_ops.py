@@ -15,12 +15,14 @@
 
 """Other operators."""
 import functools
+from mindspore import log as logger
 from mindspore.common import monad
 from mindspore.common._decorator import deprecated
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
+from .._register_for_op import PyFuncRegistry
 
 
 class Assign(Primitive):
@@ -800,3 +802,193 @@ class identity(Primitive):
 
     def __call__(self, x):
         return x
+
+
+pyfunc_register = PyFuncRegistry()
+def get_pyfunc(fn_id):
+    return pyfunc_register.get(fn_id)
+
+class PyFunc(PrimitiveWithInfer):
+    r"""
+    Execute Python function.
+
+    Args:
+        fn (function): Python function which inputs and outputs should be Python built-in scalar or numpy ndarray.
+        in_types (list[:class:`mindspore.dtype`]): The type of the inputs.
+        in_shapes (list[tuple[int]]): The dimensionality of the inputs.
+        out_types (list[:class:`mindspore.dtype`]): The type of the outputs.
+        out_shapes (list[tuple[int]]): The dimensionality of the outputs.
+        stateful (bool): Whether the function is stateful or not.
+                         If True, the execution order are same with model definition.
+
+    Inputs:
+        - **input_x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
+          is made up of multiple tensors.
+
+    Outputs:
+        tuple[Tensor], execution results Python functions.
+
+    Raises:
+        TypeError: If the Python function execution failed.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> def func(x1, x2):
+        >>>     return x1 + x2
+        >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> x2 = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> op = P.PyFunc(func, [x1.dtype, x2.dtype], [x1.shape, x2.shape], [x1.dtype], [x1.dtype])
+        >>> output = op((x1, x2))
+        >>> print(output[0].asnumpy())
+        [2. 4. 6.]
+    """
+
+    def __init__(self, fn, in_types, in_shapes, out_types, out_shapes, stateful=True):
+        super(PyFunc, self).__init__(self.__class__.__name__)
+        pyfunc_register.register(id(fn), fn)
+        self.add_prim_attr('fn_id', id(fn))
+        self.add_prim_attr('in_types', in_types)
+        self.add_prim_attr('in_shapes', in_shapes)
+        self.add_prim_attr('out_types', out_types)
+        self.add_prim_attr('out_shapes', out_shapes)
+        validator.check_value_type("in_types", in_types, [list, tuple], self.name)
+        validator.check_value_type("in_shapes", in_shapes, [list, tuple], self.name)
+        validator.check("in_types length", len(in_types), "in_shapes length", len(in_shapes), Rel.EQ, self.name)
+        validator.check_value_type("out_types", out_types, [list, tuple], self.name)
+        validator.check_value_type("out_shapes", out_shapes, [list, tuple], self.name)
+        validator.check("out_types length", len(out_types), "out_shapes length", len(out_shapes), Rel.EQ, self.name)
+        self.add_prim_attr("side_effect_io", stateful)
+
+    def infer_shape(self, *args):
+        if self.out_shapes:
+            return tuple(self.out_shapes)
+
+        logger.warning("The function output are empty tuple. Add a placeholder instead. "
+                       "Do not use it as it could be any uninitialized data.")
+        return ((1,),)
+
+    def infer_dtype(self, *args):
+        if self.out_shapes:
+            return tuple(self.out_types)
+
+        logger.warning("The function output are empty tuple. Add a placeholder instead. "
+                       "Do not use it as it could be any uninitialized data.")
+        return (mstype.int32,)
+
+
+class PyClassCreate(PrimitiveWithInfer):
+    r"""
+    Create an Python class instance.
+
+    Args:
+        cls (class): class to be created with none input and handle as output.
+        Unique instance will be created when the operator is called first time.
+        On subsequent calls, it return the handle create before instead of create new instance.
+
+    Inputs:
+        No inputs.
+
+    Outputs:
+        Tensor, the handle of instance.
+
+    Raises:
+        TypeError: If the Python class method execution failed.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> class Counter():
+        >>>     def __init__(self, init):
+        >>>         self.cnt = init
+        >>>     def increase(self):
+        >>>         self.cnt += 1
+        >>>         return self.cnt
+        >>> from functools partial
+        >>> creator = partial(Counter, 1)
+        >>> handle = P.ClassCreate(creator)()
+        >>> cnt = P.PyClassMethod("increase", [], [], [mstype.int32], [(),])((handle,))
+        >>> print(cnt[0].asnumpy())
+        [2]
+    """
+    def __init__(self, cls):
+        super(PyClassCreate, self).__init__(self.__class__.__name__)
+        pyfunc_register.register(id(cls), cls)
+        self.add_prim_attr('class_id', id(cls))
+
+    def infer_shape(self, *args):
+        return (1, )
+
+    def infer_dtype(self, *args):
+        return mstype.int64
+
+
+class PyClassMethod(PrimitiveWithInfer):
+    r"""
+    Execute Python class method.
+
+    Args:
+        method_name (str): class method which inputs and outputs should be Python built-in scalar or numpy ndarray.
+        in_types (list[:class:`mindspore.dtype`]): The type of the Python method inputs.
+        in_shapes (list[tuple[int]]): The dimensionality of the inputs. The empty tuple mean Python built-in scalar.
+        out_types (list[:class:`mindspore.dtype`]): The type of the outputs.
+        out_shapes (list[tuple[int]]): The dimensionality of the outputs. The empty tuple mean Python built-in scalar.
+        stateful (bool): Whether the function is stateful or not.
+                         If True, the execution order are same with model definition.
+
+    Inputs:
+        - **input_x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
+          is made up of multiple tensors.
+
+    Outputs:
+        tuple[Tensor], execution results of the Python class method.
+
+    Raises:
+        TypeError: If the Python class method execution failed.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> class Counter():
+        >>>     def __init__(self, init):
+        >>>         self.cnt = init
+        >>>     def increase(self):
+        >>>         self.cnt += 1
+        >>>         return self.cnt
+        >>> from functools partial
+        >>> creator = partial(Counter, 1)
+        >>> handle = P.ClassCreate(creator)()
+        >>> cnt = P.PyClassMethod("increase", [], [], [mstype.int32], [(),])((handle,))
+        >>> print(cnt[0].asnumpy())
+        [2]
+    """
+    @prim_attr_register
+    def __init__(self, method_name, in_types, in_shapes, out_types, out_shapes, stateful=True):
+        super(PyClassMethod, self).__init__(self.__class__.__name__)
+        validator.check_value_type("method_name", method_name, [str], self.name)
+        validator.check_value_type("in_types", in_types, [list, tuple], self.name)
+        validator.check_value_type("in_shapes", in_shapes, [list, tuple], self.name)
+        validator.check("in_types length", len(in_types), "in_shapes length", len(in_shapes), Rel.EQ, self.name)
+        validator.check_value_type("out_types", out_types, [list, tuple], self.name)
+        validator.check_value_type("out_shapes", out_shapes, [list, tuple], self.name)
+        validator.check("out_types length", len(out_types), "out_shapes length", len(out_shapes), Rel.EQ, self.name)
+        self.add_prim_attr("side_effect_io", stateful)
+
+    def infer_shape(self, *args):
+        if self.out_shapes:
+            return tuple(self.out_shapes)
+
+        logger.warning("The function {} output are empty tuple. Add a placeholder instead. "
+                       "Do not use it as it could be any uninitialized data.".format(self.method_name))
+        return ((1,),)
+
+    def infer_dtype(self, *args):
+        if self.out_shapes:
+            return tuple(self.out_types)
+
+        logger.warning("The function {} output are empty tuple. Add a placeholder instead. "
+                       "Do not use it as it could be any uninitialized data.".format(self.method_name))
+        return (mstype.int32,)
