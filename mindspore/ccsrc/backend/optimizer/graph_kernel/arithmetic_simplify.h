@@ -18,7 +18,6 @@
 
 #include <memory>
 #include "backend/optimizer/common/optimizer.h"
-#include "ir/func_graph.h"
 
 namespace mindspore {
 namespace opt {
