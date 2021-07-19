@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test loss """
+from functools import partial
 import numpy as np
 import pytest
 
@@ -146,3 +147,42 @@ def test_pyfunc_class_method():
         x = np.array([i])
         z = op((Tensor(x)))
         assert np.allclose(z[0].asnumpy(), i + 1)
+
+
+import gym
+from functools import partial
+
+class Environment(nn.Cell):
+    def __init__(self, name):
+        super().__init__()
+        self.env = gym.make(name)
+
+    def reset(self):
+        return self.env.reset()
+
+    def step(self, action):
+        s, r, d, _ = self.env.step(action)
+        return s, r, d
+
+class Net(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        env = partial(Environment, 'CartPole-v1')
+        self.creator = P.PyClassCreate(env)
+        self.reset = P.PyClassMethod('reset', [], [], [ms.float32,], [(4,),])
+        self.step = P.PyClassMethod('step', [ms.int32,], [(),], [ms.float32, ms.float32, ms.bool_], [(4,),(),()])
+
+    def construct(self, action):
+        handle = self.creator()
+        s = self.reset(handle)
+        s, r, d = self.step(handle, action)
+        return s, r, d
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_class():
+    net = Net()
+    action = np.array([1,]).astype(np.int32)
+    s, r, d = net(Tensor(action))
+    print("===============", s, r, d)

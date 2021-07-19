@@ -20,53 +20,33 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <Python.h>
-#include "pybind11/pybind11.h"
-#include "pybind11/numpy.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "backend/kernel_compiler/gpu/pyfunc/py_func_base.h"
 
 namespace mindspore {
 namespace kernel {
-class PyFuncKernel : public GpuKernel {
+class PyFuncGpuKernel : public GpuKernel, public PyFuncBase {
  public:
-  PyFuncKernel() : init_(false) {}
-  ~PyFuncKernel() = default;
+  PyFuncGpuKernel() : stream_(nullptr) {}
+  ~PyFuncGpuKernel() = default;
 
-  const std::vector<size_t> &GetInputSizeList() const override;
-  const std::vector<size_t> &GetOutputSizeList() const override;
-  const std::vector<size_t> &GetWorkspaceSizeList() const override;
+  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; };
+  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; };
+  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; };
+  bool Init(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-  bool Init(const CNodePtr &kernel_node) override;
 
  protected:
   void InitSizeLists() override;
-
- private:
-  void ParsePyFunc();
-  size_t SizeInByte(const std::vector<int64_t> &shape, const TypePtr &type);
-  void ArrayToRawMem(const py::array &array, const AddressPtr &address, cudaStream_t stream);
-  py::tuple RawMemToArray(const std::vector<AddressPtr> &inputs, cudaStream_t stream);
-  size_t func_id_;
-  py::function py_func_;
-
-  bool init_;
-  std::vector<std::vector<int64_t>> in_shapes_;
-  std::vector<TypePtr> in_types_;
-  std::vector<std::vector<int64_t>> out_shapes_;
-  std::vector<TypePtr> out_types_;
+  cudaStream_t stream_;
+  void CopyToHost(void *dst, void *src, size_t size) override;
+  void CopyToDevice(void *dst, void *src, size_t size) override;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
-
-  // The kernel hold the input tensors during execution to avoid dynamic malloc/free host memory.
-  // Using pinned host memory to accelerate transfer speed.
-  std::vector<std::shared_ptr<tensor::Tensor>> input_tensors_;
 };
-
-MS_REG_GPU_KERNEL(PyFunc, PyFuncKernel)
 }  // namespace kernel
 }  // namespace mindspore
 
