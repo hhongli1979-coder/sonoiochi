@@ -3,5 +3,16 @@ approvers:
 - guoqi1024
 - baochong
 - zhaizhiqiang
-- leonwanghui
-- gaoxiong1
+
+files:
+  "requirements\\.txt|setup\\.py":
+    approvers:
+    - ouwenchang
+    - guoqi1024
+    - zhoufeng54
+    - kingxian
+    - baochong
+    - zhaizhiqiang
+    reviewers:
+    - zhunaipan
+    - chengxb7532
