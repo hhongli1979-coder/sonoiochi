@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CodeBlocks_project_file>
+	<FileVersion major="1" minor="6"/>
+	<Project>
+		<Option title="RuntimeExtendTutorial"/>
+		<Option makefile_is_custom="1"/>
+		<Option compiler="clang"/>
+		<Option virtualFolders="CMake Files\;CMake Files\..\;CMake Files\..\..\;CMake Files\..\..\..\;CMake Files\..\..\..\..\;CMake Files\..\..\..\..\..\;CMake Files\..\..\..\..\..\..\;CMake Files\..\..\..\..\..\..\tmp\;CMake Files\..\..\..\..\..\..\tmp\ndk\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\cmake\;"/>
+		<Build>
+			<Target title="all">
+				<Option working_dir="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug"/>
+				<Option type="4"/>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 all"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="edit_cache">
+				<Option working_dir="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug"/>
+				<Option type="4"/>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 edit_cache"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="rebuild_cache">
+				<Option working_dir="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug"/>
+				<Option type="4"/>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 rebuild_cache"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="runtime_extend_tutorial">
+				<Option output="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/runtime_extend_tutorial" prefix_auto="0" extension_auto="0"/>
+				<Option working_dir="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug"/>
+				<Option object_output="./"/>
+				<Option type="1"/>
+				<Option compiler="clang"/>
+				<Compiler>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include/third_party"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9/backward"/>
+					<Add directory="/usr/local/include"/>
+					<Add directory="/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include"/>
+					<Add directory="/usr/include/x86_64-linux-gnu"/>
+					<Add directory="/usr/include"/>
+				</Compiler>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 runtime_extend_tutorial"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+			<Target title="runtime_extend_tutorial/fast">
+				<Option output="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/runtime_extend_tutorial" prefix_auto="0" extension_auto="0"/>
+				<Option working_dir="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug"/>
+				<Option object_output="./"/>
+				<Option type="1"/>
+				<Option compiler="clang"/>
+				<Compiler>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include/third_party"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9"/>
+					<Add directory="/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9/backward"/>
+					<Add directory="/usr/local/include"/>
+					<Add directory="/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include"/>
+					<Add directory="/usr/include/x86_64-linux-gnu"/>
+					<Add directory="/usr/include"/>
+				</Compiler>
+				<MakeCommands>
+					<Build command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 runtime_extend_tutorial/fast"/>
+					<CompileFile command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 &quot;$file&quot;"/>
+					<Clean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+					<DistClean command="/usr/bin/make -j8 -f &quot;/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/Makefile&quot;  VERBOSE=1 clean"/>
+				</MakeCommands>
+			</Target>
+		</Build>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/main.cc">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/main2.cc">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_infer.cc">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel.cc">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_common.cc">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_common.h">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/CMakeLists.txt">
+			<Option virtualFolder="CMake Files\"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/../../../../../../tmp/ndk/android-ndk-r20b/build/cmake/android.toolchain.cmake">
+			<Option virtualFolder="CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\cmake\"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/../../../../../../tmp/ndk/android-ndk-r20b/build/cmake/platforms.cmake">
+			<Option virtualFolder="CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\cmake\"/>
+		</Unit>
+	</Project>
+</CodeBlocks_project_file>

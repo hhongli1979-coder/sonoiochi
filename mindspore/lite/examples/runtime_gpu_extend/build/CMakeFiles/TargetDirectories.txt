@@ -1,0 +1,3 @@
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/rebuild_cache.dir
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/edit_cache.dir
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/runtime_extend_tutorial.dir
