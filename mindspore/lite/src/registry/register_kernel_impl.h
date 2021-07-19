@@ -49,7 +49,13 @@ class RegistryKernelImpl {
   }
 
  protected:
+<<<<<<< HEAD
   std::map<std::string, std::unordered_map<std::string, registry::CreateKernel *>> kernel_creators_;
+=======
+  static const int data_type_length_{kNumberTypeEnd - kNumberTypeBegin};
+  static const int op_type_length_{PrimitiveType_MAX - PrimitiveType_MIN};
+  std::map<std::string, std::unordered_map<std::string, kernel::CreateKernel *>> kernel_creators_;
+>>>>>>> gpu demo
   // keys:provider, arch, type
   std::map<std::string, std::map<std::string, std::unordered_map<std::string, registry::CreateKernel *>>>
     custom_kernel_creators_;

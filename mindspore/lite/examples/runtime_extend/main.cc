@@ -149,7 +149,7 @@ mindspore::session::LiteSession *Compile(mindspore::lite::Model *model) {
     return nullptr;
   }
   context->device_list_[0].provider_ = "Tutorial";
-  context->device_list_[0].provider_device_ = "Tutorial";
+  context->device_list_[0].provider_device_ = "CPU";
   // Create the session.
   auto *session = mindspore::session::LiteSession::CreateSession(context.get());
   if (session == nullptr) {

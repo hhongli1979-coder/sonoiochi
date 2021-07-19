@@ -26,7 +26,7 @@
 #include <unordered_set>
 #include "src/runtime/inner_allocator.h"
 #include "CL/cl2.hpp"
-
+#include "include/opencl_runtime_wrapper.h"
 namespace mindspore::lite::opencl {
 #define UNLOCK_AND_RETURN_NULL(condition, ptr) \
   do {                                         \
@@ -37,7 +37,6 @@ namespace mindspore::lite::opencl {
   } while (0)
 
 class OpenCLRuntime;
-enum class MemType : char { BUF, IMG, SHARED };
 
 struct ImageSize {
   size_t width = 0;
