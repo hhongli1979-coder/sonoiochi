@@ -628,6 +628,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
 }
 
 int LiteSession::Init(const Context *context) {
+  MS_LOG(DEBUG) << "trace: enter LiteSession()---------";
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
     MS_LOG(ERROR) << "Not support multi-threading";
@@ -701,6 +702,7 @@ int LiteSession::Init(const Context *context) {
     return ret;
   }
   is_running_.store(false);
+  MS_LOG(DEBUG) << "trace: exit LiteSession()---------";
   return RET_OK;
 }
 

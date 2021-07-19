@@ -71,7 +71,7 @@ std::list<std::unique_ptr<MessageBase>> *SingleThread::GetMsgs() {
 
 ShardedThread::ShardedThread(const std::shared_ptr<ActorBase> &aActor)
     : ready(false), terminated(false), actor(aActor) {}
-ShardedThread::~ShardedThread() {}
+ShardedThread::~ShardedThread() { MS_LOG(INFO) << "ShardedThread start destruct!"; }
 
 void ShardedThread::Terminate(const ActorBase *aActor) {
   std::string actorName = aActor->GetAID().Name();
