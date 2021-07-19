@@ -57,9 +57,6 @@ void ElewiseCmp(const int &nums, enum BroadcastOpType op, const T *x0, const T *
 template <typename T>
 void ElewiseArith(const int &nums, enum BroadcastOpType op, const T *x0, const T *x1, T *y, cudaStream_t stream);
 
-template <typename T1, typename T2>
-void ElewiseArith(const int &nums, enum BroadcastOpType op, const T1 *x0, const T2 *x1, T1 *y, cudaStream_t stream);
-
 template <typename T>
 void BroadcastCmp(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
                   const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0, const T *x1, bool *y,

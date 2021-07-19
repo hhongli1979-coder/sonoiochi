@@ -92,19 +92,21 @@ void ArithmeticCPUKernel<T>::RealDiv(const T *input1, const T *input2, T *out) {
     for (size_t i = start; i < end; i++) {
       auto dividend = input1[iter.GetInputPosA()];
       auto divisor = input2[iter.GetInputPosB()];
-      iter.GenNextPos();
-      auto zero = (T)0;
-      if (divisor == zero) {
-        if (dividend == zero) {
-          out[i] = std::numeric_limits<T>::quiet_NaN();
+      iter.GenNextPos(); 
+      if constexpr (!std::is_same<T, std::complex<float>>::value) {
+        auto zero = (T)0;
+        if (divisor == zero) {
+          if (dividend == zero) {
+            out[i] = std::numeric_limits<T>::quiet_NaN();
+            continue;
+          }
+          if (std::numeric_limits<T>::has_infinity) {
+            out[i] = dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
+          } else {
+            out[i] = dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
+          }
           continue;
         }
-        if (std::numeric_limits<T>::has_infinity) {
-          out[i] = dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
-        } else {
-          out[i] = dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
-        }
-        continue;
       }
       out[i] = dividend / divisor;
     }
@@ -122,18 +124,20 @@ void ArithmeticCPUKernel<T>::Div(const T *input1, const T *input2, T *out) {
       auto dividend = input1[iter.GetInputPosA()];
       auto divisor = input2[iter.GetInputPosB()];
       iter.GenNextPos();
-      auto zero = (T)0;
-      if (divisor == zero) {
-        if (dividend == zero) {
-          out[i] = std::numeric_limits<T>::quiet_NaN();
+      if constexpr (!std::is_same<T, std::complex<float>>::value) {
+        auto zero = (T)0;
+        if (divisor == zero) {
+          if (dividend == zero) {
+            out[i] = std::numeric_limits<T>::quiet_NaN();
+            continue;
+          }
+          if (std::numeric_limits<T>::has_infinity) {
+            out[i] = dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
+          } else {
+            out[i] = dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
+          }
           continue;
         }
-        if (std::numeric_limits<T>::has_infinity) {
-          out[i] = dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
-        } else {
-          out[i] = dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
-        }
-        continue;
       }
       out[i] = dividend / divisor;
     }
@@ -326,140 +330,50 @@ bool ArithmeticCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const
   T *input2 = reinterpret_cast<T *>(inputs[1]->addr);
   T *output = reinterpret_cast<T *>(outputs[0]->addr);
 
-  if (operate_type_ == ADD) {
-    Add(input1, input2, output);
-  } else if (operate_type_ == SUB) {
-    Sub(input1, input2, output);
-  } else if (operate_type_ == MUL) {
-    Mul(input1, input2, output);
-  } else if (operate_type_ == REALDIV) {
-    RealDiv(input1, input2, output);
-  } else if (operate_type_ == DIV) {
-    Div(input1, input2, output);
-  } else if (operate_type_ == FLOORDIV) {
-    FloorDiv(input1, input2, output);
-  } else if (operate_type_ == MOD) {
-    Mod(input1, input2, output);
-  } else if (operate_type_ == FLOORMOD) {
-    FloorMod(input1, input2, output);
-  } else if (operate_type_ == POW) {
-    Pow(input1, input2, output);
-  } else if (operate_type_ == ASSIGNADD) {
-    AssignAdd(input1, input2, output);
-  } else if (operate_type_ == ATAN2) {
-    Atan2(input1, input2, output);
-  } else if (operate_type_ == SQUAREDDIFFERENCE) {
-    SquaredDifference(input1, input2, output);
-  } else {
-    MS_LOG(EXCEPTION) << "Not support " << operate_type_;
-    return false;
-  }
-  return true;
-}
-
-template <typename T1, typename T2>
-void ArithmeticTwoTypesCPUKernel<T1, T2>::Add(const T1 *input1, const T2 *input2, T1 *out) {
-  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
-  auto task = [&](size_t start, size_t end) {
-    auto iter = base_iter;
-    iter.SetPos(start);
-    for (size_t i = start; i < end; i++) {
-      out[i] = input1[iter.GetInputPosA()] + input2[iter.GetInputPosB()];
-      iter.GenNextPos();
+  if constexpr (std::is_same<T, std::complex<float>>::value) {
+    if (operate_type_ == ADD) {
+      Add(input1, input2, output);
+    } else if (operate_type_ == SUB) {
+      Sub(input1, input2, output);
+    } else if (operate_type_ == MUL) {
+      Mul(input1, input2, output);
+    } else if (operate_type_ == DIV) {
+      Div(input1, input2, output);
+    } else if (operate_type_ == REALDIV) {
+      RealDiv(input1, input2, output);
+    } else {
+      MS_LOG(EXCEPTION) << "Not support " << operate_type_;
+      return false;
     }
-  };
-  CPUKernelUtils::ParallelFor(task, output_size_);
-}
-
-template <typename T1, typename T2>
-void ArithmeticTwoTypesCPUKernel<T1, T2>::Sub(const T1 *input1, const T2 *input2, T1 *out) {
-  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
-  if (output_size_ > MAX_SUB_SERIAL_SIZE) {
-    auto task = [&](size_t start, size_t end) {
-      auto iter = base_iter;
-      iter.SetPos(start);
-      for (size_t i = start; i < end; i++) {
-        out[i] = input1[iter.GetInputPosA()] - input2[iter.GetInputPosB()];
-        iter.GenNextPos();
-      }
-    };
-    CPUKernelUtils::ParallelFor(task, output_size_);
   } else {
-    base_iter.SetPos(0);
-    for (size_t i = 0; i < output_size_; i++) {
-      out[i] = input1[base_iter.GetInputPosA()] - input2[base_iter.GetInputPosB()];
-      base_iter.GenNextPos();
+    if (operate_type_ == ADD) {
+      Add(input1, input2, output);
+    } else if (operate_type_ == SUB) {
+      Sub(input1, input2, output);
+    } else if (operate_type_ == MUL) {
+      Mul(input1, input2, output);
+    } else if (operate_type_ == REALDIV) {
+      RealDiv(input1, input2, output);
+    } else if (operate_type_ == DIV) {
+      Div(input1, input2, output);
+    } else if (operate_type_ == FLOORDIV) {
+      FloorDiv(input1, input2, output);
+    } else if (operate_type_ == MOD) {
+      Mod(input1, input2, output);
+    } else if (operate_type_ == FLOORMOD) {
+      FloorMod(input1, input2, output);
+    } else if (operate_type_ == POW) {
+      Pow(input1, input2, output);
+    } else if (operate_type_ == ASSIGNADD) {
+      AssignAdd(input1, input2, output);
+    } else if (operate_type_ == ATAN2) {
+      Atan2(input1, input2, output);
+    } else if (operate_type_ == SQUAREDDIFFERENCE) {
+      SquaredDifference(input1, input2, output);
+    } else {
+      MS_LOG(EXCEPTION) << "Not support " << operate_type_;
+      return false;
     }
-  }
-}
-
-template <typename T1, typename T2>
-void ArithmeticTwoTypesCPUKernel<T1, T2>::Mul(const T1 *input1, const T2 *input2, T1 *out) {
-  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
-  auto task = [&](size_t start, size_t end) {
-    auto iter = base_iter;
-    iter.SetPos(start);
-    for (size_t i = start; i < end; i++) {
-      out[i] = input1[iter.GetInputPosA()] * input2[iter.GetInputPosB()];
-      iter.GenNextPos();
-    }
-  };
-  CPUKernelUtils::ParallelFor(task, output_size_);
-}
-
-template <typename T1, typename T2>
-void ArithmeticTwoTypesCPUKernel<T1, T2>::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-  if (kArithmeticBinOpTypeMap.find(kernel_name) != kArithmeticBinOpTypeMap.end()) {
-    operate_type_ = kArithmeticBinOpTypeMap.at(kernel_name);
-  } else {
-    MS_LOG(EXCEPTION) << "Not support " << kernel_name;
-  }
-
-  input_shape1_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  input_shape2_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  if (output_shape_.size() == 0) {
-    output_shape_.insert(output_shape_.begin(), 1);
-  }
-
-  output_size_ = 1;
-  for (size_t i = 0; i < output_shape_.size(); ++i) {
-    output_size_ *= output_shape_[i];
-  }
-
-  size_t l = input_shape1_.size();
-  for (size_t i = 0; i < output_shape_.size() - l; ++i) {
-    input_shape1_.insert(input_shape1_.begin(), 1);
-  }
-  l = input_shape2_.size();
-  for (size_t i = 0; i < output_shape_.size() - l; ++i) {
-    input_shape2_.insert(input_shape2_.begin(), 1);
-  }
-  CPUKernelUtils::GetElementNumEveryDim(input_shape1_, &input_element_num1_);
-  CPUKernelUtils::GetElementNumEveryDim(input_shape2_, &input_element_num2_);
-  CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  target_dtype_ = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-}
-
-template <typename T1, typename T2>
-bool ArithmeticTwoTypesCPUKernel<T1, T2>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                    const std::vector<AddressPtr> &outputs) {
-  T1 *input1 = reinterpret_cast<T1 *>(inputs[0]->addr);
-  T2 *input2 = reinterpret_cast<T2 *>(inputs[1]->addr);
-  T1 *output = reinterpret_cast<T1 *>(outputs[0]->addr);
-
-  if (operate_type_ == ADD) {
-    Add(input1, input2, output);
-  } else if (operate_type_ == SUB) {
-    Sub(input1, input2, output);
-  } else if (operate_type_ == MUL) {
-    Mul(input1, input2, output);
-  } else {
-    MS_LOG(EXCEPTION) << "Not support " << operate_type_;
-    return false;
   }
   return true;
 }

@@ -421,11 +421,20 @@ MS_REG_GPU_KERNEL_ONE(
   BroadcastOpGpuKernel, bool)
 
 // complex
-MS_REG_GPU_KERNEL_TWO(
+MS_REG_GPU_KERNEL_ONE(
+  Add, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  BroadcastOpGpuKernel, thrust::complex<float>)
+MS_REG_GPU_KERNEL_ONE(
+  Sub, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  BroadcastOpGpuKernel, thrust::complex<float>)
+MS_REG_GPU_KERNEL_ONE(
   Mul, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-  BroadcastOpTwoTypsGpuKernel, thrust::complex<float>, thrust::complex<float>)
-MS_REG_GPU_KERNEL_TWO(
-  Mul, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeComplex64),
-  BroadcastOpTwoTypsGpuKernel, thrust::complex<float>, float)
+  BroadcastOpGpuKernel, thrust::complex<float>)
+MS_REG_GPU_KERNEL_ONE(
+  Div, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  BroadcastOpGpuKernel, thrust::complex<float>)
+MS_REG_GPU_KERNEL_ONE(
+  RealDiv, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  BroadcastOpGpuKernel, thrust::complex<float>)
 }  // namespace kernel
 }  // namespace mindspore
