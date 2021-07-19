@@ -149,8 +149,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void UpdateStepNum(const session::KernelGraph *graph);
 
-  void UpdateStepNumGPU();
-
   void ClearCurrentData();
 
   void LoadGraphOutputs();
