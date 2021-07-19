@@ -166,6 +166,9 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
     type_proto->set_data_type(debugger::DT_TENSOR);
     TypePtr elem_type = dyn_cast<TensorType>(val)->element();
     type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
+  } else if (val->isa<Complex64>()) {
+    value_proto->set_dtype(debugger::DT_TYPE);
+    value_proto->mutable_type_val()->set_data_type(debugger::DT_COMPLEX64);
   } else {
     MS_LOG(WARNING) << "Unsupported type " << val->type_name();
   }
@@ -548,6 +551,8 @@ debugger::DataType GetDebuggerNumberDataType(const TypePtr &type) {
       return debugger::DT_BASE_UINT;
     case kNumberTypeFloat:
       return debugger::DT_BASE_FLOAT;
+    case kNumberTypeComplex64:
+      return debugger::DT_COMPLEX64;
     default:
       MS_LOG(EXCEPTION) << "Unexpected type " << type->type_name();
   }

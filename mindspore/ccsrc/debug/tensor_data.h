@@ -152,7 +152,8 @@ typedef enum DbgDataType : unsigned int {
   DT_TYPE = 39,        // type type
   DT_ANYTHING = 40,    // type anything
   DT_REFKEY = 41,      // type refkey
-  DT_REF = 42          // type ref
+  DT_REF = 42,          // type ref
+  DT_COMPLEX64 = 45   // type generate complex64
 } DbgDataType;
 
 class TensorData {
@@ -291,6 +292,10 @@ class TensorData {
       case MsTypeId::kNumberTypeFloat:
         this->data_type = DbgDataType::DT_BASE_FLOAT;
         this->data_type_size = 4;
+        break;
+      case MsTypeId::kNumberTypeComplex64:
+        this->data_type = DbgDataType::DT_COMPLEX64;
+        this->data_type_size = 8;
         break;
       default:
         MS_LOG(EXCEPTION) << "Unexpected type id: " << type;

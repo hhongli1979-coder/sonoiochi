@@ -92,6 +92,7 @@ enum DataType {
   // auto_monad type
   DT_UMONAD = 43;
   DT_IOMONAD = 44;
+  DT_COMPLEX64 = 45;   // type generate complex64
 }
 
 // Value definition for attribute value or parameter default value

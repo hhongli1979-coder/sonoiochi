@@ -100,6 +100,8 @@ static irpb::DataType GetNumberDataType(const TypePtr &type) {
       return irpb::DT_BASE_UINT;
     case kNumberTypeFloat:
       return irpb::DT_BASE_FLOAT;
+    case kNumberTypeComplex64:
+      return irpb::DT_COMPLEX64;
     default:
       MS_LOG(EXCEPTION) << "Unexpected type " << type->type_name();
   }
@@ -227,6 +229,9 @@ void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value
     type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
   } else if (val->isa<Monad>() || val->isa<MonadType>()) {
     value_proto->set_str_val(val->ToString());
+  } else if (val->isa<Complex64>()) {
+    value_proto->set_dtype(irpb::DT_TYPE);
+    value_proto->mutable_type_val()->set_data_type(irpb::DT_COMPLEX64);
   } else {
     MS_LOG(WARNING) << "Unsupported type " << val->type_name();
   }

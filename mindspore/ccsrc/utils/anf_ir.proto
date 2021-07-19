@@ -89,6 +89,7 @@ enum DataType {
   DT_ANYTHING = 40;     // type anything
   DT_REFKEY = 41;     // type refkey
   DT_REF = 42;     // type ref
+  DT_COMPLEX64 = 45;   // type generate complex64
 }
 
 // Value definition for attribute value or parameter default value
