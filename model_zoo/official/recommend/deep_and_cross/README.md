@@ -152,7 +152,6 @@ sh scripts/run_eval.sh CHECKPOINT_PATH
 
 ### 训练
 
-
 - GPU处理器环境运行
 
   ```bash
@@ -162,7 +161,6 @@ sh scripts/run_eval.sh CHECKPOINT_PATH
   上述bash命令将在后台运行，您可以通过output.train.log文件查看结果。
 
   训练结束后，您可在默认`./checkpoints/`脚本文件夹下找到检查点文件。
-
 
 ### 分布式训练
 
@@ -177,7 +175,6 @@ sh scripts/run_eval.sh CHECKPOINT_PATH
 ## 评估过程
 
 ### 评估
-
 
 - 在GPU处理器环境运行时评估CIFAR-10数据集
 
@@ -196,7 +193,6 @@ sh scripts/run_eval.sh CHECKPOINT_PATH
   ```
 
   上述python命令将在后台运行，您可以通过output.eval.log文件查看结果。
-
 
 # 模型描述
 
