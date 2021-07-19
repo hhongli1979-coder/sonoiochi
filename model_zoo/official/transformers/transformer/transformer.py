@@ -113,7 +113,7 @@ def set_parallel_env(config=None):
 
     # Set parallel context
     if config.pipeline_stages != 1 or config.mp != 1 or config.dp != 1:
-        logging.info("Eanbling parallel running...")
+        logging.info("Enabling parallel running...")
         D.init()
         device_num = D.get_group_size()
         rank = D.get_rank()
@@ -133,13 +133,12 @@ def set_parallel_env(config=None):
 
 
 # TODO support GPU
-class Dropout(Cell):
+class Dropout(nn.Cell):
     r"""
-        A Dropout Implements
-        with supported shard interface.
+        A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
     """
 
-    def __init__(self, keep_prob=0.5, dtype=mstype.float32, parallel_config=None):
+    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
         super(Dropout, self).__init__()
         if keep_prob <= 0 or keep_prob > 1:
             raise ValueError(
@@ -184,6 +183,13 @@ class Dropout(Cell):
 
     def extend_repr(self):
         return 'keep_prob={}, dtype={}'.format(self.keep_prob, self.dtype)
+
+    def shard(self, strategy):
+        if self.is_ascend:
+            self.dropout_gen_mask.shard(strategy)
+            self.dropout_do_mask.shard(strategy)
+        else:
+            self.dropout.shard(strategy)
 
 
 class LayerNorm(Cell):
@@ -289,8 +295,7 @@ class FeedForwardLayer(Cell):
         self.activation = nn.GELU()
         self.activation.gelu.shard(((parallel_config.dp, 1, parallel_config.mp),))
         self.dropout = Dropout(1 - dropout_rate)
-        self.dropout.dropout_gen_mask.shard(((parallel_config.dp, 1, 1),))
-        self.dropout.dropout_do_mask.shard(((parallel_config.dp, 1, 1),))
+        self.dropout.shard(((parallel_config.dp, 1, 1),))
 
     def construct(self, x):
         # [bs, seq_length, expand_ratio*embedding_size]
@@ -418,12 +423,9 @@ class MultiHeadAttention(Cell):
         self.scale_factor = Tensor(math.sqrt(self.size_per_head))
         self.use_past = use_past
         self.dropout = Dropout(1 - dropout_rate)
-        self.dropout.dropout_gen_mask.shard(((parallel_config.dp, 1, 1),))
-        self.dropout.dropout_do_mask.shard(((parallel_config.dp, 1, 1),))
+        self.dropout.shard(((parallel_config.dp, 1, 1),))
         self.prob_dropout = Dropout(1 - dropout_rate)
-        self.prob_dropout.dropout_gen_mask.shard(
-            ((parallel_config.dp, parallel_config.mp, 1, 1),))
-        self.prob_dropout.dropout_do_mask.shard(
+        self.prob_dropout.shard(
             ((parallel_config.dp, parallel_config.mp, 1, 1),))
         self.softmax = nn.Softmax()
         self.softmax.softmax.shard(((parallel_config.dp, parallel_config.mp, 1),))
