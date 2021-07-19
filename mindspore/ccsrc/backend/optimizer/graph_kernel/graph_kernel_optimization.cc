@@ -87,11 +87,12 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
 
   // Eliminate the outputs without external user
   pm->AddPass(std::make_shared<EliminateRedundantOutput>(), OptLevel_1);
+
   return pm;
 }
 
 PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
-  auto pm = std::make_shared<GraphKernelPassManager>(OptLevel_2, "highlevelopt1");
+  auto pm = std::make_shared<GraphKernelPassManager>(2, "highlevelopt1");
   // Reorder Cast and Type-insensitive node
   pm->AddPass(std::make_shared<ReorderOps>(), OptLevel_2);
 
