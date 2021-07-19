@@ -1055,4 +1055,5 @@ void SearchSubGraph::SubGraphSplit() {
   }
   return;
 }
+
 }  // namespace mindspore::lite
