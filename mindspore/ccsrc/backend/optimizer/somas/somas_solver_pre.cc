@@ -107,7 +107,8 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
     bool isMultiThreadValid = isMultiThreadPermit && (total_sol > kSolNumThresholdMultiThread ||
                                                       kParallelComputeSizeThreshold <= tensors.size());
     const double giga = 1024. * 1024. * 1024.;
-    if (isMultiThreadValid) {
+    const bool blockMultiThread = true;
+    if (isMultiThreadValid && !blockMultiThread) {
       vector<std::shared_ptr<SomasSolverCore>> solvers;
       std::vector<common::Task> tasks;
       vector<TensorsDescMap> vecTensorsMap = CreateTensorsMaps(tensors, total_sol);
