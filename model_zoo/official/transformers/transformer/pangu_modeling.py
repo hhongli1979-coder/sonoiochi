@@ -8,6 +8,7 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from .transformer import EmbeddingLookup, Transformer
+from .loss import CrossEntropyLoss
 from .utils import ClipByGlobalNorm, grad_scale
 from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
@@ -27,7 +28,7 @@ class PanGUConfig:
                  batch_size=32,
                  seq_length=1024,
                  vocab_size=50257,
-                 embedding_size=768,
+                 hidden_size=768,
                  ffn_hidden_size=768,
                  num_layers=12,
                  num_heads=12,
@@ -38,7 +39,7 @@ class PanGUConfig:
         self.batch_size = batch_size
         self.seq_length = seq_length
         self.vocab_size = vocab_size
-        self.embedding_size = embedding_size
+        self.hidden_size = hidden_size
         self.num_layers = num_layers
         self.num_heads = num_heads
         # The expand ratio of feature size in FFN
@@ -48,6 +49,7 @@ class PanGUConfig:
         self.dropout_rate = dropout_rate
         self.compute_dtype = mstype.float16
         self.parallel_config = parallel_config
+        self.ffn_hidden_size = ffn_hidden_size
 
     def __str__(self):
         info = "[PANGUALPHAConfig]" + '===' * 10 + '\n'
@@ -62,10 +64,10 @@ class EmbeddingLayer(nn.Cell):
     def __init__(self, config):
         super(EmbeddingLayer, self).__init__()
         self.word_embedding = EmbeddingLookup(vocab_size=config.vocab_size,
-                                              embedding_size=config.embedding_size,
+                                              embedding_size=config.hidden_size,
                                               parallel_config=config.parallel_config)
         self.position_embedding = EmbeddingLookup(vocab_size=config.seq_length,
-                                                  embedding_size=config.embedding_size,
+                                                  embedding_size=config.hidden_size,
                                                   parallel_config=config.parallel_config)
 
     def construct(self, input_ids, input_position):
@@ -131,7 +133,8 @@ class PanGUEncoder(Cell):
                                    num_heads=config.num_heads,
                                    src_seq_length=config.seq_length,
                                    tgt_seq_length=0,
-                                   dropout_rate=config.dropout_rate,
+                                   attention_dropout_rate=config.dropout_rate,
+                                   hidden_dropout_rate=config.dropout_rate,
                                    parallel_config=config.parallel_config)
 
         self.head = PanGuHead(weight=self.embedding.get_word_embedding_weight(),
@@ -139,7 +142,7 @@ class PanGUEncoder(Cell):
                               parallel_config=config.parallel_config)
 
         # TODO hidde this
-        self.head = config.parallel_config.stage_num - 1
+        self.head.pipeline_stage = config.parallel_config.pipeline_stage - 1
 
     def construct(self, encoder_inputs,
                   input_position,
@@ -172,17 +175,14 @@ class PanGUForGeneration(Cell):
         self.batch_size = config.batch_size
         self.seq_length = config.seq_length
         self.eos_token = config.eos_token
-
-
         self.network = PanGUEncoder(config=config)
-        self.loss = loss
+        self.loss = CrossEntropyLoss
         # id for end_of_sentence, 6 in the vocabulary
-        self.eos_token = eos_token
-        self.slice = P.StridedSlice().shard(((parallel_config.dp, 1),))
-        self.not_equal = P.NotEqual().shard(((parallel_config.dp, 1), ()))
-        self.batch_size = batch_size
-        self.len = seq_length
-        self.expand = P.ExpandDims().shard(((parallel_config.dp, 1, 1),))
+        self.slice = P.StridedSlice().shard(((config.parallel_config.dp, 1),))
+        self.not_equal = P.NotEqual().shard(((config.parallel_config.dp, 1), ()))
+        self.batch_size = config.batch_size
+        self.len = config.seq_length
+        self.expand = P.ExpandDims().shard(((config.parallel_config.dp, 1, 1),))
 
     def construct(self, input_ids, input_position=None, attention_mask=None):
         r"""

@@ -149,7 +149,7 @@ class GlobalNorm(nn.Cell):
         super(GlobalNorm, self).__init__()
         self.norm = nn.Norm()
         self.hyper_map = C.HyperMap()
-        self.is_pipeline = (config.stage_num > 1)
+        self.is_pipeline = (config.parallel_config.pipeline_stage > 1)
         if self.is_pipeline:
             group_size = config.mp
             group_list, group_name = _get_model_parallel_group(config.mp)

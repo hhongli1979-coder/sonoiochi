@@ -78,11 +78,12 @@ def position_encoding(length,
 class ParallelConfig:
     dp = 1
     mp = 1
-    stages = 1
-    recompute = True
+    pipeline_stage = 1
+    recompute = False
     optimizer_shard = True
     fusion_group = 1
     parallel_mode = ParallelMode.SEMI_AUTO_PARALLEL
+    word_emb_dp = True
 
     @staticmethod
     def set_global_parallel_config(dp=1,
@@ -91,14 +92,16 @@ class ParallelConfig:
                                    stages=1,
                                    optimizer_shard=True,
                                    fusion_group=4,
-                                   parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL):
+                                   parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                                   word_emb_dp=True):
         ParallelConfig.dp = dp
         ParallelConfig.mp = mp
-        ParallelConfig.pipeline_stages = stages
+        ParallelConfig.pipeline_stage = stages
         ParallelConfig.optimizer_shard = optimizer_shard
         ParallelConfig.fusion_group = fusion_group
         ParallelConfig.recompute = recompute
         ParallelMode.parallel_mode = parallel_mode
+        ParallelConfig.word_emb_dp = word_emb_dp
 
 
 # TODO: what if the user want to data parallel?
@@ -112,7 +115,7 @@ def set_parallel_env(config=None):
                         variable_memory_max_size="30GB")
 
     # Set parallel context
-    if config.pipeline_stages != 1 or config.mp != 1 or config.dp != 1:
+    if config.pipeline_stage != 1 or config.mp != 1 or config.dp != 1:
         logging.info("Enabling parallel running...")
         D.init()
         device_num = D.get_group_size()
@@ -132,7 +135,6 @@ def set_parallel_env(config=None):
         logging.info("Single machine mode running...")
 
 
-# TODO support GPU
 class Dropout(nn.Cell):
     r"""
         A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
@@ -254,8 +256,8 @@ class Linear(nn.Dense):
             self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
 
     def construct(self, x):
-        out_shape = P.Shape()(x)[:-1] + (self.output_size,)
-        x = P.Reshape()(x, (-1, self.input_size))
+        out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
+        x = P.Reshape()(x, (-1, self.in_channels))
         weight = self.cast(self.weight, self.dtype)
         x = self.matmul(x, weight)
         x = self.add(x, self.cast(self.bias, self.dtype))
@@ -360,7 +362,7 @@ class EmbeddingLookup(Cell):
         self.embedding_table: Tensor, the embedding table for the vocabulary
     """
 
-    def __init__(self, vocab_size, embedding_size, param_init, parallel_config):
+    def __init__(self, vocab_size, embedding_size, parallel_config, param_init='normal'):
         super(EmbeddingLookup, self).__init__()
         self.vocab_size = vocab_size
         self.embedding_size = embedding_size
@@ -385,7 +387,8 @@ class MultiHeadAttention(Cell):
     """
 
     def __init__(self, hidden_size,
-                 seq_length,
+                 from_seq_length,
+                 to_seq_length,
                  num_heads,
                  dropout_rate=0.1,
                  compute_dtype=mstype.float16,
@@ -431,8 +434,6 @@ class MultiHeadAttention(Cell):
         self.softmax.softmax.shard(((parallel_config.dp, parallel_config.mp, 1),))
         self.expand_dims = P.ExpandDims().shard(((parallel_config.dp, 1, 1),))
 
-        dense_shape = [hidden_size, hidden_size]
-        bias_shape = [hidden_size]
         # Query
         self.dense1 = Linear(hidden_size,
                              hidden_size,
@@ -499,6 +500,8 @@ class MultiHeadAttention(Cell):
             value = self.concat_v(past_value, value)
         layer_present = P.Pack()([self.transpose(key, (0, 1, 3, 2)), value])
         # attention considering attention mask
+        if attention_mask is None:
+            print("asd")
         attention = self._attn(query, key, value, attention_mask)
         # [bs, seq_length, embedding_size]
         attention_merge = self.merge_heads(attention)
@@ -589,7 +592,6 @@ class TransformerEncoderLayer(Cell):
     The Transformer Encoder Block
     Args:
         config(PanguAlphaConfig): the config of network
-        layer_idx: current layer index
     Inputs:
         x: the output of previous layer(input_ids for the first layer)
         attention_mask: the attention mask matrix with shape (batch_size, 1, seq_length, seq_length)
@@ -604,7 +606,8 @@ class TransformerEncoderLayer(Cell):
                  ffn_hidden_size,
                  num_heads,
                  seq_length,
-                 dropout_rate,
+                 attention_dropout_rate=0.1,
+                 hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
                  parallel_config=None):
         super(TransformerEncoderLayer, self).__init__()
@@ -613,13 +616,14 @@ class TransformerEncoderLayer(Cell):
         self.layernorm2 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         self.attention = MultiHeadAttention(hidden_size=hidden_size,
-                                            seq_length=seq_length,
+                                            from_seq_length=seq_length,
+                                            to_seq_length=seq_length,
                                             num_heads=num_heads,
-                                            dropout_rate=dropout_rate,
+                                            dropout_rate=attention_dropout_rate,
                                             parallel_config=parallel_config)
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
-                                       dropout_rate=dropout_rate,
+                                       dropout_rate=hidden_dropout_rate,
                                        ffn_hidden_size=ffn_hidden_size,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
@@ -636,7 +640,7 @@ class TransformerEncoderLayer(Cell):
         # [bs, seq_length, embedding_size]
         input_x = self.layernorm1(x)
         input_x = F.cast(input_x, self.dtype)
-        attention, layer_present = self.attention(input_x, input_mask,
+        attention, layer_present = self.attention(input_x, input_x, input_mask,
                                                   layer_past)
         # For post-layernorm the inputs for residual path are output of self-attention and output of layernorm
         if self.post_layernorm_residual:
@@ -674,7 +678,8 @@ class TransformerDecoderLayer(Cell):
                  ffn_hidden_size,
                  num_heads,
                  seq_length,
-                 dropout_rate,
+                 attention_dropout_rate=0.1,
+                 hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
                  parallel_config=None):
         super(TransformerDecoderLayer, self).__init__()
@@ -683,20 +688,22 @@ class TransformerDecoderLayer(Cell):
         self.layernorm2 = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         self.attention = MultiHeadAttention(hidden_size=hidden_size,
-                                            seq_length=seq_length,
+                                            from_seq_length=seq_length,
+                                            to_seq_length=seq_length,
                                             num_heads=num_heads,
-                                            dropout_rate=dropout_rate,
+                                            dropout_rate=attention_dropout_rate,
                                             parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
-                                                  seq_length=seq_length,
+                                                  from_seq_length=seq_length,
+                                                  to_seq_length=seq_length,
                                                   num_heads=num_heads,
                                                   parallel_config=parallel_config)
         self.cross_attention_layernorm = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
-                                       dropout_rate=dropout_rate,
+                                       dropout_rate=hidden_dropout_rate,
                                        ffn_hidden_size=ffn_hidden_size,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
@@ -708,7 +715,7 @@ class TransformerDecoderLayer(Cell):
     def construct(self, hidden_stats,
                   decoder_mask,
                   encoder_output,
-                  encode_decode_mask,
+                  memory_mask,
                   layer_past=None):
         r"""
         The forward process of the block.
@@ -716,7 +723,7 @@ class TransformerDecoderLayer(Cell):
         # [bs, seq_length, embedding_size]
         input_x = self.layernorm1(hidden_stats)
         input_x = F.cast(input_x, self.dtype)
-        attention, layer_present = self.attention(input_x, decoder_mask, layer_past)
+        attention, layer_present = self.attention(input_x, input_x, decoder_mask, layer_past)
         # For post-layernorm the inputs for residual path are output of self-attention and output of layernorm
         if self.post_layernorm_residual:
             x = self.add(input_x, attention)
@@ -726,9 +733,8 @@ class TransformerDecoderLayer(Cell):
 
         middle_output = self.cross_attention_layernorm(x)
         middle_output = F.cast(middle_output, self.dtype)
-        # TODO: decoder layer present should be returned for the incremental decoding
         cross_attn_output, layer_present = self.cross_attention(middle_output, encoder_output,
-                                                                encode_decode_mask, layer_past)
+                                                                memory_mask, layer_past)
         if self.post_layernorm_residual:
             x = self.add(middle_output, cross_attn_output)
         else:
@@ -761,7 +767,8 @@ class TransformerEncoder(Cell):
                  ffn_hidden_size,
                  seq_length,
                  num_heads,
-                 dropout_rate,
+                 attention_dropout_rate,
+                 hidden_dropout_rate,
                  parallel_config,
                  offset=0):
         super(TransformerEncoder, self).__init__()
@@ -771,7 +778,8 @@ class TransformerEncoder(Cell):
             block = TransformerEncoderLayer(hidden_size=hidden_size,
                                             ffn_hidden_size=ffn_hidden_size,
                                             seq_length=seq_length,
-                                            dropout_rate=dropout_rate,
+                                            attention_dropout_rate=attention_dropout_rate,
+                                            hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
                                             parallel_config=parallel_config)
             # TODO: the user can define this
@@ -801,7 +809,8 @@ class TransformerDecoder(Cell):
                  ffn_hidden_size,
                  seq_length,
                  num_heads,
-                 dropout_rate,
+                 attention_dropout_rate,
+                 hidden_dropout_rate,
                  parallel_config,
                  offset=0):
         super(TransformerDecoder, self).__init__()
@@ -811,7 +820,8 @@ class TransformerDecoder(Cell):
             block = TransformerDecoderLayer(hidden_size=hidden_size,
                                             ffn_hidden_size=ffn_hidden_size,
                                             seq_length=seq_length,
-                                            dropout_rate=dropout_rate,
+                                            attention_dropout_rate=attention_dropout_rate,
+                                            hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
                                             parallel_config=parallel_config)
 
@@ -820,7 +830,7 @@ class TransformerDecoder(Cell):
                                              layers=num_layers, parallel_config=parallel_config)
             self.blocks.append(block)
 
-    def construct(self, hidden_states, attention_mask, encoder_output=None, encoder_masks=None, layer_past=None):
+    def construct(self, hidden_states, attention_mask, encoder_output=None, memory_mask=None, layer_past=None):
         r"""
         The forward process of the block.
         """
@@ -830,7 +840,7 @@ class TransformerDecoder(Cell):
             hidden_states, present = self.blocks[i](hidden_states,
                                                     attention_mask,
                                                     encoder_output,
-                                                    encoder_masks,
+                                                    memory_mask,
                                                     layer_past)
             present_layer = present_layer + (present,)
 
@@ -846,12 +856,11 @@ class Transformer(nn.Cell):
                  encoder_layers=3,
                  decoder_layers=3,  # TODO: move these param configure to the model_config
                  num_heads=2,
-                 dropout_rate=0.1,
-                 activation='gelu',
-                 layer_norm_eps=1e-5,
                  custom_encoer=None,
                  custom_decoder=None,
-                 parallel_config=None):
+                 attention_dropout_rate=0.1,
+                 hidden_dropout_rate=0.1,
+                 parallel_config=ParallelConfig):
         super(Transformer, self).__init__()
 
         # The shard setting of Transformer is set within the class StackedTransformer
@@ -861,7 +870,8 @@ class Transformer(nn.Cell):
                                               ffn_hidden_size=ffn_hidden_size,
                                               num_heads=num_heads,
                                               seq_length=src_seq_length,
-                                              dropout_rate=dropout_rate,
+                                              attention_dropout_rate=attention_dropout_rate,
+                                              hidden_dropout_rate=hidden_dropout_rate,
                                               parallel_config=parallel_config)
         else:
             self.encoder = None
@@ -875,31 +885,29 @@ class Transformer(nn.Cell):
                                               parallel_config=parallel_config,
                                               num_heads=num_heads,
                                               seq_length=tgt_seq_length,
-                                              dropout_rate=dropout_rate,
+                                              attention_dropout_rate=attention_dropout_rate,
+                                              hidden_dropout_rate=hidden_dropout_rate,
                                               offset=encoder_layers)
         else:
             self.decoder = None
 
-    def construct(self, encoder_inputs,
-                  input_position,
-                  encoder_masks,
-                  decoder_inputs,
-                  decoder_masks):
+    def construct(self, encoder_inputs=None,
+                  encoder_masks=None,
+                  decoder_inputs=None,
+                  decoder_masks=None,
+                  memory_mask=None):
 
         encoder_output = None
         output = None
         if self.encoder is not None:
-            # encoder_mask = self.create_encoder_mask(encoder_masks)
             encoder_output, encoder_layer_present = self.encoder(encoder_inputs, encoder_masks)
             output = encoder_output
 
         if self.decoder is not None:
             # decoder mask can be created outside of the model
-            # decoder_mask = self.create_decoder_mask(decoder_masks)
-            # Cross attention requires the output of the encoder.
             decoder_output, decoder_layer_present = self.decoder(decoder_inputs,
-                                                                 encoder_masks,
+                                                                 decoder_masks,
                                                                  encoder_output,
-                                                                 decoder_masks)
+                                                                 memory_mask)
             output = decoder_output
         return output
