@@ -52,7 +52,7 @@ class GatherV2GpuFwdKernel : public GpuKernel {
                                  "cudaDeviceSyncFailed - GatherV2 - in dynamic mode");
       Reshape();
     }
-    auto input_dim1 = input_shapes_[IntToSize(axis_)];
+    size_t input_dim1 = LongToSize(input_shapes_[IntToSize(axis_)]);
     GatherV2(input_addr, indices_addr, output_addr, dims_[0], dims_[1], dims_[2], input_dim1,
              reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
@@ -107,29 +107,38 @@ class GatherV2GpuFwdKernel : public GpuKernel {
  private:
   void Reshape() {
     if (axis_ < 0) {
-      axis_ = axis_ + SizeToInt(input_shapes_.size());
+      axis_ = axis_ + SizeToLong(input_shapes_.size());
     }
+    
+    int64_t shape_size = 1;
     size_t dim_before_axis = 1;
     for (size_t i = 0; i < IntToSize(axis_); i++) {
-      dim_before_axis *= output_shapes_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, output_shapes_[i]);
     }
+    dim_before_axis *= static_cast<size_t>(shape_size);
+
+    shape_size = 1;
     size_t dim_of_indices = 1;
     for (size_t i = 0; i < indices_shapes_.size(); i++) {
-      dim_of_indices *= indices_shapes_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, indices_shapes_[i]);
     }
+    dim_of_indices *= static_cast<size_t>(shape_size);
+
+    shape_size = 1;
     size_t dim_after_indices = 1;
     for (size_t i = IntToSize(axis_) + indices_shapes_.size(); i < output_shapes_.size(); i++) {
-      dim_after_indices *= output_shapes_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, output_shapes_[i]);
     }
+    dim_after_indices *= static_cast<size_t>(shape_size);
     dims_[0] = dim_before_axis;
     dims_[1] = dim_of_indices;
     dims_[2] = dim_after_indices;
     return;
   }
 
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> indices_shapes_;
-  std::vector<size_t> output_shapes_;
+  std::vector<int64_t> input_shapes_;
+  std::vector<int64_t> indices_shapes_;
+  std::vector<int64_t> output_shapes_;
   size_t dims_[3] = {};
   int64_t axis_;
   bool is_dynamic_shape_;

@@ -121,20 +121,22 @@ class EmbeddingLookupKernel : public GpuKernel {
     dims_[2] = dim_after_indices;
     return;
   }
-  size_t GetSize(const std::vector<size_t> &shape) const {
+  size_t GetSize(const std::vector<int64_t> &shape) const {
     if (shape.size() == 0) {
       return 0;
     }
     size_t result = sizeof(T);
+    int64_t shape_size = 1;
     for (size_t i = 0; i < shape.size(); i++) {
-      result *= shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, shape[i]);
     }
+    result *= static_cast<size_t>(shape_size);
     return result;
   }
 
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> indices_shapes_;
-  std::vector<size_t> output_shapes_;
+  std::vector<int64_t> input_shapes_;
+  std::vector<int64_t> indices_shapes_;
+  std::vector<int64_t> output_shapes_;
   size_t dims_[3] = {};
   int64_t offset_;
   bool is_dynamic_shape_;

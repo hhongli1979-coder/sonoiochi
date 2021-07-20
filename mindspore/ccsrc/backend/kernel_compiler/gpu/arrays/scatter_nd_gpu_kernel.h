@@ -136,28 +136,31 @@ class ScatterNdGpuFwdKernel : public GpuKernel {
     return;
   }
 
+  void CalcSize(std::vector<int64_t> &shape, size_t &output){
+    int64_t shape_size = 1;
+    for (size_t i = 0; i < shape.size(); i++) {
+      shape_size = LongMulWithOverflowCheck(shape_size, shape[i]);
+    }
+    output *= static_cast<size_t>(shape_size);
+  }
+
   void GetSize() {
     indices_size_ = sizeof(S);
-    for (size_t i = 0; i < indices_shapes_.size(); i++) {
-      indices_size_ *= indices_shapes_[i];
-    }
+    CalcSize(indices_shapes_, indices_size_);
     input_size_ = sizeof(T);
-    for (size_t i = 0; i < input_shapes_.size(); i++) {
-      input_size_ *= input_shapes_[i];
-    }
+    CalcSize(input_shapes_, input_size_);
     output_size_ = sizeof(T);
-    for (size_t i = 0; i < output_shapes_.size(); i++) {
-      output_size_ *= output_shapes_[i];
-    }
-
+    CalcSize(output_shapes_, output_size_);
     // calculate indices dim 0/1
-    indices_dim_0_ = indices_shapes_[0];
-    indices_dim_1_ = indices_shapes_[indices_shapes_.size() - 1];
+    indices_dim_0_ = LongToSize(indices_shapes_[0]);
+    indices_dim_1_ = LongToSize(indices_shapes_[indices_shapes_.size() - 1]);
 
     // calculate block_size
+    int64_t shape_size = 1;
     for (size_t i = indices_dim_1_; i < output_shapes_.size(); i++) {
-      block_size_ *= output_shapes_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, output_shapes_[i]);
     }
+    block_size_ *= static_cast<size_t>(shape_size);
 
     // calculate indices_stride
     vec_indices_stride_.resize(indices_dim_1_, 0);
@@ -169,9 +172,9 @@ class ScatterNdGpuFwdKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> indices_shapes_;
-  std::vector<size_t> output_shapes_;
+  std::vector<int64_t> input_shapes_;
+  std::vector<int64_t> indices_shapes_;
+  std::vector<int64_t> output_shapes_;
   std::vector<S> vec_indices_stride_;
   std::vector<S> vec_work_shape_;
 

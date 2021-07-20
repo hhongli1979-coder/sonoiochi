@@ -44,7 +44,7 @@ std::vector<int64_t> TransposeAxis(const std::string &src_format, const std::str
 // 1. out_shape [x, 1, 1, y]
 // 2. out_shape [x, y, 1, 1]
 // 3. out_shape [x, 1, y, 1]
-bool IsFakeTranspose(const std::vector<size_t> &out_shape, const std::vector<int64_t> &transpose_perm) {
+bool IsFakeTranspose(const std::vector<int64_t> &out_shape, const std::vector<int64_t> &transpose_perm) {
   if (out_shape.size() != device::gpu::kFormatTransformDimension) {
     MS_LOG(EXCEPTION) << "Invalid data shape, 4-D data was needed, but get " << out_shape.size() << "-D.";
   }

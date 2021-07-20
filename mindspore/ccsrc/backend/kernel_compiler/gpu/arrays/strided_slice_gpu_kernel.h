@@ -44,7 +44,13 @@ class StridedSliceGpuKernel : public GpuKernel, public StridedSliceGpuCommon {
 
     T *input = GetDeviceAddress<T>(inputs, 0);
     T *output = GetDeviceAddress<T>(outputs, 0);
-    StridedSlice(input_shape_, begin_, strides_, output_shape_, input, output,
+    std::vector<size_t> trans_input_shape;
+    std::vector<size_t> trans_output_shape;
+    std::transform(input_shape_.begin(), input_shape_.end(), std::back_inserter(trans_input_shape),
+                   [](const int64_t &value) { return LongToSize(value); });
+    std::transform(output_shape_.begin(), output_shape_.end(), std::back_inserter(trans_output_shape),
+                   [](const int64_t &value) { return LongToSize(value); });
+    StridedSlice(trans_input_shape, begin_, strides_, trans_output_shape, input, output,
                  reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
@@ -66,13 +72,13 @@ class StridedSliceGpuKernel : public GpuKernel, public StridedSliceGpuCommon {
   void InitSizeLists() override {
     size_t size = sizeof(T);
     for (size_t i = 0; i < MAX_DIMS; i++) {
-      size *= input_shape_[i];
+      size *= LongToSize(input_shape_[i]);
     }
     input_size_list_.push_back(size);
 
     size_t size1 = sizeof(T);
     for (size_t i = 0; i < MAX_DIMS; i++) {
-      size1 *= output_shape_[i];
+      size1 *= LongToSize(output_shape_[i]);
     }
     output_size_list_.push_back(size1);
   }

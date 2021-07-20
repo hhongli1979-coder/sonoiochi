@@ -60,9 +60,11 @@ class CumSumGpuKernel : public GpuKernel {
     while (axis_ < 0) {
       axis_ += input_dim_length;
     }
+      int64_t shape_size = 1;
     for (size_t i = 0; i < shape_.size(); i++) {
-      input_size_0_ *= shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, shape_[i]);
     }
+    input_size_0_ *= static_cast<size_t>(shape_size);
     Reshape();
     InitSizeLists();
     return true;
@@ -78,14 +80,18 @@ class CumSumGpuKernel : public GpuKernel {
  private:
   void Reshape() {
     dims_[0] = 1;
-    dims_[1] = shape_[IntToSize(axis_)];
+    dims_[1] = LongToSize(shape_[axis_]);
     dims_[2] = 1;
+    int64_t shape_size = 1;
     for (size_t i = 0; i < IntToSize(axis_); i++) {
-      dims_[0] *= shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, shape_[i]);
     }
+    dims_[0] *= static_cast<size_t>(shape_size);
+    shape_size = 1;
     for (size_t i = IntToSize(axis_) + 1; i < shape_.size(); i++) {
-      dims_[2] *= shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, shape_[i]);
     }
+    dims_[2] *= static_cast<size_t>(shape_size);
     stride_ = dims_[1] * dims_[2];
     stride2_ = dims_[2];
     return;
@@ -97,7 +103,7 @@ class CumSumGpuKernel : public GpuKernel {
   size_t stride_;
   size_t stride2_;
   size_t dims_[3] = {};
-  std::vector<size_t> shape_;
+  std::vector<int64_t> shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

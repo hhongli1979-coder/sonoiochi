@@ -45,8 +45,14 @@ class StridedSliceGradGpuKernel : public GpuKernel, public StridedSliceGpuCommon
     if (null_output_) {
       return true;
     }
-
-    StridedSliceGrad(output_shape_, begin_, strides_, input_shape_, dy, dx, reinterpret_cast<cudaStream_t>(stream_ptr));
+    std::vector<size_t> trans_input_shape;
+    std::vector<size_t> trans_output_shape;
+    std::transform(input_shape_.begin(), input_shape_.end(), std::back_inserter(trans_input_shape),
+                   [](const int64_t &value) { return LongToSize(value); });
+    std::transform(output_shape_.begin(), output_shape_.end(), std::back_inserter(trans_output_shape),
+                   [](const int64_t &value) { return LongToSize(value); });
+    StridedSliceGrad(trans_output_shape, begin_, strides_, trans_input_shape, dy, dx,
+                     reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
@@ -67,15 +73,19 @@ class StridedSliceGradGpuKernel : public GpuKernel, public StridedSliceGpuCommon
  protected:
   void InitSizeLists() override {
     size_t size = sizeof(T);
+    int64_t shape_size = 1;
     for (size_t i = 0; i < MAX_DIMS; i++) {
-      size *= output_shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, output_shape_[i]);
     }
+    size *= static_cast<size_t>(shape_size);
     input_size_list_.push_back(size);
 
     size_t size1 = sizeof(T);
+    shape_size = 1;
     for (size_t i = 0; i < MAX_DIMS; i++) {
-      size1 *= input_shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape_[i]);
     }
+    size1 *= static_cast<size_t>(shape_size);
     output_size_list_.push_back(size1);
   }
 };

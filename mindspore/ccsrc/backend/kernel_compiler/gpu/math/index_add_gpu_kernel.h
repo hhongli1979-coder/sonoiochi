@@ -64,9 +64,9 @@ class IndexAddGpuKernel : public GpuKernel {
       MS_LOG(ERROR) << "Input number is " << input_num << ", but index add needs 3 inputs.";
       return false;
     }
-    std::vector<size_t> dst_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    std::vector<size_t> index_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    std::vector<size_t> src_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+    std::vector<int64_t> dst_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    std::vector<int64_t> index_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    std::vector<int64_t> src_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
     int64_t src_rank = src_shape.size();
     int64_t axis = GetAttr<int64_t>(kernel_node, "axis");
     if (axis < 0) {
@@ -80,8 +80,8 @@ class IndexAddGpuKernel : public GpuKernel {
     for (int64_t i = axis + 1; i < src_rank; i++) {
       inner_size_ *= src_shape[i];
     }
-    src_axis_size_ = src_shape[axis];
-    dst_axis_size_ = dst_shape[axis];
+    src_axis_size_ = LongToSize(src_shape[axis];
+    dst_axis_size_ = LongToSize(dst_shape[axis]);
     dst_size_ = sizeof(T);
     for (auto x : dst_shape) {
       dst_size_ *= x;

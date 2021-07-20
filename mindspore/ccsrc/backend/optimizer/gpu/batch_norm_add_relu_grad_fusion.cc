@@ -67,7 +67,7 @@ bool GetBatchNormOutputs(const FuncGraphPtr &func_graph, const AnfNodePtr &bn, s
 void SetShapeAndType(const CNodePtr &bn_add_relu_grad, const AnfNodePtr &bn_grad, const AnfNodePtr &relu_grad) {
   // set output shape and dtype
   std::vector<TypeId> outputs_type;
-  std::vector<std::vector<size_t>> outputs_shape;
+  std::vector<std::vector<int64_t>> outputs_shape;
   auto output_num = AnfAlgo::GetOutputTensorNum(bn_grad);
   for (size_t i = 0; i < output_num; ++i) {
     outputs_type.push_back(AnfAlgo::GetOutputInferDataType(bn_grad, i));

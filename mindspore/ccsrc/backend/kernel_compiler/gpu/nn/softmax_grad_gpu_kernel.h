@@ -172,21 +172,21 @@ class SoftmaxGradGpuKernel : public GpuKernel {
   }
 
  private:
-  void InitSizeByAxis(const std::vector<size_t> input_shape, const int axis) {
+  void InitSizeByAxis(const std::vector<int64_t> input_shape, const int axis) {
     axis_ = axis;
     if (axis_ < 0) {
       axis_ += SizeToInt(shape_size_);
     }
     if (axis_ == 1) {
-      batch_size_ = input_shape[0];
-      channel_size_ = input_shape[1];
+      batch_size_ = LongToSize(input_shape[0]);
+      channel_size_ = LongToSize(input_shape[1]);
     } else if (axis_ == 0) {
-      batch_size_ = input_shape[1];
-      channel_size_ = input_shape[0];
-      input_shape_.push_back(input_shape[0]);
-      input_shape_.push_back(input_shape[1]);
-      transpose_shape_.push_back(input_shape[1]);
-      transpose_shape_.push_back(input_shape[0]);
+      batch_size_ = LongToSize(input_shape[1]);
+      channel_size_ = LongToSize(input_shape[0]);
+      input_shape_.push_back(LongToSize(input_shape[0]));
+      input_shape_.push_back(LongToSize(input_shape[1]));
+      transpose_shape_.push_back(LongToSize(input_shape[1]));
+      transpose_shape_.push_back(LongToSize(input_shape[0]));
       transpose_axis_.push_back(1);
       transpose_axis_.push_back(0);
     } else {

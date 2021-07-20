@@ -95,7 +95,7 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
       InitSizeLists();
       return true;
     }
-    std::vector<size_t> output_shape;
+    std::vector<int64_t> output_shape;
     GetInputShape(kernel_node, &output_shape);
     if (data_format_ == kOpFormat_NDHWC) {
       compute_format_ = CUDNN_TENSOR_NHWC;
@@ -132,13 +132,13 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
       int dim_a[5];
       int strideApadded[5];
       if (data_format_ == kOpFormat_NCDHW) {
-        auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                             IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+        auto padded_shape = {IntToLong(n_), IntToLong(c_), IntToLong(old_depth_ + pad_depth_),
+                             IntToLong(old_height_ + pad_height_), IntToLong(old_width_ + pad_width_)};
         SetDimA(padded_shape, dim_a, 5, data_format_);
         SetStrideA(padded_shape, strideApadded, 5, data_format_);
       } else if (data_format_ == kOpFormat_NDHWC) {
-        auto padded_shape = {IntToSize(n_), IntToSize(old_depth_ + pad_depth_), IntToSize(old_height_ + pad_height_),
-                             IntToSize(old_width_ + pad_width_), IntToSize(c_)};
+        auto padded_shape = {IntToLong(n_), IntToLong(old_depth_ + pad_depth_), IntToLong(old_height_ + pad_height_),
+                             IntToLong(old_width_ + pad_width_), IntToLong(c_)};
         SetDimA(padded_shape, dim_a, 5, data_format_);
         SetStrideA(padded_shape, strideApadded, 5, data_format_);
       }
@@ -315,14 +315,14 @@ class Conv3dTransposeGpuFwdKernel : public GpuKernel {
     }
   }
 
-  void GetInputShape(const CNodePtr &kernel_node, std::vector<size_t> *input_shape) {
+  void GetInputShape(const CNodePtr &kernel_node, std::vector<int64_t> *input_shape) {
     auto shp_tuple_x = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("input_size")->cast<ValueTuplePtr>()->value();
     (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*input_shape),
-                         [](const ValuePtr &e) -> size_t { return static_cast<int>(e->cast<Int64ImmPtr>()->value()); });
+                         [](const ValuePtr &e) -> int64_t { return e->cast<Int64ImmPtr>()->value(); });
   }
 
-  void Set5DDesc(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape,
-                 const std::vector<size_t> &filter_shape) {
+  void Set5DDesc(const std::vector<int64_t> &input_shape, const std::vector<int64_t> &output_shape,
+                 const std::vector<int64_t> &filter_shape) {
     const int nbDims = 5;
     int dim_a[5];
     int stride_a_in[5];

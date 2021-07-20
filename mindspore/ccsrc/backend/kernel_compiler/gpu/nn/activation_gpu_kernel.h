@@ -77,7 +77,7 @@ class ActivationGpuFwdKernel : public GpuKernel {
       return true;
     }
     CheckTensorSize({input_shape});
-    std::vector<size_t> shape;
+    std::vector<int64_t> shape;
     double coef = (mode_ == CUDNN_ACTIVATION_CLIPPED_RELU) ? 6.0 : 0.0;
     if (mode_ == CUDNN_ACTIVATION_ELU) {
       float alpha = GetAttr<float>(kernel_node, "alpha");
@@ -92,14 +92,14 @@ class ActivationGpuFwdKernel : public GpuKernel {
       if (AnfAlgo::GetInputFormat(kernel_node, 0) == kOpFormat_NHWC) {
         CHECK_CUDNN_RET_WITH_EXCEPT(
           kernel_node_,
-          cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NHWC, cudnn_data_type_, SizeToInt(shape[0]),
-                                     SizeToInt(shape[3]), SizeToInt(shape[1]), SizeToInt(shape[2])),
+          cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NHWC, cudnn_data_type_, LongToInt(shape[0]),
+                                     LongToInt(shape[3]), LongToInt(shape[1]), LongToInt(shape[2])),
           "cudnnSetTensor4dDescriptor failed");
       } else {
         CHECK_CUDNN_RET_WITH_EXCEPT(
           kernel_node_,
-          cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, SizeToInt(shape[0]),
-                                     SizeToInt(shape[1]), SizeToInt(shape[2]), SizeToInt(shape[3])),
+          cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, LongToInt(shape[0]),
+                                     LongToInt(shape[1]), LongToInt(shape[2]), SizLongToInteToInt(shape[3])),
           "cudnnSetTensor4dDescriptor failed");
       }
     } else {

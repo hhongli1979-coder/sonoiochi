@@ -164,7 +164,7 @@ bool PrintReduceFusion::Run(const FuncGraphPtr &graph) {
     AnfAlgo::SetNodeAttr("value_type_pos", MakeValue<std::vector<int64_t>>(value_type_pos), print_fused);
     // set output type and shape
     std::vector<TypeId> types;
-    std::vector<std::vector<size_t>> shapes;
+    std::vector<std::vector<int64_t>> shapes;
     size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
     for (size_t i = 0; i < output_num; i++) {
       types.push_back(AnfAlgo::GetOutputInferDataType(cnode, i));

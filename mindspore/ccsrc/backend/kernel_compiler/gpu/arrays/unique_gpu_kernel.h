@@ -48,7 +48,7 @@ class UniqueGpuKernel : public GpuKernel {
 
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
-    std::vector<size_t> shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
+    auto shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
     for (auto x : shape) {
       num_elements_ *= x;
     }
@@ -63,10 +63,10 @@ class UniqueGpuKernel : public GpuKernel {
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                                "cudaStreamSynchronized failed");
     std::vector<TypeId> type_ids;
-    std::vector<std::vector<size_t>> shapes;
+    std::vector<std::vector<int64_t>> shapes;
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node_.lock());
     for (size_t i = 0; i < output_num; ++i) {
-      std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(kernel_node_.lock(), i);
+      auto shape = AnfAlgo::GetOutputInferShape(kernel_node_.lock(), i);
       if (i == 0) {
         shape[0] = post_output_size_;
       }

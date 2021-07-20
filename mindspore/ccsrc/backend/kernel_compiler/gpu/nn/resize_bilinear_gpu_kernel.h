@@ -56,25 +56,25 @@ class ResizeBilinearGpuKernel : public GpuKernel {
       MS_LOG(ERROR) << "Output number is " << output_num << ", but ResizeBilinear has 1 output.";
       return false;
     }
-    std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    std::vector<size_t> output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     if (input_shape.size() != 4) {
       MS_LOG(ERROR) << "Input is " << input_shape.size() << "-D, but ResizeBilinear supports only 4-D inputs.";
       return false;
     }
-    n_ = SizeToInt(input_shape[0]);
-    c_ = SizeToInt(input_shape[1]);
-    input_h_ = SizeToInt(input_shape[2]);
-    input_w_ = SizeToInt(input_shape[3]);
-    output_h_ = SizeToInt(output_shape[2]);
-    output_w_ = SizeToInt(output_shape[3]);
+    n_ = LongToInt(input_shape[0]);
+    c_ = LongToInt(input_shape[1]);
+    input_h_ = LongToInt(input_shape[2]);
+    input_w_ = LongToInt(input_shape[3]);
+    output_h_ = LongToInt(output_shape[2]);
+    output_w_ = LongToInt(output_shape[3]);
     input_size_ = sizeof(T);
     for (auto x : input_shape) {
-      input_size_ *= x;
+      input_size_ *= LongToSize(x);
     }
     output_size_ = sizeof(float);
     for (auto x : output_shape) {
-      output_size_ *= x;
+      output_size_ *= LongToSize(x);
     }
     align_corners_ = GetAttr<bool>(kernel_node, "align_corners");
     InitSizeLists();

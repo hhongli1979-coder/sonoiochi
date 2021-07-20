@@ -283,14 +283,16 @@ class AnfRuntimeAlgorithm {
   // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
   static void GetRealInputs(const AnfNodePtr &anf_node, std::vector<session::KernelWithIndex> *inputs);
   // Check whether tensors need broadcast or not.
-  static bool IsTensorBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs);
+  static bool IsTensorBroadcast(const std::vector<int64_t> &lhs, const std::vector<int64_t> &rhs);
   // Calc tensor size in byte.
   template <typename T>
-  static size_t TensorSizeInByte(const std::vector<size_t> &shape) {
+  static size_t TensorSizeInByte(const ShapeVector &shape) {
     size_t result = sizeof(T);
+    int64_t shape_size = 1;
     for (size_t i = 0; i < shape.size(); i++) {
-      result *= shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, shape[i]);
     }
+    result *= static_cast<size_t>(shape_size);
     return result;
   }
   static bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);

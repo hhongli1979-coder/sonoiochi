@@ -44,7 +44,7 @@ class ArgmaxWithValueGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    std::vector<size_t> shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 1);
     int64_t dims = shape.size();
     int64_t axis = GetAttr<int64_t>(kernel_node, "axis");
@@ -53,23 +53,23 @@ class ArgmaxWithValueGpuKernel : public GpuKernel {
     }
     input_size_ = sizeof(T);
     for (auto x : shape) {
-      input_size_ *= x;
+      input_size_ *= LongToSize(x);
     }
     output_size_ = sizeof(S);
     for (auto x : output_shape) {
-      output_size_ *= x;
+      output_size_ *= LongToSize(x);
     }
     bound_ = static_cast<S>(shape[axis]);
-    if (shape[axis] != static_cast<size_t>(bound_)) {
+    if (shape[axis] != bound_) {
       MS_LOG(EXCEPTION) << "bound's shape is larger than index type and overflows when casting.";
     }
     outerSize_ = 1;
     for (int64_t i = axis - 1; i >= 0; i--) {
-      outerSize_ *= shape[i];
+      outerSize_ *= LongToSize(shape[i]);
     }
     innerSize_ = 1;
     for (int64_t i = axis + 1; i < dims; i++) {
-      innerSize_ *= shape[i];
+      innerSize_ *= LongToSize(shape[i]);
     }
     InitSizeLists();
     return true;

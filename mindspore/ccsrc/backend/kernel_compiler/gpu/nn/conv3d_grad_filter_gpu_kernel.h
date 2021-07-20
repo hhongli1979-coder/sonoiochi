@@ -105,19 +105,21 @@ class Conv3dGradFilterGpuKernel : public GpuKernel {
     CheckTensorSize({in_shape});
     data_format_ = kOpFormat_NCDHW;
 
-    std::vector<size_t> filter_shape;
+    std::vector<int64_t> filter_shape;
     GetFilterShape(kernel_node, &filter_shape);
     num_output_elements_ = 1;
+    int64_t shape_size = 1;
     for (auto x : filter_shape) {
-      num_output_elements_ *= x;
+      shape_size = LongMulWithOverflowCheck(shape_size, x);
     }
+    num_output_elements_ *= static_cast<size_t>(shape_size);
 
     compute_format_ = CUDNN_TENSOR_NCHW;
-    n_ = SizeToInt(in_shape[0]);
-    c_ = SizeToInt(in_shape[1]);
-    old_depth_ = SizeToInt(in_shape[2]);
-    old_height_ = SizeToInt(in_shape[3]);
-    old_width_ = SizeToInt(in_shape[4]);
+    n_ = LongToInt(in_shape[0]);
+    c_ = LongToInt(in_shape[1]);
+    old_depth_ = LongToInt(in_shape[2]);
+    old_height_ = LongToInt(in_shape[3]);
+    old_width_ = LongToInt(in_shape[4]);
     SetNDDesc(dy_shape, filter_shape, in_shape);
     group_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "group"));
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnSetConvolutionGroupCount(conv_desc_, group_),
@@ -148,8 +150,8 @@ class Conv3dGradFilterGpuKernel : public GpuKernel {
       int dimA[kNumDims];
       int strideApadded[kNumDims];
       if (data_format_ == kOpFormat_NCDHW) {
-        auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                             IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+        auto padded_shape = {IntToLong(n_), IntToLong(c_), IntToLong(old_depth_ + pad_depth_),
+                             IntToLong(old_height_ + pad_height_), IntToLong(old_width_ + pad_width_)};
         SetDimA(padded_shape, dimA, kNumDims, data_format_);
         SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
       } else {
@@ -323,14 +325,14 @@ class Conv3dGradFilterGpuKernel : public GpuKernel {
     }
   }
 
-  void GetFilterShape(const CNodePtr &kernel_node, std::vector<size_t> *filter_shape) {
+  void GetFilterShape(const CNodePtr &kernel_node, std::vector<int64_t> *filter_shape) {
     auto shp_tuple_x = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("filter_size")->cast<ValueTuplePtr>()->value();
     (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*filter_shape),
-                         [](const ValuePtr &e) -> size_t { return static_cast<int>(e->cast<Int64ImmPtr>()->value()); });
+                         [](const ValuePtr &e) -> int64_t { return e->cast<Int64ImmPtr>()->value(); });
   }
 
-  void SetNDDesc(const std::vector<size_t> &dy_shape, const std::vector<size_t> &filter_shape,
-                 const std::vector<size_t> &in_shape) {
+  void SetNDDesc(const std::vector<int64_t> &dy_shape, const std::vector<int64_t> &filter_shape,
+                 const std::vector<int64_t> &in_shape) {
     const int kDims = 5;
     int dimA[kDims];
     int strideAin[kDims];

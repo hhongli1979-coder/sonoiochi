@@ -50,10 +50,12 @@ class ZerosLikeGpuKernel : public GpuKernel {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
 
-    std::vector<size_t> input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
+    auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
+    int64_t shape_size = 1;
     for (size_t i = 0; i < input_shape.size(); i++) {
-      input_size_ *= input_shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape[i]);
     }
+    input_size_ *= static_cast<size_t>(shape_size);
 
     InitSizeLists();
 

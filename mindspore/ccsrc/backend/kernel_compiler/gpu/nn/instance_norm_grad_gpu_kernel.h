@@ -83,8 +83,8 @@ class InstanceNormGradGpuKernel : public GpuKernel {
       workspace_addr = GetDeviceAddress<T>(workspace, 3);
     }
 
-    size_t N = input_shape_[0];
-    size_t C = input_shape_[1];
+    size_t N = LongToSize(input_shape_[0]);
+    size_t C = LongToSize(input_shape_[1]);
     CopyMemDevice2Device(N, C, gamma, nullptr, nullptr, nullptr, ws_gamma, nullptr, nullptr, nullptr,
                          reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr)),
@@ -162,7 +162,7 @@ class InstanceNormGradGpuKernel : public GpuKernel {
 
     input_size_list_.push_back(x_size_);
     input_size_list_.push_back(x_size_);
-    input_size_list_.push_back(input_shape_[1]);
+    input_size_list_.push_back(LongToSize(input_shape_[1]));
     input_size_list_.push_back(para_size_);
     input_size_list_.push_back(para_size_);
 
@@ -187,9 +187,9 @@ class InstanceNormGradGpuKernel : public GpuKernel {
   void SetTensorDescriptor() {
     int batch, channel, height, width;
     batch = 1;
-    channel = SizeToInt(input_shape_[0]) * SizeToInt(input_shape_[1]);
-    height = SizeToInt(input_shape_[2]);
-    width = SizeToInt(input_shape_[3]);
+    channel = LongToInt(input_shape_[0]) * LongToInt(input_shape_[1]);
+    height = LongToInt(input_shape_[2]);
+    width = LongToInt(input_shape_[3]);
     cudnnTensorFormat_t cudnn_format = CUDNN_TENSOR_NCHW;
 
     CHECK_CUDNN_RET_WITH_EXCEPT(
@@ -226,7 +226,7 @@ class InstanceNormGradGpuKernel : public GpuKernel {
   cudnnHandle_t handle_;
   cudnnDataType_t cudnn_data_type_;
   float beta_data_diff_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

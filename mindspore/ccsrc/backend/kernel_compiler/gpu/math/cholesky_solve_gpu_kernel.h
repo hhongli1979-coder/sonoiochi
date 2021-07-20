@@ -118,7 +118,7 @@ class CholeskyGpuKernel : public GpuKernel {
   }
 
  protected:
-  bool InitNoSpltDim(const std::vector<size_t> &in_shape) {
+  bool InitNoSpltDim(const std::vector<int64_t> &in_shape) {
     use_split_matrix = false;
     if (in_shape.size() == 2) {
       batch_ = 1;
@@ -127,7 +127,7 @@ class CholeskyGpuKernel : public GpuKernel {
         return false;
       }
     } else if (in_shape.size() == 3) {
-      batch_ = SizeToInt(in_shape[0]);
+      batch_ = LongToSize(in_shape[0]);
       if (in_shape[1] != in_shape[2]) {
         MS_LOG(ERROR) << "Cholesky need square matrix as input.";
         return false;
@@ -137,7 +137,7 @@ class CholeskyGpuKernel : public GpuKernel {
       return false;
     }
 
-    m_ = SizeToInt(in_shape[1]);
+    m_ = LongToSize(in_shape[1]);
     lda_ = m_;
     ldb_ = m_;
     h_array.resize(batch_);
@@ -156,13 +156,13 @@ class CholeskyGpuKernel : public GpuKernel {
     return true;
   }
 
-  bool InitSpltDim(const std::vector<size_t> &in_shape) {
+  bool InitSpltDim(const std::vector<int64_t> &in_shape) {
     if (in_shape.size() != 2) {
       MS_LOG(ERROR) << "Cholesky Split Matrix Need Input Rank as 2.";
       return false;
     }
-    height = in_shape[0];
-    width = in_shape[1];
+    height = LongToSize(in_shape[0]);
+    width = LongToSize(in_shape[1]);
     if (height != width) {
       MS_LOG(ERROR) << "Cholesky Split Matrix Need Square Matrix as Input.";
       return false;
@@ -188,7 +188,7 @@ class CholeskyGpuKernel : public GpuKernel {
       InitSizeLists();
     } else {
       use_split_matrix = true;
-      int batch = SizeToInt(in_shape[1]) / split_dim;
+      int batch = in_shape[1] / split_dim;
       res_dim = in_shape[1] - batch * split_dim;
       if (res_dim == 0) {
         batch_ = batch;

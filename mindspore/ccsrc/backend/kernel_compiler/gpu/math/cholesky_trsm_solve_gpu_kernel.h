@@ -174,7 +174,7 @@ class CholeskyTrsmGpuKernel : public GpuKernel {
                          d_array_addr, lda_, d_identity_addr, ldb_, batch_),
       "cublas trsm batched Fail");
   }
-  bool InitDim0(const CNodePtr &kernel_node, const std::vector<size_t> &in_shape) {
+  bool InitDim0(const CNodePtr &kernel_node, const std::vector<int64_t> &in_shape) {
     use_split_matrix = false;
     if (in_shape.size() == 2) {
       batch_ = 1;
@@ -183,7 +183,7 @@ class CholeskyTrsmGpuKernel : public GpuKernel {
         return false;
       }
     } else if (in_shape.size() == 3) {
-      batch_ = SizeToInt(in_shape[0]);
+      batch_ = LongToSize(in_shape[0]);
       if (in_shape[1] != in_shape[2]) {
         MS_LOG(ERROR) << "CholeskyTrsm need square matrix as input.";
         return false;
@@ -193,7 +193,7 @@ class CholeskyTrsmGpuKernel : public GpuKernel {
       return false;
     }
 
-    m_ = SizeToInt(in_shape[1]);
+    m_ = LongToSize(in_shape[1]);
     lda_ = m_;
     ldb_ = m_;
     h_array.resize(batch_);
@@ -210,13 +210,13 @@ class CholeskyTrsmGpuKernel : public GpuKernel {
     }
     return true;
   }
-  void InitDimOthers(const CNodePtr &kernel_node, const std::vector<size_t> &in_shape) {
-    height = in_shape[0];
-    width = in_shape[1];
+  void InitDimOthers(const CNodePtr &kernel_node, const std::vector<int64_t> &in_shape) {
+    height = LongToSize(in_shape[0]);
+    width = LongToSize(in_shape[1]);
     if (SizeToInt(height) <= split_dim) {
       use_split_matrix = false;
       batch_ = 1;
-      m_ = SizeToInt(in_shape[1]);
+      m_ = LongToSize(in_shape[1]);
       lda_ = m_;
       ldb_ = m_;
       h_array.resize(batch_);
@@ -233,7 +233,7 @@ class CholeskyTrsmGpuKernel : public GpuKernel {
       }
     } else {
       use_split_matrix = true;
-      int batch = SizeToInt(in_shape[1]) / split_dim;
+      int batch = in_shape[1] / split_dim;
       res_dim = in_shape[1] - batch * split_dim;
       if (res_dim == 0) {
         batch_ = batch;

@@ -143,7 +143,7 @@ void CopyKernelInfo(AnfNodePtr src, AnfNodePtr dst) {
   AnfAlgo::SetSelectKernelBuildInfo(build_info, dst.get());
   size_t output_num = AnfAlgo::GetOutputTensorNum(src);
   std::vector<TypeId> types;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<std::vector<int64_t>> shapes;
   for (size_t i = 0; i < output_num; i++) {
     types.emplace_back(AnfAlgo::GetOutputInferDataType(src, i));
     shapes.emplace_back(AnfAlgo::GetOutputInferShape(src, i));

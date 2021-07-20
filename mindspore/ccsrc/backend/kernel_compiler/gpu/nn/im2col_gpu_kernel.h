@@ -191,16 +191,16 @@ class Im2ColGpuFwdKernel : public GpuKernel {
     }
     return true;
   }
-  void SetPad(const std::vector<size_t> &in_shape, const CNodePtr &kernel_node) {
+  void SetPad(const std::vector<int64_t> &in_shape, const CNodePtr &kernel_node) {
     std::vector<int> pad_list;
     std::vector<int64_t> pad_list_me = GetAttr<std::vector<int64_t>>(kernel_node, "pad_list");
     (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                          [](const int64_t &value) { return static_cast<int>(value); });
 
-    n_ = SizeToInt(in_shape[0]);
-    c_ = SizeToInt(in_shape[1]);
-    old_height_ = SizeToInt(in_shape[2]);
-    old_width_ = SizeToInt(in_shape[3]);
+    n_ = LongToInt(in_shape[0]);
+    c_ = LongToInt(in_shape[1]);
+    old_height_ = LongToInt(in_shape[2]);
+    old_width_ = LongToInt(in_shape[3]);
     pad_height_ = pad_list[0] + pad_list[1];
     pad_width_n = pad_list[2] + pad_list[3];
     pad_top_ = pad_list[0];
@@ -222,24 +222,24 @@ class Im2ColGpuFwdKernel : public GpuKernel {
                                 "cudnnSetConvolution2dDescriptor failed");
   }
 
-  void Set4DDesc(const std::vector<size_t> &in_shape, const std::vector<int> &filter_shape,
-                 const std::vector<size_t> &output_shape) {
+  void Set4DDesc(const std::vector<int64_t> &in_shape, const std::vector<int> &filter_shape,
+                 const std::vector<int64_t> &output_shape) {
     CHECK_CUDNN_RET_WITH_EXCEPT(
       kernel_node_,
-      cudnnSetTensor4dDescriptor(input_desc_, CUDNN_TENSOR_NCHW, cudnn_data_type_, SizeToInt(in_shape[0]),
-                                 SizeToInt(in_shape[1]), SizeToInt(in_shape[2]), SizeToInt(in_shape[3])),
+      cudnnSetTensor4dDescriptor(input_desc_, CUDNN_TENSOR_NCHW, cudnn_data_type_, LongToInt(in_shape[0]),
+                                 LongToInt(in_shape[1]), LongToInt(in_shape[2]), LongToInt(in_shape[3])),
       "cudnnSetTensor4dDescriptor failed");
 
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
                                 cudnnSetFilter4dDescriptor(filter_desc_, cudnn_data_type_, CUDNN_TENSOR_NCHW, 1,
-                                                           SizeToInt(in_shape[1]), filter_shape[0], filter_shape[1]),
+                                                           LongToInt(in_shape[1]), filter_shape[0], filter_shape[1]),
                                 "cudnnSetFilter4dDescriptor failed");
 
     auto out_H = output_shape[0] * output_shape[1] * output_shape[2];
     auto out_W = output_shape[3] * output_shape[4] * output_shape[5];
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
                                 cudnnSetTensor4dDescriptor(output_desc_, CUDNN_TENSOR_NCHW, cudnn_data_type_,
-                                                           SizeToInt(out_H), SizeToInt(out_W), 1, 1),
+                                                           LongToInt(out_H), LongToInt(out_W), 1, 1),
                                 "cudnnSetTensor4dDescriptor failed");
   }
 

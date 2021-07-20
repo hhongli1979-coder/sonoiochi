@@ -127,24 +127,28 @@ class GatherNdGpuFwdKernel : public GpuKernel {
  private:
   void Reshape() {
     size_t dim_of_indices = 1;
+    int64_t shape_size = 1;
     for (size_t i = 0; i < indices_shapes_.size() - IntToSize(1); i++) {
-      dim_of_indices *= indices_shapes_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, indices_shapes_[i]);
     }
+    dim_of_indices *= static_cast<size_t>(shape_size);
 
     size_t dim_after_indices = 1;
-    size_t dim_indices_last = indices_shapes_[indices_shapes_.size() - IntToSize(1)];
+    shape_size = 1;
+    size_t dim_indices_last = LongToSize(indices_shapes_[indices_shapes_.size() - IntToSize(1)]);
     for (size_t i = dim_indices_last; i < input_shapes_.size(); i++) {
-      dim_after_indices *= input_shapes_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shapes_[i]);
     }
+    dim_after_indices *= static_cast<size_t>(shape_size);
     dims_.emplace_back(dim_of_indices);
     dims_.emplace_back(dim_after_indices);
     dims_.emplace_back(dim_indices_last);
     return;
   }
 
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> indices_shapes_;
-  std::vector<size_t> output_shapes_;
+  std::vector<int64_t> input_shapes_;
+  std::vector<int64_t> indices_shapes_;
+  std::vector<int64_t> output_shapes_;
 
   std::vector<size_t> dims_;
 
@@ -152,8 +156,8 @@ class GatherNdGpuFwdKernel : public GpuKernel {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
 
-  std::vector<S> batch_strides_;
   std::vector<S> batch_indices_;
+  std::vector<S> batch_strides_;
 
   S *dev_batch_strides_;
   S *dev_batch_indices_;

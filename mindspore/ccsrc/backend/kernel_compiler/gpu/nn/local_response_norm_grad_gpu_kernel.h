@@ -137,10 +137,12 @@ class LocalResponseNormGradGpuKernel : public GpuKernel {
 
     if (use_native_) {
       num_elements_ = 1;
+      int64_t shape_product = 1;
       for (auto x : input_shape) {
         input_shape_.push_back(x);
-        num_elements_ *= x;
+        shape_product = LongMulWithOverflowCheck(shape_product, x);
       }
+      num_elements_ *= static_cast<size_t>(shape_product);
       transpose_shape_.push_back(input_shape_[0]);
       transpose_shape_.push_back(input_shape_[2]);
       transpose_shape_.push_back(input_shape_[3]);
@@ -249,11 +251,11 @@ class LocalResponseNormGradGpuKernel : public GpuKernel {
     return true;
   }
 
-  void SetCUDNNDescriptors(const std::vector<size_t> &shape, int lrnN, double lrnAlpha) {
-    int batch = SizeToInt(shape[0]);
-    int channel = SizeToInt(shape[1]);
-    int height = SizeToInt(shape[2]);
-    int width = SizeToInt(shape[3]);
+  void SetCUDNNDescriptors(const std::vector<int64_t> &shape, int lrnN, double lrnAlpha) {
+    int batch = LongToInt(shape[0]);
+    int channel = LongToInt(shape[1]);
+    int height = LongToInt(shape[2]);
+    int width = LongToInt(shape[3]);
 
     CHECK_CUDNN_RET_WITH_EXCEPT(
       kernel_node_,
@@ -296,8 +298,8 @@ class LocalResponseNormGradGpuKernel : public GpuKernel {
   double beta_;
   bool use_native_;
   size_t num_elements_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> transpose_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> transpose_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

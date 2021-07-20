@@ -155,7 +155,7 @@ class SliceGpuFwdKernel : public GpuKernel {
   }
   std::vector<int64_t> begin_;
   std::vector<int64_t> size_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;

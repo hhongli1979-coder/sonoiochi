@@ -81,14 +81,16 @@ class ReverseV2GpuKernel : public GpuKernel {
     input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     input_rank_ = input_shape_.size();
     input_size_ = 1;
+    int64_t shape_size = 1;
     for (size_t i = 0; i < input_rank_; i++) {
-      input_size_ *= input_shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape_[i]);
     }
+    input_size_ *= static_cast<size_t>(shape_size);
 
     strides_.resize(input_rank_);
     strides_[input_rank_ - 1] = 1;
     for (int32_t i = input_rank_ - 2; i >= 0; i--) {
-      strides_[i] = static_cast<int64_t>(input_shape_[i + 1]) * strides_[i + 1];
+      strides_[i] = input_shape_[i + 1] * strides_[i + 1];
     }
 
     axis_ = GetAttr<std::vector<int64_t>>(kernel_node, "axis");
@@ -128,7 +130,7 @@ class ReverseV2GpuKernel : public GpuKernel {
  private:
   size_t input_size_;
   size_t input_rank_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   std::vector<int64_t> strides_;
   std::vector<int64_t> axis_;
 

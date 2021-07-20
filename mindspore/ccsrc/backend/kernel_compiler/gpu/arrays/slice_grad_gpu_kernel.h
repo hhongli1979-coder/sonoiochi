@@ -57,7 +57,7 @@ class SliceGradGpuKernel : public GpuKernel {
       is_strided_slice_ = true;
       std::vector<int64_t> shapex = GetAttr<std::vector<int64_t>>(kernel_node, "shapex");
       for (auto x : shapex) {
-        input_shape_.push_back(static_cast<size_t>(x));
+        input_shape_.push_back(x);
       }
       for (auto i = input_shape_.size(); i < 4; i++) {
         (void)input_shape_.insert(input_shape_.begin(), 1);
@@ -138,8 +138,8 @@ class SliceGradGpuKernel : public GpuKernel {
   std::vector<int64_t> begin_;
   std::vector<int64_t> size_;
   std::vector<int64_t> strides_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> dy_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> dy_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

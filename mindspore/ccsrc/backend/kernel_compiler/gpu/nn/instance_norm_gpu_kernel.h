@@ -80,8 +80,8 @@ class InstanceNormGpuKernel : public GpuKernel {
       workspace_addr = GetDeviceAddress<T>(workspace, 4);
     }
 
-    size_t N = input_shape_[0];
-    size_t C = input_shape_[1];
+    size_t N = LongToSize(input_shape_[0]);
+    size_t C = LongToSize(input_shape_[1]);
     CopyMemDevice2Device(N, C, gamma_addr, beta_addr, runing_mean_addr, runnig_variance_addr, ws_gamma, ws_beta,
                          ws_mean, ws_var, reinterpret_cast<cudaStream_t>(stream_ptr));
 
@@ -163,10 +163,10 @@ class InstanceNormGpuKernel : public GpuKernel {
     }
 
     input_size_list_.push_back(input_x_size_);    // input x
-    input_size_list_.push_back(input_shape_[1]);  // gamma
-    input_size_list_.push_back(input_shape_[1]);  // beta
-    input_size_list_.push_back(input_shape_[1]);  // mean
-    input_size_list_.push_back(input_shape_[1]);  // variance
+    input_size_list_.push_back(LongToSize(input_shape_[1]));  // gamma
+    input_size_list_.push_back(LongToSize(input_shape_[1]));  // beta
+    input_size_list_.push_back(LongToSize(input_shape_[1]));  // mean
+    input_size_list_.push_back(LongToSize(input_shape_[1]));  // variance
 
     output_size_list_.push_back(output_size_);  // output
     output_size_list_.push_back(para_size_);    // save mean
@@ -184,9 +184,9 @@ class InstanceNormGpuKernel : public GpuKernel {
     cudnnTensorFormat_t cudnn_format;
     int batch, channel, height, width;
     batch = 1;
-    channel = SizeToInt(input_shape_[0]) * SizeToInt(input_shape_[1]);
-    height = SizeToInt(input_shape_[2]);
-    width = SizeToInt(input_shape_[3]);
+    channel = LongToInt(input_shape_[0]) * LongToInt(input_shape_[1]);
+    height = LongToInt(input_shape_[2]);
+    width = LongToInt(input_shape_[3]);
     cudnn_format = CUDNN_TENSOR_NCHW;
 
     CHECK_CUDNN_RET_WITH_EXCEPT(
@@ -220,7 +220,7 @@ class InstanceNormGpuKernel : public GpuKernel {
 
   cudnnHandle_t handle_;
   cudnnDataType_t cudnn_data_type_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

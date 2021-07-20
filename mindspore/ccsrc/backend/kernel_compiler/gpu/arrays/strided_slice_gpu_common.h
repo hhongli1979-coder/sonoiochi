@@ -154,8 +154,8 @@ class StridedSliceGpuCommon {
   std::vector<int64_t> begin_;
   std::vector<int64_t> end_;
   std::vector<int64_t> strides_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> output_shape_;
   bool null_output_;
 
   std::vector<size_t> input_size_list_;

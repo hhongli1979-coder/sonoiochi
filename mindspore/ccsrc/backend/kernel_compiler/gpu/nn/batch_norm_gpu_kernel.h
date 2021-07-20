@@ -247,26 +247,26 @@ class BatchNormGpuKernel : public GpuKernel {
   }
 
  private:
-  void SetTensorDescriptor(const std::string &format, const std::vector<size_t> &shape) {
+  void SetTensorDescriptor(const std::string &format, const std::vector<int64_t> &shape) {
     cudnnTensorFormat_t cudnn_format;
     int batch, channel, height, width;
     if (shape.size() == 2) {
-      batch = SizeToInt(shape[0]);
-      channel = SizeToInt(shape[1]);
+      batch = LongToInt(shape[0]);
+      channel = LongToInt(shape[1]);
       height = 1;
       width = 1;
       cudnn_format = CUDNN_TENSOR_NCHW;
     } else if (format == kOpFormat_NHWC) {
-      batch = SizeToInt(shape[0]);
-      height = SizeToInt(shape[1]);
-      width = SizeToInt(shape[2]);
-      channel = SizeToInt(shape[3]);
+      batch = LongToInt(shape[0]);
+      height = LongToInt(shape[1]);
+      width = LongToInt(shape[2]);
+      channel = LongToInt(shape[3]);
       cudnn_format = CUDNN_TENSOR_NHWC;
     } else {
-      batch = SizeToInt(shape[0]);
-      channel = SizeToInt(shape[1]);
-      height = SizeToInt(shape[2]);
-      width = SizeToInt(shape[3]);
+      batch = LongToInt(shape[0]);
+      channel = LongToInt(shape[1]);
+      height = LongToInt(shape[2]);
+      width = LongToInt(shape[3]);
       cudnn_format = CUDNN_TENSOR_NCHW;
     }
     CHECK_CUDNN_RET_WITH_EXCEPT(

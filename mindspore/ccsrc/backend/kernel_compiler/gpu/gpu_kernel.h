@@ -114,7 +114,7 @@ class GpuKernel : public KernelMod {
     return GetValue<T>(attr);
   }
   // expand Nd Shape to 4d (N in [0,4])
-  void ShapeNdTo4d(const std::vector<size_t> &src, std::vector<size_t> *dst) {
+  void ShapeNdTo4d(const std::vector<int64_t> &src, std::vector<int64_t> *dst) {
     if (src.size() > 4) {
       MS_EXCEPTION(ValueError) << src.size() << "-D data is not supported!";
     }
@@ -137,82 +137,82 @@ class GpuKernel : public KernelMod {
   }
 
   // transpose shape: NCHW To NHWC
-  void ShapeNCHW2NHWC(std::vector<size_t> *shape) {
+  void ShapeNCHW2NHWC(std::vector<int64_t> *shape) {
     std::swap((*shape)[1], (*shape)[3]);
     std::swap((*shape)[2], (*shape)[1]);
   }
 
   // transpose shape: NCDHW To NDHWC
-  void ShapeNCDHW2NDHWC(std::vector<size_t> *shape) {
+  void ShapeNCDHW2NDHWC(std::vector<int64_t> *shape) {
     std::swap((*shape)[1], (*shape)[2]);
     std::swap((*shape)[2], (*shape)[3]);
     std::swap((*shape)[3], (*shape)[4]);
   }
 
-  void SetDimA(const std::vector<size_t> &shape, int *dimA, size_t len, const std::string &format) {
+  void SetDimA(const std::vector<int64_t> &shape, int *dimA, size_t len, const std::string &format) {
     if (shape.size() != len) {
       MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with dimA " << len << "-D.";
     }
     if (format == "NCHW" || format == "DefaultFormat" || format == "NCDHW") {
       for (size_t i = 0; i < len; ++i) {
-        dimA[i] = SizeToInt(shape[i]);
+        dimA[i] = LongToInt(shape[i]);
       }
     } else if (format == "NHWC") {
-      dimA[0] = SizeToInt(shape[0]);
-      dimA[1] = SizeToInt(shape[3]);
-      dimA[2] = SizeToInt(shape[1]);
-      dimA[3] = SizeToInt(shape[2]);
+      dimA[0] = LongToInt(shape[0]);
+      dimA[1] = LongToInt(shape[3]);
+      dimA[2] = LongToInt(shape[1]);
+      dimA[3] = LongToInt(shape[2]);
     } else {
       MS_LOG(ERROR) << "Unsupported data format " << format;
     }
   }
-  void SetStrideA(const std::vector<size_t> &shape, int *strideA, size_t len, const std::string &format) {
+  void SetStrideA(const std::vector<int64_t> &shape, int *strideA, size_t len, const std::string &format) {
     if (shape.size() != len) {
       MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with strideA " << len << "-D.";
     }
     if (format == "NCHW" || format == "DefaultFormat" || format == "NCDHW") {
       for (size_t i = 0; i < len; ++i) {
-        strideA[i] = SizeToInt(accumulate(shape.begin() + i + 1, shape.end(), 1, std::multiplies<size_t>()));
+        strideA[i] = LongToInt(accumulate(shape.begin() + i + 1, shape.end(), 1, std::multiplies<int64_t>()));
       }
     } else if (format == "NHWC") {
-      strideA[0] = SizeToInt(shape[1] * shape[2] * shape[3]);
+      strideA[0] = LongToInt(shape[1] * shape[2] * shape[3]);
       strideA[1] = 1;
-      strideA[2] = SizeToInt(shape[2] * shape[3]);
-      strideA[3] = SizeToInt(shape[3]);
+      strideA[2] = LongToInt(shape[2] * shape[3]);
+      strideA[3] = LongToInt(shape[3]);
     } else {
       MS_LOG(ERROR) << "Unsupported data format " << format;
     }
   }
 
-  void SetNCHW(const std::vector<size_t> &shape, int *n, int *c, int *h, int *w, const std::string &format) {
+  void SetNCHW(const std::vector<int64_t> &shape, int *n, int *c, int *h, int *w, const std::string &format) {
     if (format == "NCHW" || format == "DefaultFormat") {
-      *n = SizeToInt(shape[0]);
-      *c = SizeToInt(shape[1]);
-      *h = SizeToInt(shape[2]);
-      *w = SizeToInt(shape[3]);
+      *n = LongToInt(shape[0]);
+      *c = LongToInt(shape[1]);
+      *h = LongToInt(shape[2]);
+      *w = LongToInt(shape[3]);
     } else if (format == "NHWC") {
-      *n = SizeToInt(shape[0]);
-      *c = SizeToInt(shape[3]);
-      *h = SizeToInt(shape[1]);
-      *w = SizeToInt(shape[2]);
+      *n = LongToInt(shape[0]);
+      *c = LongToInt(shape[3]);
+      *h = LongToInt(shape[1]);
+      *w = LongToInt(shape[2]);
     } else {
       MS_LOG(ERROR) << "Unsupported data format " << format;
     }
   }
 
-  void SetNCDHW(const std::vector<size_t> &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format) {
+  void SetNCDHW(const std::vector<int64_t> &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format) {
     if (format == "NCDHW" || format == "DefaultFormat") {
-      *n = SizeToInt(shape[0]);
-      *c = SizeToInt(shape[1]);
-      *d = SizeToInt(shape[2]);
-      *h = SizeToInt(shape[3]);
-      *w = SizeToInt(shape[4]);
+      *n = LongToInt(shape[0]);
+      *c = LongToInt(shape[1]);
+      *d = LongToInt(shape[2]);
+      *h = LongToInt(shape[3]);
+      *w = LongToInt(shape[4]);
     } else if (format == "NDHWC") {
-      *n = SizeToInt(shape[0]);
-      *c = SizeToInt(shape[4]);
-      *d = SizeToInt(shape[1]);
-      *h = SizeToInt(shape[2]);
-      *w = SizeToInt(shape[3]);
+      *n = LongToInt(shape[0]);
+      *c = LongToInt(shape[4]);
+      *d = LongToInt(shape[1]);
+      *h = LongToInt(shape[2]);
+      *w = LongToInt(shape[3]);
     } else {
       MS_LOG(ERROR) << "Unsupported data format " << format;
     }
@@ -230,12 +230,14 @@ class GpuKernel : public KernelMod {
   }
 
   // The tensor size is limited to 2G by cudnn.
-  inline void CheckTensorSize(const std::initializer_list<std::vector<size_t>> &shapes) {
+  inline void CheckTensorSize(const std::initializer_list<std::vector<int64_t>> &shapes) {
     for (auto shape : shapes) {
       size_t total_size = 1;
+      int64_t shape_size = 1;
       for (auto i : shape) {
-        total_size *= i;
+        shape_size = LongMulWithOverflowCheck(shape_size, i);
       }
+      total_size *= static_cast<size_t>(shape_size);
       if (total_size >= SHAPE_SIZE_LIMIT) {
         MS_EXCEPTION(ValueError) << "The total size of the tensor exceeds the max_limit of 2 Giga-elements, which is "
                                  << total_size << " elements (" << shape << ").";
@@ -244,7 +246,7 @@ class GpuKernel : public KernelMod {
   }
 
   // set the tensor descriptor for cudnn/cublas
-  void CudnnSetTensorNdDescriptor(const std::vector<size_t> &shape, cudnnTensorDescriptor_t descriptor,
+  void CudnnSetTensorNdDescriptor(const std::vector<int64_t> &shape, cudnnTensorDescriptor_t descriptor,
                                   cudnnDataType_t data_type, const std::weak_ptr<CNode> &node) {
     if (shape.size() < 3) {
       MS_EXCEPTION(ValueError) << "cudnnSetTensorNdDescriptor don't support" << shape.size() << "D.";
@@ -254,12 +256,12 @@ class GpuKernel : public KernelMod {
     std::unique_ptr<int[]> stride = std::make_unique<int[]>(nbDims);
 
     for (int i = 0; i < nbDims; i++) {
-      dim[i] = SizeToInt(shape[i]);
+      dim[i] = LongToInt(shape[i]);
       stride[i] = 1;
     }
 
     for (int i = nbDims - 2; i >= 0; i--) {
-      stride[i] = stride[i + 1] * SizeToInt(shape[i + 1]);
+      stride[i] = stride[i + 1] * LongToInt(shape[i + 1]);
     }
 
     CHECK_CUDNN_RET_WITH_EXCEPT(node,

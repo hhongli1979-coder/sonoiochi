@@ -44,7 +44,7 @@ class MeshgridGpuKernel : public GpuKernel {
     T *ones_device = GetDeviceAddress<T>(workspace, 0);
     CalOnesLike(output_size_, static_cast<T *>(nullptr), ones_device, reinterpret_cast<cudaStream_t>(stream_ptr));
 
-    std::vector<size_t> broadcasted_ones_shape(MAX_DIMS, 1);
+    std::vector<int64_t> broadcasted_ones_shape(MAX_DIMS, 1);
     for (size_t i = 0; i < output_shape_.size(); i++) {
       broadcasted_ones_shape[i] = output_shape_[i];
     }
@@ -52,14 +52,23 @@ class MeshgridGpuKernel : public GpuKernel {
     for (size_t i = 0; i < outputs.size(); i++) {
       T *input_device = GetDeviceAddress<T>(inputs, i);
       T *output_device = GetDeviceAddress<T>(outputs, i);
-      std::vector<size_t> broadcasted_input_shape(MAX_DIMS, 1);
+      std::vector<int64_t> broadcasted_input_shape(MAX_DIMS, 1);
       broadcasted_input_shape[i] = input_shapes_[i];
 
       if (swap_indexing_ && i < 2) {
         std::swap(broadcasted_input_shape[0], broadcasted_input_shape[1]);
       }
+      std::vector<size_t> trans_broadcasted_input_shape;
+      std::vector<size_t> trans_broadcasted_ones_shape;
+      std::vector<size_t> trans_output_shape;
+      (void)std::transform(broadcasted_input_shape.begin(), broadcasted_input_shape.end(), std::back_inserter(trans_broadcasted_input_shape),
+                           [](const int64_t dim) { return static_cast<size_t>(dim); });
+      (void)std::transform(trans_broadcasted_ones_shape.begin(), trans_broadcasted_ones_shape.end(), std::back_inserter(trans_broadcasted_ones_shape),
+                           [](const int64_t dim) { return static_cast<size_t>(dim); });
+      (void)std::transform(trans_output_shape.begin(), trans_output_shape.end(), std::back_inserter(trans_output_shape),
+                           [](const int64_t dim) { return static_cast<size_t>(dim); });
 
-      BroadcastArith(broadcasted_input_shape, broadcasted_ones_shape, output_shape_, BROADCAST_TYPE_MUL, input_device,
+      BroadcastArith(trans_broadcasted_input_shape, trans_broadcasted_ones_shape, trans_output_shape, BROADCAST_TYPE_MUL, input_device,
                      ones_device, output_device, reinterpret_cast<cudaStream_t>(stream_ptr));
     }
 
@@ -138,8 +147,8 @@ class MeshgridGpuKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> input_shapes_;
+  std::vector<int64_t> output_shape_;
   size_t input_size_;
   size_t input_count_;
   size_t output_size_;

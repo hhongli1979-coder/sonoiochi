@@ -195,9 +195,9 @@ class UpdateThorGradientGpuKernel : public GpuKernel {
     }
     gradient_size.batch_h = gradient_shape[0] / split_dim;
     gradient_size.batch_w = gradient_shape[1] / split_dim;
-    if (gradient_size.batch_h * split_dim != gradient_shape[0]) {
+    if (gradient_size.batch_h * split_dim != LongToSize(gradient_shape[0])) {
       gradient_size.batch_h += 1;
-      if (gradient_shape[0] > split_dim) {
+      if (LongToSize(gradient_shape[0]) > split_dim) {
         gradient_size.h = split_dim;
         gradient_size.pad_h = gradient_size.batch_h * split_dim - gradient_shape[0];
       } else {
@@ -209,9 +209,9 @@ class UpdateThorGradientGpuKernel : public GpuKernel {
       gradient_size.pad_h = 0;
     }
 
-    if (gradient_size.batch_w * split_dim != gradient_shape[1]) {
+    if (gradient_size.batch_w * split_dim != LongToSize(gradient_shape[1])) {
       gradient_size.batch_w += 1;
-      if (gradient_shape[1] > split_dim) {
+      if (LongToSize(gradient_shape[1]) > split_dim) {
         gradient_size.w = split_dim;
         gradient_size.pad_w = gradient_size.batch_w * split_dim - gradient_shape[1];
       } else {

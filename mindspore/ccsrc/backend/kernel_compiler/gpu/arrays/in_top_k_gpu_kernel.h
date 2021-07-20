@@ -51,7 +51,7 @@ class InTopKGpuKernel : public GpuKernel {
     FastTopK(outer_size_, inner_size_, predictions_device, static_cast<int32_t>(k_), top_k_output_device,
              top_k_indices_device, top_k_init_, reinterpret_cast<cudaStream_t>(stream_ptr));
 
-    CalInTopK(predictions_device, targets_device, output_device, top_k_output_device, input_shape_[0], k_,
+    CalInTopK(predictions_device, targets_device, output_device, top_k_output_device, LongToSize(input_shape_[0]), k_,
               reinterpret_cast<cudaStream_t>(stream_ptr));
 
     return true;
@@ -70,12 +70,14 @@ class InTopKGpuKernel : public GpuKernel {
       return false;
     }
 
-    input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    input_shape_ = AnfAlgo::GetInputDeviceS hape(kernel_node, 0);
     input_rank_ = input_shape_.size();
     input_size_ = 1;
+    int64_t shape_size = 1;
     for (size_t i = 0; i < input_rank_; i++) {
-      input_size_ *= input_shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape_[i]);
     }
+    input_size_ *= static_cast<size_t>(shape_size);
 
     k_ = GetAttr<int64_t>(kernel_node, "k");
 
@@ -120,7 +122,7 @@ class InTopKGpuKernel : public GpuKernel {
   size_t input_size_;
   T top_k_init_;
   int64_t k_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   size_t input_rank_;
 
   // for topk

@@ -127,10 +127,12 @@ class LocalResponseNormGpuKernel : public GpuKernel {
 
     if (use_native_) {
       num_elements_ = 1;
+      int64_t shape_product = 1;
       for (auto x : input_shape) {
         input_shape_.push_back(x);
-        num_elements_ *= x;
+        shape_product = LongMulWithOverflowCheck(shape_product, x);
       }
+      num_elements_ *= static_cast<size_t>(shape_product);
       transpose_shape_.push_back(input_shape_[0]);
       transpose_shape_.push_back(input_shape_[2]);
       transpose_shape_.push_back(input_shape_[3]);
@@ -225,13 +227,13 @@ class LocalResponseNormGpuKernel : public GpuKernel {
     return true;
   }
 
-  void SetCUDNNDescriptors(const std::vector<size_t> &shape, int lrnN, double lrnAlpha) {
+  void SetCUDNNDescriptors(const std::vector<int64_t> &shape, int lrnN, double lrnAlpha) {
     cudnnTensorFormat_t cudnn_format;
     int batch, channel, height, width;
-    batch = SizeToInt(shape[0]);
-    channel = SizeToInt(shape[1]);
-    height = SizeToInt(shape[2]);
-    width = SizeToInt(shape[3]);
+    batch = LongToInt(shape[0]);
+    channel = LongToInt(shape[1]);
+    height = LongToInt(shape[2]);
+    width = LongToInt(shape[3]);
     cudnn_format = CUDNN_TENSOR_NCHW;
     CHECK_CUDNN_RET_WITH_EXCEPT(
       kernel_node_, cudnnSetTensor4dDescriptor(x_desc_, cudnn_format, cudnn_data_type_, batch, channel, height, width),
@@ -260,8 +262,8 @@ class LocalResponseNormGpuKernel : public GpuKernel {
   float beta_;
   bool use_native_;
   size_t num_elements_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> transpose_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> transpose_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

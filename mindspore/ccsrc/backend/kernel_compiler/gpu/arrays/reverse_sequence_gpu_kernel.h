@@ -81,10 +81,12 @@ class ReverseSequenceGpuFwdKernel : public GpuKernel {
       return true;
     }
     input_size_ = 1;
+    int64_t size_product = 1;
     shape_size_ = input_shape_.size();  // required for calls
     for (size_t i = 0; i < shape_size_; i++) {
-      input_size_ *= input_shape_[i];
+      size_product = LongMulWithOverflowCheck(size_product, input_shape_[i]);
     }
+    input_size_ *= static_cast<size_t>(size_product);
     // get seq len shape
     auto seq_len_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     if (CHECK_NULL_INPUT(seq_len_shape)) {
@@ -120,7 +122,7 @@ class ReverseSequenceGpuFwdKernel : public GpuKernel {
   size_t total_index_dim_;
   size_t output_size_;
   size_t workspace_size_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

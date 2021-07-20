@@ -135,9 +135,11 @@ class SortGpuKernel : public GpuKernel {
     }
 
     input_size_ = 1;
+    int64_t shape_size = 1;
     for (size_t i = 0; i < input_rank_; i++) {
-      input_size_ *= input_shape_[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape_[i]);
     }
+    input_size_ *= static_cast<size_t>(shape_size);
 
     descending_ = GetAttr<bool>(kernel_node, "descending");
     axis_ = GetAttr<int64_t>(kernel_node, "axis");
@@ -153,7 +155,7 @@ class SortGpuKernel : public GpuKernel {
     transposed_shape_ = input_shape_;
     std::swap(transposed_shape_[input_rank_ - 1], transposed_shape_[axis_]);
 
-    inner_size_ = input_shape_[axis_];
+    inner_size_ = LongToSize(input_shape_[axis_]);
     outer_size_ = input_size_ / inner_size_;
 
     if (std::is_same<T, half>::value) {
@@ -206,11 +208,11 @@ class SortGpuKernel : public GpuKernel {
   size_t input_size_;
   int64_t axis_;
   bool descending_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   size_t input_rank_;
 
   // for transpose
-  std::vector<size_t> transposed_shape_;
+  std::vector<int64_t> transposed_shape_;
   std::vector<size_t> perm_;
 
   // for topk

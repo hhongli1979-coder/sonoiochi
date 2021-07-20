@@ -131,13 +131,13 @@ class Conv2dGpuFwdKernel : public GpuKernel {
       int dimA[NBDIMS];
       int strideApadded[NBDIMS];
       if (data_format_ == kOpFormat_NCHW || data_format_ == kOpFormat_DEFAULT) {
-        auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_height_ + pad_height_),
-                             IntToSize(old_width_ + pad_width_)};
+        auto padded_shape = {IntToLong(n_), IntToLong(c_), IntToLong(old_height_ + pad_height_),
+                             IntToLong(old_width_ + pad_width_)};
         SetDimA(padded_shape, dimA, nbDims, data_format_);
         SetStrideA(padded_shape, strideApadded, nbDims, data_format_);
       } else if (data_format_ == kOpFormat_NHWC) {
-        auto padded_shape = {IntToSize(n_), IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_),
-                             IntToSize(c_)};
+        auto padded_shape = {IntToLong(n_), IntToLong(old_height_ + pad_height_), IntToLong(old_width_ + pad_width_),
+                             IntToLong(c_)};
         SetDimA(padded_shape, dimA, nbDims, data_format_);
         SetStrideA(padded_shape, strideApadded, nbDims, data_format_);
       }
@@ -287,8 +287,8 @@ class Conv2dGpuFwdKernel : public GpuKernel {
     return true;
   }
 
-  void Set4DDesc(const std::vector<size_t> &in_shape, const std::vector<size_t> &filter_shape,
-                 const std::vector<size_t> &output_shape) {
+  void Set4DDesc(const std::vector<int64_t> &in_shape, const std::vector<int64_t> &filter_shape,
+                 const std::vector<int64_t> &output_shape) {
     const int nbDims = 4;
     int dimA[NBDIMS];
     int strideAin[NBDIMS];

@@ -176,7 +176,7 @@ class SoftmaxGpuKernel : public GpuKernel {
   }
 
  private:
-  void InitSizeByAxis(const std::vector<size_t> &input_shape, const int &axis) {
+  void InitSizeByAxis(const std::vector<int64_t> &input_shape, const int &axis) {
     if (input_shape.size() == 2) {
       InitSizeByAxis2D(input_shape, axis);
     } else {
@@ -193,22 +193,22 @@ class SoftmaxGpuKernel : public GpuKernel {
     }
   }
 
-  void InitSizeByAxis2D(const std::vector<size_t> &input_shape, const int &axis) {
+  void InitSizeByAxis2D(const std::vector<int64_t> &input_shape, const int &axis) {
     int axis_pos = axis;
     if (axis_pos < 0) {
       axis_pos += SizeToInt(shape_size_);
     }
     if (axis_pos == 1) {
-      batch_size_ = input_shape[0];
-      channel_size_ = input_shape[1];
+      batch_size_ = LongToSize(input_shape[0]);
+      channel_size_ = LongToSize(input_shape[1]);
       need_transpose_ = false;
     } else if (axis_pos == 0) {
-      batch_size_ = input_shape[1];
-      channel_size_ = input_shape[0];
+      batch_size_ = LongToSize(input_shape[1]);
+      channel_size_ = LongToSize(input_shape[0]);
       input_shape_.push_back(input_shape[0]);
       input_shape_.push_back(input_shape[1]);
-      transpose_shape_.push_back(input_shape[1]);
-      transpose_shape_.push_back(input_shape[0]);
+      transpose_shape_.push_back(LongToSize(input_shape[1]));
+      transpose_shape_.push_back(LongToSize(input_shape[0]));
       transpose_axis_.push_back(1);
       transpose_axis_.push_back(0);
       need_transpose_ = true;
@@ -223,7 +223,7 @@ class SoftmaxGpuKernel : public GpuKernel {
     workspace_size_ = shape_size_ * sizeof(size_t);
   }
 
-  void InitSizeByAxisLastDim(const std::vector<size_t> &input_shape, const int &axis) {
+  void InitSizeByAxisLastDim(const std::vector<int64_t> &input_shape, const int &axis) {
     int axis_pos = axis;
     if (axis_pos < 0) {
       axis_pos += input_shape.size();
@@ -235,11 +235,11 @@ class SoftmaxGpuKernel : public GpuKernel {
     // squeeze to 2d, then invoke cudnn
     size_t n = 1;
     for (size_t i = 0; i < input_shape.size() - 1; i++) {
-      n *= input_shape[i];
+      n *= LongToSize(input_shape[i]);
     }
 
     batch_size_ = n;
-    channel_size_ = input_shape[axis_pos];
+    channel_size_ = LongToSize(input_shape[axis_pos]);
     height_ = 1;
     width_ = 1;
     input_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;
@@ -249,7 +249,7 @@ class SoftmaxGpuKernel : public GpuKernel {
     need_transpose_ = false;
   }
 
-  void InitSizeByAxisND(const std::vector<size_t> &input_shape, const int &axis) {
+  void InitSizeByAxisND(const std::vector<int64_t> &input_shape, const int &axis) {
     size_t axis_pos = axis;
     if (axis_pos < 0) {
       axis_pos += input_shape.size();
@@ -258,24 +258,24 @@ class SoftmaxGpuKernel : public GpuKernel {
     // n keep tracks of squeezed size
     size_t n = 1;
     for (size_t i = 0; i < input_shape.size(); i++) {
-      input_shape_.push_back(input_shape[i]);
+      input_shape_.push_back(LongToSize(input_shape[i]));
       if (i == axis_pos) {
         size_t lastIndex = input_shape.size() - 1;
-        transpose_shape_.push_back(input_shape[lastIndex]);
+        transpose_shape_.push_back(LongToSize(input_shape[lastIndex]));
         transpose_axis_.push_back(lastIndex);
       } else if (i == (input_shape.size() - 1)) {
-        transpose_shape_.push_back(input_shape[axis_pos]);
+        transpose_shape_.push_back(LongToSize(input_shape[axis_pos]));
         transpose_axis_.push_back(axis_pos);
-        n *= input_shape[i];
+        n *= LongToSize(input_shape[i]);
       } else {
         transpose_shape_.push_back(input_shape[i]);
         transpose_axis_.push_back(i);
-        n *= input_shape[i];
+        n *= LongToSize(input_shape[i]);
       }
     }
 
     batch_size_ = n;
-    channel_size_ = input_shape[axis_pos];
+    channel_size_ = LongToSize(input_shape[axis_pos]);
     height_ = 1;
     width_ = 1;
     input_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;

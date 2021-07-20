@@ -83,7 +83,7 @@ const AnfNodePtr BatchNormAddReluFusion::Process(const FuncGraphPtr &graph, cons
   MS_EXCEPTION_IF_NULL(fused_batch_norm_with_add_relu);
 
   std::vector<TypeId> outputs_type;
-  std::vector<std::vector<size_t>> outputs_shape;
+  std::vector<std::vector<int64_t>> outputs_shape;
   auto output_num = AnfAlgo::GetOutputTensorNum(batch_norm);
   for (size_t i = 0; i < output_num; i++) {
     outputs_type.push_back(AnfAlgo::GetOutputInferDataType(batch_norm, i));

@@ -89,16 +89,12 @@ class BCEWithLogitsLossKernel : public GpuKernel {
     // weight shape
     weight_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
     weight_size_ = 1;
-    for (size_t i = 0; i < weight_shape_.size(); i++) {
-      weight_size_ *= weight_shape_[i];
-    }
+    CalcSize(weight_shape_, weight_size_);
     weight_need_broadcast_ = NeedBroadcast(&weight_shape_, input_shape_);
     // pos_weight shape
     pos_weight_size_ = 1;
     pos_weight_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
-    for (size_t i = 0; i < pos_weight_shape_.size(); i++) {
-      pos_weight_size_ *= pos_weight_shape_[i];
-    }
+    CalcSize(pos_weight_shape_, pos_weight_size_);
     pos_weight_need_broadcast_ = NeedBroadcast(&pos_weight_shape_, input_shape_);
     InitSizeLists();
     return true;
@@ -133,8 +129,16 @@ class BCEWithLogitsLossKernel : public GpuKernel {
     output_size_list_.push_back(input_size_ * sizeof(T));
   }
 
+  void CalcSize(std::vector<int64_t> &shape, size_t &output){
+    int64_t shape_size = 1;
+    for (size_t i = 0; i < shape.size(); i++) {
+      shape_size = LongMulWithOverflowCheck(shape_size, shape[i]);
+    }
+    output *= static_cast<size_t>(shape_size);
+  }
+
  private:
-  bool NeedBroadcast(std::vector<size_t> *shape, const std::vector<size_t> &result_shape) {
+  bool NeedBroadcast(std::vector<int64_t> *shape, const std::vector<int64_t> &result_shape) {
     // result_shape is larger that shape
     // and shape is able to broadcasted to result_shape
     if (shape->size() != result_shape.size()) {
@@ -155,9 +159,9 @@ class BCEWithLogitsLossKernel : public GpuKernel {
   size_t pos_weight_size_;
   bool weight_need_broadcast_;
   bool pos_weight_need_broadcast_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> pos_weight_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> weight_shape_;
+  std::vector<int64_t> pos_weight_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

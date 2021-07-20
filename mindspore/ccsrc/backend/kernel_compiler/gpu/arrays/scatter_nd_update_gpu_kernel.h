@@ -81,7 +81,7 @@ class ScatterNdUpdateKernel : public GpuKernel {
     auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     auto updates_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
     auto index_depth = indices_shape.back();
-    if (index_depth > input_shape.size()) {
+    if (LongToSize(index_depth) > input_shape.size()) {
       MS_LOG(EXCEPTION) << "Value of last dimension of indices is greater than shape rank";
     }
     if (indices_shape.size() < 2) {
@@ -97,28 +97,25 @@ class ScatterNdUpdateKernel : public GpuKernel {
     }
 
     indices_size_ = 1;
-    for (size_t i = 0; i < indices_shape.size(); i++) {
-      indices_size_ *= indices_shape[i];
-    }
+    CalcSize(indices_shape, indices_size_);
     input_size_ = 1;
-    for (size_t i = 0; i < input_shape.size(); i++) {
-      input_size_ *= input_shape[i];
-    }
+    CalcSize(input_shape, input_size_);
     updates_size_ = 1;
-    for (size_t i = 0; i < updates_shape.size(); i++) {
-      updates_size_ *= updates_shape[i];
-    }
+    CalcSize(updates_shape, updates_size_);
 
     index_depth_ = SizeToInt(index_depth);
-    unit_size_ = 1;
+    int64_t shape_size = 1;
     for (size_t i = indices_shape.size() - 1; i < updates_shape.size(); ++i) {
-      unit_size_ *= SizeToInt(updates_shape[i]);
+      shape_size = LongMulWithOverflowCheck(shape_size, updates_shape[i]);
     }
+    unit_size_ = static_cast<size_t>(shape_size);
     num_units_ = 1;
-    num_units_ *= updates_shape[indices_shape.size() - 2];
+    num_units_ *= LongToSize(updates_shape[indices_shape.size() - 2]);
+    shape_size = 1;
     for (int i = SizeToInt(indices_shape.size()) - 3; i >= 0; i--) {
-      num_units_ *= updates_shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, updates_shape[i]);
     }
+    num_units_ *= static_cast<size_t>(shape_size);
     int out_stride = 1;
     out_strides_.push_back(out_stride);
     for (int i = index_depth_ - 2; i >= 0; i--) {
@@ -148,6 +145,14 @@ class ScatterNdUpdateKernel : public GpuKernel {
     input_size_list_.push_back(indices_size_ * sizeof(S));
     input_size_list_.push_back(updates_size_ * sizeof(T));
     output_size_list_.push_back(input_size_ * sizeof(T));
+  }
+
+  void CalcSize(std::vector<int64_t> &shape, size_t &output){
+    int64_t shape_size = 1;
+    for (size_t i = 0; i < shape.size(); i++) {
+      shape_size = LongMulWithOverflowCheck(shape_size, shape[i]);
+    }
+    output *= static_cast<size_t>(shape_size);
   }
 
  private:

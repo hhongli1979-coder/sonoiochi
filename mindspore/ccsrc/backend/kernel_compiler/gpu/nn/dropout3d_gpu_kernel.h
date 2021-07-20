@@ -76,7 +76,7 @@ class Dropout3DGpuFwdKernel : public GpuKernel {
       MS_LOG(EXCEPTION) << "Argument number is " << input_num << ", but Dropout3DGpuFwdKernel needs 1.";
     }
 
-    std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    std::vector<int64_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_NULL_INPUT(input_shape);
     if (is_null_input_) {
       MS_LOG(WARNING) << "Dropout3DGpuKernel input is null.";
@@ -92,13 +92,15 @@ class Dropout3DGpuFwdKernel : public GpuKernel {
     }
 
     // get N and C values from 5 dim input tensor
-    n_ = input_shape[0];
-    c_ = input_shape[1];
+    n_ = LongToSize(input_shape[0]);
+    c_ = LongToSize(input_shape[1]);
 
     num_count_ = 1;
+    int64_t shape_size = 1;
     for (size_t i = 0; i < dims; i++) {
-      num_count_ *= input_shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape[i]);
     }
+    num_count_ *= static_cast<size_t>(shape_size);
 
     num_chan_ = n_ * c_;
     num_per_chan_ = num_count_ / num_chan_;  // number of elements per channel

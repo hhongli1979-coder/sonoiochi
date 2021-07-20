@@ -103,7 +103,7 @@ class PrintGpuKernel : public GpuKernel {
       auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
       auto type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, i);
       size_t unit_size = UnitSizeInBytes(type_id);
-      auto size_in_byte = std::accumulate(input_shape.begin(), input_shape.end(), unit_size, std::multiplies<size_t>());
+      auto size_in_byte = std::accumulate(input_shape.begin(), input_shape.end(), unit_size, std::multiplies<int64_t>());
       input_info_.push_back(std::make_tuple(size_in_byte, type_id));
       input_shape_.push_back(input_shape);
     }
@@ -204,11 +204,9 @@ class PrintGpuKernel : public GpuKernel {
   }
 
   std::string GetString(size_t tensor_index, size_t original_index, void *input_host_data) {
-    ShapeVector shape;
+    ShapeVector shape = input_shape_[tensor_index];
     size_t size_in_byte = std::get<0>(input_info_[tensor_index]);
     TypeId type_id = std::get<1>(input_info_[tensor_index]);
-    (void)std::transform(input_shape_[tensor_index].begin(), input_shape_[tensor_index].end(),
-                         std::back_inserter(shape), [](const size_t &value) { return static_cast<int64_t>(value); });
     Tensor current_tensor(type_id, shape, input_host_data, size_in_byte);
     if (value_type_.count(original_index) > 0) {
       // not a tensor
@@ -230,7 +228,7 @@ class PrintGpuKernel : public GpuKernel {
   std::unordered_map<int64_t, int64_t> value_type_;
   // size_in_byte, typeid
   std::vector<std::tuple<size_t, TypeId>> input_info_;
-  std::vector<std::vector<size_t>> input_shape_;
+  std::vector<std::vector<int64_t>> input_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

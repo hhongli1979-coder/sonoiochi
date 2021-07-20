@@ -1967,8 +1967,7 @@ ShapeVector AnfRuntimeAlgorithm::GetInputRealDeviceShapeIfExist(const AnfNodePtr
   auto device_shape = GetInputDeviceShape(anf_node, index);
   // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
   if (AnfUtils::IsShapeDynamic(device_shape)) {
-    auto max_shape = GetInputMaxShape(anf_node, index);
-    std::transform(max_shape.begin(), max_shape.end(), device_shape.begin(), IntToSize);
+    device_shape = GetInputMaxShape(anf_node, index);
     auto format = GetInputFormat(anf_node, index);
     auto input_node_index = GetPrevNodeOutput(anf_node, index);
     trans::TransShapeToDevice(device_shape, format, input_node_index.first, input_node_index.second);
@@ -1980,8 +1979,7 @@ ShapeVector AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const AnfNodePt
   auto device_shape = GetOutputDeviceShape(anf_node, index);
   // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
   if (AnfUtils::IsShapeDynamic(device_shape)) {
-    auto max_shape = GetOutputMaxShape(anf_node, index);
-    std::transform(max_shape.begin(), max_shape.end(), device_shape.begin(), IntToSize);
+    device_shape = GetOutputMaxShape(anf_node, index);
     auto format = GetOutputFormat(anf_node, index);
     trans::TransShapeToDevice(device_shape, format, anf_node, index);
   }
@@ -2107,7 +2105,7 @@ void AnfRuntimeAlgorithm::GetRealInputs(const AnfNodePtr &node, std::vector<sess
   }
 }
 
-bool AnfRuntimeAlgorithm::IsTensorBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
+bool AnfRuntimeAlgorithm::IsTensorBroadcast(const std::vector<int64_t> &lhs, const std::vector<int64_t> &rhs) {
   if (lhs.size() != rhs.size()) {
     return true;
   }

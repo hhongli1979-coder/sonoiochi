@@ -60,9 +60,9 @@ class ResizeBilinearGradGpuKernel : public GpuKernel {
       MS_LOG(ERROR) << "Output number is " << output_num << ", but ResizeBilinearGrad has 1 output.";
       return false;
     }
-    std::vector<size_t> dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    std::vector<size_t> x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    std::vector<size_t> dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     if (dy_shape.size() != 4) {
       MS_LOG(ERROR) << "Input is " << dy_shape.size() << "-D, but ResizeBilinearGrad supports only 4-D inputs.";
       return false;
@@ -71,19 +71,19 @@ class ResizeBilinearGradGpuKernel : public GpuKernel {
       MS_LOG(ERROR) << "Input is " << x_shape.size() << "-D, but ResizeBilinearGrad supports only 4-D inputs.";
       return false;
     }
-    n_ = SizeToInt(dy_shape[0]);
-    c_ = SizeToInt(dy_shape[1]);
-    dy_h_ = SizeToInt(dy_shape[2]);
-    dy_w_ = SizeToInt(dy_shape[3]);
-    dx_h_ = SizeToInt(dx_shape[2]);
-    dx_w_ = SizeToInt(dx_shape[3]);
+    n_ = LongToInt(dy_shape[0]);
+    c_ = LongToInt(dy_shape[1]);
+    dy_h_ = LongToInt(dy_shape[2]);
+    dy_w_ = LongToInt(dy_shape[3]);
+    dx_h_ = LongToInt(dx_shape[2]);
+    dx_w_ = LongToInt(dx_shape[3]);
     dy_size_ = sizeof(float);
     for (auto x : dy_shape) {
-      dy_size_ *= x;
+      dy_size_ *= LongToSize(x);
     }
     dx_size_ = sizeof(T);
     for (auto x : dx_shape) {
-      dx_size_ *= x;
+      dx_size_ *= LongToSize(x);
     }
     align_corners_ = GetAttr<bool>(kernel_node, "align_corners");
     InitSizeLists();

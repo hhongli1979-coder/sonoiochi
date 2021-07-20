@@ -81,13 +81,13 @@ class GatherGpuFwdKernel : public GpuKernel {
   void Reshape() {
     size_t dim_before_axis = 1;
     for (size_t i = 0; i < IntToSize(axis_); i++) {
-      dim_before_axis *= output_shapes_[i];
+      dim_before_axis *= LongToSize(output_shapes_[i]);
     }
-    size_t dim_at_axis_input = input_shapes_[IntToSize(axis_)];
-    size_t dim_at_axis_output = output_shapes_[IntToSize(axis_)];
+    size_t dim_at_axis_input = LongToSize(input_shapes_[IntToSize(axis_)]);
+    size_t dim_at_axis_output = LongToSize(output_shapes_[IntToSize(axis_)]);
     size_t dim_after_axis = 1;
     for (size_t i = IntToSize(axis_) + 1; i < output_shapes_.size(); i++) {
-      dim_after_axis *= output_shapes_[i];
+      dim_after_axis *= LongToSize(output_shapes_[i]);
     }
 
     dims_[0] = dim_before_axis;
@@ -96,17 +96,19 @@ class GatherGpuFwdKernel : public GpuKernel {
     dims_[3] = dim_after_axis;
     return;
   }
-  size_t GetSize(const std::vector<size_t> &shape, const bool flag = true) const {
+  size_t GetSize(const std::vector<int64_t> &shape, const bool flag = true) const {
     size_t result = flag ? sizeof(T) : sizeof(S);
+    int64_t shape_size = 1;
     for (size_t i = 0; i < shape.size(); i++) {
-      result *= shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, shape[i]);
     }
+    result *= static_cast<size_t>(shape_size);
     return result;
   }
 
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> index_shapes_;
-  std::vector<size_t> output_shapes_;
+  std::vector<int64_t> input_shapes_;
+  std::vector<int64_t> index_shapes_;
+  std::vector<int64_t> output_shapes_;
 
   size_t dims_[4] = {};
   int axis_;

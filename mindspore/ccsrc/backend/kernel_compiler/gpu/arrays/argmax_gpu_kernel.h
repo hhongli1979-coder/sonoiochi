@@ -58,7 +58,7 @@ class ArgmaxGpuKernel : public GpuKernel {
       output_size_ *= x;
     }
     bound_ = static_cast<S>(shape[axis]);
-    if (shape[axis] != static_cast<size_t>(bound_)) {
+    if (shape[axis] != static_cast<int64_t>(bound_)) {
       MS_LOG(EXCEPTION) << "Bound's shape is larger than index type and overflows when casting.";
     }
     outer_size_ = 1;

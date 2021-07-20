@@ -72,8 +72,8 @@ const AnfNodePtr AddReluV2Fusion::Process(const FuncGraphPtr &graph, const AnfNo
     return nullptr;
   }
 
-  std::vector<size_t> shape1 = AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 0);
-  std::vector<size_t> shape2 = AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 1);
+  auto shape1 = AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 0);
+  auto shape2 = AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 1);
   if (shape1 != shape2) {
     return nullptr;
   }
@@ -85,7 +85,7 @@ const AnfNodePtr AddReluV2Fusion::Process(const FuncGraphPtr &graph, const AnfNo
   MS_EXCEPTION_IF_NULL(add_relu);
 
   std::vector<TypeId> types;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<std::vector<int64_t>> shapes;
   size_t output_num = AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; i++) {
     types.push_back(AnfAlgo::GetOutputInferDataType(node, i));

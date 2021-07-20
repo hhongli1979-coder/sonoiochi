@@ -47,7 +47,7 @@ const AnfNodePtr ReplaceAddNFusion::Process(const FuncGraphPtr &graph, const Anf
     std::vector<AnfNodePtr> inputs = {NewValueNode(prim), A, B};
     auto add_new = graph->NewCNode(inputs);
     std::vector<TypeId> outputs_type;
-    std::vector<std::vector<size_t>> outputs_shape;
+    std::vector<std::vector<int64_t>> outputs_shape;
     outputs_type.push_back(AnfAlgo::GetOutputInferDataType(A, 0));
     outputs_shape.push_back(AnfAlgo::GetOutputInferShape(A, 0));
     AnfAlgo::SetOutputInferTypeAndShape(outputs_type, outputs_shape, add_new.get());

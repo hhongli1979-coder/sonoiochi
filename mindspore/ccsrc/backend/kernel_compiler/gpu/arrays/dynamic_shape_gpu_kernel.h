@@ -56,16 +56,12 @@ class DynamicShapeGpuKernel : public GpuKernel {
       MS_LOG(EXCEPTION) << input_count << " arguments were provided, but DynamicShapeGpuKernel expects 1.";
     }
 
-    std::vector<size_t> prev_node_output_shape_tmp = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    input_size_ = 1;
-    for (const size_t &e : prev_node_output_shape_tmp) {
-      input_size_ *= e;
-      // shapes are Tensors with elements of type S (int32, or int64) but
-      // GetPrevNodeOutputInferShape returns vector of size_t, so we use
-      // an S* for allocated output memory and cast to an integral type here,
-      // otherwise the memcpy will fail silently.
-      prev_node_output_shape_.push_back(e);
+    auto prev_node_output_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    int64_t shape_size = 1;
+    for (const auto &e : prev_node_output_shape_) {
+      shape_size = LongMulWithOverflowCheck(shape_size, e);
     }
+    input_size_ = static_cast<size_t>(shape_size);
 
     output_size_ = prev_node_output_shape_.size();
 

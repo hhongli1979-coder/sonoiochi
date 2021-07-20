@@ -54,7 +54,7 @@ class GpuConvertToDynamicShapeGpuKernel : public GpuKernel {
                                "cudaStreamSynchronized failed");
 
     std::vector<TypeId> output_types = {AnfAlgo::GetOutputInferDataType(kernel_node_.lock(), 0)};
-    std::vector<std::vector<size_t>> output_shapes = {input_shape_};
+    std::vector<std::vector<int64_t>> output_shapes = {input_shape_};
     AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, kernel_node_.lock().get());
   }
 
@@ -67,9 +67,11 @@ class GpuConvertToDynamicShapeGpuKernel : public GpuKernel {
     }
 
     input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    for (const size_t &e : input_shape_) {
-      input_size_ *= e;
+    int64_t shape_size = 1;
+    for (auto &e : input_shape_) {
+      shape_size = LongMulWithOverflowCheck(shape_size, e);
     }
+    input_size_ *= static_cast<size_t>(shape_size);
 
     InitSizeLists();
 
@@ -90,7 +92,7 @@ class GpuConvertToDynamicShapeGpuKernel : public GpuKernel {
 
  private:
   void *cuda_stream_ptr_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   size_t input_size_;
 
   std::vector<size_t> input_size_list_;

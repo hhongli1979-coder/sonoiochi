@@ -90,11 +90,11 @@ class Conv3dGpuKernel : public GpuKernel {
       return true;
     }
     CheckTensorSize({in_shape});
-    n_ = SizeToInt(in_shape[0]);
-    c_ = SizeToInt(in_shape[1]);
-    old_depth_ = SizeToInt(in_shape[2]);
-    old_height_ = SizeToInt(in_shape[3]);
-    old_width_ = SizeToInt(in_shape[4]);
+    n_ = LongToInt(in_shape[0]);
+    c_ = LongToInt(in_shape[1]);
+    old_depth_ = LongToInt(in_shape[2]);
+    old_height_ = LongToInt(in_shape[3]);
+    old_width_ = LongToInt(in_shape[4]);
     compute_format_ = CUDNN_TENSOR_NCHW;
     SetNDDesc(in_shape, filter_shape, output_shape);
     group_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "group"));
@@ -126,8 +126,8 @@ class Conv3dGpuKernel : public GpuKernel {
       int dimA[kNumDims];
       int strideApadded[kNumDims];
       if (data_format_ == kOpFormat_NCDHW) {
-        auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                             IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+        auto padded_shape = {IntToLong(n_), IntToLong(c_), IntToLong(old_depth_ + pad_depth_),
+                             IntToLong(old_height_ + pad_height_), IntToLong(old_width_ + pad_width_)};
         SetDimA(padded_shape, dimA, kNumDims, data_format_);
         SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
       } else {
@@ -285,8 +285,8 @@ class Conv3dGpuKernel : public GpuKernel {
     return true;
   }
 
-  void SetNDDesc(const std::vector<size_t> &in_shape, const std::vector<size_t> &filter_shape,
-                 const std::vector<size_t> &output_shape) {
+  void SetNDDesc(const std::vector<int64_t> &in_shape, const std::vector<int64_t> &filter_shape,
+                 const std::vector<int64_t> &output_shape) {
     const int kDims = 5;
     int dimA[kDims];
     int strideAin[kDims];

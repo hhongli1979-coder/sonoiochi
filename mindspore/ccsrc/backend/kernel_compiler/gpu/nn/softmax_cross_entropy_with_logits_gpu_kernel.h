@@ -168,7 +168,7 @@ class SoftmaxCrossEntropyWithLogitsGpuKernel : public GpuKernel {
     softmax_output_logits_size_ = logits_size_;
     return;
   }
-  void CheckShapeValidation(const std::vector<size_t> &logits_shape, const std::vector<size_t> &labels_shape) {
+  void CheckShapeValidation(const std::vector<int64_t> &logits_shape, const std::vector<int64_t> &labels_shape) {
     size_t logits_dim_length = logits_shape.size();
     size_t labels_dim_length = labels_shape.size();
     if (labels_dim_length != logits_dim_length) {

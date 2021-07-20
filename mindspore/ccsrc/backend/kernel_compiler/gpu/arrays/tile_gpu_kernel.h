@@ -69,9 +69,11 @@ class TileGpuKernel : public GpuKernel {
     }
     input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     input_size_ = 1;
+    int64_t shape_product = 1;
     for (size_t i = 0; i < input_shape_.size(); i++) {
-      input_size_ *= input_shape_[i];
+      shape_product = LongMulWithOverflowCheck(shape_product, input_shape_[i]);
     }
+    input_size_ *= static_cast<size_t>(shape_product);
     output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     output_size_ = 1;
     if (output_shape_.size() > TILE_MAX_DIMENSION) {
@@ -79,13 +81,15 @@ class TileGpuKernel : public GpuKernel {
                         << "-D.";
     }
     shape_size_ = output_shape_.size();
+    shape_product = 1;
     for (size_t i = 0; i < output_shape_.size(); i++) {
-      output_size_ *= output_shape_[i];
+      shape_product = LongMulWithOverflowCheck(shape_product, output_shape_[i]);
     }
+    output_size_ *= static_cast<size_t>(shape_product);
     std::vector<int64_t> multiples = GetAttr<std::vector<int64_t>>(kernel_node, "multiples");
     int64_t filling_value = static_cast<int64_t>(multiples.size()) - static_cast<int64_t>(input_shape_.size());
     // input_shape_.size() == output_shape_.size() == shape_size_
-    input_shape_.insert(input_shape_.begin(), LongToSize(filling_value), 1);
+    input_shape_.insert(input_shape_.begin(), filling_value, 1);
     InitSizeLists();
     return true;
   }
@@ -113,8 +117,8 @@ class TileGpuKernel : public GpuKernel {
   size_t input_size_;
   size_t output_size_;
   size_t shape_size_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> output_shape_;
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;

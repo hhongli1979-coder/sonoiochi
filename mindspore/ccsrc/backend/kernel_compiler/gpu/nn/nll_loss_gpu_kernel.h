@@ -53,12 +53,14 @@ class NLLLossGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     n_ = static_cast<int>(input_shape[0]);
     c_ = static_cast<int>(input_shape[1]);
+    int64_t shape_size = 1;
     for (size_t i = 0; i < input_shape.size(); i++) {
-      input_size_ *= input_shape[i];
+      shape_size = LongMulWithOverflowCheck(shape_size, input_shape[i]);
     }
+    input_size_ *= static_cast<size_t>(shape_size);
     string reduction = GetAttr<string>(kernel_node, "reduction");
 
     // if reduction is not 'none', tmp_nll is (N,) size

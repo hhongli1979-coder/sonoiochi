@@ -84,8 +84,11 @@ class L2NormalizeGradGpuKernel : public GpuKernel {
     }
     GetMaxWithEpsAndValue(workspace_size_list_[0] / sizeof(T), epsilon_, reduce_workspace_addr,
                           reinterpret_cast<cudaStream_t>(stream_ptr));
-    BroadcastArith(output_shape_, output_shape_, output_shape_, BROADCAST_TYPE_MUL, y_addr, dy_addr, dx_addr,
-                   reinterpret_cast<cudaStream_t>(stream_ptr));
+    std::vector<size_t> trans_output_shape;
+    transform(output_shape_.begin(), output_shape_.end(), std::back_inserter(trans_output_shape),
+              [](const int64_t &value) { return LongToSize(value); });
+    BroadcastArith(trans_output_shape, trans_output_shape, trans_output_shape, BROADCAST_TYPE_MUL, y_addr, dy_addr,
+                   dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
     if (all_match_) {
       CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                  cudaMemcpyAsync(reduce_y_dy_workspace_addr, dx_addr, output_size_list_[0],
@@ -99,17 +102,22 @@ class L2NormalizeGradGpuKernel : public GpuKernel {
                           reduce_y_dy_workspace_addr),
         "cudnnReduceTensor failed.");
     }
-    BroadcastArith(rhs_shape_, lhs_shape_, output_shape_, BROADCAST_TYPE_MUL, reduce_y_dy_workspace_addr, y_addr,
-                   dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
-    BroadcastArith(output_shape_, output_shape_, output_shape_, BROADCAST_TYPE_SUB, dy_addr, dx_addr, dx_addr,
-                   reinterpret_cast<cudaStream_t>(stream_ptr));
-    BroadcastArith(output_shape_, rhs_shape_, output_shape_, BROADCAST_TYPE_REALDIV, dx_addr, reduce_workspace_addr,
-                   dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
-
+    std::vector<size_t> trans_lhs_shape;
+    std::vector<size_t> trans_rhs_shape;
+    transform(lhs_shape_.begin(), lhs_shape_.end(), std::back_inserter(trans_lhs_shape),
+              [](const int64_t &value) { return LongToSize(value); });
+    transform(rhs_shape_.begin(), rhs_shape_.end(), std::back_inserter(trans_rhs_shape),
+              [](const int64_t &value) { return LongToSize(value); });
+    BroadcastArith(trans_rhs_shape, trans_lhs_shape, trans_output_shape, BROADCAST_TYPE_MUL,
+                   reduce_y_dy_workspace_addr, y_addr, dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+    BroadcastArith(trans_output_shape, trans_output_shape, trans_output_shape, BROADCAST_TYPE_SUB,
+                   dy_addr, dx_addr, dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+    BroadcastArith(trans_output_shape, trans_rhs_shape, trans_output_shape, BROADCAST_TYPE_REALDIV,
+                   dx_addr, reduce_workspace_addr, dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
-  bool CheckInputShape(const std::vector<size_t> &output_shape) {
+  bool CheckInputShape(const std::vector<int64_t> &output_shape) {
     for (auto &shape : input_shape_list_) {
       if (output_shape != shape) {
         MS_LOG(EXCEPTION) << "Input shape and output shape should be same!";
@@ -148,12 +156,14 @@ class L2NormalizeGradGpuKernel : public GpuKernel {
       return true;
     }
 
+    int64_t shape_size = 1;
     output_size_ = sizeof(T);
     for (auto dim : output_shape) {
-      output_size_ *= dim;
+      shape_size = LongMulWithOverflowCheck(shape_size, dim);
     }
+    output_size_ *= static_cast<size_t>(shape_size);
 
-    std::vector<size_t> output_reduce_shape = output_shape;
+    auto output_reduce_shape = output_shape;
     output_reduce_shape[axis_] = 1;
 
     lhs_shape_.resize(MAX_DIMS, 1);
@@ -258,13 +268,18 @@ class L2NormalizeGradGpuKernel : public GpuKernel {
       "cudnnSetReduceTensorDescriptor failed");
     return;
   }
-  void InferInAndOutDesc(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape) {
+  void InferInAndOutDesc(const std::vector<int64_t> &input_shape, const std::vector<int64_t> &output_shape) {
     std::vector<size_t> inputA;
-    std::vector<size_t> outputC_shape = output_shape;
+    std::vector<size_t> outputC_shape;
+    (void)std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(outputC_shape),
+                         [](const int64_t dim) { return static_cast<size_t>(dim); });
     constexpr int split_dim = 4;
     CheckTensorSize({input_shape, output_shape});
     if (input_shape.size() <= split_dim) {
-      ShapeNdTo4d(input_shape, &inputA);
+      std::vector<int64_t> tmp;
+      ShapeNdTo4d(input_shape, &tmp);
+      (void)std::transform(tmp.begin(), tmp.end(), std::back_inserter(inputA),
+                           [](const int64_t dim) { return static_cast<size_t>(dim); });
       CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
                                   cudnnSetTensor4dDescriptor(inputA_descriptor_, CUDNN_TENSOR_NCHW, data_type_,
                                                              inputA[0], inputA[1], inputA[2], inputA[3]),
@@ -272,20 +287,23 @@ class L2NormalizeGradGpuKernel : public GpuKernel {
     } else {
       CudnnSetTensorNdDescriptor(input_shape, inputA_descriptor_, data_type_, kernel_node_);
       for (auto dim : input_shape) {
-        inputA.emplace_back(dim);
+        inputA.emplace_back(LongToSize(dim));
       }
     }
 
     std::vector<size_t> outputC;
 
     if (outputC_shape.size() <= split_dim) {
-      ShapeNdTo4d(outputC_shape, &outputC);
+      std::vector<int64_t> tmp;
+      ShapeNdTo4d(output_shape, &tmp);
+      (void)std::transform(tmp.begin(), tmp.end(), std::back_inserter(outputC),
+                           [](const int64_t dim) { return static_cast<size_t>(dim); });
       CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
                                   cudnnSetTensor4dDescriptor(outputC_descriptor_, CUDNN_TENSOR_NCHW, data_type_,
                                                              outputC[0], outputC[1], outputC[2], outputC[3]),
                                   "cudnnSetTensor4dDescriptor failed");
     } else {
-      CudnnSetTensorNdDescriptor(outputC_shape, outputC_descriptor_, data_type_, kernel_node_);
+      CudnnSetTensorNdDescriptor(output_shape, outputC_descriptor_, data_type_, kernel_node_);
       for (auto dim : outputC_shape) {
         outputC.emplace_back(dim);
       }
@@ -308,14 +326,14 @@ class L2NormalizeGradGpuKernel : public GpuKernel {
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
-  std::vector<std::vector<size_t> > input_shape_list_;
+  std::vector<std::vector<int64_t> > input_shape_list_;
   size_t output_size_;
   size_t workspace_size_;
   float epsilon_;
   int axis_;
-  std::vector<size_t> lhs_shape_;
-  std::vector<size_t> rhs_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> lhs_shape_;
+  std::vector<int64_t> rhs_shape_;
+  std::vector<int64_t> output_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

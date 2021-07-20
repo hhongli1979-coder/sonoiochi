@@ -44,8 +44,17 @@ class SquaredDifferenceOpGpuKernel : public GpuKernel {
     T *rhs = GetDeviceAddress<T>(inputs, 1);
     T *output = GetDeviceAddress<T>(outputs, 0);
     if (need_broadcast_) {
-      BroadcastArith(lhs_shape_, rhs_shape_, output_shape_, op_type_, lhs, rhs, output,
-                     reinterpret_cast<cudaStream_t>(stream_ptr));
+      std::vector<size_t> trans_lhs_shape;
+      std::vector<size_t> trans_rhs_shape;
+      std::vector<size_t> trans_output_shape;
+      transform(lhs_shape_.begin(), lhs_shape_.end(), std::back_inserter(trans_lhs_shape),
+                [](const int64_t &value) { return LongToSize(value); });
+      transform(rhs_shape_.begin(), rhs_shape_.end(), std::back_inserter(trans_rhs_shape),
+                [](const int64_t &value) { return LongToSize(value); });
+      transform(output_shape_.begin(), output_shape_.end(), std::back_inserter(trans_output_shape),
+                [](const int64_t &value) { return LongToSize(value); });
+      BroadcastArith(trans_lhs_shape, trans_rhs_shape, trans_output_shape, op_type_,
+                     lhs, rhs, output, reinterpret_cast<cudaStream_t>(stream_ptr));
     } else {
       ElewiseArith(output_num_, op_type_, lhs, rhs, output, reinterpret_cast<cudaStream_t>(stream_ptr));
     }
@@ -112,7 +121,7 @@ class SquaredDifferenceOpGpuKernel : public GpuKernel {
   }
 
  private:
-  bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
+  bool IsBroadcast(const std::vector<int64_t> &lhs, const std::vector<int64_t> &rhs) {
     if (lhs.size() != rhs.size()) {
       return true;
     }
@@ -130,9 +139,9 @@ class SquaredDifferenceOpGpuKernel : public GpuKernel {
   size_t input1_num_;
   size_t input2_num_;
   size_t output_num_;
-  std::vector<size_t> lhs_shape_;
-  std::vector<size_t> rhs_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> lhs_shape_;
+  std::vector<int64_t> rhs_shape_;
+  std::vector<int64_t> output_shape_;
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
