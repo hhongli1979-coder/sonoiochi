@@ -60,6 +60,22 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
           default:
             return NNACL_INFER_INVALID;
         }
+#ifdef ENABLE_ARM64
+      } else if (shape_tensor->data_type_ == kNumberTypeFloat16) {
+        float16_t *data = (float16_t *)(shape_tensor->data_);
+        switch (shape_tensor->format_) {
+          case Format_NCHW:
+            param->new_height_ = data[2] * GetHeight(input);
+            param->new_width_ = data[3] * GetWidth(input);
+            break;
+          case Format_NHWC:
+            param->new_height_ = data[1] * GetHeight(input);
+            param->new_width_ = data[2] * GetWidth(input);
+            break;
+          default:
+            return NNACL_INFER_INVALID;
+        }
+#endif
       }
       break;
     }
