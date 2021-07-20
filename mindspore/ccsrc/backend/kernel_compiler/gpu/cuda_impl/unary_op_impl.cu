@@ -306,6 +306,13 @@ __global__ void AbsKernel(const half *input, half *output, const size_t count) {
   return;
 }
 template <typename T>
+__global__ void AbsKernel(const thrust::complex<T> *input, T *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = abs(input[i]);
+  }
+  return;
+}
+template <typename T>
 __global__ void FloorKernel(const T *input, T *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     output[i] = floorf(input[i]);
@@ -478,6 +485,11 @@ void Abs(const T *input, T *output, const size_t count, cudaStream_t cuda_stream
   return;
 }
 template <typename T>
+void Abs(const thrust::complex<T> *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  AbsKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
+  return;
+}
+template <typename T>
 void Floor(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
   FloorKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
   return;
@@ -598,3 +610,6 @@ template void Floor<int>(const int *input, int *output, const size_t count, cuda
 template void Rint<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template void Round<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template void Sign<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
+
+// complex64
+template void Abs<float>(const thrust::complex<float> *input, float *output, const size_t count, cudaStream_t cuda_stream);

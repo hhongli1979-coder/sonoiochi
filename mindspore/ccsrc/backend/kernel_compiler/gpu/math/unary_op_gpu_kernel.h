@@ -81,103 +81,108 @@ class UnaryOpGpuKernel : public GpuKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
-    T *output_addr = GetDeviceAddress<T>(outputs, 0);
-
-    switch (unary_op_type_) {
-      case UNARY_OP_EXP: {
-        Exponential(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_EXPM1: {
-        Expm1(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_LOG: {
-        Logarithm(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_LOG1P: {
-        Log1p(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ERF: {
-        Erf(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ERFC: {
-        Erfc(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_NEG: {
-        Negative(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_RECIPROCAL: {
-        Reciprocal(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_SQUARE: {
-        Square(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_SQRT: {
-        Sqrt(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_RSQRT: {
-        Rsqrt(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_SIN: {
-        Sin(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_COS: {
-        Cos(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ASIN: {
-        Asin(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ACOS: {
-        ACos(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ATAN: {
-        Atan(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ASINH: {
-        Asinh(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ACOSH: {
-        Acosh(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ABS: {
-        Abs(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_FLOOR: {
-        Floor(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_RINT: {
-        Rint(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_ROUND: {
-        Round(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      case UNARY_OP_SIGN: {
-        Sign(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
-        break;
-      }
-      default: {
-        MS_LOG(EXCEPTION) << "Unary operation " << unary_op_type_ << " is not supported.";
+    
+    if constexpr (std::is_same<T, thrust::complex<float>>::value) {
+      float *output_addr = GetDeviceAddress<float>(outputs, 0);
+      Abs(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+    } else {
+      T *output_addr = GetDeviceAddress<T>(outputs, 0);
+      switch (unary_op_type_) {
+        case UNARY_OP_EXP: {
+          Exponential(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_EXPM1: {
+          Expm1(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_LOG: {
+          Logarithm(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_LOG1P: {
+          Log1p(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ERF: {
+          Erf(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ERFC: {
+          Erfc(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_NEG: {
+          Negative(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_RECIPROCAL: {
+          Reciprocal(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_SQUARE: {
+          Square(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_SQRT: {
+          Sqrt(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_RSQRT: {
+          Rsqrt(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_SIN: {
+          Sin(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_COS: {
+          Cos(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ASIN: {
+          Asin(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ACOS: {
+          ACos(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ATAN: {
+          Atan(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ASINH: {
+          Asinh(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ACOSH: {
+          Acosh(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ABS: {
+          Abs(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_FLOOR: {
+          Floor(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_RINT: {
+          Rint(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_ROUND: {
+          Round(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        case UNARY_OP_SIGN: {
+          Sign(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+          break;
+        }
+        default: {
+          MS_LOG(EXCEPTION) << "Unary operation " << unary_op_type_ << " is not supported.";
+        }
       }
     }
     return true;
@@ -209,8 +214,9 @@ class UnaryOpGpuKernel : public GpuKernel {
     }
     for (size_t i = 0; i < input_shape.size(); i++) {
       input_size_ *= input_shape[i];
+      output_size_ *= input_shape[i];
     }
-    output_size_ = input_size_;
+    
     InitSizeLists();
     return true;
   }
@@ -218,6 +224,9 @@ class UnaryOpGpuKernel : public GpuKernel {
     unary_op_type_ = UNARY_OP_INVALID_TYPE;
     input_size_ = sizeof(T);
     output_size_ = sizeof(T);
+    if constexpr (std::is_same<T, thrust::complex<float>>::value) {
+      output_size_ = sizeof(float);
+    }
     workspace_size_ = 0;
     is_null_input_ = false;
     input_size_list_.clear();
