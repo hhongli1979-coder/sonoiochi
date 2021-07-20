@@ -1,17 +1,17 @@
 import math
 from mindspore.common.tensor import Tensor
-from mindspore.nn import Cell
-import logging
-from mindspore.ops import composite as C
 import mindspore.nn as nn
+from mindspore.nn import Cell
+from mindspore.ops import composite as C
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
+from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
+
 from .transformer import EmbeddingLookup, Transformer
 from .loss import CrossEntropyLoss
 from .utils import ClipByGlobalNorm, grad_scale
-from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
-from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 
 # TODO elimitate this
 GRADIENT_CLIP_TYPE = 1
@@ -126,7 +126,7 @@ class PanGUEncoder(Cell):
         self.embedding.stage = 0
 
         # The shard setting of Transformer is set within the class StackedTransformer
-        self.encoder = Transformer(encoder_layers=config.encoder_layers,
+        self.encoder = Transformer(encoder_layers=config.num_layers,
                                    decoder_layers=0,
                                    hidden_size=config.hidden_size,
                                    ffn_hidden_size=config.ffn_hidden_size,
@@ -144,10 +144,10 @@ class PanGUEncoder(Cell):
         # TODO hidde this
         self.head.pipeline_stage = config.parallel_config.pipeline_stage - 1
 
-    def construct(self, encoder_inputs,
+    def construct(self, input_ids,
                   input_position,
                   encoder_masks):
-        embed = self.embedding(encoder_inputs, input_position)
+        embed = self.embedding(input_ids, input_position)
         # encoder_mask = self.create_encoder_mask(encoder_masks)
         encoder_output, encoder_layer_present = self.encoder(embed, encoder_masks)
         output = encoder_output
@@ -158,11 +158,9 @@ class PanGUEncoder(Cell):
 
 class PanGUForGeneration(Cell):
     """
-    PanguAlpha training loss
+    PanguAlpha training loss for generation.
     Args:
-        network: backbone network of PanguAlpha
-        loss: loss function, e.g., crossentropy
-        eos_token: the end_of_sentence token
+        config(PanGUConfig)
     Inputs:
         input_ids: the tokenized inputs
         past: the previous feature map
@@ -174,10 +172,10 @@ class PanGUForGeneration(Cell):
         super(PanGUForGeneration, self).__init__(auto_prefix=False)
         self.batch_size = config.batch_size
         self.seq_length = config.seq_length
-        self.eos_token = config.eos_token
         self.network = PanGUEncoder(config=config)
-        self.loss = CrossEntropyLoss()
-        # id for end_of_sentence, 6 in the vocabulary
+        self.loss = CrossEntropyLoss(classes=config.vocab_size,
+                                     parallel_config=config.parallel_config)
+
         self.slice = P.StridedSlice().shard(((config.parallel_config.dp, 1),))
         self.not_equal = P.NotEqual().shard(((config.parallel_config.dp, 1), ()))
         self.batch_size = config.batch_size
@@ -185,40 +183,20 @@ class PanGUForGeneration(Cell):
         self.expand = P.ExpandDims().shard(((config.parallel_config.dp, 1, 1),))
 
     def construct(self, input_ids, input_position=None, attention_mask=None):
-        r"""
-        PanguAlphaWithLoss
-        what is input_mask and attention_mask
-        """
-        # input_ids [bs, seq_length+1]
-        # input_position [bs, seq_length] only available when eod_reset enabled
-        # attention_mask [bs, seq_length, seq_length] only available when eod-reset enabled
-        # Get input tokens [bs, seq_length]
-        tokens = self.slice(input_ids, (0, 0), (self.batch_size, -1), (1, 1))
 
+        tokens = self.slice(input_ids, (0, 0), (self.batch_size, -1), (1, 1))
         input_position = self.slice(input_position, (0, 0), (self.batch_size, self.len), (1, 1))
-        # attention_mask = self.slice_mask(attention_mask, (0, 0, 0),
-        #                                    (self.batch_size, self.len, self.len),
-        #                                     (1, 1, 1))
-        # Check whether there is padding in inputs
         encoder_attention_masks = attention_mask
         encoder_attention_masks = self.expand(encoder_attention_masks, 1)
         input_mask = F.cast(self.not_equal(tokens, self.eos_token),
                             mstype.float32)
-        # TODO: the input of seq_length in encoder is not same with the decoder
-        # encoder_inputs: bs x seq_length
-        # encoder_mask: bs x seq_length x seq_length
-        # decoder_inputs: bs x seq_length
-        # decoder_masks: bs x seq_length x seq_length
-        # TODO: create encoder mask and decoder mask
-        # encoder_attention_masks = self.get_attention_mask(input_mask)
-        # TODO: do we need attention mask or just left attention mask?
+
         logits = self.network(tokens,
                               input_position,
                               encoder_attention_masks)
         # Get label corresponding to input tokens
         labels = self.slice(input_ids, (0, 1), (self.batch_size, self.len + 1),
                             (1, 1))
-        # Loss
         output = self.loss(logits, labels, input_mask)
         return output
 
@@ -257,7 +235,7 @@ class PanguAlphaTrainOneStepWithLossScaleCell(TrainOneStepWithLossScaleCell):
         self.clip = ClipByGlobalNorm(self.weights, config)
         self.cast = P.Cast()
 
-    def construct(self, input_ids, input_position=None, attention_mask=None, layer_past=None, sens=None):
+    def construct(self, input_ids, input_position=None, attention_mask=None):
         """Defines the computation performed."""
         weights = self.weights
         # Forward process
