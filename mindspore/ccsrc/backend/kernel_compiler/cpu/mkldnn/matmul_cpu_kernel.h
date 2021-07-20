@@ -38,7 +38,7 @@ class MatMulCPUKernel : public MKLCPUKernel {
   void InitTile();
   void InitMatrixA(const float *src_ptr);
   void InitMatrixB(const float *src_ptr);
-  void InitArmKernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape,
+  void InitARMKernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape,
                      const std::vector<size_t> &o_shape);
   void InitX64Kernel(bool trans_a, bool trans_b, const std::vector<size_t> &a_shape, const std::vector<size_t> &b_shape,
                      const std::vector<size_t> &o_shape);

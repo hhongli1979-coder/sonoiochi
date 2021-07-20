@@ -140,6 +140,8 @@ class CPUKernel : public kernel::KernelMod {
 
  protected:
   virtual void InitInputOutputSize(const CNodePtr &kernel_node);
+  void CheckInputsNum(size_t actual_size, size_t expected_size, const std::string &kernel_name);
+  void CheckOutputsNum(size_t actual_size, size_t expected_size, const std::string &kernel_name);
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

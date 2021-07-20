@@ -49,6 +49,18 @@ void CPUKernel::Init(const CNodePtr &kernel_node) {
   InitInputOutputSize(kernel_node);
 }
 
+void CPUKernel::CheckInputsNum(size_t actual_size, size_t expected_size, const std::string &kernel_name){
+  if (actual_size != expected_size) {
+    MS_LOG(EXCEPTION) << kernel_name << " requires " << expected_size << " inputs, but got "<< actual_size;
+  }
+}
+
+void CPUKernel::CheckOutputsNum(size_t actual_size, size_t expected_size, const std::string &kernel_name){
+  if (actual_size != expected_size) {
+    MS_LOG(EXCEPTION) << kernel_name << " should have " << expected_size << " outputs, but got "<< actual_size;
+  }
+}
+
 void CPUKernelUtils::ExpandDimsTo4(std::vector<size_t> *shape) {
   auto len = shape->size();
   if (len < 4) {
