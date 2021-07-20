@@ -244,6 +244,9 @@ class Linear(nn.Dense):
                                      bias_init=bias_init,
                                      has_bias=has_bias,
                                      activation=activation)
+        if activation and not isinstance(activation, str):
+            raise ValueError("Activation can only be str, but found type {}".format(activation))
+        self.act_name = activation
         self.dtype = compute_dtype
         self.cast = P.Cast()
         if has_bias:
@@ -254,7 +257,8 @@ class Linear(nn.Dense):
         else:
             self.matmul = P.MatMul().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp, 1)))
             self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
-
+        if self.activation_flag:
+            getattr(self.activation, self.act_name).shard(((parallel_config.dp, 1, parallel_config.mp),))
     def construct(self, x):
         out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
         x = P.Reshape()(x, (-1, self.in_channels))
@@ -262,8 +266,9 @@ class Linear(nn.Dense):
         x = self.matmul(x, weight)
         x = self.add(x, self.cast(self.bias, self.dtype))
         output = P.Reshape()(x, out_shape)
+        if self.activation_flag:
+            output = self.activation(output)
         return output
-
 
 class FeedForwardLayer(Cell):
     """
@@ -280,6 +285,7 @@ class FeedForwardLayer(Cell):
     def __init__(self, hidden_size,
                  ffn_hidden_size,
                  dropout_rate,
+                 hidden_act='gelu',
                  parallel_config=None):
         super(FeedForwardLayer, self).__init__()
         input_size = hidden_size
@@ -288,20 +294,21 @@ class FeedForwardLayer(Cell):
         self.mapping = Linear(in_channels=input_size,
                               out_channels=output_size,
                               parallel_config=parallel_config,
+                              activation=hidden_act,
                               shard_output=True)
         # Project back to embedding_size
         self.projection = Linear(in_channels=output_size,
                                  out_channels=input_size,
                                  parallel_config=parallel_config,
                                  shard_output=False)
-        self.activation = nn.GELU()
-        self.activation.gelu.shard(((parallel_config.dp, 1, parallel_config.mp),))
+        # self.activation = nn.GELU()
+        # self.activation.gelu.shard(((parallel_config.dp, 1, parallel_config.mp),))
         self.dropout = Dropout(1 - dropout_rate)
         self.dropout.shard(((parallel_config.dp, 1, 1),))
 
     def construct(self, x):
         # [bs, seq_length, expand_ratio*embedding_size]
-        hidden = self.activation(self.mapping(x))
+        hidden = self.mapping(x)
         output = self.projection(hidden)
         # [bs, seq_length, expand_ratio]
         output = self.dropout(output)
@@ -609,6 +616,7 @@ class TransformerEncoderLayer(Cell):
                  attention_dropout_rate=0.1,
                  hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
+                 hidden_act='gelu',
                  parallel_config=None):
         super(TransformerEncoderLayer, self).__init__()
 
@@ -625,6 +633,7 @@ class TransformerEncoderLayer(Cell):
         self.output = FeedForwardLayer(hidden_size=hidden_size,
                                        dropout_rate=hidden_dropout_rate,
                                        ffn_hidden_size=ffn_hidden_size,
+                                       hidden_act=hidden_act,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
@@ -664,7 +673,6 @@ class TransformerDecoderLayer(Cell):
     The Transformer Decoder Block
     Args:
         config(PanguAlphaConfig): the config of network
-        layer_idx: current layer index
     Inputs:
         x: the output of previous layer(input_ids for the first layer)
         attention_mask: the attention mask matrix with shape (batch_size, 1, seq_length, seq_length)
@@ -681,6 +689,7 @@ class TransformerDecoderLayer(Cell):
                  attention_dropout_rate=0.1,
                  hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
+                 hidden_act='gelu',
                  parallel_config=None):
         super(TransformerDecoderLayer, self).__init__()
 
@@ -705,6 +714,7 @@ class TransformerDecoderLayer(Cell):
         self.output = FeedForwardLayer(hidden_size=hidden_size,
                                        dropout_rate=hidden_dropout_rate,
                                        ffn_hidden_size=ffn_hidden_size,
+                                       hidden_act=hidden_act,
                                        parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
@@ -770,6 +780,7 @@ class TransformerEncoder(Cell):
                  attention_dropout_rate,
                  hidden_dropout_rate,
                  parallel_config,
+                 hidden_act='gelu',
                  offset=0):
         super(TransformerEncoder, self).__init__()
         self.num_layers = num_layers
@@ -781,6 +792,7 @@ class TransformerEncoder(Cell):
                                             attention_dropout_rate=attention_dropout_rate,
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
+                                            hidden_act=hidden_act,
                                             parallel_config=parallel_config)
             # TODO: the user can define this
             set_parallel_configure_for_layer(block, layer_id=i, offset=offset,
@@ -812,6 +824,7 @@ class TransformerDecoder(Cell):
                  attention_dropout_rate,
                  hidden_dropout_rate,
                  parallel_config,
+                 hidden_act='gelu',
                  offset=0):
         super(TransformerDecoder, self).__init__()
         self.num_layers = num_layers
@@ -823,6 +836,7 @@ class TransformerDecoder(Cell):
                                             attention_dropout_rate=attention_dropout_rate,
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
+                                            hidden_act=hidden_act,
                                             parallel_config=parallel_config)
 
             # Used for the pipeline's stages setting
@@ -860,6 +874,7 @@ class Transformer(nn.Cell):
                  custom_decoder=None,
                  attention_dropout_rate=0.1,
                  hidden_dropout_rate=0.1,
+                 hidden_act='gelu',
                  parallel_config=ParallelConfig):
         super(Transformer, self).__init__()
 
@@ -872,6 +887,7 @@ class Transformer(nn.Cell):
                                               seq_length=src_seq_length,
                                               attention_dropout_rate=attention_dropout_rate,
                                               hidden_dropout_rate=hidden_dropout_rate,
+                                              hidden_act=hidden_act,
                                               parallel_config=parallel_config)
         else:
             self.encoder = None
@@ -887,6 +903,7 @@ class Transformer(nn.Cell):
                                               seq_length=tgt_seq_length,
                                               attention_dropout_rate=attention_dropout_rate,
                                               hidden_dropout_rate=hidden_dropout_rate,
+                                              hidden_act=hidden_act,
                                               offset=encoder_layers)
         else:
             self.decoder = None
