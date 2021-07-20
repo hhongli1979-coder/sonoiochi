@@ -66,6 +66,7 @@
 #else
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
+#include "common/util/error_manager/error_manager.h"
 #include "toolchain/adx_datadump_server.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
@@ -350,7 +351,7 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
       size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(tensor->data_type());
     }
     if (AnfAlgo::OutputAddrExist(input_node, 0) && TensorNeedSync(input_node, tensor)) {
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
       const std::string &param_name = input_node->fullname_with_scope();
       if (ps::ps_cache_instance.IsHashTable(param_name)) {
         continue;
@@ -1522,6 +1523,20 @@ std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, 
   MS_EXCEPTION_IF_NULL(bucket);
   bucket->Init({compute_stream}, {communication_stream});
   return bucket;
+}
+
+void AscendSession::ReportWarningMessage() {
+  const string &warning_message = ErrorManager::GetInstance().GetWarningMessage();
+  if (!warning_message.empty()) {
+    MS_LOG(WARNING) << "Ascend warning message:\n" << warning_message;
+  }
+}
+
+void AscendSession::ReportErrorMessage() {
+  const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+  if (!error_message.empty()) {
+    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+  }
 }
 }  // namespace session
 }  // namespace mindspore

@@ -2,28 +2,27 @@
 
 <!--TOC -->
 
-- [Graph Attention Networks Description](#graph-attention-networks-description)
-- [Model architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Features](#features)
-    - [Mixed Precision](#mixed-precision)
-- [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
+- [Contents](#contents)
+    - [Graph Attention Networks Description](#graph-attention-networks-description)
+    - [Model architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Features](#features)
+        - [Mixed Precision](#mixed-precision)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
     - [Script and Sample Code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
-    - [Training](#training)
+        - [Training](#training)
     - [Inference Process](#inference-process)
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
-- [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
-- [Description of random situation](#description-of-random-situation)
-- [ModelZoo Homepage](#modelzoo-homepage)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+    - [Description of random situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 <!--TOC -->
 
@@ -100,8 +99,8 @@ To ultilize the strong computation power of Ascend chip, and accelerate the trai
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below:
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -273,8 +272,8 @@ test acc=0.84199995
 | Parameter                            | GAT                                       |
 | ------------------------------------ | ----------------------------------------- |
 | Resource                             | Ascend 910; OS Euler2.8                                 |
-| uploaded Date                        | 06/16/2020(month/day/year)                |
-| MindSpore Version                    | 1.0.0                              |
+| uploaded Date                        | 07/05/2021(month/day/year)                |
+| MindSpore Version                    | 1.3.0                              |
 | Dataset                              | Cora/Citeseer                             |
 | Training Parameter                   | epoch=200                                 |
 | Optimizer                            | Adam                                      |

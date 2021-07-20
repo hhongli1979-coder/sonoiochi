@@ -29,7 +29,7 @@
 
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
-constexpr auto kModelOptionMaliGpuEnableFP16 = "mindspore.option.mali_gpu.enable_fp16";
+constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
 constexpr auto kModelOptionKirinNpuFrequency = "mindspore.option.kirin_npu.frequency";
 constexpr auto kModelOptionProvider = "mindspore.option.provider";
 constexpr auto kModelOptionProviderDevice = "mindspore.option.provider.device";
@@ -39,7 +39,7 @@ struct Context::Data {
   int32_t thread_num = 2;
   bool enable_parallel_ = false;
   std::vector<int32_t> affinity_core_list_;
-  int affinity_mode_ = 2;
+  int affinity_mode_ = 0;
   std::shared_ptr<Delegate> delegate = nullptr;
 };
 
@@ -80,6 +80,7 @@ void Context::SetThreadNum(int32_t thread_num) {
   }
   data_->thread_num = thread_num;
 }
+
 int32_t Context::GetThreadNum() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -111,9 +112,9 @@ void Context::SetThreadAffinity(int mode) {
     return;
   }
   data_->affinity_mode_ = mode;
-
   return;
 }
+
 int Context::GetThreadAffinityMode() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -131,6 +132,7 @@ void Context::SetThreadAffinity(const std::vector<int> &core_list) {
 
   return;
 }
+
 std::vector<int32_t> Context::GetThreadAffinityCoreList() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -221,6 +223,7 @@ void CPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   }
   data_->params[kModelOptionCpuEnableFP16] = is_fp16;
 }
+
 bool CPUDeviceInfo::GetEnableFP16() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -229,19 +232,19 @@ bool CPUDeviceInfo::GetEnableFP16() const {
   return GetValue<bool>(data_, kModelOptionCpuEnableFP16);
 }
 
-void MaliGPUDeviceInfo::SetEnableFP16(bool is_fp16) {
+void GPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionMaliGpuEnableFP16] = is_fp16;
+  data_->params[kModelOptionGPUEnableFP16] = is_fp16;
 }
-bool MaliGPUDeviceInfo::GetEnableFP16() const {
+bool GPUDeviceInfo::GetEnableFP16() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return false;
   }
-  return GetValue<bool>(data_, kModelOptionMaliGpuEnableFP16);
+  return GetValue<bool>(data_, kModelOptionGPUEnableFP16);
 }
 
 void KirinNPUDeviceInfo::SetFrequency(int frequency) {
@@ -251,6 +254,7 @@ void KirinNPUDeviceInfo::SetFrequency(int frequency) {
   }
   data_->params[kModelOptionKirinNpuFrequency] = frequency;
 }
+
 int KirinNPUDeviceInfo::GetFrequency() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -259,16 +263,25 @@ int KirinNPUDeviceInfo::GetFrequency() const {
   return GetValue<int>(data_, kModelOptionKirinNpuFrequency);
 }
 
-void NvidiaGPUDeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
-uint32_t NvidiaGPUDeviceInfo::GetDeviceID() const {
+void GPUDeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
+uint32_t GPUDeviceInfo::GetDeviceID() const {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return 0;
 }
 
-void NvidiaGPUDeviceInfo::SetGpuTrtInferMode(bool gpu_trt_infer_mode) { MS_LOG(ERROR) << "Unsupported Feature."; }
-bool NvidiaGPUDeviceInfo::GetGpuTrtInferMode() const {
+void GPUDeviceInfo::SetGpuTrtInferMode(bool gpu_trt_infer_mode) { MS_LOG(ERROR) << "Unsupported Feature."; }
+bool GPUDeviceInfo::GetGpuTrtInferMode() const {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return false;
+}
+
+void GPUDeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+}
+std::vector<char> GPUDeviceInfo::GetPrecisionModeChar() const {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  std::vector<char> ret;
+  return ret;
 }
 
 void Ascend910DeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
@@ -366,4 +379,12 @@ enum DataType Ascend310DeviceInfo::GetOutputType() const {
   return DataType::kTypeUnknown;
 }
 
+void Ascend310DeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+}
+std::vector<char> Ascend310DeviceInfo::GetBufferOptimizeModeChar() const {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  std::vector<char> ret;
+  return ret;
+}
 }  // namespace mindspore

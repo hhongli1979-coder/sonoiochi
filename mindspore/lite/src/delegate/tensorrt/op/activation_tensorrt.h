@@ -32,6 +32,13 @@ class ActivationTensorRT : public TensorRTOp {
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
+
+  static nvinfer1::IActivationLayer *AddActivation(nvinfer1::INetworkDefinition *network,
+                                                   schema::ActivationType activation_type, float alpha,
+                                                   nvinfer1::ITensor *trt_in_tensor);
+
+ private:
+  nvinfer1::ActivationType action_code_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ACTIVATION_TENSORRT_H_

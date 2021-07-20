@@ -29,8 +29,6 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <string>
 #include <functional>
 
@@ -196,7 +194,7 @@ std::string HttpMessageHandler::GetUriQuery() const {
   return std::string(query);
 }
 
-std::string HttpMessageHandler::GetUriFragment() {
+std::string HttpMessageHandler::GetUriFragment() const {
   MS_EXCEPTION_IF_NULL(event_uri_);
   const char *fragment = evhttp_uri_get_fragment(event_uri_);
   MS_EXCEPTION_IF_NULL(fragment);

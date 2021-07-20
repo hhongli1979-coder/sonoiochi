@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.14)
 project(Lite)
 
 set(BUILD_LITE "on")
-
+add_compile_definitions(ENABLE_MSLITE)
 if(TOOLCHAIN_NAME STREQUAL "himix200")
   set(TARGET_HIMIX200 on)
   add_compile_definitions(SUPPORT_NNIE)
@@ -155,6 +155,7 @@ set(BUILD_MINDDATA "lite_cv" CACHE STRING "off, lite, lite_cv, wrapper or full")
 
 if(SUPPORT_NPU)
     set(DDK_PATH "$ENV{HWHIAI_DDK}/ddk/ai_ddk_lib")
+    set(DDK_INCLUDE_PATH "$ENV{HWHIAI_DDK}/ddk/ai_ddk_lib/include")
     if(PLATFORM_ARM64)
         set(DDK_LIB_PATH ${DDK_PATH}/lib64)
     elseif(PLATFORM_ARM32)

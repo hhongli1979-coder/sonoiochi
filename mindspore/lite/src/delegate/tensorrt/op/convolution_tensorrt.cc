@@ -15,8 +15,8 @@
  */
 
 #include "src/delegate/tensorrt/op/convolution_tensorrt.h"
+#include "src/delegate/tensorrt/op/activation_tensorrt.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
-#include "nnacl/pack.h"
 
 namespace mindspore::lite {
 int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive,
@@ -58,42 +58,20 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
 
-  nvinfer1::Dims kernelSize{};
   auto kernel_size = conv_op->kernel_size();
   if (kernel_size == nullptr) {
     MS_LOG(ERROR) << "kernel_size is null";
     return RET_ERROR;
   }
-  kernelSize.nbDims = static_cast<int>(kernel_size->size());
-  for (int i = 0; i < kernelSize.nbDims; i++) {
-    kernelSize.d[i] = kernel_size->Get(i);
-  }
+  nvinfer1::Dims kernelSize = lite::ConvertCudaDims(std::vector<int64_t>(kernel_size->begin(), kernel_size->end()));
 
   // transpose weight
-  auto weight_tensor = in_tensors_[1];
-  nvinfer1::Weights kernelWeights{};
-  kernelWeights.count = weight_tensor.ElementNum();
-  if (lite::ConvertDataType(weight_tensor.DataType()) != nvinfer1::DataType::kFLOAT) {
-    MS_LOG(WARNING) << "kernelWeights data type is not float";
-  }
-  kernelWeights.type = nvinfer1::DataType::kFLOAT;
-  auto weight_shape = weight_tensor.Shape();
-  float *src_val = reinterpret_cast<float *>(weight_tensor.MutableData());
-  pack_weight_ = reinterpret_cast<float *>(malloc(weight_tensor.ElementNum() * sizeof(float)));
-  if (pack_weight_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
-  }
-  PackNHWCToNCHWFp32(src_val, pack_weight_, weight_shape[0], weight_shape[1] * weight_shape[2], weight_shape[3], 0, 0);
-  kernelWeights.values = pack_weight_;
+  nvinfer1::Weights kernelWeights = lite::TransposeWeight(in_tensors_[1], &pack_weight_);
 
   // bias
   nvinfer1::Weights biasWeights{};
   if (in_tensors_.size() >= 3) {
-    auto bias_tensor = in_tensors_[2];
-    biasWeights.type = ConvertDataType(bias_tensor.DataType());
-    biasWeights.values = bias_tensor.MutableData();
-    biasWeights.count = bias_tensor.ElementNum();
+    biasWeights = lite::ConvertWeight(in_tensors_[2]);
   } else {
     biasWeights.type = nvinfer1::DataType::kFLOAT;
     biasWeights.count = 0;
@@ -116,26 +94,14 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   nvinfer1::ILayer *activation_layer = nullptr;
   if (conv_op->activation_type() == schema::ActivationType::ActivationType_NO_ACTIVATION) {
     activation_layer = conv_layer;
-  } else if (conv_op->activation_type() == schema::ActivationType::ActivationType_RELU) {
-    activation_layer = network->addActivation(*conv_layer->getOutput(0), nvinfer1::ActivationType::kRELU);
+  } else {
+    activation_layer =
+      ActivationTensorRT::AddActivation(network, conv_op->activation_type(), 0, conv_layer->getOutput(0));
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
     }
-    activation_layer->setName((op_name_ + "_relu").c_str());
-  } else if (conv_op->activation_type() == schema::ActivationType::ActivationType_RELU6) {
-    auto activation = network->addActivation(*conv_layer->getOutput(0), nvinfer1::ActivationType::kCLIP);
-    if (activation == nullptr) {
-      MS_LOG(ERROR) << "addActivation for conv failed";
-      return RET_ERROR;
-    }
-    activation_layer->setName((op_name_ + "_relu6").c_str());
-    activation->setAlpha(0);
-    activation->setBeta(6);
-    activation_layer = activation;
-  } else {
-    MS_LOG(DEBUG) << "Unsupported op action type for conv TensorRT: " << conv_op->activation_type();
-    return RET_ERROR;
+    activation_layer->setName((op_name_ + "_activation").c_str());
   }
 
   // transpose: NCHW->NHWC

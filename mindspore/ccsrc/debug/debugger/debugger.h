@@ -170,8 +170,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // check if dump using debugger backend is enabled
   bool CheckDebuggerDumpEnabled() const;
 
-  bool CheckDatasetGraph(const KernelGraphPtr &graph_ptr);
-
  private:
   // private constructor for singleton
   Debugger();
@@ -180,8 +178,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // instantiate class members
   // read env variable for grpc client
   void EnableDebugger();
-
-  void SetOpOverflowBinPath(uint32_t graph_id);
 
   // check if debugger enabled
   bool CheckDebuggerEnabled() const;

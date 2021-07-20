@@ -12,8 +12,8 @@
         - [General Distill](#general-distill)
         - [Task Distill](#task-distill)
     - [Options and Parameters](#options-and-parameters)
-        - [Options:](#options)
-        - [Parameters:](#parameters)
+        - [Options](#options)
+        - [Parameters](#parameters)
     - [Training Process](#training-process)
         - [Training](#training)
             - [running on Ascend](#running-on-ascend)
@@ -66,8 +66,8 @@ The backbone structure of TinyBERT is transformer, the transformer contains four
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -100,7 +100,7 @@ The backbone structure of TinyBERT is transformer, the transformer contains four
     Please follow the instructions in the link below:
     https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
 
-    For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/doc/programming_guide/en/master/dataset_loading.html#tfrecord) format.
+    For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/docs/programming_guide/en/master/dataset_loading.html#tfrecord) format.
 
     ```text
     For general task, schema file contains ["input_ids", "input_mask", "segment_ids"].
@@ -557,8 +557,8 @@ Inference result is saved in current path, you can find result like this in acc.
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | Model Version              | TinyBERT                                                   | TinyBERT                           |
 | Resource                   |Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8           | NV SMX2 V100-32G, cpu:2.10GHz 64cores,  memory:251G         |
-| uploaded Date              | 08/20/2020                                                 | 08/24/2020                |
-| MindSpore Version          | 1.0.0                                                      | 1.0.0                     |
+| uploaded Date              | 07/05/2021                                                 | 07/05/2021                |
+| MindSpore Version          | 1.3.0                                                      | 1.3.0                     |
 | Dataset                    | en-wiki-128                                                | en-wiki-128               |
 | Training Parameters        | src/gd_config.yaml                                           | src/gd_config.yaml          |
 | Optimizer                  | AdamWeightDecay                                            | AdamWeightDecay           |
@@ -577,8 +577,8 @@ Inference result is saved in current path, you can find result like this in acc.
 | -------------------------- | ----------------------------- | ------------------------- |
 | Model Version              |                               |                           |
 | Resource                   | Ascend 910; OS Euler2.8                      | NV SMX2 V100-32G          |
-| uploaded Date              | 08/20/2020                    | 08/24/2020                |
-| MindSpore Version          | 1.0.0                         | 1.0.0                     |
+| uploaded Date              | 07/05/2021                    | 07/05/2021                |
+| MindSpore Version          | 1.3.0                         | 1.3.0                     |
 | Dataset                    | SST-2,                        | SST-2                     |
 | batch_size                 | 32                            | 32                        |
 | Accuracy                   | 0.902777                      | 0.9086                    |

@@ -55,7 +55,7 @@ rm -rf ./train_single
 mkdir ./train_single
 cp -r ../src ./train_single
 cp ../train.py ./train_single
-cp ../*.yaml ./train_single
+cp -r ../config ./train_single
 echo "start training for rank $RANK_ID, device $DEVICE_ID, $dataset_type"
 cd ./train_single || exit
 python ./train.py --dataset_name=$dataset_type --train_data_dir=$train_data_dir> ./train.log 2>&1 &

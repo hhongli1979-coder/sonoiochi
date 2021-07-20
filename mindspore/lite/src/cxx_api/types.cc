@@ -22,6 +22,7 @@
 #include "include/api/dual_abi_helper.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "src/common/log_adapter.h"
+#include "include/version.h"
 
 namespace mindspore {
 namespace {
@@ -122,6 +123,12 @@ MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType
     return nullptr;
   }
   return ms_tensor;
+}
+
+MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType type,
+                                    const std::vector<int64_t> &shape, const void *data, size_t data_len) noexcept {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return nullptr;
 }
 
 MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &inputs) {
@@ -345,4 +352,7 @@ bool Buffer::SetData(const void *data, size_t data_len) {
   MS_LOG(ERROR) << "Unsupported feature.";
   return false;
 }
+
+std::vector<char> CharVersion() { return StringToChar(lite::Version()); }
+
 }  // namespace mindspore

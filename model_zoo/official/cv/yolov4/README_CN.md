@@ -1,5 +1,6 @@
 # 目录
 
+- [目录](#目录)
 - [YOLOv4说明](#yolov4说明)
 - [模型架构](#模型架构)
 - [预训练模型](#预训练模型)
@@ -7,18 +8,25 @@
 - [环境要求](#环境要求)
 - [快速入门](#快速入门)
 - [脚本说明](#脚本说明)
-- [脚本和示例代码](#脚本和示例代码)
+    - [脚本和示例代码](#脚本和示例代码)
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
         - [训练](#训练)
+        - [分布式训练](#分布式训练)
+        - [迁移学习](#迁移学习)
     - [评估过程](#评估过程)
-        - [评估](#评估)
+        - [验证](#验证)
+        - [Test-dev](#test-dev)
     - [转换过程](#转换过程)
         - [转换](#转换)
+    - [推理过程](#推理过程)
+        - [用法](#用法)
+        - [结果](#结果)
 - [模型说明](#模型说明)
     - [性能](#性能)
         - [评估性能](#评估性能)
         - [推理性能](#推理性能)
+- [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#modelzoo主页)
 
 # [YOLOv4说明](#目录)
@@ -77,8 +85,8 @@ YOLOv4需要CSPDarknet53主干来提取图像特征进行检测。 您可以从�
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 更多关于Mindspore的信息，请查看以下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # [快速入门](#目录)
 

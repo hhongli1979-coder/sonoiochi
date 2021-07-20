@@ -47,7 +47,7 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -1360,7 +1360,7 @@ void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &dist
     InsertMirrorOps(root, mirror_ops, node);
   }
   // insert virtual div op
-  if (!virtual_div_op.empty() && is_loss_cnode) {
+  if (!virtual_div_op.empty() && is_loss_cnode && IsLastStage()) {
     MS_LOG(INFO) << "insert virtual div op for " << distribute_operator->name();
     InsertVirtualDivOp(virtual_div_op, node);
   }

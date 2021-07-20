@@ -50,6 +50,20 @@ bool KernelBuildClient::AkgStart(int process_num, int wait_time) {
   return true;
 }
 
+bool KernelBuildClient::AkgSendAttr(const std::string &attr) {
+  auto res = SendRequest(kAkgAttr);
+  if (res != kAck) {
+    MS_LOG(ERROR) << "AKG/ATTR failed, res: " << res;
+    return false;
+  }
+  res = SendRequest(attr);
+  if (res != kAck) {
+    MS_LOG(ERROR) << "AKG/ATTR.. responds failed, res: " << res << ", when sending [" << attr << "]";
+    return false;
+  }
+  return true;
+}
+
 bool KernelBuildClient::AkgSendData(const std::vector<std::string> &jsons) {
   auto res = SendRequest(kAkgData);
   if (res != kAck) {
@@ -112,6 +126,21 @@ int AscendKernelBuildClient::TbeStart(const std::string &json, const std::string
   }
   // Return task id.
   return std::stoi(res);
+}
+
+std::string AscendKernelBuildClient::TbeSendJob(const std::string &json) {
+  auto res = SendRequest(kTbeJob);
+  if (res != kAck) {
+    MS_LOG(ERROR) << "Send TBE job failed, res: " << res;
+    return "";
+  }
+  // Send the json data.
+  res = SendRequest(json);
+  if (res == kFailed) {
+    MS_LOG(ERROR) << "Send TBE job json failed, res: " << res;
+    return "";
+  }
+  return res;
 }
 
 bool AscendKernelBuildClient::TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result) {

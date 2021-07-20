@@ -30,7 +30,6 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/string/*.cc
         )
-list(REMOVE_ITEM KERNEL_OP_SRC ${LITE_DIR}/src/runtime/kernel/arm/base/random_standard_normal.cc)
 
 if(NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
@@ -76,10 +75,21 @@ add_definitions(-DENABLE_V0)
 
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
 file(GLOB CXX_SRC
-        ${LITE_DIR}/src/cxx_api/*.cc
-        ${LITE_DIR}/src/cxx_api/graph/*.cc
-        ${LITE_DIR}/src/cxx_api/model/*.cc
-        ${LITE_DIR}/src/cxx_api/tensor/*.cc)
+            ${LITE_DIR}/src/cxx_api/*.cc
+            ${LITE_DIR}/src/cxx_api/graph/*.cc
+            ${LITE_DIR}/src/cxx_api/model/*.cc
+            ${LITE_DIR}/src/cxx_api/tensor/*.cc
+            )
+
+    file(GLOB CXX_API_TRAIN_SRCS
+            ${LITE_DIR}/src/cxx_api/train/*.cc
+            ${LITE_DIR}/src/cxx_api/metrics/*.cc
+            ${LITE_DIR}/src/cxx_api/callback/*.cc
+            )
+file(GLOB TRAIN_SRCS
+            ${LITE_DIR}/src/train/*.cc
+            )
+
 if(MSLITE_ENABLE_CONVERTER)
     set(OPS_SRC ${OPS_SRC})
 endif()
@@ -120,6 +130,8 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/errorcode.cc
         ${LITE_DIR}/src/cpu_info.cc
         ${LITE_DIR}/tools/common/flag_parser.cc
+        ${LITE_DIR}/src/train/train_populate_parameter.cc
+        ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
         )
 
 file(GLOB KERNEL_REG_SRC ${LITE_DIR}/src/registry/*.cc)
@@ -128,6 +140,9 @@ set(TEST_LITE_SRC ${TEST_LITE_SRC} ${KERNEL_REG_SRC})
 if(MSLITE_ENABLE_TOOLS)
     set(TEST_LITE_SRC
         ${TEST_LITE_SRC}
+        ${LITE_DIR}/tools/benchmark/run_benchmark.cc
+        ${LITE_DIR}/tools/benchmark/benchmark_base.cc
+        ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
         ${LITE_DIR}/tools/benchmark/benchmark.cc
         ${LITE_DIR}/test/st/benchmark_test.cc
         )
@@ -279,19 +294,9 @@ endif()
 if(SUPPORT_TRAIN)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
-            ${LITE_DIR}/src/train/train_populate_parameter.cc
-            ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
-            ${LITE_DIR}/src/train/train_session.cc
-            ${LITE_DIR}/src/train/train_export.cc
-            ${LITE_DIR}/src/train/train_utils.cc
-            ${LITE_DIR}/src/train/transfer_session.cc
+            ${CXX_API_TRAIN_SRCS}
+            ${TRAIN_SRCS}
             ${LITE_DIR}/tools/common/storage.cc
-            )
-else()
-    set(TEST_LITE_SRC
-            ${TEST_LITE_SRC}
-            ${LITE_DIR}/src/train/train_populate_parameter.cc
-            ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
             )
 endif()
 ### test src
@@ -305,6 +310,7 @@ file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
 
 file(GLOB_RECURSE TEST_CASE_KERNEL_TRAIN_SRC
         ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/cxx_api/*.cc
         )
 
 set(TEST_SRC
@@ -346,12 +352,6 @@ if(SUPPORT_TRAIN)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_CASE_KERNEL_TRAIN_SRC}
-            ${TEST_DIR}/ut/src/infer_test.cc  # temporary
-            )
-else()
-    set(TEST_SRC
-            ${TEST_SRC}
-            ${TEST_DIR}/ut/src/infer_test.cc
             )
 endif()
 
@@ -386,18 +386,20 @@ if(ENABLE_FP16 AND SUPPORT_TRAIN)
     list(APPEND TEST_SRC ${TEST_CASE_KERNEL_FP16_SRC_GRAD})
 endif()
 
+file(GLOB_RECURSE API_SRC ${LITE_DI}/src/cxx_api/*.cc)
+set(TEST_SRC ${TEST_SRC} ${API_SRC})
 add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src)
 
 if(SUPPORT_TRAIN)
     add_dependencies(lite-test fbs_inner_src)
+    target_link_libraries(lite-test minddata-lite)
 endif()
 
 target_link_libraries(lite-test
         nnacl_mid
         dl
         mindspore::gtest
-        cpu_kernel_random_standard_normal
         )
 
 if(PLATFORM_ARM AND ENABLE_FP16)
