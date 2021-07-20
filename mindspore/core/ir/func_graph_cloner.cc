@@ -295,7 +295,7 @@ ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodeP
   if (is_add) {
     func_graph->add_parameter(param);
   }
-  repl_node_[param] = node;
+  repl_new_param_to_old_node_[param] = node;
   repl_map_node_[func_graph][node] = param;
   return param;
 }
@@ -305,8 +305,9 @@ void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList 
   AnfNodePtrList parameters;
   std::unordered_set<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
-    auto iter = repl_node_.find(param);
-    if (iter != repl_node_.end()) {
+    auto iter = repl_new_param_to_old_node_.find(param);
+    if (iter != repl_new_param_to_old_node_.end()) {
+      // This param is a cloned one;
       (void)old_params.insert(iter->second);
       parameters.push_back(param);
     } else {
@@ -318,27 +319,32 @@ void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList 
   CloneInfo item = todo_.back();
   auto lift_top_func_graph = item.origin;
   for (auto &param : params) {
-    auto old_param = repl_node_[param];
+    auto old_param = repl_new_param_to_old_node_[param];
+    // It's my CNode;
     if (old_param->isa<CNode>() && old_param->func_graph() == func_graph) {
-      repl_node_[old_param] = old_param;
+      repl_input_arg_to_old_node_[old_param] = old_param;
       repl_map_node_[func_graph][old_param] = old_param;
       input_params->push_back(old_param);
       continue;
     }
+    // It's my formal parameter or a fv also used by me.
     if (old_params.find(old_param) != old_params.end()) {
       new_param = repl_map_node_[func_graph][old_param];
+      repl_input_arg_to_old_node_[new_param] = old_param;
       input_params->push_back(new_param);
       continue;
     }
     if (lift_top_func_graph == func_graph) {
       // Don't lift parameter from used_graphs to my parameter if I am the top;
-      repl_node_[old_param] = old_param;
+      repl_input_arg_to_old_node_[old_param] = old_param;
       input_params->push_back(old_param);
       MS_LOG(DEBUG) << "Bypass param: " << old_param->ToString()
                     << " for top_func_graph: " << lift_top_func_graph->ToString();
       continue;
     }
+    // Else progagate the parameter of the used func graph to me.
     new_param = AddParameter(func_graph, old_param, false);
+    repl_input_arg_to_old_node_[new_param] = old_param;
     parameters.push_back(new_param);
     lift_params->push_back(new_param);
     input_params->push_back(new_param);
@@ -378,14 +384,14 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
 void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs, size_t arg_start_index) {
   std::unordered_set<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
-    (void)old_params.insert(repl_node_[param]);
+    (void)old_params.insert(repl_new_param_to_old_node_[param]);
   }
   std::unordered_set<AnfNodePtr> new_params;
   AnfNodePtrList parameters;
   // Ignore the 1st and 2nd param of inputs(such as. partial graph)
   for (size_t i = arg_start_index; i < inputs.size(); ++i) {
     auto input = inputs[i];
-    auto param = repl_node_[input];
+    auto param = repl_input_arg_to_old_node_[input];
     if (old_params.find(param) != old_params.end()) {
       auto new_param = repl_map_node_[func_graph][param];
       parameters.push_back(new_param);
