@@ -342,6 +342,11 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
       tensor.Wait();
     }
     tensor.data_sync();
+
+    // Release device address of graph output tensor.
+    if (tensor.need_release_device_mem()) {
+      const_cast<Tensor &>(tensor).set_device_address(nullptr);
+    }
   }
   return AsNumpy(tensor);
 }
@@ -415,19 +420,19 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                   return TensorPy::MakeTensor(input, type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)
-                           .def(py::init([](py::float_ input, const TypePtr &type_ptr) {
+                           .def(py::init([](const py::float_ input, const TypePtr &type_ptr) {
                                   return TensorPy::MakeTensor(py::array(input), type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)
-                           .def(py::init([](py::int_ input, const TypePtr &type_ptr) {
+                           .def(py::init([](const py::int_ input, const TypePtr &type_ptr) {
                                   return TensorPy::MakeTensor(py::array(input), type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)
-                           .def(py::init([](py::list input, const TypePtr &type_ptr) {
+                           .def(py::init([](const py::list &input, const TypePtr &type_ptr) {
                                   return TensorPy::MakeTensor(py::array(input), type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)
-                           .def(py::init([](py::tuple input, const TypePtr &type_ptr) {
+                           .def(py::init([](const py::tuple &input, const TypePtr &type_ptr) {
                                   return TensorPy::MakeTensor(py::array(input), type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)

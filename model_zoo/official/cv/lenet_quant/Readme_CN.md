@@ -3,23 +3,25 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [LeNet描述](#lenet描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-    - [训练过程](#训练过程)
-        - [训练](#训练)
-    - [评估过程](#评估过程)
-        - [评估](#评估)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [评估性能](#评估性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [LeNet描述](#lenet描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+        - [训练过程](#训练过程)
+            - [训练](#训练)
+        - [评估过程](#评估过程)
+            - [评估](#评估)
+        - [模型导出](#模型导出)
+        - [Ascend 310推理](#ascend-310推理)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [评估性能](#评估性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -65,8 +67,8 @@ LeNet非常简单，包含5层，由2个卷积层和3个全连接层组成。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/r1.3/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/r1.3/index.html)
 
 ## 快速入门
 
@@ -198,8 +200,8 @@ bash run_infer_310.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH] [DEVICE_ID]
 | 参数                  | LeNet                                                       |
 | -------------------------- | ----------------------------------------------------------- |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8                  |
-| 上传日期              | 2020-06-09                                 |
-| MindSpore版本          | 0.5.0-beta                                                  |
+| 上传日期              | 2021-07-05                                 |
+| MindSpore版本          | 1.3.0                                                       |
 | 数据集                    | MNIST                                                       |
 | 训练参数        | epoch=10, steps=937, batch_size = 64, lr=0.01               |
 | 优化器                  | Momentum                                                    |

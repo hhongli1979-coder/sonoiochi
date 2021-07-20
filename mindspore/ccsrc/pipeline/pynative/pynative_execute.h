@@ -181,7 +181,7 @@ class GradExecutor {
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
   AnfNodePtr GetInput(const py::object &obj, bool op_mask);
   std::string GetCellId(const py::object &obj, const py::args &args);
-  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info);
+  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info, const py::object &ret);
   bool need_construct_graph() const { return !cell_stack_.empty() && grad_flag_; }
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const AnfNodePtr &cnode);
   void DoOpGrad(const OpExecInfoPtr &op_exec_info, const AnfNodePtr &node, const py::object &op_out);
@@ -216,7 +216,7 @@ class GradExecutor {
 
   FuncGraphPtr GetDfbuilder(const std::string &cell_id = "");
   pipeline::ResourcePtr GetResource(const std::string &cell_id = "");
-  bool IsCellObjIdEq(const std::string &l_cell_id, const std::string &r_cell_id);
+  bool IsCellObjIdEq(const std::string &l_cell_id, const std::string &r_cell_id) const;
   bool IsBpropGraph(const std::string &cell_id);
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled);
   void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
@@ -250,8 +250,7 @@ class GradExecutor {
                                 const std::vector<int64_t> &index) {
     top_cell()->graph_info_map()[g]->node_map[id] = std::make_pair(node, index);
   }
-  void CreateMakeTupleNodeForMultiOut(const std::string &cell_id, const FuncGraphPtr &curr_g, const py::object &out,
-                                      const std::string &out_id);
+  void CreateMakeTupleNodeForMultiOut(const FuncGraphPtr &curr_g, const py::object &out, const std::string &out_id);
   void DoGradForCustomBprop(const py::object &cell, const py::object &out, const py::args &args);
 
  private:

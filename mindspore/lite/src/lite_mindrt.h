@@ -78,7 +78,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 
  protected:
   void SetInputShape();
-  int SetInputData();
+  int InitInputData();
   void SetOutputData(OpContext<Tensor> *context);
   void AsyncOutput(OpContext<Tensor> *context);
   int CompileArrowThroughPartialCall();
@@ -97,8 +97,11 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   void MoveTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
   void MoveTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
   void MoveInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void CopyInputData(Tensor *dst_tensor, Tensor *src_tensor);
+  void SetInputData(Tensor *dst_tensor, Tensor *src_tensor);
   int CastInputData(Tensor *dst_tensor, Tensor *src_tensor);
+  bool NeedCastData(Tensor *dst_tensor, Tensor *src_tensor);
+  int CastTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
+  int CastTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
 
  private:
   kernel::LiteKernel *partial_node_ = nullptr;
@@ -147,6 +150,7 @@ class LiteSwitchOpActor : public LiteOpActor {
 int MindrtInit();
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &);
 
+static std::atomic_int64_t actor_count = 0;
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels,
                                                         const lite::InnerContext *ctx);
 }  // namespace mindspore::lite

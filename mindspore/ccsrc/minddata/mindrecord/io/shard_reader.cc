@@ -423,6 +423,8 @@ MSRStatus ShardReader::ReadAllRowsInShard(int shard_id, const std::string &sql, 
   auto realpath = Common::GetRealPath(file_name);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file_name;
+    sqlite3_free(errmsg);
+    sqlite3_close(db);
     return FAILED;
   }
 
@@ -431,6 +433,8 @@ MSRStatus ShardReader::ReadAllRowsInShard(int shard_id, const std::string &sql, 
     fs->open(realpath.value(), std::ios::in | std::ios::binary);
     if (!fs->good()) {
       MS_LOG(ERROR) << "Invalid file, failed to open file: " << file_name;
+      sqlite3_free(errmsg);
+      sqlite3_close(db);
       return FAILED;
     }
   }
@@ -1320,8 +1324,7 @@ TASK_RETURN_CONTENT ShardReader::ConsumerOneTask(int task_id, uint32_t consumer_
   uint32_t blob_end = 0;
   json var_fields;
   // Pick up task from task list
-  ShardTask task;
-  task = tasks_.GetTaskByID(task_id);
+  ShardTask task = tasks_.GetTaskByID(task_id);
 
   // check task type
   auto task_type = std::get<0>(task);

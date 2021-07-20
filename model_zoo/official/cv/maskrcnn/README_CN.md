@@ -8,6 +8,7 @@
 - [数据集](#数据集)
 - [环境要求](#环境要求)
 - [快速入门](#快速入门)
+- [在docker上运行](#在docker上运行)
 - [脚本说明](#脚本说明)
     - [脚本和样例代码](#脚本和样例代码)
     - [脚本参数](#脚本参数)
@@ -20,12 +21,16 @@
     - [评估过程](#评估过程)
         - [评估](#评估)
         - [评估结果](#评估结果)
+    - [模型导出](#模型导出)
+    - [推理过程](#推理过程)
+        - [使用方法](#使用方法)
+        - [结果](#结果)
 - [模型说明](#模型说明)
     - [性能](#性能)
         - [训练性能](#训练性能)
         - [评估性能](#评估性能)
 - [随机情况说明](#随机情况说明)
-- [ModelZoo首页](#modelzoo首页)
+- [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -61,8 +66,8 @@ MaskRCNN是一个两级目标检测网络，作为FasterRCNN的扩展模型，�
 - 获取基础镜像
     - [Ascend Hub](ascend.huawei.com/ascendhub/#/home)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/r1.3/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/r1.3/index.html)
 
 - 第三方库
 
@@ -517,7 +522,7 @@ bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
 
 ## 训练过程
 
-- 在`config.py`中设置配置项，包括loss_scale、学习率和网络超参。单击[此处](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html)获取更多数据集相关信息.
+- 在`config.py`中设置配置项，包括loss_scale、学习率和网络超参。单击[此处](https://www.mindspore.cn/docs/programming_guide/zh-CN/r1.3/dataset_sample.html)获取更多数据集相关信息.
 
 ### 训练
 
@@ -701,8 +706,8 @@ Accumulating evaluation results...
 | -------------------   | --------------------------------------------------------- |
 | 模型版本              | V1                                                        |
 | 资源                  | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8              |
-| 上传日期              | 2020-08-01                                                |
-| MindSpore版本         | 0.6.0-alpha                                               |
+| 上传日期              | 2021-07-05                                                |
+| MindSpore版本         | 1.3.0                                                     |
 | 数据集                | COCO2017                                                  |
 | 训练参数              | epoch=12，batch_size=2                                    |
 | 优化器                | SGD                                                       |
@@ -718,8 +723,8 @@ Accumulating evaluation results...
 | --------------------- | ----------------------------- |
 | 模型版本              | V1                            |
 | 资源                  | Ascend 910；系统 Euler2.8                    |
-| 上传日期              | 2020-08-01                    |
-| MindSpore版本         | 0.6.0-alpha                   |
+| 上传日期              | 2021-07-05                    |
+| MindSpore版本         | 1.3.0                         |
 | 数据集                | COCO2017                      |
 | 批次大小              | 2                             |
 | 输出                  | mAP                           |
