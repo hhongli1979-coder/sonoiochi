@@ -40,36 +40,36 @@ class LstmTestNet(nn.Cell):
 
 test_case_cell_ops = [
     ('lstm1_with_bias', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=True, batch_first=False, bidirectional=False),
-        'input_shape': [[5, 3, 10], [2, 3, 12], [2, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=True, batch_first=False, bidirectional=False),
+        'input_shape': [[5, 3, 10], [2, 3, 16], [2, 3, 16]],
         'output_shape': [[5, 3, 12], [2, 3, 12], [2, 3, 12]]}),
     ('lstm2_without_bias', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=False, batch_first=False, bidirectional=False),
-        'input_shape': [[5, 3, 10], [2, 3, 12], [2, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=False, batch_first=False, bidirectional=False),
+        'input_shape': [[5, 3, 10], [2, 3, 16], [2, 3, 16]],
         'output_shape': [[5, 3, 12], [2, 3, 12], [2, 3, 12]]}),
     ('lstm3_with_bias_bidirectional', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=True, batch_first=False, bidirectional=True),
-        'input_shape': [[5, 3, 10], [4, 3, 12], [4, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=True, batch_first=False, bidirectional=True),
+        'input_shape': [[5, 3, 10], [4, 3, 16], [4, 3, 16]],
         'output_shape': [[5, 3, 24], [4, 3, 12], [4, 3, 12]]}),
     ('lstm4_without_bias_bidirectional', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=False, batch_first=False, bidirectional=True),
-        'input_shape': [[5, 3, 10], [4, 3, 12], [4, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=False, batch_first=False, bidirectional=True),
+        'input_shape': [[5, 3, 10], [4, 3, 16], [4, 3, 16]],
         'output_shape': [[5, 3, 24], [4, 3, 12], [4, 3, 12]]}),
     ('lstm5_with_bias_batch_first', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=True, batch_first=True, bidirectional=False),
-        'input_shape': [[3, 5, 10], [2, 3, 12], [2, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=True, batch_first=True, bidirectional=False),
+        'input_shape': [[3, 5, 10], [2, 3, 16], [2, 3, 16]],
         'output_shape': [[3, 5, 12], [2, 3, 12], [2, 3, 12]]}),
     ('lstm6_without_bias_batch_first', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=False, batch_first=True, bidirectional=False),
-        'input_shape': [[3, 5, 10], [2, 3, 12], [2, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=False, batch_first=True, bidirectional=False),
+        'input_shape': [[3, 5, 10], [2, 3, 16], [2, 3, 16]],
         'output_shape': [[3, 5, 12], [2, 3, 12], [2, 3, 12]]}),
     ('lstm7_with_bias_bidirectional_batch_first', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=True, batch_first=True, bidirectional=True),
-        'input_shape': [[3, 5, 10], [4, 3, 12], [4, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=True, batch_first=True, bidirectional=True),
+        'input_shape': [[3, 5, 10], [4, 3, 16], [4, 3, 16]],
         'output_shape': [[3, 5, 24], [4, 3, 12], [4, 3, 12]]}),
     ('lstm8_without_bias_bidirectional_batch_first', {
-        'cell': LstmTestNet(10, 12, 2, has_bias=False, batch_first=True, bidirectional=True),
-        'input_shape': [[3, 5, 10], [4, 3, 12], [4, 3, 12]],
+        'cell': LstmTestNet(10, 16, 2, has_bias=False, batch_first=True, bidirectional=True),
+        'input_shape': [[3, 5, 10], [4, 3, 16], [4, 3, 16]],
         'output_shape': [[3, 5, 24], [4, 3, 12], [4, 3, 12]]}),
 ]
 
