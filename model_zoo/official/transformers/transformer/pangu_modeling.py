@@ -176,7 +176,7 @@ class PanGUForGeneration(Cell):
         self.seq_length = config.seq_length
         self.eos_token = config.eos_token
         self.network = PanGUEncoder(config=config)
-        self.loss = CrossEntropyLoss
+        self.loss = CrossEntropyLoss()
         # id for end_of_sentence, 6 in the vocabulary
         self.slice = P.StridedSlice().shard(((config.parallel_config.dp, 1),))
         self.not_equal = P.NotEqual().shard(((config.parallel_config.dp, 1), ()))

@@ -54,7 +54,7 @@ def position_encoding(length,
                       depth,
                       min_timescale=1,
                       max_timescale=1e4):
-    """
+    r"""
     Create Tensor of sinusoids of different frequencies.
 
     Args:
@@ -94,6 +94,26 @@ class ParallelConfig:
                                    fusion_group=4,
                                    parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                    word_emb_dp=True):
+        r"""
+        The parallel configure setting
+
+        Args:
+            dp (int): The data parallel way. Default: 1
+            mp (int): The model parallel way. Default: 1
+            stages (int): The number of the pipeline stage. Should be a positive value. Default: 1.
+            optimizer_shard (bool): Enable optimizer state sharding or not. Default: True.
+            fusion_group (int): The fusion group size of the optimizer state sharding. Default: 4.
+            recompute (bool): Enable recomputation of the transformer block or not. Default: False.
+            parallel_mode (context.):
+            word_emb_dp (bool): Set embedding to data paralel or model parallel. Default: True.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> ParallelConfig(dp=1, mp=1)
+            >>> ParallelConfig(stages=4)
+        """
         ParallelConfig.dp = dp
         ParallelConfig.mp = mp
         ParallelConfig.pipeline_stage = stages
@@ -104,10 +124,12 @@ class ParallelConfig:
         ParallelConfig.word_emb_dp = word_emb_dp
 
 
-# TODO: what if the user want to data parallel?
 def set_parallel_env(config=None):
     """
         Set parallel mode according to the config file.
+
+        Args:
+            config (ParallelConfig): the parallel configure setting.
     """
     device_id = int(os.getenv('DEVICE_ID', '0'))
     context.set_context(mode=context.GRAPH_MODE,
@@ -115,7 +137,7 @@ def set_parallel_env(config=None):
                         variable_memory_max_size="30GB")
 
     # Set parallel context
-    if config.pipeline_stage != 1 or config.mp != 1 or config.dp != 1:
+    if config and config.pipeline_stage != 1 or config.mp != 1 or config.dp != 1:
         logging.info("Enabling parallel running...")
         D.init()
         device_num = D.get_group_size()
@@ -125,8 +147,8 @@ def set_parallel_env(config=None):
 
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(
-            parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
-            pipeline_stages=config.pipeline_stages,
+            parallel_mode=config.parallel_mode,
+            pipeline_stages=config.pipeline_stage,
             enable_parallel_optimizer=bool(config.optimizer_shard))
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
@@ -138,6 +160,9 @@ def set_parallel_env(config=None):
 class Dropout(nn.Cell):
     r"""
         A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
+        Args:
+            keep_prob: the keep probability of the inputs. Default 0.5
+            dtype: the input type. Default mstype.float32
     """
 
     def __init__(self, keep_prob=0.5, dtype=mstype.float32):
@@ -187,6 +212,12 @@ class Dropout(nn.Cell):
         return 'keep_prob={}, dtype={}'.format(self.keep_prob, self.dtype)
 
     def shard(self, strategy):
+        r"""
+        Set the shard for the dropout.
+
+        Args:
+            strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
+        """
         if self.is_ascend:
             self.dropout_gen_mask.shard(strategy)
             self.dropout_do_mask.shard(strategy)
@@ -197,9 +228,14 @@ class Dropout(nn.Cell):
 class LayerNorm(Cell):
     r"""
         A self-defined layer norm operation using reduce sum and reduce mean
+
+        Args:
+            normalized_shape (tuple): The shape of the input tensor
+            dp (int): The data parallel way of the inputs, Default:1
+            eps (float): The epsilon value of the denominator. Default 1e-5.
     """
 
-    def __init__(self, normalized_shape, dp=4, eps=1e-5):
+    def __init__(self, normalized_shape, dp=1, eps=1e-5):
         super(LayerNorm, self).__init__()
         self.gamma = Parameter(initializer('ones', normalized_shape), name="gamma", parallel_optimizer=False)
         self.beta = Parameter(initializer('zeros', normalized_shape), name="beta", parallel_optimizer=False)
@@ -228,6 +264,59 @@ class LayerNorm(Cell):
 
 
 class Linear(nn.Dense):
+    r"""
+    The dense connected layer.
+
+    Applies dense connected layer for the input. This layer implements the operation as:
+
+    .. math::
+        \text{outputs} = \text{activation}(\text{X} * \text{kernel} + \text{bias}),
+
+    where :math:`X` is the input tensors, :math:`\text{activation}` is the activation function passed as the activation
+    argument (if passed in), :math:`\text{kernel}` is a weight matrix with the same
+    data type as the :math:`X` created by the layer, and :math:`\text{bias}` is a bias vector
+    with the same data type as the :math:`X` created by the layer (only if has_bias is True).
+
+    Args:
+        in_channels (int): The number of channels in the input space.
+        out_channels (int): The number of channels in the output space.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
+            is same as `x`. The values of str refer to the function `initializer`. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
+            same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
+        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
+        activation (Union[str, Cell, Primitive]): activate function applied to the output of the fully connected layer,
+            eg. 'ReLU'.Default: None.
+        compute_dtype (mstype): The computation type. Default: mstype.float16
+        shard_output (bool): The sharding of the `matmul` operation. If true, the shard will focus on the relative
+            dimension and the output will not be sharded. Ortherwise will shard on the output dimension to mp.
+        parallel_config (ParallelConfig): The parallel configuration. Default: None
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
+          to :math:`in\_channels` in `Inputs`
+
+    Outputs:
+        Tensor of shape :math:`(*, out\_channels)`.
+
+    Raises:
+        TypeError: If `in_channels` or `out_channels` is not an int.
+        TypeError: If `has_bias` is not a bool.
+        TypeError: If `activation` is not one of str, Cell, Primitive, None.
+        ValueError: If length of shape of `weight_init` is not equal to 2 or shape[0] of `weight_init`
+                    is not equal to `out_channels` or shape[1] of `weight_init` is not equal to `in_channels`.
+        ValueError: If length of shape of `bias_init` is not equal to 1
+                    or shape[0] of `bias_init` is not equal to `out_channels`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[180, 234, 154], [244, 48, 247]]), mindspore.float32)
+        >>> net = nn.Dense(3, 4)
+        >>> output = net(x)
+        >>> print(output.shape)
+        (2, 4)
+    """
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -259,6 +348,7 @@ class Linear(nn.Dense):
             self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
         if self.activation_flag:
             getattr(self.activation, self.act_name).shard(((parallel_config.dp, 1, parallel_config.mp),))
+
     def construct(self, x):
         out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
         x = P.Reshape()(x, (-1, self.in_channels))
@@ -273,13 +363,17 @@ class Linear(nn.Dense):
 class FeedForwardLayer(Cell):
     """
     The feedforward layer for each layer with two linear layers.
-    The first linear is shard
+    The first linear is sharded on the relative dimension, the second linear is sharded on the output dimension.
     Args:
+        hidden_size (int): The dimension of the inputs.
+        ffn_hidden_size (int): The intermediate hidden size.
+        dropout_rate (float): The dropout rate for the second linear's output.
+        hidden_act (str): The activate type of the first linear, Default: gelu.
         config(PanguAlphaConfig): the config of network
     Inputs:
-        x: output of the self-attention module
+        x: should be `[batch,seq_length, hidden_size]`.
     Returns:
-        output: Tensor, the output of this layer after mapping
+        output: Tensor, the output of this layer after mapping. The shape is `[batch,seq_length, hidden_size]`.
     """
 
     def __init__(self, hidden_size,
@@ -301,8 +395,6 @@ class FeedForwardLayer(Cell):
                                  out_channels=input_size,
                                  parallel_config=parallel_config,
                                  shard_output=False)
-        # self.activation = nn.GELU()
-        # self.activation.gelu.shard(((parallel_config.dp, 1, parallel_config.mp),))
         self.dropout = Dropout(1 - dropout_rate)
         self.dropout.shard(((parallel_config.dp, 1, 1),))
 
@@ -360,7 +452,12 @@ class EmbeddingLookup(Cell):
     """
     The embedding lookup table for vocabulary
     Args:
-        config(PanguAlphaConfig): the config of network
+        vocab_size (int): Size of the dictionary of embeddings.
+        embedding_size (int): The size of each embedding vector.
+        param_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
+            Refer to class `initializer` for the values of string when a string
+            is specified. Default: 'normal'.
+        config(ParallelConfig): the parallel config of network
     Inputs:
         input_ids: the tokenized inputs with datatype int32
     Returns:
@@ -387,17 +484,27 @@ class EmbeddingLookup(Cell):
 
 class MultiHeadAttention(Cell):
     """
-    MultiHeadAttention module for each layer
+    MultiHeadAttention module.
 
     Args:
-        config(PanguAlphaConfig): the config of network
+        hidden_size(int): The hidden size of the input.
+        from_seq_length(int): The seq_length of the query tensor.
+        to_seq_length(int): The seq_length of the key and value tensor.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        compute_dtype(mstype): The computation type. Default mstype.float16. The computation of the
+            softmax will be converted to the float32.
+        use_past(bool): Use the past state to compute. Default False.
+        parallel_config(ParallelConfig): The parallel configure.
     """
 
     def __init__(self, hidden_size,
                  from_seq_length,
                  to_seq_length,
                  num_heads,
-                 dropout_rate=0.1,
+                 hidden_dropout_rate=0.1,
+                 attention_dropout_rate=0.1,
                  compute_dtype=mstype.float16,
                  use_past=False,
                  parallel_config=None):
@@ -432,9 +539,9 @@ class MultiHeadAttention(Cell):
         # Normalize factor for attention, sqrt(dk) as widely used
         self.scale_factor = Tensor(math.sqrt(self.size_per_head))
         self.use_past = use_past
-        self.dropout = Dropout(1 - dropout_rate)
+        self.dropout = Dropout(1 - hidden_dropout_rate)
         self.dropout.shard(((parallel_config.dp, 1, 1),))
-        self.prob_dropout = Dropout(1 - dropout_rate)
+        self.prob_dropout = Dropout(1 - attention_dropout_rate)
         self.prob_dropout.shard(
             ((parallel_config.dp, parallel_config.mp, 1, 1),))
         self.softmax = nn.Softmax()
@@ -507,8 +614,6 @@ class MultiHeadAttention(Cell):
             value = self.concat_v(past_value, value)
         layer_present = P.Pack()([self.transpose(key, (0, 1, 3, 2)), value])
         # attention considering attention mask
-        if attention_mask is None:
-            print("asd")
         attention = self._attn(query, key, value, attention_mask)
         # [bs, seq_length, embedding_size]
         attention_merge = self.merge_heads(attention)
@@ -595,14 +700,18 @@ class MultiHeadAttention(Cell):
 
 
 class TransformerEncoderLayer(Cell):
-    """
-    The Transformer Encoder Block
+    r"""
+    Transformer Encoder module.
+
     Args:
-        config(PanguAlphaConfig): the config of network
-    Inputs:
-        x: the output of previous layer(input_ids for the first layer)
-        attention_mask: the attention mask matrix with shape (batch_size, 1, seq_length, seq_length)
-        layer_past: the previous feature map
+        hidden_size(int): The hidden size of the input.
+        ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
+        hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
+        parallel_config(ParallelConfig): The parallel configure.
     Returns:
         output: Tensor, the output logit of this layer
         layer_present: Tensor, the feature map of current layer
@@ -627,7 +736,8 @@ class TransformerEncoderLayer(Cell):
                                             from_seq_length=seq_length,
                                             to_seq_length=seq_length,
                                             num_heads=num_heads,
-                                            dropout_rate=attention_dropout_rate,
+                                            hidden_dropout_rate=hidden_dropout_rate,
+                                            attention_dropout_rate=attention_dropout_rate,
                                             parallel_config=parallel_config)
         # Feed Forward Network, FFN
         self.output = FeedForwardLayer(hidden_size=hidden_size,
@@ -641,7 +751,6 @@ class TransformerEncoderLayer(Cell):
         # TODO: to be configureable ? #config.compute_dtype
         self.dtype = mstype.float16
 
-    # TODO: change the input name?
     def construct(self, x, input_mask, layer_past=None):
         r"""
         The forward process of the block.
@@ -669,14 +778,18 @@ class TransformerEncoderLayer(Cell):
 
 
 class TransformerDecoderLayer(Cell):
-    """
-    The Transformer Decoder Block
+    r"""
+    Transformer Decoder module.
+
     Args:
-        config(PanguAlphaConfig): the config of network
-    Inputs:
-        x: the output of previous layer(input_ids for the first layer)
-        attention_mask: the attention mask matrix with shape (batch_size, 1, seq_length, seq_length)
-        layer_past: the previous feature map
+        hidden_size(int): The hidden size of the input.
+        ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
+        hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
+        parallel_config(ParallelConfig): The parallel configure.
     Returns:
         output: Tensor, the output logit of this layer
         layer_present: Tensor, the feature map of current layer
@@ -700,13 +813,16 @@ class TransformerDecoderLayer(Cell):
                                             from_seq_length=seq_length,
                                             to_seq_length=seq_length,
                                             num_heads=num_heads,
-                                            dropout_rate=attention_dropout_rate,
+                                            hidden_dropout_rate=hidden_dropout_rate,
+                                            attention_dropout_rate=attention_dropout_rate,
                                             parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
                                                   from_seq_length=seq_length,
                                                   to_seq_length=seq_length,
                                                   num_heads=num_heads,
+                                                  hidden_dropout_rate=hidden_dropout_rate,
+                                                  attention_dropout_rate=attention_dropout_rate,
                                                   parallel_config=parallel_config)
         self.cross_attention_layernorm = LayerNorm((hidden_size,), parallel_config.dp).to_float(mstype.float32)
 
@@ -771,6 +887,26 @@ def set_parallel_configure_for_layer(network, layer_id, offset, layers, parallel
 
 
 class TransformerEncoder(Cell):
+    r"""
+    Transformer Decoder module.
+
+    Args:
+        num_layers(int): The layers of the `TransformerEncoderLayer`
+        hidden_size(int): The hidden size of the input.
+        ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
+        seq_length(int): The seq_length of the input tensor.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
+        hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
+        parallel_config(ParallelConfig): The parallel configure.
+        offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
+            overlap with the encoder layer.
+    Returns:
+        output: Tensor, the output logit of this layer
+        layer_present: Tensor, the feature map of current layer
+    """
     def __init__(self,
                  num_layers,
                  hidden_size,
@@ -781,6 +917,7 @@ class TransformerEncoder(Cell):
                  hidden_dropout_rate,
                  parallel_config,
                  hidden_act='gelu',
+                 post_layernorm_residual=False,
                  offset=0):
         super(TransformerEncoder, self).__init__()
         self.num_layers = num_layers
@@ -793,8 +930,9 @@ class TransformerEncoder(Cell):
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
                                             hidden_act=hidden_act,
+                                            post_layernorm_residual=post_layernorm_residual,
                                             parallel_config=parallel_config)
-            # TODO: the user can define this
+
             set_parallel_configure_for_layer(block, layer_id=i, offset=offset,
                                              layers=num_layers, parallel_config=parallel_config)
             self.blocks.append(block)
@@ -804,7 +942,6 @@ class TransformerEncoder(Cell):
         The forward process of the block.
         """
         present_layer = ()
-        # Loop through each self-attention layer
         for i in range(self.num_layers):
             hidden_states, present = self.blocks[i](hidden_states,
                                                     attention_mask,
@@ -815,6 +952,26 @@ class TransformerEncoder(Cell):
 
 
 class TransformerDecoder(Cell):
+    r"""
+    Transformer Decoder module.
+
+    Args:
+        num_layers(int): The layers of the `TransformerEncoderLayer`
+        hidden_size(int): The hidden size of the input.
+        ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
+        seq_length(int): The seq_length of the input tensor.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
+        hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
+        parallel_config(ParallelConfig): The parallel configure.
+        offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
+            overlap with the encoder layer.
+    Returns:
+        output: Tensor, the output logit of this layer
+        layer_present: Tensor, the feature map of current layer
+    """
     def __init__(self,
                  num_layers,
                  hidden_size,
@@ -824,6 +981,7 @@ class TransformerDecoder(Cell):
                  attention_dropout_rate,
                  hidden_dropout_rate,
                  parallel_config,
+                 post_layernorm_residual=False,
                  hidden_act='gelu',
                  offset=0):
         super(TransformerDecoder, self).__init__()
@@ -837,6 +995,7 @@ class TransformerDecoder(Cell):
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
                                             hidden_act=hidden_act,
+                                            post_layernorm_residual=post_layernorm_residual,
                                             parallel_config=parallel_config)
 
             # Used for the pipeline's stages setting
@@ -862,20 +1021,39 @@ class TransformerDecoder(Cell):
 
 
 class Transformer(nn.Cell):
+    r"""
+    Transformer Decoder module.
+
+    Args:
+        encoder_layers(int): The layers of the `TransformerEncoderLayer`
+        decoder_layers(int): The layers of the `TransformerDecoderLayer`
+        hidden_size(int): The hidden size of the input.
+        ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
+        src_seq_length(int): The seq_length of the encoder's input tensor.
+        tgt_seq_length(int): The seq_length of the decoder's input tensor.
+        num_heads(int): The number of the heads.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
+        hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
+        parallel_config(ParallelConfig): The parallel configure.
+    Returns:
+        output: Tensor, the output logit of this layer
+        layer_present: Tensor, the feature map of current layer
+    """
     def __init__(self,
                  hidden_size,
                  ffn_hidden_size,
                  src_seq_length,
                  tgt_seq_length,
                  encoder_layers=3,
-                 decoder_layers=3,  # TODO: move these param configure to the model_config
+                 decoder_layers=3,
                  num_heads=2,
-                 custom_encoer=None,
-                 custom_decoder=None,
                  attention_dropout_rate=0.1,
                  hidden_dropout_rate=0.1,
                  hidden_act='gelu',
-                 parallel_config=ParallelConfig):
+                 parallel_config=ParallelConfig,
+                 post_layernorm_residual=False):
         super(Transformer, self).__init__()
 
         # The shard setting of Transformer is set within the class StackedTransformer
@@ -888,6 +1066,7 @@ class Transformer(nn.Cell):
                                               attention_dropout_rate=attention_dropout_rate,
                                               hidden_dropout_rate=hidden_dropout_rate,
                                               hidden_act=hidden_act,
+                                              post_layernorm_residual=post_layernorm_residual,
                                               parallel_config=parallel_config)
         else:
             self.encoder = None
@@ -904,6 +1083,7 @@ class Transformer(nn.Cell):
                                               attention_dropout_rate=attention_dropout_rate,
                                               hidden_dropout_rate=hidden_dropout_rate,
                                               hidden_act=hidden_act,
+                                              post_layernorm_residual=post_layernorm_residual,
                                               offset=encoder_layers)
         else:
             self.decoder = None

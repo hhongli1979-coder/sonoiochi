@@ -16,7 +16,9 @@ def main():
     set_parallel_env(config=ParallelConfig)
 
     pangu_config = PanGUConfig()
+    pangu_config.eos_token = 6
     pangu_config.parallel_config = ParallelConfig
+    pangu_config.encoder_layers = 3
     pangu = PanGUForGeneration(pangu_config)
 
     tokenizer = Tokenzier()
