@@ -67,6 +67,19 @@ class DefaultAllocator : public Allocator {
   bool lockFlag_ = true;
 };
 
+class StaticAllocator :  public Allocator {
+  void SetContext(const AllocatorContext &ctx);
+  int SetRefCount(void *ptr, int ref_count) override { return 0; }
+  int DecRefCount(void *ptr, int ref_count) override { return 0; }
+  int IncRefCount(void *ptr, int ref_count) override { return 0; }
+  size_t total_size() { return 0; }
+  void Clear() { }
+  void *Malloc(size_t size) override { return nullptr; }
+  void Free(void *ptr) override {}
+  int RefCount(void *ptr) override { return -2;}
+};
+
+
 constexpr int64_t MAX_MALLOC_SIZE = static_cast<size_t>(2000) * 1024 * 1024;
 constexpr int64_t MAX_THREAD_POOL_SIZE = static_cast<size_t>(3000) * 1024 * 1024;
 

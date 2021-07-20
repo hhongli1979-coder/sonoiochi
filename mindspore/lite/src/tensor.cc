@@ -330,8 +330,10 @@ void Tensor::FreeData() {
     free(this->data_);
     this->data_ = nullptr;
   } else {
+    if (allocator_->RefCount(this->data_) != -2) {
     allocator_->Free(this->data_);
     this->data_ = nullptr;
+    }
   }
 }
 
