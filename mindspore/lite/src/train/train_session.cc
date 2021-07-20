@@ -40,6 +40,7 @@
 #include "src/train/train_utils.h"
 #include "src/train/train_export.h"
 #include "src/common/prim_util.h"
+#include "src/train/opt_allocator.h"
 
 namespace mindspore {
 namespace lite {
@@ -159,6 +160,46 @@ int TrainSession::InitCallBack() {
   return RET_OK;
 }
 
+int TrainSession::AllocTensors() {
+  OptAllocator allocator;
+  std::unordered_map<lite::Tensor *, int> ref_count;
+  std::unordered_map<lite::Tensor *, size_t> offset_map;
+  for (auto kernel : train_kernels_) {
+    for (auto tensor : kernel->out_tensors()) {
+      size_t size = tensor->Size();
+      size_t offset = allocator.Malloc(size);
+      offset_map[tensor] = offset;
+      ref_count[tensor] = tensor->ref_count();
+    }
+    for (auto tensor : kernel->in_tensors()) {
+        if (tensor->category() == lite::Tensor::VAR) {
+          int count = ref_count[tensor] - 1;
+          ref_count[tensor] = count;
+          if (count == 0) {
+            allocator.Free(offset_map[tensor]);
+          }
+        }
+    }
+  }
+  // Set Tensor data
+  auto size = allocator.total_size();
+  auto buf = malloc(size);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate buffer size" << size;
+    return RET_ERROR;
+  }
+  tensors_data_ = buf;
+  for (auto kernel : train_kernels_) {
+    for (auto tensor : kernel->out_tensors()) {
+      auto it = offset_map.find(tensor);
+      if (it != offset_map.end() && (it->second != 0)) {
+        tensor->set_data(reinterpret_cast<void *>(reinterpret_cast<char *>(buf) + it->second));
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
 int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
@@ -169,7 +210,7 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
     MS_LOG(ERROR) << "Failed to create SchedulerCb node";
     return RET_ERROR;
   }
-
+  
   auto ret = lite::LiteSession::CompileGraph(model_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -190,10 +231,21 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
     MS_LOG(ERROR) << "failed to allocate space";
     return RET_ERROR;
   }
+  ret = AllocTensors();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
-TrainSession::~TrainSession() { FreeWorkSpace(); }
+TrainSession::~TrainSession() { 
+  FreeWorkSpace();
+  if (tensors_data_ != nullptr) {
+    free(tensors_data_);
+    tensors_data_ = nullptr;
+   }
+  }
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               const std::vector<kernel::LiteKernel *> &run_kernels) {
