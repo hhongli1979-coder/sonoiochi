@@ -5,6 +5,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of files for implicit dependencies of each language:
 set(CMAKE_DEPENDS_CHECK_CXX
   "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/main.cc" "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/runtime_extend_tutorial.dir/main.cc.o"
+  "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/main2.cc" "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/runtime_extend_tutorial.dir/main2.cc.o"
   "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_infer.cc" "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_infer.cc.o"
   "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel.cc" "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.o"
   "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_common.cc" "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/build/CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o"

@@ -153,6 +153,33 @@ main.cc.s:
 	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/main.cc.s
 .PHONY : main.cc.s
 
+main2.o: main2.cc.o
+
+.PHONY : main2.o
+
+# target to build an object file
+main2.cc.o:
+	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/main2.cc.o
+.PHONY : main2.cc.o
+
+main2.i: main2.cc.i
+
+.PHONY : main2.i
+
+# target to preprocess a source file
+main2.cc.i:
+	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/main2.cc.i
+.PHONY : main2.cc.i
+
+main2.s: main2.cc.s
+
+.PHONY : main2.s
+
+# target to generate assembly for a file
+main2.cc.s:
+	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/main2.cc.s
+.PHONY : main2.cc.s
+
 src/custom_add_infer.o: src/custom_add_infer.cc.o
 
 .PHONY : src/custom_add_infer.o
@@ -246,6 +273,9 @@ help:
 	@echo "... main.o"
 	@echo "... main.i"
 	@echo "... main.s"
+	@echo "... main2.o"
+	@echo "... main2.i"
+	@echo "... main2.s"
 	@echo "... src/custom_add_infer.o"
 	@echo "... src/custom_add_infer.i"
 	@echo "... src/custom_add_infer.s"

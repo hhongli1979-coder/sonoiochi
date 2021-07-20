@@ -27,6 +27,7 @@ target_link_libraries(runtime_extend_tutorial
  libmindspore-lite.so)
 target_link_libraries(
         runtime_extend_tutorial
+        c++_shared
         dl
         log
 )

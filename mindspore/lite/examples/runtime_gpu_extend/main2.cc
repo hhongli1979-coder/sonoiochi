@@ -150,6 +150,13 @@ mindspore::session::LiteSession *Compile(mindspore::lite::Model *model) {
   }
   context->device_list_[0].provider_ = "Tutorial";
   context->device_list_[0].provider_device_ = "Tutorial";
+  {
+    DeviceContext gpu_device_ctx{DT_GPU, {false}};
+    gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = false;
+    gpu_device_ctx.provider_ =  "Tutorial";
+    gpu_device_ctx.provider_device_ = "Tutorial";
+    context->device_list_.push_back(gpu_device_ctx);
+  }
   // Create the session.
   auto *session = mindspore::session::LiteSession::CreateSession(context.get());
   if (session == nullptr) {

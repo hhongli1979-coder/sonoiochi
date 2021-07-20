@@ -1,5 +1,6 @@
 file(REMOVE_RECURSE
   "CMakeFiles/runtime_extend_tutorial.dir/main.cc.o"
+  "CMakeFiles/runtime_extend_tutorial.dir/main2.cc.o"
   "CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_infer.cc.o"
   "CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.o"
   "CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o"
