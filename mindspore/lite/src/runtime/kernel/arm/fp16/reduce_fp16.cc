@@ -49,6 +49,9 @@ int ReduceFp16CPUKernel::Init() {
     case static_cast<int>(ReduceMode_ReduceMax):
       reducer_ = ReduceMaxFp16;
       break;
+    case static_cast<int>(ReduceMode_ReduceSum):
+      reducer_ = ReduceSumFp16;
+      break;
     default:
       MS_LOG(ERROR) << "Reduce unsupported reduce mode: " << mode_;
       return RET_ERROR;
@@ -58,8 +61,6 @@ int ReduceFp16CPUKernel::Init() {
   }
   return ReSize();
 }
-
-int ReduceFp16CPUKernel::ReSize() { return ReduceBaseCPUKernel::ReSize(); }
 
 int ReduceFp16CPUKernel::CallReduceUnit(int task_id) {
   auto ret =
@@ -91,7 +92,7 @@ int ReduceFp16CPUKernel::Run() {
     outer_size_ = outer_sizes_.at(i);
     inner_size_ = inner_sizes_.at(i);
     axis_size_ = axis_sizes_.at(i);
-    auto error_code = ParallelLaunch(this->context_, ReduceFp16Impl, this, op_parameter_->thread_num_);
+    auto error_code = ParallelLaunch(this->ms_context_, ReduceFp16Impl, this, op_parameter_->thread_num_);
     if (error_code != RET_OK) {
       FreeTmpBuffer();
       MS_LOG(ERROR) << "Reduce run error, error_code[" << error_code << "]";
@@ -106,7 +107,7 @@ int ReduceFp16CPUKernel::Run() {
   outer_size_ = outer_sizes_.back();
   inner_size_ = inner_sizes_.back();
   axis_size_ = axis_sizes_.back();
-  auto error_code = ParallelLaunch(this->context_, ReduceFp16Impl, this, op_parameter_->thread_num_);
+  auto error_code = ParallelLaunch(this->ms_context_, ReduceFp16Impl, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     FreeTmpBuffer();
     MS_LOG(ERROR) << "Reduce run error, error_code[" << error_code << "]";
@@ -120,7 +121,7 @@ int ReduceFp16CPUKernel::Run() {
 void ReduceFp16CPUKernel::FreeTmpBuffer() {
   for (auto &buffer : data_buffers_) {
     if (buffer != nullptr) {
-      context_->allocator->Free(buffer);
+      ms_context_->allocator->Free(buffer);
       buffer = nullptr;
     }
   }
@@ -130,7 +131,7 @@ void ReduceFp16CPUKernel::FreeTmpBuffer() {
 int ReduceFp16CPUKernel::MallocTmpBuffer() {
   data_buffers_.clear();
   for (auto size : buffer_sizes_) {
-    float16_t *buffer = reinterpret_cast<float16_t *>(context_->allocator->Malloc(size * sizeof(float16_t)));
+    float16_t *buffer = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(size * sizeof(float16_t)));
     if (buffer == nullptr) {
       MS_LOG(ERROR) << "Malloc data failed";
       return RET_ERROR;
@@ -144,11 +145,9 @@ int ReduceFp16CPUKernel::MallocTmpBuffer() {
 kernel::InnerKernel *CpuReduceFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                 const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_ReduceFusion);
-
   auto reduce_param = reinterpret_cast<ReduceParameter *>(opParameter);
-  if (reduce_param->mode_ != ReduceMode_ReduceMean && reduce_param->mode_ != ReduceMode_ReduceMax) {
+  if (reduce_param->mode_ != ReduceMode_ReduceMean && reduce_param->mode_ != ReduceMode_ReduceMax &&
+      reduce_param->mode_ != ReduceMode_ReduceSum) {
     MS_LOG(ERROR) << "Reduce unsupported reduce mode: " << reduce_param->mode_;
     return nullptr;
   }

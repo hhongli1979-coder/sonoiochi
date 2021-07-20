@@ -379,7 +379,7 @@ class Tensor(Tensor_):
         Then, tensor.itemset(\*args) is equivalent to :math:`tensor[args] = item`.
 
         Args:
-            args (Union[(Number), (int/tuple(int), Number)]): The arguments that
+            args (Union[(numbers.Number), (int/tuple(int), numbers.Number)]): The arguments that
                 specify the index and value. If `args` contain one argument (a scalar),
                 it is only used in case tensor is of size 1. If `args` contain two
                 arguments, the last argument is the value to be set and must be a
@@ -888,6 +888,9 @@ class Tensor(Tensor_):
                 tensor, unless it has an integer dtype with a precision less than :class:`float32`.
                 In that case, :class:`float32` is used. Default: None.
 
+        Raises:
+            ValueError: if axis is out of range.
+
         Returns:
             Tensor.
 
@@ -979,7 +982,7 @@ class Tensor(Tensor_):
             value. If `axis` is given, the result is an array of dimension ``self.ndim - 1``.
 
         Raises:
-            TypeError: if the input is not a tensor.
+            TypeError: if arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1024,7 +1027,7 @@ class Tensor(Tensor_):
             value. If `axis` is given, the result is an array of dimension ``self.ndim - 1``.
 
         Raises:
-            TypeError: if the input is not a tensor.
+            TypeError: if arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1099,7 +1102,7 @@ class Tensor(Tensor_):
             Tensor.
 
         Raises:
-            TypeError: if the input is not a tensor.
+            TypeError: if `self` is not a tensor, or `axis` and `keepdims` have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1146,6 +1149,10 @@ class Tensor(Tensor_):
         Returns:
             Tensor, a tensor with the elements of input tensor, but where values
             < `xmin` are replaced with `xmin`, and those > `xmax` with `xmax`.
+
+        Raises:
+            TypeError: If inputs have types not specified above.
+            ValueError: If the shapes of `x1` and `x2` cannot broadcast, or both `xmin` and `xmax` are `None`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1194,6 +1201,21 @@ class Tensor(Tensor_):
             shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter. Default: None.
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice. Default: None.
+
+        Returns:
+            Initialized Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import mindspore.common.initializer as init
+            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
+            >>> out = x.init_data()
+            >>> print(out)
+            [[1. 1.]
+             [1. 1.]]
         """
         if self.init is None:
             raise TypeError("init_data must be set Tensor.init, init can't be None")
@@ -1254,6 +1276,21 @@ class Tensor(Tensor_):
             shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter. Default: None.
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice. Default: None.
+
+        Returns:
+            Initialized Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import mindspore.common.initializer as init
+            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
+            >>> out = x.to_tensor()
+            >>> print(out)
+            [[1. 1.]
+             [1. 1.]]
         """
         logger.warning("WARN_DEPRECATED: The usage of to_tensor is deprecated."
                        " Please use init_data")
@@ -1447,8 +1484,7 @@ class Tensor(Tensor_):
             Tensor, the indexed result.
 
         Raises:
-            ValueError: if axis is out of range.
-            TypeError: if the input is not a Tensor.
+            ValueError: if `axis` is out of range, or `mode` has values other than (‘raise’, ‘wrap’, ‘clip’)
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1773,7 +1809,7 @@ class Tensor(Tensor_):
 
         input_x = self.astype(mstype.int32) if self.dtype == mstype.bool_ else self
         if 0 in self.shape:
-            input_x = Tensor([0], self.dtype)
+            input_x = tensor_operator_registry.get('make_tensor')([0], self.dtype)
         res = tensor_operator_registry.get('sum')(bool(keepdims))(input_x, axis)
         if initial is not None:
             res += initial
@@ -1794,7 +1830,7 @@ class Tensor(Tensor_):
 
         Raises:
             ValueError: if axis is out of range.
-            TypeError: if input is not a Tensor.
+            TypeError: if arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``

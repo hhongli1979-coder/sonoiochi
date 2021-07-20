@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include "runtime/device/ascend/signal_util.h"
+#include "utils/signal_util.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "runtime/device/ascend/ascend_device_address.h"
 #include "utils/ms_context.h"
@@ -32,6 +32,7 @@
 #include "runtime/device/ascend/ge_runtime/model_runner.h"
 #include "runtime/device/ascend/tasksink/task_generator.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_build_client.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
@@ -39,6 +40,7 @@
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
+#include "common/util/error_manager/error_manager.h"
 #include "debug/anf_ir_dump.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
@@ -82,7 +84,7 @@ std::string GetRankId() {
   MS_EXCEPTION_IF_NULL(mpi_config_ptr);
   if (mpi_config_ptr->enable_mpi()) {
     int rank_id = GetMPIRankId();
-    const std::string offset = std::getenv("RANK_OFFSET");
+    const std::string offset = common::GetEnv("RANK_OFFSET");
     if (offset.empty()) {
       try {
         int rank_offset = std::stoi(offset);
@@ -95,15 +97,22 @@ std::string GetRankId() {
     }
     rank_id_str = std::to_string(rank_id);
   } else {
-    rank_id_str = std::getenv("RANK_ID");
+    rank_id_str = common::GetEnv("RANK_ID");
   }
 #else
-  rank_id_str = std::getenv("RANK_ID");
+  rank_id_str = common::GetEnv("RANK_ID");
 #endif
   if (rank_id_str.empty()) {
     MS_LOG(ERROR) << "Get hccl rankid failed, please set env RANK_ID";
   }
   return rank_id_str;
+}
+
+void IntHandler(int, siginfo_t *, void *) {
+  mindspore::kernel::AscendKernelBuildClient::Instance().Close();
+  int this_pid = getpid();
+  MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
+  (void)kill(this_pid, SIGTERM);
 }
 }  // namespace
 
@@ -267,8 +276,16 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
 }
 
 void AscendKernelRuntime::PreInit() {
+  const auto error_manager_ret = ErrorManager::GetInstance().Init();
+  if (error_manager_ret != 0) {
+    MS_LOG(WARNING) << "Init ErrorManager failed.";
+  }
   auto ret = ProfilingManager::GetInstance().StartupProfiling(device_id_);
   if (!ret) {
+    const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+    if (!error_message.empty()) {
+      MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+    }
     MS_EXCEPTION(DeviceProcessError) << "StartupProfiling failed.";
   }
 }
@@ -278,27 +295,39 @@ bool AscendKernelRuntime::Init() {
     SetCurrentContext();
     return true;
   }
-  OpTilingCalculater::GetInstance().Init();
-  // Start up profiling before rtSetDevice
-
-  bool ret = InitDevice();
-  if (!ret) {
-    return ret;
+  const auto error_manager_ret = ErrorManager::GetInstance().Init();
+  if (error_manager_ret != 0) {
+    MS_LOG(WARNING) << "Init ErrorManager failed.";
   }
+  try {
+    OpTilingCalculater::GetInstance().Init();
+    // Start up profiling before rtSetDevice
 
-  SetDebugger();
-  mem_manager_ = std::make_shared<AscendMemoryManager>();
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->MallocDeviceMemory();
+    bool ret = InitDevice();
+    if (!ret) {
+      return ret;
+    }
 
-  // Set callback func when exception error
-  auto rt_ret = rtRegTaskFailCallbackByModule(kModuleName, TaskFailCallback);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
+    SetDebugger();
+    mem_manager_ = std::make_shared<AscendMemoryManager>();
+    MS_EXCEPTION_IF_NULL(mem_manager_);
+    mem_manager_->MallocDeviceMemory();
+
+    // Set callback func when exception error
+    auto rt_ret = rtRegTaskFailCallbackByModule(kModuleName, TaskFailCallback);
+    if (rt_ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
+    }
+  } catch (const std::exception &e) {
+    const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+    if (!error_message.empty()) {
+      MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+    }
+    throw;
   }
 
   initialized_ = true;
-  return ret;
+  return true;
 }
 
 bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph) {
@@ -331,6 +360,11 @@ bool AscendKernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                           TypeId type_id) {
   return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id);
+}
+
+DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                                          TypeId type_id, const KernelWithIndex &node_index) {
+  return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
 }
 
 bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
@@ -544,7 +578,7 @@ CNodePtr AscendKernelRuntime::GetErrorNodeName(uint32_t streamid, uint32_t taski
     if (task_id == taskid && stream_id == streamid) {
       auto &execute_node = current_graph_->execution_order();
       auto node = std::find_if(execute_node.begin(), execute_node.end(),
-                               [&iter](const auto &node) { return node->fullname_with_scope() == iter.first; });
+                               [&iter](const auto &node) { return node->UniqueName() == iter.first; });
       if (node != execute_node.end()) {
         return *node;
       }
@@ -580,31 +614,33 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *grap
 
 bool AscendKernelRuntime::Run(session::KernelGraph *const graph, bool is_task_sink) {
   const uint64_t kUSecondInSecond = 1000000;
-  SignalGuard sg;
+  SignalGuard sg(IntHandler);
   MS_EXCEPTION_IF_NULL(graph);
   bool ret = false;
-#if defined(_WIN32) || defined(_WIN64)
-  auto start_time = std::chrono::steady_clock::now();
-#else
-  struct timeval start_time {};
-  struct timeval end_time {};
-  (void)gettimeofday(&start_time, nullptr);
-#endif
+
   if (is_task_sink) {
+#if defined(_WIN32) || defined(_WIN64)
+    auto start_time = std::chrono::steady_clock::now();
+#else
+    struct timeval start_time {};
+    struct timeval end_time {};
+    (void)gettimeofday(&start_time, nullptr);
+#endif
     ret = RunTask(graph);
+#if defined(_WIN32) || defined(_WIN64)
+    auto end_time = std::chrono::steady_clock::now();
+    std::chrono::duration<double, std::ratio<1, kUSecondInSecond>> cost = end_time - start_time;
+    MS_LOG(INFO) << "Call MS Run Success in " << cost.count() << " us";
+#else
+    (void)gettimeofday(&end_time, nullptr);
+    uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+    MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
+#endif
   } else {
     ret = LaunchKernel(graph);
   }
-#if defined(_WIN32) || defined(_WIN64)
-  auto end_time = std::chrono::steady_clock::now();
-  std::chrono::duration<double, std::ratio<1, kUSecondInSecond>> cost = end_time - start_time;
-  MS_LOG(INFO) << "Call MS Run Success in " << cost.count() << " us";
-#else
-  (void)gettimeofday(&end_time, nullptr);
-  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-  MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
-#endif
+
   return ret;
 }
 

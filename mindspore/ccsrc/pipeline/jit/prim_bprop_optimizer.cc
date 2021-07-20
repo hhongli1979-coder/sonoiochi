@@ -21,7 +21,6 @@
 
 namespace mindspore {
 namespace pipeline {
-
 void PrimBpropOptGraphLevel2Info::TryFreeArgsValue(const ValuePtrList &op_args, const ValuePtr &out) {
   // args_value_using_info_ contains out
   if (args_value_using_info_.size() != op_args.size() + 1) {
@@ -77,7 +76,6 @@ void PrimBpropOptGraphLevel2Info::AnalysisNodeUsingInfo(const NodeUsersMap &node
                                                         ParamUsingInfo *arg_info) const {
   MS_EXCEPTION_IF_NULL(arg_info);
   auto iter = node_users.find(param);
-
   if (iter == node_users.end()) {
     arg_info->using_flg_ = false;
     return;
@@ -338,9 +336,8 @@ void PrimBpropOptimizer::ArgsToAbs(const PrimitivePtr &prim, const ValuePtrList 
     auto &arg_value = op_args[i];
     auto arg_abs = arg_value->ToAbstract();
     if (!is_const_prim && !is_const_input) {
-      auto config = abstract::AbstractBase::kBroadenTensorOnly;
-      arg_abs = arg_abs->Broaden(config);
-      MS_LOG(DEBUG) << "Broaden for " << prim->ToString() << " " << config;
+      arg_abs = arg_abs->PartialBroaden();
+      MS_LOG(DEBUG) << "Broaden for " << prim->ToString();
     }
     (*abs_list).emplace_back(arg_abs);
   }
@@ -353,12 +350,10 @@ abstract::AbstractBasePtrList PrimBpropOptimizer::AddOutToAbsList(const ValuePtr
   }
   abstract::AbstractBasePtrList new_abs_list(abs_list);
   auto out_abs = out->ToAbstract();
-  auto config = abstract::AbstractBase::kBroadenTensorOnly;
-  out_abs = out_abs->Broaden(config);
+  out_abs = out_abs->PartialBroaden();
   new_abs_list.emplace_back(out_abs);
   new_abs_list.emplace_back(out_abs);
   return new_abs_list;
 }
-
 }  // namespace pipeline
 }  // namespace mindspore

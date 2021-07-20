@@ -153,12 +153,10 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
-  // controlflow pass
   {
     // init old node indices
     auto old_nodes = GetGraphNodes();
     Optimizer switch_optimizer;
-    switch_optimizer.AddPass(new (std::nothrow) SwitchPass());
     switch_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     switch_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     switch_optimizer.AddPass(new (std::nothrow) SubgraphTensorPass());
@@ -174,7 +172,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     nested_loop_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     nested_loop_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    nested_loop_optimizer.AddPass(new (std::nothrow) NestedLoopExpandPass());
     status = nested_loop_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run nested_loop_optimizer graphPasses Failed";
@@ -187,7 +184,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     forming_model_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
     forming_model_optimizer.AddPass(new (std::nothrow) SetUnusedQuantParamToDefaultPass());
     forming_model_optimizer.AddPass(new (std::nothrow) TensorNamePass());
-    forming_model_optimizer.AddPass(new (std::nothrow) ConvertFP32ToFP16Pass(ctx.save_fp16_));
+    forming_model_optimizer.AddPass(new (std::nothrow) ConvertFP32ToFP16Pass(ctx.saveFP16));
     status = forming_model_optimizer.Run(graph_defT_);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run InferShapeOptimizer graphPasses Failed.";

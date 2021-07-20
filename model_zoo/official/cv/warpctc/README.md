@@ -1,32 +1,33 @@
 # Contents
 
-- [WarpCTC Description](#warpctc-description)
-- [Model Architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
-        - [Training Script Parameters](#training-script-parameters)
-        - [Parameters Configuration](#parameters-configuration)
+- [Contents](#contents)
+    - [WarpCTC Description](#warpctc-description)
+    - [Model Architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
+        - [Script and Sample Code](#script-and-sample-code)
+        - [Script Parameters](#script-parameters)
+            - [Training Script Parameters](#training-script-parameters)
+            - [Parameters Configuration](#parameters-configuration)
     - [Dataset Preparation](#dataset-preparation)
-    - [Training Process](#training-process)
-        - [Training](#training)
-        - [Distributed Training](#distributed-training)
-    - [Evaluation Process](#evaluation-process)
-        - [Evaluation](#evaluation)
+        - [Training Process](#training-process)
+            - [Training](#training)
+                - [Distributed Training](#distributed-training)
+        - [Evaluation Process](#evaluation-process)
+            - [Evaluation](#evaluation)
     - [Inference Process](#inference-process)
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
-- [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Training Performance](#training-performance)
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#inference-performance)
-- [Description of Random Situation](#description-of-random-situation)
-- [ModelZoo Homepage](#modelzoo-homepage)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+            - [Training Performance](#training-performance)
+            - [Evaluation Performance](#evaluation-performance)
+            - [Inference Performance](#inference-performance)
+    - [Description of Random Situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 ## [WarpCTC Description](#contents)
 
@@ -47,8 +48,8 @@ The dataset is self-generated using a third-party library called [captcha](https
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -150,11 +151,11 @@ The dataset is self-generated using a third-party library called [captcha](https
           # (3) Set the code directory to "/{path}/warpctc" on the website UI interface.
           # (4) Set the startup file to /{path}/warpctc/eval.py" on the website UI interface.
           # (5) Perform a or b.
-          #     a. 在 /path/warpctc 下的default_config.yaml 文件中设置参数
+          #     a. setting parameters in /{path}/warpctc/default_config.yaml.
           #         1. Set ”enable_modelarts=True“
           #         2. Set “checkpoint_path={checkpoint_path}”({checkpoint_path} Indicates the path of the weight file to be evaluated relative to the file 'eval.py', and the weight file must be included in the code directory.)
           #         3. Add ”modelarts_dataset_unzip_name={filenmae}",if the data is uploaded in the form of zip package.
-          #     b. 在 网页上设置
+          #     b. adding on the website UI interface.
           #         1. Set ”enable_modelarts=True“
           #         2. Set “checkpoint_path={checkpoint_path}”({checkpoint_path} Indicates the path of the weight file to be evaluated relative to the file 'eval.py', and the weight file must be included in the code directory.)
           #         3. Add ”modelarts_dataset_unzip_name={filenmae}",if the data is uploaded in the form of zip package.
@@ -244,7 +245,7 @@ save_checkpoint_path: "./checkpoint"        # path to save checkpoint
 
 ### [Training Process](#contents)
 
-- Set options in `default_config.yaml`, including learning rate and other network hyperparameters. Click [MindSpore dataset preparation tutorial](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html) for more information about dataset.
+- Set options in `default_config.yaml`, including learning rate and other network hyperparameters. Click [MindSpore dataset preparation tutorial](https://www.mindspore.cn/docs/programming_guide/en/master/dataset_sample.html) for more information about dataset.
 
 #### [Training](#contents)
 
@@ -282,9 +283,36 @@ bash run_eval.sh [TEST_DATA_DIR] [CHECKPOINT_PATH] [DEVICE_TARGET]
 
 ### Export MindIR
 
-```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
-```
+- Export on local
+
+  ```shell
+  python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+  ```
+
+- Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start as follows)
+
+  ```python
+  # (1) Upload the code folder to S3 bucket.
+  # (2) Click to "create training task" on the website UI interface.
+  # (3) Set the code directory to "/{path}/warpctc" on the website UI interface.
+  # (4) Set the startup file to /{path}/warpctc/export.py" on the website UI interface.
+  # (5) Perform a or b.
+  #     a. setting parameters in /{path}/warpctc/default_config.yaml.
+  #         1. Set ”enable_modelarts: True“
+  #         2. Set “ckpt_file: ./{path}/*.ckpt”('ckpt_file' indicates the path of the weight file to be exported relative to the file `export.py`, and the weight file must be included in the code directory.)
+  #         3. Set ”file_name: warpctc“
+  #         4. Set ”file_format：MINDIR“
+  #     b. adding on the website UI interface.
+  #         1. Add ”enable_modelarts=True“
+  #         2. Add “ckpt_file=./{path}/*.ckpt”('ckpt_file' indicates the path of the weight file to be exported relative to the file `export.py`, and the weight file must be included in the code directory.)
+  #         3. Add ”file_name=warpctc“
+  #         4. Add ”file_format=MINDIR“
+  # (7) Check the "data storage location" on the website UI interface and set the "Dataset path" path (This step is useless, but necessary.).
+  # (8) Set the "Output file path" and "Job log path" to your path on the website UI interface.
+  # (9) Under the item "resource pool selection", select the specification of a single card.
+  # (10) Create your job.
+  # You will see warpctc.mindir under {Output file path}.
+  ```
 
 The ckpt_file parameter is required,
 `EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
@@ -321,8 +349,8 @@ Inference result is saved in current path, you can find result like this in acc.
 | -------------------------- | --------------------------------------------- |---------------------------------- |
 | Model Version              | v1.0                                          | v1.0 |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G /
-| uploaded Date              | 07/01/2020 (month/day/year)                   | 08/01/2020 (month/day/year) |
-| MindSpore Version          | 0.5.0-alpha                                   | 0.6.0-alpha |
+| uploaded Date              | 07/05/2021 (month/day/year)                   | 07/05/2021 (month/day/year) |
+| MindSpore Version          | 1.3.0                                         | 1.3.0 |
 | Dataset                    | Captcha                                       | Captcha |
 | Training Parameters        | epoch=30, steps per epoch=98, batch_size = 64 | epoch=30, steps per epoch=98, batch_size = 64  |
 | Optimizer                  | SGD                                           | SGD |
@@ -341,8 +369,8 @@ Inference result is saved in current path, you can find result like this in acc.
 | ------------------- | --------------------------- |
 | Model Version       | V1.0                        |
 | Resource            | Ascend 910; OS Euler2.8                |
-| Uploaded Date       | 08/01/2020 (month/day/year) |
-| MindSpore Version   | 0.6.0-alpha                 |
+| Uploaded Date       | 07/05/2021 (month/day/year) |
+| MindSpore Version   | 1.3.0                       |
 | Dataset             | Captcha                     |
 | batch_size          | 64                          |
 | outputs             | ACC                         |

@@ -76,8 +76,6 @@ class Model:
                              elements, including the positions of loss value, predicted value and label. The loss
                              value would be passed to the `Loss` metric, the predicted value and label would be passed
                              to other metric. Default: None.
-
-        Args:
         amp_level (str): Option for argument `level` in `mindspore.amp.build_train_network` , level for mixed
             precision training. Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
 
@@ -141,6 +139,7 @@ class Model:
         self._device_number = _get_device_num()
         self._global_rank = _get_global_rank()
         self._parameter_broadcast = _get_parameter_broadcast()
+        self._metrics = metrics
 
         self._check_amp_level_arg(optimizer, amp_level)
         self._check_for_graph_cell(kwargs)
@@ -177,7 +176,7 @@ class Model:
 
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
-            if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32', 'total_steps']:
+            if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32']:
                 raise ValueError(f"Unsupported arg '{arg}'")
 
     def _check_reuse_dataset(self, dataset):
@@ -189,15 +188,18 @@ class Model:
     def _build_acc_network(self, kwargs):
         """Build the acc network."""
         processor = acc.AutoAcc(self._acc_level, kwargs)
+        if processor.level not in ["O1", "O2"]:
+            return
         if self._optimizer is None:
             logger.warning("In acc mode, the optimizer must be defined.")
             return
-        if self._eval_network is None:
-            logger.warning("In acc mode, the eval_network must be defined.")
+        if self._eval_network is None and self._metrics is None:
+            logger.warning("In acc mode, the eval_network and metrics cannot be undefined at the same time.")
             return
 
         self._network, self._optimizer = processor.network_auto_process_train(self._network, self._optimizer)
-        self._eval_network = processor.network_auto_process_eval(self._eval_network)
+        if self._eval_network is not None:
+            self._eval_network = processor.network_auto_process_eval(self._eval_network)
 
     def _build_train_network(self):
         """Build train network"""
@@ -784,7 +786,7 @@ class Model:
         Data could be a single tensor, a list of tensor, or a tuple of tensor.
 
         Note:
-            Batch data should be put together in one tensor.
+            This is a pre-compile function. The arguments should be the same with model.predict() function.
 
         Args:
            predict_data (Tensor): The predict data, can be bool, int, float, str, None, tensor,
@@ -808,6 +810,100 @@ class Model:
 
         check_output_data(result)
         return result
+
+    def _infer_train_check(self, train_dataset, dataset_sink_mode, sink_size):
+        """
+        Check arguments of training.
+
+        Args:
+            train_dataset (Dataset): A training dataset iterator.
+            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
+            sink_size (int): Control the amount of data in each sink.
+        """
+        if context.get_context("mode") != context.GRAPH_MODE:
+            raise RuntimeError('Pre-compile process only supports GRAPH MODE and Ascend target currently.')
+        if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
+            raise RuntimeError('infer train layout only supports semi auto parallel and auto parallel mode.')
+        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        if not dataset_sink_mode:
+            raise ValueError("Only dataset sink mode is supported for now.")
+        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
+            raise ValueError("Sink mode is currently not supported when training with a GraphCell.")
+        Validator.check_is_int(sink_size)
+        dataset_size = train_dataset.get_dataset_size()
+        if dataset_size == 0:
+            raise ValueError("There is no valid data in dataset, please check dataset file first.")
+        if sink_size == -1:
+            sink_size = dataset_size
+        if sink_size < -1 or sink_size == 0:
+            raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
+
+    def infer_train_layout(self, train_dataset, dataset_sink_mode=True, sink_size=-1):
+        """
+        Generate parameter layout for the train network in auto or semi auto parallel mode.
+        Only dataset sink mode is supported for now.
+
+        .. warning::
+            This is an experimental prototype that is subject to change and/or deletion.
+
+        Note:
+            This is a pre-compile function. The arguments should be the same with model.train() function.
+
+        Args:
+            train_dataset (Dataset): A training dataset iterator. If there is no
+                         loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be
+                         returned and passed to the network. Otherwise, a tuple (data, label) should
+                         be returned. The data and label would be passed to the network and loss
+                         function respectively.
+            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel. Default: True.
+                                      Configure pynative mode or CPU, the training process will be performed with
+                                      dataset not sink. Default: True.
+            sink_size (int): Control the amount of data in each sink.
+                             If sink_size = -1, sink the complete dataset for each epoch.
+                             If sink_size > 0, sink sink_size data for each epoch.
+                             If dataset_sink_mode is False, set sink_size as invalid.
+                             Default: -1.
+
+        Returns:
+            Dict, Parameter layout dictionary used for load distributed checkpoint
+
+        Examples:
+            >>> # This example should be run with multiple devices. Refer to the tutorial > Distributed Training on
+            >>> # mindspore.cn.
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore import Model, context, Tensor, nn
+            >>> from mindspore.context import ParallelMode
+            >>> from mindspore.communication import init
+            >>> from mindspore.train.loss_scale_manager import FixedLossScaleManager
+            >>>
+            >>> context.set_context(mode=context.GRAPH_MODE)
+            >>> init()
+            >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>>
+            >>> # For details about how to build the dataset, please refer to the tutorial
+            >>> # document on the official website.
+            >>> dataset = create_custom_dataset()
+            >>> net = Net()
+            >>> loss = nn.SoftmaxCrossEntropyWithLogits()
+            >>> loss_scale_manager = FixedLossScaleManager()
+            >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
+            >>> layout_dict = model.infer_train_layout(dataset)
+        """
+        self._infer_train_check(train_dataset, dataset_sink_mode, sink_size)
+
+        train_dataset.__no_send__ = True
+        train_dataset_helper, train_network = self._exec_preprocess(is_train=True,
+                                                                    dataset=train_dataset,
+                                                                    dataset_sink_mode=dataset_sink_mode,
+                                                                    sink_size=sink_size)
+        self._train_network = train_network
+        for inputs in train_dataset_helper:
+            self._train_network.compile(*inputs)
+            break
+        train_dataset.__model_hash__ = hash(self)
+        return self._train_network.parameter_layout_dict
 
     def infer_predict_layout(self, *predict_data):
         """
@@ -844,8 +940,7 @@ class Model:
             >>> model.infer_predict_layout(input_data)
         """
         if context.get_context("mode") != context.GRAPH_MODE:
-            raise RuntimeError('infer predict layout only supports GRAPH MODE currently.')
-        # remove this restriction after support inferring repeated strategy
+            raise RuntimeError('Pre-compile process only supports GRAPH MODE currently.')
         if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             raise RuntimeError('infer predict layout only supports semi auto parallel and auto parallel mode.')
         _parallel_predict_check()

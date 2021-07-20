@@ -12,6 +12,10 @@
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
+    - [Export Process](#Export-process)
+        - [Export](#Export)
+    - [Inference Process](#Inference-process)
+        - [Inference](#Inference)
 - [Model Description](#model-description)
     - [Performance](#performance)  
         - [Evaluation Performance](#evaluation-performance)
@@ -45,7 +49,7 @@ Dataset used can refer to paper.
 
 ## [Mixed Precision(Ascend)](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
@@ -56,8 +60,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -140,6 +144,7 @@ Please follow the instructions in the link below:
 .
 └─cspdarknet53
   ├─README.md
+  ├─ascend310_infer                           # application for 310 inference
   ├── model_utils
     ├─__init__.py                             # init file
     ├─config.py                               # Parse arguments
@@ -149,6 +154,7 @@ Please follow the instructions in the link below:
   ├─scripts
     ├─run_standalone_train.sh                 # launch standalone training with ascend platform(1p)
     ├─run_distribute_train.sh                 # launch distributed training with ascend platform(8p)
+    ├─run_infer_310.sh                        # shell script for 310 inference
     └─run_eval.sh                             # launch evaluating with ascend platform
   ├─src
     ├─utils
@@ -169,7 +175,8 @@ Please follow the instructions in the link below:
   ├─mindspore_hub_conf.py             # mindspore_hub_conf script
   ├─default_config.yaml               # Configurations
   ├─eval.py                           # eval net
-  ├─export.py                         # convert checkpoint
+  ├─postprogress.py                           # post process for 310 inference
+  ├─export.py                                 # export net
   └─train.py                          # train net
 ```
 
@@ -199,7 +206,7 @@ bash run_distribute_train.sh [RANK_TABLE_FILE] [DATA_DIR] (option)[PATH_CHECKPOI
 bash run_standalone_train.sh [DEVICE_ID] [DATA_DIR] (option)[PATH_CHECKPOINT]
 ```
 
-> Notes: RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html), and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV3, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
+> Notes: RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/docs/programming_guide/en/master/distributed_training_ascend.html), and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV3, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
 >
 > This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
 
@@ -250,13 +257,32 @@ You can start training using python or shell scripts. The usage of shell scripts
 
 Evaluation result will be stored in the example path, you can find result in `eval.log`.
 
-## Model Export
+## [Export Process](#contents)
+
+### [Export](#content)
+
+Before export model, you must modify the config file, default_config.yaml. The config item you should modify is ckpt_file.
 
 ```shell
-python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+python export.py
 ```
 
-`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+## [Inference Process](#contents)
+
+### [Inference](#content)
+
+Before performing inference, we need to export model first. Air model can only be exported in Ascend 910 environment, mindir model can be exported in any environment.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```python
+Total data: 50000, top1 accuracy: 0.78458, top5 accuracy: 0.94254
+```
 
 # [Model description](#contents)
 

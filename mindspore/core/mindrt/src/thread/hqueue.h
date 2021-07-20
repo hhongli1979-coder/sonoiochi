@@ -18,60 +18,152 @@
 #define MINDSPORE_CORE_MINDRT_RUNTIME_HQUEUE_H_
 #include <atomic>
 #include <vector>
+#include "actor/log.h"
 
 namespace mindspore {
 // implement a lock-free queue
-template <class T>
+// refer to https://www.cs.rochester.edu/u/scott/papers/1996_PODC_queues.pdf
+
+template <typename T>
+class HQueue;
+
+struct Pointer {
+  int32_t index = -1;
+  uint32_t version = 0;
+  bool operator==(const Pointer &that) { return (index == that.index && version == that.version); }
+  bool operator!=(const Pointer &that) { return !(*this == that); }
+};
+
+template <typename T>
+struct HQNode {
+  std::atomic<Pointer> next;
+  T *value = nullptr;
+  std::atomic_bool free = {true};
+};
+
+template <typename T>
 class HQueue {
  public:
   HQueue(const HQueue &) = delete;
   HQueue &operator=(const HQueue &) = delete;
-  explicit HQueue(size_t queue_size) : freeHead(0), usedHead(0) { cache.resize(queue_size); }
-  virtual ~HQueue() {
-    freeHead = 0;
-    usedHead = 0;
+  HQueue() {}
+  virtual ~HQueue() {}
+
+  void Init(int32_t sz) {
+    for (int32_t i = 0; i < sz; i++) {
+      auto node = new HQNode<T>();
+      node->value = nullptr;
+      node->free = true;
+      node->next = {-1, 0};
+      nodes.template emplace_back(node);
+    }
+
+    // init first node as dummy head
+    qhead = {0, 0};
+    qtail = {0, 0};
+    nodes[0]->free = false;
+    return;
+  }
+
+  void Clean() {
+    for (auto node : nodes) {
+      delete node;
+    }
+    nodes.clear();
   }
 
   bool Enqueue(T *t) {
-    size_t curPos = freeHead.load(std::memory_order_relaxed);
-    size_t nextPos = curPos + 1;
-    if (nextPos == cache.size()) {
-      nextPos = 0;
+    HQNode<T> *node = nullptr;
+    int32_t nodeIdx;
+    for (nodeIdx = 0; nodeIdx < static_cast<int32_t>(nodes.size()); nodeIdx++) {
+      bool expected = true;
+      if (nodes[nodeIdx]->free.compare_exchange_strong(expected, false)) {
+        node = nodes[nodeIdx];
+        break;
+      }
+    }
+    if (node == nullptr) {
+      return false;
+    }
+    node->value = t;
+    node->next = {-1, 0};
+
+    while (true) {
+      Pointer tail = qtail;
+      if (tail.index == -1) {
+        continue;
+      }
+      Pointer next = nodes[tail.index]->next;
+
+      if (tail != this->qtail) {
+        continue;
+      }
+
+      if (next.index != -1) {
+        this->qtail.compare_exchange_strong(tail, {next.index, tail.version + 1});
+        continue;
+      }
+
+      if (nodes[tail.index]->next.compare_exchange_strong(next, {nodeIdx, next.version + 1})) {
+        this->qtail.compare_exchange_strong(tail, {nodeIdx, tail.version + 1});
+        break;
+      }
     }
 
-    size_t usedIndex = usedHead.load(std::memory_order_acquire);
-    if (nextPos != usedIndex) {
-      cache[curPos] = t;
-      // move free head to new position
-      freeHead.store(nextPos, std::memory_order_release);
-      return true;
-    }
-
-    // cache is full
-    return false;
+    return true;
   }
 
   T *Dequeue() {
-    size_t usedIndex = usedHead.load(std::memory_order_relaxed);
-    size_t freeIndex = freeHead.load(std::memory_order_acquire);
+    while (true) {
+      T *ret = nullptr;
+      Pointer head = qhead;
+      Pointer tail = qtail;
+      if (head.index == -1) {
+        continue;
+      }
+      Pointer next = nodes[head.index]->next;
 
-    if (freeIndex == usedHead) {  // empty
-      return nullptr;
-    }
+      if (head != this->qhead) {
+        continue;
+      }
 
-    T *ret = cache[usedIndex];
-    usedIndex++;
-    if (usedIndex == cache.size()) {
-      usedIndex = 0;
+      if (head.index == tail.index) {
+        if (next.index == -1) {
+          return nullptr;
+        }
+        this->qtail.compare_exchange_strong(tail, {next.index, tail.version + 1});
+      } else {
+        if (next.index == -1) {
+          continue;
+        }
+        ret = nodes[next.index]->value;
+        if (this->qhead.compare_exchange_strong(head, {next.index, head.version + 1})) {
+          // free head
+          nodes[head.index]->free = true;
+          return ret;
+        }
+      }
     }
-    usedHead.store(usedIndex, std::memory_order_release);
-    return ret;
   }
 
- private:
-  std::vector<T *> cache;
-  std::atomic<size_t> freeHead;
-  std::atomic<size_t> usedHead;
+  bool Empty() {
+    Pointer head = qhead;
+    Pointer tail = qtail;
+    if (head.index < 0) {
+      return false;
+    }
+    Pointer next = nodes[head.index]->next;
+
+    if (head == this->qhead && head.index == tail.index && next.index == -1) {
+      return true;
+    }
+
+    return false;
+  }
+
+  std::atomic<Pointer> qhead;
+  std::atomic<Pointer> qtail;
+  std::vector<HQNode<T> *> nodes;
 };
 
 }  // namespace mindspore

@@ -3,16 +3,19 @@
 # Convert models:
 function Convert() {
   # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
-  local cfg_file_list=$1
+  local cfg_file_list model_info model_name extra_info model_type cfg_file_name model_file weight_file output_file \
+        quant_type bit_num config_file quant_weight_chn train_model in_dtype out_dtype converter_result cfg_file
+  cfg_file_list=$1
   for cfg_file in ${cfg_file_list[*]}; do
     while read line; do
-      if [[ $line == \#* ]]; then
+      if [[ $line == \#* || $line == "" ]]; then
         continue
       fi
       model_info=${line%% *}
       model_name=${model_info%%;*}
       extra_info=${model_info##*;}
       model_type=${model_name##*.}
+      cfg_file_name=${cfg_file##*/}
       case $model_type in
         pb)
           model_fmk="TF"
@@ -46,31 +49,32 @@ function Convert() {
       train_model="false"
       in_dtype="DEFAULT"
       out_dtype="DEFAULT"
-      if [[ ${cfg_file} =~ "weightquant" ]]; then
-        quant_type="WeightQuant"
-        output_file=${output_file}"_weightquant"
-      elif [[ ${cfg_file} =~ "bit" ]]; then
+      if [[ ${cfg_file_name} =~ "bit" ]]; then
         postfix=${cfg_file##*_}
         bit_num=${postfix:0:1}
         quant_type="WeightQuant"
         output_file=${output_file}"_${bit_num}bit"
-      elif [[ ${cfg_file} =~ "_train" ]]; then
+      elif [[ ${cfg_file_name} =~ "weightquant" ]]; then
+        quant_type="WeightQuant"
+        output_file=${output_file}"_weightquant"
+      elif [[ ${cfg_file_name} =~ "_train" ]]; then
         train_model="true"
-      elif [[ ${cfg_file} =~ "posttraining" ]]; then
+      elif [[ ${cfg_file_name} =~ "posttraining" ]]; then
         quant_type="PostTraining"
         output_file=${output_file}"_posttraining"
         config_file=${model_file}"_posttraining.config"
-      elif [[ ${cfg_file} =~ "awaretraining" || ${extra_info} =~ "aware_training" ]]; then
+      elif [[ ${cfg_file_name} =~ "awaretraining" || ${extra_info} =~ "aware_training" ]]; then
         in_dtype="FLOAT"
         out_dtype="FLOAT"
       fi
+      # start running converter
       echo ${model_name} >> "$4"
       echo './converter_lite  --fmk='${model_fmk}' --modelFile='${model_file}' --weightFile='${weight_file}' --outputFile='${output_file}\
         ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --quantType='${quant_type}' --bitNum='${bit_num}\
         ' --quantWeightChannel='${quant_weight_chn}' --configFile='${config_file}' --trainModel='${train_model} >> "$4"
       ./converter_lite  --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
         --inputDataType=${in_dtype} --outputDataType=${out_dtype} --quantType=${quant_type} --bitNum=${bit_num}\
-        --quantWeightChannel=${quant_weight_chn} --configFile=${config_file} --trainModel=${train_model}
+        --quantWeightChannel=${quant_weight_chn} --configFile=${config_file} --trainModel=${train_model} >> "$4"
       if [ $? = 0 ]; then
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
       else
@@ -81,7 +85,7 @@ function Convert() {
 }
 
 function Push_Files() {
-    # $1:packagePath; $2:platform; $3:version; $4:localPath; $5:logFile; $6:deviceID; 
+    # $1:packagePath; $2:platform; $3:version; $4:localPath; $5:logFile; $6:deviceID;
     cd $1 || exit 1
     tar -zxf mindspore-lite-$3-android-$2.tar.gz || exit 1
 
@@ -114,43 +118,50 @@ function Push_Files() {
 # Run converted models:
 function Run_Benchmark() {
   # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-  local cfg_file_list=$1
+  local cfg_file_list cfg_file_name line_info model_info spec_acc_limit model_name input_num input_shapes spec_threads \
+        extra_info benchmark_mode infix mode model_file input_files output_file data_path threads acc_limit enableFp16 \
+        run_result cfg_file
+  cfg_file_list=$1
   for cfg_file in ${cfg_file_list[*]}; do
+    cfg_file_name=${cfg_file##*/}
     while read line; do
       line_info=${line}
-      if [[ $line_info == \#* ]]; then
+      if [[ $line_info == \#* || $line_info == "" ]]; then
         continue
       fi
       model_info=`echo ${line_info}|awk -F ' ' '{print $1}'`
-      first_acc_limit=`echo ${line_info}|awk -F ' ' '{print $2}'`
+      spec_acc_limit=`echo ${line_info}|awk -F ' ' '{print $2}'`
       model_name=`echo ${model_info}|awk -F ';' '{print $1}'`
       input_num=`echo ${model_info} | awk -F ';' '{print $2}'`
       input_shapes=`echo ${model_info} | awk -F ';' '{print $3}'`
-      extra_info=`echo ${model_info} | awk -F ';' '{print $4}'`
+      spec_threads=`echo ${model_info} | awk -F ';' '{print $4}'`
+      extra_info=`echo ${model_info} | awk -F ';' '{print $5}'`
       if [[ ${model_name##*.} == "caffemodel" ]]; then
         model_name=${model_name%.*}
       fi
+      echo "Benchmarking ${model_name} $6 $7 ......"
       # adjust benchmark mode
       benchmark_mode="calib"
-      if [[ $6 == "arm64" && $7 == "CPU" && ! ${cfg_file} =~ "fp16" ]]; then
+      if [[ $6 == "arm64" && $7 == "CPU" && ! ${cfg_file_name} =~ "fp16" ]]; then
         benchmark_mode="calib+loop"
       fi
       # adjust file name
       infix=""
       mode="fp32"
-      if [[ ${cfg_file} =~ "fp16" ]]; then
+      if [[ ${cfg_file_name} =~ "fp16" ]]; then
         mode="fp16"
-      elif [[ ${cfg_file} =~ "bit" ]]; then
+      elif [[ ${cfg_file_name} =~ "bit" ]]; then
         infix="_${cfg_file##*_}"
-      elif [[ ${cfg_file} =~ "_train" ]]; then
+        infix=${infix%.*}
+      elif [[ ${cfg_file_name} =~ "_train" ]]; then
         infix="_train"
-      elif [[ ${cfg_file} =~ "_weightquant" ]]; then
+      elif [[ ${cfg_file_name} =~ "_weightquant" ]]; then
         infix="_weightquant"
-      elif [[ ${cfg_file} =~ "_posttraining" ]]; then
+      elif [[ ${cfg_file_name} =~ "_posttraining" ]]; then
         model_name=${model_name}"_posttraining"
-      elif [[ ${cfg_file} =~ "_process_only" ]]; then
+      elif [[ ${cfg_file_name} =~ "_process_only" ]]; then
         benchmark_mode="loop"
-      elif [[ ${cfg_file} =~ "_compatibility" && ${first_acc_limit} == "" ]]; then
+      elif [[ ${cfg_file_name} =~ "_compatibility" && ${spec_acc_limit} == "" ]]; then
         benchmark_mode="loop"
       fi
       model_file=$2"/${model_name}${infix}.ms"
@@ -166,14 +177,19 @@ function Run_Benchmark() {
         done
       fi
       output_file=${data_path}'output/'${model_name}'.ms.out'
+      # adjust threads
+      threads="2"
+      if [[ ${spec_threads} != "" ]]; then
+        threads="${spec_threads}"
+      fi
       # set accuracy limitation
       acc_limit="0.5"
-      if [[ ${cfg_file} =~ "_train" ]]; then
+      if [[ ${cfg_file_name} =~ "_train" ]]; then
         acc_limit="1.5"
       fi
-      if [[ ${first_acc_limit} != "" ]]; then
-        acc_limit=${first_acc_limit}
-      elif [[ $7 == "GPU" ]] && [[ ${mode} == "fp16" || ${cfg_file} =~ "_weightquant" ]]; then
+      if [[ ${spec_acc_limit} != "" ]]; then
+        acc_limit="${spec_acc_limit}"
+      elif [[ $7 == "GPU" ]] && [[ ${mode} == "fp16" || ${cfg_file_name} =~ "_weightquant" ]]; then
         acc_limit="5"
       fi
       # whether enable fp16
@@ -181,19 +197,20 @@ function Run_Benchmark() {
       if [[ ${mode} == "fp16" ]]; then
         enableFp16="true"
       fi
+      # start running benchmark
       echo "---------------------------------------------------------" >> "$4"
       if [[ ${benchmark_mode} = "calib" || ${benchmark_mode} = "calib+loop" ]]; then
         echo "$6 $7 ${mode} run calib: ${model_name}, accuracy limit:${acc_limit}" >> "$4"
         if [[ $6 == "arm64" || $6 == "arm32" ]]; then
           echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
           echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
-          echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='$7 >> adb_run_cmd.txt
-          echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='$7 >> $4
+          echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='$7' --numThreads='${threads} >> adb_run_cmd.txt
+          echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='$7' --numThreads='${threads}>> $4
           cat adb_run_cmd.txt >> "$4"
           adb -s $8 shell < adb_run_cmd.txt >> "$4"
         else
-          echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --accuracyThreshold='${acc_limit} >> "$4"
-          ./benchmark --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} >> "$4"
+          echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --accuracyThreshold='${acc_limit}' --numThreads='${threads} >> "$4"
+          ./benchmark --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} --numThreads=${threads} >> "$4"
         fi
         if [ $? = 0 ]; then
           run_result="$6_$7_${mode}: ${model_name} pass"; echo ${run_result} >> $5
@@ -210,13 +227,13 @@ function Run_Benchmark() {
         if [[ $6 == "arm64" || $6 == "arm32" ]]; then
           echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
           echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
-          echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --enableFp16='${enableFp16}' --warmUpLoopCount=0 --loopCount=2 --device='$7 >> adb_run_cmd.txt
-          echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --enableFp16='${enableFp16}' --warmUpLoopCount=0 --loopCount=2 --device='$7 >> $4
+          echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --enableFp16='${enableFp16}' --warmUpLoopCount=0 --loopCount=2 --device='$7' --numThreads='${threads} >> adb_run_cmd.txt
+          echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --enableFp16='${enableFp16}' --warmUpLoopCount=0 --loopCount=2 --device='$7' --numThreads='${threads} >> $4
           cat adb_run_cmd.txt >> "$4"
           adb -s $8 shell < adb_run_cmd.txt >> "$4"
         else
-          echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes} ' --warmUpLoopCount=1 --loopCount=2' >> "$4"
-          ./benchmark --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 >> "$4"
+          echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --warmUpLoopCount=0 --loopCount=2 --numThreads='${threads} >> "$4"
+          ./benchmark --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 --numThreads=${threads} >> "$4"
         fi
         if [ $? = 0 ]; then
             run_result="$6_$7_${mode}_loop: ${model_name} pass"; echo ${run_result} >> $5
@@ -232,8 +249,8 @@ function Run_Benchmark() {
 function MS_PRINT_TESTCASE_START_MSG() {
     echo ""
     echo -e "-----------------------------------------------------------------------------------------------------------------------------------"
-    echo -e "env                  Testcase                                                                                             Result   "
-    echo -e "---                  --------                                                                                             ------   "
+    echo -e "env                    Testcase                                                                                           Result   "
+    echo -e "---                    --------                                                                                           ------   "
 }
 
 # Print start msg after run testcase
@@ -251,15 +268,6 @@ function Print_Converter_Result() {
 }
 
 function Print_Benchmark_Result() {
-    MS_PRINT_TESTCASE_START_MSG
-    while read line; do
-        arr=("${line}")
-        printf "%-20s %-100s %-7s\n" ${arr[0]} ${arr[1]} ${arr[2]}
-    done < $1
-    MS_PRINT_TESTCASE_END_MSG
-}
-
-function Print_Parallel_Result() {
     MS_PRINT_TESTCASE_START_MSG
     while read line; do
         arr=("${line}")

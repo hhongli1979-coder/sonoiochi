@@ -3,15 +3,15 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [WarpCTC描述](#warpctc描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-        - [训练脚本参数](#训练脚本参数)
+    - [WarpCTC描述](#warpctc描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+            - [训练脚本参数](#训练脚本参数)
         - [参数配置](#参数配置)
     - [数据集准备](#数据集准备)
     - [训练过程](#训练过程)
@@ -23,13 +23,13 @@
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [训练性能](#训练性能)
-        - [评估性能](#评估性能)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [训练性能](#训练性能)
+            - [评估性能](#评估性能)
         - [推理性能](#推理性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -52,8 +52,8 @@ WarpCTC是带有一层FC神经网络的二层堆叠LSTM模型。详细信息请�
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -248,7 +248,7 @@ save_checkpoint_path: "./checkpoints"       # 检查点保存路径，相对于t
 
 ## 训练过程
 
-- 在`default_config.yaml`中设置选项，包括学习率和网络超参数。单击[MindSpore加载数据集教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html)，了解更多信息。
+- 在`default_config.yaml`中设置选项，包括学习率和网络超参数。单击[MindSpore加载数据集教程](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/dataset_sample.html)，了解更多信息。
 
 ### 训练
 
@@ -286,9 +286,36 @@ bash run_eval.sh [TEST_DATA_DIR] [CHECKPOINT_PATH] [DEVICE_TARGET]
 
 ### 导出MindIR
 
-```shell
-python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
-```
+- 在本地导出
+
+  ```shell
+  python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+  ```
+
+- 在ModelArts上导出
+
+  ```python
+  # (1) 上传你的代码到 s3 桶上
+  # (2) 在ModelArts上创建训练任务
+  # (3) 选择代码目录 /{path}/warpctc
+  # (4) 选择启动文件 /{path}/warpctc/export.py
+  # (5) 执行a或b
+  #     a. 在 /{path}/warpctc/default_config.yaml 文件中设置参数
+  #         1. 设置 ”enable_modelarts: True“
+  #         2. 设置 “ckpt_file: ./{path}/*.ckpt”('ckpt_file' 指待导出的'*.ckpt'权重文件相对于`export.py`的路径, 且权重文件必须包含在代码目录下)
+  #         3. 设置 ”file_name: warpctc“
+  #         4. 设置 ”file_format：MINDIR“
+  #     b. 在 网页上设置
+  #         1. 添加 ”enable_modelarts=True“
+  #         2. 添加 “ckpt_file=./{path}/*.ckpt”(('ckpt_file' 指待导出的'*.ckpt'权重文件相对于`export.py`的路径, 且权重文件必须包含在代码目录下)
+  #         3. 添加 ”file_name=warpctc“
+  #         4. 添加 ”file_format=MINDIR“
+  # (7) 在网页上勾选数据存储位置，设置“训练数据集”路径(这一步不起作用，但必须要有)
+  # (8) 在网页上设置“训练输出文件路径”、“作业日志路径”
+  # (9) 在网页上的’资源池选择‘项目下， 选择单卡规格的资源
+  # (10) 创建训练作业
+  # 你将在{Output file path}下看到 'warpctc.mindir'文件
+  ```
 
 参数ckpt_file为必填项，
 `EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
@@ -325,8 +352,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
 | -------------------------- | --------------------------------------------- |---------------------------------- |
 | 模型版本              | v1.0                                          | v1.0 |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24核，内存： 128G
-| 上传日期              | 2020-07-01                   | 2020-08-01 |
-| MindSpore版本          | 0.5.0-alpha                                   | 0.6.0-alpha |
+| 上传日期              | 2021-07-05                   | 2021-07-05 |
+| MindSpore版本          | 1.3.0                                         | 1.3.0       |
 | 数据集                    | Captcha                                       | Captcha |
 | 训练参数        | epoch=30, steps per epoch=98, batch_size = 64 | epoch=30, steps per epoch=98, batch_size = 64  |
 | 优化器                  | SGD                                           | SGD |
@@ -345,8 +372,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
 | ------------------- | --------------------------- |
 | 模型版本       | V1.0                        |
 | 资源            |Ascend 910；系统 Euler2.8                 |
-| 上传日期       | 2020-08-01 |
-| MindSpore版本   | 0.6.0-alpha                 |
+| 上传日期       | 2021-07-05 |
+| MindSpore版本   | 1.3.0                 |
 | 数据集             | Captcha                     |
 | batch_size          | 64                          |
 | 输出             | ACC                         |

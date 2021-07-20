@@ -22,7 +22,7 @@
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -207,7 +207,13 @@ void Executor::WorkerLoop() {
     }
     try {
       task->Run();
+      if (task->session_ != nullptr) {
+        task->session_->ReportWarningMessage();
+      }
     } catch (const std::exception &e) {
+      if (task->session_ != nullptr) {
+        task->session_->ReportErrorMessage();
+      }
       ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
       MsException::Instance().SetException();
     }
@@ -249,7 +255,10 @@ void Executor::OnEvent(const ExecutorEvent &event) {
 }
 
 void Executor::OnClear() {
-  WorkerJoin();
+  {
+    mindspore::ScopedLongRunning long_running;
+    WorkerJoin();
+  }
   ClearDoneTasks();
 }
 
@@ -372,7 +381,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   // maintain a copy of output vector
   task->outputs_ = *outputs;
   // sync run graph without output tensor(int dataset graph)
-  if (!TensorInVector(outputs)) {
+  if (!TensorInVector(outputs) && !graph->HasPostGraph()) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;
@@ -381,6 +390,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
     if (!IsTaskReady(task)) {
+      ClearDoneTasks();
       pending_tasks_.push_back(task);
       return;
     }

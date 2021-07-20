@@ -113,8 +113,8 @@ python preprocess_dataset.py -d /data/save_data_path
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -288,6 +288,8 @@ Parameters for both training and evaluation can be set in config.py
   'transfer_training': False          # whether do transfer training
   'filter_weight': ["final.weight"]   # weight name to filter while doing transfer training
   'run_eval': False                   # Run evaluation when training
+  'show_eval': False                  # Draw eval result
+  'eval_activate': softmax            # Select output processing method, should be softmax or argmax
   'save_best_ckpt': True              # Save best checkpoint when run_eval is True
   'eval_start_epoch': 0               # Evaluation start epoch when run_eval is True
   'eval_interval': 1                  # valuation interval when run_eval is True
@@ -319,6 +321,8 @@ Parameters for both training and evaluation can be set in config.py
   'transfer_training': False          # whether do transfer training
   'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']  # weight name to filter while doing transfer training
   'run_eval': False                   # Run evaluation when training
+  'show_eval': False                  # Draw eval result
+  'eval_activate': softmax            # Select output processing method, should be softmax or argmax
   'save_best_ckpt': True              # Save best checkpoint when run_eval is True
   'eval_start_epoch': 0               # Evaluation start epoch when run_eval is True
   'eval_interval': 1                  # valuation interval when run_eval is True
@@ -467,26 +471,51 @@ The above python command will run in the background. You can view the results th
 ### Inference
 
 If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you
-can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following
+can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html). Following
 the steps below, this is a simple example:
 
 #### Running on Ascend 310
 
-Export MindIR
+Export MindIR on local
+
+Before exporting, you need to modify the parameter in the configuration — checkpoint_file_path and batch_ Size . checkpoint_ file_ Path is the CKPT file path, batch_ Size is set to 1.
 
 ```shell
-python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --config_path=[CONFIG_PATH]
 ```
 
 The checkpoint_file_path parameter is required,
 `EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
 
+Export on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start as follows)
+
+```python
+# Export on ModelArts
+# (1) Perform a or b.
+#       a. Set "enable_modelarts=True" on default_config.yaml file.
+#          Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on default_config.yaml file.
+#          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on default_config.yaml file.
+#          Set "file_name='./unet'" on default_config.yaml file.
+#          Set "file_format='AIR'" on default_config.yaml file.
+#          Set other parameters on default_config.yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
+#          Add "file_name='./unet'" on the website UI interface.
+#          Add "file_format='AIR'" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the config_path="/path/yaml file" on the website UI interface.
+# (3) Set the code directory to "/path/unet" on the website UI interface.
+# (4) Set the startup file to "export.py" on the website UI interface.
+# (5) Set the "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+```
+
 Before performing inference, the MINDIR file must be exported by export script on the 910 environment.
-Current batch_size can only be set to 1.
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+bash run_infer_310.sh [NETWORK] [MINDIR_PATH] [DEVICE_ID] [NEED_PREPROCESS]
 ```
 
 `DEVICE_ID` is optional, default value is 0.

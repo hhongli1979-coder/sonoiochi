@@ -18,6 +18,7 @@ General Validators.
 import inspect
 from multiprocessing import cpu_count
 import os
+from pickle import dumps
 import numpy as np
 
 import mindspore._c_dataengine as cde
@@ -57,6 +58,23 @@ def is_iterable(obj):
     """
     try:
         iter(obj)
+    except TypeError:
+        return False
+    return True
+
+
+def is_serializable(obj):
+    """
+    Helper function to check if object is serializable.
+
+    Args:
+        obj (any): object to check if serializable.
+
+    Returns:
+        bool, true if object is serializable.
+    """
+    try:
+        dumps(obj)
     except TypeError:
         return False
     return True
@@ -211,6 +229,13 @@ def check_uint32(value, arg_name=""):
 
 
 def check_pos_uint32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of positive uint32.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [POS_INT_MIN, UINT32_MAX])
 

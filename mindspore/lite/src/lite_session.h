@@ -31,7 +31,7 @@
 #include "src/executor.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
-#include "include/delegate.h"
+#include "include/api/delegate.h"
 #if GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #elif GPU_VULKAN
@@ -46,6 +46,8 @@ class LiteSession : public session::LiteSession {
   LiteSession();
 
   ~LiteSession() override;
+
+  static session::LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
 
   virtual int Init(const Context *context);
 
@@ -72,6 +74,8 @@ class LiteSession : public session::LiteSession {
 
   void set_model(Model *model) { this->model_ = model; }
 
+  const std::vector<kernel::LiteKernel *> &get_kernels() const { return this->kernels_; }
+
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
 
@@ -82,7 +86,7 @@ class LiteSession : public session::LiteSession {
 
   int ConvertTensors(const lite::Model *model);
 
-  void InitGraphInOutTensors(const lite::Model *model);
+  void InitGraphInOutTensorsMap(const lite::Model *model);
 
   void IsolateOutputTensor();
 
@@ -115,8 +119,11 @@ class LiteSession : public session::LiteSession {
 
   bool IfUseMindrtExecutor();
 
+  bool IsIsolatedSubGraph(kernel::LiteKernel *kernel);
+
  protected:
   InnerContext *context_ = nullptr;
+  mindspore::Context *ms_context_ = nullptr;
   std::vector<kernel::LiteKernel *> kernels_;
   std::vector<Tensor *> tensors_;
   // graph input tensors

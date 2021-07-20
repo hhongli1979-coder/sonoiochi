@@ -41,11 +41,12 @@ enum SpecializeStatusCode {
 };
 
 class FuncGraphSpecializer;
+using BaseFuncGraphEvaluatorPtr = std::shared_ptr<BaseFuncGraphEvaluator>;
 
 // Specialize a func graph using analyzed abstract values.
 class ProgramSpecializer {
  public:
-  explicit ProgramSpecializer(const std::shared_ptr<AnalysisEngine> &engine) : engine_(engine) {
+  explicit ProgramSpecializer(const std::shared_ptr<AnalysisEngine> &engine) : engine_(engine), top_context_(nullptr) {
     mng_ = engine_->func_graph_manager();
   }
   ~ProgramSpecializer() = default;
@@ -60,12 +61,15 @@ class ProgramSpecializer {
 
   std::shared_ptr<AnalysisEngine> engine() { return engine_; }
 
+  AnalysisContextPtr top_context() { return top_context_; }
+
  private:
   std::shared_ptr<AnalysisEngine> engine_;
   std::unordered_set<AnfNodePtr> seen_;
   FuncGraphManagerPtr mng_;
   std::unordered_map<AnalysisContextPtr, std::shared_ptr<FuncGraphSpecializer>, ContextHasher, ContextEqual>
     specializations_;
+  AnalysisContextPtr top_context_;
 };
 
 class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecializer> {
@@ -77,6 +81,8 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   }
   void Run();
   FuncGraphPtr specialized_func_graph() { return specialized_func_graph_; }
+
+  std::shared_ptr<FuncGraphSpecializer> GetTopSpecializer(const AnfNodePtr &node);
 
  private:
   ProgramSpecializer *specializer_;
@@ -98,7 +104,10 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   void ProcessNode(const AnfNodePtr &node);
   void ProcessCNode(const CNodePtr &new_node);
 
-  AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node);
+  inline AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node);
+  inline AnalysisContextPtr MakeContext(const AnalysisEnginePtr &engine, const BaseFuncGraphEvaluatorPtr &evaluator,
+                                        const AbstractBasePtrList &args_spec_list);
+
   inline void AddTodoItem(const AnfNodePtr &node) { todo_.push_back(node); }
   // Get node replicated by Cloner.
   AnfNodePtr GetReplicatedNode(const AnfNodePtr &node);

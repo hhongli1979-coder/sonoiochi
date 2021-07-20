@@ -16,7 +16,7 @@
 from types import FunctionType, MethodType
 
 from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
-                                       _get_parallel_mode)
+                                       _get_parallel_mode, _get_enable_parallel_optimizer)
 from mindspore.context import ParallelMode, get_auto_parallel_context
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
@@ -66,6 +66,7 @@ def _tensors_cast_datatype(datatype, param):
     return F.cast(param, datatype)
 
 
+
 class WithLossCell(Cell):
     r"""
     Cell with loss function.
@@ -82,13 +83,13 @@ class WithLossCell(Cell):
         - **label** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
 
     Outputs:
-        Tensor, a scalar tensor with shape :math:`()`.
+        Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
     Raises:
         TypeError: If dtype of `data` or `label` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = Net()
@@ -114,7 +115,7 @@ class WithLossCell(Cell):
     @property
     def backbone_network(self):
         """
-        Returns the backbone network.
+        Get the backbone network.
 
         Returns:
             Cell, the backbone network.
@@ -150,7 +151,7 @@ class WithGradCell(Cell):
         TypeError: If `sens` is not one of None, Tensor, Scalar or Tuple.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # For a defined network Net without loss function
@@ -292,19 +293,19 @@ class TrainOneStepCell(Cell):
     Args:
         network (Cell): The training network. The network only supports single output.
         optimizer (Union[Cell]): Optimizer for updating the weights.
-        sens (Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
+        sens (numbers.Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
 
     Inputs:
         - **(\*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
 
     Outputs:
-        Tensor, a scalar Tensor with shape :math:`()`.
+        Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
     Raises:
         TypeError: If `sens` is not a number.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = Net()
@@ -408,6 +409,12 @@ class GetNextSingleOp(Cell):
 
     For detailed information, refer to `ops.operations.GetNext`.
 
+    Inputs:
+        No inputs.
+
+    Outputs:
+        tuple[Tensor], the data get from Dataset.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -480,7 +487,7 @@ class _MicroBatch(Cell):
             input_shape = self.shape(each_input)
             micro_batch_begin = i * input_shape[0] // self.micro_size
             micro_batch_end = (i + 1) * input_shape[0] // self.micro_size
-            micro_input = each_input[micro_batch_begin:micro_batch_end, :]
+            micro_input = each_input[micro_batch_begin:micro_batch_end]
             micro_inputs += (micro_input,)
         return micro_inputs
 
@@ -538,6 +545,7 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
         super(_TrainPipelineAccuStepCell, self).__init__(network, optimizer, sens)
         self.accu_grads = self.weights.clone(prefix="accu_grads", init="zeros")
         self.hyper_map = ops.HyperMap()
+        self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):
         weights = self.weights
@@ -545,7 +553,10 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
         sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
         accu_grads = ops.depend(self.accu_grads, grads)
-        succ = self.optimizer(accu_grads)
+        if self.opt_shard:
+            succ = self.optimizer(grads)
+        else:
+            succ = self.optimizer(accu_grads)
         clear = self.hyper_map(_pipeline_clear_grad, accu_grads, grads)
         loss = ops.depend(loss, succ, clear)
         return loss
@@ -605,7 +616,7 @@ class WithEvalCell(Cell):
         TypeError: If `add_cast_fp32` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # For a defined network Net without loss function
@@ -631,18 +642,24 @@ class WithEvalCell(Cell):
 
 class ParameterUpdate(Cell):
     """
-    Cell that updates parameters.
+    Cell that updates parameter.
 
     With this Cell, one can manually update `param` with the input `Tensor`.
 
     Args:
         param (Parameter): The parameter to be updated manually.
 
+    Inputs:
+        - **x** (Tensor) - A tensor whose shape and type are the same with `param`.
+
+    Outputs:
+        Tensor, the input `x`.
+
     Raises:
         KeyError: If parameter with the specified name does not exist.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> network = nn.Dense(3, 4)

@@ -29,7 +29,7 @@ def preprocess_dataset(data_dir, result_path, cross_valid_ind=1):
     labels_list = []
     for i, data in enumerate(valid_dataset):
         file_name = "ISBI_test_bs_1_" + str(i) + ".bin"
-        file_path = result_path + file_name
+        file_path = os.path.join(result_path, file_name)
         data[0].asnumpy().tofile(file_path)
 
         labels_list.append(data[1].asnumpy())
@@ -44,7 +44,6 @@ class CellNucleiDataset:
         self.data_dir = data_dir
         self.img_ids = sorted(next(os.walk(self.data_dir))[1])
         self.train_ids = self.img_ids[:int(len(self.img_ids) * split)] * repeat
-        np.random.shuffle(self.train_ids)
         self.val_ids = self.img_ids[int(len(self.img_ids) * split):]
         self.is_train = is_train
         self.result_path = result_path

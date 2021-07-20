@@ -140,14 +140,18 @@ void LogWriter::operator<(const LogStream &stream) const noexcept {
 void LogWriter::operator^(const LogStream &stream) const {
   std::ostringstream msg;
   msg << stream.sstream_->rdbuf();
-  OutputLog(msg);
-
   std::ostringstream oss;
   oss << location_.file_ << ":" << location_.line_ << " " << location_.func_ << "] ";
   oss << msg.str();
 
-  if (trace_provider_ != nullptr) {
-    trace_provider_(oss);
+  thread_local bool running = false;
+  if (!running) {
+    running = true;
+    OutputLog(msg);
+    if (trace_provider_ != nullptr) {
+      trace_provider_(oss);
+    }
+    running = false;
   }
 
   if (exception_handler_ != nullptr) {
@@ -433,8 +437,7 @@ void common_log_init(void) {
   if (logtostderr.empty()) {
     FLAGS_logtostderr = true;
   } else if (logtostderr == "0" && mindspore::GetEnv("GLOG_log_dir").empty()) {
-    FLAGS_logtostderr = true;
-    MS_LOG(WARNING) << "`GLOG_log_dir` is not set, output log to screen.";
+    MS_LOG(EXCEPTION) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
   }
 
   // default GLOG_stderrthreshold level to WARNING

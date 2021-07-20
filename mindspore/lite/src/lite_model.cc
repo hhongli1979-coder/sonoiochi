@@ -24,6 +24,7 @@
 #include <memory>
 #include "src/common/prim_util.h"
 #include "src/common/graph_util.h"
+#include "src/common/file_utils.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -192,7 +193,7 @@ int LiteModel::VersionVerify(flatbuffers::Verifier *verify) const {
 
 int LiteModel::NodeVerify() const {
   auto tensor_size = this->all_tensors_.size();
-  uint32_t subGraph_size = this->sub_graphs_.size();
+  uint32_t subgraph_size = this->sub_graphs_.size();
 
   for (auto &node : this->all_nodes_) {
     if (node == nullptr || node->primitive_ == nullptr) {
@@ -210,11 +211,10 @@ int LiteModel::NodeVerify() const {
       return RET_ERROR;
     }
 
-    if (IsWhileNode(node->primitive_)) {
-      auto body_index = GetWhileBodySubgraphIndex(node->primitive_);
-      auto cond_index = GetWhileCondSubgraphIndex(node->primitive_);
-      if (static_cast<uint32_t>(body_index) >= subGraph_size || static_cast<uint32_t>(cond_index) >= subGraph_size) {
-        MS_LOG(ERROR) << "index of subGraph is beyond subGraph_size.";
+    if (IsPartialNode(node->primitive_)) {
+      auto subgraph_index = GetPartialGraphIndex(node->primitive_);
+      if (static_cast<uint32_t>(subgraph_index) >= subgraph_size) {
+        MS_LOG(ERROR) << "subgraph index：" << subgraph_index << " is beyond subgraph_size: " << subgraph_size;
         return RET_ERROR;
       }
     }
@@ -266,10 +266,11 @@ bool LiteModel::ModelVerify() const {
     MS_LOG(ERROR) << "Model does not have a main graph.";
     return false;
   }
-  auto main_graph = this->sub_graphs_.front();
-  for (auto input_index : main_graph->input_indices_) {
-    if (input_index >= this->all_tensors_.size()) {
-      MS_LOG(ERROR) << "Graph indices is beyond tensor_size.";
+
+  auto all_tensors_size = this->all_tensors_.size();
+  for (auto input_index : this->input_indices_) {
+    if (input_index >= all_tensors_size) {
+      MS_LOG(ERROR) << "Graph input indices is beyond tensor_size.";
       return false;
     }
     auto *tensor = this->all_tensors_.at(input_index);
@@ -281,6 +282,12 @@ bool LiteModel::ModelVerify() const {
       MS_LOG(ERROR) << "Graph input tensor should be NHWC";
       return false;
     }
+  }
+
+  if (std::any_of(this->output_indices_.begin(), this->output_indices_.end(),
+                  [&all_tensors_size](const uint32_t &idx) { return idx >= all_tensors_size; })) {
+    MS_LOG(ERROR) << "Graph output indices is beyond tensor_size.";
+    return false;
   }
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
@@ -416,56 +423,15 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   return model;
 }
 
-std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
-  std::ifstream ifs(filename, std::ifstream::in | std::ifstream::binary);
-  if (!ifs.good()) {
-    MS_LOG(ERROR) << "File: " << filename << " does not exist";
-    return std::unique_ptr<char[]>(nullptr);
-  }
-
-  if (!ifs.is_open()) {
-    MS_LOG(ERROR) << "File: " << filename << " open failed";
-    return std::unique_ptr<char[]>(nullptr);
-  }
-
-  ifs.seekg(0, std::ios::end);
-  auto tellg_ret = ifs.tellg();
-  if (tellg_ret <= 0) {
-    MS_LOG(ERROR) << "Could not read file " << filename;
-    return std::unique_ptr<char[]>(nullptr);
-  }
-  size_t fsize = static_cast<size_t>(tellg_ret);
-
-  std::unique_ptr<char[]> buf(new (std::nothrow) char[fsize]);
-  if (buf == nullptr) {
-    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
-    ifs.close();
-    return std::unique_ptr<char[]>(nullptr);
-  }
-
-  ifs.seekg(0, std::ios::beg);
-  ifs.read(buf.get(), fsize);
-  if (!ifs) {
-    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
-    ifs.close();
-    return std::unique_ptr<char[]>(nullptr);
-  }
-  ifs.close();
-  if (size != nullptr) {
-    *size = fsize;
-  }
-  return buf;
-}
-
 Model *Model::Import(const char *model_buf, size_t size) { return ImportFromBuffer(model_buf, size, false); }
 
 Model *Model::Import(const char *filename) {
   size_t size = -1;
-  auto buf = ReadFileToBuf(filename, &size);
+  auto buf = ReadFile(filename, &size);
   if (buf == nullptr) {
     return nullptr;
   }
-  return ImportFromBuffer(buf.get(), size, false);
+  return ImportFromBuffer(buf, size, true);
 }
 
 int Model::Export(Model *model, char *buffer, size_t *len) {
@@ -511,7 +477,11 @@ int Model::Export(Model *model, const char *filename) {
   ofs.seekp(0, std::ios::beg);
   ofs.write(liteModel->buf, liteModel->buf_size_);
   ofs.close();
+#ifdef SUPPORT_MSVC
+  return RET_OK;
+#else
   return chmod(filename, S_IRUSR);
+#endif
 }
 
 }  // namespace mindspore::lite

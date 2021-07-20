@@ -76,27 +76,28 @@ ShardedThread::~ShardedThread() {}
 void ShardedThread::Terminate(const ActorBase *aActor) {
   std::string actorName = aActor->GetAID().Name();
   MS_LOG(DEBUG) << "ACTOR ShardedThread received terminate message,v=" << actorName.c_str();
-  // remove actor from actorMgr
-  ActorMgr::GetActorMgrRef()->RemoveActor(actorName);
 
   mailboxLock.lock();
   terminated = true;
   this->actor = nullptr;
   mailboxLock.unlock();
+
+  // remove actor from actorMgr
+  ActorMgr::GetActorMgrRef()->RemoveActor(actorName);
 }
 
 int ShardedThread::EnqueMessage(std::unique_ptr<MessageBase> &&msg) {
-  int result;
   mailboxLock.lock();
   enqueMailbox->push_back(std::move(msg));
+  ++msgCount;
+
   // true : The actor is running. else  the actor will  be  ready to run.
-  if (start && ready == false && terminated == false) {
+  if (start && (ready == false) && (terminated == false)) {
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
     ready = true;
   }
-  result = ++msgCount;
   mailboxLock.unlock();
-  return result;
+  return msgCount;
 }
 
 void ShardedThread::Notify() {

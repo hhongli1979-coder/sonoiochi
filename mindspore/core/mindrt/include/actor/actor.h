@@ -23,6 +23,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include "thread/hqueue.h"
 
 #include "actor/msg.h"
 
@@ -39,7 +40,7 @@ using ActorReference = std::shared_ptr<ActorBase>;
 // should be at least greater than 1
 constexpr uint32_t MAX_ACTOR_RECORD_SIZE = 3;
 
-class ActorBase {
+class ActorBase : std::enable_shared_from_this<ActorBase> {
  public:
   inline const AID &GetAID() const { return id; }
 
@@ -57,8 +58,9 @@ class ActorBase {
       startPoint = (startPoint + MAX_ACTOR_RECORD_SIZE - 1) % MAX_ACTOR_RECORD_SIZE;
     }
   }
-
+  ActorBase();
   explicit ActorBase(const std::string &name);
+  explicit ActorBase(const std::string &name, ActorThreadPool *pool);
   virtual ~ActorBase();
 
   // send  MessageBase message to the  actor.
@@ -81,6 +83,9 @@ class ActorBase {
   void DelRuleUdp(const std::string &peer, bool outputLog);
 
   void set_thread_pool(ActorThreadPool *pool) { pool_ = pool; }
+
+  // Judge if actor running by the received message number, the default is true.
+  virtual bool IsActive(int msg_num) { return true; }
 
  protected:
   using ActorFunction = std::function<void(const std::unique_ptr<MessageBase> &msg)>;
@@ -198,7 +203,6 @@ class ActorBase {
   void SetRunningStatus(bool start);
 
   std::unique_ptr<ActorPolicy> actorPolicy;
-  ActorThreadPool *pool_{nullptr};
 
   AID id;
   std::map<std::string, ActorFunction> actionFunctions;
@@ -206,6 +210,8 @@ class ActorBase {
 
   std::string msgRecords[MAX_ACTOR_RECORD_SIZE];
   uint32_t recordNextPoint = 0;
+
+  ActorThreadPool *pool_{nullptr};
 };
 
 };  // namespace mindspore

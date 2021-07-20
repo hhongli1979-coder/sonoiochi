@@ -19,6 +19,7 @@
 
 #include <string>
 #include <vector>
+#include "include/registry/framework.h"
 #include "tools/common/flag_parser.h"
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
@@ -31,15 +32,6 @@ using mindspore::schema::QuantType_PostTraining;
 using mindspore::schema::QuantType_QUANT_NONE;
 using mindspore::schema::QuantType_WeightQuant;
 namespace converter {
-enum FmkType {
-  FmkType_TF = 0,
-  FmkType_CAFFE = 1,
-  FmkType_ONNX = 2,
-  FmkType_MS = 3,
-  FmkType_TFLITE = 4,
-  FmkType_ONNX_LOW_VERSION = 5
-};
-
 enum ParallelSplitType { SplitNo = 0, SplitByUserRatio = 1, SplitByUserAttr = 2 };
 constexpr auto kMaxSplitRatio = 10;
 constexpr auto kComputeRate = "computeRate";
@@ -71,6 +63,8 @@ class Flags : public virtual mindspore::lite::FlagParser {
 
   int InitConfigFile();
 
+  int InitInTensorShape();
+
   int Init(int argc, const char **argv);
 
  public:
@@ -81,8 +75,8 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string weightFile;
   TypeId inputDataType;
   TypeId outputDataType;
-  std::string save_fp16_str_ = "off";
-  bool save_fp16_ = false;
+  std::string saveFP16Str = "off";
+  bool saveFP16 = false;
   // used for quantization
   std::string quantTypeStr;
   schema::QuantType quantType;
@@ -101,6 +95,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   bool trainModel = false;
   std::vector<std::string> pluginsPath;
   bool disableFusion = false;
+  std::string inTensorShape;
   std::string dec_key = "";
   std::string dec_mode = "AES-GCM";
 };

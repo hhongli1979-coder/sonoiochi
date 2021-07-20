@@ -53,7 +53,6 @@
 #include "load_mindir/load_model.h"
 #include "pipeline/jit/prim_bprop_optimizer.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/framework/actor/actor_common.h"
 #include "utils/crypto.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -62,7 +61,8 @@
 #include "ps/worker.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_cache/ps_cache_manager.h"
-#include "ps/server/server.h"
+#include "fl/server/server.h"
+#include "fl/worker/fl_worker.h"
 #endif
 
 #if ((defined ENABLE_GE) || (defined ENABLE_D))
@@ -136,18 +136,6 @@ bool CheckArgValid(const py::handle &arg) {
          (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
 }
 
-void CheckArgsValid(const py::tuple &args) {
-  for (size_t i = 0; i < args.size(); i++) {
-    if (!CheckArgValid(args[i])) {
-      MS_EXCEPTION(TypeError)
-        << "The inputs types of the outermost network support bool, int, float, tensor, "
-           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
-           "and tuple or list containing only these types, and dict whose values are these types, but got "
-        << i << "th arg is " << py::str(args[i]);
-    }
-  }
-}
-
 std::string GetCompileExceptionInfo() {
   std::ostringstream oss;
   trace::TraceGraphEval();
@@ -167,7 +155,7 @@ void SetGpuLoopSink(const ResourcePtr &resource) {
     auto manager = func_graph->manager();
     size_t graph_nums = manager->func_graphs().size();
     int64_t sinksize = ConfigManager::GetInstance().iter_num();
-    if (graph_nums == 1 || IsMindRTUsed()) {
+    if (graph_nums == 1 || MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
       resource->set_gpu_loopsink(true, sinksize);
     } else {
       resource->set_gpu_loopsink(false, sinksize);
@@ -177,7 +165,7 @@ void SetGpuLoopSink(const ResourcePtr &resource) {
   }
 }
 
-void GetCachedFuncGraph(const ResourcePtr &resource) {
+void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_name) {
   MS_EXCEPTION_IF_NULL(resource);
   auto realpath = Common::GetRealPath(kCompileCacheFilePath);
   if (!realpath.has_value()) {
@@ -203,6 +191,14 @@ void GetCachedFuncGraph(const ResourcePtr &resource) {
     res_mng->AddFuncGraph(fg);
     fg->set_manager(res_mng);
   }
+  auto cnodes = fg->GetOrderedCnodes();
+  for (auto cnode : cnodes) {
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim != nullptr && prim->HasAttr("shared_name")) {
+      prim->set_attr("shared_name", MakeValue(queue_name));
+      break;
+    }
+  }
   resource->set_func_graph(fg);
 }
 
@@ -219,7 +215,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
     MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!";
   }
   FuncGraphPtr fg = resource->func_graph();
-  mind_ir::ModelProto fg_model = GetBinaryProto(fg);
+  mind_ir::ModelProto fg_model = GetBinaryProto(fg, true);
   if (!fg_model.SerializeToOstream(&fout)) {
     MS_LOG(EXCEPTION) << "Failed to cache the graph to file " << realpath.value();
   }
@@ -227,6 +223,18 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
 }  // namespace
+
+void CheckArgsValid(const py::tuple &args) {
+  for (size_t i = 0; i < args.size(); i++) {
+    if (!CheckArgValid(args[i])) {
+      MS_EXCEPTION(TypeError)
+        << "The inputs types of the outermost network support bool, int, float, tensor, "
+           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
+           "and tuple or list containing only these types, and dict whose values are these types, but got "
+        << i << "th arg is " << py::str(args[i]);
+    }
+  }
+}
 
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults) {
   MS_LOG(DEBUG) << "GenerateKey args size:" << defaults.size();
@@ -437,13 +445,13 @@ void ExecutorPy::DelNetRes(const std::string &id) {
 #endif
   }
   nested_called = false;
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ClearAll();
+#endif
 }
 
 void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ClearAll();
-#endif
   executor_ = nullptr;
 }
 
@@ -598,6 +606,11 @@ bool IsPhaseExportAir(const std::string &phase_s) {
   return phase_s.rfind(phase_to_export) != std::string::npos;
 }
 
+bool IsPhaseTrain(const std::string &phase_s) {
+  const std::string phase_to_train = "train";
+  return phase_s.rfind(phase_to_train) != std::string::npos;
+}
+
 std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::string &phase_s, bool use_vm) {
   bool is_air = IsPhaseExportAir(phase_s);
 
@@ -619,14 +632,16 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 #endif
 
   if (use_vm && backend != "ge" && !is_air) {
-    // Create backend and session
+    compile::SetMindRTEnable();
+    // Create backend.
     auto backend_ptr = compile::CreateBackend();
     // Connect session to debugger
     backend_ptr->SetDebugger();
     resource->results()[kBackend] = backend_ptr;
     // If the 'use_frontend_compile_cache' context has been set true and the cache is read successfully,
     // do the backend actions only.
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE) && resource->func_graph() != nullptr) {
+    if (IsPhaseTrain(phase_s) && MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE) &&
+        resource->func_graph() != nullptr) {
       return BackendPipeline();
     }
     return VmPipeline();
@@ -634,7 +649,8 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
   return GePipeline();
 }
 
-bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm) {
+bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm,
+                              const std::string &queue_name) {
   MS_LOG(DEBUG) << "Start ExecutorPy compile!";
   if ((!py::isinstance<py::str>(phase))) {
     MS_LOG(ERROR) << "Arg phase must be string.";
@@ -657,7 +673,14 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   ResourcePtr resource = std::make_shared<Resource>(obj);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE)) {
-    GetCachedFuncGraph(resource);
+#ifdef ENABLE_PROFILE
+    double t1 = GetTime();
+#endif
+    GetCachedFuncGraph(resource, queue_name);
+#ifdef ENABLE_PROFILE
+    double t2 = GetTime();
+    MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
+#endif
   }
 
   auto p_actions = GetPipeline(resource, phase_s, use_vm);
@@ -679,7 +702,7 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   executor_info->arg_list_size = size;
   executor_info->resource = resource;
   info_[phase_s] = executor_info;
-  pip->Run();
+  pip->Run(phase_s);
 
   // save the run graph func to MsPipeLine
   SaveCompiledGraph(phase_s);
@@ -723,11 +746,12 @@ static std::string PrintArgs(const py::tuple &args) {
   return "";
 }
 
-bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm) {
+bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm,
+                         const std::string &queue_name) {
   bool ret_value = false;
   try {
     MS_LOG(DEBUG) << PrintArgs(args);
-    ret_value = CompileInner(obj, args, phase, use_vm);
+    ret_value = CompileInner(obj, args, phase, use_vm, queue_name);
   } catch (const py::error_already_set &ex) {
     if (!StaticAnalysisException::Instance().HasException()) {
       // print function call stack info before release
@@ -770,12 +794,25 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   return ret_value;
 }
 
-void Pipeline::Run() {
+void CacheValidateFuncGraph(const std::string &phase_s, const ResourcePtr &resource) {
+  if (IsPhaseTrain(phase_s) && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
+#ifdef ENABLE_PROFILE
+    double t1 = GetTime();
+#endif
+    CacheFuncGraph(resource);
+#ifdef ENABLE_PROFILE
+    double t2 = GetTime();
+    MsProfile::StatTime("SaveCacheFuncGraph", t2 - t1);
+#endif
+  }
+}
+
+void Pipeline::Run(const std::string &phase_s) {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;
 
-  WITH(MsProfile::GetProfile())[&user_graph, this]() {
+  WITH(MsProfile::GetProfile())[&user_graph, &phase_s, this]() {
     size_t i = 0;
     for (auto &action : actions_) {
 #ifdef ENABLE_TIMELINE
@@ -791,9 +828,7 @@ void Pipeline::Run() {
       if (action.first == "task_emit") {
         SetGpuLoopSink(resource_);
       } else if (action.first == "validate") {
-        if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
-          CacheFuncGraph(resource_);
-        }
+        CacheValidateFuncGraph(phase_s, resource_);
       }
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
@@ -1098,10 +1133,11 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   // Before the graph compiling, need reset the iter num.
   ConfigManager::GetInstance().ResetIterNum();
 
+  compile::SetMindRTEnable();
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
   // The data set graph compiling and running of mindRT.
-  if (IsMindRTUsed()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
@@ -1254,8 +1290,13 @@ void ClearResAtexit() {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
-    MS_LOG(INFO) << "ps::worker.Finalize";
-    ps::Worker::GetInstance().Finalize();
+    MS_LOG(INFO) << "Start finalizing worker.";
+    const std::string &server_mode = ps::PSContext::instance()->server_mode();
+    if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid)) {
+      fl::worker::FLWorker::GetInstance().Finalize();
+    } else {
+      ps::Worker::GetInstance().Finalize();
+    }
   }
 #endif
   ad::g_k_prims.clear();

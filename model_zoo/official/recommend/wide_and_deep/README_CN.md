@@ -16,17 +16,20 @@
         - [生成和处理合成数据](#生成和处理合成数据)
     - [训练过程](#训练过程)
         - [单机训练](#单机训练)
+        - [单机训练缓存模式](#单机训练缓存模式)
         - [分布式训练](#分布式训练)
         - [参数服务器](#参数服务器)
     - [评估过程](#评估过程)
+    - [Evaluation Process](#evaluation-process)
     - [推理过程](#推理过程)
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
-        - [结果](#结果)
+        - [result](#result)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
         - [评估性能](#评估性能)
+        - [极致性能体验](#极致性能体验)
 - [随机情况说明](#随机情况说明)
     - [ModelZoo主页](#modelzoo主页)
 
@@ -53,8 +56,8 @@ Wide&Deep模型训练了宽线性模型和深度学习神经网络，结合了�
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -95,6 +98,83 @@ python train_and_eval.py --data_path=./data/mindrecord --data_type=mindrecord
 python eval.py  --data_path=./data/mindrecord --data_type=mindrecord
 ```
 
+- 在ModelArts上运行（如果想在modelarts中运行，请查看【modelarts】官方文档（https://support.huaweicloud.com/modelarts/），如下开始训练即可）
+
+    ```python
+    # 在 ModelArts 上训练 8p
+    # (1) 执行 a 或 b。
+    # a. 在 default_config.yaml 文件上设置“enable_modelarts=True”。
+    #    在 default_config.yaml 文件上设置“run_distribute=True”。
+    #    在 default_config.yaml 文件上设置“data_path=/cache/data/criteo_mindrecord/”。
+    #    在 default_config.yaml 文件上设置您需要的其他参数。
+    # b. 在网站UI界面添加“enable_modelarts=True”。
+    #    在网站UI界面添加“run_distribute=True”。
+    #    在网站UI界面添加“dataset_path=/cache/data/criteo_mindrecord/”。
+    #    在网站UI界面添加其他参数。
+    # (2) 将 zip 数据集上传到 S3 存储桶。 （您也可以上传原始数据集，但速度可能很慢。）
+    # (3) 在网站UI界面设置代码目录为“/path/wide_and_deep”。
+    # (4) 在网站UI界面设置启动文件为“train.py”。
+    # (5​​) 将“数据集路径”和“输出文件路径”和“作业日志路径”设置为您在网站UI界面上的路径。
+    # (6) 创建你的工作。
+    #
+    # 在 ModelArts 上训练 1p
+    # (1) 执行 a 或 b。
+    # a. 在 default_config.yaml 文件上设置“enable_modelarts=True”。
+    #    在 default_config.yaml 文件中设置“dataset_path='/cache/data/criteo_mindrecord/'”。
+    #    在 default_config.yaml 文件上设置您需要的其他参数。
+    # b. 在网站UI界面添加“enable_modelarts=True”。
+    #    在网站UI界面添加“dataset_path=/cache/data/criteo_mindrecord/”。
+    #    在网站UI界面添加其他参数。
+    # (2) 将 zip 数据集上传到 S3 存储桶。 （您也可以上传原始数据集，但速度可能很慢。）
+    # (3) 在网站UI界面设置代码目录为“/path/wide_and_deep”。
+    # (4) 在网站UI界面设置启动文件为“train.py”。
+    # (5​​) 将“数据集路径”和“输出文件路径”和“作业日志路径”设置为您在网站UI界面上的路径。
+    # (6) 创建你的工作。
+    #
+    # ModelArts 上的 Eval 1p
+    # (1) 执行 a 或 b。
+    # a. 在 default_config.yaml 文件上设置“enable_modelarts=True”。
+    #    在 default_config.yaml 文件上设置“ckpt_file='/cache/checkpoint_path/model.ckpt'”。
+    #    在 default_config.yaml 文件中设置“checkpoint_url='s3://dir_to_trained_ckpt/'”。
+    #    在 default_config.yaml 文件中设置“dataset_path='/cache/data/criteo_mindrecord/'”。
+    #    在 default_config.yaml 文件上设置您需要的其他参数。
+    # b. 在网站UI界面添加“enable_modelarts=True”。
+    #    在网站UI界面添加“ckpt_file=/cache/checkpoint_path/model.ckpt”。
+    #    在网站UI界面添加“checkpoint_url=s3://dir_to_trained_ckpt/”。
+    #    在网站UI界面添加“dataset_path=/cache/data/criteo_mindrecord/”。
+    #    在网站UI界面添加其他参数。
+    # (2) 将 zip 数据集上传到 S3 存储桶。 （您也可以上传原始数据集，但速度可能很慢。）
+    # (3) 在网站UI界面设置代码目录为“/path/wide_and_deep”。
+    # (4) 在网站UI界面设置启动文件为“eval.py”。
+    # (5​​) 将“数据集路径”和“输出文件路径”和“作业日志路径”设置为您在网站UI界面上的路径。
+    # (6) 创建你的工作。
+    ```
+
+- 在 ModelArts 进行导出 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
+
+1. 使用voc val数据集评估多尺度和翻转s8。评估步骤如下：
+
+    ```python
+    # (1) 执行 a 或者 b.
+    #       a. 在 base_config.yaml 文件中设置 "enable_modelarts=True"
+    #          在 base_config.yaml 文件中设置 "file_name='wide_and_deep'"
+    #          在 base_config.yaml 文件中设置 "file_format='AIR'"
+    #          在 base_config.yaml 文件中设置 "checkpoint_url='/The path of checkpoint in S3/'"
+    #          在 base_config.yaml 文件中设置 "ckpt_file='/cache/checkpoint_path/model.ckpt'"
+    #          在 base_config.yaml 文件中设置 其他参数
+    #       b. 在网页上设置 "enable_modelarts=True"
+    #          在网页上设置 "file_name='wide_and_deep'"
+    #          在网页上设置 "file_format='AIR'"
+    #          在网页上设置 "checkpoint_url='/The path of checkpoint in S3/'"
+    #          在网页上设置 "ckpt_file='/cache/checkpoint_path/model.ckpt'"
+    #          在网页上设置 其他参数
+    # (2) 上传你的预训练模型到 S3 桶上
+    # (3) 在网页上设置你的代码路径为 "/path/wide_and_deep"
+    # (4) 在网页上设置启动文件为 "export.py"
+    # (5) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+    # (6) 创建训练作业
+    ```
+
 ## 脚本说明
 
 ## 脚本和样例代码
@@ -124,7 +204,13 @@ python eval.py  --data_path=./data/mindrecord --data_type=mindrecord
     │   ├── metrics.py
     │   ├── preprocess_data.py
     │   ├── process_data.py
-    │   └── wide_and_deep.py
+    │   ├── wide_and_deep.py
+    │   └── model_utils
+    │       ├── config.py                         # 训练配置
+    │       ├── device_adapter.py                 # 获取云上id
+    │       ├── local_adapter.py                  # 获取本地id
+    │       └── moxing_adapter.py                 # 参数处理
+    ├── default_config.yaml                       # 训练参数配置文件
     ├── train_and_eval_auto_parallel.py
     ├── train_and_eval_distribute.py
     ├── train_and_eval_parameter_server.py
@@ -372,8 +458,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATA_TYPE] [NEED_PREPROCESS]
 | 参数               |  Ascend单机             | GPU单机                 | 数据并行模式-8卡                | 主机设备模式-8卡             |
 | ------------------------ | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
 | 资源                 |Ascend 910；系统 Euler2.8                | Tesla V100-PCIE 32G             | Ascend 910；系统 Euler2.8                      | Ascend 910；系统 Euler2.8                      |
-| 上传日期            | 2020-08-21     |  2020-08-21    | 2020-08-21   | 2020-08-21     |
-| MindSpore版本        | 0.6.0-beta                      | master                          | 0.6.0-beta                      | 0.6.0-beta                      |
+| 上传日期            | 2021-07-05     |  2021-07-05    | 2021-07-05   | 2021-07-05     |
+| MindSpore版本        | 1.3.0                      | 1.3.0                          | 1.3.0                      | 1.3.0                      |
 | 数据集                  | [1]                             | [1]                             | [1]                             | [1]                             |
 | 训练参数      | Epoch=15,<br />batch_size=16000 | Epoch=15,<br />batch_size=16000 | Epoch=15,<br />batch_size=16000 | Epoch=15,<br />batch_size=16000 |
 | 优化器                | FTRL,Adam                       | FTRL,Adam                       | FTRL,Adam                       | FTRL,Adam                       |
@@ -393,8 +479,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [DATA_TYPE] [NEED_PREPROCESS]
 | 参数        | Wide&Deep                   |
 | ----------------- | --------------------------- |
 | 资源          | Ascend 910；系统 Euler2.8                 |
-| 上传日期     | 2020-08-21 |
-| MindSpore版本 | 0.6.0-beta                  |
+| 上传日期     | 2021-07-05 |
+| MindSpore版本 | 1.3.0                  |
 | 数据集           | [1]                         |
 | 批次大小        | 16000                       |
 | 输出           | AUC                         |

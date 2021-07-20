@@ -21,7 +21,7 @@
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
 #endif
-#ifdef SUPPORT_GPU
+#ifdef GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
 
@@ -30,12 +30,13 @@ InnerContext::InnerContext(const Context *context) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
   this->enable_parallel_ = context->enable_parallel_;
+  this->affinity_core_list_ = context->affinity_core_list_;
   SetContextDevice(context);
-#ifdef ENABLE_ARM
-#ifndef MS_COMPILE_IOS
-  cpu_info_ = new CpuInfo;
-  fp16_flag_ = cpu_info_->ArmIsSupportFp16();
-#endif
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
+  CpuInfo cpu_info;
+  device_and_pkg_support_fp16_ = cpu_info.ArmIsSupportFp16();
+#else
+  device_and_pkg_support_fp16_ = false;
 #endif
 }
 
@@ -50,7 +51,7 @@ void InnerContext::SetContextDevice(const Context *context) {
   for (auto &device_ctx : context->device_list_) {
     // npu/gpu server would use one core so we don't bind core to avoid competition.
     // If user does not set npu/gpu device, we still bind core.
-    if (device_ctx.device_type_ == DT_CPU && (isUserSetNPU || isUserSetGPU)) {
+    if (device_ctx.device_type_ == DT_CPU && (isUserSetNPU || (isUserSetGPU && !enable_parallel_))) {
       auto cpu_ctx = device_ctx;
       cpu_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
       this->device_list_.push_back(cpu_ctx);
@@ -114,11 +115,6 @@ InnerContext::~InnerContext() {
     delete thread_pool_;
     this->thread_pool_ = nullptr;
   }
-#ifdef ENABLE_ARM
-#ifndef MS_COMPILE_IOS
-  delete cpu_info_;
-#endif
-#endif
 }
 
 int InnerContext::IsValid() const {
@@ -168,14 +164,14 @@ bool InnerContext::IsCpuFloat16Enabled() const {
   if (!IsCpuEnabled()) {
     return false;
   }
-  if (!IsSupportFloat16()) {
+  if (!device_and_pkg_support_fp16_) {
     return false;
   }
   return GetCpuInfo().enable_float16_;
 }
 
 bool InnerContext::IsGpuFloat16Enabled() const {
-#ifdef SUPPORT_GPU
+#ifdef GPU_OPENCL
   if (!IsGpuEnabled()) {
     return false;
   }
@@ -286,10 +282,9 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
   }
 }
 
-// Support CPU backend to judge whether it supports Float16.
-bool InnerContext::IsSupportFloat16() const { return fp16_flag_; }
-
 ActorThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
+
+bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and_pkg_support_fp16_; }
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
   ActorThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();

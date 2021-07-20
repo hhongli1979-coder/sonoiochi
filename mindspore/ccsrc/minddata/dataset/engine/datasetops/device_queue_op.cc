@@ -70,7 +70,7 @@ DeviceQueueOp::~DeviceQueueOp() {
 #ifdef ENABLE_DUMP_IR
   std::string rdr_msg = md_channel_info_->ToString();
   if (!send_finished_ && !rdr_msg.empty()) {
-    MS_LOG(INFO) << rdr_msg;
+    MS_LOG(WARNING) << rdr_msg;
   }
 #endif
 }
@@ -241,7 +241,7 @@ Status DeviceQueueOp::SendDataToAscend() {
                       " stage, check error raised by Network used operator or environment configuration. 2) if"
                       " interrupt in middle process of training, may check whether dataset sending num and network"
                       " training num mismatch. 3) if this error raised in end of training, ignore this. 4) other cases,"
-                      " try find ascend host log or checking info log etc.");
+                      " try find ascend host log or checking info log etc or search this in mindspore's FAQ.");
       }
       MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
@@ -259,9 +259,11 @@ Status DeviceQueueOp::SendDataToAscend() {
     send_finished_ = true;
   }
   tree_->SetFinished();
+  MS_LOG(INFO) << "Device queue send " << send_batch << " batch.";
 
   return Status::OK();
 }
+
 void DeviceQueueOp::WaitContinueSignal() const {
   while (stop_send_ && ascend_keep_waiting_) {
     MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
@@ -566,8 +568,8 @@ Status DeviceQueueOp::MallocForGPUData(std::vector<device::DataItemGpu> *items, 
                                        const int32_t &worker_id) {
   int i = 0;
   for (auto &sub_item : *items) {
-    RETURN_IF_NOT_OK(pool_[worker_id]->Allocate(sub_item.data_len_, &sub_item.data_ptr_));
-    if (sub_item.data_ptr_ == nullptr) {
+    auto rc = pool_[worker_id]->Allocate(sub_item.data_len_, &sub_item.data_ptr_);
+    if (rc.IsError() || sub_item.data_ptr_ == nullptr) {
       return Status(StatusCode::kMDOutOfMemory, __LINE__, __FILE__, "Memory malloc failed.");
     }
     if (curr_row[i] == nullptr) {

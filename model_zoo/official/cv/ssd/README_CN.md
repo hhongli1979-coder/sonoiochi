@@ -111,6 +111,11 @@ sh run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [LR] [DATASET] [RANK_TABLE_
 ```
 
 ```shell script
+# Ascend单卡训练
+bash run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [LR] [DATASET] [CONFIG_PATH]
+```
+
+```shell script
 # Ascend处理器环境运行eval
 sh run_eval.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 ```
@@ -241,7 +246,7 @@ sh run_eval_gpu.sh [DATASET] [CHECKPOINT_PATH] [DEVICE_ID] [CONFIG_PATH]
 
 ## 训练过程
 
-运行`train.py`训练模型。如果`mindrecord_dir`为空，则会通过`coco_root`（coco数据集）或`image_dir`和`anno_path`（自己的数据集）生成[MindRecord](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/convert_dataset.html)文件。**注意，如果mindrecord_dir不为空，将使用mindrecord_dir代替原始图像。**
+运行`train.py`训练模型。如果`mindrecord_dir`为空，则会通过`coco_root`（coco数据集）或`image_dir`和`anno_path`（自己的数据集）生成[MindRecord](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/convert_dataset.html)文件。**注意，如果mindrecord_dir不为空，将使用mindrecord_dir代替原始图像。**
 
 ### Ascend上训练
 
@@ -390,12 +395,36 @@ mAP: 0.2244936111705981
 
 ### [导出MindIR](#contents)
 
+本地导出mindir
+
 ```shell
 python export.py --checkpoint_file_path [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT] --config_path [CONFIG_PATH]
 ```
 
 参数ckpt_file为必填项，
 `EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+ModelArts导出mindir
+
+```python
+# (1) 把训练好的模型地方到桶的对应位置。
+# (2) 选址a或者b其中一种方式。
+#       a.  设置 "enable_modelarts=True"
+#          设置 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt" 在 yaml 文件。
+#          设置 "checkpoint_url=/The path of checkpoint in S3/" 在 yaml 文件。
+#          设置 "file_name='./ssd'"参数在yaml文件。
+#          设置 "file_format='AIR'" 参数在yaml文件。
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          增加 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" 参数在modearts的界面上。
+#          增加 "checkpoint_url=/The path of checkpoint in S3/" 参数在modearts的界面上。
+#          设置 "file_name='./ssd'"参数在modearts的界面上。
+#          设置 "file_format='AIR'" 参数在modearts的界面上。
+# (3) 设置网络配置文件的路径 "config_path=/The path of config in S3/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/ssd"。
+# (5) 在modelarts的界面上设置模型的启动文件 "export.py" 。
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (6) 开始导出mindir。
+```
 
 ### 在Ascend310执行推理
 
@@ -439,8 +468,8 @@ mAP: 0.33880018942412393
 | -------------------------- | -------------------------------------------------------------| -------------------------------------------------------------|
 | 模型版本 | SSD V1 | SSD V1 |
 | 资源 | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8 | NV SMX2 V100-16G |
-| 上传日期 | 2020-06-01  | 2020-09-24 |
-| MindSpore版本          | 0.3.0-alpha                                                  | 1.0.0                                                        |
+| 上传日期 | 2021-07-05  | 2020-09-24 |
+| MindSpore版本          | 1.3.0                                                  | 1.0.0                                                        |
 | 数据集                   | COCO2017                                                     | COCO2017                                                     |
 | 训练参数    | epoch = 500,  batch_size = 32                                | epoch = 800,  batch_size = 32                                |
 | 优化器               | Momentum                                                     | Momentum                                                     |
@@ -456,8 +485,8 @@ mAP: 0.33880018942412393
 | ------------------- | ----------------------------| ----------------------------|
 | 模型版本       | SSD V1                      | SSD V1                      |
 | 资源           | Ascend 910；系统 Euler2.8                   | GPU                         |
-| 上传日期  | 2020-06-01  | 2020-09-24 |
-| MindSpore版本    | 0.3.0-alpha                 | 1.0.0                       |
+| 上传日期  | 2021-07-05  | 2020-09-24 |
+| MindSpore版本    | 1.3.0                 | 1.0.0                       |
 | 数据集         | COCO2017                    | COCO2017                    |
 | batch_size          | 1                           | 1                           |
 | 输出 | mAP | mAP |

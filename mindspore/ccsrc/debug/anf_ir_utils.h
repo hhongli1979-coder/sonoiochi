@@ -65,14 +65,13 @@ struct ParamPtrHasher {
 class AnfExporter {
  public:
   explicit AnfExporter(bool export_used = true, bool check_integrity = false)
-      : param_index(-1), export_used_(export_used), check_integrity_(check_integrity) {
+      : param_index(1), export_used_(export_used), check_integrity_(check_integrity) {
     func_graph_set.clear();
     exported.clear();
   }
   virtual ~AnfExporter() {}
 
   void ExportFuncGraph(const std::string &filename, const FuncGraphPtr &func_graph);
-  void ExportFuncGraph(const std::string &filename, const std::vector<TaggedGraph> &graphs);
 
  protected:
   virtual std::string GetNodeType(const AnfNodePtr &nd);
@@ -90,24 +89,33 @@ class AnfExporter {
   std::string GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph);
   std::string GetAnfNodeText(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                              const std::map<AnfNodePtr, int> &apply_map);
-  virtual void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph);
   void OutputParameters(std::ofstream &ofs, const std::vector<AnfNodePtr> &parameters,
                         OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> *param_map);
 
   void OutputStatementComment(std::ofstream &ofs, const CNodePtr &node);
-  virtual void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph);
   void OutputOrderList(std::ofstream &ofs, const FuncGraphPtr &func_graph);
+
+  void OutputCNodeText(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
+                       std::map<AnfNodePtr, int> *const apply_map);
+  virtual void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
+                           std::map<AnfNodePtr, int> *const apply_map);
+  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph, const TaggedNodeMap &tagged_cnodes_map);
+
+  OrderedMap<FuncGraphPtr, OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual>> exported;
+
+ private:
+  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph,
+                    const TaggedNodeMap &tagged_cnodes_map);
 
   int param_index;
   OrderedSet<FuncGraphPtr> func_graph_set{};
-  OrderedMap<FuncGraphPtr, OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual>> exported;
   bool export_used_ = true;       // whether export function graphs used in current exporting function graph
   bool check_integrity_ = false;  // whether check integrity or not, when dumping ir for loading, must set it to true
-  TaggedNodeMap tagged_cnodes_;
 };
 
 void ExportIR(const std::string &filename, const FuncGraphPtr &func_graph);
-void ExportIR(const std::string &filename, const std::vector<TaggedGraph> &graphs);
+
+std::string GetKernelNodeName(const AnfNodePtr &anf_node);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_DEBUG_ANF_IR_UTILS_H_

@@ -27,9 +27,10 @@ backend_policy = os.getenv('BACKEND_POLICY')
 device_target = os.getenv('BACKEND_TARGET')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
 package_name = os.getenv('MS_PACKAGE_NAME').replace("\n", "")
+build_path = os.getenv('BUILD_PATH')
 
 pwd = os.path.dirname(os.path.realpath(__file__))
-pkg_dir = os.path.join(pwd, 'build/package')
+pkg_dir = os.path.join(build_path, 'package')
 
 
 def _read_file(filename):
@@ -37,7 +38,7 @@ def _read_file(filename):
         return f.read()
 
 
-version = _read_file('VERSION').replace("\n", "")
+version = _read_file('version.txt').replace("\n", "")
 readme = _read_file('README.md')
 
 
@@ -108,11 +109,10 @@ build_dependencies()
 
 required_package = [
     'numpy >= 1.17.0',
-    'protobuf >= 3.8.0',
+    'protobuf >= 3.13.0',
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
     'scipy >= 1.5.2',
-    'sympy >= 1.4',
     'cffi >= 1.12.3',
     'wheel >= 0.32.0',
     'decorator >= 4.4.0',

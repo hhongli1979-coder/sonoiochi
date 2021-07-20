@@ -63,7 +63,7 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
 
   void SetInputOutputShapeInfo();
   kernel::InnerKernel *CpuConvFp32KernelSelect();
-
+  bool CheckAvxUseSWConv(const ConvParameter *conv_param);
   // If inferShape process can't complete in Init part, initialization of weight and bis will be implemented in runtime
   // via Resize() API. However,data of const tensor(weight and bias) doesn't exist anymore in runtime stage.Thus,
   // copying data of const tensor is necessary. Otherwise, just pass origin raw pointer of data.
@@ -72,13 +72,14 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
     if (origin_weight_ != nullptr && need_free_weight_) {
       free(origin_weight_);
       origin_weight_ = nullptr;
+      need_free_weight_ = false;
     }
     if (origin_bias_ != nullptr && need_free_bias_) {
       free(origin_bias_);
       origin_bias_ = nullptr;
+      need_free_bias_ = false;
     }
   }
-
   // Train API
   int Eval() override {
     InnerKernel::Eval();

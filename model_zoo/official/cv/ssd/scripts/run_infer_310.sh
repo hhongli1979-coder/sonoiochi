@@ -14,8 +14,8 @@
 # limitations under the License.
 # ============================================================================
 
-if [[ $# -lt 3 || $# -gt 4 ]]; then
-    echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
+if [[ $# -lt 4 || $# -gt 5 ]]; then
+    echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [CONFIG_PATH] [DEVICE_ID]
     DVPP is mandatory, and must choose from [DVPP|CPU], it's case-insensitive
     DEVICE_ID is optional, it can be set by environment variable device_id, otherwise the value is zero"
 exit 1
@@ -30,16 +30,16 @@ get_real_path(){
 }
 model=$(get_real_path $1)
 data_path=$(get_real_path $2)
-DVPP=${3^^}
+cfg_path=$4
 
 device_id=0
-if [ $# == 4 ]; then
-    device_id=$4
+if [ $# == 5 ]; then
+    device_id=$5
 fi
 
 echo "mindir name: "$model
 echo "dataset path: "$data_path
-echo "image process mode: "$DVPP
+echo "config path: " $cfg_path
 echo "device id: "$device_id
 
 export ASCEND_HOME=/usr/local/Ascend/
@@ -73,19 +73,16 @@ function infer()
     fi
     mkdir result_Files
     mkdir time_Result
-    if [ "$DVPP" == "DVPP" ];then
-      ../ascend310_infer/out/main --mindir_path=$model --dataset_path=$data_path --device_id=$device_id --cpu_dvpp=$DVPP --aipp_path=../ascend310_infer/aipp.cfg --image_height=640 --image_width=640 &> infer.log
-    elif [ "$DVPP" == "CPU"  ]; then
-      ../ascend310_infer/out/main --mindir_path=$model --dataset_path=$data_path --cpu_dvpp=$DVPP --device_id=$device_id --image_height=300 --image_width=300 &> infer.log
-    else
-      echo "image process mode must be in [DVPP|CPU]"
-      exit 1
-    fi
+    image_shape=`cat ${cfg_path} | grep img_shape`
+    height=${image_shape:12:3}
+    width=${image_shape:17:3}
+
+    ../ascend310_infer/out/main --mindir_path=$model --dataset_path=$data_path --cpu_dvpp=CPU --device_id=$device_id --image_height=$height --image_width=$width &> infer.log
 }
 
 function cal_acc()
 {
-    python3.7 ../postprocess.py --result_path=./result_Files --img_path=$data_path --drop &> acc.log &
+    python3.7 ../postprocess.py --result_path=./result_Files --img_path=$data_path --config_path=${cfg_path} --drop=True &> acc.log &
 }
 
 compile_app

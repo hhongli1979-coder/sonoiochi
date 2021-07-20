@@ -163,10 +163,11 @@ static void AddTbeClearZeroNode(mindspore::session::KernelGraph *const kernel_gr
 }
 
 static void AddFusionTbeClearZeroNode(mindspore::session::KernelGraph *const kernel_graph,
-                                      const mindspore::CNodePtr &stream_node,
+                                      const mindspore::CNodePtr &first_clear_node,
                                       const std::vector<AnfNodePtr> &fusion_clear_inputs,
                                       const std::vector<size_t> &clean_size_list,
                                       std::vector<mindspore::CNodePtr> *new_nodes) {
+  MS_EXCEPTION_IF_NULL(first_clear_node);
   auto clear_zero_prim = std::make_shared<Primitive>(kAtomicAddrCleanOpName);
   MS_EXCEPTION_IF_NULL(clear_zero_prim);
   auto new_value_node = NewValueNode(clear_zero_prim);
@@ -182,8 +183,13 @@ static void AddFusionTbeClearZeroNode(mindspore::session::KernelGraph *const ker
   builder->SetKernelType(KernelType::TBE_KERNEL);
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), clear_zero.get());
   AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size_list), clear_zero);
-  AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(stream_node.get()), clear_zero.get());
-  new_nodes->insert(new_nodes->begin(), clear_zero);
+  AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_clear_node.get()), clear_zero.get());
+  auto it = std::find(new_nodes->begin(), new_nodes->end(), first_clear_node);
+  if (it != new_nodes->end()) {
+    new_nodes->insert(it, clear_zero);
+  } else {
+    new_nodes->insert(new_nodes->begin(), clear_zero);
+  }
 }
 
 static bool IsAtomicNode(const CNodePtr &kernel_node) {
@@ -194,31 +200,24 @@ static bool IsAtomicNode(const CNodePtr &kernel_node) {
   if (parameters_indexs.empty()) {
     return false;
   }
+  if (AnfAlgo::IsDynamicShape(kernel_node)) {
+    if (parameters_indexs.at(0) == 1) {
+      (void)parameters_indexs.erase(parameters_indexs.begin());
+    } else {
+      parameters_indexs.pop_back();
+    }
+  }
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   size_t workspace_num = kernel_mod->GetWorkspaceSizeList().size();
   size_t param_num = parameters_indexs.size();
-  size_t total_num = input_num + workspace_num + output_num;
+  size_t total_num = input_num + output_num + workspace_num;
   size_t pad_index = param_num;
 
-  if (AnfAlgo::IsDynamicShape(kernel_node)) {
-    parameters_indexs.pop_back();
-  }
   for (; pad_index < total_num; ++pad_index) {
     parameters_indexs.emplace_back(0);
   }
-  // process input
-  auto op_info = kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::OpImplyType::kTBE,
-                                       AnfAlgo::IsDynamicShape(kernel_node));
-  if (op_info != nullptr) {
-    const auto &ref_infos = op_info->ref_infos();
-    for (auto [out, in] : ref_infos) {
-      if (parameters_indexs[in] == 1) {
-        parameters_indexs[in] = 0;
-        parameters_indexs[input_num + workspace_num + out] = 1;
-      }
-    }
-  }
+
   for (size_t j = 0; j < input_num; ++j) {
     if (parameters_indexs.at(j) == 1) {
       MS_LOG(EXCEPTION) << "Atomic addr clean doesn't support clean input address, input index: " << j;
@@ -231,7 +230,7 @@ static bool IsAtomicNode(const CNodePtr &kernel_node) {
   }
 
   for (size_t i = 0; i < output_num; ++i) {
-    auto param_output = parameters_indexs.at(input_num + workspace_num + i);
+    auto param_output = parameters_indexs.at(input_num + i);
     if (param_output == 1) {
       output_indexs.emplace_back(i);
       MS_LOG(INFO) << "Atomic clear output index: " << i;
@@ -246,7 +245,7 @@ static bool IsAtomicNode(const CNodePtr &kernel_node) {
   // process workspace
   std::vector<size_t> workspace_indexs = {};
   for (size_t k = 0; k < workspace_num; ++k) {
-    auto param_workspace = parameters_indexs.at(input_num + k);
+    auto param_workspace = parameters_indexs.at(input_num + output_num + k);
     if (param_workspace == 1) {
       workspace_indexs.emplace_back(k);
       MS_LOG(INFO) << "Atomic clear workspace index: " << k;
@@ -306,10 +305,24 @@ std::map<AnfNodePtr, std::vector<size_t>> GetCommunicationOpInputInfo(
   return comm_input_info_map;
 }
 
+bool IsNeedClearZeroNodeFusion(const size_t clean_total_num, const mindspore::CNodePtr &first_node,
+                               const mindspore::CNodePtr &current_node) {
+  if (first_node == nullptr || current_node == nullptr) {
+    return false;
+  }
+  auto first_graph_id = AnfAlgo::GetGraphId(first_node.get());
+  auto current_graph_id = AnfAlgo::GetGraphId(current_node.get());
+  if (clean_total_num >= kMaxAttrMemListSize || first_graph_id != current_graph_id) {
+    return true;
+  }
+  return false;
+}
+
 static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel_graph) {
   std::vector<CNodePtr> new_nodes;
   std::vector<size_t> clean_size_list;
   std::vector<AnfNodePtr> fusion_clear_inputs;
+  CNodePtr first_node = nullptr;
   std::map<AnfNodePtr, std::vector<size_t>> comm_input_info_map = GetCommunicationOpInputInfo(kernel_graph);
   for (const auto &anf_node : kernel_graph->execution_order()) {
     std::string apply_function_name = AnfAlgo::GetCNodeName(anf_node);
@@ -346,12 +359,15 @@ static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel
       auto clean_sizes = CalCleanZerosSize(anf_node);
       if (!clean_sizes.empty()) {
         auto clean_total_num = clean_size_list.size() + clean_sizes.size();
-        if (clean_total_num >= kMaxAttrMemListSize) {
+        if (IsNeedClearZeroNodeFusion(clean_total_num, first_node, anf_node)) {
           // create clean node
-          auto stream_node = new_nodes.empty() ? anf_node : new_nodes.front();
-          AddFusionTbeClearZeroNode(kernel_graph, stream_node, fusion_clear_inputs, clean_size_list, &new_nodes);
+          AddFusionTbeClearZeroNode(kernel_graph, first_node, fusion_clear_inputs, clean_size_list, &new_nodes);
           clean_size_list.clear();
           fusion_clear_inputs.clear();
+          first_node = nullptr;
+        }
+        if (fusion_clear_inputs.empty()) {
+          first_node = anf_node;
         }
         clean_size_list.insert(clean_size_list.end(), clean_sizes.begin(), clean_sizes.end());
         fusion_clear_inputs.emplace_back(anf_node);
@@ -364,8 +380,7 @@ static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel
 
   if (!fusion_clear_inputs.empty() && !clean_size_list.empty()) {
     // create clean node
-    auto stream_node = new_nodes.front();
-    AddFusionTbeClearZeroNode(kernel_graph, stream_node, fusion_clear_inputs, clean_size_list, &new_nodes);
+    AddFusionTbeClearZeroNode(kernel_graph, first_node, fusion_clear_inputs, clean_size_list, &new_nodes);
   }
   kernel_graph->set_execution_order(new_nodes);
 }

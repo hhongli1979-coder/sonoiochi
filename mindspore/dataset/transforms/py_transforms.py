@@ -21,6 +21,7 @@ from .validators import check_one_hot_op, check_compose_list, check_random_apply
 from . import py_transforms_util as util
 from .c_transforms import TensorOperation
 
+
 def not_random(function):
     """
     Specify the function as "not random", i.e., it produces deterministic result.
@@ -140,13 +141,13 @@ class Compose:
     @staticmethod
     def reduce(operations):
         """
-        Wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations
+        Wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations.
 
         Args:
-            operations (list): list of tensor operations
+            operations (list): list of tensor operations.
 
         Returns:
-            list, the reduced list of operations
+            list, the reduced list of operations.
         """
         if len(operations) == 1:
             if str(operations).find("c_transform") >= 0 or isinstance(operations[0], TensorOperation):

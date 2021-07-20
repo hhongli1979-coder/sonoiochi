@@ -16,14 +16,15 @@
 
 #include <jni.h>
 #include "common/ms_log.h"
-#include "include/lite_session.h"
+#include "include/train/train_session.h"
 #include "include/train/train_cfg.h"
 #include "include/errorcode.h"
 
-extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_lite_LiteSession_createTrainSession(JNIEnv *env, jobject thiz,
+extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_lite_TrainSession_createTrainSession(JNIEnv *env, jobject thiz,
                                                                                           jstring file_name,
                                                                                           jlong ms_context_ptr,
-                                                                                          jboolean train_mode) {
+                                                                                          jboolean train_mode,
+                                                                                          jlong train_config_ptr) {
   auto *pointer = reinterpret_cast<void *>(ms_context_ptr);
   if (pointer == nullptr) {
     MS_LOGE("Context pointer from java is nullptr");
@@ -31,13 +32,11 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_lite_LiteSession_createTra
   }
   auto *lite_context_ptr = static_cast<mindspore::lite::Context *>(pointer);
 
-  auto session = mindspore::session::LiteSession::CreateTrainSession(env->GetStringUTFChars(file_name, JNI_FALSE),
+  auto session = mindspore::session::TrainSession::CreateTrainSession(env->GetStringUTFChars(file_name, JNI_FALSE),
                                                                      lite_context_ptr, train_mode, nullptr);
   if (session == nullptr) {
-    MS_LOGE("CreateSession failed");
+    MS_LOGE("CreateTrainSession failed");
     return jlong(nullptr);
   }
   return jlong(session);
 }
-
-

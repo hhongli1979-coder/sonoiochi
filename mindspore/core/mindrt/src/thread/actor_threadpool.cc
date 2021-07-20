@@ -18,19 +18,20 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+constexpr size_t MAX_READY_ACTOR_NR = 1024;
 void ActorWorker::CreateThread(ActorThreadPool *pool) {
+  THREAD_RETURN_IF_NULL(pool);
   pool_ = pool;
-  thread_ = std::thread(&ActorWorker::Run, this);
+  thread_ = std::thread(&ActorWorker::RunWithSpin, this);
 }
 
-void ActorWorker::Run() {
+void ActorWorker::RunWithSpin() {
 #ifndef __APPLE__
-  static std::atomic_int index = 0;
+  static std::atomic_int index = {0};
   pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
 #endif
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
-#ifdef ENABLE_MINDRT
     if (RunLocalKernelTask() || RunQueueActorTask()) {
       spin_count_ = 0;
     } else {
@@ -38,16 +39,8 @@ void ActorWorker::Run() {
     }
     if (spin_count_ >= kDefaultSpinCount) {
       WaitUntilActive();
+      spin_count_ = 0;
     }
-#else
-    bool busy = RunLocalKernelTask() || RunQueueActorTask();
-    if (!busy) {
-      // wait until enqueue ActorTask or distribute KernelTask
-      std::unique_lock<std::mutex> _l(mutex_);
-      status_ = kThreadIdle;
-      cond_var_.wait(_l, [&] { return status_ == kThreadBusy || !alive_; });
-    }
-#endif  // ENABLE_MINDRT
   }
 }
 
@@ -62,13 +55,10 @@ bool ActorWorker::RunQueueActorTask() {
 }
 
 bool ActorWorker::Active() {
-  {
-    std::lock_guard<std::mutex> _l(mutex_);
-    if (status_ != kThreadIdle) {
-      return false;
-    }
-    status_ = kThreadBusy;
+  if (status_ != kThreadIdle) {
+    return false;
   }
+  status_ = kThreadBusy;
   cond_var_.notify_one();
   return true;
 }
@@ -77,10 +67,15 @@ ActorThreadPool::~ActorThreadPool() {
   // wait until actor queue is empty
   bool terminate = false;
   do {
-    std::lock_guard<std::mutex> _l(actor_mutex_);
-    if (actor_queue_.empty()) {
-      terminate = true;
-    } else {
+    {
+#ifdef USE_HQUEUE
+      terminate = actor_queue_.Empty();
+#else
+      std::lock_guard<std::mutex> _l(actor_mutex_);
+      terminate = actor_queue_.empty();
+#endif
+    }
+    if (!terminate) {
       std::this_thread::yield();
     }
   } while (!terminate);
@@ -89,9 +84,15 @@ ActorThreadPool::~ActorThreadPool() {
     worker = nullptr;
   }
   workers_.clear();
+#ifdef USE_HQUEUE
+  actor_queue_.Clean();
+#endif
 }
 
-ActorReference ActorThreadPool::PopActorFromQueue() {
+ActorBase *ActorThreadPool::PopActorFromQueue() {
+#ifdef USE_HQUEUE
+  return actor_queue_.Dequeue();
+#else
   std::lock_guard<std::mutex> _l(actor_mutex_);
   if (actor_queue_.empty()) {
     return nullptr;
@@ -99,12 +100,21 @@ ActorReference ActorThreadPool::PopActorFromQueue() {
   auto actor = actor_queue_.front();
   actor_queue_.pop();
   return actor;
+#endif
 }
 
-void ActorThreadPool::PushActorToQueue(const ActorReference &actor) {
+void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
+  if (!actor) {
+    return;
+  }
   {
+#ifdef USE_HQUEUE
+    while (!actor_queue_.Enqueue(actor)) {
+    }
+#else
     std::lock_guard<std::mutex> _l(actor_mutex_);
     actor_queue_.push(actor);
+#endif
   }
   THREAD_INFO("actor[%s] enqueue success", actor->GetAID().Name().c_str());
   // active one idle actor thread if exist
@@ -117,6 +127,10 @@ void ActorThreadPool::PushActorToQueue(const ActorReference &actor) {
 }
 
 int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num) {
+#ifdef USE_HQUEUE
+  actor_queue_.Init(MAX_READY_ACTOR_NR);
+#endif
+
   size_t core_num = std::thread::hardware_concurrency();
   THREAD_INFO("ThreadInfo, Actor: [%zu], All: [%zu], CoreNum: [%zu]", actor_thread_num, all_thread_num, core_num);
   actor_thread_num_ = actor_thread_num < core_num ? actor_thread_num : core_num;

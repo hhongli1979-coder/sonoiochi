@@ -71,6 +71,7 @@ void ParallelContext::Reset() {
   communi_parallel_mode_ = ALL_GROUP_PARALLEL;
   optimizer_weight_shard_size_ = -1;
   optimizer_weight_shard_aggregated_save_ = false;
+  sharding_propagation_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -149,9 +150,8 @@ void ParallelContext::SetAllReduceFusionSplitIndices(const std::vector<uint32_t>
     all_reduce_fusion_split_indices_[group + TypeIdLabel(kNumberTypeFloat)] = indices;
     all_reduce_fusion_split_indices_[group + TypeIdLabel(kNumberTypeFloat16)] = indices;
     all_reduce_fusion_split_indices_[group + TypeIdLabel(kNumberTypeFloat32)] = indices;
-  } else {
-    all_reduce_fusion_split_indices_[group] = indices;
   }
+  all_reduce_fusion_split_indices_[group] = indices;
 }
 
 std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitIndices(const std::string &group) const {
@@ -169,9 +169,8 @@ void ParallelContext::SetAllReduceFusionSplitSizes(const std::vector<uint32_t> &
     all_reduce_fusion_split_sizes_[group + TypeIdLabel(kNumberTypeFloat)] = sizes;
     all_reduce_fusion_split_sizes_[group + TypeIdLabel(kNumberTypeFloat16)] = sizes;
     all_reduce_fusion_split_sizes_[group + TypeIdLabel(kNumberTypeFloat32)] = sizes;
-  } else {
-    all_reduce_fusion_split_sizes_[group] = sizes;
   }
+  all_reduce_fusion_split_sizes_[group] = sizes;
 }
 
 std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitSizes(const std::string &group) const {
@@ -199,7 +198,12 @@ void ParallelContext::ParallelParameterContextInitShape(const FuncGraphPtr &func
   if (!func_graph->has_flag(AUTO_PARALLEL)) {
     return;
   }
-
+  if (func_graph->has_flag(IS_FIRST_ITERATION)) {
+    param_shapes.clear();
+    init_param_shape_ = true;
+    MS_LOG(INFO) << "Init the parameter shape dict in increment predict with two graph";
+    return;
+  }
   if (!func_graph->has_flag(TRAINING)) {
     init_param_shape_ = false;
     MS_LOG(INFO) << "In parallel evaluation or prediction, may be need to restore the parameter shape";
@@ -263,5 +267,7 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
 
   MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
 }
+
+void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 }  // namespace parallel
 }  // namespace mindspore

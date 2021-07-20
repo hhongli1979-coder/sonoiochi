@@ -20,7 +20,7 @@
         - [分布式训练](#分布式训练)
     - [评估过程](#评估过程)
         - [评估](#评估)
-     - [导出过程](#导出过程)
+    - [导出过程](#导出过程)
         - [导出](#导出)
     - [推理过程](#推理过程)
         - [推理](#推理)
@@ -33,7 +33,7 @@
             - [CIFAR-10上的GoogleNet](#cifar-10上的googlenet-1)
             - [120万张图像上的GoogleNet](#120万张图像上的googlenet-1)
     - [使用流程](#使用流程)
-        - [推理](#推理)
+        - [推理](#推理-1)
         - [继续训练预训练模型](#继续训练预训练模型)
         - [迁移学习](#迁移学习)
 - [随机情况说明](#随机情况说明)
@@ -73,18 +73,18 @@ GoogleNet由多个inception模块串联起来，可以更加深入。  降维的
 
 ## 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
 # 环境要求
 
-- 硬件（Ascend/GPU）
-    - 使用Ascend或GPU处理器来搭建硬件环境。
+- 硬件（Ascend/GPU/CPU）
+    - 使用Ascend/GPU/CPU处理器来搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -130,6 +130,16 @@ GoogleNet由多个inception模块串联起来，可以更加深入。  降维的
   python eval.py --checkpoint_path=[CHECKPOINT_PATH] > eval.log 2>&1 &
   OR
   sh run_eval_gpu.sh [CHECKPOINT_PATH]
+  ```
+
+- CPU处理器环境运行
+
+  ```python
+  # 运行训练示例
+  nohup python train.py --config_path=cifar10_config_cpu.yaml --dataset_name=cifar10  > train.log 2>&1 &
+
+  # 运行评估示例
+  nohup python eval.py --checkpoint_path=[CHECKPOINT_PATH] > eval.log 2>&1 &
   ```
 
 默认使用CIFAR-10数据集。您也可以将`$dataset_type`传入脚本，以便选择其他数据集。如需查看更多详情，请参考指定脚本。
@@ -226,6 +236,26 @@ GoogleNet由多个inception模块串联起来，可以更加深入。  降维的
       # (8) 创建训练作业
       ```
 
+    - 在 ModelArts 上使用单卡导出 cifar10 数据集
+
+      ```python
+      # (1) 在网页上设置 "config_path='/path_to_code/cifar10_config.yaml'"
+      # (2) 执行a或者b
+      #       a. 在 cifar10_config.yaml 文件中设置 "enable_modelarts=True"
+      #          在 cifar10_config.yaml 文件中设置 "checkpoint_url='s3://dir_to_trained_ckpt/'"
+      #          在 cifar10_config.yaml 文件中设置 "ckpt_file='/cache/checkpoint_path/model.ckpt'"
+      #          在 cifar10_config.yaml 文件中设置 其他参数
+      #       b. 在网页上设置 "enable_modelarts=True"
+      #          在网页上设置 "checkpoint_url=s3://dir_to_trained_ckpt/" on the website UI interface.
+      #          在网页上设置 "ckpt_file=/cache/checkpoint_path/model.ckpt" on the website UI interface.
+      #          在网页上设置 其他参数
+      # (3) 上传你的预训练模型到 S3 桶上
+      # (5) 在网页上设置你的代码路径为 "/path/googlenet"
+      # (6) 在网页上设置启动文件为 "export.py"
+      # (7) 在网页上设置"训练数据集"、"训练输出文件路径"、"作业日志路径"等
+      # (8) 创建训练作业
+      ```
+
 # 脚本说明
 
 ## 脚本及样例代码
@@ -239,9 +269,11 @@ GoogleNet由多个inception模块串联起来，可以更加深入。  降维的
         ├── scripts
         │   ├──run_train.sh             // 分布式到Ascend的shell脚本
         │   ├──run_train_gpu.sh         // 分布式到GPU处理器的shell脚本
+        │   ├──run_train_cpu.sh         // CPU处理器训练的shell脚本
         │   ├──run_eval.sh              // Ascend评估的shell脚本
         │   ├──run_infer_310.sh         // Ascend推理shell脚本
         │   ├──run_eval_gpu.sh          // GPU处理器评估的shell脚本
+        │   ├──run_eval_cpu.sh          // CPU处理器评估的shell脚本
         ├── src
         │   ├──dataset.py             // 创建数据集
         │   ├──googlenet.py          //  googlenet架构
@@ -312,6 +344,16 @@ GoogleNet由多个inception模块串联起来，可以更加深入。  降维的
   上述python命令将在后台运行，您可以通过train.log文件查看结果。
 
   训练结束后，您可在默认`./ckpt_0/`脚本文件夹下找到检查点文件。
+
+- CPU处理器环境运行
+
+  ```bash
+  nohup python train.py --config_path=cifar10_config_cpu.yaml --dataset_name=cifar10 > train.log 2>&1 &
+  ```
+
+  上述python命令将在后台运行，您可以通过train.log文件查看结果。
+
+  训练结束后，您可在yaml文件中配置的文件夹下找到检查点文件。
 
 ### 分布式训练
 
@@ -439,8 +481,8 @@ python export.py --config_path [CONFIG_PATH]
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | 模型版本              | Inception V1                                                | Inception V1           |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8             | NV SMX2 V100-32G       |
-| 上传日期              | 2020-08-31                                 | 2020-08-20 |
-| MindSpore版本          | 0.7.0-alpha                                                 | 0.6.0-alpha            |
+| 上传日期              | 2021-07-05                                 | 2021-07-05 |
+| MindSpore版本          | 1.3.0                                                       | 1.3.0                  |
 | 数据集                    | CIFAR-10                                                    | CIFAR-10               |
 | 训练参数        | epoch=125, steps=390, batch_size = 128, lr=0.1              | epoch=125, steps=390, batch_size=128, lr=0.1    |
 | 优化器                  | Momentum                                                    | Momentum               |
@@ -460,8 +502,8 @@ python export.py --config_path [CONFIG_PATH]
 | -------------------------- | ----------------------------------------------------------- |
 | 模型版本              | Inception V1                                                |
 | 资源                   | Ascend 910；CPU 2.60GHz，56核；内存 314G；系统 Euler2.8               |
-| 上传日期              | 2020-09-20                                 |
-| MindSpore版本          | 0.7.0-alpha                                                 |
+| 上传日期              | 2021-07-05                                 |
+| MindSpore版本          | 1.3.0                                                       |
 | 数据集                    | 120万张图像                                                |
 | 训练参数        | epoch=300, steps=5000, batch_size=256, lr=0.1               |
 | 优化器                  | Momentum                                                    |
@@ -482,8 +524,8 @@ python export.py --config_path [CONFIG_PATH]
 | ------------------- | --------------------------- | --------------------------- |
 | 模型版本       | Inception V1                | Inception V1                |
 | 资源            |  Ascend 910；系统 Euler2.8                  | GPU                         |
-| 上传日期       | 2020-08-31 | 2020-08-20 |
-| MindSpore 版本   | 0.7.0-alpha                 | 0.6.0-alpha                 |
+| 上传日期       | 2021-07-05 | 2021-07-05 |
+| MindSpore 版本   | 1.3.0                       | 1.3.0                       |
 | 数据集             | CIFAR-10, 1万张图像     | CIFAR-10, 1万张图像     |
 | batch_size          | 128                         | 128                         |
 | 输出             | 概率                 | 概率                 |
@@ -496,8 +538,8 @@ python export.py --config_path [CONFIG_PATH]
 | ------------------- | --------------------------- |
 | 模型版本       | Inception V1                |
 | 资源            |  Ascend 910；系统 Euler2.8                 |
-| 上传日期       | 2020-09-20 |
-| MindSpore版本   | 0.7.0-alpha                 |
+| 上传日期       | 2021-07-05 |
+| MindSpore版本   | 1.3.0                       |
 | 数据集             | 12万张图像                |
 | batch_size          | 256                         |
 | 输出             | 概率                 |
@@ -507,7 +549,7 @@ python export.py --config_path [CONFIG_PATH]
 
 ### 推理
 
-如果您需要使用此训练模型在GPU、Ascend 910、Ascend 310等多个硬件平台上进行推理，可参考此[链接](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html)。下面是操作步骤示例：
+如果您需要使用此训练模型在GPU、Ascend 910、Ascend 310等多个硬件平台上进行推理，可参考此[链接](https://www.mindspore.cn/docs/programming_gui/zh-CN/master/multi_platform_inference.html)。下面是操作步骤示例：
 
 - Ascend处理器环境运行
 

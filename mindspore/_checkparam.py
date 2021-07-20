@@ -441,12 +441,12 @@ class Validator:
             reg = r"^\w+[0-9a-zA-Z\_\.]*$"
         if re.match(reg, target, flag) is None:
             prim_name = f'in `{prim_name}`' if prim_name else ""
-            raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
+            raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}.'".format(
                 target, prim_name, reg, flag))
         return True
 
     @staticmethod
-    def check_file_name_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
+    def check_file_name_by_regular(target, reg=None, prim_name=None):
         """Check whether file name is legitimate."""
         if not isinstance(target, str):
             raise ValueError("Args file_name {} must be string, please check it".format(target))
@@ -454,10 +454,10 @@ class Validator:
             raise ValueError("File name cannot be a directory path.")
         if reg is None:
             reg = r"^[0-9a-zA-Z\_\-\.\:\/\\]+$"
-        if re.match(reg, target, flag) is None:
+        if re.match(reg, target) is None:
             prim_name = f'in `{prim_name}`' if prim_name else ""
-            raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
-                target, prim_name, reg, flag))
+            raise ValueError("'{}' {} is illegal, it should be match regular'{}'.".format(
+                target, prim_name, reg))
 
         return True
 
@@ -487,8 +487,10 @@ class Validator:
                 addition_error_info = ''
             type_str = (type(type_).__name__ if isinstance(type_, (tuple, list)) else "") + str(type_)
             raise TypeError(f'For \'{prim_name}\', the type of `{arg_name}` should be subclass'
-                            f' of {", ".join((str(x) for x in template_types))}, but got {type_str}.'
-                            f' {addition_error_info}')
+                            f' of {", ".join((str(x) for x in template_types))}, but got {type_str}'
+                            f' {addition_error_info}. This message is only for reference. The supported data types'
+                            f' depend on the hardware that executes the operator'
+                            f' and it is a subset of the data types above.')
 
     @staticmethod
     def check_const_input(arg_name, arg_value, prim_name):

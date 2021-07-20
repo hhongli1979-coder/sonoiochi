@@ -21,6 +21,8 @@
 #include "utils/convert_utils_base.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "debug/data_dump/npy_header.h"
+#include "debug/anf_ir_utils.h"
+#include "utils/comm_manager.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -174,7 +176,7 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     ms_info["device_target"] = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    ms_info["ms_version"] = "1.2.0";
+    ms_info["ms_version"] = "1.3.0";
     const std::string file_path = realpath.value();
     ChangeFileMode(file_path, S_IWUSR);
     std::ofstream json_create(file_path);
@@ -317,19 +319,24 @@ void DumpJsonParser::ParseDumpPath(const nlohmann::json &content) {
 void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
   CheckJsonStringType(content, kNetName);
   net_name_ = content;
-  if (!std::all_of(net_name_.begin(), net_name_.end(),
-                   [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_'; })) {
-    MS_LOG(EXCEPTION) << "Dump path only support alphabets, digit or {'-', '_'}, but got:" << net_name_;
+  if (net_name_.empty() || !std::all_of(net_name_.begin(), net_name_.end(),
+                                        [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_'; })) {
+    MS_LOG(EXCEPTION) << "net_name only supports alphabetic, digit, or {'-', '_'}, but got: " << net_name_;
   }
 }
 
 void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   CheckJsonStringType(content, kIteration);
+  auto context = MsContext::GetInstance();
   if (e2e_dump_enabled_ || async_dump_enabled_) {
     iteration_ = content;
-    if (iteration_.empty()) {
-      MS_LOG(EXCEPTION) << "In async dump settings json file, iteration is empty";
+    if (iteration_.empty() || (!std::all_of(iteration_.begin(), iteration_.end(), [](char c) {
+          return ::isdigit(c) || c == '-' || c == '|';
+        }) && iteration_ != "all")) {
+      MS_LOG(EXCEPTION) << "iteration only supports digits, {'-', '|'}, or just \"all\" but got: " << iteration_;
     }
+  } else if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+    MS_LOG(WARNING) << "Dump not enabled. ";
   } else {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. Async or E2E should be enabled. ";
   }
@@ -466,14 +473,14 @@ void DumpJsonParser::JudgeDumpEnabled() {
   if (!async_dump_enabled_ && !e2e_dump_enabled_) {
     MS_LOG(WARNING) << "Dump json parse failed. Dump not enabled";
   }
-
-  auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  if (support_devices_.find(device_id) == support_devices_.end()) {
-    async_dump_enabled_ = false;
-    e2e_dump_enabled_ = false;
-    MS_LOG(WARNING) << "Dump not enabled. device_id:" << device_id << " not support";
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kCPUDevice) {
+    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    if (support_devices_.find(device_id) == support_devices_.end()) {
+      async_dump_enabled_ = false;
+      e2e_dump_enabled_ = false;
+      MS_LOG(WARNING) << "Dump not enabled. device_id:" << device_id << " not support";
+    }
   }
-
   JsonConfigToString();
 }
 
@@ -505,18 +512,29 @@ void DumpJsonParser::PrintUnusedKernel() {
   }
 }
 
-std::string DumpJsonParser::GetOpOverflowBinPath(uint32_t graph_id, uint32_t device_id) const {
+std::string DumpJsonParser::GetOpOverflowBinPath(uint32_t graph_id) const {
   std::string bin_path;
   bin_path.append(path_);
   bin_path.append("/");
   bin_path.append("rank_");
-  bin_path.append(std::to_string(device_id));
+
+  uint32_t rank_id = 0;
+  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (!(env_table_file.empty() || env_rank_id.empty())) {
+    // get actual rank id if it's distribution training case.
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(INFO) << "Failed to get rank id.";
+    }
+  }
+  bin_path.append(std::to_string(rank_id));
+
   bin_path.append("/");
   bin_path.append(net_name_);
   bin_path.append("/");
   bin_path.append(std::to_string(graph_id));
   bin_path.append("/");
-  bin_path.append(iteration_);
+  bin_path.append(std::to_string(cur_dump_iter_));
   bin_path.append("/");
 
   return bin_path;
@@ -539,15 +557,15 @@ void DumpJsonParser::UpdateNeedDumpKernels(NotNull<const session::KernelGraph *>
   for (const auto &kernel : kernel_graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
-        DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope())) {
+        DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel))) {
       auto input_size = AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_size; ++i) {
         auto input_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
         auto input = input_with_index.first;
         if (input->isa<CNode>()) {
-          MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << kernel->fullname_with_scope()
-                       << " Input:" << input->fullname_with_scope();
-          update_kernels.try_emplace(input->fullname_with_scope(), 0);
+          MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << GetKernelNodeName(kernel)
+                       << " Input:" << GetKernelNodeName(input);
+          update_kernels.try_emplace(GetKernelNodeName(input), 0);
         }
       }
     }

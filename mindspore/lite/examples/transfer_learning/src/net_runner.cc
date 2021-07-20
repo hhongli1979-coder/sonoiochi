@@ -16,13 +16,16 @@
 
 #include "src/net_runner.h"
 #include <getopt.h>
+#include <malloc.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include "include/context.h"
 #include "include/lite_session.h"
+#include "include/train/train_session.h"
 #include "src/utils.h"
 
 static unsigned int seed = time(NULL);
@@ -75,7 +78,7 @@ void NetRunner::InitAndFigureInputs() {
   context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = enable_fp16_;
   context.thread_num_ = 1;
 
-  session_ = mindspore::session::LiteSession::CreateTransferSession(ms_backbone_file_, ms_head_file_, &context);
+  session_ = mindspore::session::TrainSession::CreateTransferSession(ms_backbone_file_, ms_head_file_, &context);
   MS_ASSERT(session_ != nullptr);
 
   auto inputs = session_->GetInputs();
@@ -183,6 +186,7 @@ int NetRunner::TrainLoop() {
   session_->Train();
   float min_loss = 1000.;
   float max_acc = 0.;
+  auto start_time = std::chrono::high_resolution_clock::now();
   for (int i = 0; i < cycles_; i++) {
     FillInputData(ds_.train_data());
     session_->RunGraph(nullptr, verbose_ ? after_callback : nullptr);
@@ -205,6 +209,13 @@ int NetRunner::TrainLoop() {
       if (acc > kThreshold) return 0;
     }
   }
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto time_cost = std::chrono::duration<double, std::milli>(end_time - start_time);
+  if (cycles_ > 0) {
+    std::cout << "AvgRunTime: " << time_cost.count() / cycles_ << " ms" << std::endl;
+  }
+  struct mallinfo info = mallinfo();
+  std::cout << "Total allocation: " << info.arena + info.hblkhd << std::endl;
   return 0;
 }
 

@@ -42,6 +42,9 @@ using GraphArgPair = std::pair<KernelGraphPtr, std::vector<AnfNodePtr>>;
 // We start label id from 0, and use 0xFFFFFFFF to indicate label not set.
 constexpr uint32_t kNoLabel = 0xFFFFFFFF;
 
+// We start input index from 2 for AssignOp, as for inputs[2] is input, inputs[1] is output;
+constexpr size_t kInputIndex = 2;
+
 // Primitive attribute for argument link assign.
 const char LINK[] = "link";
 
@@ -142,30 +145,53 @@ uint32_t GetGraphLabel(const KernelGraphPtr &kg) {
   }
   return GetValue<uint32_t>(value);
 }
-// Check if one abstract base is compatible with another abstract base.
-bool IsAbstractCompatible(const abstract::AbstractBase &a1, const abstract::AbstractBase &a2) {
-  if (&a1 == &a2) {
-    return true;
-  }
-  auto type1 = a1.BuildType();
-  auto type2 = a2.BuildType();
-  auto shape1 = a1.BuildShape();
-  auto shape2 = a2.BuildShape();
-  return (((type1 == type2) || (*type1 == *type2)) && ((shape1 == shape2) || (*shape1 == *shape2)));
-}
 
 // Check if one abstract is compatible with another abstract.
 bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractBasePtr &a2) {
   if (a1 == nullptr || a2 == nullptr) {
     return false;
   }
-  if (a1->isa<abstract::AbstractTensor>() && a2->isa<abstract::AbstractTensor>()) {
-    // This make AbstractRef compatible with AbstractTensor.
-    auto &t1 = static_cast<abstract::AbstractTensor &>(*a1);
-    auto &t2 = static_cast<abstract::AbstractTensor &>(*a2);
-    return IsAbstractCompatible(t1, t2);
+  if (a1 == a2) {
+    return true;
   }
-  return IsAbstractCompatible(*a1, *a2);
+  // Check AbstractTuple.
+  if (a1->isa<abstract::AbstractTuple>() && a2->isa<abstract::AbstractTuple>()) {
+    auto &a1_tuple = static_cast<abstract::AbstractTuple &>(*a1);
+    auto &a2_tuple = static_cast<abstract::AbstractTuple &>(*a2);
+    auto &a1_elements = a1_tuple.elements();
+    auto &a2_elements = a2_tuple.elements();
+    if (a1_elements.size() != a2_elements.size()) {
+      return false;
+    }
+    for (size_t i = 0; i < a1_elements.size(); i++) {
+      MS_EXCEPTION_IF_NULL(a1_elements[i]);
+      MS_EXCEPTION_IF_NULL(a2_elements[i]);
+      if (!IsCompatible(a1_elements[i], a2_elements[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  // Check AbstractTensor and AbstractRef.
+  auto type1 = a1->BuildType();
+  auto type2 = a2->BuildType();
+  if (type1 != type2 && *type1 != *type2) {
+    return false;
+  }
+  auto shape1 = a1->BuildShape();
+  auto shape2 = a2->BuildShape();
+  if (shape1 == shape2) {
+    return true;
+  }
+  if (shape1->isa<abstract::Shape>() && shape2->isa<abstract::Shape>()) {
+    const auto &shape1_vec = shape1->cast<abstract::ShapePtr>()->shape();
+    const auto &shape2_vec = shape2->cast<abstract::ShapePtr>()->shape();
+    if ((shape1_vec == ShapeVector({1}) && shape2_vec == ShapeVector()) ||
+        (shape1_vec == ShapeVector() && shape2_vec == ShapeVector({1}))) {
+      return true;
+    }
+  }
+  return *shape1 == *shape2;
 }
 
 struct CallBranch {
@@ -548,7 +574,7 @@ class CallInfoFinder {
     if (!IsCompatible(call_site->cnode->abstract(), callee->output()->abstract())) {
       MS_LOG(EXCEPTION) << "call_site node: " << call_site->cnode->DebugString() << " has different abstract() with "
                         << callee->ToString() << " output(), [ " << call_site->cnode->abstract()->ToString()
-                        << " != " << call_site->cnode->abstract()->ToString() << " ],"
+                        << " != " << callee->output()->abstract()->ToString() << " ],"
                         << "Do not support this situation, pls check if the graghs are correct.";
     }
 
@@ -851,9 +877,8 @@ class AscendAutoMonadConverter {
                      std::vector<CNodePtr> *stack_pushs) {
     uint32_t start_index = 1;
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimAssign)) {
-      start_index = 2;
+      start_index = kInputIndex;
     }
-    // auto node_inputs = node->inputs();
     for (uint32_t i = start_index; i < node->inputs().size(); i++) {
       auto node_input = node->input(i);
       // not need to save monad.

@@ -286,7 +286,18 @@ class Tensor : public MetaTensor {
   void set_init_flag(bool flag) { init_flag_ = flag; }
 
   DeviceSyncPtr device_address() const { return device_sync_; }
-  void set_device_address(const DeviceSyncPtr &device_sync) { device_sync_ = device_sync; }
+  void set_device_address(const DeviceSyncPtr &device_sync) {
+    device_sync_ = device_sync;
+    // To support the old and new runtime coexistence.
+    if (device_sync_ != nullptr) {
+      device_sync_->set_original_ref_count(SIZE_MAX);
+      device_sync_->ResetRefCount();
+    }
+  }
+
+  bool need_release_device_mem() const { return need_release_device_mem_; }
+  void set_need_release_device_mem(bool release_device_mem) { need_release_device_mem_ = release_device_mem; }
+
   void set_padding_type(const std::string padding_type) { padding_type_ = padding_type; }
   std::string padding_type() const { return padding_type_; }
 
@@ -356,6 +367,8 @@ class Tensor : public MetaTensor {
 
   bool IsGraphOutput() { return graph_output_; }
   void SetIsGraphOutput() { graph_output_ = true; }
+  bool IsUpdatedByDevice() { return updated_by_device_; }
+  void SetIsUpdateByDevice() { updated_by_device_ = true; }
 
  private:
   bool init_flag_{false};
@@ -364,7 +377,10 @@ class Tensor : public MetaTensor {
   mutable std::shared_ptr<WaitEvent> event_{nullptr};
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   bool graph_output_{false};
+  bool updated_by_device_{false};
   DeviceSyncPtr device_sync_{nullptr};
+  // Release device address of graph output tensor or not.
+  bool need_release_device_mem_{false};
   bool cache_enable_{false};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};

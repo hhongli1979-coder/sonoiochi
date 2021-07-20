@@ -36,6 +36,7 @@
 #include "tools/converter/parser/parser_utils.h"
 #include "ops/transpose.h"
 
+using mindspore::lite::converter::FmkType_ONNX;
 namespace mindspore {
 namespace lite {
 namespace {
@@ -52,9 +53,9 @@ std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat32},
   {onnx::TensorProto_DataType_BOOL, mindspore::kNumberTypeBool}};
 
-FuncGraphPtr OnnxModelParser::Parse(const converter::Flags &flag) {
-  string model_file = flag.modelFile;
-  quant_type_ = flag.quantType;
+FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) {
+  string model_file = flag.model_file_;
+  quant_type_ = flag.quant_type_;
   NotSupportOp::GetInstance()->set_fmk_type("ONNX");
   res_graph_ = std::make_shared<FuncGraph>();
   auto status = InitOriginModel(model_file);
@@ -248,11 +249,7 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
   }
   OnnxNodeParser::set_opset_version(onnx_model_.opset_import().Get(0).version());
   onnx_root_graph_ = onnx_model_.graph();
-  if (OnnxNodeParser::opset_version() > 15) {
-    res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
-  } else {
-    res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX_LOW_VERSION)));
-  }
+  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_ONNX)));
   return RET_OK;
 }
 STATUS OnnxModelParser::ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &anf_graph,
@@ -331,11 +328,16 @@ STATUS OnnxModelParser::ConvertGraphInputs(const onnx::GraphProto &onnx_graph, c
                     << static_cast<onnx::TensorProto_DataType>(input_value.type().tensor_type().elem_type());
       return RET_ERROR;
     }
-    std::vector<int64_t> shape_vector;
-    auto onnx_shape = input_value.type().tensor_type().shape().dim();
-    std::transform(onnx_shape.begin(), onnx_shape.end(), std::back_inserter(shape_vector),
-                   [](const onnx::TensorShapeProto_Dimension &val) { return static_cast<int64_t>(val.dim_value()); });
-    std::replace(shape_vector.begin(), shape_vector.end(), 0, -1);
+    std::vector<int64_t> shape_vector = ConverterContext::GetInstance()->GetGraphInputTensorShape(input_value.name());
+    if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape_vector.empty()) {
+      MS_LOG(WARNING) << "Can not find name in map. name is " << input_value.name();
+    }
+    if (shape_vector.empty()) {
+      auto onnx_shape = input_value.type().tensor_type().shape().dim();
+      std::transform(onnx_shape.begin(), onnx_shape.end(), std::back_inserter(shape_vector),
+                     [](const onnx::TensorShapeProto_Dimension &val) { return static_cast<int64_t>(val.dim_value()); });
+      std::replace(shape_vector.begin(), shape_vector.end(), 0, -1);
+    }
     auto abstract_tensor = CreateTensorAbstract(shape_vector, data_type);
     if (abstract_tensor == nullptr) {
       MS_LOG(ERROR) << "Create tensor abstarct failed";
@@ -492,7 +494,18 @@ STATUS OnnxModelParser::ConvertIfOnnxNode(const onnx::NodeProto &onnx_node,
   auto root_if_node = control_nodes_map_.at(if_node_name)->at(if_node_name)->cast<CNodePtr>();
   auto if_new_inputs = root_if_node->inputs();
   if_new_inputs.insert(if_new_inputs.begin() + 1, {then_value_node, else_value_node});
-  root_if_node->set_inputs(if_new_inputs);
+
+  std::vector<AnfNodePtr> if_new_input_not_same{};
+  std::set<AnfNodePtr> if_set{};
+  for (auto &input : if_new_inputs) {
+    if (if_set.find(input) != if_set.end()) {
+      continue;
+    }
+    if_new_input_not_same.push_back(input);
+    if_set.insert(input);
+  }
+
+  root_if_node->set_inputs(if_new_input_not_same);
   return RET_OK;
 }
 
@@ -686,6 +699,12 @@ STATUS OnnxModelParser::BuildOpOutputs(const onnx::NodeProto &onnx_node, const F
         return RET_ERROR;
       }
       get_item_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_getitem_" + std::to_string(op_idx));
+      auto get_item_abstract = CreateTensorAbstract({}, kNumberTypeFloat32);
+      if (get_item_abstract == nullptr) {
+        MS_LOG(ERROR) << "Create tensor abstarct failed";
+        return RET_ERROR;
+      }
+      get_item_cnode->set_abstract(get_item_abstract);
       anf_nodes_map->emplace(output_name, get_item_cnode);
       op_idx++;
     }
@@ -984,7 +1003,7 @@ STATUS OnnxModelParser::AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::v
   root_while_node->add_input(root_item_index_parameter);
   // fake parameter need pass by root while node input
   auto item_index_parameter = anf_graph->add_parameter();
-  item_index_parameter->set_name(loop_node_name + "_item_index");
+  item_index_parameter->set_name(loop_node_name + "_item_index_2");
   item_index_parameter->set_abstract(root_item_index_parameter->abstract());
   body_graph_inputs->emplace_back(item_index_parameter);
   // item index++ edge
@@ -1009,7 +1028,12 @@ STATUS OnnxModelParser::AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::v
   for (int i = 0; i < act_output_num; i++) {
     // tensor_array need as root while input
     auto while_tensor_array_input = anf_root_graph->add_parameter();
-    auto tensor_info = CreateTensorInfo(nullptr, 0, {}, kObjectTypeTensorType);
+    std::vector<int> tensor_list_data(3);
+    tensor_list_data[0] = kTypeUnknown;
+    tensor_list_data[1] = 0;
+    tensor_list_data[2] = -1;
+    auto tensor_info = CreateTensorInfo(tensor_list_data.data(), tensor_list_data.size() * sizeof(int),
+                                        {static_cast<int64_t>(tensor_list_data.size())}, kObjectTypeTensorType);
     if (tensor_info == nullptr) {
       MS_LOG(ERROR) << "Create tensor info failed";
       return RET_ERROR;
@@ -1021,11 +1045,11 @@ STATUS OnnxModelParser::AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::v
     }
     while_tensor_array_input->set_abstract(abstract_tensor);
     while_tensor_array_input->set_default_param(tensor_info);
-    while_tensor_array_input->set_name(loop_node_name + "_scan_outputs_tensorarray");
+    while_tensor_array_input->set_name(loop_node_name + "_scan_outputs_tensorarray_while_input");
     root_while_node->add_input(while_tensor_array_input);
 
     auto subgraph_tensor_array_input = anf_graph->add_parameter();
-    subgraph_tensor_array_input->set_name(loop_node_name + "_scan_outputs_tensorarray");
+    subgraph_tensor_array_input->set_name(loop_node_name + "_scan_outputs_tensorarray_body_fg_input");
     subgraph_tensor_array_input->set_abstract(abstract_tensor);
     body_graph_inputs->emplace_back(subgraph_tensor_array_input);
     // skip trip_count ,cond_out,loop_var,no_loop_var,place_holder, output
@@ -1353,6 +1377,6 @@ int OnnxModelParser::Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graph
   return RET_OK;
 }
 
-REG_MODEL_PARSER(ONNX, LiteModelParserCreator<OnnxModelParser>)
+REG_MODEL_PARSER(FmkType_ONNX, LiteModelParserCreator<OnnxModelParser>)
 }  // namespace lite
 }  // namespace mindspore

@@ -34,10 +34,11 @@ class Assign(Primitive):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to be assigned.
+          :math:`(N,*)` where :math:`*` means ,any number of additional dimensions, its rank should less than 8.
+        - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.
 
     Outputs:
-        Tensor, has the same type as original `variable`.
+        Tensor, has the same data type and shape as original `variable`.
 
     Raises:
         TypeError: If `variable` is not a Parameter.
@@ -60,7 +61,7 @@ class Assign(Primitive):
         >>> net = Net()
         >>> output = net(x)
         >>> print(output)
-        Parameter (name=y, shape=(1,), dtype=Float32, requires_grad=True)
+        [2.]
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -160,7 +161,7 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         - **groundtruth_box** (Tensor) - Ground truth boxes. Which has the same shape with anchor_box.
 
     Outputs:
-        Tensor, encoded bounding boxes.
+        Tensor, encoded bounding boxes. It has the same data type and shape as input `anchor_box`.
 
     Raises:
         TypeError: If `means` or `stds` is not a tuple.
@@ -221,7 +222,7 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         - **deltas** (Tensor) - Delta of boxes. Which has the same shape with `anchor_box`.
 
     Outputs:
-        Tensor, decoded boxes.
+        Tensor, decoded boxes. It has the same data type and shape as `anchor_box`.
 
     Raises:
         TypeError: If `means`, `stds` or `max_shape` is not a tuple.
@@ -725,6 +726,7 @@ class Pull(PrimitiveWithInfer):
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
 
+
 class PullWeight(PrimitiveWithInfer):
     """
     Pull weight by its names from server.
@@ -750,6 +752,7 @@ class PullWeight(PrimitiveWithInfer):
     def infer_dtype(self, weight, name, index):
         return mstype.float32
 
+
 class PushWeight(PrimitiveWithInfer):
     """
     Upload weight by its names to server.
@@ -774,6 +777,7 @@ class PushWeight(PrimitiveWithInfer):
 
     def infer_dtype(self, weight, ps_key, index):
         return mstype.float32
+
 
 class identity(Primitive):
     """

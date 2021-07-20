@@ -62,10 +62,12 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
         >>> class MyCell(nn.Cell):
         ...    def __init__(self):
         ...        super(MyCell, self).__init__()
-        ...        self.relu = P.ReLU()
+        ...        self.relu = ops.ReLU()
         ...
         ...    def construct(self, x):
         ...        return self.relu(x)
@@ -206,6 +208,10 @@ class Cell(Cell_):
 
     @property
     def parameter_layout_dict(self):
+        """
+        `parameter_layout_dict` represents the tensor layout of a parameter, which is inferred by shard strategy and
+        distributed operator information.
+        """
         return self._parameter_layout_dict
 
     @property
@@ -229,6 +235,18 @@ class Cell(Cell_):
         self._parallel_parameter_name_list = value
 
     @property
+    def pipeline_stage(self):
+        return self._pipeline_stage
+
+    @pipeline_stage.setter
+    def pipeline_stage(self, value):
+        if not isinstance(value, int):
+            raise TypeError("'pipeline_stage' must be int type.")
+        self._pipeline_stage = value
+        for item in self.trainable_params():
+            item.add_pipeline_stage(value)
+
+    @property
     def parallel_parameter_merge_net_dict(self):
         return self._parallel_parameter_merge_net_dict
 
@@ -240,7 +258,8 @@ class Cell(Cell_):
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
-        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time), "anf_ir", True)
+        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time) + '.' + str(id(self)),
+                                               "anf_ir", True)
 
     def __getattr__(self, name):
         if '_params' in self.__dict__:
@@ -607,7 +626,7 @@ class Cell(Cell_):
         Compiles cell.
 
         Args:
-            inputs (tuple): Input parameters.
+            inputs (tuple): Inputs of the Cell object.
         """
         _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
 
@@ -616,7 +635,7 @@ class Cell(Cell_):
         Compiles and runs cell.
 
         Args:
-            inputs (tuple): Input parameters.
+            inputs (tuple): Inputs of the Cell object.
 
         Returns:
             Object, the result of executing.
@@ -682,8 +701,13 @@ class Cell(Cell_):
         """
         Cast parameter according to auto mix precision level in pynative mode.
 
+        This interface is currently used in the case of auto mix precision and usually need not to be used explicitly.
+
         Args:
-            param (Parameter): The parameter to cast.
+            param (Parameter): Parameters, the type of which should be cast.
+
+        Returns:
+            Parameter, the input parameter with type automatically casted.
         """
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp32'):
@@ -725,7 +749,11 @@ class Cell(Cell_):
         return None
 
     def remove_redundant_parameters(self):
-        """Remove the redundant parameters"""
+        """
+        Remove the redundant parameters.
+
+        This interface usually need not to be used explicitly.
+        """
         cells = self.cells_and_names()
         for _, cell in cells:
             params = cell._params.items()
@@ -782,14 +810,24 @@ class Cell(Cell_):
         for _, cell in cells:
             params = cell._params.items()
             for param_name, param in params:
-                cell._params[param_name] = _updata(param)
+                if not auto_parallel_mode:
+                    cell._params[param_name] = _updata(param)
+                    continue
+                if param.name in self.parallel_parameter_name_list:
+                    cell._params[param_name] = _updata(param)
             cell_dict = cell.__dict__
             for key in cell_dict:
                 if isinstance(cell_dict[key], ParameterTuple):
                     param_tuple = cell_dict[key]
                     new_param_tuple = []
                     for param in param_tuple:
-                        new_param_tuple.append(_updata(param))
+                        if not auto_parallel_mode:
+                            new_param_tuple.append(_updata(param))
+                            continue
+                        if param.name in self.parallel_parameter_name_list:
+                            new_param_tuple.append(_updata(param))
+                        else:
+                            new_param_tuple.append(param)
                     cell.__dict__[key] = ParameterTuple(new_param_tuple)
         return replace
 
@@ -826,7 +864,7 @@ class Cell(Cell_):
         Adds the given prefix to the names of parameters.
 
         Args:
-            prefix (str): The prefix string.
+            prefix (str): The prefix string. Default: ''.
             recurse (bool): Whether contains the parameters of subcells. Default: True.
         """
 
@@ -874,6 +912,9 @@ class Cell(Cell_):
             expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
+        Returns:
+            Iteration, all parameters at the Cell.
+
         Examples:
             >>> net = Net()
             >>> parameters = []
@@ -895,12 +936,15 @@ class Cell(Cell_):
         """
         Returns an iterator over cell parameters.
 
-        Includes the parameter's name  and itself.
+        Includes the parameter's name and itself.
 
         Args:
             name_prefix (str): Namespace. Default: ''.
             expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
+
+        Returns:
+            Iteration, all the names and corresponding parameters in the cell.
 
         Examples:
             >>> n = Net()
@@ -939,6 +983,9 @@ class Cell(Cell_):
             cells (str): Cells to iterate over. Default: None.
             name_prefix (str): Namespace. Default: ''.
 
+        Returns:
+            Iteration, all the child cells and corresponding names in the cell.
+
         Examples:
             >>> n = Net()
             >>> names = []
@@ -962,7 +1009,12 @@ class Cell(Cell_):
                     yield ele
 
     def cells(self):
-        """Returns an iterator over immediate cells."""
+        """
+        Returns an iterator over immediate cells.
+
+        Returns:
+            Iteration, all the child cells in the cell.
+        """
         return self.name_cells().values()
 
     def _set_scope(self, name):
@@ -987,7 +1039,12 @@ class Cell(Cell_):
                 yield key, value
 
     def get_scope(self):
-        """Returns the scope of a cell object in one network."""
+        """
+        Returns the scope of a cell object in one network.
+
+        Returns:
+            String, scope of the cell.
+        """
         return self._scope
 
     def generate_scope(self):
@@ -1000,6 +1057,9 @@ class Cell(Cell_):
         Returns an iterator over all cells in the network.
 
         Include name of the cell and cell itself.
+
+        Returns:
+            Dict[String, Cell], all the child cells and corresponding names in the cell.
         """
         value_set = set()
         cells = OrderedDict()
@@ -1046,6 +1106,9 @@ class Cell(Cell_):
             dst_type (:class:`mindspore.dtype`): Transfer Cell to Run with dst_type.
                 dst_type can be `mindspore.dtype.float16` or `mindspore.dtype.float32`.
 
+        Returns:
+            Cell, the cell itself.
+
         Raises:
             ValueError: If dst_type is not float32 nor float16.
         """
@@ -1070,6 +1133,9 @@ class Cell(Cell_):
         Args:
             acc_type (str): accelerate algorithm.
 
+        Returns:
+            Cell, the cell itself.
+
         Raises:
             ValueError: If acc_type is not in the algorithm library.
         """
@@ -1088,6 +1154,9 @@ class Cell(Cell_):
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
                 True, cell will construct backward network in pynative mode. Default: True.
+
+        Returns:
+            Cell, the cell itself.
         """
         self.requires_grad = requires_grad
         return self
@@ -1102,6 +1171,9 @@ class Cell(Cell_):
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
+
+        Returns:
+            Cell, the cell itself.
         """
         if mode is False:
             self._phase = 'predict'
@@ -1242,6 +1314,41 @@ class Cell(Cell_):
         for cell in self.cells():
             cell.recompute(mode, True)
 
+    def infer_param_pipeline_stage(self):
+        """
+        Infer pipeline stages of all parameters in the cell.
+
+        Note:
+            - If a parameter does not belong to any cell which has been set pipeline_stage,
+              the parameter should use add_pipeline_stage to add it's pipeline_stage information.
+            - If a parameter P has been used by two operator in different stages "stageA" and "stageB",
+              the parameter P should use P.add_pipeline_stage(stageA) and P.add_pipeline_stage(stageB)
+              to add it's stage information before use infer_param_pipeline_stage.
+
+        Returns:
+            The params belong to current stage in pipeline parallel.
+
+        Raises:
+            RuntimeError: If there is a parameter does not belong to any stage.
+        """
+        from mindspore.parallel._utils import _get_global_rank, _get_device_num
+        stage_num = context.get_auto_parallel_context("pipeline_stages")
+        device_num = _get_device_num()
+        rank_id = _get_global_rank()
+        per_stage_devices = device_num // stage_num
+        current_stage = rank_id // per_stage_devices
+        params = []
+        for param in self.trainable_params():
+            if not param._pipeline_stage_list:
+                raise RuntimeError("The parameter {} does not belong to any stage, "
+                                   "please check whether the cell where the param locates"
+                                   " has been set pipeline_stage. "
+                                   "Otherwise, the parameter should use add_pipeline_stage "
+                                   "to add its stage information".format(param.name))
+            if current_stage in param._pipeline_stage_list:
+                params.append(param)
+        return params
+
 
 class GraphKernel(Cell):
     """
@@ -1260,7 +1367,7 @@ class GraphKernel(Cell):
         flags (dict) : Set graph flags. Default: None.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Relu(nn.GraphKernel):
@@ -1299,12 +1406,16 @@ class GraphCell(Cell):
         >>> from mindspore import Tensor
         >>> from mindspore.train import export, load
         >>>
-        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> export(net, input, file_name="net", file_format="MINDIR")
         >>> graph = load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input)
+        >>> print(output)
+        [[[[4. 6. 4.]
+           [6. 9. 6.]
+           [4. 6. 4.]]]]
     """
     def __init__(self, graph):
         super(GraphCell, self).__init__(auto_prefix=True)

@@ -20,9 +20,10 @@ import numpy as np
 from mindspore._c_dataengine import TensorOp, TensorOperation
 
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MAX_INTEGER, check_pos_float32, \
-    check_float32, check_2tuple, check_range, check_positive, INT32_MAX, parse_user_args, type_check, type_check_list, \
-    check_c_tensor_op, UINT8_MAX, check_value_normalize_std, check_value_cutoff, check_value_ratio, check_odd
-from .utils import Inter, Border, ImageBatchFormat
+    check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, parse_user_args, type_check, \
+    type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, check_value_cutoff, check_value_ratio, \
+    check_odd
+from .utils import Inter, Border, ImageBatchFormat, SliceMode
 
 
 def check_crop_size(size):
@@ -140,12 +141,12 @@ def check_padding(padding):
 
 def check_degrees(degrees):
     """Check if the degrees is legal."""
-    type_check(degrees, (numbers.Number, list, tuple), "degrees")
-    if isinstance(degrees, numbers.Number):
+    type_check(degrees, (int, float, list, tuple), "degrees")
+    if isinstance(degrees, (int, float)):
         check_pos_float32(degrees, "degrees")
     elif isinstance(degrees, (list, tuple)):
         if len(degrees) == 2:
-            type_check_list(degrees, (numbers.Number,), "degrees")
+            type_check_list(degrees, (int, float), "degrees")
             for value in degrees:
                 check_float32(value, "degrees")
             if degrees[0] > degrees[1]:
@@ -420,6 +421,17 @@ def check_random_color_adjust(method):
     return new_method
 
 
+def check_resample_expand_center_fill_value_params(resample, expand, center, fill_value):
+    type_check(resample, (Inter,), "resample")
+    type_check(expand, (bool,), "expand")
+    if center is not None:
+        check_2tuple(center, "center")
+        for value in center:
+            type_check(value, (int, float), "center")
+            check_value(value, [INT32_MIN, INT32_MAX], "center")
+    check_fill_value(fill_value)
+
+
 def check_random_rotation(method):
     """Wrapper method to check the parameters of random rotation."""
 
@@ -427,15 +439,7 @@ def check_random_rotation(method):
     def new_method(self, *args, **kwargs):
         [degrees, resample, expand, center, fill_value], _ = parse_user_args(method, *args, **kwargs)
         check_degrees(degrees)
-
-        if resample is not None:
-            type_check(resample, (Inter,), "resample")
-        if expand is not None:
-            type_check(expand, (bool,), "expand")
-        if center is not None:
-            check_2tuple(center, "center")
-        if fill_value is not None:
-            check_fill_value(fill_value)
+        check_resample_expand_center_fill_value_params(resample, expand, center, fill_value)
 
         return method(self, *args, **kwargs)
 
@@ -448,18 +452,9 @@ def check_rotate(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [degrees, resample, expand, center, fill_value], _ = parse_user_args(method, *args, **kwargs)
-
-        type_check(degrees, (numbers.Number,), "degrees")
+        type_check(degrees, (float, int), "degrees")
         check_float32(degrees, "degrees")
-
-        if resample is not None:
-            type_check(resample, (Inter,), "resample")
-        if expand is not None:
-            type_check(expand, (bool,), "expand")
-        if center is not None:
-            check_2tuple(center, "center")
-        if fill_value is not None:
-            check_fill_value(fill_value)
+        check_resample_expand_center_fill_value_params(resample, expand, center, fill_value)
 
         return method(self, *args, **kwargs)
 
@@ -513,6 +508,28 @@ def check_pad(method):
     return new_method
 
 
+def check_slice_patches(method):
+    """Wrapper method to check the parameters of slice patches."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_height, num_width, slice_mode, fill_value], _ = parse_user_args(method, *args, **kwargs)
+        if num_height is not None:
+            type_check(num_height, (int,), "num_height")
+            check_value(num_height, (1, INT32_MAX), "num_height")
+        if num_width is not None:
+            type_check(num_width, (int,), "num_width")
+            check_value(num_width, (1, INT32_MAX), "num_width")
+        if slice_mode is not None:
+            type_check(slice_mode, (SliceMode,), "slice_mode")
+        if fill_value is not None:
+            type_check(fill_value, (int,), "fill_value")
+            check_value(fill_value, [0, 255], "fill_value")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_random_perspective(method):
     """Wrapper method to check the parameters of random perspective."""
 
@@ -542,6 +559,18 @@ def check_mix_up(method):
         type_check(alpha, (int, float), "alpha")
         check_value(batch_size, (1, FLOAT_MAX_INTEGER))
         check_positive(alpha, "alpha")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_rgb_to_bgr(method):
+    """Wrapper method to check the parameters of rgb_to_bgr."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [is_hwc], _ = parse_user_args(method, *args, **kwargs)
+        type_check(is_hwc, (bool,), "is_hwc")
         return method(self, *args, **kwargs)
 
     return new_method

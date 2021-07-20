@@ -66,6 +66,8 @@ class AscendSession : public SessionBasic {
                        const std::vector<tensor::TensorPtr> &graph_inputs,
                        const std::map<KernelWithIndex, size_t> &cnode_refcount) override;
   std::string GetCommWorldGroup() override { return kHcclWorldGroup; }
+  void ReportWarningMessage() override;
+  void ReportErrorMessage() override;
 
  private:
   // compile child graph when session have multiple child graphs
@@ -95,7 +97,6 @@ class AscendSession : public SessionBasic {
   // below functions are used for run op
   void RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const;
 
-  static void BackendOptimization(const std::vector<KernelGraphPtr> &all_graphs);
   void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
   // merge execution order list of child graphs
   void MergeGraphExecOrder();

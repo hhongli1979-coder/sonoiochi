@@ -49,7 +49,7 @@ class Pipeline {
 
   ~Pipeline() = default;
 
-  void Run();
+  void Run(const std::string &phase_s);
 
   ResourcePtr resource() { return resource_; }
 
@@ -72,8 +72,10 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   ~ExecutorPy();
 
   void SaveCompiledGraph(const std::string &phase_s);
-  bool CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm);
-  bool Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm);
+  bool CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm,
+                    const std::string &queue_name);
+  bool Compile(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm,
+               const std::string &queue_name);
 
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *arg_list);
 
@@ -128,6 +130,7 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
 };
 using ExecutorPyPtr = std::shared_ptr<ExecutorPy>;
 
+void CheckArgsValid(const py::tuple &args);
 // Generate a key for mapping function graph
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults);
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
@@ -160,7 +163,6 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
 py::bytes PyEncrypt(char *plain_data, const size_t plain_len, char *key, const size_t key_len, std::string enc_mode);
 py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const size_t key_len, std::string dec_mode);
 bool PyIsCipherFile(const std::string &file_path);
-
 }  // namespace pipeline
 }  // namespace mindspore
 

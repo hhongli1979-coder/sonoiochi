@@ -153,6 +153,7 @@ class AnfNode : public Base {
 
   std::size_t hash() const override { return this->hash_(this); }
   virtual std::string fullname_with_scope() { return ""; }
+  std::string UniqueName() { return fullname_with_scope() + "_" + UniqueId(); }
 
   virtual std::string DebugString(int recursive_level = 1) const { return ToString(); }
   virtual std::string DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
@@ -424,6 +425,9 @@ class Parameter : public ANode {
   void set_has_dynamic_shape(bool flag) { has_dynamic_shape_ = flag; }
   bool has_dynamic_shape() const { return has_dynamic_shape_; }
 
+  void set_fracz_group(int64_t fracz_group) { fracz_group_ = fracz_group; }
+  int64_t fracz_group() { return fracz_group_; }
+
  private:
   std::string name_;
   bool has_default_;
@@ -432,6 +436,8 @@ class Parameter : public ANode {
   ValuePtr default_param_;
   // The count of graphs using the parameter.
   int used_graph_count_;
+  // groups attr in FracZ format
+  int64_t fracz_group_ = 1;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
 
@@ -637,6 +643,7 @@ void reset_id();
 using TaggedNodeMap = std::unordered_map<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 std::string GetCNodeTarget(const AnfNodePtr &node);
+std::string GetOriginNodeTarget(const AnfNodePtr &node);
 bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
 struct GraphSegment {
   GraphSegment(const std::vector<AnfNodePtr> &nodes, bool is_cut) : nodes_(nodes), is_cut_(is_cut) {}

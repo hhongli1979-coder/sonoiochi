@@ -64,17 +64,17 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 
 <!-- 不同的机器有同一个模型的多个副本，每个机器分配到不同的数据，然后将所有机器的计算结果按照某种方式合并 -->
 
-<!-- 在深度学习中，当数据集和参数量的规模越来越大，训练所需的时间和硬件资源会随之增加，最后会变成制约训练的瓶颈。[分布式并行训练](<https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/distributed_training_tutorials.html>)，可以降低对内存、计算性能等硬件的需求，是进行训练的重要优化手段。本模型使用了mindspore提供的自动并行模式AUTO_PARALLEL：该方法是融合了数据并行、模型并行及混合并行的1种分布式并行模式，可以自动建立代价模型，找到训练时间较短的并行策略，为用户选择1种并行模式。 -->
+<!-- 在深度学习中，当数据集和参数量的规模越来越大，训练所需的时间和硬件资源会随之增加，最后会变成制约训练的瓶颈。[分布式并行训练](<https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training.html>)，可以降低对内存、计算性能等硬件的需求，是进行训练的重要优化手段。本模型使用了mindspore提供的自动并行模式AUTO_PARALLEL：该方法是融合了数据并行、模型并行及混合并行的1种分布式并行模式，可以自动建立代价模型，找到训练时间较短的并行策略，为用户选择1种并行模式。 -->
 
 # [环境要求](#目录)
 
 - 硬件（Ascend/CPU）
     - 请准备具有Ascend/CPU处理器的硬件环境.
 - 框架
-    - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install)
 - 更多的信息请访问以下链接：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # [快速入门](#目录)
 
@@ -333,9 +333,36 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 
 ### 导出MindIR
 
+- 在本地导出
+
 ```shell
 python export.py --dataset [DATASET] --file_name [FILE_NAME] --file_format [EXPORT_FORMAT]
 ```
+
+- 在ModelArts上导出
+
+  ```python
+  # (1) 上传你的代码到 s3 桶上
+  # (2) 在ModelArts上创建训练任务
+  # (3) 选择代码目录 /{path}/tinydarknet
+  # (4) 选择启动文件 /{path}/tinydarknet/export.py
+  # (5) 执行a或b
+  #     a. 在 /{path}/tinydarknet/default_config.yaml 文件中设置参数
+  #         1. 设置 ”enable_modelarts: True“
+  #         2. 设置 “checkpoint_path: ./{path}/*.ckpt”('checkpoint_path' 指待导出的'*.ckpt'权重文件相对于`export.py`的路径, 且权重文件必须包含在代码目录下)
+  #         3. 设置 ”file_name: tinydarknet“
+  #         4. 设置 ”file_format：MINDIR“
+  #     b. 在 网页上设置
+  #         1. 添加 ”enable_modelarts=True“
+  #         2. 添加 “checkpoint_path=./{path}/*.ckpt”(('checkpoint_path' 指待导出的'*.ckpt'权重文件相对于`export.py`的路径, 且权重文件必须包含在代码目录下)
+  #         3. 添加 ”file_name=tinydarknet“
+  #         4. 添加 ”file_format=MINDIR“
+  # (7) 在网页上勾选数据存储位置，设置“训练数据集”路径(这一步不起作用，但必须要有)
+  # (8) 在网页上设置“训练输出文件路径”、“作业日志路径”
+  # (9) 在网页上的’资源池选择‘项目下， 选择单卡规格的资源
+  # (10) 创建训练作业
+  # 你将在{Output file path}下看到 'tinydarknet.mindir'文件
+  ```
 
 参数没有ckpt_file选项，ckpt文件请按照`imagenet_config.yaml`中参数`checkpoint_path`的路径存放。
 `EXPORT_FORMAT` 可选 ["AIR", "MINDIR"].

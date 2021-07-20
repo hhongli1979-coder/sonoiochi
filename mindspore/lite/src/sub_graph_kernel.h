@@ -26,6 +26,7 @@
 #include "src/lite_kernel.h"
 #include "src/executor.h"
 #include "src/common/log_adapter.h"
+#include "src/cpu_info.h"
 #ifdef ENABLE_ARM64
 #include "src/common/utils.h"
 #endif
@@ -102,6 +103,8 @@ class SubGraphKernel : public LiteKernel {
 
   void InitOutTensorInitRefCount() override;
 
+  void InitInputTensorInitRefCount();
+
   int Init() override { return mindspore::lite::RET_OK; }
 
   std::string ToString() const override;
@@ -152,7 +155,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
   ~CpuFp32SubGraph() override = default;
 };
 
-#ifdef ENABLE_FP16
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
 class CpuFp16SubGraph : public CpuSubGraph {
  public:
   CpuFp16SubGraph(std::vector<LiteKernel *> in_kernels, std::vector<LiteKernel *> out_kernels,
@@ -165,68 +168,45 @@ class CpuFp16SubGraph : public CpuSubGraph {
   }
 
   ~CpuFp16SubGraph() override = default;
-  int Init() override { return CpuSubGraph::Init(); }
-  int PreProcess();
-  int Execute() override {
-    auto ret = PreProcess();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
-      return ret;
-    }
-    ret = CpuSubGraph::Execute();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
-      return ret;
-    }
-
-    ret = PostProcess();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
-      return ret;
-    }
-    return lite::RET_OK;
+  int Init() override {
+    const auto *context = this->Context();
+    MS_ASSERT(context != nullptr);
+    support_fp16_ = context->device_and_pkg_support_fp16();
+    return CpuSubGraph::Init();
   }
-  int Execute(const KernelCallBack &before, const KernelCallBack &after) override {
-    auto ret = PreProcess();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
+
+  int Prepare() override {
+    auto ret = CpuSubGraph::Prepare();
+    if (ret != RET_OK) {
       return ret;
     }
-#ifdef Debug
-    for (const auto *node : nodes_) {
-      if (node->type() == schema::PrimitiveType_PartialFusion) {
-        continue;
-      }
-      for (const auto *in_tensor : node->in_tensors()) {
-        if (in_tensor->data_type() == kNumberTypeFloat32) {
-          MS_LOG(ERROR) << "FP16 kernel can not accept float32 input";
-          return lite::RET_ERROR;
+    for (auto &node : this->nodes_) {
+      if (node->type() == schema::PrimitiveType_Cast) {
+        auto inputs = node->in_tensors();
+        MS_ASSERT(inputs.size() >= 2);
+        auto dst_tensor = inputs[1];
+        MS_ASSERT(dst_tensor != nullptr);
+        MS_ASSERT(dst_tensor->data_type() == kNumberTypeInt32);
+        MS_ASSERT(dst_tensor->data() != nullptr);
+        MS_ASSERT(dst_tensor->ElementsNum() == 1);
+        auto *dst_data = reinterpret_cast<int32_t *>(dst_tensor->data());
+        if (dst_data[0] == kNumberTypeFloat32) {
+          dst_data[0] = kNumberTypeFloat16;
+        }
+        auto outputs = node->out_tensors();
+        MS_ASSERT(outputs.size() == 1);
+        auto output = outputs.front();
+        MS_ASSERT(output != nullptr);
+        if (output->data_type() == kNumberTypeFloat32) {
+          output->set_data_type(kNumberTypeFloat16);
         }
       }
     }
-#endif
-    ret = CpuSubGraph::Execute(before, after);
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
-      return ret;
-    }
-
-    ret = PostProcess();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
-      return ret;
-    }
-    return lite::RET_OK;
-  };
-  int PostProcess();
+    return RET_OK;
+  }
 
  private:
-  void FreeOriginInputData();
-  int Float32TensorToFloat16Tensor(lite::Tensor *tensor);
-  int Float16TensorToFloat32Tensor(lite::Tensor *tensor);
-
- private:
-  std::map<lite::Tensor *, DataStore *> origin_input_data_;
+  bool support_fp16_ = false;
 };
 #endif
 

@@ -43,15 +43,18 @@ class Conv2DInfo : public OperatorInfo {
   void ReComputeBatchSplitFlagList() override;
 
  protected:
+  Status GetAttrsBase();
   Status GetAttrs() override;
+  Status CheckStrategyBase(const StrategyPtr &strategy);
   Status CheckStrategy(const StrategyPtr &strategy) override;
-  Status CheckHWStrategy(int64_t h_strategy, int64_t w_strategy);
   Status InferForwardCommunication() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
+  Status InferRankBias();
+  Status InferOverlapSize();
+  void InferNewOperatorAttrs();
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
- private:
   int64_t out_channel_ = 1;
   std::vector<int64_t> kernel_size_;  // two integers
   int64_t mode_ = 1;
@@ -63,9 +66,77 @@ class Conv2DInfo : public OperatorInfo {
   std::string format_;
   bool out_channel_shard_ = false;
   int64_t new_out_channel_ = 1;
+  std::vector<int64_t> new_pad_list_;
+
+  bool need_exchange_overlap_ = false;
+  int64_t rank_bias_ = 0;
+  int64_t left_rank_bias_ = -1;
+  int64_t right_rank_bias_ = -1;
+  int64_t overlap_left_size_ = 0;
+  int64_t overlap_right_size_ = 0;
+  int64_t left_rank_overlap_left_size_ = 0;
+  int64_t left_rank_overlap_right_size_ = 0;
+  int64_t right_rank_overlap_left_size_ = 0;
+  int64_t right_rank_overlap_right_size_ = 0;
+  int64_t w_dimension_shard_num_ = 1;
+  Shape input_slice_shape_;
+
+  bool left_need_send_ = false;
+  bool left_need_recv_ = false;
+  bool right_need_send_ = false;
+  bool right_need_recv_ = false;
+  Shape left_strided_slice_begin_;
+  Shape left_strided_slice_end_;
+  Shape left_strided_slice_strides_;
+  Shape right_strided_slice_begin_;
+  Shape right_strided_slice_end_;
+  Shape right_strided_slice_strides_;
+
+  std::vector<int64_t> exchange_rank_ids_;
+  Shapes recv_shapes_;
+
+  virtual Status CheckHWStrategy(int64_t h_strategy, int64_t w_strategy);
+  virtual void InferNewPadList();
+  virtual int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias);
+  virtual int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias);
+};
+
+class Conv2DBackpropInputInfo : public Conv2DInfo {
+ public:
+  Conv2DBackpropInputInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                          const PrimitiveAttrs &attrs)
+      : Conv2DInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~Conv2DBackpropInputInfo() override = default;
+  void UpdateOutShape(const CNodePtr &cnode);
+
+ protected:
+  Status GetAttrs() override;
+  Status GetOutShape();
+  Status CheckStrategy(const StrategyPtr &strategy) override;
+  Status InferDevMatrixShape() override;
+  Status InferTensorMap() override;
+  Status InferMirrorOps() override;  // can not use OperatorInfo::InferMirrorOps(), since the 'out_shape' is not tensor
+
+  Status CheckHWStrategy(int64_t h_strategy, int64_t w_strategy);
+  void InferNewPadList();
+  int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias);
+  int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias);
+
+ private:
+  Shape out_shape_;
+  Shape out_slice_shape_;
+};
+
+class Conv2DTransposeInfo : public Conv2DBackpropInputInfo {
+ public:
+  Conv2DTransposeInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                      const PrimitiveAttrs &attrs)
+      : Conv2DBackpropInputInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~Conv2DTransposeInfo() override = default;
 };
 
 constexpr size_t IN_CHANNEL_INDEX = 1;
+using Conv2DBackpropInputInfoPtr = std::shared_ptr<Conv2DBackpropInputInfo>;
 }  // namespace parallel
 }  // namespace mindspore
 
