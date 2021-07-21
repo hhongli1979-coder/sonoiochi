@@ -21,7 +21,6 @@
 #include <map>
 #include <iomanip>
 #include <thread>
-#include <glog/logging.h>
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -449,7 +448,7 @@ void common_log_init(void) {
   // clean your logs after enablecleaner days, default not
   auto enablecleaner = mindspore::GetEnv("GLOG_enable_cleaner");
   if (!enablecleaner.empty()&&enablecleaner != "0"){
-      google::EnableLogCleaner(std::stoi(enablecleaner));
+    google::EnableLogCleaner(std::stoi(enablecleaner));
   }
 
 #endif
