@@ -176,6 +176,11 @@ class PrimLib:
         'ReduceMax': Prim(REDUCE),
         'ReduceMin': Prim(REDUCE),
         'Assign': Prim(ELEMWISE),
+        'Sign': Prim(ELEMWISE),
+        'Sin': Prim(ELEMWISE),
+        'Cos': Prim(ELEMWISE),
+        'Asin': Prim(ELEMWISE),
+        'ACos': Prim(ELEMWISE),
         'Tanh': Prim(ELEMWISE),
         'InplaceAssign': Prim(ELEMWISE),
         '@ReduceInit': Prim(ELEMWISE),
@@ -195,6 +200,9 @@ class PrimLib:
         'CReal': Prim(ELEMWISE),
         'CImag': Prim(ELEMWISE),
         'Complex': Prim(ELEMWISE),
+        'Atan': Prim(ELEMWISE),
+        'Atan2': Prim(ELEMWISE),
+        'Expm1': Prim(ELEMWISE),
     }
 
     default_primtive = Prim(UNKNOWN)

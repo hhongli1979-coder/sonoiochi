@@ -30,7 +30,6 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/string/*.cc
         )
-list(REMOVE_ITEM KERNEL_OP_SRC ${LITE_DIR}/src/runtime/kernel/arm/base/random_standard_normal.cc)
 
 if(NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
@@ -325,8 +324,8 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
         ${TEST_DIR}/ut/src/lite_mindrt_test.cc
-#        ${TEST_DIR}/ut/src/registry/registry_test.cc
-#        ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
+        ${TEST_DIR}/ut/src/registry/registry_test.cc
+        ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         )
 
 if(MSLITE_ENABLE_CONVERTER)
@@ -401,7 +400,6 @@ target_link_libraries(lite-test
         nnacl_mid
         dl
         mindspore::gtest
-        cpu_kernel_random_standard_normal
         )
 
 if(PLATFORM_ARM AND ENABLE_FP16)
@@ -419,6 +417,7 @@ endif()
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
+    include_directories(${DDK_INCLUDE_PATH})
     target_link_libraries(lite-test npu_kernel_mid c++_shared)
 endif()
 if(MSLITE_ENABLE_CONVERTER)
