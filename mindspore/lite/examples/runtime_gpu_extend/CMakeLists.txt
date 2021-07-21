@@ -31,7 +31,7 @@ file(GLOB_RECURSE RUNTIME_REGISTRY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/*.cc)
 add_executable(runtime_extend_tutorial ${RUNTIME_REGISTRY_SRC})
 
 target_link_libraries(runtime_extend_tutorial
- libmindspore-lite.so)
+ libmindspore-lite.a)
 target_link_libraries(
         runtime_extend_tutorial
         c++_shared
