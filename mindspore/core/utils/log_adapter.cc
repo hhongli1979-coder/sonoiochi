@@ -415,7 +415,11 @@ void InitSubModulesLogLevel() {
 }  // namespace mindspore
 
 extern "C" {
+#if defined(_WIN32) || defined(_WIN64) || !defined(PLATFORM_ARM)
 __attribute__((constructor)) void common_log_init(void) {
+#else
+void common_log_init(void) {
+#endif
 #ifdef USE_GLOG
 #define google mindspore_private
   // do not use glog predefined log prefix
@@ -454,7 +458,11 @@ __attribute__((constructor)) void common_log_init(void) {
 
 // shared lib init hook
 
+#if defined(_WIN32) || defined(_WIN64) || !defined(PLATFORM_ARM)
 __attribute__((constructor)) void mindspore_log_init(void) {
+#else
+void mindspore_log_init(void) {
+#endif
 #ifdef USE_GLOG
 #define google mindspore_private
   static bool is_glog_initialzed = false;
