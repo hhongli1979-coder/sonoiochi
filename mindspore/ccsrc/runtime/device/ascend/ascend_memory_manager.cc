@@ -32,20 +32,30 @@ constexpr uint64_t kAscendInitDeviceMemGB = 30;
 constexpr uint64_t kMemSizeGB = 30;
 constexpr uint64_t kAscendDeviceMemSize = (kAscendInitDeviceMemGB << kMemSizeGB);
 
-uint64_t GetDeviceHBMSize() {
-  size_t free = 0;
-  size_t total = 0;
-  rtError_t ret = rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free, &total);
-  if (ret != RT_ERROR_NONE || total == 0) {
-    MS_LOG(EXCEPTION) << "Get Device HBM memory size failed, ret = " << ret << ", total =  " << total;
+uint64_t GetDeviceSize() {
+  size_t hbm_free = 0;
+  size_t hbm_total = 0;
+  size_t ddr_free = 0;
+  size_t ddr_total = 0;
+  rtError_t ret = rtMemGetInfoEx(RT_MEMORYINFO_HBM, &hbm_free, &hbm_total);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Get Device HBM memory size failed, ret = " << ret << ", total =  " << hbm_total;
   }
-  return total;
+  ret = rtMemGetInfoEx(RT_MEMORYINFO_DDR, &ddr_free, &ddr_total);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Get Device DDR memory size failed, ret = " << ret << ", total =  " << ddr_total;
+  }
+  size_t max_total = std::max(hbm_total, ddr_total);
+  if (max_total == 0) {
+    MS_LOG(EXCEPTION) << "Get Device memory size failed, both HBM and DDR total = 0.";
+  }
+  return max_total;
 }
 
 uint64_t GetDefaultDeviceMemSize() {
-  auto total = GetDeviceHBMSize();
+  auto total = GetDeviceSize();
   auto ret = total * 15 / 16;  // reserved memory is 1/16 of total
-  MS_LOG(INFO) << "The Device HBM memory size is " << total << ", allocate " << ret << " for backend.";
+  MS_LOG(INFO) << "The Device memory size is " << total << ", allocate " << ret << " for backend.";
   return ret;
 }
 }  // namespace
@@ -92,10 +102,10 @@ uint64_t AscendMemoryManager::GetDeviceMemSizeFromContext() {
   auto gb_str = variable_memory_max_size.substr(0, pos);
   auto gb_var = std::stoull(gb_str);
   MS_LOG(INFO) << "variable_memory_max_size(GB):" << gb_var;
-  auto total_hbm_size_GB = GetDeviceHBMSize() >> kMemSizeGB;
-  auto backend_max_size_GB = total_hbm_size_GB - 1;  // reserved 1 GB for other component
+  auto total_size_GB = GetDeviceSize() >> kMemSizeGB;
+  auto backend_max_size_GB = total_size_GB - 1;  // reserved 1 GB for other component
   if (gb_var > backend_max_size_GB || gb_var == 0) {
-    MS_LOG(EXCEPTION) << "The Total Device Memory Size is " << total_hbm_size_GB << " GB, variable_memory_max_size "
+    MS_LOG(EXCEPTION) << "The Total Device Memory Size is " << total_size_GB << " GB, variable_memory_max_size "
                       << gb_var << " GB is out of range (0-" << backend_max_size_GB << "]GB";
   }
   return gb_var << kMemSizeGB;
