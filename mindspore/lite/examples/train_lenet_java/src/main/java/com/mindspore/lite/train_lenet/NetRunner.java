@@ -37,7 +37,7 @@ public class NetRunner {
     private long numOfClasses;
     private long cycles = 3500;
     private int idx = 1;
-    private int virtualBatch = 16;
+    private int virtualBatch = 2;
     private String trainedFilePath = "trained.ms";
 
     public void initAndFigureInputs(String modelPath) {
