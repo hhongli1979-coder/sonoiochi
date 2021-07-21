@@ -148,7 +148,7 @@ class PanGUEncoder(Cell):
                   encoder_masks):
         embed = self.embedding(input_ids, input_position)
         # encoder_mask = self.create_encoder_mask(encoder_masks)
-        encoder_output, encoder_layer_present = self.encoder(embed, encoder_masks)
+        encoder_output = self.encoder(embed, encoder_masks)
         output = self.head(encoder_output)
         return output
 
@@ -216,7 +216,7 @@ class PanguAlphaTrainOneStepWithLossScaleCell(TrainOneStepWithLossScaleCell):
                  network,
                  optimizer,
                  scale_update_cell=None,
-                 enable_global_norm=False,
+                 enable_global_norm=True,
                  config=None):
         if scale_update_cell is None:
             scale_update_cell = DynamicLossScaleUpdateCell(loss_scale_value=math.pow(2, 32),

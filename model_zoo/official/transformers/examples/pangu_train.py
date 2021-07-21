@@ -28,7 +28,7 @@ def main():
     pangu = _VirtualDatasetCell(pangu)
     logging.info(f"Config:{pangu_config}")
     tokenizer = Tokenzier()
-    task = ToyDataset(file_path=args.file_path,
+    task = ToyDataset(file_path=args.data_url,
                       tokenizer=tokenizer,
                       seq_length=pangu_config.seq_length)
     ds = task.get_dataset()
