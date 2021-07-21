@@ -397,6 +397,9 @@ bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
 
   if (dst->IsEmpty()) {
     dst->Init(src_a.width_, src_a.height_, src_a.channel_, src_a.data_type_);
+    if (dst->IsEmpty()) {
+      return false;
+    }
   } else if (src_a.width_ != dst->width_ || src_a.height_ != dst->height_ || src_a.channel_ != dst->channel_) {
     return false;
   } else if (src_a.data_type_ != dst->data_type_) {
@@ -564,6 +567,9 @@ bool Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
 
   if (dst->IsEmpty()) {
     dst->Init(src_a.width_, src_a.height_, src_a.channel_, src_a.data_type_);
+    if (dst->IsEmpty()) {
+      return false;
+    }
   } else if (src_a.width_ != dst->width_ || src_a.height_ != dst->height_ || src_a.channel_ != dst->channel_) {
     return false;
   } else if (src_a.data_type_ != dst->data_type_) {
@@ -671,6 +677,9 @@ bool Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   }
   if (dst->IsEmpty()) {
     dst->Init(src_a.width_, src_a.height_, src_a.channel_, src_a.data_type_);
+    if (dst->IsEmpty()) {
+      return false;
+    }
   } else if (src_a.width_ != dst->width_ || src_a.height_ != dst->height_ || src_a.channel_ != dst->channel_) {
     return false;
   } else if (src_a.data_type_ != dst->data_type_) {

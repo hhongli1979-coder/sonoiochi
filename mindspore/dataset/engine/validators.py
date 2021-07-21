@@ -852,10 +852,9 @@ def check_add_column(method):
     def new_method(self, *args, **kwargs):
         [name, de_type, shape], _ = parse_user_args(method, *args, **kwargs)
 
-        type_check(name, (str,), "name")
-
         if not name:
             raise TypeError("Expected non-empty string for column name.")
+        type_check(name, (str,), "name")
 
         if de_type is not None:
             if not isinstance(de_type, typing.Type) and not check_valid_detype(de_type):

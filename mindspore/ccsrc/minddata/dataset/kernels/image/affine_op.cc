@@ -75,6 +75,9 @@ Status AffineOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
   // image is hwc, rows = shape()[0]
   float_t cx = ((input->shape()[1] - 1) / 2.0);
   float_t cy = ((input->shape()[0] - 1) / 2.0);
+
+  // Add a zero check here
+  CHECK_FAIL_RETURN_UNEXPECTED((cos(shear_y) != 0), "AffineOp: The cosine value of the angle of shear cannot be zero.");
   // Calculate RSS
   std::vector<float_t> matrix{
     static_cast<float>(scale_ * cos(degrees + shear_y) / cos(shear_y)),

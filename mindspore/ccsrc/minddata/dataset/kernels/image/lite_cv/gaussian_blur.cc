@@ -76,7 +76,13 @@ bool GaussianBlur(const LiteMat &src, LiteMat &dst, const std::vector<int> &ksiz
 
   LiteMat kx, ky;
   kx.Init(ksize[0], 1, 1, LDataType::FLOAT32);
+  if (kx.IsEmpty()) {
+    return false;
+  }
   ky.Init(1, ksize[1], 1, LDataType::FLOAT32);
+  if (ky.IsEmpty()) {
+    return false;
+  }
 
   GetGaussianKernel(kx, ksize[0], sigmaX);
   GetGaussianKernel(ky, ksize[1], sigmaY);
