@@ -171,6 +171,9 @@ class TensorData {
     this->shape = obj.shape;
     this->iteration = obj.iteration;
     this->device_id = obj.device_id;
+    this->data_ptr = obj.data_ptr;
+    this->root_graph_id = obj.root_graph_id;
+    this->is_output = obj.is_output;
 #ifdef ONLINE_DBG_MODE
     this->tensor_ptr = obj.tensor_ptr;
 #endif
