@@ -447,7 +447,7 @@ void common_log_init(void) {
 
   // clean your logs after enablecleaner days, default not
   auto enablecleaner = mindspore::GetEnv("GLOG_enable_cleaner");
-  if (!enablecleaner.empty() && enablecleaner != "0"){
+  if (!enablecleaner.empty() && enablecleaner != "0") {
     google::EnableLogCleaner(std::stoi(enablecleaner));
   }
 
