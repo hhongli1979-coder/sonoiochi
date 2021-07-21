@@ -40,7 +40,7 @@ class PanGUBetaConfig:
                  parallel_config=None):
         self.batch_size = batch_size
         self.src_seq_length = src_seq_length
-        self.tgt_seq_legnth = tgt_seq_length
+        self.tgt_seq_length = tgt_seq_length
         self.vocab_size = vocab_size
         self.hidden_size = hidden_size
         self.encoder_num_layers = encoder_num_layers
@@ -69,7 +69,7 @@ class EmbeddingLayer(nn.Cell):
         self.word_embedding = EmbeddingLookup(vocab_size=config.vocab_size,
                                               embedding_size=config.hidden_size,
                                               parallel_config=config.parallel_config)
-        self.position_embedding = EmbeddingLookup(vocab_size=config.seq_length,
+        self.position_embedding = EmbeddingLookup(vocab_size=config.src_seq_length,
                                                   embedding_size=config.hidden_size,
                                                   parallel_config=config.parallel_config)
 
@@ -183,7 +183,6 @@ class PanGUBetaForGeneration(Cell):
     def __init__(self, config):
         super(PanGUBetaForGeneration, self).__init__(auto_prefix=False)
         self.batch_size = config.batch_size
-        self.seq_length = config.seq_length
         self.network = PanGUEncoderDecoder(config=config)
         self.eos_token = config.eos_token
         self.loss = CrossEntropyLoss(classes=config.vocab_size,
@@ -192,7 +191,8 @@ class PanGUBetaForGeneration(Cell):
         self.slice = P.StridedSlice().shard(((config.parallel_config.dp, 1),))
         self.not_equal = P.NotEqual().shard(((config.parallel_config.dp, 1), ()))
         self.batch_size = config.batch_size
-        self.len = config.seq_length
+        self.src_len = config.src_seq_length
+        self.tgt_len = config.tgt_seq_length
         self.expand = P.ExpandDims().shard(((config.parallel_config.dp, 1, 1),))
 
     def construct(self, encoder_input_ids,
@@ -205,27 +205,29 @@ class PanGUBetaForGeneration(Cell):
         # encoder_input_ids: batch x src_seq_length
         # encoder_position: batch x src_seq_length
         # encoder_mask: batch x src_seq_length x src_seq_length
-        # decoder_inputs: batch x tgt_seq_length x tgt_seq_length
+        # decoder_inputs: batch x tgt_seq_length x (tgt_seq_length+1)
         # decoder_position: batch x tgt_seq_length
         # decoder_mask: batch x tgt_seq_length x tgt_seq_length
-        # memory_mask: batch x src_seq_length x tgt_seq_length
+        # memory_mask: batch x tgt_seq_length x src_seq_length
 
-        encoder_input_position = self.slice(encoder_position, (0, 0), (self.batch_size, self.len), (1, 1))
+        encoder_input_position = self.slice(encoder_position, (0, 0), (self.batch_size, self.src_len), (1, 1))
         encoder_attention_masks = encoder_mask
         encoder_attention_masks = self.expand(encoder_attention_masks, 1)
 
-        decoder_inputs = self.slice(decoder_inputs, (0, 0), (self.batch_size, -1), (1, 1))
-        label_mask = F.cast(self.not_equal(decoder_inputs, self.eos_token),
+        decoder_token = self.slice(decoder_inputs, (0, 0), (self.batch_size, -1), (1, 1))
+        label_mask = F.cast(self.not_equal(decoder_token, self.eos_token),
                             mstype.float32)
+        decoder_mask = self.expand(decoder_mask, 1)
+        memory_mask = self.expand(memory_mask, 1)
         logits = self.network(encoder_input_ids,
                               encoder_input_position,
                               encoder_attention_masks,
-                              decoder_inputs,
+                              decoder_token,
                               decoder_position,
                               decoder_mask,
                               memory_mask)
         # Get label corresponding to input tokens
-        labels = self.slice(decoder_inputs, (0, 1), (self.batch_size, self.len + 1),
+        labels = self.slice(decoder_inputs, (0, 1), (self.batch_size, self.tgt_len + 1),
                             (1, 1))
         output = self.loss(logits, labels, label_mask)
         return output
@@ -260,7 +262,6 @@ class PanguBetaTrainOneStepWithLossScaleCell(TrainOneStepWithLossScaleCell):
         self.config = config
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.default_lr = Tensor([0.0], dtype=mstype.float32)
         self.enable_global_norm = enable_global_norm
         self.clip = ClipByGlobalNorm(self.weights, config)
         self.cast = P.Cast()

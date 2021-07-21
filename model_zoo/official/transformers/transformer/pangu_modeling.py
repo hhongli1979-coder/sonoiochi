@@ -228,7 +228,6 @@ class PanguAlphaTrainOneStepWithLossScaleCell(TrainOneStepWithLossScaleCell):
         self.config = config
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.default_lr = Tensor([0.0], dtype=mstype.float32)
         self.enable_global_norm = enable_global_norm
         self.clip = ClipByGlobalNorm(self.weights, config)
         self.cast = P.Cast()

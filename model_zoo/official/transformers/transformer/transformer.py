@@ -317,6 +317,7 @@ class Linear(nn.Dense):
         >>> print(output.shape)
         (2, 4)
     """
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -344,7 +345,8 @@ class Linear(nn.Dense):
             self.matmul = P.MatMul(transpose_b=True).shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
             self.add = P.TensorAdd().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
         else:
-            self.matmul = P.MatMul(transpose_b=True).shard(((parallel_config.dp, parallel_config.mp), (1, parallel_config.mp)))
+            self.matmul = P.MatMul(transpose_b=True).shard(
+                ((parallel_config.dp, parallel_config.mp), (1, parallel_config.mp)))
             self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
         if self.activation_flag:
             getattr(self.activation, self.act_name).shard(((parallel_config.dp, 1, parallel_config.mp),))
@@ -359,6 +361,7 @@ class Linear(nn.Dense):
         if self.activation_flag:
             output = self.activation(output)
         return output
+
 
 class FeedForwardLayer(Cell):
     """
@@ -901,12 +904,14 @@ class TransformerEncoder(Cell):
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
         hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
         parallel_config(ParallelConfig): The parallel configure.
+        lambda_func: a function can specific the fusion index, pipeline stages and recompute attribute. Default: set_parallel_configure_for_layer
         offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
             overlap with the encoder layer.
     Returns:
         output: Tensor, the output logit of this layer
         layer_present: Tensor, the feature map of current layer
     """
+
     def __init__(self,
                  num_layers,
                  hidden_size,
@@ -918,6 +923,7 @@ class TransformerEncoder(Cell):
                  parallel_config,
                  hidden_act='gelu',
                  post_layernorm_residual=False,
+                 lambda_func=set_parallel_configure_for_layer,
                  offset=0):
         super(TransformerEncoder, self).__init__()
         self.num_layers = num_layers
@@ -932,9 +938,8 @@ class TransformerEncoder(Cell):
                                             hidden_act=hidden_act,
                                             post_layernorm_residual=post_layernorm_residual,
                                             parallel_config=parallel_config)
-
-            set_parallel_configure_for_layer(block, layer_id=i, offset=offset,
-                                             layers=num_layers, parallel_config=parallel_config)
+            lambda_func(block, layer_id=i, offset=offset,
+                        layers=num_layers, parallel_config=parallel_config)
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, layer_past=None):
@@ -966,12 +971,14 @@ class TransformerDecoder(Cell):
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
         hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
         parallel_config(ParallelConfig): The parallel configure.
+                lambda_func: a function can specific the fusion index, pipeline stages and recompute attribute. Default: set_parallel_configure_for_layer
         offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
             overlap with the encoder layer.
     Returns:
         output: Tensor, the output logit of this layer
         layer_present: Tensor, the feature map of current layer
     """
+
     def __init__(self,
                  num_layers,
                  hidden_size,
@@ -983,6 +990,7 @@ class TransformerDecoder(Cell):
                  parallel_config,
                  post_layernorm_residual=False,
                  hidden_act='gelu',
+                 lambda_func=set_parallel_configure_for_layer,
                  offset=0):
         super(TransformerDecoder, self).__init__()
         self.num_layers = num_layers
@@ -999,8 +1007,8 @@ class TransformerDecoder(Cell):
                                             parallel_config=parallel_config)
 
             # Used for the pipeline's stages setting
-            set_parallel_configure_for_layer(block, layer_id=i, offset=offset,
-                                             layers=num_layers, parallel_config=parallel_config)
+            lambda_func(block, layer_id=i, offset=offset,
+                        layers=num_layers, parallel_config=parallel_config)
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, encoder_output=None, memory_mask=None, layer_past=None):
@@ -1041,6 +1049,7 @@ class Transformer(nn.Cell):
         output: Tensor, the output logit of this layer
         layer_present: Tensor, the feature map of current layer
     """
+
     def __init__(self,
                  hidden_size,
                  ffn_hidden_size,

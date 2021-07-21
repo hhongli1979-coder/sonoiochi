@@ -64,35 +64,35 @@ class ToyDataset():
                     yield (np.array(ids), input_position, attention_mask)
 
         def generator_seq2seq():
+            src_seq = self.seq_length[0]
+            tgt_seq = self.seq_length[1]
             for para, question in zip(text, qas):
                 para_words = self.tokenizer.tokenize(para)
                 question_words = self.tokenizer.tokenize(question)
-                if len(para_words) > self.seq_length + 1:
-                    src_seq = self.seq_length[0]
+                if len(para_words) > src_seq + 1:
                     para_ids = self.tokenizer.convert_token_to_ids(para_words)
-                    para_ids = para_ids[:self.seq_length[0] + 1]
+                    para_ids = np.array(para_ids[:src_seq])
                     input_position = np.arange(0, self.seq_length[0])
                     attention_mask = np.ones((self.seq_length[0], self.seq_length[0]))
 
-                    tgt_seq = self.seq_length[1]
                     if len(question_words) < tgt_seq + 1:
                         question_words += ['PAD'] * (tgt_seq + 1 - len(question_words))
                     else:
                         question_words = question_words[:tgt_seq + 1]
 
-                    question_ids = self.tokenizer.convert_token_to_ids(question_words)
+                    question_ids = np.array(self.tokenizer.convert_token_to_ids(question_words)).astype(np.int32)
                     question_position = np.arange(0, tgt_seq).astype(np.int32)
                     question_mask = np.tri(tgt_seq, tgt_seq, 0).astype(np.float16)
 
-                    memory_mask = np.ones((src_seq, tgt_seq)).astype(np.float16)
+                    memory_mask = np.ones((tgt_seq, src_seq)).astype(np.float16)
 
-                    yield (np.array(para_ids),
+                    yield (para_ids,
                            input_position,
                            attention_mask,
-                           np.array(question_ids),
+                           question_ids,
                            question_position,
                            question_mask,
-                           memory_mask),
+                           memory_mask)
 
         if isinstance(self.seq_length, tuple):
             ts = ds.GeneratorDataset(generator_seq2seq, column_names=['input_ids',
@@ -103,13 +103,13 @@ class ToyDataset():
                                                                       'question_mask',
                                                                       'memory_mask'])
             ts = ts.map(input_columns="input_ids", operations=type_cast_op)
-            ts = ts.map(input_columns="input_position", operations=type_cast_op_float)
+            ts = ts.map(input_columns="input_position", operations=type_cast_op)
             ts = ts.map(input_columns="attention_mask", operations=type_cast_op_float)
 
         else:
             ts = ds.GeneratorDataset(generator, column_names=['input_ids', 'input_position', 'attention_mask'])
             ts = ts.map(input_columns="input_ids", operations=type_cast_op)
-            ts = ts.map(input_columns="input_position", operations=type_cast_op_float)
+            ts = ts.map(input_columns="input_position", operations=type_cast_op)
             ts = ts.map(input_columns="attention_mask", operations=type_cast_op_float)
         return ts
 

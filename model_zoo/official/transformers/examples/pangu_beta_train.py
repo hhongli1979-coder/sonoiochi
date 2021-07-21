@@ -35,7 +35,7 @@ def main():
     tokenizer = Tokenzier()
     task = ToyDataset(file_path=args.data_url,
                       tokenizer=tokenizer,
-                      seq_length=(pangu_config.src_seq_length, pangu_config.tgt_seq_legnth))
+                      seq_length=(pangu_config.src_seq_length, pangu_config.src_seq_length))
     ds = task.get_dataset()
     ds = ds.batch(int(args.batch_size / device_num))
 
