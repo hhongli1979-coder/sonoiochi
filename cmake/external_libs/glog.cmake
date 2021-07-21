@@ -13,11 +13,11 @@ else()
 endif()
 
 if(ENABLE_GITEE)
-    set(REQ_URL "https://gitee.com/mirrors/glog/repository/archive/v0.4.0.tar.gz")
-    set(MD5 "22fe340ddc231e6c8e46bc295320f8ee")
+    set(REQ_URL "https://gitee.com/mirrors/glog/repository/archive/v0.5.0.tar.gz")
+    set(MD5 "69e892c99302ba424fa0d5a555aa0935")# 22fe340ddc231e6c8e46bc295320f8ee
 else()
-    set(REQ_URL "https://github.com/google/glog/archive/v0.4.0.tar.gz")
-    set(MD5 "0daea8785e6df922d7887755c3d100d0")
+    set(REQ_URL "https://github.com/google/glog/archive/v0.5.0.tar.gz")
+    set(MD5 "2368e3e0a95cce8b5b35a133271b480f")# 0daea8785e6df922d7887755c3d100d0
 endif()
 
 set(glog_option -DBUILD_TESTING=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=ON -DWITH_GFLAGS=OFF)
@@ -32,7 +32,7 @@ if(WIN32)
 endif()
 
 mindspore_add_pkg(glog
-        VER 0.4.0
+        VER 0.5.0
         LIBS ${glog_lib}
         URL ${REQ_URL}
         MD5 ${MD5}

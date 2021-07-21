@@ -72,7 +72,7 @@ install(
 )
 
 if(USE_GLOG)
-    install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0
+    install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.5.0
       DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_glog.so.0 COMPONENT mindspore)
 endif()
 

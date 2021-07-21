@@ -21,6 +21,7 @@
 #include <map>
 #include <iomanip>
 #include <thread>
+#include <glog/logging.h>
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -414,12 +415,9 @@ void InitSubModulesLogLevel() {
 }  // namespace mindspore
 
 extern "C" {
-#if defined(_WIN32) || defined(_WIN64)
 __attribute__((constructor)) void common_log_init(void) {
-#else
-void common_log_init(void) {
-#endif
 #ifdef USE_GLOG
+#define google mindspore_private
   // do not use glog predefined log prefix
   FLAGS_log_prefix = false;
   FLAGS_logbufsecs = 0;
@@ -444,23 +442,24 @@ void common_log_init(void) {
   auto threshold = mindspore::GetEnv("GLOG_stderrthreshold");
   FLAGS_stderrthreshold = mindspore::GetThresholdLevel(threshold);
 
+  // clean your logs after enablecleaner days, default not
+  auto enablecleaner = mindspore::GetEnv("GLOG_enable_cleaner");
+  if (!enablecleaner.empty()&&enablecleaner != "0"){
+      google::EnableLogCleaner(std::stoi(enablecleaner));
+  }
+
 #endif
   mindspore::InitSubModulesLogLevel();
 }
 
 // shared lib init hook
-#if defined(_WIN32) || defined(_WIN64)
+
 __attribute__((constructor)) void mindspore_log_init(void) {
-#else
-void mindspore_log_init(void) {
-#endif
 #ifdef USE_GLOG
 #define google mindspore_private
   static bool is_glog_initialzed = false;
   if (!is_glog_initialzed) {
-#if !defined(_WIN32) && !defined(_WIN64)
     google::InitGoogleLogging("mindspore");
-#endif
     is_glog_initialzed = true;
   }
 #undef google

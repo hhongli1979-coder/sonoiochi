@@ -21,6 +21,6 @@ extern void common_log_init();
 }
 }  // namespace mindspore
 int main(int argc, const char **argv) {
-  mindspore::common_log_init();
+  //mindspore::common_log_init();
   return mindspore::lite::RunConverter(argc, argv);
 }
