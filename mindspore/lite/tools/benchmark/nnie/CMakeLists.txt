@@ -17,7 +17,7 @@ add_library(mslite_nnie SHARED
         ${COMMON_SRC3})
 target_link_libraries(mslite_nnie ${LINK_LOCAT_LIB} securec)
 
-if(DEFINEND HIMIX_STRIP)
+if(DEFINED HIMIX_STRIP)
     set(NDK_STRIP ${HIMIX_STRIP})
 else()
     set(NDK_STRIP "arm-himix200-linux-strip")
