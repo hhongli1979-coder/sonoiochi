@@ -25,15 +25,11 @@ class ConvWeightToCaffe : public Pass {
  public:
   ConvWeightToCaffe() : Pass("conv_weight_to_caffe_pass") {}
   ~ConvWeightToCaffe() override = default;
-  void init(nnie::FmkType fmk_type) { fmk_type_ = fmk_type; }
   bool Run(const FuncGraphPtr &graph) override;
   bool RunReset(const FuncGraphPtr &graph);
 
  private:
   lite::STATUS ConvWeightFormatTrans(const FuncGraphPtr &graph, bool is_reset);
-
- private:
-  nnie::FmkType fmk_type_ = nnie::FmkType_CAFFE;
 };
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_WEIGHT_FORMAT_TO_CAFFE_PASS_H_

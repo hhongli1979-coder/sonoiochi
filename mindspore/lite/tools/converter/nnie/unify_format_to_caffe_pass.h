@@ -27,24 +27,21 @@ class UnifyFormatToCaffe : public Pass {
  public:
   UnifyFormatToCaffe() : Pass("unify_format_to_caffe") {}
   ~UnifyFormatToCaffe() override = default;
-  void Init(nnie::FmkType fmk_type, bool train_flag = false) {
-    fmk_type_ = fmk_type;
-    train_flag_ = train_flag;
-  }
   bool Run(const FuncGraphPtr &func_graph) override;
   bool RunReset(const FuncGraphPtr &func_graph);
 
  private:
   STATUS TransTransFusion(const FuncGraphPtr &func_graph);
+  STATUS HandleGraphInput(const FuncGraphPtr &func_graph);
   STATUS HandleGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   STATUS HandleDependFormatNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  STATUS ModifyCNodeOutputShape(const CNodePtr &cnode);
   STATUS InsertPreTranspose(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t index, bool depend);
   STATUS HandleDisdependFormatNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  STATUS DeleteNot4DTranspose(const FuncGraphPtr &func_graph);
   STATUS HandleResetGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   STATUS HandleResetShapeChangedNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   STATUS HandleResetShapebUnchangedNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  nnie::FmkType fmk_type_{nnie::FmkType_CAFFE};
-  bool train_flag_{false};
 };
 }  // namespace opt
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include <utility>
 #include "checker/op_checker.h"
 #include "checker/links_checker.h"
+#include "common/insert_transpose.h"
 #include "./nnie_segdata_generate.h"
 #include "./nnie_inplace_fusion_pass.h"
 #include "./mindir_to_wk_pass.h"
@@ -1237,35 +1238,32 @@ STATUS NniePass::ModifyGraphInputs(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::AdjustFormatAndWeight(const FuncGraphPtr &func_graph, bool reset) {
-  auto fmk_ptr = func_graph->get_attr("fmk");
-  if (fmk_ptr == nullptr) {
-    MS_LOG(ERROR) << "fmk_ptr is nullptr";
+STATUS NniePass::AdjustFormatAndWeight(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto format_adjust_pass = std::make_shared<opt::UnifyFormatToCaffe>();
+  auto weight_adjust_pass = std::make_shared<opt::ConvWeightToCaffe>();
+  if (!format_adjust_pass->Run(func_graph)) {
+    MS_LOG(ERROR) << "unify format failed.";
     return RET_ERROR;
   }
-  int fmk = GetValue<int>(fmk_ptr);
-  auto format_adjust_pass = std::make_shared<opt::UnifyFormatToCaffe>();
-  format_adjust_pass->Init(static_cast<nnie::FmkType>(fmk));
+  if (!weight_adjust_pass->Run(func_graph)) {
+    MS_LOG(ERROR) << "unify weight failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS NniePass::ResetFormatAndWeight(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto format_reset = std::make_shared<lite::InsertTranspose>();
   auto weight_adjust_pass = std::make_shared<opt::ConvWeightToCaffe>();
-  weight_adjust_pass->init(static_cast<nnie::FmkType>(fmk));
-  if (!reset) {
-    if (!format_adjust_pass->Run(func_graph)) {
-      MS_LOG(ERROR) << "fy format failed.";
-      return RET_ERROR;
-    }
-    if (!weight_adjust_pass->Run(func_graph)) {
-      MS_LOG(ERROR) << "unify weight failed.";
-      return RET_ERROR;
-    }
-  } else {
-    if (!format_adjust_pass->RunReset(func_graph)) {
-      MS_LOG(ERROR) << "reset format failed.";
-      return RET_ERROR;
-    }
-    if (!weight_adjust_pass->RunReset(func_graph)) {
-      MS_LOG(ERROR) << "reset weight failed.";
-      return RET_ERROR;
-    }
+  if (!format_reset->Run(func_graph)) {
+    MS_LOG(ERROR) << "reset format failed.";
+    return RET_ERROR;
+  }
+  if (!weight_adjust_pass->RunReset(func_graph)) {
+    MS_LOG(ERROR) << "reset weight failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -1292,7 +1290,7 @@ bool NniePass::Run(const FuncGraphPtr &func_graph) {
   } else {
     this->config_file_ = std::string(nnie_config_path);
   }
-  if (AdjustFormatAndWeight(func_graph, false) != RET_OK) {
+  if (AdjustFormatAndWeight(func_graph) != RET_OK) {
     MS_LOG(ERROR) << "adjust format and weight failed.";
     return false;
   }
@@ -1312,7 +1310,7 @@ bool NniePass::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "modify graph inputs failed";
     return false;
   }
-  if (AdjustFormatAndWeight(func_graph, true) != RET_OK) {
+  if (ResetFormatAndWeight(func_graph) != RET_OK) {
     MS_LOG(ERROR) << "reset graph failed.";
     return false;
   }

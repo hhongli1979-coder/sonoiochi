@@ -41,6 +41,12 @@ using PrimitiveCPtr = std::shared_ptr<mindspore::ops::PrimitiveC>;
 }
 namespace nnie {
 constexpr uint32_t kDim4 = 4;
+enum FormatTransNodeType { kNCHW2NHWC, kNHWC2NCHW, kNONE };
+struct TransTypePair {
+  FormatTransNodeType pre_;
+  FormatTransNodeType post_;
+  TransTypePair() : pre_(kNONE), post_(kNONE) {}
+};
 enum FmkType {
   FmkType_TF = 0,
   FmkType_CAFFE = 1,

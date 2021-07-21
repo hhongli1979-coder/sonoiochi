@@ -25,6 +25,7 @@
 #include "parser/caffe_proposal_attributes.h"
 #include "common/utils.h"
 #include "common/data_transpose_utils.h"
+#include "common/insert_transpose.h"
 #include "parser/parser_utils.h"
 #include "ir/func_graph.h"
 #include "framework.h"
@@ -111,6 +112,11 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
   GetAllFuncGraph(res_graph_, &all_func_graphs);
   if (PostAdjust(all_func_graphs) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
+    return nullptr;
+  }
+  auto insert_transpose = std::make_shared<InsertTranspose>();
+  if (!insert_transpose->Run(res_graph_)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
   }
   status = WeightFormatTransform(res_graph_);

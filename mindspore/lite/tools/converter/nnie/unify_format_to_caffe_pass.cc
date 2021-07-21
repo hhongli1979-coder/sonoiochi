@@ -18,28 +18,10 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <unordered_map>
-#include <unordered_set>
-#include "ops/batch_norm.h"
-#include "ops/batch_to_space.h"
-#include "ops/bias_add.h"
-#include "ops/depth_to_space.h"
-#include "ops/fused_batch_norm.h"
-#include "ops/fusion/activation.h"
-#include "ops/fusion/avg_pool_fusion.h"
-#include "ops/fusion/conv2d_fusion.h"
-#include "ops/fusion/conv2d_transpose_fusion.h"
-#include "ops/fusion/max_pool_fusion.h"
-#include "ops/fusion/prelu_fusion.h"
-#include "ops/fusion/topk_fusion.h"
-#include "ops/instance_norm.h"
-#include "ops/lrn.h"
-#include "ops/resize.h"
-#include "ops/roi_pooling.h"
-#include "ops/space_to_batch.h"
-#include "ops/space_to_batch_nd.h"
-#include "ops/space_to_depth.h"
+#include "common/format_utils.h"
+#include "include/registry/framework.h"
 
+using mindspore::lite::converter::FmkType;
 namespace mindspore {
 namespace opt {
 namespace {
@@ -47,53 +29,6 @@ constexpr auto kFormatChanged = "format_change";
 constexpr size_t SHAPE_SIZE = 4;
 const std::vector<int> NH2NC = {0, 3, 1, 2};
 const std::vector<int> NC2NH = {0, 2, 3, 1};
-
-const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {{ops::kNameActivation, {1}},
-                                                                        {ops::kNameAvgPoolFusion, {1}},
-                                                                        {ops::kNameBatchNorm, {1}},
-                                                                        {ops::kNameBatchToSpace, {1}},
-                                                                        {ops::kNameBiasAdd, {1}},
-                                                                        {ops::kNameConv2DFusion, {1}},
-                                                                        {ops::kNameConv2dTransposeFusion, {1}},
-                                                                        {ops::kNameDepthToSpace, {1}},
-                                                                        {ops::kNameFusedBatchNorm, {1}},
-                                                                        {ops::kNameLRN, {1}},
-                                                                        {ops::kNameMaxPoolFusion, {1}},
-                                                                        {ops::kNamePReLUFusion, {1}},
-                                                                        {ops::kNameResize, {1}},
-                                                                        {ops::kNameROIPooling, {1}},
-                                                                        {ops::kNameSpaceToBatch, {1}},
-                                                                        {ops::kNameSpaceToBatchND, {1}},
-                                                                        {ops::kNameSpaceToDepth, {1}},
-                                                                        {ops::kNameTopKFusion, {1}}};
-
-const std::unordered_set<std::string> NCHWOpSet = {ops::kNameActivation,
-                                                   ops::kNameAvgPoolFusion,
-                                                   ops::kNameBatchNorm,
-                                                   ops::kNameBatchToSpace,
-                                                   ops::kNameBiasAdd,
-                                                   ops::kNameConv2DFusion,
-                                                   ops::kNameConv2dTransposeFusion,
-                                                   ops::kNameDepthToSpace,
-                                                   ops::kNameFusedBatchNorm,
-                                                   ops::kNameInstanceNorm,
-                                                   ops::kNameLRN,
-                                                   ops::kNameMaxPoolFusion,
-                                                   ops::kNamePReLUFusion,
-                                                   ops::kNameResize,
-                                                   ops::kNameROIPooling,
-                                                   ops::kNameSpaceToBatch,
-                                                   ops::kNameSpaceToBatchND,
-                                                   ops::kNameSpaceToDepth,
-                                                   ops::kNameTopKFusion};
-
-bool IsSpecialType(const CNodePtr &cnode) {
-  if (nnie::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || nnie::CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-      nnie::CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || nnie::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
-    return true;
-  }
-  return false;
-}
 
 mindspore::Format __attribute__((unused)) GetCNodeFormat(const CNodePtr &cnode, nnie::FmkType fmk_type) {
   MS_ASSERT(cnode != nullptr);
@@ -122,7 +57,7 @@ STATUS FetchShapeFromAbstract(const CNodePtr &cnode, int index, std::vector<int6
   if (is_input) {
     abstract = nnie::GetCNodeInputAbstract(cnode, index);
   }
-  if (utils::isa<abstract::AbstractList>(abstract)) {
+  if (utils::isa<abstract::AbstractTuple>(abstract)) {
     MS_LOG(ERROR) << "don't support now.";
     return lite::RET_NOT_SUPPORT;
   }
@@ -190,19 +125,18 @@ STATUS UnifyFormatToCaffe::InsertPreTranspose(const FuncGraphPtr &func_graph, co
     MS_LOG(ERROR) << "fetch input shape failed.";
     return lite::RET_ERROR;
   }
-  if (shape_vec.size() != SHAPE_SIZE) {
-    return lite::RET_NO_CHANGE;
-  }
   std::vector<int> perm = depend ? NH2NC : NC2NH;
   auto trans_cnode = nnie::GenTransposeNode(func_graph, cnode->input(index), perm,
-                                            cnode->fullname_with_scope() + "_" + std::to_string(index) + "_pre");
+                                            cnode->fullname_with_scope() + "_pre_" + std::to_string(index));
   if (trans_cnode == nullptr) {
-    MS_LOG(ERROR) << "generaa transpose node failed.";
+    MS_LOG(ERROR) << "generate transpose node failed.";
     return lite::RET_ERROR;
   }
   auto trans_abstarct = nnie::GetCNodeInputAbstract(cnode, index)->Clone();
-  ShapeVector trans_output_shape = depend ? ShapeVector{shape_vec[0], shape_vec[3], shape_vec[1], shape_vec[2]}
-                                          : ShapeVector{shape_vec[0], shape_vec[2], shape_vec[3], shape_vec[1]};
+  ShapeVector trans_output_shape = shape_vec.empty()
+                                     ? ShapeVector{}
+                                     : depend ? ShapeVector{shape_vec[0], shape_vec[3], shape_vec[1], shape_vec[2]}
+                                              : ShapeVector{shape_vec[0], shape_vec[2], shape_vec[3], shape_vec[1]};
   trans_abstarct->set_shape(std::make_shared<abstract::Shape>(trans_output_shape));
   trans_cnode->set_abstract(trans_abstarct);
   auto prim = GetValueNode<PrimitivePtr>(trans_cnode->input(0));
@@ -244,20 +178,48 @@ STATUS UnifyFormatToCaffe::HandleDependFormatNode(const FuncGraphPtr &func_graph
       return lite::RET_ERROR;
     }
   }
-  ShapeVector shape_vec;
-  if (FetchShapeFromAbstract(cnode, 0, &shape_vec, false) != lite::RET_OK) {
-    MS_LOG(ERROR) << "fetch output shape failed.";
+  if (ModifyCNodeOutputShape(cnode) != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust cnode output shape failed, " << cnode->fullname_with_scope();
     return lite::RET_ERROR;
   }
-  if (shape_vec.size() != SHAPE_SIZE) {
-    MS_LOG(DEBUG) << "output shape don't need to adjust.";
-    return lite::RET_OK;
-  }
-  ShapeVector cnode_output_shape = {shape_vec[0], shape_vec[3], shape_vec[1], shape_vec[2]};
-  cnode->abstract()->set_shape(std::make_shared<abstract::Shape>(cnode_output_shape));
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_ASSERT(prim != nullptr);
   prim->AddAttr(kFormatChanged, MakeValue<bool>(true));
+  return lite::RET_OK;
+}
+
+STATUS UnifyFormatToCaffe::ModifyCNodeOutputShape(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto abstract_base = cnode->abstract();
+  std::vector<abstract::AbstractBasePtr> abstracts;
+  if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
+    auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract_base);
+    abstracts = abstract_tuple->elements();
+  } else {
+    abstracts.push_back(abstract_base);
+  }
+  for (auto &abstract : abstracts) {
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "abstract of cnode is invalid.";
+      return lite::RET_ERROR;
+    }
+    if (!utils::isa<abstract::AbstractTensor>(abstract)) {
+      MS_LOG(ERROR) << "abstract of cnode is invalid.";
+      return lite::RET_ERROR;
+    }
+    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+    if (!utils::isa<abstract::ShapePtr>(abstract_tensor->BuildShape())) {
+      MS_LOG(ERROR) << "shape of cnode's output is invalid.";
+      return lite::RET_ERROR;
+    }
+    auto shape = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
+    if (shape.size() != SHAPE_SIZE) {
+      MS_LOG(DEBUG) << "shape don't need to modify.";
+      continue;
+    }
+    ShapeVector transfer_shape = {shape[0], shape[3], shape[1], shape[2]};
+    abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
+  }
   return lite::RET_OK;
 }
 
@@ -290,20 +252,98 @@ STATUS UnifyFormatToCaffe::HandleDisdependFormatNode(const FuncGraphPtr &func_gr
 
 STATUS UnifyFormatToCaffe::HandleGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
-  if (IsSpecialType(cnode)) {
+  if (!nnie::CheckPrimitiveType(cnode, prim::kPrimReturn) && nnie::IsSpecialType(cnode)) {
     return lite::RET_OK;
   }
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  CNodePtr cur_cnode = cnode;
+  if (nnie::CheckPrimitiveType(cnode, prim::kPrimReturn) &&
+      nnie::CheckPrimitiveType(cnode->input(1), prim::kPrimMakeTuple)) {
+    cur_cnode = cnode->input(1)->cast<CNodePtr>();
+  }
+  if (cur_cnode == nullptr) {
+    MS_LOG(ERROR) << "current cnode is invalid.";
+    return lite::RET_ERROR;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cur_cnode->input(0));
   MS_ASSERT(prim != nullptr);
   STATUS status;
-  if (NCHWOpSet.find(prim->name()) != NCHWOpSet.end()) {
-    status = HandleDependFormatNode(func_graph, cnode);
+  auto assigned_format_ops = nnie::GetAssignedFormatOpSet();
+  if (assigned_format_ops.find(prim->name()) != assigned_format_ops.end()) {
+    status = HandleDependFormatNode(func_graph, cur_cnode);
   } else {
-    status = HandleDisdependFormatNode(func_graph, cnode);
+    status = HandleDisdependFormatNode(func_graph, cur_cnode);
   }
   if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "handle node failed.";
     return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
+
+STATUS UnifyFormatToCaffe::HandleGraphInput(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto graph_input = func_graph->get_inputs();
+  for (auto &input : graph_input) {
+    auto input_param = input->cast<ParameterPtr>();
+    MS_ASSERT(input_param != nullptr);
+    auto abstract = input_param->abstract();
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "abstract of graph input is invalid, " << input->fullname_with_scope();
+      return lite::RET_ERROR;
+    }
+    if (!utils::isa<abstract::AbstractTensor>(abstract)) {
+      MS_LOG(ERROR) << "abstract of graph input is invalid, " << input->fullname_with_scope();
+      return lite::RET_ERROR;
+    }
+    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+    if (!utils::isa<abstract::ShapePtr>(abstract_tensor->BuildShape())) {
+      MS_LOG(ERROR) << "shape of graph input is invalid, " << input->fullname_with_scope();
+      return lite::RET_ERROR;
+    }
+    auto shape = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
+    if (shape.size() != SHAPE_SIZE) {
+      MS_LOG(DEBUG) << "shape don't need to modify.";
+      continue;
+    }
+    auto trans_cnode =
+      nnie::GenTransposeNode(func_graph, input, NC2NH, input->fullname_with_scope() + "_post_" + "nc2nh");
+    if (trans_cnode == nullptr) {
+      MS_LOG(ERROR) << "generate a transpose node failed.";
+      return lite::RET_ERROR;
+    }
+    ShapeVector input_shape = {shape[0], shape[3], shape[1], shape[2]};
+    abstract->set_shape(std::make_shared<abstract::Shape>(input_shape));
+    func_graph->manager()->Replace(input, trans_cnode);
+  }
+  return lite::RET_OK;
+}
+
+STATUS UnifyFormatToCaffe::DeleteNot4DTranspose(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto manager = func_graph->manager();
+  MS_ASSERT(manager != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    if (!utils::isa<CNode>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (nnie::CheckPrimitiveType(node, prim::kPrimTranspose)) {
+      ShapeVector shape_vec;
+      if (FetchShapeFromAbstract(cnode, 0, &shape_vec, false) != lite::RET_OK) {
+        MS_LOG(ERROR) << "fetch output shape failed.";
+        return lite::RET_ERROR;
+      }
+      std::vector<int> perm;
+      if (nnie::GetTransposePerm(cnode, &perm) != lite::RET_OK) {
+        MS_LOG(ERROR) << "fetch perm failed.";
+        return lite::RET_ERROR;
+      }
+      if (!shape_vec.empty() && shape_vec.size() != SHAPE_SIZE && perm.size() == SHAPE_SIZE) {
+        MS_LOG(DEBUG) << "transpose node need to be deleted.";
+        manager->Replace(node, cnode->input(1));
+      }
+    }
   }
   return lite::RET_OK;
 }
@@ -364,7 +404,7 @@ STATUS UnifyFormatToCaffe::HandleResetShapebUnchangedNode(const FuncGraphPtr &fu
 
 STATUS UnifyFormatToCaffe::HandleResetGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
-  if (IsSpecialType(cnode)) {
+  if (nnie::IsSpecialType(cnode)) {
     return lite::RET_OK;
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -384,14 +424,6 @@ STATUS UnifyFormatToCaffe::HandleResetGraphNode(const FuncGraphPtr &func_graph, 
 
 bool UnifyFormatToCaffe::RunReset(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  if (fmk_type_ != nnie::FmkType_TF && fmk_type_ != nnie::FmkType_TFLITE) {
-    MS_LOG(DEBUG) << "graph has been meet";
-    return true;
-  }
-  if (train_flag_) {
-    MS_LOG(ERROR) << "train model don't support now.";
-    return false;
-  }
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNode>(node)) {
@@ -412,14 +444,6 @@ bool UnifyFormatToCaffe::RunReset(const FuncGraphPtr &func_graph) {
 
 bool UnifyFormatToCaffe::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  if (fmk_type_ != nnie::FmkType_TF && fmk_type_ != nnie::FmkType_TFLITE) {
-    MS_LOG(DEBUG) << "graph has been meet";
-    return true;
-  }
-  if (train_flag_) {
-    MS_LOG(ERROR) << "train model don't support now.";
-    return false;
-  }
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNode>(node)) {
@@ -431,8 +455,16 @@ bool UnifyFormatToCaffe::Run(const FuncGraphPtr &func_graph) {
       return false;
     }
   }
+  if (HandleGraphInput(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "handle graph input failed.";
+    return false;
+  }
   if (TransTransFusion(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "transpose and transpose fusion failed.";
+    return false;
+  }
+  if (DeleteNot4DTranspose(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "delete not 4D transpose node failed.";
     return false;
   }
   return true;
