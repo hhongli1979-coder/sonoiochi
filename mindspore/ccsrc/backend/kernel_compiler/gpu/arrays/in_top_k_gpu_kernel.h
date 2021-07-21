@@ -70,7 +70,7 @@ class InTopKGpuKernel : public GpuKernel {
       return false;
     }
 
-    input_shape_ = AnfAlgo::GetInputDeviceS hape(kernel_node, 0);
+    input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     input_rank_ = input_shape_.size();
     input_size_ = 1;
     int64_t shape_size = 1;

@@ -136,7 +136,7 @@ class PReLUGpuGradKernel : public GpuKernel {
 
     data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     int input_dim_length = input_shape.size();
-    std::vector<size_t> reduce_out_shape(input_dim_length, 1);
+    std::vector<int64_t> reduce_out_shape(input_dim_length, 1);
     if (channel_last_) {
       reduce_out_shape[input_dim_length - 1] = weight_shape[0];
     } else {

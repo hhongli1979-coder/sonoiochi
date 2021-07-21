@@ -80,7 +80,7 @@ class IndexAddGpuKernel : public GpuKernel {
     for (int64_t i = axis + 1; i < src_rank; i++) {
       inner_size_ *= src_shape[i];
     }
-    src_axis_size_ = LongToSize(src_shape[axis];
+    src_axis_size_ = LongToSize(src_shape[axis]);
     dst_axis_size_ = LongToSize(dst_shape[axis]);
     dst_size_ = sizeof(T);
     for (auto x : dst_shape) {

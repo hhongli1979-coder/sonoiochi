@@ -95,7 +95,7 @@ class ExtractImagePatchesKernel : public GpuKernel {
     input_size_ = 1;
     for (size_t i = 0; i < input_shape.size(); i++) {
       input_size_ *= input_shape[i];
-      input_shape_.push_back(input_shape[i]);
+      input_shape_.push_back(LongToSize(input_shape[i]));
     }
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     output_size_ = 1;
@@ -103,7 +103,9 @@ class ExtractImagePatchesKernel : public GpuKernel {
       output_size_ *= output_shape[i];
     }
     // transposed NHWC shape
-    t_output_shape_ = {output_shape[0], output_shape[2], output_shape[3], output_shape[1]};
+    std::vector<int64_t> trans_t_output_shape_ = {output_shape[0], output_shape[2], output_shape[3], output_shape[1]};
+    (void)std::transform(trans_t_output_shape_.begin(), trans_t_output_shape_.end(), std::back_inserter(t_output_shape_),
+                           [](const int64_t dim) { return static_cast<size_t>(dim); });
 
     auto padding = GetAttr<std::string>(kernel_node, "padding");
     auto ksizes = GetAttr<std::vector<int64_t>>(kernel_node, "ksizes");
@@ -118,7 +120,7 @@ class ExtractImagePatchesKernel : public GpuKernel {
     rate_col_ = rates[3];
 
     // transposed NHWC shape
-    std::vector<int64_t> t_input_shape = {input_shape_[0], input_shape_[2], input_shape_[3], input_shape_[1]};
+    std::vector<size_t> t_input_shape = {input_shape_[0], input_shape_[2], input_shape_[3], input_shape_[1]};
 
     int64_t input_depth = static_cast<int64_t>(t_input_shape[3]);
     input_col_size_ = static_cast<int64_t>(t_input_shape[2]);
@@ -219,8 +221,8 @@ class ExtractImagePatchesKernel : public GpuKernel {
   int64_t row_input_stride_;
   int64_t patch_input_stride_;
   int64_t output_depth_;
-  std::vector<int64_t> input_shape_;
-  std::vector<int64_t> t_output_shape_;
+  std::vector<size_t> input_shape_;
+  std::vector<size_t> t_output_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

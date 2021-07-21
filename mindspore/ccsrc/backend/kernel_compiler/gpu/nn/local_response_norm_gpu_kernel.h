@@ -129,7 +129,7 @@ class LocalResponseNormGpuKernel : public GpuKernel {
       num_elements_ = 1;
       int64_t shape_product = 1;
       for (auto x : input_shape) {
-        input_shape_.push_back(x);
+        input_shape_.push_back(LongToSize(x));
         shape_product = LongMulWithOverflowCheck(shape_product, x);
       }
       num_elements_ *= static_cast<size_t>(shape_product);
@@ -262,8 +262,8 @@ class LocalResponseNormGpuKernel : public GpuKernel {
   float beta_;
   bool use_native_;
   size_t num_elements_;
-  std::vector<int64_t> input_shape_;
-  std::vector<int64_t> transpose_shape_;
+  std::vector<size_t> input_shape_;
+  std::vector<size_t> transpose_shape_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

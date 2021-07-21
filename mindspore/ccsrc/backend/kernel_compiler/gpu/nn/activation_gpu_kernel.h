@@ -99,7 +99,7 @@ class ActivationGpuFwdKernel : public GpuKernel {
         CHECK_CUDNN_RET_WITH_EXCEPT(
           kernel_node_,
           cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, LongToInt(shape[0]),
-                                     LongToInt(shape[1]), LongToInt(shape[2]), SizLongToInteToInt(shape[3])),
+                                     LongToInt(shape[1]), LongToInt(shape[2]), LongToInt(shape[3])),
           "cudnnSetTensor4dDescriptor failed");
       }
     } else {

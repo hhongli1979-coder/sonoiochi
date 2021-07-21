@@ -111,7 +111,7 @@ class SliceGpuFwdKernel : public GpuKernel {
 
  private:
   // expand Nd Shape to 5d (N in [0,5])
-  void ShapeNdTo5d(const std::vector<size_t> &src, std::vector<size_t> *dst) {
+  void ShapeNdTo5d(const std::vector<int64_t> &src, std::vector<int64_t> *dst) {
     if (src.size() > 5) {
       MS_EXCEPTION(ValueError) << src.size() << "-D data is not supported!";
     }
