@@ -17,7 +17,13 @@ add_library(mslite_nnie SHARED
         ${COMMON_SRC3})
 target_link_libraries(mslite_nnie ${LINK_LOCAT_LIB} securec)
 
+if(DEFINEND HIMIX_STRIP)
+    set(NDK_STRIP ${HIMIX_STRIP})
+else()
+    set(NDK_STRIP "arm-himix200-linux-strip")
+endif()
+
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
-    add_custom_command(TARGET mslite_nnie POST_BUILD COMMAND arm-himix200-linux-strip
+    add_custom_command(TARGET mslite_nnie POST_BUILD COMMAND ${NDK_STRIP}
             ${CMAKE_CURRENT_BINARY_DIR}/libmslite_nnie.so)
 endif()
