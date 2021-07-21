@@ -164,6 +164,10 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
     anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
   }
   if (ret == lite::RET_OK || ret == lite::RET_INFER_INVALID) {
+    outputs_format_.clear();
+    for (size_t i = 0; i < outputs.size(); i++) {
+      outputs_format_.push_back(outputs[i]->format());
+    }
     auto set_status = SetCNodeAbstract(cnode, outputs, ret);
     if (set_status != lite::RET_OK) {
       MS_LOG(ERROR) << "set CNode abstract failed: " << cnode->fullname_with_scope();
