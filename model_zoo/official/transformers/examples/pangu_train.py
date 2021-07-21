@@ -7,26 +7,32 @@ from transformer.tokenizer import Tokenzier
 from mindspore import nn
 from mindspore.train.callback import TimeMonitor
 from mindspore.train.model import Model
-
-
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
+import logging
 def main():
     args = get_args()
-
-    ParallelConfig.set_global_parallel_config(dp=1, mp=1)
+    device_num = args.device_num
+    ParallelConfig.set_global_parallel_config(dp=1, mp=8, recompute=False)
     set_parallel_env(config=ParallelConfig)
 
-    pangu_config = PanGUConfig()
-    pangu_config.eos_token = 6
-    pangu_config.parallel_config = ParallelConfig
-    pangu_config.encoder_layers = 3
-    pangu = PanGUForGeneration(pangu_config)
+    pangu_config = PanGUConfig(num_layers=1,
+                               seq_length=64,
+                               batch_size=args.batch_size,
+                               hidden_size=256,
+                               num_heads=16,
+                               ffn_hidden_size=1024,
+                               eos_token=6,
+                               parallel_config=ParallelConfig)
 
+    pangu = PanGUForGeneration(pangu_config)
+    pangu = _VirtualDatasetCell(pangu)
+    logging.info(f"Config:{pangu_config}")
     tokenizer = Tokenzier()
-    task = ToyDataset(file_path='/home/mark/下载/dev-v2.0.json',
+    task = ToyDataset(file_path=args.file_path,
                       tokenizer=tokenizer,
-                      seq_length=64)
+                      seq_length=pangu_config.seq_length)
     ds = task.get_dataset()
-    ds = ds.batch(args.batch_size)
+    ds = ds.batch(int(args.batch_size/device_num))
 
     params = filter_weight_decay_params(pangu.trainable_params(), weight_decay=0.1)
 
@@ -44,10 +50,11 @@ def main():
     ]
 
     net_with_cell_wrapper = PanguAlphaTrainOneStepWithLossScaleCell(network=pangu,
-                                                                    optimizer=optimizer)
+                                                                    optimizer=optimizer,
+                                                                    config=pangu_config)
 
     model = Model(net_with_cell_wrapper)
-    model.train(1, ds, callbacks=callback, sink_size=callback_size, dataset_sink_mode=True)
+    model.train(int(ds.get_dataset_size()/callback_size), ds, callbacks=callback, sink_size=callback_size, dataset_sink_mode=True)
 
 
 if __name__ == '__main__':

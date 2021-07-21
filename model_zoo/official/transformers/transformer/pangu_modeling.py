@@ -27,14 +27,14 @@ class PanGUConfig:
     def __init__(self,
                  batch_size=32,
                  seq_length=1024,
-                 vocab_size=50257,
+                 vocab_size=50304,
                  hidden_size=768,
                  ffn_hidden_size=768,
                  num_layers=12,
                  num_heads=12,
-                 expand_ratio=4,
                  post_layernorm_residual=False,
                  dropout_rate=0.1,
+                 eos_token=6,
                  parallel_config=None):
         self.batch_size = batch_size
         self.seq_length = seq_length
@@ -42,8 +42,7 @@ class PanGUConfig:
         self.hidden_size = hidden_size
         self.num_layers = num_layers
         self.num_heads = num_heads
-        # The expand ratio of feature size in FFN
-        self.expand_ratio = expand_ratio
+        self.eos_token = eos_token
         # Use post-layernorm or pre-layernrom, default:pre-layernorm
         self.post_layernorm_residual = post_layernorm_residual
         self.dropout_rate = dropout_rate
@@ -150,9 +149,7 @@ class PanGUEncoder(Cell):
         embed = self.embedding(input_ids, input_position)
         # encoder_mask = self.create_encoder_mask(encoder_masks)
         encoder_output, encoder_layer_present = self.encoder(embed, encoder_masks)
-        output = encoder_output
-
-        output = self.head(output)
+        output = self.head(encoder_output)
         return output
 
 
@@ -173,6 +170,7 @@ class PanGUForGeneration(Cell):
         self.batch_size = config.batch_size
         self.seq_length = config.seq_length
         self.network = PanGUEncoder(config=config)
+        self.eos_token = config.eos_token
         self.loss = CrossEntropyLoss(classes=config.vocab_size,
                                      parallel_config=config.parallel_config)
 

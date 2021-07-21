@@ -31,7 +31,7 @@ def get_args():
                         help="The run type")
     parser.add_argument("--batch_size",
                         type=int,
-                        default=4,
+                        default=8,
                         help="The batch size")
     args = parser.parse_args()
     return args

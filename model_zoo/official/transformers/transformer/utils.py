@@ -11,6 +11,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule, PolynomialDecayLR, WarmUpLR, CosineDecayLR
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.communication.management import get_rank, get_group_size, create_group
+from mindspore.ops.operations.comm_ops import _VirtualDataset
 
 def filter_weight_decay_params(params, weight_decay=1e-1):
     decay_filter = lambda x: 'layernorm' not in x.name.lower() and "bias" not in x.name.lower()
@@ -149,7 +150,7 @@ class GlobalNorm(nn.Cell):
         super(GlobalNorm, self).__init__()
         self.norm = nn.Norm()
         self.hyper_map = C.HyperMap()
-        self.is_pipeline = (config.parallel_config.pipeline_stage > 1)
+        self.is_pipeline = (config.pipeline_stage > 1)
         if self.is_pipeline:
             group_size = config.mp
             group_list, group_name = _get_model_parallel_group(config.mp)
@@ -193,7 +194,7 @@ class ClipByGlobalNorm(nn.Cell):
     """
     def __init__(self, params, config, clip_norm=1.0):
         super(ClipByGlobalNorm, self).__init__()
-        self.global_norm = GlobalNorm(params, config)
+        self.global_norm = GlobalNorm(params, config.parallel_config)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
 

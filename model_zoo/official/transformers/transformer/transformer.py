@@ -341,10 +341,10 @@ class Linear(nn.Dense):
         if has_bias:
             self.bias.parallel_optimizer = not shard_output
         if shard_output:
-            self.matmul = P.MatMul().shard(((parallel_config.dp, 1), (1, parallel_config.mp)))
+            self.matmul = P.MatMul().shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
             self.add = P.TensorAdd().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
         else:
-            self.matmul = P.MatMul().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.mp, 1)))
+            self.matmul = P.MatMul().shard(((parallel_config.dp, parallel_config.mp), (1, parallel_config.mp)))
             self.add = P.TensorAdd().shard(((parallel_config.dp, 1), (1,)))
         if self.activation_flag:
             getattr(self.activation, self.act_name).shard(((parallel_config.dp, 1, parallel_config.mp),))
