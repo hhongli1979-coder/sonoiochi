@@ -16,21 +16,21 @@ checkpoint_file_path: ""
 
 # ==============================================================================
 # Training options
-optimizer: "Momentum"
+optimizer: "Thor"
 infer_label: ""
 class_num: 1001
-batch_size: 32
-loss_scale: 128
+batch_size: 256
+loss_scale: 1024
 momentum: 0.9
-weight_decay: 0.0005
-epoch_size: 40
+weight_decay: 0.0001
+epoch_size: 90
 pretrain_epoch_size: 0
 save_checkpoint: True
-save_checkpoint_epochs: 1
-keep_checkpoint_max: 15
+save_checkpoint_epochs: 5
+keep_checkpoint_max: 10
 use_label_smooth: True
 label_smooth_factor: 0.1
-lr_init: 0.05672
+lr_init: 0.0
 lr_decay: 4.9687
 lr_end_epoch: 50
 damping_init: 0.02345
