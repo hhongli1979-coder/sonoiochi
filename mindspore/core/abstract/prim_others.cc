@@ -502,7 +502,9 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   MS_EXCEPTION_IF_NULL(input_x);
   auto attr = primitive->GetAttr("dst_type");
   if (attr == nullptr) {
-    attr = args_spec_list[1]->BuildValue();
+    auto input_dtype = args_spec_list[1];
+    MS_EXCEPTION_IF_NULL(input_dtype);
+    attr = input_dtype->BuildValue();
     MS_EXCEPTION_IF_NULL(attr);
     primitive->set_attr("dst_type", attr);
   }
@@ -544,7 +546,7 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
   ShapeVector input_shape = input->shape()->shape();
-  int32_t input_rank = input_shape.size();
+  int32_t input_rank = SizeToInt(input_shape.size());
   ShapeVector inferred_shape(input_rank, Shape::SHP_ANY);
   ShapeVector min_shape(input_rank, 1);
   ShapeVector max_shape = input_shape;
