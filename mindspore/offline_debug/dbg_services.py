@@ -17,7 +17,10 @@ The module DbgServices provides offline debugger APIs.
 """
 
 import mindspore._mindspore_offline_debug as cds
-from mindspore.offline_debug.mi_validators import check_init, check_initialize, check_add_watchpoint, check_remove_watchpoint, check_check_watchpoints, check_read_tensors, check_initialize_done, check_tensor_info_init, check_tensor_data_init, check_watchpoint_hit_init, check_parameter_init
+from mindspore.offline_debug.mi_validators import check_init, check_initialize, \
+    check_add_watchpoint, check_remove_watchpoint, check_check_watchpoints,\
+    check_read_tensors, check_initialize_done, check_tensor_info_init, \
+    check_tensor_data_init, check_watchpoint_hit_init, check_parameter_init
 from mindspore.offline_debug.mi_validator_helpers import replace_minus_one
 
 
@@ -33,6 +36,7 @@ def get_version():
         >>> version = dbg_services.get_version()
     """
     return cds.DbgServices(False).GetVersion()
+
 
 class DbgLogger:
     """
@@ -104,6 +108,14 @@ class DbgServices():
         self.initialized = True
         return self.dbg_instance.Initialize(net_name, self.dump_file_path, is_sync_mode)
 
+    def add_watchpoint_helper(self, info_name, info_param, node_name, check_node_list):
+        if info_name in ["rank_id", "root_graph_id"]:
+            if info_param in ["*"]:
+                check_node_list[node_name][info_name] = ["*"]
+            else:
+                check_node_list[node_name][info_name] = list(map(str, info_param))
+        return check_node_list
+
     @check_initialize_done
     @check_add_watchpoint
     def add_watchpoint(self, watchpoint_id, watch_condition, check_node_list, parameter_list):
@@ -141,11 +153,7 @@ class DbgServices():
         log("in Python AddWatchpoint")
         for node_name, node_info in check_node_list.items():
             for info_name, info_param in node_info.items():
-                if info_name in ["rank_id", "root_graph_id"]:
-                    if info_param in ["*"]:
-                        check_node_list[node_name][info_name] = ["*"]
-                    else:
-                        check_node_list[node_name][info_name] = list(map(str, info_param))
+                check_node_list = self.add_watchpoint_helper(self, info_name, info_param, node_name, check_node_list)
         parameter_list_inst = []
         for elem in parameter_list:
             parameter_list_inst.append(elem.instance)
@@ -276,6 +284,7 @@ class DbgServices():
                 tensor_data = TensorData(elem.get_data_ptr(), elem.get_data_size(), elem.get_dtype(), elem.get_shape())
             tensor_data_list_ret.append(tensor_data)
         return tensor_data_list_ret
+
 
 class TensorInfo():
     """
@@ -429,6 +438,7 @@ class TensorInfo():
 
         return self.instance.get_is_output()
 
+
 class TensorData():
     """
     TensorData class.
@@ -526,6 +536,7 @@ class TensorData():
         """
 
         return self.instance.get_shape()
+
 
 class WatchpointHit():
     """
@@ -754,6 +765,7 @@ class WatchpointHit():
         """
 
         return self.instance.get_root_graph_id()
+
 
 class Parameter():
     """

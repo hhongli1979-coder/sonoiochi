@@ -18,7 +18,8 @@ Validator Functions for Offline Debugger APIs.
 from functools import wraps
 
 import mindspore.offline_debug.dbg_services as cds
-from mindspore.offline_debug.mi_validator_helpers import parse_user_args, type_check, type_check_list, check_dir, check_uint32, check_uint64, check_iteration
+from mindspore.offline_debug.mi_validator_helpers import parse_user_args, \
+    type_check, type_check_list, check_dir, check_uint32, check_uint64, check_iteration
 
 
 def check_init(method):
@@ -56,6 +57,15 @@ def check_add_watchpoint(method):
     """Wrapper method to check the parameters of DbgServices AddWatchpoint."""
 
     @wraps(method)
+    def method_helper(info_name, info_param, type):
+        if isinstance(info_param, str):
+            if info_param not in ["*"]:
+                raise ValueError("Node parameter {} only accepts '*' as string.".format(info_name))
+        else:
+            for param in info_param:
+                check_uint32(param, type)
+
+    @wraps(method)
     def new_method(self, *args, **kwargs):
         [id_value, watch_condition, check_node_list, parameter_list], _ = parse_user_args(method, *args, **kwargs)
 
@@ -68,19 +78,9 @@ def check_add_watchpoint(method):
             for info_name, info_param in node_info.items():
                 type_check(info_name, (str,), "node parameter name")
                 if info_name in ["rank_id"]:
-                    if isinstance(info_param, str):
-                        if info_param not in ["*"]:
-                            raise ValueError("Node parameter {} only accepts '*' as string.".format(info_name))
-                    else:
-                        for param in info_param:
-                            check_uint32(param, "rank_id")
+                    method_helper(info_name, info_param, "rank_id")
                 elif info_name in ["root_graph_id"]:
-                    if isinstance(info_param, str):
-                        if info_param not in ["*"]:
-                            raise ValueError("Node parameter {} only accepts '*' as string.".format(info_name))
-                    else:
-                        for param in info_param:
-                            check_uint32(param, "root_graph_id")
+                    method_helper(info_name, info_param, "root_graph_id")
                 elif info_name in ["is_output"]:
                     type_check(info_param, (bool,), "is_output")
                 else:

@@ -351,8 +351,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
     tensor_future_vec[i].wait();
     tensor_future_vec[i].get();
     for (unsigned int j = 0; j < chunk_exec_orders[i].size(); j++) {
-      std::vector<int>::iterator iter;
-      iter = std::lower_bound(exec_order.begin(), exec_order.end(), chunk_exec_orders[i][j]);
+      std::vector<int>::iterator iter = std::lower_bound(exec_order.begin(), exec_order.end(), chunk_exec_orders[i][j]);
       // if the execution order is repeated,inserts the new one before the others with same execution order.
       int position = iter - exec_order.begin();
       exec_order.insert(iter, chunk_exec_orders[i][j]);
@@ -390,6 +389,10 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
 #ifdef OFFLINE_DBG_MODE
 void DebugServices::ReadTensorFromNpy(const std::string &file_name, std::string *tensor_type, std::size_t *size,
                                       std::vector<int64_t> *shape, std::vector<char> **data_buffer) {
+  int substr_len = 2;
+  int header_len_buffer = 8;
+  int header_buffer = 9;
+  int type_buffer = 10;
   std::ifstream infile;
   std::string file_path = file_name;
   MS_LOG(INFO) << "Reading in file: " << file_path;
@@ -405,11 +408,10 @@ void DebugServices::ReadTensorFromNpy(const std::string &file_name, std::string 
     MS_LOG(ERROR) << "Failed to read file (In ReadTensorFromNpy) " << file_path;
     return;
   }
-  constexpr int header_len_offset = 8;
-  uint16_t header_len = *reinterpret_cast<uint16_t *>(buffer->data() + header_len_offset);
-  std::string header(buffer->data() + header_len_offset + 1, header_len);
-  std::size_t type_i = header.find("descr") + 10;
-  *tensor_type = header.substr(type_i, 2);
+  uint16_t header_len = *reinterpret_cast<uint16_t *>(buffer->data() + header_len_buffer);
+  std::string header(buffer->data() + header_buffer, header_len);
+  std::size_t type_i = header.find("descr") + type_buffer;
+  *tensor_type = header.substr(type_i, substr_len);
   std::size_t shape_i_open = header.find("(");
   std::size_t shape_i_close = header.find(")");
   std::string shape_str = header.substr(shape_i_open + 1, shape_i_close - shape_i_open - 1);
@@ -422,7 +424,7 @@ void DebugServices::ReadTensorFromNpy(const std::string &file_name, std::string 
   std::size_t word_size = std::stoul(std::string(1, (*tensor_type)[1]));
   std::size_t data_len = std::accumulate(shape->begin(), shape->end(), 1, std::multiplies<uint64_t>());
   std::size_t data_size = data_len * word_size;
-  infile.seekg(header_len + 10);
+  infile.seekg(header_len + type_buffer);
   *data_buffer = new std::vector<char>(data_size);
   if (data_buffer == nullptr || !infile.read((*data_buffer)->data(), data_size)) {
     MS_LOG(ERROR) << "Unable to get tensor data from npy";
@@ -548,8 +550,7 @@ void DebugServices::ConvertReadTensors(std::vector<std::string> backend_name, st
                                     std::to_string(root_graph_id[i]) + "/" + IterationString(iteration[i]);
 
     // search files in dir for the one that meets the filename prefix and read the file into memory
-    DIR *d;
-    d = opendir(specific_dump_dir.c_str());
+    DIR *d = opendir(specific_dump_dir.c_str());
     if (d != nullptr) {
       struct dirent *dir = nullptr;
       while ((dir = readdir(d)) != NULL) {
@@ -586,8 +587,7 @@ void DebugServices::ConvertWatchPointNodes(const std::vector<std::tuple<std::str
     std::string dump_name = std::get<1>(node);
     dump_name = dump_name.substr(0, dump_name.rfind("."));
     // search files in dir for the one that meets the filename prefix and read the file into memory
-    DIR *d;
-    d = opendir(specific_dump_dir.c_str());
+    DIR *d = opendir(specific_dump_dir.c_str());
     if (d != nullptr) {
       struct dirent *dir = nullptr;
       while ((dir = readdir(d)) != NULL) {
@@ -744,8 +744,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
     std::vector<int64_t> shape;
     uint64_t data_size = 0;
     if (is_sync_mode) {
-      DIR *d;
-      d = opendir(specific_dump_dir.c_str());
+      DIR *d = opendir(specific_dump_dir.c_str());
       bool found_file = false;
       std::vector<std::string> matched_paths;
       if (d != nullptr) {
@@ -818,7 +817,8 @@ std::string DebugServices::GetStrippedFilename(const std::string &file_name) {
   size_t fifth_dot = file_name.rfind(".", file_name.rfind(".", seventh_dot - 1) - 1);
 
   if (fifth_dot == std::string::npos) {
-    return std::string();
+    std::string unfound;
+    return unfound;
   }
 
   // Look for the second dot's position from the back to avoid issue due to dots in the node name.
@@ -891,8 +891,7 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     }
     if (is_sync_mode) {
       // search files in dir for the one that meets the filename prefix and read the file into memory
-      DIR *d;
-      d = opendir(specific_dump_dir.c_str());
+      DIR *d = opendir(specific_dump_dir.c_str());
       if (d != nullptr) {
         struct dirent *dir = nullptr;
         while ((dir = readdir(d)) != NULL) {
@@ -980,7 +979,7 @@ bool DebugServices::IsWatchPoint(const std::string &kernel_name, const CNodePtr 
 }
 
 bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const {
-  if (kernel) {
+  if (kernel && w_name.length() > 0) {
     auto input_size = AnfAlgo::GetInputTensorNum(kernel);
     for (size_t j = 0; j < input_size; ++j) {
       auto input_kernel = kernel->input(j + 1);
