@@ -15,8 +15,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_INCLUDE_API_FORMAT_H_
-#define MINDSPORE_INCLUDE_API_FORMAT_H_
+
+#ifndef MINDSPORE_INCLUDE_API_FORMAT_H
+#define MINDSPORE_INCLUDE_API_FORMAT_H
 
 #include <cstdint>
 
@@ -42,4 +43,4 @@ enum Format : int64_t {
   NCW = 17
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_INCLUDE_API_FORMAT_H_
+#endif  // MINDSPORE_INCLUDE_API_FORMAT_H

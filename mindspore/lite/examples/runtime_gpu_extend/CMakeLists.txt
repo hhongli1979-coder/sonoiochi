@@ -10,6 +10,13 @@ include("/home/gongdaguo/tmp/ndk/android-ndk-r20b/build/cmake/android.toolchain.
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 set(CMAKE_VERBOSE_MAKEFILE on)
 
+include(../../../../cmake/utils.cmake)
+include(../../../../cmake/external_libs/opencl.cmake)
+gene_opencl(${CMAKE_CURRENT_SOURCE_DIR})
+
+include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-headers-src/)
+include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-clhpp-src/include)
+
 # Add directory to include search path
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/runtime/)
@@ -18,7 +25,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/runtime/include/third_party)
 
 # Add directory to linker search path
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/runtime/lib)
-
+add_compile_definitions(ENABLE_MSLITE)
 file(GLOB_RECURSE RUNTIME_REGISTRY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/*.cc)
 #file(GLOB_RECURSE RUNTIME_REGISTRY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/main.cc)
 add_executable(runtime_extend_tutorial ${RUNTIME_REGISTRY_SRC})

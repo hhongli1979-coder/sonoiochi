@@ -72,7 +72,16 @@ int DeviceMaxWorkGroupSize() {
   lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
   return ocl_runtime->DeviceMaxWorkGroupSize();
 }
-
+uint64_t GetMaxImage2DWidth() {
+  lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap;
+  lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
+  return ocl_runtime->GetMaxImage2DWidth();
+}
+uint64_t GetMaxImage2DHeight() {
+  lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap;
+  lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
+  return ocl_runtime->GetMaxImage2DHeight();
+}
 void *Malloc(size_t width, size_t height, size_t cl_dtype, void *data) {
   lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap;
   lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
@@ -102,6 +111,17 @@ int WriteImage(void *buffer, void *src_data) {
   lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap;
   lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
   return ocl_runtime->WriteImage(buffer, src_data);
+}
+std::shared_ptr<Allocator> GetAllocator() {
+  lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap;
+  lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
+  return ocl_runtime->GetAllocator();
+}
+
+bool GetFp16Enable() {
+  lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap;
+  lite::opencl::OpenCLRuntime *ocl_runtime = ocl_runtime_wrap.GetInstance();
+  return ocl_runtime->GetFp16Enable();
 }
 
 }  // namespace mindspore::lite::opencl

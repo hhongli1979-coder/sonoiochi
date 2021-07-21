@@ -231,6 +231,33 @@ CMAKE_STRIP:FILEPATH=/usr/bin/strip
 // Studio IDE projects all commands are done without /nologo.
 CMAKE_VERBOSE_MAKEFILE:BOOL=FALSE
 
+//Directory under which to collect all populated content
+FETCHCONTENT_BASE_DIR:PATH=/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps
+
+//Disables all attempts to download or update content and assumes
+// source dirs already exist
+FETCHCONTENT_FULLY_DISCONNECTED:BOOL=OFF
+
+//Enables QUIET option for all content population
+FETCHCONTENT_QUIET:BOOL=ON
+
+//When not empty, overrides where to find pre-populated content
+// for OpenCL-CLHPP
+FETCHCONTENT_SOURCE_DIR_OPENCL-CLHPP:PATH=
+
+//When not empty, overrides where to find pre-populated content
+// for OpenCL-Headers
+FETCHCONTENT_SOURCE_DIR_OPENCL-HEADERS:PATH=
+
+//Enables UPDATE_DISCONNECTED behavior for all content population
+FETCHCONTENT_UPDATES_DISCONNECTED:BOOL=OFF
+
+//Enables UPDATE_DISCONNECTED behavior just for population of OpenCL-CLHPP
+FETCHCONTENT_UPDATES_DISCONNECTED_OPENCL-CLHPP:BOOL=OFF
+
+//Enables UPDATE_DISCONNECTED behavior just for population of OpenCL-Headers
+FETCHCONTENT_UPDATES_DISCONNECTED_OPENCL-HEADERS:BOOL=OFF
+
 //No help, variable specified on the command line.
 MSLITE_ENABLE_TRAIN:UNINITIALIZED=off
 

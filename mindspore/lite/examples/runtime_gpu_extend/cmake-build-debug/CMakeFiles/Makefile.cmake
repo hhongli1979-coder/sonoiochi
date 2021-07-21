@@ -23,6 +23,8 @@ set(CMAKE_MAKEFILE_DEPENDS
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/Compiler/Clang-CXX.cmake"
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/Compiler/Clang.cmake"
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/Compiler/GNU.cmake"
+  "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/FetchContent.cmake"
+  "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/FetchContent/CMakeLists.cmake.in"
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/Internal/CMakeCheckCompilerFlag.cmake"
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/Platform/Linux-Clang-C.cmake"
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/Platform/Linux-Clang-CXX.cmake"
@@ -34,6 +36,8 @@ set(CMAKE_MAKEFILE_DEPENDS
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/ProcessorCount.cmake"
   "/home/gongdaguo/tmp/ndk/android-ndk-r20b/build/cmake/android.toolchain.cmake"
   "/home/gongdaguo/tmp/ndk/android-ndk-r20b/build/cmake/platforms.cmake"
+  "/home/gongdaguo/work/mindspore/cmake/external_libs/opencl.cmake"
+  "/home/gongdaguo/work/mindspore/cmake/utils.cmake"
   "../CMakeLists.txt"
   "CMakeFiles/3.16.5/CMakeCCompiler.cmake"
   "CMakeFiles/3.16.5/CMakeCXXCompiler.cmake"
@@ -48,6 +52,8 @@ set(CMAKE_MAKEFILE_OUTPUTS
 
 # Byproducts of CMake generate step:
 set(CMAKE_MAKEFILE_PRODUCTS
+  "_deps/opencl-headers-subbuild/CMakeLists.txt"
+  "_deps/opencl-clhpp-subbuild/CMakeLists.txt"
   "CMakeFiles/CMakeDirectoryInformation.cmake"
   )
 

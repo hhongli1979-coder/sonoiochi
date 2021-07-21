@@ -86,6 +86,9 @@ class MS_API MSTensor {
 
   std::shared_ptr<const void> Data() const;
   void *MutableData();
+
+  bool IsConst() const;
+
   size_t DataSize() const;
 
   bool IsDevice() const;
@@ -173,8 +176,7 @@ MSTensor::MSTensor(const std::string &name, enum DataType type, const std::vecto
 
 std::string MSTensor::Name() const { return CharToString(CharName()); }
 
-
-struct MS_API Key {
+using Key = struct Key {
   const size_t max_key_len = 32;
   size_t len;
   unsigned char key[32];
@@ -182,6 +184,7 @@ struct MS_API Key {
   explicit Key(const char *dec_key, size_t key_len);
 };
 constexpr char kDecModeAesGcm[] = "AES-GCM";
+
 
 /// \brief CallBackParam defined input arguments for callBack function.
 struct MSCallBackParam {

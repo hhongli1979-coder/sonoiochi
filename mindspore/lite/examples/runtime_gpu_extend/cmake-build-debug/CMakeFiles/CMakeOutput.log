@@ -28,13 +28,13 @@ The CXX compiler identification is Clang, found in "/home/gongdaguo/work/mindspo
 Determining if the C compiler works passed with the following output:
 Change Dir: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp
 
-Run Build Command(s):/usr/bin/make cmTC_40611/fast && /usr/bin/make -f CMakeFiles/cmTC_40611.dir/build.make CMakeFiles/cmTC_40611.dir/build
+Run Build Command(s):/usr/bin/make cmTC_c3c95/fast && /usr/bin/make -f CMakeFiles/cmTC_c3c95.dir/build.make CMakeFiles/cmTC_c3c95.dir/build
 make[1]: 进入目录“/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp”
-Building C object CMakeFiles/cmTC_40611.dir/testCCompiler.c.o
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang    -o CMakeFiles/cmTC_40611.dir/testCCompiler.c.o   -c /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/testCCompiler.c
-Linking C executable cmTC_40611
-/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_40611.dir/link.txt --verbose=1
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang      CMakeFiles/cmTC_40611.dir/testCCompiler.c.o  -o cmTC_40611 
+Building C object CMakeFiles/cmTC_c3c95.dir/testCCompiler.c.o
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang    -o CMakeFiles/cmTC_c3c95.dir/testCCompiler.c.o   -c /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/testCCompiler.c
+Linking C executable cmTC_c3c95
+/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_c3c95.dir/link.txt --verbose=1
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang      CMakeFiles/cmTC_c3c95.dir/testCCompiler.c.o  -o cmTC_c3c95 
 make[1]: 离开目录“/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp”
 
 
@@ -42,10 +42,10 @@ make[1]: 离开目录“/home/gongdaguo/work/mindspore/mindspore/lite/examples/r
 Detecting C compiler ABI info compiled with the following output:
 Change Dir: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp
 
-Run Build Command(s):/usr/bin/make cmTC_aa100/fast && /usr/bin/make -f CMakeFiles/cmTC_aa100.dir/build.make CMakeFiles/cmTC_aa100.dir/build
+Run Build Command(s):/usr/bin/make cmTC_6ed69/fast && /usr/bin/make -f CMakeFiles/cmTC_6ed69.dir/build.make CMakeFiles/cmTC_6ed69.dir/build
 make[1]: Entering directory '/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp'
-Building C object CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang   -v -o CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o   -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c
+Building C object CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang   -v -o CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o   -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c
 Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)
 Target: x86_64-unknown-linux-gnu
 Thread model: posix
@@ -60,7 +60,7 @@ Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Selected GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Candidate multilib: .;@m64
 Selected multilib: .;@m64
- "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCCompilerABI.c -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fdiagnostics-show-option -o CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o -x c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c -faddrsig
+ "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCCompilerABI.c -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fdiagnostics-show-option -o CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o -x c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c -faddrsig
 clang -cc1 version 8.0.7 based upon LLVM 8.0.7svn default target x86_64-unknown-linux-gnu
 ignoring nonexistent directory "/include"
 #include "..." search starts here:
@@ -70,9 +70,9 @@ ignoring nonexistent directory "/include"
  /usr/include/x86_64-linux-gnu
  /usr/include
 End of search list.
-Linking C executable cmTC_aa100
-/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_aa100.dir/link.txt --verbose=1
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang     -v CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o  -o cmTC_aa100 
+Linking C executable cmTC_6ed69
+/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_6ed69.dir/link.txt --verbose=1
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang     -v CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o  -o cmTC_6ed69 
 Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)
 Target: x86_64-unknown-linux-gnu
 Thread model: posix
@@ -87,7 +87,7 @@ Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Selected GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Candidate multilib: .;@m64
 Selected multilib: .;@m64
- "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_aa100 /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o -lgcc --as-needed -lgcc_s --no-as-needed -lc -lgcc --as-needed -lgcc_s --no-as-needed /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o
+ "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_6ed69 /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o -lgcc --as-needed -lgcc_s --no-as-needed -lc -lgcc --as-needed -lgcc_s --no-as-needed /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o
 make[1]: Leaving directory '/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp'
 
 
@@ -111,10 +111,10 @@ Parsed C implicit link information from above output:
   link line regex: [^( *|.*[/\])(ld|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\]+-)?ld|collect2)[^/\]*( |$)]
   ignore line: [Change Dir: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp]
   ignore line: []
-  ignore line: [Run Build Command(s):/usr/bin/make cmTC_aa100/fast && /usr/bin/make -f CMakeFiles/cmTC_aa100.dir/build.make CMakeFiles/cmTC_aa100.dir/build]
+  ignore line: [Run Build Command(s):/usr/bin/make cmTC_6ed69/fast && /usr/bin/make -f CMakeFiles/cmTC_6ed69.dir/build.make CMakeFiles/cmTC_6ed69.dir/build]
   ignore line: [make[1]: Entering directory '/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp']
-  ignore line: [Building C object CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o]
-  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang   -v -o CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o   -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c]
+  ignore line: [Building C object CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o]
+  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang   -v -o CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o   -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c]
   ignore line: [Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)]
   ignore line: [Target: x86_64-unknown-linux-gnu]
   ignore line: [Thread model: posix]
@@ -131,7 +131,7 @@ Parsed C implicit link information from above output:
   ignore line: [@m64]
   ignore line: [Selected multilib: .]
   ignore line: [@m64]
-  ignore line: [ "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCCompilerABI.c -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fdiagnostics-show-option -o CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o -x c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c -faddrsig]
+  ignore line: [ "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCCompilerABI.c -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fdiagnostics-show-option -o CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o -x c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCCompilerABI.c -faddrsig]
   ignore line: [clang -cc1 version 8.0.7 based upon LLVM 8.0.7svn default target x86_64-unknown-linux-gnu]
   ignore line: [ignoring nonexistent directory "/include"]
   ignore line: [#include "..." search starts here:]
@@ -141,9 +141,9 @@ Parsed C implicit link information from above output:
   ignore line: [ /usr/include/x86_64-linux-gnu]
   ignore line: [ /usr/include]
   ignore line: [End of search list.]
-  ignore line: [Linking C executable cmTC_aa100]
-  ignore line: [/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_aa100.dir/link.txt --verbose=1]
-  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang     -v CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o  -o cmTC_aa100 ]
+  ignore line: [Linking C executable cmTC_6ed69]
+  ignore line: [/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_6ed69.dir/link.txt --verbose=1]
+  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang     -v CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o  -o cmTC_6ed69 ]
   ignore line: [Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)]
   ignore line: [Target: x86_64-unknown-linux-gnu]
   ignore line: [Thread model: posix]
@@ -160,7 +160,7 @@ Parsed C implicit link information from above output:
   ignore line: [@m64]
   ignore line: [Selected multilib: .]
   ignore line: [@m64]
-  link line: [ "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_aa100 /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o -lgcc --as-needed -lgcc_s --no-as-needed -lc -lgcc --as-needed -lgcc_s --no-as-needed /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o]
+  link line: [ "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_6ed69 /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o -lgcc --as-needed -lgcc_s --no-as-needed -lc -lgcc --as-needed -lgcc_s --no-as-needed /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o]
     arg [/usr/bin/ld] ==> ignore
     arg [--eh-frame-hdr] ==> ignore
     arg [-m] ==> ignore
@@ -168,7 +168,7 @@ Parsed C implicit link information from above output:
     arg [-dynamic-linker] ==> ignore
     arg [/lib64/ld-linux-x86-64.so.2] ==> ignore
     arg [-o] ==> ignore
-    arg [cmTC_aa100] ==> ignore
+    arg [cmTC_6ed69] ==> ignore
     arg [/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o] ==> ignore
     arg [/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o] ==> ignore
     arg [/usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o] ==> ignore
@@ -186,7 +186,7 @@ Parsed C implicit link information from above output:
     arg [-L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib] ==> dir [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib]
     arg [-L/lib] ==> dir [/lib]
     arg [-L/usr/lib] ==> dir [/usr/lib]
-    arg [CMakeFiles/cmTC_aa100.dir/CMakeCCompilerABI.c.o] ==> ignore
+    arg [CMakeFiles/cmTC_6ed69.dir/CMakeCCompilerABI.c.o] ==> ignore
     arg [-lgcc] ==> lib [gcc]
     arg [--as-needed] ==> ignore
     arg [-lgcc_s] ==> lib [gcc_s]
@@ -220,13 +220,13 @@ Parsed C implicit link information from above output:
 Determining if the CXX compiler works passed with the following output:
 Change Dir: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp
 
-Run Build Command(s):/usr/bin/make cmTC_d83d1/fast && /usr/bin/make -f CMakeFiles/cmTC_d83d1.dir/build.make CMakeFiles/cmTC_d83d1.dir/build
+Run Build Command(s):/usr/bin/make cmTC_db226/fast && /usr/bin/make -f CMakeFiles/cmTC_db226.dir/build.make CMakeFiles/cmTC_db226.dir/build
 make[1]: 进入目录“/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp”
-Building CXX object CMakeFiles/cmTC_d83d1.dir/testCXXCompiler.cxx.o
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++     -o CMakeFiles/cmTC_d83d1.dir/testCXXCompiler.cxx.o -c /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/testCXXCompiler.cxx
-Linking CXX executable cmTC_d83d1
-/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_d83d1.dir/link.txt --verbose=1
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++       CMakeFiles/cmTC_d83d1.dir/testCXXCompiler.cxx.o  -o cmTC_d83d1 
+Building CXX object CMakeFiles/cmTC_db226.dir/testCXXCompiler.cxx.o
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++     -o CMakeFiles/cmTC_db226.dir/testCXXCompiler.cxx.o -c /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/testCXXCompiler.cxx
+Linking CXX executable cmTC_db226
+/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_db226.dir/link.txt --verbose=1
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++       CMakeFiles/cmTC_db226.dir/testCXXCompiler.cxx.o  -o cmTC_db226 
 make[1]: 离开目录“/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp”
 
 
@@ -234,10 +234,10 @@ make[1]: 离开目录“/home/gongdaguo/work/mindspore/mindspore/lite/examples/r
 Detecting CXX compiler ABI info compiled with the following output:
 Change Dir: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp
 
-Run Build Command(s):/usr/bin/make cmTC_ad27e/fast && /usr/bin/make -f CMakeFiles/cmTC_ad27e.dir/build.make CMakeFiles/cmTC_ad27e.dir/build
+Run Build Command(s):/usr/bin/make cmTC_9eb23/fast && /usr/bin/make -f CMakeFiles/cmTC_9eb23.dir/build.make CMakeFiles/cmTC_9eb23.dir/build
 make[1]: Entering directory '/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp'
-Building CXX object CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++    -v -o CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp
+Building CXX object CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++    -v -o CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp
 Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)
 Target: x86_64-unknown-linux-gnu
 Thread model: posix
@@ -252,7 +252,7 @@ Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Selected GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Candidate multilib: .;@m64
 Selected multilib: .;@m64
- "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCXXCompilerABI.cpp -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9/backward -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdeprecated-macro -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fcxx-exceptions -fexceptions -fdiagnostics-show-option -o CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o -x c++ /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp -faddrsig
+ "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCXXCompilerABI.cpp -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9/backward -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdeprecated-macro -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fcxx-exceptions -fexceptions -fdiagnostics-show-option -o CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o -x c++ /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp -faddrsig
 clang -cc1 version 8.0.7 based upon LLVM 8.0.7svn default target x86_64-unknown-linux-gnu
 ignoring nonexistent directory "/include"
 ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9"
@@ -266,9 +266,9 @@ ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/9/../../../../includ
  /usr/include/x86_64-linux-gnu
  /usr/include
 End of search list.
-Linking CXX executable cmTC_ad27e
-/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_ad27e.dir/link.txt --verbose=1
-/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++      -v CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o  -o cmTC_ad27e 
+Linking CXX executable cmTC_9eb23
+/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_9eb23.dir/link.txt --verbose=1
+/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++      -v CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o  -o cmTC_9eb23 
 Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)
 Target: x86_64-unknown-linux-gnu
 Thread model: posix
@@ -283,7 +283,7 @@ Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Selected GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
 Candidate multilib: .;@m64
 Selected multilib: .;@m64
- "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_ad27e /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o -lstdc++ -lm -lgcc_s -lgcc -lc -lgcc_s -lgcc /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o
+ "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_9eb23 /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o -lstdc++ -lm -lgcc_s -lgcc -lc -lgcc_s -lgcc /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o
 make[1]: Leaving directory '/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp'
 
 
@@ -313,10 +313,10 @@ Parsed CXX implicit link information from above output:
   link line regex: [^( *|.*[/\])(ld|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\]+-)?ld|collect2)[^/\]*( |$)]
   ignore line: [Change Dir: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp]
   ignore line: []
-  ignore line: [Run Build Command(s):/usr/bin/make cmTC_ad27e/fast && /usr/bin/make -f CMakeFiles/cmTC_ad27e.dir/build.make CMakeFiles/cmTC_ad27e.dir/build]
+  ignore line: [Run Build Command(s):/usr/bin/make cmTC_9eb23/fast && /usr/bin/make -f CMakeFiles/cmTC_9eb23.dir/build.make CMakeFiles/cmTC_9eb23.dir/build]
   ignore line: [make[1]: Entering directory '/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp']
-  ignore line: [Building CXX object CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o]
-  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++    -v -o CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp]
+  ignore line: [Building CXX object CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o]
+  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++    -v -o CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o -c /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp]
   ignore line: [Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)]
   ignore line: [Target: x86_64-unknown-linux-gnu]
   ignore line: [Thread model: posix]
@@ -333,7 +333,7 @@ Parsed CXX implicit link information from above output:
   ignore line: [@m64]
   ignore line: [Selected multilib: .]
   ignore line: [@m64]
-  ignore line: [ "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCXXCompilerABI.cpp -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9/backward -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdeprecated-macro -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fcxx-exceptions -fexceptions -fdiagnostics-show-option -o CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o -x c++ /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp -faddrsig]
+  ignore line: [ "/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" -cc1 -triple x86_64-unknown-linux-gnu -emit-obj -mrelax-all -disable-free -disable-llvm-verifier -discard-value-names -main-file-name CMakeCXXCompilerABI.cpp -mrelocation-model static -mthread-model posix -mdisable-fp-elim -fmath-errno -masm-verbose -mconstructor-aliases -munwind-tables -fuse-init-array -target-cpu x86-64 -dwarf-column-info -debugger-tuning=gdb -v -coverage-notes-file /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp/CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.gcno -resource-dir /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/c++/9/backward -internal-isystem /usr/local/include -internal-isystem /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -fdeprecated-macro -fdebug-compilation-dir /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles/CMakeTmp -ferror-limit 19 -fmessage-length 0 -fobjc-runtime=gcc -fcxx-exceptions -fexceptions -fdiagnostics-show-option -o CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o -x c++ /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/CMakeCXXCompilerABI.cpp -faddrsig]
   ignore line: [clang -cc1 version 8.0.7 based upon LLVM 8.0.7svn default target x86_64-unknown-linux-gnu]
   ignore line: [ignoring nonexistent directory "/include"]
   ignore line: [ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/9/../../../../include/x86_64-linux-gnu/c++/9"]
@@ -347,9 +347,9 @@ Parsed CXX implicit link information from above output:
   ignore line: [ /usr/include/x86_64-linux-gnu]
   ignore line: [ /usr/include]
   ignore line: [End of search list.]
-  ignore line: [Linking CXX executable cmTC_ad27e]
-  ignore line: [/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_ad27e.dir/link.txt --verbose=1]
-  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++      -v CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o  -o cmTC_ad27e ]
+  ignore line: [Linking CXX executable cmTC_9eb23]
+  ignore line: [/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -E cmake_link_script CMakeFiles/cmTC_9eb23.dir/link.txt --verbose=1]
+  ignore line: [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++      -v CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o  -o cmTC_9eb23 ]
   ignore line: [Android (5220042 based on r346389c) clang version 8.0.7 (https://android.googlesource.com/toolchain/clang b55f2d4ebfd35bf643d27dbca1bb228957008617) (https://android.googlesource.com/toolchain/llvm 3c393fe7a7e13b0fba4ac75a01aa683d7a5b11cd) (based on LLVM 8.0.7svn)]
   ignore line: [Target: x86_64-unknown-linux-gnu]
   ignore line: [Thread model: posix]
@@ -366,7 +366,7 @@ Parsed CXX implicit link information from above output:
   ignore line: [@m64]
   ignore line: [Selected multilib: .]
   ignore line: [@m64]
-  link line: [ "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_ad27e /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o -lstdc++ -lm -lgcc_s -lgcc -lc -lgcc_s -lgcc /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o]
+  link line: [ "/usr/bin/ld" --eh-frame-hdr -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_9eb23 /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/lib64/clang/8.0.7/lib/linux/x86_64 -L/usr/lib/gcc/x86_64-linux-gnu/9 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/9/../../../../lib64 -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib64 -L/lib/x86_64-linux-gnu -L/lib/../lib64 -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib64 -L/usr/lib/x86_64-linux-gnu/../../lib64 -L/usr/lib/gcc/x86_64-linux-gnu/9/../../.. -L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib -L/lib -L/usr/lib CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o -lstdc++ -lm -lgcc_s -lgcc -lc -lgcc_s -lgcc /usr/lib/gcc/x86_64-linux-gnu/9/crtend.o /usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crtn.o]
     arg [/usr/bin/ld] ==> ignore
     arg [--eh-frame-hdr] ==> ignore
     arg [-m] ==> ignore
@@ -374,7 +374,7 @@ Parsed CXX implicit link information from above output:
     arg [-dynamic-linker] ==> ignore
     arg [/lib64/ld-linux-x86-64.so.2] ==> ignore
     arg [-o] ==> ignore
-    arg [cmTC_ad27e] ==> ignore
+    arg [cmTC_9eb23] ==> ignore
     arg [/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crt1.o] ==> ignore
     arg [/usr/lib/gcc/x86_64-linux-gnu/9/../../../x86_64-linux-gnu/crti.o] ==> ignore
     arg [/usr/lib/gcc/x86_64-linux-gnu/9/crtbegin.o] ==> ignore
@@ -392,7 +392,7 @@ Parsed CXX implicit link information from above output:
     arg [-L/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib] ==> dir [/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/../lib]
     arg [-L/lib] ==> dir [/lib]
     arg [-L/usr/lib] ==> dir [/usr/lib]
-    arg [CMakeFiles/cmTC_ad27e.dir/CMakeCXXCompilerABI.cpp.o] ==> ignore
+    arg [CMakeFiles/cmTC_9eb23.dir/CMakeCXXCompilerABI.cpp.o] ==> ignore
     arg [-lstdc++] ==> lib [stdc++]
     arg [-lm] ==> lib [m]
     arg [-lgcc_s] ==> lib [gcc_s]

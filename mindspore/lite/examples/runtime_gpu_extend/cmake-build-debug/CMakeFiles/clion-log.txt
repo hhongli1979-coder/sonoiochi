@@ -1,6 +1,28 @@
 /home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/bin/cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_MAKE_PROGRAM=/usr/bin/make -DCMAKE_C_COMPILER=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang -DCMAKE_CXX_COMPILER=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ -DPLATFORM_ARM64=on -DMSLITE_ENABLE_TRAIN=off -DBUILD_MINDDATA=off -DANDROID_ABI=arm64-v8a -G "CodeBlocks - Unix Makefiles" /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend
 -- ANDROID_PLATFORM not set. Defaulting to minimum supported version
 16.
+MS LIBS CACHE PATH:  /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/.mslib
+LOCAL_LIBS_SERVER:  114.116.244.255
+set make thread num: 8
+CMake Warning (dev) at /home/gongdaguo/work/mindspore/cmake/utils.cmake:203 (set):
+  Cannot set "MS_FIND_NO_DEFAULT_PATH": current scope has no parent.
+Call Stack (most recent call first):
+  CMakeLists.txt:13 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+download:  , OpenCL-Headers , http://114.116.244.255:8081/libs/OpenCL-Headers/v2020.12.18.tar.gz;https://github.com/KhronosGroup/OpenCL-Headers/archive/v2020.12.18.tar.gz
+-- Populating opencl-headers
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild
+[100%] Built target opencl-headers-populate
+download:  , OpenCL-CLHPP , http://114.116.244.255:8081/libs/OpenCL-CLHPP/v2.0.12.tar.gz;https://github.com/KhronosGroup/OpenCL-CLHPP/archive/v2.0.12.tar.gz
+-- Populating opencl-clhpp
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild
+[100%] Built target opencl-clhpp-populate
+-- **********gene opencl*********base path: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend, cl path: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/runtime/kernel/opencl/cl
 -- Configuring done
 -- Generating done
 -- Build files have been written to: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug

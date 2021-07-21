@@ -1,0 +1,14 @@
+# Target labels
+ opencl-headers-populate
+# Source files and their labels
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/CMakeFiles/opencl-headers-populate
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/CMakeFiles/opencl-headers-populate.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/CMakeFiles/opencl-headers-populate-complete.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-install.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-mkdir.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-download.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-update.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-patch.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-configure.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-build.rule
+/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-test.rule

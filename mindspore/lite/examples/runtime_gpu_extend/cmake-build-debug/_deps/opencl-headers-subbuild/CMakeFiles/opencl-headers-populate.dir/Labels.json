@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/CMakeFiles/opencl-headers-populate"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/CMakeFiles/opencl-headers-populate.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/CMakeFiles/opencl-headers-populate-complete.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-install.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-mkdir.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-download.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-update.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-patch.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-configure.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-build.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-subbuild/opencl-headers-populate-prefix/src/opencl-headers-populate-stamp/opencl-headers-populate-test.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"opencl-headers-populate"
+		],
+		"name" : "opencl-headers-populate"
+	}
+}

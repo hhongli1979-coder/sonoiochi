@@ -1,0 +1,3 @@
+repository='external project URL'
+module='http://114.116.244.255:8081/libs/OpenCL-CLHPP/v2.0.12.tar.gz;https://github.com/KhronosGroup/OpenCL-CLHPP/archive/v2.0.12.tar.gz'
+tag='MD5=bd00fca8f861b3b65660d719f00a58dd'

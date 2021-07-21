@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/CMakeFiles/opencl-clhpp-populate"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/CMakeFiles/opencl-clhpp-populate.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/CMakeFiles/opencl-clhpp-populate-complete.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-install.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-mkdir.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-download.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-update.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-patch.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-configure.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-build.rule"
+		},
+		{
+			"file" : "/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild/opencl-clhpp-populate-prefix/src/opencl-clhpp-populate-stamp/opencl-clhpp-populate-test.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"opencl-clhpp-populate"
+		],
+		"name" : "opencl-clhpp-populate"
+	}
+}

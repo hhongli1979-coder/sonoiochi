@@ -5,7 +5,7 @@
 		<Option title="RuntimeExtendTutorial"/>
 		<Option makefile_is_custom="1"/>
 		<Option compiler="clang"/>
-		<Option virtualFolders="CMake Files\;CMake Files\..\;CMake Files\..\..\;CMake Files\..\..\..\;CMake Files\..\..\..\..\;CMake Files\..\..\..\..\..\;CMake Files\..\..\..\..\..\..\;CMake Files\..\..\..\..\..\..\tmp\;CMake Files\..\..\..\..\..\..\tmp\ndk\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\cmake\;"/>
+		<Option virtualFolders="CMake Files\;CMake Files\..\;CMake Files\..\..\;CMake Files\..\..\..\;CMake Files\..\..\..\..\;CMake Files\..\..\..\..\..\;CMake Files\..\..\..\..\..\..\;CMake Files\..\..\..\..\..\..\tmp\;CMake Files\..\..\..\..\..\..\tmp\ndk\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\;CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\cmake\;CMake Files\..\..\..\..\cmake\;CMake Files\..\..\..\..\cmake\external_libs\;"/>
 		<Build>
 			<Target title="all">
 				<Option working_dir="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug"/>
@@ -44,6 +44,9 @@
 				<Option type="1"/>
 				<Option compiler="clang"/>
 				<Compiler>
+					<Add option="-DENABLE_MSLITE"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-src"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-src/include"/>
 					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend"/>
 					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime"/>
 					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include"/>
@@ -70,6 +73,9 @@
 				<Option type="1"/>
 				<Option compiler="clang"/>
 				<Compiler>
+					<Add option="-DENABLE_MSLITE"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-src"/>
+					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-src/include"/>
 					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend"/>
 					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime"/>
 					<Add directory="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include"/>
@@ -102,6 +108,9 @@
 		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel.cc">
 			<Option target="runtime_extend_tutorial"/>
 		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel_gpu.cc">
+			<Option target="runtime_extend_tutorial"/>
+		</Unit>
 		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_common.cc">
 			<Option target="runtime_extend_tutorial"/>
 		</Unit>
@@ -116,6 +125,12 @@
 		</Unit>
 		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/../../../../../../tmp/ndk/android-ndk-r20b/build/cmake/platforms.cmake">
 			<Option virtualFolder="CMake Files\..\..\..\..\..\..\tmp\ndk\android-ndk-r20b\build\cmake\"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/../../../../cmake/utils.cmake">
+			<Option virtualFolder="CMake Files\..\..\..\..\cmake\"/>
+		</Unit>
+		<Unit filename="/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/../../../../cmake/external_libs/opencl.cmake">
+			<Option virtualFolder="CMake Files\..\..\..\..\cmake\external_libs\"/>
 		</Unit>
 	</Project>
 </CodeBlocks_project_file>

@@ -129,7 +129,6 @@ class MS_API GPUDeviceInfo : public DeviceInfoContext {
 
   void SetEnableFP16(bool is_fp16);
   bool GetEnableFP16() const;
-
  private:
   void SetPrecisionMode(const std::vector<char> &precision_mode);
   std::vector<char> GetPrecisionModeChar() const;

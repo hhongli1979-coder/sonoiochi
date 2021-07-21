@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.14)
 project(Lite)
-add_subdirectory(/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend)
+#add_subdirectory(/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend)
 set(BUILD_LITE "on")
 add_compile_definitions(ENABLE_MSLITE)
 if(TOOLCHAIN_NAME STREQUAL "himix200")

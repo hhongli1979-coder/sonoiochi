@@ -86,6 +86,9 @@ class MS_API MSTensor {
 
   std::shared_ptr<const void> Data() const;
   void *MutableData();
+
+  bool IsConst() const;
+
   size_t DataSize() const;
 
   bool IsDevice() const;

@@ -26,6 +26,7 @@ namespace tensor {
 /// \brief MSTensor defined tensor in MindSpore Lite.
 class MS_API MSTensor {
  public:
+
   /// \brief Constructor of MindSpore Lite MSTensor.
   ///
   /// \return Instance of MindSpore Lite MSTensor.
@@ -117,6 +118,8 @@ class MS_API MSTensor {
 
   /// \brief Set the data of MSTensor.
   virtual void set_data(void *data) = 0;
+
+  virtual bool IsConst() const = 0;
 };
 }  // namespace tensor
 }  // namespace mindspore

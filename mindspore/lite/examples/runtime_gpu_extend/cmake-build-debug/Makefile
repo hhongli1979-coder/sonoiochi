@@ -234,6 +234,33 @@ src/custom_add_kernel.cc.s:
 	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.s
 .PHONY : src/custom_add_kernel.cc.s
 
+src/custom_add_kernel_gpu.o: src/custom_add_kernel_gpu.cc.o
+
+.PHONY : src/custom_add_kernel_gpu.o
+
+# target to build an object file
+src/custom_add_kernel_gpu.cc.o:
+	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o
+.PHONY : src/custom_add_kernel_gpu.cc.o
+
+src/custom_add_kernel_gpu.i: src/custom_add_kernel_gpu.cc.i
+
+.PHONY : src/custom_add_kernel_gpu.i
+
+# target to preprocess a source file
+src/custom_add_kernel_gpu.cc.i:
+	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.i
+.PHONY : src/custom_add_kernel_gpu.cc.i
+
+src/custom_add_kernel_gpu.s: src/custom_add_kernel_gpu.cc.s
+
+.PHONY : src/custom_add_kernel_gpu.s
+
+# target to generate assembly for a file
+src/custom_add_kernel_gpu.cc.s:
+	$(MAKE) -f CMakeFiles/runtime_extend_tutorial.dir/build.make CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.s
+.PHONY : src/custom_add_kernel_gpu.cc.s
+
 src/custom_common.o: src/custom_common.cc.o
 
 .PHONY : src/custom_common.o
@@ -282,6 +309,9 @@ help:
 	@echo "... src/custom_add_kernel.o"
 	@echo "... src/custom_add_kernel.i"
 	@echo "... src/custom_add_kernel.s"
+	@echo "... src/custom_add_kernel_gpu.o"
+	@echo "... src/custom_add_kernel_gpu.i"
+	@echo "... src/custom_add_kernel_gpu.s"
 	@echo "... src/custom_common.o"
 	@echo "... src/custom_common.i"
 	@echo "... src/custom_common.s"

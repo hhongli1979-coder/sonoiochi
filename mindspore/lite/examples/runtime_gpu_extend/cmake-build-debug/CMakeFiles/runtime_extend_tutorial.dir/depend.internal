@@ -56,6 +56,41 @@ CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.o
  ../runtime/include/third_party/flatbuffers/stl_emulation.h
  ../src/custom_common.h
  /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel.cc
+CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o
+ ../cl/arithmetic.cl.inc
+ ../runtime/include/OpenCLRuntimeWrapper.h
+ ../runtime/include/api/allocator.h
+ ../runtime/include/api/context.h
+ ../runtime/include/api/data_type.h
+ ../runtime/include/api/dual_abi_helper.h
+ ../runtime/include/api/format.h
+ ../runtime/include/api/kernel.h
+ ../runtime/include/api/types.h
+ ../runtime/include/errorcode.h
+ ../runtime/include/ir/dtype/type_id.h
+ ../runtime/include/lite_utils.h
+ ../runtime/include/model.h
+ ../runtime/include/ms_tensor.h
+ ../runtime/include/registry/kernel_interface.h
+ ../runtime/include/registry/register_kernel.h
+ ../runtime/include/schema/model_generated.h
+ ../runtime/include/schema/ops_generated.h
+ ../runtime/include/schema/ops_types_generated.h
+ ../runtime/include/third_party/flatbuffers/base.h
+ ../runtime/include/third_party/flatbuffers/flatbuffers.h
+ ../runtime/include/third_party/flatbuffers/stl_emulation.h
+ ../src/custom_common.h
+ /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel_gpu.cc
+ _deps/opencl-clhpp-src/include/CL/cl2.hpp
+ _deps/opencl-headers-src/CL/cl.h
+ _deps/opencl-headers-src/CL/cl_d3d10.h
+ _deps/opencl-headers-src/CL/cl_dx9_media_sharing.h
+ _deps/opencl-headers-src/CL/cl_ext.h
+ _deps/opencl-headers-src/CL/cl_gl.h
+ _deps/opencl-headers-src/CL/cl_gl_ext.h
+ _deps/opencl-headers-src/CL/cl_platform.h
+ _deps/opencl-headers-src/CL/cl_version.h
+ _deps/opencl-headers-src/CL/opencl.h
 CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o
  ../runtime/include/api/data_type.h
  ../runtime/include/api/dual_abi_helper.h

@@ -1,0 +1,3 @@
+repository='external project URL'
+module='http://114.116.244.255:8081/libs/OpenCL-Headers/v2020.12.18.tar.gz;https://github.com/KhronosGroup/OpenCL-Headers/archive/v2020.12.18.tar.gz'
+tag='MD5=ea0296fb79951f43082b742234f26c9a'

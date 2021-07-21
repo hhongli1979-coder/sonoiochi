@@ -105,6 +105,6 @@ std::shared_ptr<Kernel> CustomAddCreator(const std::vector<MSTensor> &inputs, co
                                          const schema::Primitive *primitive, const mindspore::Context *ctx) {
   return std::make_shared<CustomAddKernel>(inputs, outputs, primitive, ctx);
 }
-REGISTER_CUSTOM_KERNEL(CPU, Tutorial, kNumberTypeFloat32, Custom_Add, CustomAddCreator)
+//REGISTER_CUSTOM_KERNEL(CPU, Tutorial, kNumberTypeFloat32, Custom_Add, CustomAddCreator)
 }  // namespace kernel
 }  // namespace mindspore

@@ -27,6 +27,7 @@
 #include "include/api/dual_abi_helper.h"
 
 namespace mindspore {
+
 class MS_API Serialization {
  public:
   inline static Status Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph,

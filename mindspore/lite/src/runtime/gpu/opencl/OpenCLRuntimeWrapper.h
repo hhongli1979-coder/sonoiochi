@@ -23,13 +23,16 @@
 #include <string>
 #include <utility>
 #include <type_traits>
-#include "dtype/type_id.h"
-#include "src/common/log_adapter.h"
-#include "src/runtime/gpu/opencl/opencl_wrapper.h"
-#include "src/runtime/gpu/opencl/opencl_allocator.h"
-#include "schema/gpu_cache_generated.h"
+#include "CL/cl2.hpp"
+#include "include/api/allocator.h"
+//#include "dtype/type_id.h"
+//#include "src/common/log_adapter.h"
+//#include "src/runtime/gpu/opencl/opencl_wrapper.h"
+//#include "src/runtime/gpu/opencl/opencl_allocator.h"
+//#include "schema/gpu_cache_generated.h"
 
 namespace mindspore::lite::opencl {
+enum class MemType : char { BUF, IMG, SHARED };
 
 bool LoadSource(const std::string &program_name, const std::string &source);
 
@@ -53,6 +56,9 @@ bool SyncCommandQueue();
 
 int DeviceMaxWorkGroupSize();
 
+uint64_t GetMaxImage2DWidth();
+uint64_t GetMaxImage2DHeight();
+
 void *Malloc(size_t width, size_t height, size_t cl_dtype, void *data = nullptr);
 
 void *MapBuffer(void *host_ptr, int flags, bool sync = true);
@@ -62,6 +68,10 @@ int UnmapBuffer(void *host_ptr);
 int ReadImage(void *buffer, void *dst_data);
 
 int WriteImage(void *buffer, void *src_data);
+
+std::shared_ptr<Allocator> GetAllocator();
+
+bool GetFp16Enable();
 
 }  // namespace mindspore::lite::opencl
 #endif  // MINDSPORE_LITE_SRC_OPENCL_RUNTIME_WRAPPER_H_

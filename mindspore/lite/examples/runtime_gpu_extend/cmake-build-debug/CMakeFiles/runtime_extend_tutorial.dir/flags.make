@@ -4,7 +4,7 @@
 # compile CXX with /home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++
 CXX_FLAGS = -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -fno-addrsig -Wa,--noexecstack -Wformat -Werror=format-security   -std=c++17 -O0 -fno-limit-debug-info -fno-experimental-isel -g -fPIE  
 
-CXX_DEFINES = 
+CXX_DEFINES = -DENABLE_MSLITE
 
-CXX_INCLUDES = -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include/third_party 
+CXX_INCLUDES = -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-headers-src -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-src/include -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include -I/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/runtime/include/third_party 
 

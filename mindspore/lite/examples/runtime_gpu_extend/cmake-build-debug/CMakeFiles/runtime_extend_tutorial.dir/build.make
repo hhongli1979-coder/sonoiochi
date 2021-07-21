@@ -112,9 +112,22 @@ CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.s"
 	/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android21 --gcc-toolchain=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64 --sysroot=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/sysroot $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel.cc -o CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.s
 
+CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o: CMakeFiles/runtime_extend_tutorial.dir/flags.make
+CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o: ../src/custom_add_kernel_gpu.cc
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building CXX object CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o"
+	/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android21 --gcc-toolchain=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64 --sysroot=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/sysroot  $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -o CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o -c /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel_gpu.cc
+
+CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.i"
+	/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android21 --gcc-toolchain=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64 --sysroot=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/sysroot $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel_gpu.cc > CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.i
+
+CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.s"
+	/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android21 --gcc-toolchain=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64 --sysroot=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/sysroot $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_add_kernel_gpu.cc -o CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.s
+
 CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o: CMakeFiles/runtime_extend_tutorial.dir/flags.make
 CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o: ../src/custom_common.cc
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building CXX object CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o"
 	/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android21 --gcc-toolchain=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64 --sysroot=/home/gongdaguo/tmp/ndk/android-ndk-r20b/toolchains/llvm/prebuilt/linux-x86_64/sysroot  $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -o CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o -c /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/custom_common.cc
 
 CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.i: cmake_force
@@ -131,6 +144,7 @@ runtime_extend_tutorial_OBJECTS = \
 "CMakeFiles/runtime_extend_tutorial.dir/main2.cc.o" \
 "CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_infer.cc.o" \
 "CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.o" \
+"CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o" \
 "CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o"
 
 # External object files for target runtime_extend_tutorial
@@ -140,10 +154,11 @@ runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/main.cc.o
 runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/main2.cc.o
 runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_infer.cc.o
 runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel.cc.o
+runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/src/custom_add_kernel_gpu.cc.o
 runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/src/custom_common.cc.o
 runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/build.make
 runtime_extend_tutorial: CMakeFiles/runtime_extend_tutorial.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Linking CXX executable runtime_extend_tutorial"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Linking CXX executable runtime_extend_tutorial"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/runtime_extend_tutorial.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
