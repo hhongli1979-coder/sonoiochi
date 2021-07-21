@@ -10,7 +10,7 @@ aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src COMMON_SRC3)
 add_library(mslite_proposal SHARED ${COMMON_SRC3})
 target_link_libraries(mslite_proposal ${LINK_LOCAT_LIB})
 
-if(DEFINEND HIMIX_STRIP)
+if(DEFINED HIMIX_STRIP)
     set(NDK_STRIP ${HIMIX_STRIP})
 else()
     set(NDK_STRIP "arm-himix200-linux-strip")
