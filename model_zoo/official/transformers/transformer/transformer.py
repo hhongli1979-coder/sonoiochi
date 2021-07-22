@@ -15,15 +15,15 @@
 """PanguAlpha model"""
 
 import numpy as np
-from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer, Normal, TruncatedNormal
-from mindspore.common.seed import _get_graph_seed
-from mindspore._checkparam import Validator
-from mindspore.nn import Cell
 import logging
 import os
 import math
+from mindspore.common.tensor import Tensor
+from mindspore.common.parameter import Parameter
+from mindspore.common.initializer import initializer
+from mindspore.common.seed import _get_graph_seed
+from mindspore._checkparam import Validator
+from mindspore.nn import Cell
 from mindspore import context
 import mindspore.communication.management as D
 from mindspore.context import ParallelMode

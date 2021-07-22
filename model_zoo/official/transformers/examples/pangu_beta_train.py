@@ -15,7 +15,7 @@ import logging
 def main():
     args = get_args()
     device_num = args.device_num
-    ParallelConfig.set_global_parallel_config(dp=1, mp=8, recompute=False)
+    ParallelConfig.set_global_parallel_config(dp=1, mp=8, recompute=False, stages=2)
     set_parallel_env(config=ParallelConfig)
 
     pangu_config = PanGUBetaConfig(encoder_num_layers=1,
@@ -39,7 +39,11 @@ def main():
     ds = task.get_dataset()
     ds = ds.batch(int(args.batch_size / device_num))
 
-    params = filter_weight_decay_params(pangu.trainable_params(), weight_decay=0.1)
+    if ParallelConfig.pipeline_stage > 1:
+        params = pangu.infer_param_pipeline_stage()
+    else:
+        params = pangu.trainable_params()
+    params = filter_weight_decay_params(params, weight_decay=0.1)
 
     lr = LearningRate(learning_rate=1e-4, end_learning_rate=1e-6,
                       warmup_steps=1000,
