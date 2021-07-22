@@ -23,7 +23,6 @@
 
 namespace mindspore::pynative {
 struct AbsCacheKey {
-  std::string prim_name_;
   size_t prim_hash_value_;
   std::unordered_map<std::string, ValuePtr> prim_attrs_;
 };
@@ -34,10 +33,10 @@ struct AbsCacheKeyHasher {
 
 struct AbsCacheKeyEqual {
   bool operator()(const AbsCacheKey &lk, const AbsCacheKey &rk) const {
-    if (lk.prim_attrs_.size() != rk.prim_attrs_.size()) {
+    if (lk.prim_hash_value_ != rk.prim_hash_value_) {
       return false;
     }
-    if (lk.prim_name_ != rk.prim_name_) {
+    if (lk.prim_attrs_.size() != rk.prim_attrs_.size()) {
       return false;
     }
 
@@ -66,5 +65,20 @@ struct PrimAbsInfo {
 using AbstractListMap = std::unordered_map<abstract::AbstractBasePtrList, PrimAbsInfo,
                                            abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
 using PrimAbsCache = std::unordered_map<AbsCacheKey, AbstractListMap, AbsCacheKeyHasher, AbsCacheKeyEqual>;
+
+// Used for id
+struct PyObjectHasher {
+  size_t operator()(const py::handle &key) const { return hash(key); }
+};
+
+struct PyObjectEqual {
+  bool operator()(const py::handle &p1, const py::handle &p2) const {
+    if (p1.ptr() == p2.ptr()) {
+      return true;
+    }
+    return p1 == p2;
+  }
+};
+using PyObjectIdCache = std::unordered_map<py::handle, std::string, PyObjectHasher, PyObjectEqual>;
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_ABS_CACHE_H
