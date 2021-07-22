@@ -323,6 +323,9 @@ bool Conv2D(const LiteMat &src, const LiteMat &kernel, LiteMat &dst, LDataType d
   if (dst.IsEmpty() || dst.width_ != src.width_ || dst.height_ != src.height_ || dst.channel_ != src.channel_ ||
       dst.data_type_ != dst_type) {
     dst.Init(src.width_, src.height_, src.channel_, dst_type);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   }
 
   if (src.data_type_ == LDataType::UINT8 && dst.data_type_ == LDataType::UINT8) {
@@ -349,6 +352,9 @@ bool ConvRowCol(const LiteMat &src, const LiteMat &kx, const LiteMat &ky, LiteMa
   if (dst.IsEmpty() || dst.width_ != src.width_ || dst.height_ != src.height_ || dst.channel_ != src.channel_ ||
       dst.data_type_ != dst_type) {
     dst.Init(src.width_, src.height_, src.channel_, dst_type);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   }
 
   LiteMat mid;
@@ -368,6 +374,9 @@ bool ResizeBilinear(const LiteMat &src, LiteMat &dst, int dst_w, int dst_h) {
   }
   if (dst.IsEmpty()) {
     (void)dst.Init(dst_w, dst_h, src.channel_, LDataType::UINT8);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   } else if (dst.height_ != dst_h || dst.width_ != dst_w || dst.channel_ != src.channel_) {
     return false;
   } else if (dst.data_type_ != LDataType::UINT8) {
@@ -390,6 +399,9 @@ bool ResizeBilinear(const LiteMat &src, LiteMat &dst, int dst_w, int dst_h) {
 static bool ConvertBGR(const unsigned char *data, LDataType data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
     mat.Init(w, h, 3, LDataType::UINT8);
+    if (mat.IsEmpty()) {
+      return false;
+    }
     unsigned char *dst_ptr = mat;
     (void)memcpy(dst_ptr, data, w * h * 3 * sizeof(unsigned char));
   } else {
@@ -401,6 +413,9 @@ static bool ConvertBGR(const unsigned char *data, LDataType data_type, int w, in
 static bool ConvertRGBAToBGR(const unsigned char *data, LDataType data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
     mat.Init(w, h, 3, LDataType::UINT8);
+    if (mat.IsEmpty()) {
+      return false;
+    }
     unsigned char *ptr = mat;
     const unsigned char *data_ptr = data;
     for (int y = 0; y < h; y++) {
@@ -421,6 +436,9 @@ static bool ConvertRGBAToBGR(const unsigned char *data, LDataType data_type, int
 static bool ConvertRGBAToRGB(const unsigned char *data, LDataType data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
     mat.Init(w, h, 3, LDataType::UINT8);
+    if (mat.IsEmpty()) {
+      return false;
+    }
     unsigned char *ptr = mat;
     const unsigned char *data_ptr = data;
     for (int y = 0; y < h; y++) {
@@ -444,6 +462,9 @@ static bool ConvertYUV420SPToBGR(const uint8_t *data, LDataType data_type, bool 
   }
   if (data_type == LDataType::UINT8) {
     mat.Init(w, h, 3, LDataType::UINT8);
+    if (mat.IsEmpty()) {
+      return false;
+    }
     const uint8_t *y_ptr = data;
     const uint8_t *uv_ptr = y_ptr + w * h;
     uint8_t *bgr_ptr = mat;
@@ -571,6 +592,9 @@ bool ConvertTo(const LiteMat &src, LiteMat &dst, double scale) {
 
   if (dst.IsEmpty()) {
     dst.Init(src.width_, src.height_, src.channel_, LDataType::FLOAT32);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   } else if (src.width_ != dst.width_ || src.height_ != dst.height_ || src.channel_ != dst.channel_) {
     return false;
   } else if (dst.data_type_ != LDataType::FLOAT32) {
@@ -628,6 +652,9 @@ static bool CropInternal(const LiteMat &src, LiteMat &dst, int x, int y, int w, 
   int dst_c = src.channel_;
   if (dst.IsEmpty()) {
     dst.Init(dst_w, dst_h, dst_c, src.data_type_);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   } else if (dst.height_ != h || dst.width_ != w || dst.channel_ != src.channel_) {
     return false;
   } else if (dst.data_type_ != src.data_type_) {
@@ -635,10 +662,11 @@ static bool CropInternal(const LiteMat &src, LiteMat &dst, int x, int y, int w, 
   }
   const T *src_start_p = src;
   T *dst_start_p = dst;
+  uint32_t length = dst_w * dst_c * sizeof(T);
   for (int i_h = 0; i_h < dst_h; i_h++) {
     const T *src_index_p = src_start_p + (y + i_h) * src.width_ * dst_c + x * dst_c;
     T *dst_index_p = dst_start_p + i_h * dst_w * dst_c;
-    (void)memcpy(dst_index_p, src_index_p, dst_w * dst_c * sizeof(T));
+    (void)memcpy(dst_index_p, src_index_p, length);
   }
   return true;
 }
@@ -703,6 +731,9 @@ static bool CheckMeanAndStd(const LiteMat &src, LiteMat &dst, int channel, const
   }
   if (dst.IsEmpty()) {
     dst.Init(src.width_, src.height_, src.channel_, LDataType::FLOAT32);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   } else if (dst.height_ != src.height_ || dst.width_ != src.width_ || dst.channel_ != src.channel_) {
     return false;
   } else if (dst.data_type_ != LDataType::FLOAT32) {
@@ -778,20 +809,20 @@ static void PadWithConstant(const LiteMat &src, LiteMat &dst, const int top, con
   uint8_t *dst_ptr = reinterpret_cast<uint8_t *>(dst.data_ptr_);
   uint8_t *src_ptr = reinterpret_cast<uint8_t *>(src.data_ptr_);
   for (int i = 0; i < top; i++) {
-    memcpy(dst_ptr + i * dst_step, const_ptr, dst_step);
+    (void)memcpy(dst_ptr + i * dst_step, const_ptr, dst_step);
   }
 
   int left_size = left * dst.channel_ * dst.elem_size_;
   int right_size = right * dst.channel_ * dst.elem_size_;
   uint8_t *dst_raw_data = dst_ptr + top * dst_step + left_size;
   for (int i = 0; i < src.height_; i++, dst_raw_data += dst_step, src_ptr += src_step) {
-    memcpy(dst_raw_data, src_ptr, src_step);
-    memcpy(dst_raw_data - left_size, const_ptr, left_size);
-    memcpy(dst_raw_data + src_step, const_ptr, right_size);
+    (void)memcpy(dst_raw_data, src_ptr, src_step);
+    (void)memcpy(dst_raw_data - left_size, const_ptr, left_size);
+    (void)memcpy(dst_raw_data + src_step, const_ptr, right_size);
   }
 
   for (int i = dst.height_ - bottom; i < dst.height_; i++) {
-    memcpy(dst_ptr + i * dst_step, const_ptr, dst_step);
+    (void)memcpy(dst_ptr + i * dst_step, const_ptr, dst_step);
   }
 }
 
@@ -816,8 +847,8 @@ static void PadImplement(const LiteMat &src, LiteMat &dst, const int top, const 
   uint8_t *src_data_ptr = reinterpret_cast<uint8_t *>(src.data_ptr_);
   uint8_t *dst_data_ptr = reinterpret_cast<uint8_t *>(dst.data_ptr_);
   for (int i = 0; i < src.height_; i++) {
-    memcpy(dst_data_ptr + (i + top) * dst.steps_[0] + left * dst.steps_[1], src_data_ptr + i * src.steps_[0],
-           src.steps_[0]);
+    (void)memcpy(dst_data_ptr + (i + top) * dst.steps_[0] + left * dst.steps_[1], src_data_ptr + i * src.steps_[0],
+                 src.steps_[0]);
   }
 
   const T *src_ptr = src;
@@ -854,6 +885,9 @@ bool ExtractChannel(LiteMat &src, LiteMat &dst, int col) {
     if (dst.IsEmpty() || dst.width_ != src.width_ || dst.height_ != src.height_ || dst.channel_ != 1 ||
         dst.data_type_ != src.data_type_) {
       dst.Init(src.width_, src.height_, 1, src.data_type_);
+      if (dst.IsEmpty()) {
+        return false;
+      }
     }
   }
 
@@ -873,6 +907,9 @@ bool Split(const LiteMat &src, std::vector<LiteMat> &mv) {
     for (int c = 0; c < src.channel_; c++) {
       LiteMat dst;
       (void)dst.Init(src.width_, src.height_, 1, src.data_type_);
+      if (dst.IsEmpty()) {
+        return false;
+      }
       float *dst_start_p = dst;
       for (int h = 0; h < src.height_; h++) {
         uint32_t src_start = h * src.width_ * src.channel_;
@@ -891,6 +928,9 @@ bool Split(const LiteMat &src, std::vector<LiteMat> &mv) {
     for (int c = 0; c < src.channel_; c++) {
       LiteMat dst;
       (void)dst.Init(src.width_, src.height_, 1, src.data_type_);
+      if (dst.IsEmpty()) {
+        return false;
+      }
       uint8_t *dst_start_p = dst;
       for (int h = 0; h < src.height_; h++) {
         uint32_t src_start = h * src.width_ * src.channel_;
@@ -948,6 +988,9 @@ bool Merge(const std::vector<LiteMat> &mv, LiteMat &dst) {
   if (dst.IsEmpty() || dst.width_ != width || dst.height_ != height || dst.channel_ != channel ||
       dst.data_type_ != data_type) {
     dst.Init(width, height, channel, data_type);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   }
 
   if (dst.data_type_ == LDataType::FLOAT32) {
@@ -972,6 +1015,9 @@ bool Pad(const LiteMat &src, LiteMat &dst, int top, int bottom, int left, int ri
   int dst_height = src.height_ + top + bottom;
   if (dst.IsEmpty()) {
     dst.Init(dst_width, dst_height, src.channel_, src.data_type_);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   } else if (dst.width_ != dst_width || dst.height_ != dst_height || src.channel_ != dst.channel_) {
     return false;
   } else if (src.data_type_ != dst.data_type_) {
@@ -1123,6 +1169,9 @@ bool ImplementAffine(LiteMat &src, LiteMat &out_img, const double M[6], std::vec
   IM[5] = b2;
   if (out_img.IsEmpty()) {
     out_img.Init(dsize[0], dsize[1], sizeof(Pixel_Type), src.data_type_);
+    if (out_img.IsEmpty()) {
+      return false;
+    }
   } else if (out_img.height_ != dsize[1] || out_img.width_ != dsize[0] || out_img.channel_ != src.channel_) {
     return false;
   } else if (out_img.data_type_ != src.data_type_) {
@@ -1192,6 +1241,9 @@ inline void RotationMatrix2DImpl(float x, float y, double angle, double scale, L
 
 bool GetRotationMatrix2D(float x, float y, double angle, double scale, LiteMat &M) {
   M.Init(3, 2, LDataType(LDataType::DOUBLE));
+  if (M.IsEmpty()) {
+    return false;
+  }
   RotationMatrix2DImpl(x, y, angle, scale, M);
   return true;
 }
@@ -1202,6 +1254,9 @@ bool TransposeImpl(const LiteMat &src, LiteMat &dst) {
   int n = src.height_;
 
   dst.Init(n, m, src.data_type_);
+  if (dst.IsEmpty()) {
+    return false;
+  }
   for (int i = 0; i < m; i++) {
     for (int j = 0; j < n; j++) {
       dst.ptr<T>(i)[j] = src.ptr<T>(j)[i];
@@ -1506,6 +1561,9 @@ bool GetPerspectiveTransform(std::vector<Point> src_point, std::vector<Point> ds
   }
 
   M.Init(3, 3, LDataType(LDataType::DOUBLE));
+  if (M.IsEmpty()) {
+    return false;
+  }
   LiteMat dst(1, 8, M.data_ptr_, LDataType(LDataType::DOUBLE));
 
   GetPerspectiveTransformImpl(src1, src2, dst);
@@ -1594,6 +1652,9 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
 
   GetAffineTransformImpl(src1, src2);
   M.Init(3, 2, 1, LDataType(LDataType::DOUBLE));
+  if (M.IsEmpty()) {
+    return false;
+  }
   for (int i = 0; i < M.height_; i++) {
     for (int j = 0; j < M.width_; j++) {
       M.ptr<double>(i)[j] = src2.ptr<double>(i * M.width_ + j)[0];
@@ -1609,6 +1670,9 @@ bool ConvertRgbToBgr(const LiteMat &src, LDataType data_type, int w, int h, Lite
     }
     if (mat.IsEmpty()) {
       mat.Init(w, h, 3, LDataType::UINT8);
+      if (mat.IsEmpty()) {
+        return false;
+      }
     }
     if (mat.channel_ != 3) {
       return false;
@@ -1641,6 +1705,9 @@ bool ConvertRgbToGray(const LiteMat &src, LDataType data_type, int w, int h, Lit
     }
     if (mat.IsEmpty()) {
       mat.Init(w, h, 1, LDataType::UINT8);
+      if (mat.IsEmpty()) {
+        return false;
+      }
     }
     if (mat.channel_ != 1) {
       return false;
@@ -1906,6 +1973,9 @@ bool ResizePreserveARWithFiller(LiteMat &src, LiteMat &dst, int h, int w, float 
   }
   if (dst.IsEmpty()) {
     dst.Init(w, h, src.channel_, LDataType::FLOAT32);
+    if (dst.IsEmpty()) {
+      return false;
+    }
   }
 
   float varM[2][3] = {{1.0, 0, 0}, {0, 1.0, 0}};

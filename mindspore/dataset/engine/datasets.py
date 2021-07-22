@@ -2504,11 +2504,13 @@ class _PythonCallable:
                     return r
                 except multiprocessing.TimeoutError:
                     continue
-                except KeyboardInterrupt:
+                except (KeyboardInterrupt, InterruptedError) as e:
                     _set_iterator_cleanup()
                     self.pool.close()
                     self.pool.join()
-                    raise Exception("Multiprocess MapOp worker receives KeyboardInterrupt.")
+                    if isinstance(e, KeyboardInterrupt):
+                        raise Exception("Multiprocess MapOp worker receives KeyboardInterrupt.")
+                    return self.py_callable(*args)
             return (None,)
         # Invoke original Python callable in master process in case the pool is gone.
         return self.py_callable(*args)
@@ -3695,12 +3697,14 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
         # Fetch index, block
         try:
             idx = idx_queue.get(timeout=1)
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, InterruptedError) as e:
             if is_multiprocessing:
                 eof.set()
                 idx_queue.cancel_join_thread()
                 result_queue.cancel_join_thread()
-            raise Exception("Generator worker receives KeyboardInterrupt.")
+            if isinstance(e, KeyboardInterrupt):
+                raise Exception("Generator worker receives KeyboardInterrupt.")
+            return
         except queue.Empty:
             if eof.is_set():
                 if is_multiprocessing:
@@ -3728,12 +3732,14 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
         while True:
             try:
                 result_queue.put(result, timeout=5)
-            except KeyboardInterrupt:
+            except (KeyboardInterrupt, InterruptedError) as e:
                 if is_multiprocessing:
                     eof.set()
                     idx_queue.cancel_join_thread()
                     result_queue.cancel_join_thread()
-                raise Exception("Generator worker receives KeyboardInterrupt.")
+                if isinstance(e, KeyboardInterrupt):
+                    raise Exception("Generator worker receives KeyboardInterrupt.")
+                return
             except queue.Full:
                 if eof.is_set():
                     if is_multiprocessing:

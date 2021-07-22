@@ -202,14 +202,10 @@ def check_wordpiece_tokenizer(method):
             parse_user_args(method, *args, **kwargs)
         if vocab is None:
             raise ValueError("vocab is not provided.")
-        if not isinstance(vocab, cde.Vocab):
-            raise TypeError("Wrong input type for vocab, should be Vocab object.")
-        if not isinstance(suffix_indicator, str):
-            raise TypeError("Wrong input type for suffix_indicator, should be string.")
-        if not isinstance(unknown_token, str):
-            raise TypeError("Wrong input type for unknown_token, should be string.")
-        if not isinstance(with_offsets, bool):
-            raise TypeError("Wrong input type for with_offsets, should be boolean.")
+        type_check(vocab, (cde.Vocab,), "vocab")
+        type_check(suffix_indicator, (str,), "suffix_indicator")
+        type_check(unknown_token, (str,), "unknown_token")
+        type_check(with_offsets, (bool,), "with_offsets")
         check_uint32(max_bytes_per_token)
         return method(self, *args, **kwargs)
 
