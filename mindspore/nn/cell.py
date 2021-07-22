@@ -615,9 +615,15 @@ class Cell(Cell_):
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
 
-        assert self._construct_inputs_num > 0
-        assert self._construct_inputs_names[0] == 'self'
-        assert self._construct_inputs_num - 1 <= len(self._construct_inputs_names)
+        if self._construct_inputs_num <= 0:
+            raise ValueError(f"construct_inputs_num must be greater than 0, but got {self._construct_inputs_num}")
+        if self._construct_inputs_names[0] != 'self':
+            raise ValueError(f"construct_inputs_names[0] must be self, but got {self._construct_inputs_names[0] }")
+        if self._construct_inputs_names - 1 > len(self._construct_inputs_names):
+            raise ValueError(f"construct_inputs_names - 1 must be less than or equal to \
+                len(self._construct_inputs_names), but got construct_inputs_names - 1 is \
+                    {self._construct_inputs_names - 1}, len(self._construct_inputs_names) is \
+                    {len(self._construct_inputs_names)}")
         self._construct_inputs_names = self._construct_inputs_names[1:self._construct_inputs_num]
         self._construct_inputs_num = self._construct_inputs_num - 1
 
