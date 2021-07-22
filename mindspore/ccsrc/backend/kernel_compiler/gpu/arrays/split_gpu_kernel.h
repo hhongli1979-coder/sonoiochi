@@ -119,7 +119,12 @@ class SplitGpuFwdKernel : public GpuKernel {
  private:
   bool CheckParam(const CNodePtr &kernel_node) {
     auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    ShapeVector input_shape;
+    if (AnfAlgo::IsDynamicShape(kernel_node)) {
+      input_shape = AnfAlgo::GetInputMaxShape(kernel_node, 0);
+    } else {
+      input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    }
     int dims = SizeToInt(input_shape.size());
     int output_num = SizeToInt(AnfAlgo::GetOutputTensorNum(kernel_node));
 
