@@ -83,16 +83,6 @@ bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_
   return false;
 }
 
-void KernelRuntime::AssignMemory(session::KernelGraph *graph) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetDynamicMemory();
-  AssignStaticMemory(graph);
-  AssignDynamicMemory(graph);
-  UpdateRefNodeOutputMem(graph);
-}
-
 void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &input_tensors,
                                       session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -152,12 +142,6 @@ bool KernelRuntime::DumpDataEnabledIteration() {
     return true;
   }
   return false;
-}
-
-void KernelRuntime::AssignStaticMemory(session::KernelGraph *graph) {
-  AssignStaticMemoryInput(graph);
-  AssignStaticMemoryValueNode(graph);
-  AssignStaticMemoryOutput(graph);
 }
 
 void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> &input_tensors,
@@ -1113,6 +1097,203 @@ bool KernelRuntime::LaunchKernels(const session::KernelGraph *graph) {
 
 void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
+}
+
+void KernelRuntime::ClearOutputAddress(const std::vector<AnfNodePtr> &inputs,
+                                       const std::unordered_set<ValueNodePtr> &value_nodes,
+                                       const std::vector<CNodePtr> &execution_order) {
+  // clear input parameter output address.
+  for (const auto &input_node : inputs) {
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (!input_node->isa<Parameter>()) {
+      continue;
+    }
+    auto parameter = input_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    parameter->DecreaseUsedGraphCount();
+    // Only the parameter has no graph used, then clear the output address.
+    if (parameter->used_graph_count() != 0) {
+      continue;
+    }
+    size_t output_num = AnfAlgo::GetOutputTensorNum(input_node);
+    for (size_t index = 0; index < output_num; ++index) {
+      if (!AnfAlgo::OutputAddrExist(input_node, index)) {
+        continue;
+      }
+      AnfAlgo::SetOutputAddr(nullptr, index, input_node.get());
+    }
+  }
+  // clear input value node output address.
+  for (const auto &value_node : value_nodes) {
+    if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
+      continue;
+    }
+    AnfAlgo::SetOutputAddr(nullptr, 0, value_node.get());
+  }
+  // clear cnode output address.
+  for (const auto &cnode : execution_order) {
+    size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
+    for (size_t index = 0; index < output_num; ++index) {
+      if (!AnfAlgo::OutputAddrExist(cnode, index)) {
+        continue;
+      }
+      AnfAlgo::SetOutputAddr(nullptr, index, cnode.get());
+    }
+  }
+}
+
+void KernelRuntime::InitKernelRefCount(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MemReuseUtilPtr mem_reuse_util_ptr = std::make_shared<memreuse::MemReuseUtil>();
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr);
+  // Init the kernel reference count.
+  if (!mem_reuse_util_ptr->InitDynamicKernelRef(graph)) {
+    MS_LOG(EXCEPTION) << "Init kernel reference count failed";
+  }
+  mem_reuse_util_ptr->SetRefNodeOutputRefCount();
+  mem_reuse_util_ptr->SetKernelDefMap();
+  mem_reuse_util_ptr->SetReuseRefCount();
+  // Can't free the device address of graph output, so set the reference count of graph output specially.
+  mem_reuse_util_ptr->SetGraphOutputRefCount();
+  // Can't free the device address of summary nodes, so set the reference count of summary nodes specially.
+  mem_reuse_util_ptr->SetSummaryNodesRefCount();
+  auto graph_id = graph->graph_id();
+  mem_reuse_util_map_[graph_id] = mem_reuse_util_ptr;
+}
+
+/* TODO swap
+void KernelRuntime::InitMemorySwapInfo(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  GPUMemCopyManagerPtr gpu_mem_copy_manager = std::make_shared<GPUMemCopyManager>();
+  MS_EXCEPTION_IF_NULL(gpu_mem_copy_manager);
+  MemSwapManagerPtr mem_swap_manager = std::make_shared<MemSwapManager>(gpu_mem_copy_manager);
+  MS_EXCEPTION_IF_NULL(mem_swap_manager);
+  auto graph_id = graph->graph_id();
+  mem_swap_map_[graph_id] = mem_swap_manager;
+  is_first_step_map_[graph_id] = true;
+}
+*/
+
+void KernelRuntime::InitKernelOutputAddress(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto output_sizes = kernel_mod->GetOutputSizeList();
+    for (size_t i = 0; i < output_sizes.size(); ++i) {
+      if (AnfAlgo::OutputAddrExist(kernel, i)) {
+        continue;
+      }
+      std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
+      auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
+      auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
+      AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
+    }
+  }
+}
+
+void KernelRuntime::InitKernelWorkspaceAddress(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
+    for (size_t i = 0; i < workspace_sizes.size(); ++i) {
+      auto device_address = CreateDeviceAddress(nullptr, workspace_sizes[i], "", kTypeUnknown);
+      AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());
+    }
+  }
+}
+
+void KernelRuntime::SaveGraphOutputNode(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto graph_id = graph->graph_id();
+  const auto &output_nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
+  for (const auto &node : output_nodes) {
+    graph_output_map_[graph_id].insert(node);
+  }
+}
+
+void KernelRuntime::AllocCommunicationOpDynamicRes(const session::KernelGraph *graph) {
+  if (is_alloc_communication_res_[graph->graph_id()]) {
+    return;
+  }
+  is_alloc_communication_res_[graph->graph_id()] = true;
+
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &kernels = graph->execution_order();
+  for (auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::IsCommunicationOp(kernel) && AnfAlgo::GetCNodeName(kernel) != kHcomSendOpName &&
+        AnfAlgo::GetCNodeName(kernel) != kReceiveOpName) {
+      AllocCommunicationOpInputDynamicRes(kernel);
+    }
+  }
+}
+
+void KernelRuntime::AllocCommunicationOpInputDynamicRes(const mindspore::AnfNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  bool is_need_alloc_memory = false;
+  bool is_need_free_memory = false;
+  size_t total_size = 0;
+  std::vector<size_t> size_list;
+  DeviceAddressPtrList addr_list;
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto intput_sizes = kernel_mod->GetInputSizeList();
+  for (size_t i = 0; i < intput_sizes.size(); ++i) {
+    DeviceAddressPtr device_address;
+    // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+    // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
+    device_address = GetPrevNodeMutableOutputAddr(kernel, i, !mem_reuse_util_->is_all_nop_node());
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->ptr_ == nullptr) {
+      is_need_alloc_memory = true;
+    } else {
+      is_need_free_memory = true;
+    }
+    total_size += intput_sizes[i];
+    size_list.emplace_back(intput_sizes[i]);
+    addr_list.emplace_back(device_address);
+  }
+  AllocCommunicationOpMemory(is_need_alloc_memory, is_need_free_memory, addr_list, total_size, size_list);
+}
+
+void KernelRuntime::AllocCommunicationOpOutputDynamicRes(const mindspore::AnfNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  bool is_need_alloc_memory = false;
+  bool is_need_free_memory = false;
+  size_t total_size = 0;
+  std::vector<size_t> size_list;
+  DeviceAddressPtrList addr_list;
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto output_sizes = kernel_mod->GetOutputSizeList();
+  for (size_t i = 0; i < output_sizes.size(); ++i) {
+    auto device_address = GetMutableOutputAddr(kernel, i, false);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->ptr_ == nullptr) {
+      is_need_alloc_memory = true;
+    } else {
+      is_need_free_memory = true;
+    }
+    total_size += output_sizes[i];
+    size_list.emplace_back(output_sizes[i]);
+    addr_list.emplace_back(device_address);
+  }
+  AllocCommunicationOpMemory(is_need_alloc_memory, is_need_free_memory, addr_list, total_size, size_list);
+}
+
+void KernelRuntime::AllocCommunicationOpMemory(bool is_need_alloc_memory, bool, const DeviceAddressPtrList addr_list,
+                                                  size_t total_size, std::vector<size_t> size_list) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  auto ret = mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Malloc device memory failed.";
+  }
 }
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))

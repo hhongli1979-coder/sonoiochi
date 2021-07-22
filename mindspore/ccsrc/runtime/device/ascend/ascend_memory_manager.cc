@@ -201,6 +201,35 @@ uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
   uint8_t *base_ptr = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
   return base_ptr + kMemAlignSize;
 }
+
+std::vector<void *> AscendMemoryManager::MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) {
+  return AscendMemoryPool::GetInstance().AllocContinuousTensorMem(total_size, size_list);
+}
+
+bool AscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList addr_list, size_t total_size,
+                                                      std::vector<size_t> size_list) {
+  auto device_ptr_list = MallocContinuousMemFromMemPool(total_size, size_list);
+  if (device_ptr_list.size() == 0) {
+    return false;
+  }
+  if (addr_list.size() != device_ptr_list.size()) {
+    MS_LOG(EXCEPTION) << "The size of device list is not equal to the size of address list.";
+  }
+  for (size_t i = 0; i < addr_list.size(); i++) {
+    MS_EXCEPTION_IF_NULL(addr_list[i]);
+    auto old_addr = addr_list[i]->ptr_;
+    auto new_addr = device_ptr_list[i];
+    MS_EXCEPTION_IF_NULL(new_addr);
+    if (old_addr != nullptr) {
+      rtMemcpy(new_addr, size_list[i], old_addr, size_list[i], RT_MEMCPY_DEVICE_TO_DEVICE);
+      FreeMemFromMemPool(old_addr);
+    }
+    addr_list[i]->ptr_ = new_addr;
+    addr_list[i]->size_ = size_list[i];
+    addr_list[i]->from_mem_pool_ = true;
+  }
+  return true;
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

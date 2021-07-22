@@ -25,6 +25,7 @@
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
 #include "utils/convert_utils.h"
+#include "backend/optimizer/mem_reuse/mem_reuse.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -47,6 +48,7 @@ namespace mindspore {
 class Debugger;
 #endif
 namespace device {
+using mindspore::memreuse::MemReuseUtilPtr;
 class KernelRuntime {
  public:
   KernelRuntime() = default;
@@ -55,6 +57,7 @@ class KernelRuntime {
   virtual uint32_t GetRankId() { MS_LOG(EXCEPTION) << "Not Implement"; }
   virtual uint32_t GetRankSize() { MS_LOG(EXCEPTION) << "Not Implement"; }
   virtual void AssignMemory(session::KernelGraph *graph);
+  virtual void AssignMemory(session::KernelGraph *graph) {}
   void RunOpAssignMemory(const std::vector<tensor::TensorPtr> &input_tensors, session::KernelGraph *graph);
   void RunOpClearMemory(const session::KernelGraph *graph) const;
   static bool DumpDataEnabled();
@@ -114,10 +117,10 @@ class KernelRuntime {
   virtual bool NodeOutputDeviceAddressExist(const AnfNodePtr &node, size_t index);
   virtual bool KernelMemNotReuse(const AnfNodePtr &node);
 
-  void AssignStaticMemory(session::KernelGraph *graph);
   void AssignDynamicMemory(session::KernelGraph *graph);
   void AssignNodeOutputMem(MemType type, const AnfNodePtr &node, int index);
   void AssignWorkSpaceMem(MemType type, const AnfNodePtr &node);
+  void AssignStaticMemoryOutput(const session::KernelGraph *graph);
 
   void UpdateRefNodeOutputMem(const session::KernelGraph *graph);
 
@@ -131,8 +134,29 @@ class KernelRuntime {
 
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
 
+  void InitKernelRefCount(const session::KernelGraph *graph);
+  // TODO swap void InitMemorySwapInfo(const session::KernelGraph *graph);
+  void InitKernelOutputAddress(const session::KernelGraph *graph);
+  void InitKernelWorkspaceAddress(const session::KernelGraph *graph);
+  void SaveGraphOutputNode(const session::KernelGraph *graph);
+  void AllocCommunicationOpDynamicRes(const session::KernelGraph *graph);
+  void AllocCommunicationOpInputDynamicRes(const mindspore::AnfNodePtr &kernel);
+  void AllocCommunicationOpOutputDynamicRes(const mindspore::AnfNodePtr &kernel);
+  void AllocCommunicationOpMemory(bool is_need_alloc_memory, bool is_need_free_memory,
+                                  const DeviceAddressPtrList addr_list, size_t total_size,
+                                  std::vector<size_t> size_list);
+
+  virtual DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) {
+    return AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
+  }
+  virtual DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) {
+    return AnfAlgo::GetMutableOutputAddr(node, i, visit_nop_node);
+  }
+  virtual session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i) {
+    return AnfAlgo::GetPrevNodeOutput(node, i);
+  }
+
  private:
-  void AssignStaticMemoryOutput(const session::KernelGraph *graph);
   bool LaunchKernelMod(const session::KernelGraph &graph);
   void LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &run_events, size_t index);
   void DebugStreamSync(const CNodePtr &kernel);
@@ -164,6 +188,10 @@ class KernelRuntime {
   std::map<uint32_t,
            std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>>
     graph_kernel_events_map_;
+  std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
+  std::unordered_map<uint32_t, std::set<AnfNodePtr>> graph_output_map_;
+  MemReuseUtilPtr mem_reuse_util_{nullptr};
+  std::unordered_map<uint32_t, bool> is_alloc_communication_res_;
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;
 }  // namespace device

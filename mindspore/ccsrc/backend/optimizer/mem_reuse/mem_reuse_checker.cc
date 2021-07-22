@@ -154,7 +154,7 @@ std::string MemReuseChecker::GetSplitName(const std::string &scope_name) const {
 }
 
 void MemReuseChecker::CheckMemReuseIR(const KernelRefCountPtrList &total_refs_list,
-                                      const KernelDefPtrMaps &kernel_def_ptr_list, const KernelGraph *graph) {
+                                      const KernelDefPtrMap &kernel_def_ptr_map, const KernelGraph *graph) {
   total_ori_static_size_ = CalculOriStatic(graph);
   total_ori_input_size_ = CalculOriInput(graph);
   total_ori_value_size_ = CalculOriValue(graph);
@@ -182,8 +182,8 @@ void MemReuseChecker::CheckMemReuseIR(const KernelRefCountPtrList &total_refs_li
   }
   ofs << "kernel_def exc_order:\n";
   int def_idx = 0;
-  for (auto &def : kernel_def_ptr_list) {
-    ExportMemOpIr(def.get(), ofs, def_idx);
+  for (auto &def : kernel_def_ptr_map) {
+    ExportMemOpIr(def.second.get(), ofs, def_idx);
     def_idx++;
   }
   ofs.close();
@@ -246,19 +246,15 @@ void MemReuseChecker::ExportMemOpIr(const KernelDef *def, std::ofstream &ofs, in
   std::string split_name = GetSplitName(scope_name);
   ofs << "$" << def_idx << "\t" << split_name << "\t" << static_cast<int>(def->type_) << "\t";
   ofs << "inputs[";
-  for (auto &in : def->inputs_) {
-    for (auto &in_ref : in.second) {
-      ofs << "%" << in_ref->index_ << "T"
-          << ",";
-    }
+  for (auto &in_ref : def->inputs_) {
+    ofs << "%" << in_ref->index_ << "T"
+    << ",";
   }
   ofs << "]";
   ofs << "\toutpus[";
-  for (auto &ou : def->outputs_) {
-    for (auto &ou_ref : ou.second) {
-      ofs << "%" << ou_ref->index_ << "T"
-          << ",";
-    }
+  for (auto &ou_ref : def->outputs_) {
+    ofs << "%" << ou_ref->index_ << "T"
+    << ",";
   }
   ofs << "]";
   ofs << "\tstreamID["
@@ -345,19 +341,13 @@ void MemReuseChecker::ExportNormalOpIr(const std::vector<CNodePtr> &cnodes) {
 
 void MemReuseChecker::SetTesnorFromAndToInfo(const KernelDef *op_def) {
   auto split_name = GetSplitName(op_def->scope_full_name());
-  for (auto &in : op_def->inputs_) {
-    auto in_tensors = in.second;
-    for (auto &tensor : in_tensors) {
-      auto indx = tensor->index_;
-      tensor_to_[indx].push_back(split_name);
-    }
+  for (auto &in_tensors : op_def->inputs_) {
+    auto indx = in_tensors->index_;
+    tensor_to_[indx].push_back(split_name);
   }
-  for (auto &ou : op_def->outputs_) {
-    auto ou_tensors = ou.second;
-    for (auto &tensor : ou_tensors) {
-      auto indx = tensor->index_;
-      tensor_from_[indx].push_back(split_name);
-    }
+  for (auto &ou_tensors : op_def->outputs_) {
+    auto indx = ou_tensors->index_;
+    tensor_from_[indx].push_back(split_name);
   }
 }
 

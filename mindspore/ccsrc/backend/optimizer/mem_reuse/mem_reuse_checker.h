@@ -38,7 +38,7 @@ class MemReuseChecker {
   void CheckWorkSpace(const std::vector<size_t> &max_list);
   void CheckOutRef(const KernelRefs &kernel_refs, const CNodePtr &c_node, size_t output_idx);
   bool CheckGraphOutputAssigned(const session::KernelGraph *graph);
-  void CheckMemReuseIR(const KernelRefCountPtrList &total_refs_list, const KernelDefPtrMaps &kernel_def_ptr_list,
+  void CheckMemReuseIR(const KernelRefCountPtrList &total_refs_list, const KernelDefPtrMap &kernel_def_ptr_map,
                        const KernelGraph *graph);
   int64_t CalculOriStatic(const KernelGraph *graph) const;
   int64_t CalculOriInput(const KernelGraph *graph) const;

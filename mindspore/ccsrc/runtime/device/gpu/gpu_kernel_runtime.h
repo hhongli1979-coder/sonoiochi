@@ -29,7 +29,6 @@
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/optimizer/mem_reuse/mem_swap_manager.h"
-#include "backend/optimizer/mem_reuse/mem_reuse.h"
 
 namespace mindspore {
 namespace device {
@@ -61,6 +60,10 @@ class GPUKernelRuntime : public KernelRuntime {
   bool SyncStream() override;
   bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) override;
 
+  DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) override;
+  DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) override;
+  session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i) override;
+
  private:
   GPUKernelRuntime(const GPUKernelRuntime &);
   GPUKernelRuntime &operator=(const GPUKernelRuntime &);
@@ -68,11 +71,6 @@ class GPUKernelRuntime : public KernelRuntime {
   bool device_init_{false};
 
   // The related functions and members for using dynamic memory pool.
-  void InitKernelRefCount(const session::KernelGraph *graph);
-  void InitKernelOutputAddress(const session::KernelGraph *graph);
-  void InitKernelWorkspaceAddress(const session::KernelGraph *graph);
-  void InitMemorySwapInfo(const session::KernelGraph *graph);
-  void SaveGraphOutputNode(const session::KernelGraph *graph);
   bool IsGraphOutput(const session::KernelGraph *graph, const mindspore::AnfNodePtr &kernel) const;
   void ClearKernelOutputAddress(const session::KernelGraph *graph);
   void ClearKernelWorkspaceAddress(const session::KernelGraph *graph);
@@ -94,12 +92,6 @@ class GPUKernelRuntime : public KernelRuntime {
   bool AllocKernelWorkspaceDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
                                       const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_workspaces,
                                       bool mock);
-  void AllocCommunicationOpDynamicRes(const session::KernelGraph *graph);
-  void AllocCommunicationOpInputDynamicRes(const mindspore::AnfNodePtr &kernel);
-  void AllocCommunicationOpOutputDynamicRes(const mindspore::AnfNodePtr &kernel);
-  void AllocCommunicationOpMemory(bool is_need_alloc_memory, bool is_need_free_memory,
-                                  const DeviceAddressPtrList addr_list, size_t total_size,
-                                  std::vector<size_t> size_list);
   void FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel);
   bool UpdateMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
   bool AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
@@ -108,21 +100,14 @@ class GPUKernelRuntime : public KernelRuntime {
   void ClearSwapInfo(bool mock);
   void AllocInplaceNodeMemory(const session::KernelGraph *graph);
   bool IsDistributedTraining(const session::KernelGraph *graph);
-  void FetchMemUnitSize(const session::KernelGraph *graph);
-
-  DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node);
-  DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node);
-  session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i);
+  void SetMemUnitSize(const session::KernelGraph *graph);
 
   void LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
                                const AddressPtrList &inputs, const AddressPtrList &workspaces,
                                const AddressPtrList &outputs, bool profiling);
 
-  std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
   std::unordered_map<uint32_t, MemSwapManagerPtr> mem_swap_map_;
   std::unordered_map<uint32_t, bool> is_first_step_map_;
-  std::unordered_map<uint32_t, std::set<AnfNodePtr>> graph_output_map_;
-  std::unordered_map<uint32_t, bool> is_alloc_communication_res_;
   std::unordered_map<uint32_t, bool> is_alloc_inplace_res_;
 
   MemReuseUtilPtr mem_reuse_util_{nullptr};

@@ -41,6 +41,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool Init() override;
   uint32_t GetRankId() override;
   uint32_t GetRankSize() override;
+  void AssignMemory(session::KernelGraph *graph) override;
   bool LoadData(session::KernelGraph *graph) override;
   bool GenTask(const session::KernelGraph *graph);
   void GenKernelEvents(const session::KernelGraph *graph) override;
@@ -98,6 +99,23 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool DeleteDumpDir(std::string path);
   static int DeleteDumpFile(std::string path);
   static std::string GetRealPath(std::string path);
+  bool RunOneStep(const session::KernelGraph *graph);
+  void SetMemUnitSize(const session::KernelGraph *graph);
+  bool LaunchKernelDynamic(const session::KernelGraph *graph);
+  bool AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock);
+  bool AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel, AddressPtrList *kernel_inputs);
+  bool AllocKernelInputDynamicRes(const AnfNodePtr &kernel, AddressPtrList *kernel_inputs, bool mock);
+  bool AllocKernelOutputDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
+                                   AddressPtrList *kernel_outputs, bool mock);
+  bool AllocKernelWorkspaceDynamicRes(const kernel::KernelMod &kernel_mod,
+                                      const AnfNodePtr &kernel, AddressPtrList *kernel_workspaces,
+                                      bool mock);
+  bool AllocKernelDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
+                             AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
+                             AddressPtrList *kernel_outputs, bool mock);
+  bool UpdateRefOutputDynamicRes(const session::KernelGraph *graph, const mindspore::kernel::KernelMod &kernel_mod,
+                                 const AnfNodePtr &kernel, AddressPtrList *kernel_outputs);
+  void FreeKernelDynamicRes(const AnfNodePtr &kernel);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};

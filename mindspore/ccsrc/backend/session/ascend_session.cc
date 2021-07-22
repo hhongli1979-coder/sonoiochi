@@ -497,6 +497,7 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   }
   // return the root_graph id to backend
   auto graph_id = root_graph->graph_id();
+  MS_LOG(INFO) << "End";
   return graph_id;
 }
 
@@ -1115,7 +1116,8 @@ void AscendSession::Load(const std::shared_ptr<KernelGraph> &kernel_graph) const
   MS_LOG(INFO) << "Start!";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  const bool is_enable_dynamic_mem = context_ptr->get_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL);
+  const bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && (!is_enable_dynamic_mem);
   (void)device::KernelAdjust::GetInstance().StepLoadCtrlInputs(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);

@@ -33,7 +33,7 @@ static constexpr size_t kDefaultMemAlignSize = 512;
 static constexpr size_t kAttAlignSize = 31;
 static constexpr int kInvalidIndex = -2;
 
-using KernelDefPtrMaps = std::vector<mindspore::memreuse::KernelDefPtr>;
+using KernelDefPtrMap = std::map<KernelKey, KernelDefPtr>;
 using KernelRefs = std::map<KernelKey, KernelRefCountPtrList>;
 
 using KernelGraph = mindspore::session::KernelGraph;
@@ -61,26 +61,24 @@ class MemReuseUtil {
   void SetInputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr);
   void SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr);
   void SetWkMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr);
-  void SetKernelDefInputs();
   void SetReuseRefCount();
   void SetSummaryNodesRefCount();
   void SetRefNodesInputRefCount();
   // Set the reference count of graph output specially.
   void SetGraphOutputRefCount();
+  // Set the reference count of reference node specially.
+  void SetRefNodeOutputRefCount();
   // Reset the dynamic used reference count by ref_count_.
   void ResetDynamicUsedRefCount();
+  size_t GetMaxMemSize(const session::KernelGraph *graph);
 
   KernelRefCountPtr GetRef(const AnfNodePtr &node, int output_idx);
   KernelRefCountPtr GetKernelInputRef(const CNodePtr &kernel, size_t input_idx);
   KernelRefCountPtrList total_refs_list() const { return total_refs_list_; }
   KernelRefCountPtrList total_wk_ref_list() const { return total_wk_ref_list_; }
-  KernelDefPtrMaps kernel_def_ptr_list() const { return kernel_def_ptr_list_; }
   int max_workspace_size() const { return max_workspace_size_; }
   std::vector<size_t> max_workspace_list() const { return max_workspace_list_; }
   void set_total_refs_list(const KernelRefCountPtrList &total_refs_list) { total_refs_list_ = total_refs_list; }
-  void set_kernel_def_ptr_list(const KernelDefPtrMaps &kernel_def_ptr_list) {
-    kernel_def_ptr_list_ = kernel_def_ptr_list;
-  }
   void set_mem_base(uint8_t *mem_base) { mem_base_ = mem_base; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
   uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
@@ -90,11 +88,17 @@ class MemReuseUtil {
  private:
   KernelRefs kernel_output_refs_;
   KernelRefs kernel_workspace_refs_;
+<<<<<<< HEAD
+=======
+  KernelRefCountPtrList total_refs_list_;
+  KernelRefCountPtrList total_wk_ref_list_;
+  // kernel_def_ptr_map_: key is the AnfNodePtr addr, value is the KernelDef
+  KernelDefPtrMap kernel_def_ptr_map_;
+>>>>>>> Dynamic memory pool for Ascend
   int util_index_;
   const KernelGraph *graph_;
   bool is_all_nop_node_;
   KernelRefCountPtrList ref_list_;
-  KernelDefPtrMaps kernel_def_ptr_list_;
   KernelRefCountPtrList last_ref_list_;
   int max_workspace_size_ = 0;
   std::vector<size_t> max_workspace_list_;
@@ -102,9 +106,6 @@ class MemReuseUtil {
   size_t total_workspace_size_ = 0;
   size_t total_reuseworkspace_size_ = 0;
   uint8_t *mem_base_{nullptr};
-  // kernel_map_: key is the AnfNodePtr addr, value is the KernelDef
-  std::map<KernelKey, KernelDefPtr> kernel_map_;
-
   bool enable_visit_kernel_cache_{false};
 
   std::unordered_map<AnfNodePtr, session::KernelWithIndex> visit_kernel_with_return_type_in0pos_cache_;
