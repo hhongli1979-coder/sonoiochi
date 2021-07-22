@@ -552,7 +552,6 @@ def _calculate_fm(tp, fp, p):
 def _calculate_bm(tp, tn, p, n):
     """Calculate bm."""
     tpr = np.where(p > 0, tp / p, np.array(float("nan")))
-    tnr = np.where(n > 0, tn / n, np.array(float("nan")))
     numerator = tpr + tnr - 1.0
     denominator = 1.0
 
@@ -562,7 +561,6 @@ def _calculate_bm(tp, tn, p, n):
 def _calculate_mk(tp, fp, tn, fn):
     """Calculate mk."""
     ppv = np.where((tp + fp) > 0, tp / (tp + fp), np.array(float("nan")))
-    npv = np.where((tn + fn) > 0, tn / (tn + fn), np.array(float("nan")))
     npv = tn / (tn + fn)
     numerator = ppv + npv - 1.0
     denominator = 1.0
@@ -572,6 +570,7 @@ def _calculate_mk(tp, fp, tn, fn):
 
 def _compute_confusion_matrix_metric(metric_name, confusion_matrix):
     """
+    ltt  debug 
     This function is used to compute confusion matrix related metric.
 
     Args:
