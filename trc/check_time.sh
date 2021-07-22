@@ -36,11 +36,11 @@ adb_cmd=$(cat <<-ENDM
         cd ${work_dir} ; \
         LD_LIBRARY_PATH=. ./benchmark_train \
         --epochs=${epoch_num} \
-        --modelFile=${model_name}_train.ms \
+        --modelFile=${model_name}_${model_name_suffix}.ms \
         --inDataFile=${model_name}_input \
         --expectedDataFile=${model_name}_output \
         --exportFile="" \
-        --timeProfiling=true \
+        --timeProfiling=false \
         --layerCheckSum=false \
 	      --enableFp16=${enableFp16} \
         --inferenceFile="${inference}" \
@@ -85,8 +85,16 @@ platform="arm"
 enableFp16="false"
 save_inference=0
 inference=""
+loss_name="StridedSlice-op2294,StridedSlice-op2258,StridedSlice-op2222"  # yolo real data, with batchNorm
+# loss_name="StridedSlice-op573,StridedSlice-op537,StridedSlice-op501" # yolo real data, without batchNorm
+loss_name="StridedSlice-op1007,StridedSlice-op971,StridedSlice-op935" # yolo real data, with batchNorm docker 210712
+# loss_name="StridedSlice-op585,StridedSlice-op549,StridedSlice-op513" # yolo real data, without batchNorm docker 210712
+# loss_name="StridedSlice-op350" 
+loss_name="StridedSlice-op928,StridedSlice-op892,StridedSlice-op856"
+# loss_name="StridedSlice-op927,StridedSlice-op891,StridedSlice-op855" # Adam
 loss_name=""
-while getopts "fhi:t:pdve:m:Fol:" opt; do
+model_name_suffix="train"
+while getopts "fhi:t:pdve:m:Fob" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -138,13 +146,17 @@ while getopts "fhi:t:pdve:m:Fol:" opt; do
           loss_name=${OPTARG}
           echo "loss name is ${loss_name}"
           ;;
+        b)
+          model_name_suffix="fwd"
+          echo "Run inference model"
+          ;;
 
         ?)
             echo "unknown para"
             exit 1;;
     esac
 done
-model_path=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_train.ms
+model_path=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_${model_name_suffix}.ms
 
 if [ ${platform} = "pc" ]; then 
         run_pc

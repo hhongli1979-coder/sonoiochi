@@ -1,5 +1,6 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
+version=1.3.0
 
 # Run Export on x86 platform and create output test files:
 docker_image=mindspore_build:210301
@@ -97,7 +98,7 @@ function Run_Converter() {
 
 function parse_line() {
     i=1
-    loss_name="\"\""
+    loss_name=""
     enable_fp16="false"
     virtual_batch="false"
     accuracy_limit=0.5

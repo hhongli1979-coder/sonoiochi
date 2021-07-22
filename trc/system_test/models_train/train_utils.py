@@ -1,3 +1,4 @@
+from mindspore.nn.layer.activation import Sigmoid
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
@@ -144,12 +145,27 @@ def saveInOutInference(name, x, net):
 def myGradPrint(name, grad_input, grad_output):
     for i, grad in enumerate(grad_input):
         print("layer {} in{} shape {} sum {}".format(name, i, grad.shape, grad.asnumpy().sum()))
+        if (grad.ndim == 4):
+          gradTmp=M.Tensor(grad.asnumpy().transpose(0,2,3,1))
+          print("in{} data{}".format(i, gradTmp[0,0,0,:6]))
+        elif (grad.ndim == 5):
+          gradTmp=M.Tensor(grad.asnumpy().transpose(0,2,3,1,4))
+          print("in{} data{}".format(i, gradTmp[0,0,0,:6,0]))  
     for i, grad in enumerate(grad_output):
         print("layer {} out{} shape {} sum {}".format(name, i, grad.shape, grad.asnumpy().sum()))
+        if (grad.ndim == 4):
+          gradTmp=M.Tensor(grad.asnumpy().transpose(0,2,3,1))
+          print("out{} data{}".format(i, gradTmp[0,0,0,:6]))
+        elif (grad.ndim == 5):
+          gradTmp=M.Tensor(grad.asnumpy().transpose(0,2,3,1,4))
+          print("out{} data{}".format(i, gradTmp[0,0,0,:6,0])) 
 
 def setupGradPrint(net):
-  for _, cell in net.network._backbone.cells_and_names():
-    cell.register_backward_hook(myGradPrint)
+  # for _, cell in net.network._backbone.cells_and_names():
+  for _, cell in net.network.yolo_network.cells_and_names():
+    if isinstance(cell, (M.nn.Conv2d, M.nn.BatchNorm2d, M.nn.LeakyReLU, M.nn.ReLU, M.nn.Sigmoid, M.ops.StridedSlice, M.ops.Sub, M.ops.Mul, M.ops.Square, M.ops.ReduceSum, M.ops.Minimum, M.ops.Maximum)):
+      cell.register_backward_hook(myGradPrint)
+    # print(cell)
 
 def setupBertGradPrint(net):
   for _, cell in net.network.bert.cells_and_names():

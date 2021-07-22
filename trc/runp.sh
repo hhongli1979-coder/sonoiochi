@@ -2,6 +2,7 @@
 base=`git rev-parse --show-toplevel`
 version=1.3.0
 image=mindspore/mindspore-gpu:1.2.0
+image=mindspore_build:210712
 models_path=${base}/trc/system_test/models_train
 rm -f ${base}/trc/system_test/models_train/$1_fwd.mindir
 rm -f ${base}/trc/system_test/models_train/$1_train.mindir
@@ -16,23 +17,48 @@ if [ "$?" != "0" ]; then
 fi
 lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64
 model_name=${models_path}/$1_train.mindir
-LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
-${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
---fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
-#trc/run_converter.sh ${models_path}/$1_train.mindir
-if [ "$?" != "0" ]; then
-  echo "failed convert on ${model_name}"
+if [ -f "$model_name" ]; then
+  LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
+  ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
+  --fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
+  #trc/run_converter.sh ${models_path}/$1_train.mindir
+  if [ "$?" != "0" ]; then
+    echo "failed convert on ${model_name}"
+    exit 1
+  fi
+
+  echo "copy file"
+  rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
+  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
+
+  if [ "$?" != "0" ]; then
+  echo "copy failed"
   exit 1
-fi
+  fi
+fi  
 
- echo "copy file"
- rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
- cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
+model_name=${models_path}/$1_fwd.mindir
+if [ -f "$model_name" ]; then
+  echo "convert fwd file"
+  LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
+  ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
+  --fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
+  
+  if [ "$?" != "0" ]; then
+    echo "failed convert on ${model_name}"
+    exit 1
+  fi
 
-if [ "$?" != "0" ]; then
-echo "copy failed"
-exit 1
-fi
+  echo "copy file"
+  rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
+  cp ${models_path}/$1_fwd.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
+
+  if [ "$?" != "0" ]; then
+    echo "copy failed"
+    exit 1
+  fi
+fi  
+
 ${base}/trc/check_time.sh -e 1 -t 1 -m $@
 exit 0
 

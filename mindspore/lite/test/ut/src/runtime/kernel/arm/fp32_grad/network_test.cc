@@ -152,7 +152,7 @@ TEST_F(NetworkTest, noname) {
   lite::TrainCfg cfg;
   cfg.loss_name_.clear();
   cfg.loss_name_.emplace_back("nhwc");
-  auto session = mindspore::session::LiteSession::CreateTrainSession(net, &context, true, &cfg);
+  auto session = mindspore::session::TrainSession::CreateTrainSession(net, &context, true, &cfg);
   ASSERT_NE(session, nullptr);
   auto tensors_map = session->GetOutputs();
   auto tensor_names = session->GetOutputTensorNames();

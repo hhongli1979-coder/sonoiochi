@@ -383,7 +383,8 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     std::cout << "start reading model file " << filenamems.c_str() << std::endl;
     auto *model = mindspore::lite::Model::Import(filenamems.c_str());
     if (model == nullptr) {
-      MS_LOG(ERROR) << "create model for train session failed";
+      MS_LOG(ERROR) << "create model for session failed";
+      std::cout << "create model for session failed" << std::endl;
       return RET_ERROR;
     }
     session = std::unique_ptr<session::LiteSession>(session::LiteSession::CreateSession(&context));
@@ -395,6 +396,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     }
     if (session->CompileGraph(model) != RET_OK) {
       MS_LOG(ERROR) << "Cannot compile model";
+      std::cout << "Cannot compile model" << std::endl;
       delete model;
       return RET_ERROR;
     }
@@ -410,6 +412,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
   auto status = LoadInput(&ms_inputs);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Load input data error";
+    std::cout << "Load input data error" << std::endl;
     return status;
   }
 
@@ -436,7 +439,8 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
 }
 
 int NetTrain::RunNetTrain() {
-  auto status = CreateAndRunNetwork(flags_->model_file_, flags_->bb_model_file_, true, flags_->epochs_);
+  bool isTrain = (flags_->model_file_.find("train") != std::string::npos);
+  auto status = CreateAndRunNetwork(flags_->model_file_, flags_->bb_model_file_, isTrain, flags_->epochs_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status;
     std::cout << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status
@@ -481,8 +485,8 @@ int NetTrain::SaveModels(const std::unique_ptr<session::LiteSession> &session) {
     auto tick = GetTimeUs();
     status = session->Export(flags_->inference_file_, lite::MT_INFERENCE, lite::QT_NONE);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export non quantized inference model error " << flags_->inference_file_ + "_qt";
-      std::cout << "Export non quantized inference model error " << flags_->inference_file_ + "_qt" << std::endl;
+      MS_LOG(ERROR) << "Export non quantized inference model error " << flags_->inference_file_;
+      std::cout << "Export non quantized inference model error " << flags_->inference_file_ << std::endl;
       return status;
     }
     std::cout << "ExportInference() execution time is " << GetTimeUs() - tick << "us\n";
@@ -528,12 +532,14 @@ int NetTrain::CheckExecutionOfSavedModels() {
 void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out) {
   int tensor_size = tensor->ElementsNum();
   void *data = tensor->MutableData();
+  float* fdata = reinterpret_cast<float *>(tensor->MutableData());
   TypeId type = tensor->data_type();
   std::cout << node_type << " " << in_out << id << " shape=" << tensor->shape() << " sum=";
   switch (type) {
     case kNumberTypeFloat32:
       TensorNan(reinterpret_cast<float *>(data), tensor_size);
       std::cout << TensorSum<float>(data, tensor_size) << std::endl;
+      std::cout << "data: " << static_cast<float>(fdata[0]) << ", " << static_cast<float>(fdata[1]) << ", " << static_cast<float>(fdata[2]) << ", " << static_cast<float>(fdata[3]) << ", " << static_cast<float>(fdata[4])<< std::endl;
       break;
     case kNumberTypeInt32:
       std::cout << TensorSum<int>(data, tensor_size) << std::endl;
