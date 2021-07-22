@@ -14,3 +14,43 @@
 """
 The module audio.transforms is inherited from _c_dataengine.
 """
+
+import os
+import re
+import platform
+import numpy as np
+from typing import Optional
+from warnings import warn 
+
+import mindspore._c_dataengine as cde
+import mindspore.common.dtype as mstype
+from ..transforms.c_transforms import TensorOperation
+from .validators import check_compute_deltas
+# from .utils import WindowFunMode
+
+
+from ..vision.utils import Border
+class AudioTensorOperation(TensorOperation):
+    """
+    Base class of Audio Tensor Ops
+    """
+    def parse(self):
+        raise NotImplementedError("AudioTensorOperation has to implement parse() method")
+
+
+DE_C_BORDER_TYPE = {Border.CONSTANT: cde.BorderType.DE_BORDER_CONSTANT,
+                    Border.EDGE: cde.BorderType.DE_BORDER_EDGE,
+                    Border.REFLECT: cde.BorderType.DE_BORDER_REFLECT,
+                    Border.SYMMETRIC: cde.BorderType.DE_BORDER_SYMMETRIC}
+
+
+class ComputeDeltas(AudioTensorOperation):
+    @check_compute_deltas
+    def __init__(self,win_length:int=5,pad_mode:Border=Border.EDGE) -> None:
+        super().__init__()
+        self.win_len=win_length
+        self.pad_mode = pad_mode
+
+    
+    def parse(self):
+        return cde.ComputeDeltasOperation(self.win_len,DE_C_BORDER_TYPE[self.pad_mode])
