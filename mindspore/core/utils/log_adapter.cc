@@ -445,10 +445,10 @@ void common_log_init(void) {
   auto threshold = mindspore::GetEnv("GLOG_stderrthreshold");
   FLAGS_stderrthreshold = mindspore::GetThresholdLevel(threshold);
 
-  // clean your logs after enablecleaner days, default not
-  auto enablecleaner = mindspore::GetEnv("GLOG_enable_cleaner");
-  if (!enablecleaner.empty() && enablecleaner != "0") {
-    google::EnableLogCleaner(std::stoi(enablecleaner));
+  // clean your logs after saved_days，int only, default not
+  auto saved_days = mindspore::GetEnv("GLOG_saved_days");
+  if (!saved_days.empty() && std::stoi(saved_days) > 0) {
+    google::EnableLogCleaner(std::stoi(saved_days));
   }
 
 #endif
