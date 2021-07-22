@@ -22,7 +22,7 @@ download:  , OpenCL-CLHPP , http://114.116.244.255:8081/libs/OpenCL-CLHPP/v2.0.1
 -- Generating done
 -- Build files have been written to: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug/_deps/opencl-clhpp-subbuild
 [100%] Built target opencl-clhpp-populate
--- **********gene opencl*********base path: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend, cl path: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/src/runtime/kernel/opencl/cl
+-- **********gene opencl*********base path: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend, cl path: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cl
 -- Configuring done
 -- Generating done
 -- Build files have been written to: /home/gongdaguo/work/mindspore/mindspore/lite/examples/runtime_gpu_extend/cmake-build-debug

@@ -11,7 +11,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 set(CMAKE_VERBOSE_MAKEFILE on)
 
 include(../../../../cmake/utils.cmake)
-include(../../../../cmake/external_libs/opencl.cmake)
+include(../../../../cmake/external_libs/opencl_tmp.cmake)
 gene_opencl(${CMAKE_CURRENT_SOURCE_DIR})
 
 include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-headers-src/)

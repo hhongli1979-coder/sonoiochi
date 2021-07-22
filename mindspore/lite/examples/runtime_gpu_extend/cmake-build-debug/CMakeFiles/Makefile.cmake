@@ -36,7 +36,7 @@ set(CMAKE_MAKEFILE_DEPENDS
   "/home/gongdaguo/Download/clion-2020.1.2/bin/cmake/linux/share/cmake-3.16/Modules/ProcessorCount.cmake"
   "/home/gongdaguo/tmp/ndk/android-ndk-r20b/build/cmake/android.toolchain.cmake"
   "/home/gongdaguo/tmp/ndk/android-ndk-r20b/build/cmake/platforms.cmake"
-  "/home/gongdaguo/work/mindspore/cmake/external_libs/opencl.cmake"
+  "/home/gongdaguo/work/mindspore/cmake/external_libs/opencl_tmp.cmake"
   "/home/gongdaguo/work/mindspore/cmake/utils.cmake"
   "../CMakeLists.txt"
   "CMakeFiles/3.16.5/CMakeCCompiler.cmake"
