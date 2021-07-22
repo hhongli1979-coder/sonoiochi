@@ -15,10 +15,34 @@
  */
 
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
-
+#include "minddata/dataset/audio/kernels/compute_deltas_op.h"
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+ComputeDeltasOperation::ComputeDeltasOperation(int32_t win_length, BorderType pad_mode)
+    : win_length_(win_length), pad_mode_(pad_mode) {}
+
+std::shared_ptr<TensorOp> ComputeDeltasOperation::Build() {
+  return std::make_shared<ComputeDeltasOp>(win_length_, pad_mode_);
+}
+
+Status ComputeDeltasOperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["win_length"] = win_length_;
+  args["pad_mode"] = pad_mode_;
+  *out_json = args;
+  return Status::OK();
+}
+
+Status ComputeDeltasOperation::ValidateParams() {
+  if (win_length_ < 3) {
+    std::string err_msg = "ComputeDeltas: only support win_length>=3" + std::to_string(win_length_);
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
