@@ -49,10 +49,9 @@ SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std:
       return false;
     }
 
-    auto hash = prim0->Hash();
     auto const &name = prim0->name();
     for (auto &prim : prims) {
-      if (hash == prim->Hash() && name == prim->name()) {
+      if (&name == &prim->name()) {
         return true;
       }
     }

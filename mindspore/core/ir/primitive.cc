@@ -73,7 +73,7 @@ bool Primitive::operator==(const Value &other) const {
 }
 
 bool Primitive::operator==(const Primitive &other) const {
-  if (name() != other.name()) {
+  if (&name() != &other.name()) {
     return false;
   }
   if (attrs_.size() != other.attrs_.size()) {
