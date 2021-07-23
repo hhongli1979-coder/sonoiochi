@@ -97,8 +97,6 @@ def _make_directory(path: str):
         except PermissionError as e:
             logger.error("No write permission on the directory(%r), error = %r", path, e)
             raise TypeError("No write permission on the directory.")
-        finally:
-            pass
     return real_path
 
 
