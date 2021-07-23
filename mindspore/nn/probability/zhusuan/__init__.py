@@ -14,5 +14,7 @@
 # ============================================================================
 """ Zhusuan package: a probalistic programming library  """
 
-from .framework import BayesianNet
-from .variational import ELBO
+from .framework import *
+from .variational import *
+from .evaluation import *
+from .toolkit import *

@@ -25,19 +25,34 @@ class ELBO(nn.Cell):
         super().__init__()
         self.generator = generator
         self.variational = variational
-        self.reshape_op = P.Reshape()
         self.reduce_mean = P.ReduceMean(keep_dims=False)
-        self.square = P.Square()
+        self.support_non_tensor_inputs = True
 
-    def construct(self, *inputs, **kwargs):
-        if len(inputs) >= 2:
-            x, y = inputs[0], inputs[1]
+    def log_joint(self, nodes):
+        log_joint_ = 0.
+        for node in nodes.keys():
+            _, logp = nodes[node]
+            if logp is not None:
+                log_joint_ += logp
+        return log_joint_
+
+    def construct(self, observed, reduce_mean=True):
+        nodes_q, _ = self.variational(observed)
+
+        g_observed = {}
+        for v_name in nodes_q.keys():
+            g_observed[v_name] = nodes_q[v_name][0]
+        for x_name in observed.keys():
+            g_observed[x_name] = observed[x_name]
+
+        nodes_p, _ = self.generator(g_observed)
+
+        logpxz = self.log_joint(nodes_p)
+        logqz = self.log_joint(nodes_q)
+
+        if logqz.shape and reduce_mean:
+            elbo = self.reduce_mean(logpxz - logqz)
         else:
-            x = inputs[0]
-            y = None
+            elbo = logpxz - logqz
 
-        z, log_prob_z = self.variational(x, None, y)
-        _, log_prob_x_, _, log_prob_z_ = self.generator(x, z, y)
-
-        elbo = self.reduce_mean(log_prob_x_) + self.reduce_mean(log_prob_z_) - self.reduce_mean(log_prob_z)
         return -elbo
