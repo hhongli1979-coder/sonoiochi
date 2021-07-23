@@ -921,5 +921,8 @@ else
       cp -rf ${BUILD_PATH}/package/mindspore/lib ${BUILD_PATH}/../mindspore
       cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BUILD_PATH}/../mindspore
   fi
+  if [ -d "${BUILD_PATH}/package/debug_info" ];then
+      tar -zcvf debug.tar.gz ${BUILD_PATH}/package/debug_info
+  fi
 fi
 echo "---------------- MindSpore: build end   ----------------"
