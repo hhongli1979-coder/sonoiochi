@@ -23,6 +23,7 @@
 #include <vector>
 #include <queue>
 #include <unordered_map>
+#include <map>
 
 #include "base/core_ops.h"
 #include "ir/func_graph.h"
@@ -30,6 +31,54 @@
 #include "utils/ms_context.h"
 
 namespace mindspore {
+#ifdef CNODE_LEAK_CHECK
+// This map cached all CNode info, using CNode point as key, CNode create serial number as value
+// If CNode freed reset value to zero.
+static std::map<CNode *, size_t> g_cnodes_pool;
+static size_t cnode_idx = 0;
+
+void ThrinkCNodesPool() {
+  for (auto iter = g_cnodes_pool.begin(); iter != g_cnodes_pool.end();) {
+    if (iter->second == 0) {
+      iter = g_cnodes_pool.erase(iter);
+    } else {
+      iter++;
+    }
+  }
+}
+
+void PrintAllCNode() {
+  size_t cnode_num = g_cnodes_pool.size();
+  for (auto &item : g_cnodes_pool) {
+    if (item.second > 0) {
+      MS_LOG(ERROR) << "CNode create serial number:" << item.second << " CNode Info" << item.first->DebugString(4);
+    }
+  }
+  if (cnode_num > 0) {
+    MS_LOG(ERROR) << "Memory leak maybe exist, unfreed CNode num is:" << cnode_num;
+  }
+}
+#else
+void ThrinkCNodesPool() {}
+void PrintAllCNode() {}
+#endif
+
+// This map cached all Switch Node info, using Switch Node point as key, a bool as value to indicate this Node
+// freed or not
+static std::map<CNode *, bool> g_switch_nodes_pool;
+
+// Control flow Graph will gen anfNode circle like func0->Switch(cond, func1, func2)->func1->func0,
+// the anfNode circle will cause shared_ptr circle, Use this function to break the circle.
+void BreakAllControlLoop() {
+  for (auto iter = g_switch_nodes_pool.begin(); iter != g_switch_nodes_pool.end(); iter++) {
+    if (!iter->second) {
+      auto cnode = iter->first->cast<CNodePtr>();
+      cnode->set_inputs({});
+    }
+  }
+  g_switch_nodes_pool.clear();
+}
+
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
@@ -39,6 +88,38 @@ CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_gra
       input_tensor_num_(-1) {
   primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
   primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
+#ifdef CNODE_LEAK_CHECK
+  g_cnodes_pool.emplace(this, ++cnode_idx);
+#endif
+  if (inputs.size() > 0 && IsPrimitive(inputs[0], prim::kPrimSwitch)) {
+    g_switch_nodes_pool[this] = false;
+  }
+}
+
+CNode::CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
+    : AnfNode(nullptr),
+      inputs_(inputs),
+      func_graph_as_var_(func_graph_as_var),
+      stop_gradient_(false),
+      input_tensor_num_(-1) {
+  primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
+  primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
+#ifdef CNODE_LEAK_CHECK
+  g_cnodes_pool.emplace(this, ++cnode_idx);
+#endif
+  if (inputs.size() > 0 && IsPrimitive(inputs[0], prim::kPrimSwitch)) {
+    g_switch_nodes_pool[this] = false;
+  }
+}
+
+CNode::~CNode() {
+#ifdef CNODE_LEAK_CHECK
+  g_cnodes_pool[this] = 0;
+#endif
+  auto iter = g_switch_nodes_pool.find(this);
+  if (iter != g_switch_nodes_pool.end()) {
+    iter->second = true;
+  }
 }
 
 // Check if CNode is an apply with the specific Primitive.
@@ -60,16 +141,26 @@ bool CNode::IsApply(const PrimitivePtr &value) const {
 void CNode::add_input(const AnfNodePtr &input) {
   inputs_.push_back(input);
   input_tensor_num_ = -1;
+  if (inputs_.size() == 1 && IsPrimitive(input, prim::kPrimSwitch)) {
+    g_switch_nodes_pool[this] = false;
+  }
 }
 
 void CNode::set_input(size_t i, const AnfNodePtr &new_input) {
   inputs_[i] = new_input;
   input_tensor_num_ = -1;
+  if (i == 0 && IsPrimitive(new_input, prim::kPrimSwitch)) {
+    g_switch_nodes_pool[this] = false;
+  }
 }
 
 void CNode::set_inputs(const std::vector<AnfNodePtr> &inputs) {
   inputs_ = inputs;
   input_tensor_num_ = -1;
+
+  if (inputs.size() > 0 && IsPrimitive(inputs[0], prim::kPrimSwitch)) {
+    g_switch_nodes_pool[this] = false;
+  }
 }
 
 const AnfNodePtr &CNode::input(size_t i) const {

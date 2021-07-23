@@ -368,6 +368,15 @@ IncludeType FuncGraphManager::Limit(const AnfNodePtr &node) {
   }
 }
 
+void FuncGraphManager::BreakControlLoop(const std::set<CNodePtr> &switch_nodes) {
+  for (auto &item : switch_nodes_) {
+    if (switch_nodes.count(item) == 0) {
+      item->set_inputs({});
+    }
+  }
+  switch_nodes_.clear();
+}
+
 void FuncGraphManager::AcquireNodes(const std::vector<AnfNodePtr> &nodes) {
   AnfNodeSet acq;
   for (auto &node : nodes) {
@@ -379,6 +388,11 @@ void FuncGraphManager::AcquireNodes(const std::vector<AnfNodePtr> &nodes) {
 
   for (auto &node : acq) {
     MS_EXCEPTION_IF_NULL(node);
+
+    if (IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+      switch_nodes_.emplace(node->cast<CNodePtr>());
+    }
+
     auto fg = node->func_graph();
     if (fg != nullptr) {
       fg->AddNode(node);
