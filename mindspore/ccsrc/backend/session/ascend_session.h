@@ -31,6 +31,7 @@
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/session_factory.h"
+#include "backend/session/launch_executor.h"
 
 namespace mindspore {
 namespace session {
@@ -65,7 +66,8 @@ class AscendSession : public SessionBasic {
                  VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
   void RunOpImplAsync(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                       std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                      const std::vector<int64_t> &tensors_mask, std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node);
+                      const std::vector<int64_t> &tensors_mask,
+                      const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node);
   void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                        const std::vector<tensor::TensorPtr> &graph_inputs,
                        const std::map<KernelWithIndex, size_t> &cnode_refcount) override;
@@ -143,6 +145,7 @@ class AscendSession : public SessionBasic {
 
   std::thread thread_;
   std::future<void> future_;
+  std::shared_ptr<LaunchExecutor> launch_executor_;
 
   void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);
 };

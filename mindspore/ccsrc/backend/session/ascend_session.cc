@@ -62,6 +62,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "abstract/utils.h"
+#include "backend/session/launch_executor.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"
 #else
@@ -257,7 +258,10 @@ bool TensorNeedSync(const AnfNodePtr &parameter, const tensor::TensorPtr &tensor
 }
 }  // namespace
 
-void AscendSession::Init(uint32_t device_id) { InitExecutor(kAscendDevice, device_id); }
+void AscendSession::Init(uint32_t device_id) {
+  InitExecutor(kAscendDevice, device_id);
+  launch_executor_ = std::make_shared<LaunchExecutor>();
+}
 
 void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
   SessionBasic::UnifyMindIR(graph);
@@ -668,10 +672,10 @@ void BindAddressToTensor(const std::map<tensor::TensorPtr, session::KernelWithIn
   }
 }
 
-void AscendSession::RunOpImplAsync(const GraphInfo &graph_info,
-                                   OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
-                                   VectorRef *outputs, const std::vector<int64_t> &tensors_mask,
-                                   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node) {
+void AscendSession::RunOpImplAsync(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+                                   std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                                   const std::vector<int64_t> &tensors_mask,
+                                   const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
   MS_LOG(INFO) << "Start RunOpImplAsync";
   // Wait for Build Finish
   future_.wait();
@@ -733,7 +737,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   }
 
   auto &graph = run_op_graphs_[graph_info];
-  future_ = std::async(std::launch::async, [&](){
+  future_ = std::async(std::launch::async, [&]() {
     if (need_build) {
       // build kernel
       RunOpAdjustKernel(graph);
@@ -751,11 +755,22 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
     UpdateOutputAbstract(graph, op_run_info);
   }
 
-  thread_ = std::thread(&AscendSession::RunOpImplAsync, this, graph_info, op_run_info, input_tensors,
-                        outputs, tensors_mask, tensor_to_node);
+  auto launch_task =
+    std::make_shared<LaunchTask>(graph_info, op_run_info, input_tensors, outputs, tensors_mask, tensor_to_node,
+                                 [this](auto &&PH1, auto &&PH2, auto &&PH3, auto &&PH4, auto &&PH5, auto &&PH6) {
+                                   RunOpImplAsync(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
+                                                  std::forward<decltype(PH3)>(PH3), std::forward<decltype(PH4)>(PH4),
+                                                  std::forward<decltype(PH5)>(PH5), std::forward<decltype(PH6)>(PH6));
+                                 });
 
-  // Test sync run.
-  thread_.join();
+  launch_executor_->RunTask(launch_task);
+  launch_executor_->WaitAllTaskFinish();
+  MS_LOG(INFO) << "launch executor end";
+
+  //  thread_ = std::thread(&AscendSession::RunOpImplAsync, this, graph_info, op_run_info, input_tensors,
+  //                        outputs, tensors_mask, tensor_to_node);
+  //  // Test sync run.
+  //  thread_.join();
 
   // RunOpMemoryClear(graph.get());  // Execute in Launch Thread
 }

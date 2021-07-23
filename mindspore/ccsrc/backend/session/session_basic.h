@@ -55,20 +55,6 @@ using CallBackFunc = uint32_t (*)(uint32_t graph_id,
 using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
-struct OpRunInfo {
-  std::string op_name;
-  PrimitivePtr primitive;
-  AbstractBasePtr abstract;
-  bool is_dynamic_shape = false;
-  bool is_auto_mixed_precision = false;
-  std::string next_op_name = "";
-#if defined(__APPLE__)
-  int next_input_index = 0;
-#else
-  size_t next_input_index = 0;
-#endif
-};
-
 struct InputTensorInfo {
   std::vector<tensor::TensorPtr> input_tensors;
   std::vector<int64_t> input_tensors_mask;
@@ -243,7 +229,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                              const std::vector<tensor::TensorPtr> &inputs_const) const {}
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
-                     const std::vector<tensor::TensorPtr> &input_tensors, std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
+                     const std::vector<tensor::TensorPtr> &input_tensors,
+                     std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
   void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
   void Summary(KernelGraph *graph);
   // create graph output for RunOp
