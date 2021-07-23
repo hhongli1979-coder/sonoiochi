@@ -123,7 +123,12 @@ class SliceGradGpuKernel : public GpuKernel {
       MS_LOG(ERROR) << "Output number is " << output_num << ", but SliceGradGpuKernel needs 1 output.";
       return false;
     }
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    ShapeVector input_shape;
+    if (AnfAlgo::IsDynamicShape(kernel_node)) {
+      input_shape = AnfAlgo::GetInputMaxShape(kernel_node, 0);
+    } else {
+      input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    }
     if (input_shape.size() > 4) {
       MS_LOG(ERROR) << "Input dims is " << input_shape.size() << ", but SliceGradGpuKernel only support 4d or lower.";
       return false;
