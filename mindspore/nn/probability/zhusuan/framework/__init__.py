@@ -15,4 +15,4 @@
 
 """ Core functionality for Zhusuan """
 
-from .bn import BayesianNet
+from .bn import *
