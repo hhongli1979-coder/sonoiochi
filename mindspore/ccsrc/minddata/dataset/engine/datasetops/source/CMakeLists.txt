@@ -5,6 +5,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     io_block.cc
     image_folder_op.cc
+    imdb_op.cc
     mnist_op.cc
     coco_op.cc
     cifar_op.cc
