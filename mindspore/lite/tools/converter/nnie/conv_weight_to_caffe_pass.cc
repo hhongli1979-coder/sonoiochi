@@ -51,6 +51,9 @@ STATUS ConvWeightToCaffe::ConvWeightFormatTrans(const FuncGraphPtr &graph, bool 
               weight_value->tensor_type() == TypeId::kNumberTypeUInt8);
     auto value_ptr = prim->GetAttr(ops::kFormat);
     auto weight_src_format = static_cast<mindspore::Format>(GetValue<int64_t>(value_ptr));
+    if (weight_src_format == mindspore::NHWC) {
+      weight_src_format = mindspore::KHWC;
+    }
     mindspore::Format weight_dst_format = mindspore::KCHW;
     if (is_reset) {
       weight_dst_format = weight_src_format;
@@ -76,9 +79,6 @@ STATUS ConvWeightToCaffe::ConvWeightFormatTrans(const FuncGraphPtr &graph, bool 
 
 bool ConvWeightToCaffe::RunReset(const FuncGraphPtr &graph) {
   MS_ASSERT(func_graph != nullptr);
-  if (fmk_type_ == nnie::FmkType_CAFFE) {
-    return true;
-  }
   auto status = ConvWeightFormatTrans(graph, true);
   if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "Conv2D weight FormatTrans failed: " << status;

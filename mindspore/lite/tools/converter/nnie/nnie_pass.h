@@ -85,7 +85,8 @@ class NniePass : public Pass {
   STATUS PrepareGraph(const FuncGraphPtr &func_graph);
 
   STATUS ModifyGraphInputs(const FuncGraphPtr &func_graph);
-  static STATUS AdjustFormatAndWeight(const FuncGraphPtr &func_graph, bool reset);
+  static STATUS AdjustFormatAndWeight(const FuncGraphPtr &func_graph);
+  STATUS ResetFormatAndWeight(const FuncGraphPtr &func_graph);
 
  private:
   std::string config_file_;
