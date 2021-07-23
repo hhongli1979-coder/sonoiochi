@@ -21,7 +21,6 @@
 namespace mindspore {
 
 void ActorPolicy::SetRunningStatus(bool startRun) {
-  std::lock_guard<std::mutex> lock(mailboxLock);
   this->start = startRun;
   Notify();
 }
@@ -69,11 +68,10 @@ std::list<std::unique_ptr<MessageBase>> *SingleThread::GetMsgs() {
   return result;
 }
 
-ShardedThread::ShardedThread(const std::shared_ptr<ActorBase> &aActor)
-    : ready(false), terminated(false), actor(aActor) {}
-ShardedThread::~ShardedThread() {}
+SharedThread::SharedThread(const std::shared_ptr<ActorBase> &aActor) : actor(aActor) {}
+SharedThread::~SharedThread() {}
 
-void ShardedThread::Terminate(const ActorBase *aActor) {
+void SharedThread::Terminate(const ActorBase *aActor) {
   std::string actorName = aActor->GetAID().Name();
   MS_LOG(DEBUG) << "ACTOR ShardedThread received terminate message,v=" << actorName.c_str();
 
@@ -86,36 +84,31 @@ void ShardedThread::Terminate(const ActorBase *aActor) {
   ActorMgr::GetActorMgrRef()->RemoveActor(actorName);
 }
 
-int ShardedThread::EnqueMessage(std::unique_ptr<MessageBase> &&msg) {
+int SharedThread::EnqueMessage(std::unique_ptr<MessageBase> &&msg) {
   mailboxLock.lock();
   enqueMailbox->push_back(std::move(msg));
-  ++msgCount;
+  mailboxLock.unlock();
 
   // true : The actor is running. else  the actor will  be  ready to run.
   if (start && (ready == false) && (terminated == false)) {
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
-    ready = true;
   }
-  mailboxLock.unlock();
-  return msgCount;
+  return ++msgCount;
 }
 
-void ShardedThread::Notify() {
+void SharedThread::Notify() {
   if (start && ready == false && terminated == false && msgCount > 0) {
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
-    ready = true;
   }
 }
 
-std::list<std::unique_ptr<MessageBase>> *ShardedThread::GetMsgs() {
+std::list<std::unique_ptr<MessageBase>> *SharedThread::GetMsgs() {
   std::list<std::unique_ptr<MessageBase>> *result;
   mailboxLock.lock();
 
   if (enqueMailbox->empty()) {
-    ready = false;
     result = nullptr;
   } else {
-    ready = true;
     SwapMailbox();
     result = dequeMailbox;
   }
@@ -123,6 +116,47 @@ std::list<std::unique_ptr<MessageBase>> *ShardedThread::GetMsgs() {
   mailboxLock.unlock();
 
   return result;
+}
+
+SharedWithHQue::SharedWithHQue(const std::shared_ptr<ActorBase> &aActor) : actor(aActor) {
+  takeAllMsgsEachLoop = false;
+  msgQue.Init(MAX_MSG_QUE_SIZE);
+}
+SharedWithHQue::~SharedWithHQue() { msgQue.Clean(); }
+
+void SharedWithHQue::Terminate(const ActorBase *aActor) {
+  std::string actorName = aActor->GetAID().Name();
+  MS_LOG(DEBUG) << "ACTOR SharedWithHQue received terminate message,v=" << actorName.c_str();
+  // remove actor from actorMgr
+  ActorMgr::GetActorMgrRef()->RemoveActor(actorName);
+
+  this->actor = nullptr;
+  terminated = true;
+}
+
+int SharedWithHQue::EnqueMessage(std::unique_ptr<MessageBase> &&msg) {
+  MessageBase *msgPtr = msg.release();
+  while (!msgQue.Enqueue(msgPtr)) {
+  }
+
+  int cnt = ++msgCount;
+
+  // true : The actor is running. else  the actor will  be  ready to run.
+  if (start && (ready == false) && (terminated == false)) {
+    ActorMgr::GetActorMgrRef()->SetActorReady(actor);
+  }
+  return cnt;
+}
+
+void SharedWithHQue::Notify() {
+  if (start && ready == false && terminated == false && msgCount > 0) {
+    ActorMgr::GetActorMgrRef()->SetActorReady(actor);
+  }
+}
+
+std::unique_ptr<MessageBase> SharedWithHQue::GetMsg() {
+  std::unique_ptr<MessageBase> msg(msgQue.Dequeue());
+  return msg;
 }
 
 };  // end of namespace mindspore
