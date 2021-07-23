@@ -334,7 +334,7 @@ if(ENABLE_MODEL_OBF)
     else()
         set(OBF_LIB_DIR ${TOP_DIR}/mindspore/lite/tools/obfuscator/lib/linux-x64)
     endif()
-    set(OBF_LIBS libmsdeobfuscator-lite.so)
+    set(OBF_LIBS libmsdeobfuscator-lite-1.3.so)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)

@@ -34,7 +34,7 @@ if(MSLITE_ENABLE_CONVERTER)
     target_link_libraries(codegen PRIVATE ${SECUREC_LIBRARY} mindspore::glog wrapper_mid nnacl_mid cpu_ops_mid)
     if(ENABLE_MODEL_OBF)
         target_link_libraries(codegen PRIVATE
-                ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+                ${OBF_LIB_DIR}/libmsdeobfuscator-lite-1.3.so)
     endif()
     if(NOT WIN32 AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
         add_custom_command(TARGET codegen POST_BUILD COMMAND strip ${CODEGEN_PATH})
