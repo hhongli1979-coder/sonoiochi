@@ -27,8 +27,8 @@ template <typename T>
 struct CsrHdMatrix {
   Index dim_;
   Index nnz_;
-  Index* indptr_;
-  Index* indices_;
+  Index *indptr_;
+  Index *indices_;
   CTP<T> data_;
 
   void FreeMemory() {
@@ -52,10 +52,9 @@ struct CsrHdMatrix {
     data_ = nullptr;
   }
   ~CsrHdMatrix() { FreeMemory(); }
-  CsrHdMatrix()
-      : dim_(0), nnz_(0), indptr_(nullptr), indices_(nullptr), data_(nullptr){};
-  CsrHdMatrix(Index dim, Index nnz, Index* indptr, Index* indices, CTP<T> data)
-      : dim_(dim), nnz_(nnz), indptr_(indptr), indices_(indices), data_(data){};
+  CsrHdMatrix() : dim_(0), nnz_(0), indptr_(nullptr), indices_(nullptr), data_(nullptr) {}
+  CsrHdMatrix(Index dim, Index nnz, Index *indptr, Index *indices, CTP<T> data)
+      : dim_(dim), nnz_(nnz), indptr_(indptr), indices_(indices), data_(data) {}
   void PrintInfo() {
     std::cout << "<--Csr Half Diag Matrix with Dimension: ";
     std::cout << dim_ << " X " << dim_ << ", and nnz: " << nnz_ << std::endl;
@@ -84,7 +83,7 @@ struct CsrHdMatrix {
     }
 
     std::cout << "-->\n\n";
-  };
+  }
 };
 }  // namespace sparse
 }  // namespace mindquantum

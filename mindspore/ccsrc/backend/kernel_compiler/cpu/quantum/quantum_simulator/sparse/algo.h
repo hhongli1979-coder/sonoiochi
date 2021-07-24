@@ -30,16 +30,15 @@ namespace mindspore {
 namespace mindquantum {
 namespace sparse {
 template <typename T>
-std::shared_ptr<CsrHdMatrix<T>> TransposeCsrHdMatrix(
-    std::shared_ptr<CsrHdMatrix<T>> a) {
+std::shared_ptr<CsrHdMatrix<T>> TransposeCsrHdMatrix(std::shared_ptr<CsrHdMatrix<T>> a) {
   auto &dim = a->dim_;
   auto &nnz = a->nnz_;
   auto &a_indices = a->indices_;
   auto &a_indptr = a->indptr_;
   auto &a_data = a->data_;
-  Index *indices = (Index *)malloc(sizeof(Index) * nnz);
-  Index *indptr = (Index *)malloc(sizeof(Index) * (dim + 1));
-  CTP<T> data = (CTP<T>)malloc(sizeof(CT<T>) * nnz);
+  Index *indices = reinterpret_cast<Index *>(malloc(sizeof(Index) * nnz));
+  Index *indptr = reinterpret_cast<Index *>(malloc(sizeof(Index) * (dim + 1)));
+  CTP<T> data = reinterpret_cast<CTP<T>>(malloc(sizeof(CT<T>) * nnz));
   std::fill(indptr, indptr + dim, 0);
   for (Index n = 0; n < nnz; n++) {
     indptr[a_indices[n]]++;
@@ -66,11 +65,10 @@ std::shared_ptr<CsrHdMatrix<T>> TransposeCsrHdMatrix(
   }
   auto c = std::make_shared<CsrHdMatrix<T>>(dim, nnz, indptr, indices, data);
   return c;
-};
+}
 
 template <typename T>
-std::shared_ptr<CsrHdMatrix<T>> PauliMatToCsrHdMatrix(
-    std::shared_ptr<PauliMat<T>> a) {
+std::shared_ptr<CsrHdMatrix<T>> PauliMatToCsrHdMatrix(std::shared_ptr<PauliMat<T>> a) {
   Index nnz = 0;
   auto &col = a->col_;
   auto &dim = a->dim_;
@@ -82,9 +80,9 @@ std::shared_ptr<CsrHdMatrix<T>> PauliMatToCsrHdMatrix(
       nnz++;
     }
   }
-  Index *indptr = (Index *)malloc(sizeof(Index) * (dim + 1));
-  Index *indices = (Index *)malloc(sizeof(Index) * nnz);
-  CTP<T> data = (CTP<T>)malloc(sizeof(CT<T>) * nnz);
+  Index *indptr = reinterpret_cast<Index *>(malloc(sizeof(Index) * (dim + 1)));
+  Index *indices = reinterpret_cast<Index *>(malloc(sizeof(Index) * nnz));
+  CTP<T> data = reinterpret_cast<CTP<T>>(malloc(sizeof(CT<T>) * nnz));
   indptr[0] = 0;
   for (Index i = 0, j = 0; i < dim; i++) {
     if (i <= col[i]) {
@@ -102,27 +100,24 @@ std::shared_ptr<CsrHdMatrix<T>> PauliMatToCsrHdMatrix(
   }
   auto c = std::make_shared<CsrHdMatrix<T>>(dim, nnz, indptr, indices, data);
   return c;
-};
+}
 
 template <typename T>
-std::shared_ptr<PauliMat<T>> GetPauliMat(const PauliTerm<T> &pt,
-                                         Index n_qubits) {
+std::shared_ptr<PauliMat<T>> GetPauliMat(const PauliTerm<T> &pt, Index n_qubits) {
   auto c = std::make_shared<PauliMat<T>>(pt, n_qubits);
   return c;
 }
 
 template <typename T>
-std::shared_ptr<CsrHdMatrix<T>> Csr_Plus_Csr(
-    std::shared_ptr<CsrHdMatrix<T>> a, std::shared_ptr<CsrHdMatrix<T>> b) {
+std::shared_ptr<CsrHdMatrix<T>> Csr_Plus_Csr(std::shared_ptr<CsrHdMatrix<T>> a, std::shared_ptr<CsrHdMatrix<T>> b) {
   auto a_nnz = a->nnz_;
   auto b_nnz = b->nnz_;
   auto dim = a->dim_;
   auto maxnnz = a_nnz + b_nnz;
-  CTP<T> data = (CTP<T>)malloc(sizeof(CT<T>) * maxnnz);
-  Index *indices = (Index *)malloc(sizeof(Index) * maxnnz);
-  Index *indptr = (Index *)malloc(sizeof(Index) * (dim + 1));
-  csr_plus_csr(dim, a->indptr_, a->indices_, a->data_, b->indptr_, b->indices_,
-               b->data_, indptr, indices, data);
+  CTP<T> data = reinterpret_cast<CTP<T>>(malloc(sizeof(CT<T>) * maxnnz));
+  Index *indices = reinterpret_cast<Index *>(malloc(sizeof(Index) * maxnnz));
+  Index *indptr = reinterpret_cast<Index *>(malloc(sizeof(Index) * (dim + 1)));
+  csr_plus_csr(dim, a->indptr_, a->indices_, a->data_, b->indptr_, b->indices_, b->data_, indptr, indices, data);
   auto nnz = indptr[dim];
 
   auto c = std::make_shared<CsrHdMatrix<T>>(dim, nnz, indptr, indices, data);
@@ -130,8 +125,7 @@ std::shared_ptr<CsrHdMatrix<T>> Csr_Plus_Csr(
 }
 
 template <typename T>
-std::shared_ptr<CsrHdMatrix<T>> SparseHamiltonian(const VT<PauliTerm<T>> &hams,
-                                                  Index n_qubits) {
+std::shared_ptr<CsrHdMatrix<T>> SparseHamiltonian(const VT<PauliTerm<T>> &hams, Index n_qubits) {
   VT<std::shared_ptr<CsrHdMatrix<T>>> sp_hams(hams.size());
 
 #pragma omp parallel for schedule(static)
@@ -156,8 +150,8 @@ std::shared_ptr<CsrHdMatrix<T>> SparseHamiltonian(const VT<PauliTerm<T>> &hams,
 template <typename T, typename T2>
 T2 *Csr_Dot_Vec(std::shared_ptr<CsrHdMatrix<T>> a, T2 *vec) {
   auto dim = a->dim_;
-  auto c_vec = (CTP<T2>)(vec);
-  auto new_vec = (CTP<T2>)malloc(sizeof(CT<T2>) * dim);
+  auto c_vec = reinterpret_cast<CTP<T2>>(vec);
+  auto new_vec = reinterpret_cast<CTP<T2>>(malloc(sizeof(CT<T2>) * dim));
   auto nnz = a->nnz_;
   auto data = a->data_;
   auto indptr = a->indptr_;
@@ -171,7 +165,7 @@ T2 *Csr_Dot_Vec(std::shared_ptr<CsrHdMatrix<T>> a, T2 *vec) {
     new_vec[i] = sum;
   }
   free(vec);
-  return (T2*)(new_vec);
+  return reinterpret_cast<T2 *>(new_vec);
 }
 }  // namespace sparse
 }  // namespace mindquantum

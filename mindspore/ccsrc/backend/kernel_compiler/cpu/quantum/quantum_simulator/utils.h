@@ -22,8 +22,9 @@
 #include "./type.h"
 #endif
 
-#include <omp.h>
 #include <x86intrin.h>
+#include <omp.h>
+#include <utility>
 #include <complex>
 #include <ctime>
 #include <map>
@@ -52,11 +53,10 @@ CT<T> ComplexInnerProduct(const ST *v1, const ST *v2, Index len) {
 
   CT<T> result = {static_cast<T>(real_part), static_cast<T>(imag_part)};
   return result;
-};
+}
 
 template <typename T, typename ST>
-CT<T> ComplexInnerProductWithControl(const ST *v1, const ST *v2, Index len,
-                                     Index ctrlmask) {
+CT<T> ComplexInnerProductWithControl(const ST *v1, const ST *v2, Index len, Index ctrlmask) {
   // len is (1UL>>n_qubits)*2
   ST real_part = 0;
   ST imag_part = 0;
@@ -73,9 +73,7 @@ CT<T> ComplexInnerProductWithControl(const ST *v1, const ST *v2, Index len,
 }
 
 Index GetControlMask(const VT<Index> &ctrls) {
-  Index ctrlmask =
-      std::accumulate(ctrls.begin(), ctrls.end(), 0,
-                      [&](Index a, Index b) { return a | (1UL << b); });
+  Index ctrlmask = std::accumulate(ctrls.begin(), ctrls.end(), 0, [&](Index a, Index b) { return a | (1UL << b); });
   return ctrlmask;
 }
 
@@ -91,7 +89,7 @@ PauliMask GetPauliMask(const VT<PauliWord> &pws) {
   }
   PauliMask res = {out[0], out[1], out[2], out[3], out[4], out[5]};
   return res;
-};
+}
 // inline int CountOne(uint32_t n) { return __popcntd(n); }
 // inline int CountOne(uint64_t n) { return __popcntq(n);}
 inline int CountOne(uint32_t n) {

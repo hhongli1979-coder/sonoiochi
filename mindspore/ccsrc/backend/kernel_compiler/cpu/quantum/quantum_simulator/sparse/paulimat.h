@@ -45,24 +45,22 @@ struct PauliMat {
     coeff_ = nullptr;
     col_ = nullptr;
   }
-  ~PauliMat() { FreeMemory(); };
-  PauliMat() : coeff_(nullptr), col_(nullptr), n_qubits_(0), dim_(0){};
-  PauliMat(const PauliTerm<T> pt, Index n_qubits)
-      : n_qubits_(n_qubits), p_(pt.second) {
+  ~PauliMat() { FreeMemory(); }
+  PauliMat() : coeff_(nullptr), col_(nullptr), n_qubits_(0), dim_(0) {}
+  PauliMat(const PauliTerm<T> pt, Index n_qubits) : n_qubits_(n_qubits), p_(pt.second) {
     dim_ = (1UL << n_qubits_);
-    coeff_ = (char *)malloc(sizeof(char) * dim_);
-    col_ = (Index *)malloc(sizeof(Index) * dim_);
+    coeff_ = reinterpret_cast<char *>(malloc(sizeof(char) * dim_));
+    col_ = reinterpret_cast<Index *>(malloc(sizeof(Index) * dim_));
     auto mask = GetPauliMask(pt.first);
     auto mask_f = mask.mask_x | mask.mask_y;
 #pragma omp parallel for schedule(static)
     for (Index i = 0; i < dim_; i++) {
       auto j = (i ^ mask_f);
       col_[i] = j;
-      auto axis2power = CountOne(i & mask.mask_z);  //-1
-      auto axis3power = CountOne(i & mask.mask_y);  //-1j
+      auto axis2power = CountOne(i & mask.mask_z);  // -1
+      auto axis3power = CountOne(i & mask.mask_y);  // -1j
       // (-1)^a2*(-1j)^a3*(1j)^a1=(1j)^2a2*(1j)^3a3*(1j)^a1=(1j)^(a1+2*a2+3*a3)
-      coeff_[j] =
-          static_cast<char>((mask.num_y + 2 * axis3power + 2 * axis2power) & 3);
+      coeff_[j] = static_cast<char>((mask.num_y + 2 * axis3power + 2 * axis2power) & 3);
     }
   }
   void PrintInfo() {

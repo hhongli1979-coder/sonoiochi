@@ -21,6 +21,7 @@
 #include "./popcnt.h"
 #endif
 
+#include <utility>
 #include <chrono>
 #include <complex>
 #include <map>
@@ -52,7 +53,7 @@ template <typename T>
 using CT = std::complex<T>;
 
 template <typename T>
-using CTP = CT<T>*;
+using CTP = CT<T> *;
 
 template <typename T>
 using MST = std::map<std::string, T>;

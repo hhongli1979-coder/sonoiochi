@@ -27,8 +27,8 @@ namespace mindspore {
 namespace mindquantum {
 namespace sparse {
 template <typename T>
-void csr_plus_csr(Index dim, Index *a_indptr, Index *aj, T *ad, Index *b_indptr,
-                  Index *bj, T *bd, Index *cp, Index *cj, T *cd) {
+void csr_plus_csr(Index dim, Index *a_indptr, Index *aj, T *ad, Index *b_indptr, Index *bj, T *bd, Index *cp, Index *cj,
+                  T *cd) {
   cp[0] = 0;
   Index nnz = 0;
   for (Index i = 0; i < dim; i++) {
@@ -91,7 +91,7 @@ void csr_plus_csr(Index dim, Index *a_indptr, Index *aj, T *ad, Index *b_indptr,
 
     cp[i + 1] = nnz;
   }
-};
+}
 
 }  // namespace sparse
 }  // namespace mindquantum
