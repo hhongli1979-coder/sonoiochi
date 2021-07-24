@@ -17,27 +17,28 @@
 #ifndef MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
 #define MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
 #include <map>
-#include <string>
 #include <set>
+#include <string>
+#ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
-
+#else
+#include "../utils.h"
+#endif
 namespace mindspore {
 namespace mindquantum {
-class ParameterResolver {
- public:
-  ParameterResolver();
-  ParameterResolver(const ParaType &, const ParaSetType &, const ParaSetType &);
+template <typename T>
+struct ParameterResolver {
+  MST<T> data_;
+  SS no_grad_parameters_;
+  SS requires_grad_parameters_;
+
+  ParameterResolver(const MST<T> &, const ParaSetType &, const ParaSetType &);
   const ParaType &GetData() const;
   const ParaSetType &GetRequiresGradParameters() const;
   void SetData(const std::string &, const CalcType &);
   void InsertNoGrad(const std::string &);
   void InsertRequiresGrad(const std::string &);
   ~ParameterResolver() {}
-
- private:
-  ParaType data_;
-  ParaSetType no_grad_parameters_;
-  ParaSetType requires_grad_parameters_;
 };
 }  // namespace mindquantum
 }  // namespace mindspore

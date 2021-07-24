@@ -1,0 +1,117 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDQUANTUM_TYPE_H_
+#define MINDQUANTUM_TYPE_H_
+#ifndef MQONLY
+#include "backend/kernel_compiler/cpu/quantum/quantum_simulator/popcnt.h"
+#else
+#include "./popcnt.h"
+#endif
+
+#include <chrono>
+#include <complex>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace mindspore {
+namespace mindquantum {
+#define PRECISION 1e-8
+
+using Index = uint64_t;
+#ifdef DOUBLE
+using MT = double;
+#else
+using MT = float;
+#endif
+
+template <typename T>
+using VT = std::vector<T>;
+
+template <typename T>
+using VVT = VT<T>;
+
+template <typename T>
+using VVVT = VT<VVT<T>>;
+
+template <typename T>
+using CT = std::complex<T>;
+
+template <typename T>
+using CTP = CT<T>*;
+
+template <typename T>
+using MST = std::map<std::string, T>;
+
+using SS = std::set<std::string>;
+
+using PauliWord = std::pair<Index, char>;
+
+template <typename T>
+using PauliTerm = std::pair<VT<PauliWord>, T>;
+
+using TimePoint = std::chrono::steady_clock::time_point;
+
+TimePoint NOW() { return std::chrono::steady_clock::now(); }
+
+int TimeDuration(TimePoint start, TimePoint end) {
+  auto d = end - start;
+  return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
+}
+
+// void Duration()
+struct PauliMask {
+  Index mask_x = 0;
+  Index mask_y = 0;
+  Index mask_z = 0;
+  Index num_x = 0;
+  Index num_y = 0;
+  Index num_z = 0;
+};
+
+const char kNThreads[] = "n_threads";
+const char kNQubits[] = "n_qubits";
+const char kParamNames[] = "param_names";
+const char kEncoderParamsNames[] = "encoder_params_names";
+const char kAnsatzParamsNames[] = "ansatz_params_names";
+const char kGateNames[] = "gate_names";
+const char kGateMatrix[] = "gate_matrix";
+const char kGateObjQubits[] = "gate_obj_qubits";
+const char kGateCtrlQubits[] = "gate_ctrl_qubits";
+const char kGateParamsNames[] = "gate_params_names";
+const char kGateCoeff[] = "gate_coeff";
+const char kGateRequiresGrad[] = "gate_requires_grad";
+const char kHamsPauliCoeff[] = "hams_pauli_coeff";
+const char kHamsPauliWord[] = "hams_pauli_word";
+const char kHamsPauliQubit[] = "hams_pauli_qubit";
+const char kHamsSparse[] = "hams_sparse";
+const char kHamsSparseData[] = "hams_sparse_data";
+const char kHamsSparseCol[] = "hams_sparse_col";
+const char kHamsSparseRow[] = "hams_sparse_row";
+const char kIsProjector[] = "is_projector";
+const char kProjectors[] = "projectors";
+
+enum SparseHow : int64_t {
+  ORIGIN = 0,
+  BACKEND,
+  FRONTEND,
+};
+
+VT<CT<float>> POLAR = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+}  // namespace mindquantum
+}  // namespace mindspore
+#endif  // MINDQUANTUM_TYPE_H_
