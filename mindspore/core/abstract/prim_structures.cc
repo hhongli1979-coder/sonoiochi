@@ -122,8 +122,8 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
     } else if (args_spec_list[index]->isa<AbstractTensor>()) {
       auto arg = args_spec_list[index]->cast<AbstractTensorPtr>();
       TypePtr tensor_dtype = arg->element()->BuildType();
-
-      auto value = arg->BuildValue()->cast<tensor::TensorPtr>();
+      auto value_ptr = arg->BuildValue();
+      auto value = value_ptr->cast<tensor::TensorPtr>();
       if (value == nullptr) {
         MS_EXCEPTION(TypeError) << "MakeSlice eval the input tensor must be a const tensor.";
       }

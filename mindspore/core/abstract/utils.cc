@@ -51,6 +51,24 @@ TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2) {
   return kAnyType;
 }
 
+void CheckShape(const ShapePtr &shape1, const ShapePtr &shape2, const ShapeVector &dims) {
+  MS_EXCEPTION_IF_NULL(shape2);
+  MS_EXCEPTION_IF_NULL(shape1);
+  auto dims_size = dims.size();
+  auto shape1_size = shape1->shape().size();
+  auto shape2_size = shape2->shape().size();
+  auto shape1_max_size = shape1->max_shape().size();
+  auto shape1_min_size = shape1->min_shape().size();
+  auto shape2_max_size = shape2->max_shape().size();
+  auto shape2_min_size = shape2->min_shape().size();
+  bool is_correct = (dims_size == shape1_size) && (dims_size == shape1_min_size) && (dims_size == shape1_max_size) &&
+                    (dims_size == shape2_size) && (dims_size == shape2_min_size) && (dims_size == shape2_max_size);
+  if (!is_correct) {
+    MS_LOG(EXCEPTION) << "Shape dims should be " << dims_size << " but got shape1 " << shape1->ToString() << ", shape2 "
+                      << shape2->ToString();
+  }
+}
+
 ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, const ShapeVector &dims) {
   // calculate dynamic shape
   ShapeVector min_dims(dims.size());
@@ -138,7 +156,7 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
 }
 
 AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list) {
-  if (args_spec_list.size() < 1) {
+  if (args_spec_list.empty()) {
     MS_LOG(EXCEPTION) << "AbstractJoin requires at least 1 params, while the input size is " << args_spec_list.size()
                       << ".";
   }
@@ -205,7 +223,7 @@ bool CheckType(const TypePtr &expected_type, const TypePtr &x) {
 
 TypePtr CheckTypeList(const TypePtr &predicate, const TypePtrList &args_type_list) {
   MS_EXCEPTION_IF_NULL(predicate);
-  for (auto arg_type : args_type_list) {
+  for (const auto &arg_type : args_type_list) {
     MS_EXCEPTION_IF_NULL(arg_type);
     if (!CheckType(predicate, arg_type)) {
       MS_LOG(EXCEPTION) << "The expected is " << predicate->ToString() << ", not " << arg_type->ToString();
@@ -294,19 +312,6 @@ ShapeVector BroadcastShape(ShapeVector shpx, ShapeVector shpy) {
   return shp;
 }
 
-ShapePtr GetBroadcastShape(const std::string &op, const AbstractTensorPtr &tensor_x,
-                           const AbstractTensorPtr &tensor_y) {
-  mindspore::abstract::ShapePtr tensor_x_shape = tensor_x->shape();
-  mindspore::abstract::ShapePtr tensor_y_shape = tensor_y->shape();
-  // if is the same shape ,just return the x_shape
-  if (*tensor_x_shape == *tensor_y_shape) {
-    return tensor_x_shape;
-  }
-  auto x_shape = tensor_x_shape->shape();
-  auto y_shape = tensor_y_shape->shape();
-  return std::make_shared<Shape>(RealBroadcast(op, x_shape, y_shape));
-}
-
 size_t TypeIdSize(const TypeId data_type) {
   const size_t unsupported_type_error = 0;
   auto iter = type_map.find(data_type);
@@ -321,6 +326,8 @@ size_t ShapeSize(const std::vector<size_t> &shape) {
 }
 
 void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape) {
+  MS_EXCEPTION_IF_NULL(min_shape);
+  MS_EXCEPTION_IF_NULL(max_shape);
   *min_shape = (*min_shape).empty() ? shape : *min_shape;
   *max_shape = (*max_shape).empty() ? shape : *max_shape;
 }

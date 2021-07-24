@@ -115,16 +115,17 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
     (void)CheckDtypeSame(op_name, tensor_base, tensor);
     (void)CheckShapeSame(op_name, tensor_base, tensor);
   }
-
+  auto elem = tensor_base->element();
+  MS_EXCEPTION_IF_NULL(elem);
   primitive->set_attr("N", MakeValue(SizeToLong(tuple_len)));
-  primitive->set_attr("T", tensor_base->element()->BuildType());
+  primitive->set_attr("T", elem->BuildType());
 
   AbstractTensorPtr ret = dyn_cast<AbstractTensor>(tensor_base->Broaden());
   MS_EXCEPTION_IF_NULL(ret);
   auto ret_shape_ptr = ret->shape();
   MS_EXCEPTION_IF_NULL(ret_shape_ptr);
-  auto ret_shape = ret->shape()->shape();
-  (void)ret_shape.insert(ret_shape.begin() + axis_value, tuple_len);
+  auto ret_shape = ret_shape_ptr->shape();
+  (void)ret_shape.insert(ret_shape.begin() + axis_value, SizeToLong(tuple_len));
   ret->set_shape(std::make_shared<Shape>(ret_shape));
   return ret;
 }
@@ -137,6 +138,7 @@ AbstractBasePtr InferImplUnique(const AnalysisEnginePtr &, const PrimitivePtr &p
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
 
   auto shape = input->shape();
+  MS_EXCEPTION_IF_NULL(shape);
   if (shape->shape().size() != 1) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 1.";
   }
@@ -205,10 +207,13 @@ AbstractBasePtr InferImplUniqueGrad(const AnalysisEnginePtr &, const PrimitivePt
   CheckArgsSize(op_name + " dout", dout->elements(), size_expected);
   auto ids = CheckArg<AbstractTensor>(op_name, dout->elements(), 0);
   auto ids_idx = CheckArg<AbstractTensor>(op_name, dout->elements(), 1);
-  if (ids->shape()->shape().size() != 1) {
+  auto ids_shape_ptr = ids->shape();
+  MS_EXCEPTION_IF_NULL(ids_shape_ptr);
+  auto ids_idx_ptr = ids_idx->shape();
+  if (ids_shape_ptr->shape().size() != 1) {
     MS_LOG(EXCEPTION) << "Dims of dout[0] of " << op_name << "' input must be 1.";
   }
-  if (ids_idx->shape()->shape().size() != 1) {
+  if (ids_idx_ptr->shape().size() != 1) {
     MS_LOG(EXCEPTION) << "Dims of dout[1] of " << op_name << "' input must be 1.";
   }
 
@@ -542,27 +547,6 @@ AbstractBasePtr InferImplDiv(const AnalysisEnginePtr &, const PrimitivePtr &prim
   ShapeVector x_shape = x->shape()->shape();
   ShapeVector y_shape = y->shape()->shape();
   ShapeVector out_shape = BroadcastShape(x_shape, y_shape);
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(out_shape));
-}
-
-AbstractBasePtr InferImplRealDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
-  const std::string op_name = primitive->name();
-  const size_t size_expected = 2;
-  CheckArgsSize(op_name, args_spec_list, size_expected);
-  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(x);
-  MS_EXCEPTION_IF_NULL(x->shape());
-  MS_EXCEPTION_IF_NULL(y);
-  MS_EXCEPTION_IF_NULL(y->shape());
-  ShapeVector x_shape = x->shape()->shape();
-  ShapeVector y_shape = y->shape()->shape();
-  ShapeVector out_shape = BroadcastShape(x_shape, y_shape);
-  if (out_shape.empty()) {
-    MS_LOG(EXCEPTION) << "BroadcastShape fail: " << args_spec_list[0]->ToString() << ","
-                      << args_spec_list[1]->ToString();
-  }
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(out_shape));
 }
 
