@@ -32,13 +32,9 @@ struct ParameterResolver {
   SS no_grad_parameters_;
   SS requires_grad_parameters_;
 
-  ParameterResolver(const MST<T> &, const ParaSetType &, const ParaSetType &);
-  const ParaType &GetData() const;
-  const ParaSetType &GetRequiresGradParameters() const;
-  void SetData(const std::string &, const CalcType &);
-  void InsertNoGrad(const std::string &);
-  void InsertRequiresGrad(const std::string &);
-  ~ParameterResolver() {}
+  ParameterResolver() {}
+  ParameterResolver(const MST<T> &data, const SS &ngp, const SS &rgp)
+      : data_(data), no_grad_parameters_(ngp), requires_grad_parameters_(rgp) {}
 };
 }  // namespace mindquantum
 }  // namespace mindspore
