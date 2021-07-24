@@ -983,6 +983,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
                         Tensor(np.array([1, 1, 1]), mstype.int16)],
         'skip': ['backward']}),
+    ('IsClose', {
+        'block': P.IsClose(),
+        'desc_inputs': [[2, 3, 4], [1, 4, 5]],
+        'desc_bprop': [Tensor(np.ones((2, 3, 4, 5), np.bool_))],
+        'skip': ['backward']}),
     ('BitwiseXor', {
         'block': P.BitwiseXor(),
         'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),

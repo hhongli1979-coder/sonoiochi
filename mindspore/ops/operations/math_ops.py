@@ -5149,3 +5149,48 @@ class IndexAdd(PrimitiveWithInfer):
             if dim != axis:
                 validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
         return x_shape
+
+class IsClose(Primitive):
+    r"""
+    Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
+
+    Note:
+        Returns a new tensor with boolean elements representing if each element of input 
+        is “close” to the corresponding element of other. Closeness is defined as:
+            ∣input−other∣  ≤  atol + rtol × ∣other∣
+
+    Args:
+        rtol(float): relative tolerance. Default: 1e-05
+        atol(float): absolute tolerance. Default: 1e-08
+        equal_nan(bool): if True, then two NaN s will be considered equal. Default: False
+    
+    Inputs:
+        -**input**(Tensor) – first tensor to compare, with data type belongs to float32, float16, int32.
+        -**other**(Tensor) – second tensor to compare, with data type belongs to float32, float16, int32.
+
+    Outputs:
+        Tensor, with same shape as input and other,when the input is close to the other it is true otherwise it is false
+
+    Raises: 
+        TypeError: If neither input nor other is a tensor.
+        TypeError: If dtype of input and other are not float16,float32 or int32.
+        TypeError: If dtype of atol and atol are not float.
+        TypeError: If dtype of equal_nan is not bool.
+        TypeError: If shape of input is not same as the other.
+
+    Supported Platforms:
+        ``ASCEND``
+
+    Examples:
+        >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
+        >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.123, 5.1]), mindspore.float16)
+        >>> output = ops.IsClose(input,other)
+        >>> print(output)
+            [true false false false true]
+    """
+    @prim_attr_register
+    def __init__(self,rtol=1e-05,atol=1e-08,equal_nan=False):
+        """Initialize IsClose"""
+        validator.check_value_type('rtol',rtol,[float],self.name)
+        validator.check_value_type('atol',atol,[float],self.name)
+        validator.check_value_type('equal_nan',equal_nan,[bool], self.name)
