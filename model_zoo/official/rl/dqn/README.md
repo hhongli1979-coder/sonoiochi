@@ -51,9 +51,7 @@ pip install gym
 ├── dqn
   ├── README.md              # descriptions about DQN
   ├── scripts
-  │   ├──run_standalone_eval_ascend.sh        # shell script for evaluation with Ascend
   │   ├──run_standalone_eval_gpu.sh         # shell script for evaluation with GPU
-  │   ├──run_standalone_train_ascend.sh        # shell script for train with Ascend
   │   ├──run_standalone_train_gpu.sh         # shell script for train with GPU
   ├── src
   │   ├──agent.py             # model agent
@@ -80,27 +78,21 @@ pip install gym
 ### [Training Process](#content)
 
 ```shell
-# training example
   python
-      Ascend: python train.py --device_target Ascend --ckpt_path ckpt > log.txt 2>&1 &  
-      GPU: python train.py --device_target GPU --ckpt_path ckpt > log.txt 2>&1 &  
+      python train.py --device_target GPU --ckpt_path ckpt > log.txt 2>&1 &  
 
   shell:
-      Ascend: sh run_standalone_train_ascend.sh ckpt
-      GPU: sh run_standalone_train_gpu.sh ckpt
+      sh run_standalone_train_gpu.sh ckpt
 ```
 
 ### [Evaluation Process](#content)
 
 ```shell
-# evaluat example
   python
-      Ascend: python eval.py --device_target Ascend --ckpt_path .ckpt/checkpoint_dqn.ckpt
-      GPU: python eval.py --device_target GPU --ckpt_path .ckpt/checkpoint_dqn.ckpt
+      python eval.py --device_target GPU --ckpt_path .ckpt/checkpoint_dqn.ckpt
 
   shell:
-      Ascend: sh run_standalone_eval_ascend.sh .ckpt/checkpoint_dqn.ckpt
-      GPU: sh run_standalone_eval_gpu.sh .ckpt/checkpoint_dqn.ckpt
+      sh run_standalone_eval_gpu.sh .ckpt/checkpoint_dqn.ckpt
 ```
 
 ## [Performance](#content)
@@ -109,20 +101,13 @@ pip install gym
 
 | Parameters                 | DQN                                                         |
 | -------------------------- | ----------------------------------------------------------- |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8             |
-| uploaded Date              | 03/10/2021 (month/day/year)                                 |
-| MindSpore Version          | 1.1.0                                                       |
+| MindSpore Version          | 1.0.1                                                       |
 | Training Parameters        | batch_size = 512, lr=0.001                                  |
 | Optimizer                  | RMSProp                                                     |
 | Loss Function              | MSELoss                                                     |
 | outputs                    | probability                                                 |
 | Params (M)                 | 7.3k                                                       |
-| Scripts                    | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/rl/dqn |
 
 ## [Description of Random Situation](#content)
 
 We use random seed in train.py.
-
-## [ModeZoo Homepage](#contents)  
-
-Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
