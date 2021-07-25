@@ -23,10 +23,13 @@
 #include "../sparse/algo.h"
 #include "../utils.h"
 #endif
+#include <memory>
 
 namespace mindspore {
 namespace mindquantum {
-using namespace mindspore::mindquantum::sparse;
+using mindspore::mindquantum::sparse::CsrHdMatrix;
+using mindspore::mindquantum::sparse::SparseHamiltonian;
+using mindspore::mindquantum::sparse::TransposeCsrHdMatrix;
 
 template <typename T>
 struct Hamiltonian {
@@ -44,9 +47,9 @@ struct Hamiltonian {
       ham_sparse_second_ = TransposeCsrHdMatrix(ham_sparse_main_);
     }
   }
-  Hamiltonian(CTP<T> data, Index *indptr, Index *indices, Index dim, Index nnz, Index n_qubits, Index how_to)
+  Hamiltonian(std::shared_ptr<CsrHdMatrix<T>> csr_mat, Index n_qubits, Index how_to)
       : n_qubits_(n_qubits), how_to_(how_to) {
-    ham_sparse_main_ = std::make_shared<CsrHdMatrix<T>>(dim, nnz, data, indptr, indices);
+    ham_sparse_main_ = csr_mat;
   }
 };
 }  // namespace mindquantum

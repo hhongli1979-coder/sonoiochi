@@ -21,6 +21,7 @@
 #include "./popcnt.h"
 #endif
 
+#include <cmath>
 #include <utility>
 #include <chrono>
 #include <complex>
@@ -32,6 +33,8 @@
 namespace mindspore {
 namespace mindquantum {
 #define PRECISION 1e-8
+#define COS1_2(theta) static_cast<MT>(cos(theta / 2))
+#define SIN1_2(theta) static_cast<MT>(sin(theta / 2))
 
 using Index = uint64_t;
 #ifdef DOUBLE
@@ -44,7 +47,7 @@ template <typename T>
 using VT = std::vector<T>;
 
 template <typename T>
-using VVT = VT<T>;
+using VVT = VT<VT<T>>;
 
 template <typename T>
 using VVVT = VT<VVT<T>>;
@@ -111,6 +114,24 @@ enum SparseHow : int64_t {
   BACKEND,
   FRONTEND,
 };
+
+const char gX[] = "X";
+const char gY[] = "Y";
+const char gZ[] = "Z";
+const char gI[] = "I";
+const char gH[] = "H";
+const char gT[] = "T";
+const char gS[] = "S";
+const char gCNOT[] = "CNOT";
+const char gCZ[] = "CZ";
+const char gSWAP[] = "SWAP";
+const char gRX[] = "RX";
+const char gRY[] = "RY";
+const char gRZ[] = "RZ";
+const char gPS[] = "PS";
+const char gXX[] = "XX";
+const char gYY[] = "YY";
+const char gZZ[] = "ZZ";
 
 VT<CT<float>> POLAR = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 }  // namespace mindquantum
