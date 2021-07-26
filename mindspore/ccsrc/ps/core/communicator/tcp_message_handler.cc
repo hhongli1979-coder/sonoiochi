@@ -37,10 +37,19 @@ void TcpMessageHandler::ReceiveMessage(const void *buffer, size_t num) {
         --num;
         if (header_index_ == kHeaderLen - 1) {
           message_header_.message_proto_ = *reinterpret_cast<const Protos *>(header_);
+          if (message_header_.message_proto_ != Protos::RAW && message_header_.message_proto_ != Protos::FLATBUFFERS &&
+              message_header_.message_proto_ != Protos::PROTOBUF) {
+            MS_LOG(WARNING) << "The proto:" << message_header_.message_proto_ << " is illegal!";
+            return;
+          }
           message_header_.message_meta_length_ =
             *reinterpret_cast<const uint32_t *>(header_ + sizeof(message_header_.message_proto_));
           message_header_.message_length_ = *reinterpret_cast<const size_t *>(
             header_ + sizeof(message_header_.message_proto_) + sizeof(message_header_.message_meta_length_));
+          if (message_header_.message_length_ >= UINT32_MAX) {
+            MS_LOG(WARNING) << "The message len:" << message_header_.message_length_ << " is too long.";
+            return;
+          }
           remaining_length_ = message_header_.message_length_;
           message_buffer_ = std::make_unique<unsigned char[]>(remaining_length_);
           buffer_data += (i + 1);
@@ -66,7 +75,8 @@ void TcpMessageHandler::ReceiveMessage(const void *buffer, size_t num) {
       if (remaining_length_ == 0) {
         if (message_callback_) {
           std::shared_ptr<MessageMeta> pb_message = std::make_shared<MessageMeta>();
-          pb_message->ParseFromArray(message_buffer_.get(), message_header_.message_meta_length_);
+          CHECK_RETURN_TYPE(
+            pb_message->ParseFromArray(message_buffer_.get(), UintToInt(message_header_.message_meta_length_)));
           message_callback_(pb_message, message_header_.message_proto_,
                             message_buffer_.get() + message_header_.message_meta_length_,
                             message_header_.message_length_ - message_header_.message_meta_length_);

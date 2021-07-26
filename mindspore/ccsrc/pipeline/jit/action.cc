@@ -44,17 +44,44 @@
 #include "vm/transform.h"
 #include "parse/python_adapter.h"
 #include "frontend/optimizer/py_pass_manager.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
-#include "ps/worker/fl_worker.h"
-#include "ps/server/server.h"
+#include "fl/worker/fl_worker.h"
+#include "fl/server/server.h"
 #endif
 
 namespace mindspore {
 namespace pipeline {
 namespace {
+// Disable mindRT in the control flow scenario.
+void ResetMindRTEnable(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
+    return;
+  }
+
+  auto func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph != nullptr && func_graph->manager() != nullptr) {
+    auto manager = func_graph->manager();
+    size_t graph_nums = manager->func_graphs().size();
+    if (graph_nums == 1) {
+      return;
+    }
+
+    MS_LOG(INFO) << "Disable mindRT in the multi graphs scenario.";
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
+    // Update the backend.
+    auto new_backend = compile::CreateBackend();
+    new_backend->SetDebugger();
+    res->results()[kBackend] = new_backend;
+  }
+}
+
 void TaskEmitActionForMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   // Get the mindRT backend.
@@ -118,8 +145,8 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraph
     }
   }
   auto ret = engine->Run(func_graph, args_spec);
-  MS_LOG(INFO) << "function call max depth: " << engine->function_call_max_depth()
-               << ", simulate call max depth: " << engine->stack_frame_max_depth();
+  MS_LOG(INFO) << "function call max depth: " << abstract::FunctionCallMaxDepth()
+               << ", simulate call max depth: " << abstract::StackFrameMaxDepth();
   MS_LOG(DEBUG) << "AbstractAnalyze end";
   return ret;
 }
@@ -478,7 +505,7 @@ bool OptInlineAction(const ResourcePtr &res) {
 bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &res) {
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
     kVmPasses.push_back({"server_communication_op_fusion", ps::Util::FuseServerCommOps});
   }
@@ -544,6 +571,8 @@ bool TaskEmitAction(const ResourcePtr &res) {
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
+  // Disable mindRT in the control flow scenario.
+  ResetMindRTEnable(res);
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
@@ -633,13 +662,13 @@ bool ExecuteAction(const ResourcePtr &res) {
   return true;
 }
 
-#if (ENABLE_CPU && !_WIN32)
-bool StartPSWorkerAction(const ResourcePtr &res) {
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
+bool StartPSWorkerAction(const ResourcePtr &) {
   ps::Worker::GetInstance().Run();
   return true;
 }
 bool StartFLWorkerAction(const ResourcePtr &) {
-  ps::worker::FLWorker::GetInstance().Run();
+  fl::worker::FLWorker::GetInstance().Run();
   return true;
 }
 
@@ -665,30 +694,37 @@ bool StartServerAction(const ResourcePtr &res) {
   uint64_t start_fl_job_time_window = ps::PSContext::instance()->start_fl_job_time_window();
   uint64_t update_model_time_window = ps::PSContext::instance()->update_model_time_window();
 
-  std::vector<ps::server::RoundConfig> rounds_config = {
+  std::vector<fl::server::RoundConfig> rounds_config = {
     {"startFLJob", true, start_fl_job_time_window, true, start_fl_job_threshold},
     {"updateModel", true, update_model_time_window, true, update_model_threshold},
     {"getModel"},
     {"pullWeight"},
     {"pushWeight", false, 3000, true, server_num, true}};
 
+  float share_secrets_ratio = ps::PSContext::instance()->share_secrets_ratio();
+  uint64_t cipher_time_window = ps::PSContext::instance()->cipher_time_window();
+  size_t reconstruct_secrets_threshold = ps::PSContext::instance()->reconstruct_secrets_threshold();
+
+  fl::server::CipherConfig cipher_config = {share_secrets_ratio, cipher_time_window, reconstruct_secrets_threshold};
+
   size_t executor_threshold = 0;
   if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
     executor_threshold = update_model_threshold;
-    ps::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, func_graph,
+    fl::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, cipher_config, func_graph,
                                                  executor_threshold);
   } else if (server_mode_ == ps::kServerModePS) {
     executor_threshold = worker_num;
-    ps::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, func_graph, executor_threshold);
+    fl::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, cipher_config, func_graph,
+                                                 executor_threshold);
   } else {
     MS_LOG(EXCEPTION) << "Server mode " << server_mode_ << " is not supported.";
     return false;
   }
-  ps::server::Server::GetInstance().Run();
+  fl::server::Server::GetInstance().Run();
   return true;
 }
 
-bool StartPSSchedulerAction(const ResourcePtr &res) {
+bool StartPSSchedulerAction(const ResourcePtr &) {
   ps::Scheduler::GetInstance().Run();
   return true;
 }
@@ -802,27 +838,27 @@ static std::vector<ActionItem> CommonPipeline() {
   std::vector<ActionItem> actions;
 
   // Parse the python ast to ANF graph
-  actions.emplace_back(std::make_pair("parse", ParseAction));
+  (void)actions.emplace_back(std::make_pair("parse", ParseAction));
 
   // Resolve the python func
-  actions.emplace_back(std::make_pair("symbol_resolve", SymbolResolveAction));
+  (void)actions.emplace_back(std::make_pair("symbol_resolve", SymbolResolveAction));
 
   auto multi_graphs = parallel::CostModelContext::GetInstance()->is_multi_subgraphs();
   if (!multi_graphs) {
-    actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
+    (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
 
-  actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
+  (void)actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
   // Evaluate type and shape, and specialize
-  actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
+  (void)actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
   // Auto-monad for side-effects handling.
-  actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
+  (void)actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
   // Do data structure simplifications and inline
-  actions.emplace_back(std::make_pair("inline", OptInlineAction));
+  (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
   // Add pre-ad, post-inline python pass stub
-  actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
+  (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
   // Do PipelineSplit
-  actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
+  (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
   return actions;
 }
@@ -830,13 +866,13 @@ static std::vector<ActionItem> CommonPipeline() {
 std::vector<ActionItem> GePipeline() {
   auto actions = CommonPipeline();
   // optimize
-  actions.emplace_back(std::make_pair("optimize", GeOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("optimize", GeOptimizeAction));
   // Add opt-stage python pass stub
-  actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
-  actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
-  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
-  actions.emplace_back(std::make_pair("validate", ValidateAction));
+  (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
+  (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
+  (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
 
@@ -844,31 +880,31 @@ std::vector<ActionItem> VmPipeline() {
   auto actions = CommonPipeline();
 
   // optimize
-  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
 
   // Add opt-stage python pass stub
-  actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
+  (void)actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
 
-  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
 
-  actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
+  (void)actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
 
-  actions.emplace_back(std::make_pair("validate", ValidateAction));
-#if (ENABLE_CPU && !_WIN32)
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_worker()) {
     std::string server_mode = ps::PSContext::instance()->server_mode();
     if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
-      actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
+      (void)actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
     } else {
-      actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+      (void)actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
     }
   }
 #endif
   // compile the ANF graph
-  actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
+  (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 
   // to execute the graph
-  actions.emplace_back(std::make_pair("execute", ExecuteAction));
+  (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
 
   return actions;
 }
@@ -876,34 +912,34 @@ std::vector<ActionItem> VmPipeline() {
 std::vector<ActionItem> BackendPipeline() {
   std::vector<ActionItem> actions;
   // compile the ANF graph
-  actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
+  (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
   // to execute the graph
-  actions.emplace_back(std::make_pair("execute", ExecuteAction));
+  (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
 
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 std::vector<ActionItem> ServerPipeline() {
   auto actions = CommonPipeline();
-  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
-  actions.emplace_back(std::make_pair("validate", ValidateAction));
-  actions.emplace_back(std::make_pair("server", StartServerAction));
+  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+  (void)actions.emplace_back(std::make_pair("server", StartServerAction));
   return actions;
 }
 
 std::vector<ActionItem> PServerPipeline() {
   auto actions = CommonPipeline();
-  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
-  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
-  actions.emplace_back(std::make_pair("validate", ValidateAction));
-  actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
+  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("remove_monad_from_random_op", RemoveRandomOpMonadAction));
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+  (void)actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
   return actions;
 }
 
 std::vector<ActionItem> PSchedulerPipeline() {
   std::vector<ActionItem> actions;
-  actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
+  (void)actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
   return actions;
 }
 #endif

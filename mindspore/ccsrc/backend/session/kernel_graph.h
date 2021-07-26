@@ -279,13 +279,16 @@ class KernelGraph : public FuncGraph {
     }
   }
 
-  bool IsPreGraphFinished() { return pre_graphs_.size() == pre_graph_finished_count_; }
-  bool IsPostGraphFinished() {
+  bool IsPreGraphFinished() const { return pre_graphs_.size() == pre_graph_finished_count_; }
+  bool IsPostGraphFinished() const {
     if (first_step_) {
       return true;
     }
     return post_graphs_.size() == post_graph_finished_count_;
   }
+
+  bool HasPostGraph() const { return !post_graphs_.empty(); }
+
   void IncPreGraphFinishedCount() { pre_graph_finished_count_++; }
   void IncPostGraphFinishedCount() { post_graph_finished_count_++; }
   void ResetGraphRunningStatus() {
@@ -336,6 +339,7 @@ class KernelGraph : public FuncGraph {
 
   bool is_all_nop_node() const { return is_all_nop_node_; }
   void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
+  std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_map() { return graph_output_to_front_node_map_; }
 
  private:
   // remove value node form graph

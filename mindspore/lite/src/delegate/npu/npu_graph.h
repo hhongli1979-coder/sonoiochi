@@ -18,17 +18,18 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_GRAPH_H_
 
 #include <vector>
+#include <queue>
 #include <map>
 #include <utility>
-#include "include/kernel.h"
+#include "include/api/kernel.h"
 #include "src/delegate/npu/op/npu_op.h"
 #include "src/delegate/npu/npu_executor.h"
 
 namespace mindspore {
 class NPUGraph : public kernel::Kernel {
  public:
-  NPUGraph(std::vector<NPUOp *> npu_ops, NPUManager *npu_manager, const std::vector<tensor::MSTensor *> &inputs,
-           const std::vector<tensor::MSTensor *> &outputs)
+  NPUGraph(std::vector<NPUOp *> npu_ops, NPUManager *npu_manager, const std::vector<mindspore::MSTensor> &inputs,
+           const std::vector<mindspore::MSTensor> &outputs)
       : kernel::Kernel(inputs, outputs, nullptr, nullptr), npu_ops_(std::move(npu_ops)), npu_manager_(npu_manager) {}
 
   ~NPUGraph() override;
@@ -44,22 +45,29 @@ class NPUGraph : public kernel::Kernel {
     return lite::RET_ERROR;
   }
 
-  void set_input(tensor::MSTensor *in_tensor, int index) override;
+  void set_input(mindspore::MSTensor in_tensor, int index) override;
 
-  void set_output(tensor::MSTensor *out_tensor, int index) override;
+  void set_output(mindspore::MSTensor out_tensor, int index) override;
 
   int FindPreNextOps();
 
   std::vector<NPUOp *> *GetOps() { return &npu_ops_; }
 
-  std::vector<tensor::MSTensor *> *GetInsertTensors() { return &insert_tensors_; }
+  std::vector<mindspore::MSTensor *> *GetInsertTensors() { return &insert_tensors_; }
 
  protected:
   std::vector<NPUOp *> FindPreOps(NPUOp *cur_op);
 
   std::vector<NPUOp *> FindNextOps(NPUOp *cur_op);
 
-  std::vector<NPUOp *> FindSubgraphOps(NPUOp *head_op, std::map<const NPUOp *, bool> *is_visited);
+  int FindValidSubgraphInOps(std::queue<NPUOp *> *valid_in_ops, std::queue<NPUOp *> *candidate_in_ops,
+                             std::map<const NPUOp *, bool> *is_visited);
+
+  std::vector<NPUOp *> FindReadySubgraphOps(std::queue<NPUOp *> op_queue, std::queue<NPUOp *> *next_candidate_ops,
+                                            std::map<const NPUOp *, bool> *is_visited);
+
+  int CreateSubgraphFromReadyOps(std::queue<NPUOp *> *valid_in_ops, std::vector<NPUOp *> ready_ops,
+                                 std::map<const NPUOp *, bool> *is_searched);
 
   kernel::Kernel *CreateNPUSubgraphKernel(std::vector<NPUOp *> ops);
 
@@ -69,7 +77,7 @@ class NPUGraph : public kernel::Kernel {
 
   std::vector<kernel::Kernel *> all_kernels_{};
 
-  std::vector<tensor::MSTensor *> insert_tensors_;
+  std::vector<mindspore::MSTensor *> insert_tensors_;
 
   NPUManager *npu_manager_ = nullptr;
 };

@@ -30,7 +30,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 // Constructor
 DistributedSamplerObj::DistributedSamplerObj(int64_t num_shards, int64_t shard_id, bool shuffle, int64_t num_samples,
                                              uint32_t seed, int64_t offset, bool even_dist)
@@ -100,8 +99,10 @@ Status DistributedSamplerObj::to_json(nlohmann::json *const out_json) {
   args["num_shards"] = num_shards_;
   args["shard_id"] = shard_id_;
   args["shuffle"] = shuffle_;
+  args["seed"] = seed_;
   args["offset"] = offset_;
   args["num_samples"] = num_samples_;
+  args["even_dist"] = even_dist_;
   *out_json = args;
   return Status::OK();
 }
@@ -116,6 +117,5 @@ std::shared_ptr<SamplerObj> DistributedSamplerObj::SamplerCopy() {
 }
 
 int64_t DistributedSamplerObj::ShardId() { return shard_id_; }
-
 }  // namespace dataset
 }  // namespace mindspore

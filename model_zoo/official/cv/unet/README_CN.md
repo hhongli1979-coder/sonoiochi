@@ -117,8 +117,8 @@ python preprocess_dataset.py -d /data/save_data_path
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -293,6 +293,8 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   'is_save_on_master': 1,             # 在master或all rank上保存检查点
   'rank': 0,                          # 分布式local rank（默认为0）
   'resume': False,                    # 是否使用预训练模型训练
+  'show_eval': False                  # 是否将推理结果进行绘制
+  'eval_activate': softmax            # 选择输出的后处理方法，必须为sofmax或者argmax
   'resume_ckpt': './',                # 预训练模型路径
   ```
 
@@ -319,6 +321,8 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
   'resume': False,                    # 是否使用预训练模型训练
   'resume_ckpt': './',                # 预训练模型路径
   'transfer_training': False          # 是否使用迁移学习
+  'show_eval': False                  # 是否将推理结果进行绘制
+  'eval_activate': softmax            # 选择输出的后处理方法，必须为sofmax或者argmax
   'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']  # 迁移学习过滤参数名
   ```
 
@@ -465,7 +469,7 @@ python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkp
 
 #### 推理
 
-如果您需要使用训练好的模型在Ascend 910、Ascend 310等多个硬件平台上进行推理上进行推理，可参考此[链接](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/migrate_3rd_scripts.html)。下面是一个简单的操作步骤示例：
+如果您需要使用训练好的模型在Ascend 910、Ascend 310等多个硬件平台上进行推理上进行推理，可参考此[链接](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/multi_platform_inference.html)。下面是一个简单的操作步骤示例：
 
 ##### Ascend 310环境运行
 

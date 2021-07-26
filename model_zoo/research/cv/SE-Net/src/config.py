@@ -27,7 +27,7 @@ config2 = ed({
     "pretrain_epoch_size": 0,
     "save_checkpoint": True,
     "save_checkpoint_epochs": 5,
-    "keep_checkpoint_max": 10,
+    "keep_checkpoint_max": 90,
     "save_checkpoint_path": "./",
     "warmup_epochs": 0,
     "lr_decay_mode": "linear",

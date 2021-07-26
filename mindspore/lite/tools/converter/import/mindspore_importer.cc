@@ -23,6 +23,7 @@
 #include "tools/converter/import/mindir_adjust.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/tensor_util.h"
+#include "tools/converter/parser/insert_transpose.h"
 
 namespace mindspore::lite {
 namespace {
@@ -138,35 +139,38 @@ STATUS MindsporeImporter::HardCodeMindir(const CNodePtr &conv_node, const FuncGr
   return lite::RET_OK;
 }
 
-size_t MindsporeImporter::Hex2ByteArray(std::string hex_str, unsigned char *byte_array, size_t max_len) {
+size_t MindsporeImporter::Hex2ByteArray(const std::string &hex_str, unsigned char *byte_array, size_t max_len) {
   std::regex r("[0-9a-fA-F]+");
   if (!std::regex_match(hex_str, r)) {
     MS_LOG(ERROR) << "Some characters of dec_key not in [0-9a-fA-F]";
     return 0;
   }
-  if (hex_str.size() % 2 == 1) {
-    hex_str.push_back('0');
+  if (hex_str.size() % 2 == 1) {  // Mod 2 determines whether it is odd
+    MS_LOG(ERROR) << "the hexadecimal dec_key length must be even";
+    return 0;
   }
-  size_t byte_len = hex_str.size() / 2;
+  size_t byte_len = hex_str.size() / 2;  // Two hexadecimal characters represent a byte
   if (byte_len > max_len) {
     MS_LOG(ERROR) << "the hexadecimal dec_key length exceeds the maximum limit: 64";
     return 0;
   }
+  constexpr int32_t a_val = 10;  // The value of 'A' in hexadecimal is 10
+  constexpr size_t half_byte_offset = 4;
   for (size_t i = 0; i < byte_len; ++i) {
-    size_t p = i * 2;
+    size_t p = i * 2;  // The i-th byte is represented by the 2*i and 2*i+1 hexadecimal characters
     if (hex_str[p] >= 'a' && hex_str[p] <= 'f') {
-      byte_array[i] = hex_str[p] - 'a' + 10;
+      byte_array[i] = hex_str[p] - 'a' + a_val;
     } else if (hex_str[p] >= 'A' && hex_str[p] <= 'F') {
-      byte_array[i] = hex_str[p] - 'A' + 10;
+      byte_array[i] = hex_str[p] - 'A' + a_val;
     } else {
       byte_array[i] = hex_str[p] - '0';
     }
     if (hex_str[p + 1] >= 'a' && hex_str[p + 1] <= 'f') {
-      byte_array[i] = (byte_array[i] << 4) | (hex_str[p + 1] - 'a' + 10);
+      byte_array[i] = (byte_array[i] << half_byte_offset) | (hex_str[p + 1] - 'a' + a_val);
     } else if (hex_str[p] >= 'A' && hex_str[p] <= 'F') {
-      byte_array[i] = (byte_array[i] << 4) | (hex_str[p + 1] - 'A' + 10);
+      byte_array[i] = (byte_array[i] << half_byte_offset) | (hex_str[p + 1] - 'A' + a_val);
     } else {
-      byte_array[i] = (byte_array[i] << 4) | (hex_str[p + 1] - '0');
+      byte_array[i] = (byte_array[i] << half_byte_offset) | (hex_str[p + 1] - '0');
     }
   }
   return byte_len;
@@ -182,11 +186,14 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
       return nullptr;
     }
     func_graph = LoadMindIR(flag.modelFile, false, key, key_len, flag.dec_mode);
+    memset(key, 0, key_len);
   } else {
     func_graph = LoadMindIR(flag.modelFile);
   }
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "get funcGraph failed for fmk:MINDIR";
+    MS_LOG(ERROR)
+      << "The model maybe an old model, Please download the package whose version is before 1.2 and then try again.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
@@ -196,6 +203,11 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto insert_transpose = std::make_shared<InsertTranspose>(lite::converter::FmkType_MS, flag.trainModel);
+  if (!insert_transpose->Run(func_graph)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
   }
   if ((status = WeightFormatTransform(func_graph)) != RET_OK) {

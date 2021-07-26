@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """GNMTv2 Init."""
-from config.config import GNMTConfig
 from .gnmt import GNMT
 from .attention import BahdanauAttention
 from .gnmt_for_train import GNMTTraining, LabelSmoothedCrossEntropyCriterion, \
@@ -29,6 +28,5 @@ __all__ = [
     "GNMTNetworkWithLoss",
     "GNMT",
     "BahdanauAttention",
-    "GNMTConfig",
     "bleu_calculate"
 ]

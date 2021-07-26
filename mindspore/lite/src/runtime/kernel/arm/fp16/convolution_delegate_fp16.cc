@@ -39,10 +39,12 @@ void ConvolutionDelegateFP16CPUKernel::FreeCopiedData() {
   if ((origin_weight_ != nullptr) && (need_free_ & WEIGHT_NEED_FREE)) {
     free(origin_weight_);
     origin_weight_ = nullptr;
+    need_free_ = need_free_ & ~WEIGHT_NEED_FREE;
   }
   if ((origin_bias_ != nullptr) && (need_free_ & BIAS_NEED_FREE)) {
     free(origin_bias_);
     origin_bias_ = nullptr;
+    need_free_ = need_free_ & ~BIAS_NEED_FREE;
   }
 }
 
@@ -97,11 +99,11 @@ static void SetInputOutputShapeInfo(ConvParameter *conv_param, lite::Tensor *inp
 int ConvolutionDelegateFP16CPUKernel::ReSize() {
   // Update shape info of input and output
   kernel::SetInputOutputShapeInfo(reinterpret_cast<ConvParameter *>(op_parameter_), in_tensors_.front(),
-                                  out_tensors_.front(), static_cast<const lite::InnerContext *>(this->context_));
+                                  out_tensors_.front(), static_cast<const lite::InnerContext *>(this->ms_context_));
   if (fp16_conv_kernel_ == nullptr) {
     fp16_conv_kernel_ =
       CpuConvFp16KernelSelect(in_tensors_, out_tensors_, op_parameter_,
-                              static_cast<const lite::InnerContext *>(context_), origin_weight_, origin_bias_);
+                              static_cast<const lite::InnerContext *>(ms_context_), origin_weight_, origin_bias_);
     if (fp16_conv_kernel_ == nullptr) {
       MS_LOG(ERROR) << "Selecting execute kernel failed for conv_kernel, got a nullptr.";
       return RET_ERROR;
@@ -174,25 +176,9 @@ kernel::InnerKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &
 kernel::InnerKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs,
                                                    OpParameter *op_parameter, const InnerContext *ctx) {
-  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
-  GroupConvCreator group_conv_creator(inputs, outputs, op_parameter, ctx, false, kNumberTypeFloat16);
-  group_conv_creator.SetShapeOfTensors();
-
-  for (int i = 0; i < conv_param->group_; ++i) {
-    ConvParameter *new_conv_param = CreateNewConvParameter(conv_param);
-    std::vector<lite::Tensor *> new_inputs;
-    std::vector<lite::Tensor *> new_outputs;
-    auto ret = group_conv_creator.GetSingleConvParam(new_conv_param, &new_inputs, &new_outputs, i);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "GetSingleConv for fp16 group conv failed.";
-      return nullptr;
-    }
-    group_conv_creator.get_group_conv()->emplace_back(new (std::nothrow) ConvolutionDelegateFP16CPUKernel(
-      reinterpret_cast<OpParameter *>(new_conv_param), new_inputs, new_outputs, ctx));
-  }
-  return new (std::nothrow)
-    GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, *(group_conv_creator.get_group_conv()),
-                                  reinterpret_cast<ConvParameter *>(op_parameter)->group_);
+  auto *group_conv_creator = new GroupConvCreator(inputs, outputs, op_parameter, ctx, false, kNumberTypeFloat16);
+  return new (std::nothrow) GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, group_conv_creator,
+                                                          reinterpret_cast<ConvParameter *>(op_parameter)->group_);
 }
 
 /* creator func */
@@ -201,16 +187,6 @@ kernel::InnerKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> 
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
-
-  auto weight_data_type = inputs.at(1)->data_type();
-  TypeId bias_data_type = weight_data_type;
-  if (inputs.size() == 3) {
-    bias_data_type = inputs.at(2)->data_type();
-  }
-  if (weight_data_type != kNumberTypeFloat16 || bias_data_type != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "Convfp16 only support fp16 weight and fp16 bias.";
-    return nullptr;
-  }
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::InnerKernel *kernel = nullptr;
   if (conv_param->group_ == 1) {

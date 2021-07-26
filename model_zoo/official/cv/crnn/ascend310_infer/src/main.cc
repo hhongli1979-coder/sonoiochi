@@ -44,10 +44,12 @@ using mindspore::kSuccess;
 using mindspore::MSTensor;
 using mindspore::DataType;
 using mindspore::dataset::Execute;
+using mindspore::dataset::InterpolationMode;
 using mindspore::dataset::vision::Decode;
 using mindspore::dataset::vision::Resize;
 using mindspore::dataset::vision::Normalize;
 using mindspore::dataset::vision::HWC2CHW;
+using mindspore::dataset::vision::SwapRedBlue;
 
 using mindspore::dataset::transforms::TypeCast;
 
@@ -94,7 +96,8 @@ int main(int argc, char **argv) {
   }
 
   Execute compose({std::shared_ptr<Decode>(new Decode()),
-                   std::shared_ptr<Resize>(new Resize({32, 100})),
+                   std::shared_ptr<SwapRedBlue>(new SwapRedBlue()),
+                   std::shared_ptr<Resize>(new Resize({32, 100}, InterpolationMode::kCubic)),
                    std::shared_ptr<Normalize>(new Normalize({127.5, 127.5, 127.5},
                                                                             {127.5, 127.5, 127.5})),
                    std::shared_ptr<HWC2CHW>(new HWC2CHW())});
@@ -133,7 +136,11 @@ int main(int argc, char **argv) {
     startTime_ms = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
     endTime_ms = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
     costTime_map.insert(std::pair<double, double>(startTime_ms, endTime_ms));
-    WriteResult(allFiles[i], outputs);
+    int rst = WriteResult(allFiles[i], outputs);
+    if (rst != 0) {
+        std::cout << "write result failed." << std::endl;
+        return rst;
+    }
   }
     double average = 0.0;
     int infer_cnt = 0;

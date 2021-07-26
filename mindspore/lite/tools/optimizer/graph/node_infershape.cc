@@ -63,7 +63,7 @@ void RectifyFormat(const CNodePtr &cnode, const std::vector<lite::Tensor *> &inp
   }
   for (auto &input : inputs) {
     auto shape = input->shape();
-    if (shape.size() == 4 && shape[3] == 3 && shape[1] == -1) {
+    if (shape.size() == kInputSizeFour && shape[3] == 3 && shape[1] == -1) {
       input->set_format(mindspore::NHWC);
     }
   }
@@ -165,6 +165,8 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
   }
   if (ret == lite::RET_OK || ret == lite::RET_INFER_INVALID) {
     auto set_status = SetCNodeAbstract(cnode, outputs, ret);
+    auto cnode_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    cnode_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(inputs[0]->format()));
     if (set_status != lite::RET_OK) {
       MS_LOG(ERROR) << "set CNode abstract failed: " << cnode->fullname_with_scope();
       FreeTensors(&inputs);
@@ -336,6 +338,7 @@ STATUS NodeInferShape::GetCNodeVarInput(const CNodePtr &cnode, std::vector<lite:
       tensor = GetCNodeTensorListVarInput(data_info);
     } else {
       tensor = new (std::nothrow) lite::Tensor(TypeId(data_info.data_type_), data_info.shape_);
+      tensor->set_format((Format)(data_info.format_));
     }
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "new a lite tensor failed";
@@ -521,7 +524,7 @@ STATUS NodeInferShape::SetCNodeAbstract(const std::shared_ptr<CNode> &cnode, con
 }
 
 abstract::AbstractBasePtr NodeInferShape::ConvertLiteTensorToAbstract(lite::Tensor *tensor) {
-  MS_ASSERT(nullptr != tensor);
+  MS_ASSERT(tensor != nullptr);
   if (tensor->data_type() == kObjectTypeTensorType) {
     return ConvertTensorListToAbstract(tensor);
   }
@@ -536,7 +539,7 @@ abstract::AbstractBasePtr NodeInferShape::ConvertLiteTensorToAbstract(lite::Tens
 // stract save tensorlist's type and shape. tensor_info save tensorlist's data and data type.
 // both of them is different in term of shape and type.
 abstract::AbstractBasePtr NodeInferShape::ConvertTensorListToAbstract(lite::Tensor *tensor) {
-  MS_ASSERT(nullptr != tensor);
+  MS_ASSERT(tensor != nullptr);
   auto tensor_list = dynamic_cast<lite::TensorList *>(tensor);
   if (tensor_list == nullptr) {
     MS_LOG(ERROR) << "cast tensor_list failed";

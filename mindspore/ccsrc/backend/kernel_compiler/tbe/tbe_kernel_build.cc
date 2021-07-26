@@ -31,11 +31,13 @@
 #include "utils/trace_base.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "runtime/device/ascend/lic_manager.h"
 
 namespace mindspore {
 namespace kernel {
 using mindspore::kernel::tbe::TbeAdapter;
 using mindspore::kernel::tbe::TbeUtils;
+namespace {
 constexpr auto kFusionOpList = "op_list";
 constexpr auto kFusionKernelNamePrfix = "te_fusion";
 constexpr auto kOptional = "optional_";
@@ -102,6 +104,11 @@ constexpr auto kJIsDynamicShape = "is_dynamic_shape";
 constexpr auto kJDynamicIndex = "dynamic_index";
 constexpr auto kJSocInfo = "SocInfo";
 constexpr auto kNCHWShapeSize = 4;
+constexpr auto kJRlTuneSwitch = "rl_tune_switch";
+constexpr auto kJRlTuneList = "rl_tune_list";
+constexpr auto kJOpTuneSwitch = "op_tune_switch";
+constexpr auto kJOpTuneList = "op_tune_list";
+constexpr auto kJPassList = "pass_list";
 
 const auto kPyPath = "/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe";
 
@@ -114,6 +121,70 @@ bool IsNeedChangeDefaultFormat(const CNodePtr &cnode) {
   return false;
 }
 
+void SetLicInfo(nlohmann::json *op_info_json) {
+  MS_EXCEPTION_IF_NULL(op_info_json);
+  (*op_info_json)[kJRlTuneSwitch] = LicManager::GetInstance().GetRlTuneSwitch();
+  (*op_info_json)[kJRlTuneList] = LicManager::GetInstance().GetRlTuneList();
+  (*op_info_json)[kJOpTuneSwitch] = LicManager::GetInstance().GetOpTuneSwitch();
+  (*op_info_json)[kJOpTuneList] = LicManager::GetInstance().GetOpTuneList();
+  (*op_info_json)[kJPassList] = LicManager::GetInstance().GetPassSwitch();
+}
+
+std::vector<int64_t> GetOutputShapeForTbeBuild(const AnfNodePtr &anf_node, size_t real_index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::vector<int64_t> shape;
+  auto output_shape = AnfAlgo::GetOutputDetailShape(anf_node, real_index);
+  MS_EXCEPTION_IF_NULL(output_shape);
+  if (output_shape->isa<abstract::Shape>()) {
+    auto shape_ptr = output_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    shape = shape_ptr->shape();
+  }
+  if (shape.empty()) {
+    shape.emplace_back(1);
+  }
+  return shape;
+}
+
+std::vector<int64_t> GetOutputDeviceShapeForTbeBuild(const kCreaterType creater_type, const AnfNodePtr &anf_node,
+                                                     const size_t real_index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::vector<int64_t> shape;
+  if (creater_type == OP_SELECT_FORMAT || creater_type == CHECK_SUPPORTED) {
+    shape = GetOutputShapeForTbeBuild(anf_node, real_index);
+  } else {
+    auto format = AnfAlgo::GetOutputFormat(anf_node, real_index);
+    shape = AnfAlgo::GetOutputDeviceShapeForTbeBuild(anf_node, real_index, format);
+  }
+  if (shape.empty()) {
+    shape.emplace_back(1);
+  }
+  return shape;
+}
+
+std::vector<int64_t> GetInputShapeForTbeBuild(const AnfNodePtr &anf_node, size_t real_index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  session::KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(anf_node, real_index);
+  return GetOutputShapeForTbeBuild(kernel_with_index.first, kernel_with_index.second);
+}
+
+std::vector<int64_t> GetInputDeviceShapeForTbeBuild(const kCreaterType creater_type, const AnfNodePtr &anf_node,
+                                                    const size_t real_index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::vector<int64_t> shape;
+  session::KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(anf_node, real_index);
+  if (creater_type == OP_SELECT_FORMAT || creater_type == CHECK_SUPPORTED) {
+    shape = GetOutputShapeForTbeBuild(kernel_with_index.first, kernel_with_index.second);
+  } else {
+    auto format = AnfAlgo::GetInputFormat(anf_node, real_index);
+    shape = AnfAlgo::GetOutputDeviceShapeForTbeBuild(kernel_with_index.first, kernel_with_index.second, format);
+  }
+  if (shape.empty()) {
+    shape.emplace_back(1);
+  }
+  return shape;
+}
+}  // namespace
 bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspore::AnfNode> &anf_node,
                                                   nlohmann::json *kernel_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -124,6 +195,7 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   (*kernel_json)[kPlatform] = kPlatTBE;
   (*kernel_json)[kImplPath] = op_info_ptr->impl_path();
   nlohmann::json op_info_json;
+  SetLicInfo(&op_info_json);
   op_info_json[kJIsDynamicShape] = tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node->cast<CNodePtr>());
   auto func_name = op_info_ptr->kernel_name();
   op_info_json[kJName] = func_name;
@@ -215,16 +287,13 @@ void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> 
   auto def_format = kOpFormat_NCHW;
   auto dtype = GetDeviceInputType(anf_node, real_input_index);
   auto format = GetDeviceInputFormat(anf_node, real_input_index);
-  auto shape = GetDeviceInputShape(anf_node, real_input_index);
-  auto ori_shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, real_input_index);
+  auto shape = GetInputDeviceShapeForTbeBuild(creater_type_, anf_node, real_input_index);
+  auto ori_shape = GetInputShapeForTbeBuild(anf_node, real_input_index);
   if (anf_node->isa<CNode>() && IsNeedChangeDefaultFormat(anf_node->cast<CNodePtr>())) {
     def_format = kOpFormat_NCDHW;
   }
   if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
     format = kOpFormat_NCDHW;
-  }
-  if (ori_shape.empty()) {
-    ori_shape.emplace_back(1);
   }
   nlohmann::json input_desc_json;
   input_desc_json[kJDtype] = dtype;
@@ -446,16 +515,11 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
     auto dtype = GetDeviceOutputType(anf_node, *output_idx);
     auto format = GetDeviceOutputFormat(anf_node, *output_idx);
 
-    std::vector<int64_t> shape;
-    AnfAlgo::GetRealDynamicShape(GetDeviceOutputShape(anf_node, *output_idx), NOT_NULL(&shape));
+    std::vector<int64_t> shape = GetOutputDeviceShapeForTbeBuild(creater_type_, anf_node, *output_idx);
+    std::vector<int64_t> ori_shape = GetOutputShapeForTbeBuild(anf_node, *output_idx);
 
-    std::vector<int64_t> ori_shape;
-    AnfAlgo::GetRealDynamicShape(AnfAlgo::GetOutputInferShape(anf_node, *output_idx), NOT_NULL(&ori_shape));
     if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
       format = kOpFormat_NCDHW;
-    }
-    if (ori_shape.empty()) {
-      ori_shape.emplace_back(1);
     }
     nlohmann::json output_obj;
     output_obj[kJDtype] = dtype;
@@ -829,6 +893,7 @@ bool TbeKernelBuild::GenFusionScopeJson(const std::vector<mindspore::AnfNodePtr>
                                         nlohmann::json *fusion_json, std::string *fusion_kernel_name) {
   MS_EXCEPTION_IF_NULL(fusion_json);
   MS_EXCEPTION_IF_NULL(fusion_kernel_name);
+  SetLicInfo(fusion_json);
   // get input layer info
   std::vector<std::vector<mindspore::AnfNodePtr>> input_layers;
   std::map<const AnfNodePtr, FusionDataType> spec_data_input;

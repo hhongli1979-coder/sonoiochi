@@ -37,6 +37,7 @@
 #include "utils/comm_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "debug/anf_ir_dump.h"
+#include "debug/anf_ir_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"
 #else
@@ -68,6 +69,7 @@ Debugger::Debugger()
       device_target_(""),
       num_step_(0),
       debugger_enabled_(false),
+      suspended_at_last_kernel_(false),
       run_level_(""),
       node_name_(""),
       cur_name_(""),
@@ -187,39 +189,6 @@ void Debugger::EnableDebugger() {
   debug_services_ = std::make_unique<DebugServices>();
 }
 
-void Debugger::SetOpOverflowBinPath(uint32_t graph_id) {
-#ifdef ENABLE_D
-  // set operation overflow info
-  overflow_bin_path_.insert(std::pair<uint32_t, std::string>(
-    graph_id, DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_id, device_id_)));
-  // new overflow dump files will have a timestamp greater than last_overflow_bin_
-  auto overflow_bin_path = overflow_bin_path_.find(graph_id)->second;
-  MS_LOG(INFO) << "overflow_bin_path = " << overflow_bin_path;
-  DIR *d = opendir(overflow_bin_path.c_str());
-  if (d != nullptr) {
-    struct dirent *dir;
-    while ((dir = readdir(d)) != nullptr) {
-      if (dir->d_type == DT_REG) {
-        std::string file_path = overflow_bin_path;
-        file_path.append(dir->d_name);
-        std::size_t found = file_path.find_last_of(".");
-        if (found == std::string::npos) {
-          continue;
-        }
-        std::string overflow_time = file_path.substr(found + 1);
-        if (stod(overflow_time) <= last_overflow_bin_) {
-          MS_LOG(INFO) << "Old op overflow bin folder" << file_path;
-          continue;
-        }
-        last_overflow_bin_ = stod(overflow_time);
-      }
-    }
-    MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
-    closedir(d);
-  }
-#endif
-}
-
 void Debugger::CheckDatasetSinkMode() {
   if (CheckDebuggerDumpEnabled() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
     MS_EXCEPTION(NotSupportError)
@@ -302,16 +271,15 @@ void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs
   if (device_target_ != kGPUDevice) {
     return;
   }
-  uint32_t graph_sum = graphs.size();
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     if (debugger_) {
-      debugger_->PreExecute(graph, graph_sum);
+      debugger_->PreExecute(graph);
     }
     DumpSetup(graph);
   }
 }
-void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
+void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
   CheckDatasetSinkMode();
@@ -325,10 +293,8 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
       rungraph_id_list_.push_back(graph_id);
     }
   }
-  // check and save graph_ptr, suspend if graph is new
-  MS_LOG(INFO) << "total number graph: " << graph_sum;
   // multiple graphs
-  if (graph_sum > 1) {
+  if (graph_proto_list_.size() > 1) {
     // there are more than one graphs are not dataset_graph
     if (not_dataset_graph_sum_ > 0) {
       // only try to enable debugger if they are not all dataset graphs
@@ -336,29 +302,21 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
         EnableDebugger();
       }
       if (debugger_enabled_) {
-        if (graph_proto_list_.size()) {
-          // only send compiled graphs once.
-          auto dbg_graph_ptr = graph_ptr_;
-          // use current graph ptr to load parameters
-          graph_ptr_ = graph_ptr;
-          LoadParametersAndConst();
-          // revert graph ptr to original value
-          graph_ptr_ = dbg_graph_ptr;
+        // only send compiled graphs once at the initial step.
+        auto dbg_graph_ptr = graph_ptr_;
+        // use current graph ptr to load parameters
+        graph_ptr_ = graph_ptr;
+        LoadParametersAndConst();
+        // revert graph ptr to original value
+        graph_ptr_ = dbg_graph_ptr;
 
-          SendMultiGraphsAndSuspend(graph_proto_list_);
+        SendMultiGraphsAndSuspend(graph_proto_list_);
 
-          graph_proto_list_.clear();
-        } else if (graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
-          // stop only when receive the first sub run graph for each step
-          // if we have stopped for the last kernel before, no need to stop again
-          if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
-            CommandLoop();
-          }
-          debug_services_->ResetLoadedTensors();
-        }
+        graph_proto_list_.clear();
       }
     }
   } else if (graph_proto_list_.size() == 1) {
+    // single graph, and not the initial step
     if (device_target_ == kGPUDevice && num_step_ != 0) {
       if (debugger_enabled_ && !(run_level_ == "node" && suspended_at_last_kernel_)) {
         CommandLoop();
@@ -370,9 +328,20 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
       graph_ptr_ = nullptr;
       CheckGraphPtr(graph_ptr);
     }
+  } else if (debugger_enabled_ && graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
+    // Multiple graph, and not the initial step,
+    // stop only when receive the first sub run graph for each step
+    // if we have stopped for the last kernel before, no need to stop again
+    if (pipeline::ExecutorPy::GetDebugTerminate()) {
+      return;
+    }
+    if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
+      CommandLoop();
+    }
+    debug_services_->ResetLoadedTensors();
   }
   // resets for the new graph
-  suspended_at_last_kernel_ = 0;
+  suspended_at_last_kernel_ = false;
 }
 bool Debugger::DumpDataEnabledIteration() const {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
@@ -401,7 +370,7 @@ void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
   uint32_t rank_id = GetRankID();
   if (debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
-    E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
+    (void)E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
   } else {
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }
@@ -410,7 +379,7 @@ void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
 void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
   if (debugger_->DebuggerBackendEnabled()) {
     uint32_t rank_id = GetRankID();
-    E2eDump::DumpSingleNodeData(node, graph_id, rank_id, debugger_.get());
+    (void)E2eDump::DumpSingleNodeData(node, graph_id, rank_id, debugger_.get());
   }
 }
 
@@ -439,6 +408,11 @@ void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
 }
 
 void Debugger::PostExecuteGraphDebugger() {
+  // On CPU, update dump iteration， Parameters and consts are not dumped here
+  if (device_target_ == kCPUDevice) {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
+    return;
+  }
   // Only GPU is supported for MindRTBackend
   if (device_target_ != kGPUDevice) {
     return;
@@ -447,9 +421,8 @@ void Debugger::PostExecuteGraphDebugger() {
   for (auto graph : graph_ptr_list_) {
     debugger_->LoadParametersAndConst(graph);
   }
-  bool dump_enabled = debugger_->DumpDataEnabledIteration();
   // debug used for dump
-  if (debugger_ && dump_enabled) {
+  if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
     // Dump Parameters and consts
     for (auto graph : graph_ptr_list_) {
       debugger_->Dump(graph);
@@ -457,9 +430,6 @@ void Debugger::PostExecuteGraphDebugger() {
         debugger_->ClearCurrentData();
       }
     }
-
-  } else {
-    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
   if (debugger_) {
     debugger_->PostExecute();
@@ -527,7 +497,7 @@ void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
       // if kernel is not watchpoint and is next_to or continue_to node, suspend
       // sets a bool to be checked in preExecute to avoid double stopping at last kernel in the last graph
       if (last_kernel) {
-        suspended_at_last_kernel_ = 1;
+        suspended_at_last_kernel_ = true;
       }
       CommandLoop();
     }
@@ -567,9 +537,6 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
       // add new graph proto to graph_proto_list_
       graph_proto_list_.push_back(graph_proto);
       graph_ptr_list_.push_back(graph_ptr);
-#ifdef ENABLE_D
-      SetOpOverflowBinPath(graph_ptr->graph_id());
-#endif
       not_dataset_graph_sum_++;
     }
     // reset is_dataset_graph to be false
@@ -600,13 +567,13 @@ void Debugger::CheckDatasetGraph() {
   // print parameter node names
   const auto &params = graph_ptr_->inputs();
   for (const auto &param : params) {
-    MS_LOG(INFO) << "param: " << param->fullname_with_scope();
+    MS_LOG(INFO) << "param: " << GetKernelNodeName(param);
   }
   // check if there is GetNext or InitDataSetQueue node
   const auto &nodes = graph_ptr_->execution_order();
   for (const auto &node : nodes) {
     auto node_name = AnfAlgo::GetCNodeName(node);
-    MS_LOG(INFO) << "node: " << node->fullname_with_scope();
+    MS_LOG(INFO) << "node: " << GetKernelNodeName(node);
     if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
       MS_LOG(INFO) << "Not enabling debugger for graph " << graph_ptr_->graph_id() << ": found dataset graph node "
                    << node_name;
@@ -694,13 +661,12 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
 
       for (unsigned int i = 0; i < sub_graph_str.size(); i++) {
         chunk.set_buffer(sub_graph_str[i]);
-        chunked_graph_proto_list.push_back(chunk);
         if (i < sub_graph_str.size() - 1) {
           chunk.set_finished(false);
         } else {
           chunk.set_finished(true);
-          chunked_graph_proto_list.push_back(chunk);
         }
+        chunked_graph_proto_list.push_back(chunk);
       }
     } else {
       chunk.set_buffer(str);
@@ -1171,83 +1137,59 @@ uint64_t BytestoUInt64(const std::vector<char> &buffer) {
 }
 
 std::vector<std::string> Debugger::CheckOpOverflow() {
-  std::vector<double> bin_list;
   std::vector<std::string> op_names;
-  for (const auto &[graph_id, overflow_bin_path] : overflow_bin_path_) {
-    DIR *d = opendir(overflow_bin_path.c_str());
-    MS_LOG(INFO) << "processing bin file path " << overflow_bin_path << ", graph id " << graph_id;
-    if (d != nullptr) {
-      struct dirent *dir = nullptr;
-      while ((dir = readdir(d)) != nullptr) {
-        if (dir->d_type == DT_REG) {
-          std::string file_path = overflow_bin_path;
-          file_path.append(dir->d_name);
-          std::string file_name = dir->d_name;
-          std::size_t found = file_name.find_last_of(".");
-          if (found == std::string::npos) {
-            continue;
-          }
-          std::string overflow_time = file_name.substr(found + 1);
-          if (stod(overflow_time) <= last_overflow_bin_) {
-            MS_LOG(INFO) << "File already processed " << file_name;
-            continue;
-          }
-          bin_list.push_back(stod(overflow_time));
-          std::fstream infile;
-          infile.open(file_path.c_str(), std::ios::binary | std::ios::in);
-          if (!infile.is_open()) {
-            MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name;
-            continue;
-          }
-          MS_LOG(INFO) << "Open overflow bin file " << file_name;
-          const uint32_t offset = 321;
-          (void)infile.seekg(offset, std::ios::beg);
-          std::vector<char> buffer;
-          const size_t buf_size = 256;
-          buffer.resize(buf_size);
-          (void)infile.read(buffer.data(), buf_size);
-          const uint8_t stream_id_offset = 16;
-          const uint8_t task_id_offset = 24;
-          // The stream_id and task_id in the dump file are 8 byte fields for extensibility purpose, but only hold 4
-          // byte values currently.
-          uint64_t stream_id = BytestoUInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));
-          uint64_t task_id = BytestoUInt64(std::vector<char>(buffer.begin() + task_id_offset, buffer.end()));
-          MS_LOG(INFO) << "Overflow stream_id " << stream_id << ", task_id " << task_id << ".";
-          auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
-          if (op != debugger_->stream_task_to_opname_.end()) {
-            MS_LOG(ERROR) << "Overflow detected on node " << op->second << std::endl;
-            op_names.push_back(op->second);
-          } else {
-            MS_LOG(INFO) << "No overflow is detected " << std::endl;
-          }
-          infile.close();
+  std::string overflow_bin_path = DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id());
+  MS_LOG(INFO) << "Processing bin file path " << overflow_bin_path;
+  DIR *d = opendir(overflow_bin_path.c_str());
+  if (d != nullptr) {
+    struct dirent *dir = nullptr;
+    while ((dir = readdir(d)) != nullptr) {
+      if (dir->d_type == DT_REG) {
+        std::string file_path = overflow_bin_path;
+        std::string file_name = dir->d_name;
+        (void)file_path.append(file_name);
+        std::fstream infile;
+        infile.open(file_path.c_str(), std::ios::binary | std::ios::in);
+        if (!infile.is_open()) {
+          MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name;
+          continue;
         }
+        // start of op overflow data in bin file
+        const uint32_t offset = 321;
+        (void)infile.seekg(offset, std::ios::beg);
+        std::vector<char> buffer;
+        // size of op overflow info section
+        const size_t buf_size = 256;
+        buffer.resize(buf_size);
+        (void)infile.read(buffer.data(), buf_size);
+        const uint8_t stream_id_offset = 16;
+        const uint8_t task_id_offset = 24;
+        // The stream_id and task_id in the dump file are 8 byte fields for extensibility purpose, but only hold 4
+        // byte values currently.
+        uint64_t stream_id = BytestoUInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));
+        uint64_t task_id = BytestoUInt64(std::vector<char>(buffer.begin() + task_id_offset, buffer.end()));
+        MS_LOG(INFO) << "Overflow bin file " << file_name << ", overflow stream_id " << stream_id << ", task_id "
+                     << task_id << ".";
+        auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
+        if (op != debugger_->stream_task_to_opname_.end()) {
+          MS_LOG(INFO) << "Overflow detected on node " << op->second << std::endl;
+          op_names.push_back(op->second);
+        } else {
+          MS_LOG(INFO) << "No overflow is detected " << std::endl;
+        }
+        infile.close();
       }
-    } else {
-      MS_LOG(INFO) << "OverFlow bin directory does not exist!";
     }
-    closedir(d);
+  } else {
+    MS_LOG(INFO) << "OverFlow bin directory does not exist!";
   }
+  closedir(d);
 
   if (!op_names.empty()) {
-    MS_LOG(ERROR) << "These operation overflows are detected " << op_names;
+    MS_LOG(INFO) << "These operation overflows are detected " << op_names;
   }
 
-  for (auto &i : bin_list) {
-    if (i > last_overflow_bin_) {
-      last_overflow_bin_ = i;
-    }
-  }
-
-  auto iter_op_names = overflow_ops_.find(num_step_);
-  if (iter_op_names == overflow_ops_.end()) {
-    overflow_ops_.insert(std::pair<uint32_t, std::vector<std::string>>(num_step_, op_names));
-
-    return op_names;
-  }
-  iter_op_names->second.insert(std::end(iter_op_names->second), std::begin(op_names), std::end(op_names));
-
-  return iter_op_names->second;
+  return op_names;
 }
 
 void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
@@ -1296,7 +1238,7 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   }
   // for parameters and value nodes, set its execution order to be 0;
   int exec_order = 0;
-  std::string node_name = anf_node->fullname_with_scope();
+  std::string node_name = GetKernelNodeName(anf_node);
   GetFileKernelName(NOT_NULL(&node_name));
   // check if output adde exists, if not, return;
   if (!AnfAlgo::OutputAddrExist(anf_node, output_index)) {
@@ -1369,7 +1311,7 @@ void Debugger::LoadGraphOutputs() {
   int exec_order = 1;
   for (const auto &node : apply_kernels) {
     MS_EXCEPTION_IF_NULL(node);
-    std::string kernel_name = node->fullname_with_scope();
+    std::string kernel_name = GetKernelNodeName(node);
     auto output_size = AnfAlgo::GetOutputTensorNum(node);
     if (partial_memory_) {
       if (!debug_services_->IsWatchPoint(kernel_name, node)) {
@@ -1378,7 +1320,7 @@ void Debugger::LoadGraphOutputs() {
     }
     for (size_t j = 0; j < output_size; ++j) {
       if (!AnfAlgo::OutputAddrExist(node, j)) {
-        MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << node->fullname_with_scope();
+        MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << kernel_name;
         continue;
       }
       auto addr = AnfAlgo::GetOutputAddr(node, j);
@@ -1419,8 +1361,13 @@ void Debugger::UpdateStepNumGPU() {
 }
 
 void Debugger::ClearCurrentData() {
-  if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()))
-    debug_services_->EmptyCurrentTensor();
+  if ((device_target_ == kGPUDevice) && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration())) {
+    if (debug_services_) {
+      debug_services_->EmptyCurrentTensor();
+    } else {
+      MS_LOG(ERROR) << "debug_services_ is nullptr";
+    }
+  }
 }
 bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   return debug_services_->TensorExistsInCurrent(tensor_name);

@@ -23,6 +23,7 @@ from mindspore.train.summary.summary_record import _cache_summary_tensor_data
 _cur_net = None
 
 def set_cur_net(net):
+
     """
     Set current net for which we are using to save checkpoint.
 
@@ -81,7 +82,7 @@ class Callback:
 
     Examples:
         >>> from mindspore import Model, nn
-        >>> from mindspore.train.callback._callback import Callback
+        >>> from mindspore.train.callback import Callback
         >>> class Print_info(Callback):
         >>>     def step_end(self, run_context):
         >>>         cb_params = run_context.original_args()

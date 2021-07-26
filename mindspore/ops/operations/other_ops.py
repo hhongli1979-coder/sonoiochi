@@ -48,20 +48,12 @@ class Assign(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.y = mindspore.Parameter(Tensor([1.0], mindspore.float32), name="y")
-        ...
-        ...     def construct(self, x):
-        ...         ops.Assign()(self.y, x)
-        ...         return self.y
-        ...
-        >>> x = Tensor([2.0], mindspore.float32)
-        >>> net = Net()
-        >>> output = net(x)
+        >>> value = Tensor([2.0], mindspore.float32)
+        >>> variable = mindspore.Parameter(Tensor([1.0], mindspore.float32), name="variable")
+        >>> assign = ops.Assign()
+        >>> output = assign(variable, value)
         >>> print(output)
-        Parameter (name=y, shape=(1,), dtype=Float32, requires_grad=True)
+        [2.]
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -161,14 +153,14 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         - **groundtruth_box** (Tensor) - Ground truth boxes. Which has the same shape with anchor_box.
 
     Outputs:
-        Tensor, encoded bounding boxes.
+        Tensor, encoded bounding boxes. It has the same data type and shape as input `anchor_box`.
 
     Raises:
         TypeError: If `means` or `stds` is not a tuple.
         TypeError: If `anchor_box` or `groundtruth_box` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> anchor_box = Tensor([[2, 2, 2, 3], [2, 2, 2, 3]], mindspore.float32)
@@ -222,7 +214,7 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         - **deltas** (Tensor) - Delta of boxes. Which has the same shape with `anchor_box`.
 
     Outputs:
-        Tensor, decoded boxes.
+        Tensor, decoded boxes. It has the same data type and shape as `anchor_box`.
 
     Raises:
         TypeError: If `means`, `stds` or `max_shape` is not a tuple.
@@ -230,7 +222,7 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         TypeError: If `anchor_box` or `deltas` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> anchor_box = Tensor([[4, 1, 2, 1], [2, 2, 2, 3]], mindspore.float32)
@@ -293,7 +285,7 @@ class CheckValid(PrimitiveWithInfer):
         TypeError: If dtype of `bboxes` or `img_metas` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -726,6 +718,7 @@ class Pull(PrimitiveWithInfer):
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
 
+
 class PullWeight(PrimitiveWithInfer):
     """
     Pull weight by its names from server.
@@ -751,6 +744,7 @@ class PullWeight(PrimitiveWithInfer):
     def infer_dtype(self, weight, name, index):
         return mstype.float32
 
+
 class PushWeight(PrimitiveWithInfer):
     """
     Upload weight by its names to server.
@@ -768,13 +762,65 @@ class PushWeight(PrimitiveWithInfer):
     def __init__(self):
         """Initialize PushWeight"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
+        self.init_prim_io_names(inputs=["weight", "name", "index"], outputs=["output"])
 
     def infer_shape(self, weight, name, index):
         return [1]
 
     def infer_dtype(self, weight, ps_key, index):
         return mstype.float32
+
+
+class StartFLJob(PrimitiveWithInfer):
+    """
+    StartFLJob for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self, data_size):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr("data_size", data_size)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
+class UpdateModel(PrimitiveWithInfer):
+    """
+    UpdateModel for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=["weights"], outputs=["result"])
+
+    def infer_shape(self, weights):
+        return [1]
+
+    def infer_dtype(self, weights):
+        return mstype.float32
+
+
+class GetModel(PrimitiveWithInfer):
+    """
+    GetModel for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=["weights"], outputs=["result"])
+
+    def infer_shape(self, weights):
+        return [1]
+
+    def infer_dtype(self, weights):
+        return mstype.float32
+
 
 class identity(Primitive):
     """

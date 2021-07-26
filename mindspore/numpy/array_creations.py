@@ -36,7 +36,7 @@ from .utils_const import _raise_value_error, _empty, _max, _min, \
     _canonicalize_axis, _list_comprehensions, _ceil, _tuple_slice, _raise_unimplemented_error, \
     _tuple_setitem
 from .array_ops import ravel, concatenate, broadcast_arrays, reshape, broadcast_to, flip, \
-    apply_along_axis, where
+    apply_along_axis, where, moveaxis
 from .dtypes import nan, pi
 
 # According to official numpy reference, the dimension of a numpy array must be less
@@ -518,21 +518,18 @@ def linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=None, axis
     delta = None
     if num > 1:
         delta = (stop - start) / div
-        start_expand = reshape(start, bounds_shape)
         # This is similar to how numpy and jax compute linspace
-        if dtype in (mstype.int8, mstype.int16, mstype.int32, mstype.int64,
-                     mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64):
-            incremental_expand = reshape(_iota(mstype.float32, num), iota_shape)
-            delta_expand = reshape(delta, bounds_shape)
-            start_expand, incremental_expand, delta_expand = broadcast_arrays(
-                start_expand, incremental_expand, delta_expand)
-            out = start_expand + (incremental_expand * delta_expand)
-        else:
-            stop_expand = reshape(stop, bounds_shape)
-            step = reshape(_iota(mstype.float32, num), iota_shape) / div
-            start_expand, stop_expand, step = broadcast_arrays(
-                start_expand, stop_expand, step)
-            out = start_expand * (1 - step) + stop_expand * step
+        start_expand = reshape(start, bounds_shape)
+        incremental_expand = reshape(_iota(mstype.float32, num), iota_shape)
+        delta_expand = reshape(delta, bounds_shape)
+        start_expand, incremental_expand, delta_expand = broadcast_arrays(
+            start_expand, incremental_expand, delta_expand)
+        out = start_expand + (incremental_expand * delta_expand)
+        # recover endpoint
+        if endpoint:
+            out = moveaxis(out, axis, 0)
+            out[-1] = stop
+            out = moveaxis(out, 0, axis)
     elif num == 1:
         delta = nan if endpoint else stop - start
         out = reshape(start, bounds_shape)
@@ -1119,26 +1116,26 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = np.arange(4).reshape(2,2)
+        >>> a = np.arange(4).reshape(2,2).astype(np.float32)
         >>> print(a)
-        [[0 1]
-        [2 3]]
+        [[0. 1.]
+        [2. 3.]]
         >>> output = np.diagonal(a)
         >>> print(output)
-        [0 3]
+        [0. 3.]
         >>> output = np.diagonal(a, 1)
         >>> print(output)
-        [1]
-        >>> a = np.arange(8).reshape(2, 2, 2)
+        [1.]
+        >>> a = np.arange(8).reshape(2, 2, 2).astype(np.float32)
         >>> print(a)
-        [[[0 1]
-        [2 3]]
-        [[4 5]
-        [6 7]]]
+        [[[0. 1.]
+        [2. 3.]]
+        [[4. 5.]
+        [6. 7.]]]
         >>> output = np.diagonal(a, 0, 0, 1)
         >>> print(output)
-        [[0 6]
-        [1 7]]
+        [[0. 6.]
+        [1. 7.]]
     """
     return a.diagonal(offset=offset, axis1=axis1, axis2=axis2)
 
@@ -1692,12 +1689,12 @@ def vander(x, N=None, increasing=False):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> print(np.vander([1,2,3,4,5]))
-        [[  1   1   1   1   1]
-         [ 16   8   4   2   1]
-         [ 81  27   9   3   1]
-         [256  64  16   4   1]
-         [625 125  25   5   1]]
+        >>> print(np.vander([1., 2., 3., 4., 5.]))
+        [[  1.   1.   1.   1.   1.]
+         [ 16.   8.   4.   2.   1.]
+         [ 81.  27.   9.   3.   1.]
+         [256.  64.  16.   4.   1.]
+         [625. 125.  25.   5.   1.]]
     """
     if isinstance(x, (list, tuple)):
         x = asarray_const(x)

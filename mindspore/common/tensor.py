@@ -91,8 +91,9 @@ class Tensor(Tensor_):
             validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
                                        'Tensor')
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
-                            np.float16, np.float32, np.float64, np.bool_)
-            if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes:
+                            np.float16, np.float32, np.float64, np.bool_, np.str_)
+            if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
+                input_data.dtype.kind != 'U':  # Support dtype np.str_
                 raise TypeError(f"For Tensor, the input_data is a numpy array, "
                                 f"but it's data type: {input_data.dtype} is not in supported list:\
                                 {list(i.__name__ for i in valid_dtypes)}.")
@@ -100,7 +101,7 @@ class Tensor(Tensor_):
                 if np.array(input_data).dtype not in valid_dtypes:
                     raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
             if dtype is not None:
-                validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_,), "Tensor")
+                validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
 
             if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
                 input_data = np.ascontiguousarray(input_data)
@@ -379,7 +380,7 @@ class Tensor(Tensor_):
         Then, tensor.itemset(\*args) is equivalent to :math:`tensor[args] = item`.
 
         Args:
-            args (Union[(Number), (int/tuple(int), Number)]): The arguments that
+            args (Union[(numbers.Number), (int/tuple(int), numbers.Number)]): The arguments that
                 specify the index and value. If `args` contain one argument (a scalar),
                 it is only used in case tensor is of size 1. If `args` contain two
                 arguments, the last argument is the value to be set and must be a
@@ -888,6 +889,9 @@ class Tensor(Tensor_):
                 tensor, unless it has an integer dtype with a precision less than :class:`float32`.
                 In that case, :class:`float32` is used. Default: None.
 
+        Raises:
+            ValueError: if axis is out of range.
+
         Returns:
             Tensor.
 
@@ -979,7 +983,7 @@ class Tensor(Tensor_):
             value. If `axis` is given, the result is an array of dimension ``self.ndim - 1``.
 
         Raises:
-            TypeError: if the input is not a tensor.
+            TypeError: if arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1024,7 +1028,7 @@ class Tensor(Tensor_):
             value. If `axis` is given, the result is an array of dimension ``self.ndim - 1``.
 
         Raises:
-            TypeError: if the input is not a tensor.
+            TypeError: if arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1099,7 +1103,7 @@ class Tensor(Tensor_):
             Tensor.
 
         Raises:
-            TypeError: if the input is not a tensor.
+            TypeError: if `self` is not a tensor, or `axis` and `keepdims` have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1146,6 +1150,10 @@ class Tensor(Tensor_):
         Returns:
             Tensor, a tensor with the elements of input tensor, but where values
             < `xmin` are replaced with `xmin`, and those > `xmax` with `xmax`.
+
+        Raises:
+            TypeError: If inputs have types not specified above.
+            ValueError: If the shapes of `x1` and `x2` cannot broadcast, or both `xmin` and `xmax` are `None`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1477,8 +1485,7 @@ class Tensor(Tensor_):
             Tensor, the indexed result.
 
         Raises:
-            ValueError: if axis is out of range.
-            TypeError: if the input is not a Tensor.
+            ValueError: if `axis` is out of range, or `mode` has values other than (‘raise’, ‘wrap’, ‘clip’)
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1824,7 +1831,7 @@ class Tensor(Tensor_):
 
         Raises:
             ValueError: if axis is out of range.
-            TypeError: if input is not a Tensor.
+            TypeError: if arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``

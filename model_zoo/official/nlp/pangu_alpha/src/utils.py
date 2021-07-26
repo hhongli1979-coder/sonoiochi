@@ -20,6 +20,7 @@ import os
 import time
 import numpy as np
 import mindspore.nn as nn
+from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -71,11 +72,13 @@ class FP32StateAdamWeightDecay(AdamWeightDecay):
 
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
 
+
 @get_square_sum.register("Tensor", "Number")
 def _get_square_sum(grad, value):
     norm = P.ReduceSum(False)(F.square(grad), ()) / value
     norm = F.expand_dims(F.cast(norm, mstype.float32), 0)
     return norm
+
 
 apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 
@@ -84,6 +87,7 @@ apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 def _apply_global_norm(clip_norm, global_norm, grad):
     grad = grad * clip_norm / global_norm
     return grad
+
 
 def _get_model_parallel_group(mp):
     """
@@ -99,10 +103,11 @@ def _get_model_parallel_group(mp):
     local_stage_rank_id = rank % per_stage_device_nums
     index = local_stage_rank_id // mp
     group = range(0, mp)
-    rank_str_list = [str(x + index * mp + stage_id * per_stage_device_nums)  for x in group]
+    rank_str_list = [str(x + index * mp + stage_id * per_stage_device_nums) for x in group]
     rank_list_str = "-".join(rank_str_list)
     rank_list = [x + index * mp + stage_id * per_stage_device_nums for x in group]
     return rank_list, rank_list_str
+
 
 def _get_pipeline_group():
     """
@@ -121,68 +126,55 @@ def _get_pipeline_group():
     rank_list_str = "-".join(rank_str_list)
     return rank_list, rank_list_str
 
+
 class GlobalNorm(nn.Cell):
     """
-
     Calculate the global norm value of given tensors
-
     """
 
-    def __init__(self, params):
+    def __init__(self, params, config):
         super(GlobalNorm, self).__init__()
         self.norm = nn.Norm()
         self.hyper_map = C.HyperMap()
-        self.allreduce_filter = tuple(
-            "projection.bias" not in x.name and "layernorm" not in x.name and "embedding_table"
-            not in x.name for x in params)
-        self.length = len(params)
-        self.values = []
-        self.group_size = get_group_size()
-        for item in self.allreduce_filter:
-            if item:
-                self.values.append(1.0)
+        self.is_pipeline = (config.stage_num > 1)
+        if self.is_pipeline:
+            if context.get_auto_parallel_context("enable_parallel_optimizer"):
+                group_size = get_group_size() // config.stage_num
             else:
-                self.values.append(self.group_size * 1.0)
-        self.values = tuple(self.values)
-
-    def construct(self, grads):
-        # Square sum of gradients for current rank
-        square_sum_dp = self.hyper_map(get_square_sum, grads, self.values)
-        # Global square sum of gradients
-        global_norms = F.sqrt(P.AllReduce()(F.addn(square_sum_dp)))
-        return global_norms
-
-class GlobalNormPipline(nn.Cell):
-    """
-    Calculate the global norm value of given tensors
-    """
-    def __init__(self, params, config):
-        super(GlobalNormPipline, self).__init__()
-        self.norm = nn.Norm()
-        self.hyper_map = C.HyperMap()
-        self.allreduce_filter = tuple("projection.bias" not in x.name and "layernorm" not in x.name
-                                      and "position_embedding.embedding_table" not in x.name for x in params)
+                group_size = config.mp
+            group_list, group_name = _get_model_parallel_group(group_size)
+            create_group(group_name, group_list)
+            self.allreduce = P.AllReduce(group=group_name)
+            pipeline_group_list, pipeline_group_name = _get_pipeline_group()
+            create_group(pipeline_group_name, pipeline_group_list)
+            self.allreduce2 = P.AllReduce(group=pipeline_group_name)
+        else:
+            group_size = get_group_size()
         self.allreduce_group_size = ()
-        for item in self.allreduce_filter:
-            if item:
+        for x in params:
+            if "projection.bias" not in x.name and "layernorm" not in x.name and "embedding_table" not in x.name:
                 self.allreduce_group_size = self.allreduce_group_size + (1.0,)
+            elif "embedding_table" not in x.name:
+                self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
             else:
-                self.allreduce_group_size = self.allreduce_group_size + (config.mp * 1.0,)
-        self.length = len(params)
-        group_list, group_name = _get_model_parallel_group(config.mp)
-        create_group(group_name, group_list)
-        self.allreduce = P.AllReduce(group=group_name)
-        pipeline_group_list, pipeline_group_name = _get_pipeline_group()
-        create_group(pipeline_group_name, pipeline_group_list)
-        self.allreduce2 = P.AllReduce(group=pipeline_group_name)
+                if not config.word_emb_dp and "position_embedding.embedding_table" not in x.name \
+                        and "top_query_embedding_table" not in x.name:
+                    self.allreduce_group_size = self.allreduce_group_size + (config.dp * 1.0,)
+                else:
+                    self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
 
     def construct(self, grads):
+        """Calculate global norm construct"""
         square_sum = self.hyper_map(get_square_sum, grads, self.allreduce_group_size)
         square_reduce_sum = F.addn(square_sum)
-        stage_square_reduce_sum = self.allreduce(square_reduce_sum)
-        global_square_reduce_sum = self.allreduce2(stage_square_reduce_sum)
-        global_norms = F.sqrt(global_square_reduce_sum)
+        if self.is_pipeline:
+            stage_square_reduce_sum = self.allreduce(square_reduce_sum)
+            global_square_reduce_sum = self.allreduce2(stage_square_reduce_sum)
+            global_norms = F.sqrt(global_square_reduce_sum)
+        else:
+            global_norms = F.sqrt(P.AllReduce()(square_reduce_sum))
         return global_norms
+
 
 class ClipByGlobalNorm(nn.Cell):
     """
@@ -190,21 +182,21 @@ class ClipByGlobalNorm(nn.Cell):
     Clip grads by global norm
 
     """
+
     def __init__(self, params, config, clip_norm=1.0):
         super(ClipByGlobalNorm, self).__init__()
-        if config.stage_num > 1:
-            self.global_norm = GlobalNormPipline(params, config)
-        else:
-            self.global_norm = GlobalNorm(params)
+        self.global_norm = GlobalNorm(params, config)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
 
     def construct(self, grads):
+        """Clip grads by global norm construct"""
         global_norm_value = self.global_norm(grads)
         cond = P.GreaterEqual()(global_norm_value, self.clip_norm)
         global_norm = F.select(cond, global_norm_value, self.clip_norm)
         grads = self.hyper_map(F.partial(apply_global_norm, self.clip_norm, global_norm), grads)
         return grads, global_norm_value
+
 
 class LearningRate(LearningRateSchedule):
     """
@@ -276,6 +268,15 @@ def add_inference_params(opt):
                      type=int,
                      default=9,
                      help="the token id for <end of document>")
+    opt.add_argument("--use_pynative_op",
+                     type=int,
+                     default=0,
+                     help="Whether use pynative op for postproecess")
+    opt.add_argument("--use_past",
+                     type=str,
+                     default="true",
+                     choices=["true", "false"],
+                     help="Whether enable state reuse")
 
 
 def add_training_params(opt):
@@ -302,8 +303,8 @@ def add_training_params(opt):
                      help="head size, default is 128.")
     opt.add_argument("--stage_num",
                      type=int,
-                     default=4,
-                     help="Pipeline stage num, default is 4.")
+                     default=1,
+                     help="Pipeline stage num, default is 1.")
     opt.add_argument("--micro_size",
                      type=int,
                      default=1,
@@ -325,6 +326,10 @@ def add_training_params(opt):
                      default="adam",
                      choices=["adam", "lamb"],
                      help="select which optimizer to be used, default adam")
+    opt.add_argument("--opt_offload",
+                     type=int,
+                     default=0,
+                     help="Enable optimizer status offload to host CPU, default is 0")
     opt.add_argument("--eod_id",
                      type=int,
                      default=6,
@@ -336,9 +341,10 @@ def add_training_params(opt):
     opt.add_argument("--sink_size",
                      type=int,
                      default=2,
-                     help="The sink size of the training")
+                     help="The sink size of the training. default is 2")
     opt.add_argument("--full_batch",
                      default=1,
+                     type=int,
                      help="Import the full size of a batch for each card, default is 1")
     opt.add_argument("--optimizer_shard",
                      type=int,
@@ -346,12 +352,12 @@ def add_training_params(opt):
                      help="Enable optimizer parallel, default is 1")
     opt.add_argument("--per_batch_size",
                      type=int,
-                     default=6,
-                     help="The batch size for each data parallel way. default 32")
+                     default=0,
+                     help="The batch size for each data parallel way. default 6")
     opt.add_argument("--start_lr",
                      type=float,
                      default=5e-5,
-                     help="The start learning rate. default 1e-5")
+                     help="The start learning rate. default 5e-5")
     opt.add_argument("--end_lr",
                      type=float,
                      default=1e-6,
@@ -365,6 +371,10 @@ def add_training_params(opt):
                      default=1,
                      choices=[0, 1],
                      help="Whether do data parallel in word embedding. default 1")
+    opt.add_argument("--data_column_name",
+                     type=str,
+                     default="input_ids",
+                     help="Column name of datasets")
 
 
 def get_args(inference=False):
@@ -377,12 +387,12 @@ def get_args(inference=False):
     parser.add_argument("--device_num",
                         type=int,
                         default=128,
-                        help="Use device nums, default is 1.")
+                        help="Use device nums, default is 128.")
     parser.add_argument("--distribute",
                         type=str,
                         default="true",
                         choices=["true", "false"],
-                        help="Run distribute, default is false.")
+                        help="Run distribute, default is true.")
     parser.add_argument("--load_ckpt_name",
                         type=str,
                         default='PANGUALPHA3.ckpt',
@@ -408,7 +418,12 @@ def get_args(inference=False):
                         type=str,
                         default="2.6B",
                         choices=["200B", "13B", "2.6B", "self_define"],
-                        help="The train/eval mode")
+                        help="The scale of the model parameters")
+    parser.add_argument("--device_target",
+                        type=str,
+                        default="Ascend",
+                        choices=["Ascend", "GPU"],
+                        help="The running device")
     parser.add_argument("--strategy_load_ckpt_path",
                         type=str,
                         default="",
@@ -425,6 +440,14 @@ def get_args(inference=False):
                         type=int,
                         default=1,
                         help="Running on cloud of not. Default 1.")
+    parser.add_argument("--export",
+                        type=int,
+                        default=0,
+                        help="Whether export mindir for serving.")
+    parser.add_argument("--incremental_training",
+                        type=int,
+                        default=0,
+                        help="Enable incremental training. Default 0.")
     add_training_params(parser)
     if inference:
         add_inference_params(parser)

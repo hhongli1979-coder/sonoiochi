@@ -43,23 +43,6 @@ constexpr size_t kFusionNodeNumThreshold = 2;
 constexpr auto kOpAttrFusionId = "fusion_id";
 
 #ifdef DEBUG
-std::string GetFusionTypeName(const kernel::FusionType &type) {
-  switch (type) {
-    case kernel::FusionType::COMMREDUCE:
-      return "COMMREDUCE";
-    case kernel::FusionType::SEGMENT:
-      return "SEGMENT";
-    case kernel::FusionType::ELEMWISE:
-      return "ELEMWISE";
-    case kernel::FusionType::CONVLUTION:
-      return "CONVLUTION";
-    case kernel::FusionType::OPAQUE:
-      return "OPAQUE";
-    default:
-      return "OPAQUE";
-  }
-}
-
 void DumpFusionScopeInfo(const kernel::FusionScopeInfo &info) {
   MS_LOG(INFO) << "=== Dump FusionScopeInfo start id: " << info.scope_id;
   for (auto &node : info.input_nodes) {
@@ -69,8 +52,8 @@ void DumpFusionScopeInfo(const kernel::FusionScopeInfo &info) {
     MS_LOG(INFO) << "=== Output: " << node->DebugString();
   }
   for (auto &node : info.compute_nodes) {
-    MS_LOG(INFO) << "=== Compute: (" << node->DebugString() << ")-(" << GetFusionTypeName(AnfAlgo::GetFusionType(node))
-                 << ")";
+    MS_LOG(INFO) << "=== Compute: (" << node->DebugString() << ")-("
+                 << mindspore::kekernel::tbe::GetFusionTypeName(AnfAlgo::GetFusionType(node)) << ")";
   }
   MS_LOG(INFO) << "=== Dump FusionScopeInfo end";
 }
@@ -339,29 +322,11 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
 
 void SetOutputUsedNumAttr(const session::KernelGraph &kernel_graph,
                           const std::unordered_map<int64_t, BufferFusionInfo_t> &buffer_fusion_infos) {
-  auto manager = kernel_graph.manager();
-  MS_EXCEPTION_IF_NULL(manager);
   for (auto &fusion_info : buffer_fusion_infos) {
     auto &fusion_nodes = fusion_info.second.anf_nodes;
     for (auto iter = fusion_nodes.begin(); iter != fusion_nodes.end() - 1; ++iter) {
       auto node = *iter;
-      auto output_num = AnfAlgo::GetOutputTensorNum(node);
-      std::vector<int64_t> output_used_num(output_num, 0);
-      if (output_num == 1) {
-        output_used_num[0] = SizeToLong(manager->node_users()[node].size());
-      } else {
-        for (auto out_getitem : manager->node_users()[node]) {
-          MS_EXCEPTION_IF_NULL(out_getitem.first);
-          if (!AnfAlgo::CheckPrimitiveType(out_getitem.first, prim::kPrimTupleGetItem)) {
-            continue;
-          }
-          auto out_getitem_ptr = out_getitem.first->cast<CNodePtr>();
-          MS_EXCEPTION_IF_NULL(out_getitem_ptr);
-          auto getitem_input2 = out_getitem_ptr->input(kInputNodeOutputIndexInTupleGetItem);
-          auto output_idx = GetValue<int64_t>(GetValueNode(getitem_input2));
-          output_used_num[output_idx] = SizeToLong(manager->node_users()[out_getitem.first].size());
-        }
-      }
+      auto output_used_num = GetNodeOutputUsedNum(kernel_graph, node);
       AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), node);
     }
   }

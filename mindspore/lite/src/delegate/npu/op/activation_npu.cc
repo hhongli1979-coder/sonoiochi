@@ -15,9 +15,10 @@
  */
 
 #include "src/delegate/npu/op/activation_npu.h"
+#include "src/delegate/npu/npu_converter_utils.h"
 namespace mindspore {
-int ActivationNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                               const std::vector<tensor::MSTensor *> &out_tensors) {
+int ActivationNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                               const std::vector<mindspore::MSTensor> &out_tensors) {
   auto act_prim = primitive->value_as_Activation();
   if (act_prim == nullptr) {
     MS_LOG(ERROR) << "Get null primitive value for op ." << name_;
@@ -33,8 +34,8 @@ int ActivationNPUOp::IsSupport(const schema::Primitive *primitive, const std::ve
   return RET_OK;
 }
 
-int ActivationNPUOp::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                          const std::vector<tensor::MSTensor *> &out_tensors) {
+int ActivationNPUOp::Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                          const std::vector<mindspore::MSTensor> &out_tensors) {
   act_ = new (std::nothrow) hiai::op::Activation(name_);
   if (act_ == nullptr) {
     MS_LOG(ERROR) << "New activation npu operator for activation op " << name_ << " failed.";
@@ -45,35 +46,21 @@ int ActivationNPUOp::Init(const schema::Primitive *primitive, const std::vector<
     MS_LOG(ERROR) << "Get null primitive value for op ." << name_;
     return RET_ERROR;
   }
-  switch (act_type_) {
-    case schema::ActivationType_SIGMOID:
-      act_->set_attr_mode(0);
-      break;
-    case schema::ActivationType_RELU:
-      act_->set_attr_mode(1);
-      break;
-    case schema::ActivationType_TANH:
-      act_->set_attr_mode(2);
-      break;
-    case schema::ActivationType_LEAKY_RELU:
-      act_->set_attr_mode(5);
-      act_->set_attr_negative_slope(act_prim->alpha());
-      break;
-    case schema::ActivationType_HSIGMOID:
-      act_->set_attr_mode(10);
-      break;
-    case schema::ActivationType_RELU6:
-      act_->set_attr_mode(14);
-      break;
-    default:
-      MS_LOG(ERROR) << "Unsupported activation type for activation op " << name_ << "when running npu";
-      return RET_ERROR;
+  auto act_mode = ConverterToNPUActivationMode(act_type_);
+  if (act_mode == ACTIVATION_INVALID) {
+    MS_LOG(ERROR) << "Unsupported activation type for activation op " << name_ << "when running npu";
+    return RET_ERROR;
+  }
+  act_->set_attr_mode(act_mode);
+
+  if (act_type_ == schema::ActivationType_LEAKY_RELU) {
+    act_->set_attr_negative_slope(act_prim->alpha());
   }
   return RET_OK;
 }
 
-int ActivationNPUOp::SetNPUInputs(const std::vector<tensor::MSTensor *> &in_tensors,
-                                  const std::vector<tensor::MSTensor *> &out_tensors,
+int ActivationNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                                  const std::vector<mindspore::MSTensor> &out_tensors,
                                   const std::vector<ge::Operator *> &npu_inputs) {
   act_->set_input_x(*npu_inputs[0]);
   return RET_OK;

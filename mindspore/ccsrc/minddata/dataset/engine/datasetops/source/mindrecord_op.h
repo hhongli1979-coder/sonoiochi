@@ -52,100 +52,6 @@ const int32_t LOG_INTERVAL = 19;
 
 class MindRecordOp : public MappableLeafOp {
  public:
-  // The nested builder class inside of the MindRecordOp is used to help manage all of the arguments
-  // for constructing it.  Use the builder by setting each argument with the provided set methods,
-  // and then finally call the build method to execute the actual construction.
-  class Builder {
-   public:
-    Builder();
-
-    ~Builder() = default;
-
-    Status Build(std::shared_ptr<MindRecordOp> *);
-
-    Builder &SetRowsPerBuffer(int rows_per_buffer) {
-      build_rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
-
-    Builder &SetNumMindRecordWorkers(int32_t num_mind_record_workers) {
-      build_num_mind_record_workers_ = num_mind_record_workers;
-      return *this;
-    }
-
-    Builder &SetOpConnectorQueueSize(int32_t queue_size) {
-      build_op_connector_queue_size_ = queue_size;
-      return *this;
-    }
-
-    Builder &SetDatasetFile(const std::vector<std::string> &files) {
-      build_dataset_file_ = files;
-      return *this;
-    }
-
-    Builder &SetColumnsToLoad(const std::vector<std::string> &columns) {
-      build_columns_to_load_ = columns;
-      return *this;
-    }
-
-    Builder &SetOperators(const std::vector<std::shared_ptr<ShardOperator>> &operators) {
-      build_operators_ = operators;
-      return *this;
-    }
-
-    Builder &SetLoadDataset(bool load_dataset) {
-      build_load_dataset_ = load_dataset;
-      return *this;
-    }
-
-    Builder &SetNumToPadSamples(int64_t num_padded) {
-      build_num_padded_ = num_padded;
-      return *this;
-    }
-
-    Builder &SetPaddedSample(const py::handle &sample) {
-      build_sample_ = sample;
-      return *this;
-    }
-
-    // Setter method
-    // @param std::shared_ptr<Sampler> sampler
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
-      builder_sampler_ = std::move(sampler);
-      return *this;
-    }
-
-    Builder &SetShuffleMode(const ShuffleMode shuffle_mode) {
-      build_shuffle_mode_ = shuffle_mode;
-      return *this;
-    }
-
-    Status SanityCheck() const;
-
-    static int32_t num_mind_record_workers() { return kDefaultMindRecordWorkers; }
-
-    mindrecord::json ToJson(const py::handle &obj);
-
-   private:
-    static constexpr int32_t kDefaultMindRecordWorkers = 4;
-    // The builder saves all MindRecordOp construction arguments internally.
-    // The following are the arguments.
-    int32_t build_num_mind_record_workers_;
-    int32_t builder_num_workers_;
-    int32_t build_rows_per_buffer_;
-    int32_t build_op_connector_queue_size_;
-    std::vector<std::string> build_dataset_file_;
-    bool build_load_dataset_;
-    std::vector<std::string> build_columns_to_load_;
-    std::vector<std::shared_ptr<ShardOperator>> build_operators_;
-    int64_t build_num_padded_;
-    py::handle build_sample_;
-    std::map<std::string, std::string> build_sample_bytes_;
-    std::shared_ptr<SamplerRT> builder_sampler_;
-    ShuffleMode build_shuffle_mode_;
-  };
-
   // Constructor of the MindRecordOp.
   // @note The builder class should be used to call it
   // @param num_mind_record_workers - The number of workers for the op (run by ShardReader)
@@ -212,7 +118,7 @@ class MindRecordOp : public MappableLeafOp {
   std::string Name() const override { return "MindRecordOp"; }
 
  private:
-  Status GetRowFromReader(TensorRow *fetched_row, int64_t row_id, int32_t worker_id);
+  Status GetRowFromReader(TensorRow *fetched_row, uint64_t row_id, int32_t worker_id);
 
   /// Parses a single cell and puts the data into a tensor
   /// @param tensor_row - the tensor row to put the parsed data in
@@ -233,7 +139,6 @@ class MindRecordOp : public MappableLeafOp {
   std::vector<std::string> columns_to_load_;               // Columns to load from dataset
   std::vector<std::shared_ptr<ShardOperator>> operators_;  // ShardOperators to use
   int32_t num_mind_record_workers_;                        // number of workers to be spawned by ShardReader
-  int32_t buffers_needed_;                                 // Counter for the buffers that were fetched
   std::atomic<int32_t> ended_worker_;
 
   int64_t num_padded_;

@@ -27,13 +27,13 @@ bool WorkerNode::Start(const uint32_t &timeout) {
   MS_LOG(INFO) << "[Worker start]: 4. The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                << " the node id:" << node_info_.node_id_ << " successfully registered to the scheduler!";
 
-  StartHeartbeatTimer(client_to_scheduler_);
-  MS_LOG(INFO) << "[Worker start]: 5. Worker start heartbeat timer!";
-
   if (!WaitForStart(timeout)) {
     MS_LOG(ERROR) << "Start Worker node timeout!";
     return false;
   }
+
+  StartHeartbeatTimer(client_to_scheduler_);
+  MS_LOG(INFO) << "[Worker start]: 5. Worker start heartbeat timer!";
 
   MsException::Instance().CheckException();
   MS_LOG(INFO) << "[Worker start]: 6. Successfully start worker node!";
@@ -41,7 +41,6 @@ bool WorkerNode::Start(const uint32_t &timeout) {
 }
 
 void WorkerNode::Initialize() {
-  is_already_stopped_ = false;
   config_ = std::make_unique<FileConfiguration>(PSContext::instance()->config_file_path());
   if (!config_->Initialize()) {
     MS_LOG(INFO) << "The config file is empty, then init node by context.";
@@ -61,6 +60,7 @@ void WorkerNode::Initialize() {
   if (!InitClientToScheduler()) {
     MS_LOG(EXCEPTION) << "Worker node connect to scheduler timeout!";
   }
+  is_already_stopped_ = false;
   MS_LOG(INFO) << "[Worker start]: 3. Worker node crete tcp client to scheduler successful!";
 }
 
@@ -68,8 +68,8 @@ void WorkerNode::CreateTcpServer() {
   std::string interface;
   std::string server_ip;
   CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
-  server_ = std::make_shared<TcpServer>(server_ip, 0);
-  server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
+  server_ = std::make_shared<TcpServer>(server_ip, 0, config_.get());
+  server_->SetMessageCallback([&](const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
                                   const Protos &protos, const void *data, size_t size) {
     if (server_handler_.count(meta->cmd()) == 0) {
       MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
@@ -109,6 +109,12 @@ bool WorkerNode::Finish(const uint32_t &timeout) {
   }
   MS_LOG(INFO) << "[Worker finish]: 1. Begin to finish worker node!";
   is_already_finished_ = true;
+
+  if (is_already_stopped_) {
+    MS_LOG(INFO) << "The node is already stop.";
+    return true;
+  }
+
   bool res = Disconnect(client_to_scheduler_, timeout);
   if (res) {
     MS_LOG(INFO) << "[Worker finish]: 2. Successfully finish worker node!";

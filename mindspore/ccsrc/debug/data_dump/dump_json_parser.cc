@@ -21,6 +21,8 @@
 #include "utils/convert_utils_base.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "debug/data_dump/npy_header.h"
+#include "debug/anf_ir_utils.h"
+#include "utils/comm_manager.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -230,7 +232,6 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
 
   auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
   auto dump_mode = CheckJsonKeyExist(*common_dump_settings, kDumpMode);
-  auto path = CheckJsonKeyExist(*common_dump_settings, kPath);
   auto net_name = CheckJsonKeyExist(*common_dump_settings, kNetName);
   auto iteration = CheckJsonKeyExist(*common_dump_settings, kIteration);
   auto input_output = CheckJsonKeyExist(*common_dump_settings, kInputOutput);
@@ -243,7 +244,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   }
 
   ParseDumpMode(*dump_mode);
-  ParseDumpPath(*path);
+  ParseDumpPath(*common_dump_settings);  // Pass in the whole json string to parse because the path field is optional.
   ParseNetName(*net_name);
   ParseIteration(*iteration);
   ParseInputOutput(*input_output);
@@ -300,14 +301,28 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
 }
 
 void DumpJsonParser::ParseDumpPath(const nlohmann::json &content) {
-  CheckJsonStringType(content, kPath);
-  path_ = content;
+  std::string dump_path;
+  auto json_iter = content.find(kPath);
+  // Check if `path` field exists in dump json file.
+  if (json_iter != content.end()) {
+    CheckJsonStringType(*json_iter, kPath);
+    dump_path = *json_iter;
+  }
+  if (dump_path.empty()) {
+    // If no path is found or path is set as empty in dump json file, use MS_DIAGNOSTIC_DATA_PATH/debug_dump as the dump
+    // path value if the env exists.
+    dump_path = common::GetEnv("MS_DIAGNOSTIC_DATA_PATH");
+    if (dump_path.empty()) {
+      MS_LOG(EXCEPTION)
+        << "Dump path is empty. Please set it in dump json file or environment variable `MS_DIAGNOSTIC_DATA_PATH`.";
+    } else {
+      dump_path += "/debug_dump";
+    }
+  }
+  path_ = dump_path;
   if (!std::all_of(path_.begin(), path_.end(),
                    [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_' || c == '/'; })) {
     MS_LOG(EXCEPTION) << "Dump path only support alphabets, digit or {'-', '_', '/'}, but got:" << path_;
-  }
-  if (path_.empty()) {
-    MS_LOG(EXCEPTION) << "Dump path is empty";
   }
   if (path_[0] != '/') {
     MS_LOG(EXCEPTION) << "Dump path only support absolute path and should start with '/'";
@@ -325,6 +340,7 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
 
 void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   CheckJsonStringType(content, kIteration);
+  auto context = MsContext::GetInstance();
   if (e2e_dump_enabled_ || async_dump_enabled_) {
     iteration_ = content;
     if (iteration_.empty() || (!std::all_of(iteration_.begin(), iteration_.end(), [](char c) {
@@ -332,6 +348,8 @@ void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
         }) && iteration_ != "all")) {
       MS_LOG(EXCEPTION) << "iteration only supports digits, {'-', '|'}, or just \"all\" but got: " << iteration_;
     }
+  } else if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+    MS_LOG(WARNING) << "Dump not enabled. ";
   } else {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. Async or E2E should be enabled. ";
   }
@@ -507,18 +525,29 @@ void DumpJsonParser::PrintUnusedKernel() {
   }
 }
 
-std::string DumpJsonParser::GetOpOverflowBinPath(uint32_t graph_id, uint32_t device_id) const {
+std::string DumpJsonParser::GetOpOverflowBinPath(uint32_t graph_id) const {
   std::string bin_path;
   bin_path.append(path_);
   bin_path.append("/");
   bin_path.append("rank_");
-  bin_path.append(std::to_string(device_id));
+
+  uint32_t rank_id = 0;
+  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (!(env_table_file.empty() || env_rank_id.empty())) {
+    // get actual rank id if it's distribution training case.
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(INFO) << "Failed to get rank id.";
+    }
+  }
+  bin_path.append(std::to_string(rank_id));
+
   bin_path.append("/");
   bin_path.append(net_name_);
   bin_path.append("/");
   bin_path.append(std::to_string(graph_id));
   bin_path.append("/");
-  bin_path.append(iteration_);
+  bin_path.append(std::to_string(cur_dump_iter_));
   bin_path.append("/");
 
   return bin_path;
@@ -541,15 +570,15 @@ void DumpJsonParser::UpdateNeedDumpKernels(NotNull<const session::KernelGraph *>
   for (const auto &kernel : kernel_graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
-        DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope())) {
+        DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel))) {
       auto input_size = AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_size; ++i) {
         auto input_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
         auto input = input_with_index.first;
         if (input->isa<CNode>()) {
-          MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << kernel->fullname_with_scope()
-                       << " Input:" << input->fullname_with_scope();
-          update_kernels.try_emplace(input->fullname_with_scope(), 0);
+          MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << GetKernelNodeName(kernel)
+                       << " Input:" << GetKernelNodeName(input);
+          update_kernels.try_emplace(GetKernelNodeName(input), 0);
         }
       }
     }

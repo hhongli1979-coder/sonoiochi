@@ -29,6 +29,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Stack;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kStackStep = 64;
+}  // namespace
+
 void StackFp16CPUKernel::InitMallocFlags() {
   malloc_buffers_.resize(in_tensors_.size());
   for (size_t i = 0; i < in_tensors_.size(); ++i) {
@@ -40,15 +44,15 @@ void StackFp16CPUKernel::InitMallocFlags() {
 int StackFp16CPUKernel::MallocAssignBuffer() {
   buffers_.resize(in_tensors_.size(), nullptr);
   for (size_t i = 0; i < in_tensors_.size(); ++i) {
-    buffers_.at(i) = reinterpret_cast<char *>(
-      ConvertInputFp32toFp16(in_tensors_.at(i), static_cast<const lite::InnerContext *>(context_)));
+    buffers_.at(i) = reinterpret_cast<void *>(
+      ConvertInputFp32toFp16(in_tensors_.at(i), static_cast<const lite::InnerContext *>(ms_context_)));
     if (buffers_.at(i) == nullptr) {
       return RET_ERROR;
     }
   }
 
   out_buffer_ = nullptr;
-  out_buffer_ = MallocOutputFp16(out_tensors_.at(0), static_cast<const lite::InnerContext *>(this->context_));
+  out_buffer_ = MallocOutputFp16(out_tensors_.at(0), static_cast<const lite::InnerContext *>(this->ms_context_));
   if (out_buffer_ == nullptr) {
     return RET_ERROR;
   }
@@ -58,12 +62,12 @@ int StackFp16CPUKernel::MallocAssignBuffer() {
 void StackFp16CPUKernel::FreeBuffer() {
   for (size_t i = 0; i < buffers_.size(); ++i) {
     if (malloc_buffers_.at(i) && buffers_.at(i) != nullptr) {
-      context_->allocator->Free(buffers_.at(i));
+      ms_context_->allocator->Free(buffers_.at(i));
       buffers_.at(i) = nullptr;
     }
   }
   if (malloc_out_ && out_buffer_ != nullptr) {
-    context_->allocator->Free(out_buffer_);
+    ms_context_->allocator->Free(out_buffer_);
     out_buffer_ = nullptr;
   }
 }
@@ -78,12 +82,13 @@ int StackFp16CPUKernel::Init() {
 
 void StackFp16CPUKernel::Execute(int task_id) {
   auto inputs = buffers_.data();
-  char *output = reinterpret_cast<char *>(out_buffer_);
+  char *output_data = reinterpret_cast<char *>(out_buffer_);
   auto step = UP_DIV(outer_size_, num_threads_);
   auto start = task_id * step;
   auto end = MSMIN(start + step, outer_size_);
   auto input_num = in_tensors_.size();
-  Stack(inputs, output + input_num * start * copy_size_, input_num, copy_size_, start, end);
+  auto output = output_data + input_num * start * copy_size_;
+  Stack(inputs, reinterpret_cast<void *>(output), input_num, copy_size_, start, end);
 }
 
 static int StackRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
@@ -100,8 +105,8 @@ int StackFp16CPUKernel::Run() {
     return ret;
   }
   // run stack
-  num_threads_ = MSMIN(UP_DIV(outer_size_, 64), this->op_parameter_->thread_num_);
-  ret = ParallelLaunch(this->context_, StackRun, this, num_threads_);
+  num_threads_ = MSMIN(UP_DIV(outer_size_, kStackStep), this->op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, StackRun, this, num_threads_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StackBaseCPUKernel Run error: error_code[" << ret << "]";
     return RET_ERROR;

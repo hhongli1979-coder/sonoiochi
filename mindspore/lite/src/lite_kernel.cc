@@ -21,7 +21,6 @@
 #include "src/common/utils.h"
 #include "src/runtime/infer_manager.h"
 #include "src/common/version_manager.h"
-#include "src/runtime/kernel/arm/base/merge.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -29,9 +28,6 @@ using mindspore::lite::RET_OK;
 
 bool LiteKernel::IsReady(const std::vector<lite::Tensor *> &scope_tensors) {
   MS_ASSERT(kernel_ != nullptr);
-  if ((desc_.provider == kBuiltin) && (kernel_->type() == schema::PrimitiveType_Merge)) {
-    return std::static_pointer_cast<MergeCPUKernel>(kernel_)->IsReady(scope_tensors);
-  }
   auto &in_tensors = this->in_tensors();
   return std::all_of(in_tensors.begin(), in_tensors.end(), [&](lite::Tensor *in_tensor) {
     if (IsContain(scope_tensors, in_tensor)) {
@@ -44,6 +40,7 @@ bool LiteKernel::IsReady(const std::vector<lite::Tensor *> &scope_tensors) {
 
 void LiteKernel::InitOutTensorInitRefCount() {
   for (auto *tensor : this->out_tensors()) {
+    MS_ASSERT(tensor != nullptr);
     size_t init_ref_count = 0;
     for (auto *post_kernel : this->out_kernels_) {
       auto &post_in_tensors = post_kernel->in_tensors();
@@ -84,6 +81,7 @@ void LiteKernel::FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope
   this->out_kernels_.clear();
   // find io kernels, need optimize time
   for (auto *tensor : this->in_tensors()) {
+    MS_ASSERT(tensor != nullptr);
     for (auto *scope_kernel : scope_kernels) {
       if (scope_kernel == this) {
         continue;
@@ -95,6 +93,7 @@ void LiteKernel::FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope
   }
 
   for (auto *tensor : this->out_tensors()) {
+    MS_ASSERT(tensor != nullptr);
     for (auto *scope_kernel : scope_kernels) {
       if (scope_kernel == this) {
         continue;

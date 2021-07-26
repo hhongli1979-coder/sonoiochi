@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 #include "common/common_test.h"
 #include "include/errorcode.h"
 #include "tools/converter/converter.h"
-#include "tools/benchmark/benchmark.h"
+#include "tools/benchmark/run_benchmark.h"
 #include "src/mindrt_executor.h"
 #include "src/lite_session.h"
 #include "src/lite_kernel.h"
@@ -74,7 +74,7 @@ int CheckOffline1(session::LiteSession *session) {
   /* sub-graph-3 */
   kernel::SubGraphKernel *subgraph3 = reinterpret_cast<kernel::SubGraphKernel *>(kernels[3]);
   std::vector<kernel::LiteKernel *> nodes3 = subgraph3->nodes();
-  if (nodes3.size() != 8) {
+  if (nodes3.size() != 12) {
     return -8;
   }
   if (nodes3[0]->type() != schema::PrimitiveType_Concat) {
@@ -128,6 +128,8 @@ TEST_F(MindrtParallelTest, offline1) {
 
   benchmark_ret = session->RunGraph(nullptr, nullptr);
   ASSERT_EQ(benchmark_ret, lite::RET_OK);
+
+  delete session;
 }
 
 TEST_F(MindrtParallelTest, runtime1) {
@@ -161,8 +163,9 @@ TEST_F(MindrtParallelTest, runtime1) {
   for (auto in : inputs) {
     in->MutableData();
   }
-
   benchmark_ret = session->RunGraph(nullptr, nullptr);
   ASSERT_EQ(benchmark_ret, lite::RET_OK);
+
+  delete session;
 }
 }  // namespace mindspore

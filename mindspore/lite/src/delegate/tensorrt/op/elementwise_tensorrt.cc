@@ -19,20 +19,39 @@
 
 namespace mindspore::lite {
 int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
-                                   const std::vector<tensor::MSTensor *> &in_tensors,
-                                   const std::vector<tensor::MSTensor *> &out_tensors) {
+                                   const std::vector<mindspore::MSTensor> &in_tensors,
+                                   const std::vector<mindspore::MSTensor> &out_tensors) {
   std::map<schema::PrimitiveType, nvinfer1::ElementWiseOperation> element_wise_ops = {
     {schema::PrimitiveType_AddFusion, nvinfer1::ElementWiseOperation::kSUM},
     {schema::PrimitiveType_PowFusion, nvinfer1::ElementWiseOperation::kPOW},
     {schema::PrimitiveType_DivFusion, nvinfer1::ElementWiseOperation::kDIV},
     {schema::PrimitiveType_SubFusion, nvinfer1::ElementWiseOperation::kSUB},
   };
-  auto iter = element_wise_ops.find(this->type_);
-  if (iter == element_wise_ops.end()) {
-    MS_LOG(ERROR) << "invalid PrimitiveType for ElementWiseTensorRT, PrimitiveType: " << this->type_;
-    return RET_ERROR;
+  auto iter_op = element_wise_ops.find(this->type_);
+  if (iter_op != element_wise_ops.end()) {
+    element_wise_op_ = iter_op->second;
+  } else {
+    // PrimitiveType_Eltwise
+    auto eltwise_op = op_primitive_->value_as_Eltwise();
+    if (eltwise_op == nullptr) {
+      MS_LOG(ERROR) << "convert to Eltwise failed: " << op_name_;
+      return RET_ERROR;
+    }
+    schema::EltwiseMode eltwiseMode = eltwise_op->mode();
+    std::map<schema::EltwiseMode, nvinfer1::ElementWiseOperation> eltwise_modes = {
+      {schema::EltwiseMode::EltwiseMode_SUM, nvinfer1::ElementWiseOperation::kSUM},
+      {schema::EltwiseMode::EltwiseMode_PROD, nvinfer1::ElementWiseOperation::kPROD},
+      {schema::EltwiseMode::EltwiseMode_MAXIMUM, nvinfer1::ElementWiseOperation::kMAX},
+    };
+    auto iter_mode = eltwise_modes.find(eltwiseMode);
+    if (iter_mode != eltwise_modes.end()) {
+      element_wise_op_ = iter_mode->second;
+    } else {
+      MS_LOG(ERROR) << "unsupported type for ElementWise op" << op_name_;
+      return RET_ERROR;
+    }
   }
-  element_wise_op_ = iter->second;
+
   if (in_tensors.size() != 2) {
     MS_LOG(ERROR) << "invalid input tensort size: " << in_tensors.size();
     return RET_ERROR;
@@ -43,15 +62,16 @@ int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
   }
   return RET_OK;
 }
+
 int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (network == nullptr) {
     MS_LOG(ERROR) << "network or input tensor size is invalid";
     return RET_ERROR;
   }
   // create ITensor from MS scalar
-  if (this->in_tensors_[1]->shape().size() == 0) {
+  if (this->in_tensors_[1].Shape().size() == 0) {
     nvinfer1::ITensor *scalar_input =
-      lite::ConvertScalarToITensor(network, this->in_tensors_[0]->shape().size(), this->in_tensors_[1]->data());
+      lite::ConvertScalarToITensor(network, this->in_tensors_[0].Shape().size(), this->in_tensors_[1].MutableData());
     if (scalar_input == nullptr) {
       MS_LOG(ERROR) << "create Itensor from scalar failed";
       return RET_ERROR;
@@ -82,7 +102,7 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   op_out_tensor = (activation_out_tensor == nullptr) ? op_out_tensor : activation_out_tensor;
 
   // scale and shift
-  if (element_wise_op_ == nvinfer1::ElementWiseOperation::kPOW) {
+  if (type_ == schema::PrimitiveType_PowFusion) {
     auto pow_op = op_primitive_->value_as_PowFusion();
     if (pow_op == nullptr) {
       MS_LOG(ERROR) << "PowFusion convert failed.";
@@ -95,7 +115,7 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     }
   }
 
-  op_out_tensor->setName(out_tensors_[0]->tensor_name().c_str());
+  op_out_tensor->setName(out_tensors_[0].Name().c_str());
   this->AddInnerOutTensors(op_out_tensor);
   return RET_OK;
 }
@@ -103,8 +123,8 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefinition *network,
                                                       nvinfer1::ITensor *in_tensor) {
   schema::ActivationType activation = schema::ActivationType::ActivationType_NO_ACTIVATION;
-  switch (element_wise_op_) {
-    case nvinfer1::ElementWiseOperation::kSUM: {
+  switch (type_) {
+    case schema::PrimitiveType_AddFusion: {
       auto sum_op = op_primitive_->value_as_AddFusion();
       if (sum_op == nullptr) {
         MS_LOG(ERROR) << "AddFusion convert failed.";
@@ -113,7 +133,7 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefiniti
       activation = sum_op->activation_type();
       break;
     }
-    case nvinfer1::ElementWiseOperation::kDIV: {
+    case schema::PrimitiveType_DivFusion: {
       auto div_op = op_primitive_->value_as_DivFusion();
       if (div_op == nullptr) {
         MS_LOG(ERROR) << "DivFusion convert failed.";
@@ -122,7 +142,7 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefiniti
       activation = div_op->activation_type();
       break;
     }
-    case nvinfer1::ElementWiseOperation::kSUB: {
+    case schema::PrimitiveType_SubFusion: {
       auto sub_op = op_primitive_->value_as_SubFusion();
       if (sub_op == nullptr) {
         MS_LOG(ERROR) << "SubFusion convert failed.";
@@ -132,7 +152,7 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefiniti
       break;
     }
     default:
-      MS_LOG(INFO) << "no activation need for: " << op_name_;
+      MS_LOG(DEBUG) << "no activation need for: " << op_name_;
   }
   nvinfer1::ITensor *activation_out_tensor = nullptr;
   if (activation != schema::ActivationType::ActivationType_NO_ACTIVATION) {

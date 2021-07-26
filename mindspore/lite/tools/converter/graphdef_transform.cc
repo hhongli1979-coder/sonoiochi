@@ -32,11 +32,9 @@
 #include "tools/converter/legacy_optimizer/graph/tensor_name_pass.h"
 #include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
 #include "tools/converter/legacy_optimizer/graph/set_unused_quant_param_to_default_pass.h"
-#include "tools/converter/legacy_optimizer/graph/switch_pass.h"
 #include "tools/converter/legacy_optimizer/graph/convert_fp32_to_fp16_pass.h"
 #include "tools/converter/legacy_optimizer/graph/subgraph_node_pass.h"
 #include "tools/converter/legacy_optimizer/graph/subgraph_tensor_pass.h"
-#include "tools/converter/legacy_optimizer/graph/nested_loop_expand_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -153,12 +151,10 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
-  // controlflow pass
   {
     // init old node indices
     auto old_nodes = GetGraphNodes();
     Optimizer switch_optimizer;
-    switch_optimizer.AddPass(new (std::nothrow) SwitchPass());
     switch_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     switch_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     switch_optimizer.AddPass(new (std::nothrow) SubgraphTensorPass());
@@ -174,7 +170,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     nested_loop_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     nested_loop_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    nested_loop_optimizer.AddPass(new (std::nothrow) NestedLoopExpandPass());
     status = nested_loop_optimizer.Run(graph_defT_);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run nested_loop_optimizer graphPasses Failed";

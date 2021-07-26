@@ -17,7 +17,44 @@
 #include "src/delegate/npu/npu_converter_utils.h"
 #include "src/common/log_adapter.h"
 namespace mindspore {
-ge::Shape ConverterToNPUShape(const std::vector<int> &src_shape) {
+#define C4NUM 4
+#define C8NUM 8
+#ifdef ENABLE_ARM64
+void Float32ToFloat16(const float *__restrict input, float16_t *__restrict output, int number) {
+  int count = (number & ~(C8NUM - 1));
+  int i = 0;
+  for (; i < count; i += C8NUM) {
+    float32x4_t in1 = vld1q_f32(input + i);
+    float16x4_t out1 = vcvt_f16_f32(in1);
+    float32x4_t in2 = vld1q_f32(input + i + C4NUM);
+    float16x4_t out2 = vcvt_f16_f32(in2);
+    float16x8_t out = vcombine_f16(out1, out2);
+    vst1q_f16(output + i, out);
+  }
+  for (; i < number; ++i) {
+    output[i] = static_cast<float16_t>(input[i]);
+  }
+}
+
+void Float16ToFloat32(const float16_t *__restrict input, float *__restrict output, int number) {
+  int count = number & ~(C8NUM - 1);
+  int i = 0;
+  for (; i < count; i += C8NUM) {
+    float16x8_t in = vld1q_f16(input + i);
+    float16x4_t in1 = vget_low_f16(in);
+    float16x4_t in2 = vget_high_f16(in);
+    float32x4_t out1 = vcvt_f32_f16(in1);
+    vst1q_f32(output + i, out1);
+    float32x4_t out2 = vcvt_f32_f16(in2);
+    vst1q_f32(output + i + C4NUM, out2);
+  }
+  for (; i < number; ++i) {
+    output[i] = static_cast<float>(input[i]);
+  }
+}
+#endif
+
+ge::Shape ConverterToNPUShape(const std::vector<int64_t> &src_shape) {
   vector<int64_t> shapes;
   shapes.reserve(src_shape.size());
   for (int i = 0; i < src_shape.size(); i++) {
@@ -45,29 +82,26 @@ ge::Format ConverterToNPUFormat(schema::Format format) {
   return ge_format;
 }
 
-ge::DataType ConverterToNPUDataType(TypeId type_id) {
+ge::DataType ConverterToNPUDataType(DataType type_id) {
   ge::DataType data_type;
   switch (type_id) {
-    case kNumberTypeFloat:
-    case kNumberTypeFloat32:
+    case DataType::kNumberTypeFloat32:
+    case DataType::kNumberTypeFloat16:
       data_type = ge::DT_FLOAT;
       break;
-    case kNumberTypeFloat16:
-      data_type = ge::DT_FLOAT16;
-      break;
-    case kNumberTypeInt8:
+    case DataType::kNumberTypeInt8:
       data_type = ge::DT_INT8;
       break;
-    case kNumberTypeUInt8:
+    case DataType::kNumberTypeUInt8:
       data_type = ge::DT_UINT8;
       break;
-    case kNumberTypeInt16:
+    case DataType::kNumberTypeInt16:
       data_type = ge::DT_INT16;
       break;
-    case kNumberTypeInt32:
+    case DataType::kNumberTypeInt32:
       data_type = ge::DT_INT32;
       break;
-    case kNumberTypeUInt32:
+    case DataType::kNumberTypeUInt32:
       data_type = ge::DT_UINT32;
       break;
     default:
@@ -77,31 +111,43 @@ ge::DataType ConverterToNPUDataType(TypeId type_id) {
   return data_type;
 }
 
-hiai::op::Data *ConverterToNPUData(tensor::MSTensor *src, const std::string &name) {
+hiai::op::Data *ConverterToNPUData(mindspore::MSTensor src, const std::string &name) {
   auto data = new (std::nothrow) hiai::op::Data(name);
   if (data == nullptr) {
     MS_LOG(ERROR) << "new data failed.";
     return data;
   }
-  ge::TensorDesc tensor_desc(ConverterToNPUShape(src->shape()), ge::FORMAT_NCHW,
-                             ConverterToNPUDataType(src->data_type()));
+  ge::TensorDesc tensor_desc(ConverterToNPUShape(src.Shape()), ge::FORMAT_NCHW, ConverterToNPUDataType(src.DataType()));
   data->update_input_desc_x(tensor_desc);
   return data;
 }
 
-std::shared_ptr<ge::Tensor> ConverterToNPUTensor(tensor::MSTensor *src) {
-  std::shared_ptr<ge::Tensor> ge_tensor = std::shared_ptr<ge::Tensor>(new (std::nothrow) ge::Tensor());
+std::shared_ptr<ge::Tensor> ConverterToNPUTensor(mindspore::MSTensor src) {
+  std::shared_ptr<ge::Tensor> ge_tensor = std::make_shared<ge::Tensor>();
   if (ge_tensor == nullptr) {
     MS_LOG(ERROR) << "new ge_tensor failed.";
-    return ge_tensor;
+    return nullptr;
   }
-  ge::TensorDesc tensor_desc(ConverterToNPUShape(src->shape()), ge::FORMAT_NCHW,
-                             ConverterToNPUDataType(src->data_type()));
+  ge::TensorDesc tensor_desc(ConverterToNPUShape(src.Shape()), ge::FORMAT_NCHW, ConverterToNPUDataType(src.DataType()));
 
   ge_tensor->SetTensorDesc(tensor_desc);
 
-  if (src->data() != nullptr) {
-    ge_tensor->SetData(reinterpret_cast<const uint8_t *>(src->data()), src->Size());
+  if (src.Data() != nullptr) {
+    if (src.DataType() == DataType::kNumberTypeFloat16) {
+#ifdef ENABLE_ARM64
+      auto fp32_data = malloc(src.ElementNum() * sizeof(float));
+      Float16ToFloat32(reinterpret_cast<float16_t *>(src.MutableData()), reinterpret_cast<float *>(fp32_data),
+                       src.ElementNum());
+      ge_tensor->SetData(reinterpret_cast<const uint8_t *>(fp32_data), src.ElementNum() * sizeof(float));
+      free(fp32_data);
+      fp32_data = nullptr;
+#else
+      MS_LOG(ERROR) << "This platform does not support fp16.";
+      return nullptr;
+#endif
+    } else {
+      ge_tensor->SetData(reinterpret_cast<const uint8_t *>(src.MutableData()), src.DataSize());
+    }
   }
   return ge_tensor;
 }
@@ -127,21 +173,39 @@ int ConverterToNPUEltwiseMode(schema::EltwiseMode mode) {
 
 int TransFormAxis(int axis) {
   switch (axis) {
-    case 0:
-      return 0;
-    case 1:
-      return 2;
-    case 2:
-      return 3;
-    case 3:
-    case -1:
-      return 1;
+    case NHWC_N:
+      return NCHW_N;
+    case NHWC_H:
+      return NCHW_H;
+    case NHWC_W:
+      return NCHW_W;
+    case NHWC_C:
+      return NCHW_C;
     default:
-      return -2;
+      return NCHW_INVALID;
   }
 }
 
-bool IsContainMSTensor(const std::vector<tensor::MSTensor *> &tensor_vec, const tensor::MSTensor *tensor) {
+int ConverterToNPUActivationMode(schema::ActivationType type) {
+  switch (type) {
+    case schema::ActivationType_SIGMOID:
+      return SIGMOID;
+    case schema::ActivationType_RELU:
+      return RELU;
+    case schema::ActivationType_TANH:
+      return TANH;
+    case schema::ActivationType_LEAKY_RELU:
+      return P_RELU;
+    case schema::ActivationType_HSIGMOID:
+      return HARD_SIGMOID;
+    case schema::ActivationType_RELU6:
+      return RELU6;
+    default:
+      return ACTIVATION_INVALID;
+  }
+}
+
+bool IsContainMSTensor(const std::vector<mindspore::MSTensor> &tensor_vec, const mindspore::MSTensor tensor) {
   return find(tensor_vec.begin(), tensor_vec.end(), tensor) != tensor_vec.end();
 }
 }  // namespace mindspore

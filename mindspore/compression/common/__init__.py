@@ -16,7 +16,6 @@
 Compression common module.
 """
 
-from .constant import *
+from .constant import QuantDtype
 
-__all__ = []
-__all__.extend(constant.__all__)
+__all__ = ["QuantDtype"]

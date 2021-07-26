@@ -682,7 +682,7 @@ def check_repeat(method):
         type_check(count, (int, type(None)), "repeat")
         if isinstance(count, int):
             if (count <= 0 and count != -1) or count > INT32_MAX:
-                raise ValueError("count should be either -1 or positive integer.")
+                raise ValueError("count should be either -1 or positive integer, range[1, INT32_MAX].")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -742,14 +742,9 @@ def check_device_send(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        param, param_dict = parse_user_args(method, *args, **kwargs)
-        para_list = list(param_dict.keys())
-        if "prefetch_size" in para_list:
-            if param[0] is not None:
-                check_pos_int32(param[0], "prefetch_size")
-            type_check(param[1], (bool,), "send_epoch_end")
-        else:
-            type_check(param[0], (bool,), "send_epoch_end")
+        [send_epoch_end, create_data_info_queue], _ = parse_user_args(method, *args, **kwargs)
+        type_check(send_epoch_end, (bool,), "send_epoch_end")
+        type_check(create_data_info_queue, (bool,), "create_data_info_queue")
 
         return method(self, *args, **kwargs)
 
@@ -1265,7 +1260,7 @@ def check_numpyslicesdataset(method):
 
         data = param_dict.get("data")
         column_names = param_dict.get("column_names")
-        if not data:
+        if data is None or len(data) == 0:  # pylint: disable=len-as-condition
             raise ValueError("Argument data cannot be empty")
         type_check(data, (list, tuple, dict, np.ndarray), "data")
         if isinstance(data, tuple):

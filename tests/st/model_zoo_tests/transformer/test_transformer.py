@@ -27,15 +27,29 @@ from mindspore.train.callback import Callback
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as deC
 from mindspore import context
+from easydict import EasyDict as edict
 from model_zoo.official.nlp.transformer.src.transformer_model import TransformerConfig
-from model_zoo.official.nlp.transformer.src.transformer_for_train import TransformerNetworkWithLoss, \
-    TransformerTrainOneStepWithLossScaleCell
-from model_zoo.official.nlp.transformer.src.config import cfg, transformer_net_cfg
+from model_zoo.official.nlp.transformer.src.transformer_for_train import TransformerNetworkWithLoss, TransformerTrainOneStepWithLossScaleCell
 from model_zoo.official.nlp.transformer.src.lr_schedule import create_dynamic_lr
-
 from tests.st.model_zoo_tests import utils
 
+
 DATA_DIR = ["/home/workspace/mindspore_dataset/transformer/test-mindrecord"]
+
+cfg = edict({
+    'transformer_network': 'large',
+    'init_loss_scale_value': 1024,
+    'scale_factor': 2,
+    'scale_window': 2000,
+    'optimizer': 'Adam',
+    'optimizer_adam_beta2': 0.997,
+    'lr_schedule': edict({
+        'learning_rate': 2.0,
+        'warmup_steps': 8000,
+        'start_decay_step': 16000,
+        'min_lr': 0.0,
+    }),
+})
 
 
 def get_config(version='base', batch_size=1):
@@ -131,7 +145,7 @@ class TimeMonitor(Callback):
         self.per_step_mseconds_list.append(epoch_mseconds / self.data_size)
 
 
-@pytest.mark.level2
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -146,7 +160,7 @@ def test_transformer():
     batch_size = 96
     epoch_size = 3
     config = get_config(version=version, batch_size=batch_size)
-    dataset = load_test_data(batch_size=transformer_net_cfg.batch_size, data_file=DATA_DIR)
+    dataset = load_test_data(batch_size=config.batch_size, data_file=DATA_DIR)
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
@@ -173,7 +187,7 @@ def test_transformer():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    assert np.allclose(loss_value[0], 11.241606, 0, 0.000005)
+    assert np.allclose(loss_value[0], 11.241601, 0, 0.000005)
 
     expect_loss_value = [11.241606, 11.243232, 11.217459, 11.204157, 11.213804,
                          11.215373, 11.190564, 11.150393, 11.191823, 11.160045]
@@ -203,7 +217,7 @@ def test_transformer():
     assert per_step_mseconds <= expect_per_step_mseconds + 10
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -216,14 +230,14 @@ def test_transformer_export_mindir():
     export_file = "transformer80_bs_0"
     ckpt_path = os.path.join(utils.ckpt_root, "transformer/transformer_trained.ckpt")
     print("ckpt_path:", ckpt_path)
-    old_list = ["'model_file': '/your/path/checkpoint_file'"]
-    new_list = ["'model_file': '{}'".format(ckpt_path)]
-    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "src/eval_config.py"))
-    old_list = ["context.set_context(device_id=args.device_id)"]
+    old_list = ["model_file: './transformer/transformer_trained.ckpt'"]
+    new_list = ["model_file: '{}'".format(ckpt_path)]
+    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "default_config_large.yaml"))
+    old_list = ["context.set_context(device_id=get_device_id())"]
     new_list = ["context.set_context()"]
     utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "export.py"))
     exec_export_shell = "cd transformer; python -u export.py --file_name={}" \
-                        " --file_format=MINDIR".format(export_file)
+                        " --file_format=MINDIR --config_path=./default_config_large.yaml".format(export_file)
     os.system(exec_export_shell)
     assert os.path.exists(os.path.join(cur_model_path, "{}.mindir".format(export_file)))
 

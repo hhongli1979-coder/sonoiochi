@@ -17,7 +17,8 @@ import json
 import os
 import sys
 from te.platform.cce_conf import te_set_version
-from te.platform.fusion_util import fusion_op
+from te_fusion.fusion_util import fusion_op
+from te_fusion.fusion_manager import set_context_parameter
 import tbe.common.context.op_info as operator_info
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
 # pylint: disable=wrong-import-position
@@ -43,7 +44,7 @@ def _initialize(impl_path):
 
 def _replace_range(args):
     for arg in args:
-        if not arg.__contains__('range'):
+        if not arg or not arg.__contains__('range'):
             continue
         shape_range = arg["range"]
         for range_item in shape_range:
@@ -69,6 +70,12 @@ def build_op(build_type, json_str, tune_mode=None):
     te_set_version(kernel_info["op_info"]["socVersion"])
     op_name = kernel_info['op_info']['name']
     op_type = kernel_info['op_info']['Type']
+    rl_tune_switch = kernel_info['op_info']['rl_tune_switch']
+    rl_tune_list = kernel_info['op_info']['rl_tune_list']
+    reset_op_info = kernel_info["reset_op_info"]
+    op_tune_switch = kernel_info['op_info']['op_tune_switch']
+    op_tune_list = kernel_info['op_info']['op_tune_list']
+    pass_list = kernel_info['op_info']['pass_list']
 
     try:
         custom_flag = False
@@ -119,7 +126,9 @@ def build_op(build_type, json_str, tune_mode=None):
             import tbe.common.context.op_context as op_context
             with op_context.OpContext("dynamic"):
                 op_info = operator_info.OpInfo(op_type, op_type)
-                op_context.get_context().add_op_info(op_info)
+                context = op_context.get_context()
+                context.add_op_info(op_info)
+                set_context_parameter(context, None, None, reset_op_info)
                 op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
                 compile_info = op_context.get_context().get_compile_info()
                 if tune_mode is not None:
@@ -139,7 +148,12 @@ def build_op(build_type, json_str, tune_mode=None):
                                                  auto_tiling_mode=None,
                                                  device_id=None,
                                                  fuzz_build_info=None,
-                                                 reset_op_info=None)
+                                                 reset_op_info=reset_op_info,
+                                                 switch_str=rl_tune_switch,
+                                                 lic_opt_list=rl_tune_list,
+                                                 pass_opt_list=pass_list,
+                                                 switch_optune=op_tune_switch,
+                                                 optune_opt_list=op_tune_list)
             if tune_mode is not None:
                 return None, (inputs_args, outputs_args, attrs_args), op_module_name
             return res
@@ -161,12 +175,20 @@ def compile_fusion_op(json_str):
         Exception: If specific keyword is not found.
     """
     args = json.loads(json_str)
+    reset_op_info = args["reset_op_info"]
     te_set_version(args['fusion_op']["socVersion"])
     if 'fusion_op' not in args or not args['fusion_op']:
         raise ValueError("Json string Errors, key:fusion_op not found.")
     args['fusion_op']['SocInfo'] = args['SocInfo']
     fusion_op_arg = args['fusion_op']
-    return fusion_op(json.dumps(fusion_op_arg))
+    rl_tune_switch = args['fusion_op']['rl_tune_switch']
+    rl_tune_list = args['fusion_op']['rl_tune_list']
+    op_tune_switch = args['fusion_op']['op_tune_switch']
+    op_tune_list = args['fusion_op']['op_tune_list']
+    pass_list = args['fusion_op']['pass_list']
+    return fusion_op(json.dumps(fusion_op_arg), reset_op_info=reset_op_info, switch_str=rl_tune_switch,
+                     lic_opt_list=rl_tune_list, pass_opt_list=pass_list,
+                     switch_optune=op_tune_switch, optune_opt_list=op_tune_list)
 
 
 def compile_with_json(json_str):

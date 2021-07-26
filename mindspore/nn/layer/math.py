@@ -919,7 +919,7 @@ class Moments(Cell):
 
     Inputs:
         - **x** (Tensor) - The tensor to be calculated. Only float16 and float32 are supported.
-            :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+          :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
 
     Outputs:
         - **mean** (Tensor) - The mean of `x`, with the same date type as input `x`.
@@ -957,7 +957,7 @@ class Moments(Cell):
         >>> output = net(x)
         >>> print(output)
         (Tensor(shape=[1, 1, 1, 4], dtype=Float32, value=
-        [[[[ 1.00000000e+00, 2.00000000e+00, 3.00000000e+00, 4.00000000e+00]]]]),
+        [[[[ 2.00000000e+00, 3.00000000e+00, 4.00000000e+00, 5.00000000e+00]]]]),
         Tensor(shape=[1, 1, 1, 4], dtype=Float32, value=
         [[[[ 1.00000000e+00, 1.00000000e+00, 1.00000000e+00, 1.00000000e+00]]]]))
         >>> net = nn.Moments(axis=3, keep_dims=True)

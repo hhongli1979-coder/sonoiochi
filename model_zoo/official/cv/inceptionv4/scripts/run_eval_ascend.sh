@@ -27,5 +27,6 @@ mkdir ./evaluation_ascend
 cd ./evaluation_ascend || exit
 echo  "start training for device id $DEVICE_ID"
 env > env.log
-python ../eval.py --config_path=$CONFIG_FILE --platform=Ascend --dataset_path=$DATA_DIR --checkpoint_path=$CHECKPOINT_PATH > eval.log 2>&1 &
+python ../eval.py --config_path=$CONFIG_FILE --platform=Ascend --dataset_path=$DATA_DIR \
+--checkpoint_path=$CHECKPOINT_PATH > eval.log 2>&1 &
 cd ../

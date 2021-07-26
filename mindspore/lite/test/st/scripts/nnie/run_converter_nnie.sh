@@ -34,8 +34,9 @@ function Run_Converter() {
         model_location=`echo ${nnie_line_info}|awk -F ' ' '{print $1}'`
         model_info=`echo ${nnie_line_info}|awk -F ' ' '{print $2}'`
         model_name=${model_info%%;*}
-        echo 'export NNIE_CONFIG_PATH='${models_path}'/'${model_location}'/'${model_name}'.cfg' >> "${run_converter_log_file}"
-        export NNIE_CONFIG_PATH=${models_path}/${model_location}/${model_name}.cfg
+        cp ${models_path}/${model_location}/${model_name}.cfg ./ || exit 1
+        echo 'export NNIE_CONFIG_PATH=./'${model_name}'.cfg' >> "${run_converter_log_file}"
+        export NNIE_CONFIG_PATH=./${model_name}.cfg
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=CAFFE --modelFile='${models_path}'/'${model_location}'/model/'${model_name}'.prototxt --weightFile='${models_path}'/'${model_location}'/model/'${model_name}'.caffemodel --configFile='${ms_config_file}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=CAFFE --modelFile=${models_path}/${model_location}/model/${model_name}.prototxt --weightFile=${models_path}/${model_location}/model/${model_name}.caffemodel --configFile=${ms_config_file} --outputFile=${ms_models_path}/${model_name}
@@ -53,11 +54,12 @@ function Run_Hi3516() {
   tar -zxf mindspore-lite-${version}-linux-aarch32.tar.gz || exit 1
   cd ${arm32_path}/mindspore-lite-${version}-linux-aarch32 || return 1
 
+  chmod +x ./tools/benchmark/benchmark
   # copy related files to benchmark_test
-   cp -a ./providers/Hi3516D/libmslite_nnie.so ${benchmark_test_path}/libmslite_nnie.so || exit 1
-   cp -a ./providers/Hi3516D/libnnie_proposal.so ${benchmark_test_path}/libnnie_proposal.so || exit 1
-   cp -a ./providers/Hi3516D/benchmark ${benchmark_test_path}/benchmark || exit 1
-   cp -a ./runtime/lib/libmindspore-lite.so ${benchmark_test_path}/libmindspore-lite.so || exit 1
+  cp -a ./providers/Hi3516D/libmslite_nnie.so ${benchmark_test_path}/libmslite_nnie.so || exit 1
+  cp -a ./providers/Hi3516D/libmslite_proposal.so ${benchmark_test_path}/libmslite_proposal.so || exit 1
+  cp -a ./tools/benchmark/benchmark ${benchmark_test_path}/benchmark || exit 1
+  cp -a ./runtime/lib/libmindspore-lite.so ${benchmark_test_path}/libmindspore-lite.so || exit 1
 
   # cp files to nfs shared folder
   echo "start push files to hi3516"

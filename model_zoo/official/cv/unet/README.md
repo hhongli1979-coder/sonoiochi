@@ -113,8 +113,8 @@ python preprocess_dataset.py -d /data/save_data_path
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -288,6 +288,8 @@ Parameters for both training and evaluation can be set in config.py
   'transfer_training': False          # whether do transfer training
   'filter_weight': ["final.weight"]   # weight name to filter while doing transfer training
   'run_eval': False                   # Run evaluation when training
+  'show_eval': False                  # Draw eval result
+  'eval_activate': softmax            # Select output processing method, should be softmax or argmax
   'save_best_ckpt': True              # Save best checkpoint when run_eval is True
   'eval_start_epoch': 0               # Evaluation start epoch when run_eval is True
   'eval_interval': 1                  # valuation interval when run_eval is True
@@ -319,6 +321,8 @@ Parameters for both training and evaluation can be set in config.py
   'transfer_training': False          # whether do transfer training
   'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']  # weight name to filter while doing transfer training
   'run_eval': False                   # Run evaluation when training
+  'show_eval': False                  # Draw eval result
+  'eval_activate': softmax            # Select output processing method, should be softmax or argmax
   'save_best_ckpt': True              # Save best checkpoint when run_eval is True
   'eval_start_epoch': 0               # Evaluation start epoch when run_eval is True
   'eval_interval': 1                  # valuation interval when run_eval is True
@@ -467,7 +471,7 @@ The above python command will run in the background. You can view the results th
 ### Inference
 
 If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you
-can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following
+can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html). Following
 the steps below, this is a simple example:
 
 #### Running on Ascend 310

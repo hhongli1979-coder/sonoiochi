@@ -26,8 +26,7 @@
 namespace mindspore {
 enum DeviceType {
   kCPU = 0,
-  kMaliGPU,
-  kNvidiaGPU,
+  kGPU,
   kKirinNPU,
   kAscend910,
   kAscend310,
@@ -36,6 +35,7 @@ enum DeviceType {
 };
 
 class Allocator;
+class Delegate;
 class DeviceInfoContext;
 
 class MS_API Context {
@@ -46,8 +46,19 @@ class MS_API Context {
   void SetThreadNum(int32_t thread_num);
   int32_t GetThreadNum() const;
 
-  void SetAllocator(const std::shared_ptr<Allocator> &allocator);
-  std::shared_ptr<Allocator> GetAllocator() const;
+  /// \brief Set the thread affinity to CPU cores.
+  ///
+  /// \param mode: 0: no affinities, 1: big cores first, 2: little cores first
+  void SetThreadAffinity(int mode);
+  int GetThreadAffinityMode() const;
+
+  void SetThreadAffinity(const std::vector<int> &core_list);
+  std::vector<int32_t> GetThreadAffinityCoreList() const;
+  void SetEnableParallel(bool is_parallel);
+  bool GetEnableParallel() const;
+
+  void SetDelegate(const std::shared_ptr<Delegate> &delegate);
+  std::shared_ptr<Delegate> GetDelegate() const;
 
   std::vector<std::shared_ptr<DeviceInfoContext>> &MutableDeviceInfo();
 
@@ -91,19 +102,6 @@ class MS_API CPUDeviceInfo : public DeviceInfoContext {
  public:
   enum DeviceType GetDeviceType() const override { return DeviceType::kCPU; };
 
-  /// \brief Set the thread affinity to CPU cores.
-  ///
-  /// \param mode: 0: no affinities, 1: big cores first, 2: little cores first
-  void SetThreadAffinity(int mode);
-  int GetThreadAffinity() const;
-  void SetEnableFP16(bool is_fp16);
-  bool GetEnableFP16() const;
-};
-
-class MS_API MaliGPUDeviceInfo : public DeviceInfoContext {
- public:
-  enum DeviceType GetDeviceType() const override { return DeviceType::kMaliGPU; };
-
   void SetEnableFP16(bool is_fp16);
   bool GetEnableFP16() const;
 };
@@ -116,9 +114,9 @@ class MS_API KirinNPUDeviceInfo : public DeviceInfoContext {
   int GetFrequency() const;
 };
 
-class MS_API NvidiaGPUDeviceInfo : public DeviceInfoContext {
+class MS_API GPUDeviceInfo : public DeviceInfoContext {
  public:
-  enum DeviceType GetDeviceType() const override { return DeviceType::kNvidiaGPU; };
+  enum DeviceType GetDeviceType() const override { return DeviceType::kGPU; };
 
   void SetDeviceID(uint32_t device_id);
   uint32_t GetDeviceID() const;
@@ -129,15 +127,17 @@ class MS_API NvidiaGPUDeviceInfo : public DeviceInfoContext {
   inline void SetPrecisionMode(const std::string &precison_mode);
   inline std::string GetPrecisionMode() const;
 
+  void SetEnableFP16(bool is_fp16);
+  bool GetEnableFP16() const;
  private:
   void SetPrecisionMode(const std::vector<char> &precision_mode);
   std::vector<char> GetPrecisionModeChar() const;
 };
 
-void NvidiaGPUDeviceInfo::SetPrecisionMode(const std::string &precision_mode) {
+void GPUDeviceInfo::SetPrecisionMode(const std::string &precision_mode) {
   SetPrecisionMode(StringToChar(precision_mode));
 }
-std::string NvidiaGPUDeviceInfo::GetPrecisionMode() const { return CharToString(GetPrecisionModeChar()); }
+std::string GPUDeviceInfo::GetPrecisionMode() const { return CharToString(GetPrecisionModeChar()); }
 
 class MS_API Ascend910DeviceInfo : public DeviceInfoContext {
  public:

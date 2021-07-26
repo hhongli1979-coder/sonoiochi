@@ -20,9 +20,10 @@ from mindspore import context
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore.common.parameter import Parameter, ParameterTuple
 
 grad_all = C.GradOperation(get_all=True)
-
+grad_by_list = C.GradOperation(get_by_list=True)
 
 class CropAndResizeNet(nn.Cell):
     def __init__(self, crop_size):
@@ -68,6 +69,43 @@ def test_user_defined_bprop():
     net = TestUserDefinedBpropNet(3, 10)
     grad_net = TestUserDefinedBpropGradNet(net)
     x = Tensor(np.ones((128, 3, 12, 12)).astype(np.float32))
+    grad_net(x)
+
+
+class TwoInputBPropOperator(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.op = P.Mul()
+        self.add = P.Add()
+
+    def construct(self, x, y):
+        return self.op(x, y)
+
+    def bprop(self, x, y, out, dout):
+        return self.add(5, x), self.add(y, 9)
+
+
+class BPropOperatatorNet(nn.Cell):
+    def __init__(self, mul_size):
+        super().__init__()
+        mul_np = np.full(mul_size, 0.1, dtype=np.float32)
+        floordiv_np = np.full(mul_size, 0.1, dtype=np.float32)
+        self.mul_weight = Parameter(Tensor(mul_np), name="mul_weight")
+        self.floordiv_weight = Parameter(Tensor(floordiv_np), name="floordiv_weight")
+        self.mul = TwoInputBPropOperator()
+        self.floor_div = P.FloorDiv()
+        self.bn = nn.BatchNorm1d(num_features=96)
+
+    def construct(self, inputs):
+        x = self.mul(inputs, self.mul_weight)
+        x = self.floor_div(x, self.floordiv_weight)
+        x = self.bn(x)
+        return x
+
+def test_user_defined_bprop_with_u():
+    net = BPropOperatatorNet(mul_size=(128, 96))
+    grad_net = TestUserDefinedBpropGradNet(net)
+    x = Tensor(np.random.randn(128, 96).astype(np.float32))
     grad_net(x)
 
 
@@ -138,3 +176,79 @@ def test_ad_fv_cnode_order():
     net.add_flags_recursive(defer_inline=True)
     grad_net = grad_all(net)
     grad_net(input_x, input_y)
+
+
+# True and False branch of switch have different number of parameters.
+def test_if_branch_with_different_params():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.weight1 = Parameter(Tensor(np.array([1.0], dtype=np.float32)), name="weight1")
+            self.weight2 = Parameter(Tensor(np.array([2.0], dtype=np.float32)), name="weight2")
+
+        def construct(self, idx, end, x):
+            out = x
+            if idx < end:
+                out = out + self.weight1 * self.weight2
+            else:
+                out = out + self.weight1
+            return out
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.weights = ParameterTuple(net.trainable_params())
+
+        def construct(self, idx, end, x):
+            return grad_by_list(self.net, self.weights)(idx, end, x)
+
+    idx = Tensor(np.array((0), dtype=np.int32))
+    end = Tensor(np.array((3), dtype=np.int32))
+    x = Tensor(np.array([2.0], dtype=np.float32))
+
+    net = Net()
+    grad_net = GradNet(net)
+    grad_net(idx, end, x)
+
+
+# Only lift fv in scope of lift_top_func_graph other than all func_graphs inside manager.
+# Otherwise, "Illegal AnfNode for evaluating" may be reported
+# because weight1 in Net may use old_parameter other than replicated one.
+def test_limit_lift_fv_scope():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.weight1 = Parameter(Tensor(np.array([1.0], dtype=np.float32)), name="weight1")
+
+        def construct(self, x, y):
+            def inner_add(a, b):
+                return a + b
+
+            out = inner_add(x, y) + self.weight1
+            return out
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.weights = ParameterTuple(net.trainable_params())
+
+        def construct(self, x, y):
+            def inner_grad_add(a, b):
+                return a + b
+
+            d_weight = grad_by_list(self.net, self.weights)(x, y)[0]
+            d_out = inner_grad_add(d_weight, y)
+            return d_out
+
+    x = Tensor(np.array([2.0], dtype=np.float32))
+    y = Tensor(np.array([2.0], dtype=np.float32))
+
+    net = Net()
+    net.add_flags_recursive(defer_inline=True)
+    grad_net = GradNet(net)
+    grad_net.add_flags_recursive(defer_inline=True)
+    grad_net(x, y)

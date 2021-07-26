@@ -35,12 +35,17 @@
 #include "tools/converter/parser/onnx/onnx_pad_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "ops/transpose.h"
+#include "tools/converter/parser/insert_transpose.h"
 
 using mindspore::lite::converter::FmkType_ONNX;
 namespace mindspore {
 namespace lite {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
+constexpr int kTensorListDatasize = 3;
+constexpr int kTypeIndex = 0;
+constexpr int kElementShapeIndex = 1;
+constexpr int kTensorsNumIndex = 2;
 }  // namespace
 std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_INT8, mindspore::kNumberTypeInt8},
@@ -90,6 +95,11 @@ FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) 
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+  auto insert_transpose = std::make_shared<InsertTranspose>(lite::converter::FmkType_ONNX, false);
+  if (!insert_transpose->Run(res_graph_)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
+    return nullptr;
+  }
   if ((status = WeightFormatTransform(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -116,8 +126,7 @@ STATUS OnnxModelParser::WeightFormatTransform(const std::set<FuncGraphPtr> &all_
       auto weight_node = conv_cnode->input(kConvWeightIndex);
       MS_ASSERT(weight_node != nullptr);
       auto tensor_info = opt::GetTensorInfo(weight_node);
-      lite::STATUS status;
-      status = HardCodeONNX(conv_cnode, tensor_info, graph);
+      auto status = HardCodeONNX(conv_cnode, tensor_info, graph);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
         return RET_ERROR;
@@ -328,11 +337,16 @@ STATUS OnnxModelParser::ConvertGraphInputs(const onnx::GraphProto &onnx_graph, c
                     << static_cast<onnx::TensorProto_DataType>(input_value.type().tensor_type().elem_type());
       return RET_ERROR;
     }
-    std::vector<int64_t> shape_vector;
-    auto onnx_shape = input_value.type().tensor_type().shape().dim();
-    std::transform(onnx_shape.begin(), onnx_shape.end(), std::back_inserter(shape_vector),
-                   [](const onnx::TensorShapeProto_Dimension &val) { return static_cast<int64_t>(val.dim_value()); });
-    std::replace(shape_vector.begin(), shape_vector.end(), 0, -1);
+    std::vector<int64_t> shape_vector = ConverterContext::GetInstance()->GetGraphInputTensorShape(input_value.name());
+    if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape_vector.empty()) {
+      MS_LOG(WARNING) << "Can not find name in map. name is " << input_value.name();
+    }
+    if (shape_vector.empty()) {
+      auto onnx_shape = input_value.type().tensor_type().shape().dim();
+      std::transform(onnx_shape.begin(), onnx_shape.end(), std::back_inserter(shape_vector),
+                     [](const onnx::TensorShapeProto_Dimension &val) { return static_cast<int64_t>(val.dim_value()); });
+      std::replace(shape_vector.begin(), shape_vector.end(), 0, -1);
+    }
     auto abstract_tensor = CreateTensorAbstract(shape_vector, data_type);
     if (abstract_tensor == nullptr) {
       MS_LOG(ERROR) << "Create tensor abstarct failed";
@@ -926,7 +940,7 @@ STATUS AddIterNumsUpdateEdge(const FuncGraphPtr &anf_graph, std::vector<AnfNodeP
   auto &trip_cout_paramter = anf_nodes_map.at(trip_cout_name);
   if (trip_cout_paramter == nullptr) {
     MS_LOG(ERROR) << "trip_cout_paramter found failed";
-    return ERROR;
+    return RET_ERROR;
   }
   auto const_one_parameter = CreateConstParamter(anf_graph, 1);
   const_one_parameter->set_name(loop_node_name + "_index_update_parameter");
@@ -1023,10 +1037,10 @@ STATUS OnnxModelParser::AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::v
   for (int i = 0; i < act_output_num; i++) {
     // tensor_array need as root while input
     auto while_tensor_array_input = anf_root_graph->add_parameter();
-    std::vector<int> tensor_list_data(3);
-    tensor_list_data[0] = kTypeUnknown;
-    tensor_list_data[1] = 0;
-    tensor_list_data[2] = -1;
+    std::vector<int> tensor_list_data(kTensorListDatasize);
+    tensor_list_data[kTypeIndex] = kTypeUnknown;
+    tensor_list_data[kElementShapeIndex] = 0;
+    tensor_list_data[kTensorsNumIndex] = -1;
     auto tensor_info = CreateTensorInfo(tensor_list_data.data(), tensor_list_data.size() * sizeof(int),
                                         {static_cast<int64_t>(tensor_list_data.size())}, kObjectTypeTensorType);
     if (tensor_info == nullptr) {

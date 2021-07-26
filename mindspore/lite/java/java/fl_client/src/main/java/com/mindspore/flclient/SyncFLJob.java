@@ -15,20 +15,20 @@
  */
 package com.mindspore.flclient;
 
-import com.mindspore.flclient.model.AdInferBert;
-import com.mindspore.flclient.model.AdTrainBert;
+import com.mindspore.flclient.model.AlInferBert;
+import com.mindspore.flclient.model.AlTrainBert;
 import com.mindspore.flclient.model.SessionUtil;
 import com.mindspore.flclient.model.TrainLenet;
 import mindspore.schema.ResponseGetModel;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import java.util.logging.Logger;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
+import java.util.logging.Logger;
 
 import static com.mindspore.flclient.FLParameter.SLEEP_TIME;
-import static com.mindspore.flclient.LocalFLParameter.ADBERT;
+import static com.mindspore.flclient.LocalFLParameter.ALBERT;
 import static com.mindspore.flclient.LocalFLParameter.LENET;
 
 public class SyncFLJob {
@@ -41,17 +41,20 @@ public class SyncFLJob {
     public SyncFLJob() {
     }
 
-    public void flJobRun() {
+    public FLClientStatus flJobRun() {
         localFLParameter.setFlID(flParameter.getClientID());
         FLLiteClient client = new FLLiteClient();
-        client.initSession();
-
         FLClientStatus curStatus;
+        curStatus = client.initSession();
+        if (curStatus == FLClientStatus.FAILED) {
+            LOGGER.severe(Common.addTag("init session failed"));
+            flJobResultCallback.onFlJobFinished(flParameter.getFlName(), client.getIterations(), client.getRetCode());
+            return curStatus;
+        }
+
         do {
             LOGGER.info(Common.addTag("flName: " + flParameter.getFlName()));
             int trainDataSize = client.setInput(flParameter.getTrainDataset());
-            LOGGER.info(Common.addTag("train path: " + flParameter.getTrainDataset()));
-            LOGGER.info(Common.addTag("train data size: " + trainDataSize));
             if (trainDataSize <= 0) {
                 LOGGER.severe(Common.addTag("unsolved error code in <client.setInput>: the return trainDataSize<=0"));
                 curStatus = FLClientStatus.FAILED;
@@ -109,7 +112,6 @@ public class SyncFLJob {
                 failed("[updateModel] updateModel", client.getIteration(), client.getRetCode(), curStatus);
                 break;
             }
-            LOGGER.info(Common.addTag("[updateModel] updateModel succeed"));
 
             // unmasking
             curStatus = client.unMasking();
@@ -134,7 +136,6 @@ public class SyncFLJob {
                 failed("[getModel] getModel", client.getIteration(), client.getRetCode(), curStatus);
                 break;
             }
-            LOGGER.info(Common.addTag("[getModel] getModel succeed"));
 
             // get the feature map after averaging and update dp_norm_clip
             updateDpNormClip(client);
@@ -156,18 +157,30 @@ public class SyncFLJob {
         client.finalize();
         LOGGER.info(Common.addTag("flJobRun finish"));
         flJobResultCallback.onFlJobFinished(flParameter.getFlName(), client.getIterations(), client.getRetCode());
+        return curStatus;
     }
 
     private void updateDpNormClip(FLLiteClient client) {
         EncryptLevel encryptLevel = localFLParameter.getEncryptLevel();
         if (encryptLevel == EncryptLevel.DP_ENCRYPT) {
+            int currentIter = client.getIteration();
             Map<String, float[]> fedFeatureMap = getFeatureMap();
             float fedWeightUpdateNorm = calWeightUpdateNorm(oldFeatureMap, fedFeatureMap);
             LOGGER.info(Common.addTag("[DP] L2-norm of weights' average update is: " + fedWeightUpdateNorm));
-            client.dpNormClipAdapt = client.dpNormClipFactor*fedWeightUpdateNorm;
+            float newNormCLip = (float) client.dpNormClipFactor * fedWeightUpdateNorm;
+            if (currentIter == 1) {
+                client.dpNormClipAdapt = newNormCLip;
+                LOGGER.info(Common.addTag("[DP] dpNormClip has been updated."));
+            } else {
+                if (newNormCLip < client.dpNormClipAdapt) {
+                    client.dpNormClipAdapt = newNormCLip;
+                    LOGGER.info(Common.addTag("[DP] dpNormClip has been updated."));
+                }
+            }
             LOGGER.info(Common.addTag("[DP] Adaptive dpNormClip is: " + client.dpNormClipAdapt));
         }
     }
+
     private void getOldFeatureMap(FLLiteClient client) {
         EncryptLevel encryptLevel = localFLParameter.getEncryptLevel();
         if (encryptLevel == EncryptLevel.DP_ENCRYPT) {
@@ -175,25 +188,26 @@ public class SyncFLJob {
             oldFeatureMap = client.getOldMapCopy(featureMap);
         }
     }
-    private float calWeightUpdateNorm(Map<String, float[]> originalData, Map<String, float[]> newData){
+
+    private float calWeightUpdateNorm(Map<String, float[]> originalData, Map<String, float[]> newData) {
         float updateL2Norm = 0;
-        for (String key: originalData.keySet()) {
-            float[] data=originalData.get(key);
+        for (String key : originalData.keySet()) {
+            float[] data = originalData.get(key);
             float[] dataAfterUpdate = newData.get(key);
-            for (int j = 0; j<data.length; j++) {
+            for (int j = 0; j < data.length; j++) {
                 float updateData = data[j] - dataAfterUpdate[j];
-                updateL2Norm += updateData*updateData;
+                updateL2Norm += updateData * updateData;
             }
         }
-        updateL2Norm = (float)Math.sqrt(updateL2Norm);
+        updateL2Norm = (float) Math.sqrt(updateL2Norm);
         return updateL2Norm;
     }
 
     private Map<String, float[]> getFeatureMap() {
         Map<String, float[]> featureMap = new HashMap<>();
-        if (flParameter.getFlName().equals(ADBERT)) {
-            AdTrainBert adTrainBert = AdTrainBert.getInstance();
-            featureMap = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(adTrainBert.getTrainSession()));
+        if (flParameter.getFlName().equals(ALBERT)) {
+            AlTrainBert alTrainBert = AlTrainBert.getInstance();
+            featureMap = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(alTrainBert.getTrainSession()));
         } else if (flParameter.getFlName().equals(LENET)) {
             TrainLenet trainLenet = TrainLenet.getInstance();
             featureMap = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(trainLenet.getTrainSession()));
@@ -201,19 +215,19 @@ public class SyncFLJob {
         return featureMap;
     }
 
-    public int[] modelInference(String flName, String dataPath, String vocabFile, String idsFile, String modelPath) {
+    public int[] modelInference() {
         int[] labels = new int[0];
-        if (flName.equals(ADBERT)) {
-            AdInferBert adInferBert = AdInferBert.getInstance();
+        if (flParameter.getFlName().equals(ALBERT)) {
+            AlInferBert alInferBert = AlInferBert.getInstance();
             LOGGER.info(Common.addTag("===========model inference============="));
-            labels = adInferBert.inferModel(modelPath, dataPath, vocabFile, idsFile);
+            labels = alInferBert.inferModel(flParameter.getInferModelPath(), flParameter.getTestDataset(), flParameter.getVocabFile(), flParameter.getIdsFile());
             LOGGER.info(Common.addTag("[model inference] the predicted labels: " + Arrays.toString(labels)));
-            SessionUtil.free(adInferBert.getTrainSession());
+            SessionUtil.free(alInferBert.getTrainSession());
             LOGGER.info(Common.addTag("[model inference] inference finish"));
-        } else if (flName.equals(LENET)) {
+        } else if (flParameter.getFlName().equals(LENET)) {
             TrainLenet trainLenet = TrainLenet.getInstance();
             LOGGER.info(Common.addTag("===========model inference============="));
-            labels = trainLenet.inferModel(modelPath, dataPath.split(",")[0]);
+            labels = trainLenet.inferModel(flParameter.getInferModelPath(), flParameter.getTestDataset().split(",")[0]);
             LOGGER.info(Common.addTag("[model inference] the predicted labels: " + Arrays.toString(labels)));
             SessionUtil.free(trainLenet.getTrainSession());
             LOGGER.info(Common.addTag("[model inference] inference finish"));
@@ -224,41 +238,42 @@ public class SyncFLJob {
         return labels;
     }
 
-    public FLClientStatus getModel(boolean useElb, int serverNum, String ip, int port, String flName, String trainModelPath, String inferModelPath, boolean useSSL) {
+    public FLClientStatus getModel() {
         int tag = 0;
-        flParameter.setTrainModelPath(trainModelPath);
-        flParameter.setInferModelPath(inferModelPath);
         FLClientStatus status = FLClientStatus.SUCCESS;
         try {
-            if (flName.equals(ADBERT)) {
+            if (flParameter.getFlName().equals(ALBERT)) {
                 localFLParameter.setServerMod(ServerMod.HYBRID_TRAINING.toString());
-                LOGGER.info(Common.addTag("[getModel] ==========Loading train model, " + trainModelPath + " Create Train Session============="));
-                AdTrainBert adTrainBert = AdTrainBert.getInstance();
-                tag = adTrainBert.initSessionAndInputs(trainModelPath, true);
+                LOGGER.info(Common.addTag("[getModel] ==========Loading train model, " + flParameter.getTrainModelPath() + " Create Train Session============="));
+                AlTrainBert alTrainBert = AlTrainBert.getInstance();
+                tag = alTrainBert.initSessionAndInputs(flParameter.getTrainModelPath(), true);
                 if (tag == -1) {
                     LOGGER.severe(Common.addTag("[initSession] unsolved error code in <initSessionAndInputs>: the return is -1"));
                     return FLClientStatus.FAILED;
                 }
-                LOGGER.info(Common.addTag("[getModel] ==========Loading inference model, " + inferModelPath + " Create inference Session============="));
-                AdInferBert adInferBert = AdInferBert.getInstance();
-                tag = adInferBert.initSessionAndInputs(inferModelPath, false);
-            } else if (flName.equals(LENET)) {
+                LOGGER.info(Common.addTag("[getModel] ==========Loading inference model, " + flParameter.getInferModelPath() + " Create inference Session============="));
+                AlInferBert alInferBert = AlInferBert.getInstance();
+                tag = alInferBert.initSessionAndInputs(flParameter.getInferModelPath(), false);
+            } else if (flParameter.getFlName().equals(LENET)) {
                 localFLParameter.setServerMod(ServerMod.FEDERATED_LEARNING.toString());
-                LOGGER.info(Common.addTag("[getModel] ==========Loading train model, " + trainModelPath + " Create Train Session============="));
+                LOGGER.info(Common.addTag("[getModel] ==========Loading train model, " + flParameter.getTrainModelPath() + " Create Train Session============="));
                 TrainLenet trainLenet = TrainLenet.getInstance();
-                tag = trainLenet.initSessionAndInputs(trainModelPath, true);
+                tag = trainLenet.initSessionAndInputs(flParameter.getTrainModelPath(), true);
             }
             if (tag == -1) {
                 LOGGER.severe(Common.addTag("[initSession] unsolved error code in <initSessionAndInputs>: the return is -1"));
                 return FLClientStatus.FAILED;
             }
-            flParameter.setUseSSL(useSSL);
             FLCommunication flCommunication = FLCommunication.getInstance();
-            String url = Common.generateUrl(flParameter.isUseHttps(), useElb, ip, port, serverNum);
-            LOGGER.info(Common.addTag("[getModel] ===========getModel url: " + url + "=============="));
+            String url = Common.generateUrl(flParameter.isUseHttps(), flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
             GetModel getModelBuf = GetModel.getInstance();
-            byte[] buffer = getModelBuf.getRequestGetModel(flName, 0);
+            byte[] buffer = getModelBuf.getRequestGetModel(flParameter.getFlName(), 0);
             byte[] message = flCommunication.syncRequest(url + "/getModel", buffer);
+            if (Common.isSafeMod(message, localFLParameter.getSafeMod())) {
+                LOGGER.info(Common.addTag("[getModel] The cluster is in safemode, need wait some time and request again"));
+                status = FLClientStatus.WAIT;
+                return status;
+            }
             LOGGER.info(Common.addTag("[getModel] get model request success"));
             ByteBuffer debugBuffer = ByteBuffer.wrap(message);
             ResponseGetModel responseDataBuf = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
@@ -268,14 +283,14 @@ public class SyncFLJob {
             LOGGER.severe(Common.addTag("[getModel] unsolved error code: catch Exception: " + e.getMessage()));
             status = FLClientStatus.FAILED;
         }
-        if (flName.equals(ADBERT)) {
+        if (flParameter.getFlName().equals(ALBERT)) {
             LOGGER.info(Common.addTag("===========free train session============="));
-            AdTrainBert adTrainBert = AdTrainBert.getInstance();
-            SessionUtil.free(adTrainBert.getTrainSession());
+            AlTrainBert alTrainBert = AlTrainBert.getInstance();
+            SessionUtil.free(alTrainBert.getTrainSession());
             LOGGER.info(Common.addTag("===========free inference session============="));
-            AdInferBert adInferBert = AdInferBert.getInstance();
-            SessionUtil.free(adInferBert.getTrainSession());
-        } else if (flName.equals(LENET)) {
+            AlInferBert alInferBert = AlInferBert.getInstance();
+            SessionUtil.free(alInferBert.getTrainSession());
+        } else if (flParameter.getFlName().equals(LENET)) {
             LOGGER.info(Common.addTag("===========free session============="));
             TrainLenet trainLenet = TrainLenet.getInstance();
             SessionUtil.free(trainLenet.getTrainSession());
@@ -327,7 +342,8 @@ public class SyncFLJob {
         boolean useElb = Boolean.parseBoolean(args[12]);
         int serverNum = Integer.parseInt(args[13]);
         boolean useHttps = Boolean.parseBoolean(args[14]);
-        String task = args[15];
+        String certPath = args[15];
+        String task = args[16];
 
         FLParameter flParameter = FLParameter.getInstance();
         LOGGER.info(Common.addTag("[args] trainDataset: " + trainDataset));
@@ -345,12 +361,17 @@ public class SyncFLJob {
         LOGGER.info(Common.addTag("[args] useElb: " + useElb));
         LOGGER.info(Common.addTag("[args] serverNum: " + serverNum));
         LOGGER.info(Common.addTag("[args] useHttps: " + useHttps));
+        LOGGER.info(Common.addTag("[args] certPath: " + certPath));
         LOGGER.info(Common.addTag("[args] task: " + task));
 
         flParameter.setClientID(clientID);
-        flParameter.setUseHttps(useHttps);
         SyncFLJob syncFLJob = new SyncFLJob();
         if (task.equals("train")) {
+            flParameter.setUseHttps(useHttps);
+            if (useSSL) {
+                flParameter.setCertPath(certPath);
+            }
+            flParameter.setHostName(ip);
             flParameter.setTrainDataset(trainDataset);
             flParameter.setFlName(flName);
             flParameter.setTrainModelPath(trainModelPath);
@@ -362,15 +383,35 @@ public class SyncFLJob {
             flParameter.setTimeWindow(timeWindow);
             flParameter.setUseElb(useElb);
             flParameter.setServerNum(serverNum);
-            if (ADBERT.equals(flName)) {
+            if (ALBERT.equals(flName)) {
                 flParameter.setVocabFile(vocabFile);
                 flParameter.setIdsFile(idsFile);
             }
             syncFLJob.flJobRun();
         } else if (task.equals("inference")) {
-            syncFLJob.modelInference(flName, testDataset, vocabFile, idsFile, inferModelPath);
+            flParameter.setFlName(flName);
+            flParameter.setTestDataset(testDataset);
+            flParameter.setInferModelPath(inferModelPath);
+            if (ALBERT.equals(flName)) {
+                flParameter.setVocabFile(vocabFile);
+                flParameter.setIdsFile(idsFile);
+            }
+            syncFLJob.modelInference();
         } else if (task.equals("getModel")) {
-            syncFLJob.getModel(false, 1, ip, port, flName, trainModelPath, inferModelPath, false);
+            flParameter.setUseHttps(useHttps);
+            if (useSSL) {
+                flParameter.setCertPath(certPath);
+            }
+            flParameter.setHostName(ip);
+            flParameter.setFlName(flName);
+            flParameter.setTrainModelPath(trainModelPath);
+            flParameter.setInferModelPath(inferModelPath);
+            flParameter.setIp(ip);
+            flParameter.setUseSSL(useSSL);
+            flParameter.setPort(port);
+            flParameter.setUseElb(useElb);
+            flParameter.setServerNum(serverNum);
+            syncFLJob.getModel();
         } else {
             LOGGER.info(Common.addTag("do not do any thing!"));
         }

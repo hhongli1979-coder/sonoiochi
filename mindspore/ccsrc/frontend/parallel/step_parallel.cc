@@ -47,7 +47,7 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -815,7 +815,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
       replace_input.push_back(node->input(i));
     }
   }
-
+  SetCommunicationOpGroupLabel(replace_input);
   return replace_input;
 }
 
@@ -1360,7 +1360,7 @@ void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &dist
     InsertMirrorOps(root, mirror_ops, node);
   }
   // insert virtual div op
-  if (!virtual_div_op.empty() && is_loss_cnode) {
+  if (!virtual_div_op.empty() && is_loss_cnode && IsLastStage()) {
     MS_LOG(INFO) << "insert virtual div op for " << distribute_operator->name();
     InsertVirtualDivOp(virtual_div_op, node);
   }
@@ -1435,12 +1435,12 @@ OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAtt
   return operator_;
 }
 
-StrategyPtr ExtractStrategy(std::unordered_map<std::string, ValuePtr> attrs) {
-  ValueTuplePtr var = attrs[STRATEGY]->cast<ValueTuplePtr>();
+StrategyPtr ExtractStrategy(const ValuePtr &stra) {
+  ValueTuplePtr var = stra->cast<ValueTuplePtr>();
   StrategyPtr strategyPtr;
   int64_t stage_id = g_device_manager->stage_id();
 
-  MS_LOG(INFO) << "Extract information: strategy " << attrs[STRATEGY]->ToString();
+  MS_LOG(INFO) << "Extract information: strategy " << stra->ToString();
   if (var == nullptr) {
     MS_LOG(EXCEPTION) << "Strategy value is nullptr";
   }
@@ -1763,7 +1763,8 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   for (auto &param_pair : param_sub_set) {
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
+    if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
+        !IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
       OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
       if (distribute_operator == nullptr) {
         MS_LOG(DEBUG) << "Parallel optimizer: " << GetPrimName(cnode) << " 's OperatorInfoPtr is nullptr";
@@ -2180,12 +2181,14 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes, bool is_traini
     }
     bool load_strategy_from_ckpt =
       StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
-    if ((!StrategyFound(attrs) && !load_strategy_from_ckpt)) {
+    if ((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(STRATEGY)) {
       MS_LOG(INFO) << "ExtractInformation: the strategy of node " << node->ToString() << " prim " << prim->name()
                    << " is empty, using batch parallel";
       strategyPtr = GenerateBatchParallelStrategy(operator_, prim);
+    } else if (cnode->HasPrimalAttr(STRATEGY)) {
+      strategyPtr = ExtractStrategy(cnode->GetPrimalAttr(STRATEGY));
     } else if (StrategyFound(attrs)) {
-      strategyPtr = ExtractStrategy(attrs);
+      strategyPtr = ExtractStrategy(attrs[STRATEGY]);
     } else {
       strategyPtr = stra_map[strategy_key_name];
     }
@@ -2475,9 +2478,8 @@ CNodePtr HandleDependLoss(const CNodePtr &cnode, size_t curr_depth) {
     return nullptr;
   }
   // Handle return->depend->loss
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  if (prim->name() == DEPEND) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
+      (IsPrimitiveCNode(cnode, prim::kPrimCast) && !cnode->has_user_data<OperatorInfo>())) {
     auto depend_before = cnode->input(1)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_before);
     return HandleDependLoss(depend_before, ++curr_depth);
@@ -2491,16 +2493,20 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
   CNodePtr return_node = func_graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
   if (return_node->size() < 2) {
-    MS_LOG(EXCEPTION) << "Failure: " << return_node->ToString() << " size is smaller than 2";
+    MS_LOG(EXCEPTION) << "Failure: " << return_node->DebugString() << " size is smaller than 2";
   }
   AnfNodePtr pre_node = return_node->input(1);
   MS_EXCEPTION_IF_NULL(pre_node);
-  if (IsPrimitiveCNode(pre_node, prim::kPrimDepend)) {
-    pre_node = pre_node->cast<CNodePtr>()->input(1);
-    MS_EXCEPTION_IF_NULL(pre_node);
-  }
-
   auto pre_cnode = pre_node->cast<CNodePtr>();
+  pre_cnode = HandleDependLoss(pre_cnode, 0);
+  if (pre_cnode->input(0)->isa<CNode>()) {
+    auto switch_cnode = pre_cnode->input(0)->cast<CNodePtr>();
+    if (IsPrimitiveCNode(switch_cnode, prim::kPrimSwitch)) {
+      MS_EXCEPTION_IF_NULL(switch_cnode);
+      auto switch_graph = GetValueNode<FuncGraphPtr>(switch_cnode->input(2));
+      return FindLossCNode(switch_graph);
+    }
+  }
   if (pre_cnode == nullptr || !IsValueNode<Primitive>(pre_cnode->input(0))) {
     return loss_node_info;
   }
@@ -2508,15 +2514,7 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
     MS_LOG(DEBUG) << "pre_cnode:" << pre_cnode->ToString();
     return loss_node_info;
   }
-  auto prim = GetValueNode<PrimitivePtr>(pre_cnode->input(0));
-  // return -> cast
-  if (prim->name() == CAST && !pre_cnode->has_user_data<OperatorInfo>()) {
-    pre_cnode = pre_cnode->input(1)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(pre_cnode);
-  }
-  pre_cnode = HandleDependLoss(pre_cnode, 0);
   auto current_prim = GetValueNode<PrimitivePtr>(pre_cnode->input(0));
-
   // notice: the GetNext op has not input
   if (INVALID_LOSS_OPS.find(current_prim->name()) != INVALID_LOSS_OPS.end()) {
     MS_LOG(INFO) << "The loss is: " << current_prim->name();
@@ -2990,7 +2988,7 @@ bool IsGatherPInfo(const std::string &name) {
   return false;
 }
 
-void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes) {
+void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   StrategyMap stra_map;
   TensorInfoMap tensor_info_map;
   ManualShapeMap manual_shape_map;
@@ -3033,7 +3031,21 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes) {
       }
     }
   }
+  for (auto &cloned_parameter_node : root->parameters()) {
+    MS_EXCEPTION_IF_NULL(cloned_parameter_node);
+    auto cloned_parameter = cloned_parameter_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(cloned_parameter);
 
+    if (!ParameterIsCloned(cloned_parameter_node)) {
+      continue;
+    }
+    std::string cloned_param_name = cloned_parameter_node->cast<ParameterPtr>()->name();
+    auto cloned_param_layout = cloned_parameter_node->user_data<TensorLayout>();
+    if (cloned_param_layout == nullptr) {
+      continue;
+    }
+    tensor_info_map[cloned_param_name] = cloned_param_layout;
+  }
   if (StrategyCheckpoint::GetInstance().Save(stra_map, tensor_info_map, &manual_shape_map) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Save strategy checkpoint failed";
   }
@@ -3783,7 +3795,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   // save strategy as checkpoint for multi-train
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
-    CheckpointStrategy(all_nodes);
+    CheckpointStrategy(all_nodes, root);
   }
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);

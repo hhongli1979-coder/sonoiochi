@@ -16,7 +16,6 @@
 
 #include "runtime/device/executor/dynamic_kernel.h"
 #include <vector>
-#include <stack>
 #include <algorithm>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/helper.h"
@@ -60,7 +59,8 @@ void DynamicKernel::RebuildDependTensor() {
   MS_EXCEPTION_IF_NULL(cnode);
   for (auto depend : depend_list_) {
     auto pre_node_with_index = AnfAlgo::GetPrevNodeOutput(cnode, depend);
-    auto output_addr = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, depend);
+    bool visit_nop_node = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) ? false : true;
+    auto output_addr = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, depend, visit_nop_node);
     std::vector<int64_t> shapes = trans::GetRuntimePaddingShape(pre_node_with_index.first, pre_node_with_index.second);
     auto host_type = AnfAlgo::GetOutputInferDataType(pre_node_with_index.first, pre_node_with_index.second);
     auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);

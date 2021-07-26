@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 #include "minddata/dataset/engine/datasetops/barrier_op.h"
-#include <iomanip>
-#include <utility>
-#include "minddata/dataset/include/dataset/constants.h"
 
+#include <utility>
+
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/core/global_context.h"
 
 namespace mindspore {
 namespace dataset {
@@ -30,7 +29,7 @@ BarrierOp::BarrierOp(int32_t op_connector_size, const std::string &condition_nam
       clean_up_(false),
       eof_(false),
       condition_name_(condition_name),
-      condition_function_(condition_func) {}
+      condition_function_(std::move(condition_func)) {}
 
 // destructor
 BarrierOp::~BarrierOp() {}

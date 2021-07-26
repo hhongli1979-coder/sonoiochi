@@ -35,6 +35,9 @@ constexpr char kEnvRoleOfServer[] = "MS_SERVER";
 constexpr char kEnvRoleOfWorker[] = "MS_WORKER";
 constexpr char kEnvRoleOfScheduler[] = "MS_SCHED";
 constexpr char kEnvRoleOfNotPS[] = "MS_NOT_PS";
+constexpr char kDPEncryptType[] = "DP_ENCRYPT";
+constexpr char kPWEncryptType[] = "PW_ENCRYPT";
+constexpr char kNotEncryptType[] = "NOT_ENCRYPT";
 
 // Use binary data to represent federated learning server's context so that we can judge which round resets the
 // iteration. From right to left, each bit stands for:
@@ -125,6 +128,15 @@ class PSContext {
   void set_update_model_time_window(uint64_t update_model_time_window);
   uint64_t update_model_time_window() const;
 
+  void set_share_secrets_ratio(float share_secrets_ratio);
+  float share_secrets_ratio() const;
+
+  void set_cipher_time_window(uint64_t cipher_time_window);
+  uint64_t cipher_time_window() const;
+
+  void set_reconstruct_secrets_threshold(uint64_t reconstruct_secrets_threshold);
+  uint64_t reconstruct_secrets_threshold() const;
+
   void set_fl_name(const std::string &fl_name);
   const std::string &fl_name() const;
 
@@ -154,6 +166,21 @@ class PSContext {
   void set_config_file_path(const std::string &path);
   std::string config_file_path() const;
 
+  void set_dp_eps(float dp_eps);
+  float dp_eps() const;
+
+  void set_dp_delta(float dp_delta);
+  float dp_delta() const;
+
+  void set_dp_norm_clip(float dp_norm_clip);
+  float dp_norm_clip() const;
+
+  void set_encrypt_type(const std::string &encrypt_type);
+  const std::string &encrypt_type() const;
+
+  void set_node_id(const std::string &node_id);
+  const std::string &node_id() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -176,6 +203,9 @@ class PSContext {
         start_fl_job_time_window_(3000),
         update_model_ratio_(1.0),
         update_model_time_window_(3000),
+        share_secrets_ratio_(1.0),
+        cipher_time_window_(300000),
+        reconstruct_secrets_threshold_(2000),
         fl_iteration_num_(20),
         client_epoch_num_(25),
         client_batch_size_(32),
@@ -184,7 +214,12 @@ class PSContext {
         secure_aggregation_(false),
         cluster_config_(nullptr),
         scheduler_manage_port_(11202),
-        config_file_path_("") {}
+        config_file_path_(""),
+        dp_eps_(50),
+        dp_delta_(0.01),
+        dp_norm_clip_(1.0),
+        encrypt_type_(kNotEncryptType),
+        node_id_("") {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -226,6 +261,15 @@ class PSContext {
   // The time window of updateModel round in millisecond.
   uint64_t update_model_time_window_;
 
+  // Share model threshold is a certain ratio of share secrets threshold which is set as share_secrets_ratio_.
+  float share_secrets_ratio_;
+
+  // The time window of each cipher round in millisecond.
+  uint64_t cipher_time_window_;
+
+  // The threshold count of reconstruct secrets round. Used in federated learning for now.
+  uint64_t reconstruct_secrets_threshold_;
+
   // Iteration number of federeated learning, which is the number of interactions between client and server.
   uint64_t fl_iteration_num_;
 
@@ -252,6 +296,21 @@ class PSContext {
 
   // The path of the configuration file, used to configure the certification path and persistent storage type, etc.
   std::string config_file_path_;
+
+  // Epsilon budget of differential privacy mechanism. Used in federated learning for now.
+  float dp_eps_;
+
+  // Delta budget of differential privacy mechanism. Used in federated learning for now.
+  float dp_delta_;
+
+  // Norm clip factor of differential privacy mechanism. Used in federated learning for now.
+  float dp_norm_clip_;
+
+  // Secure mechanism for federated learning. Used in federated learning for now.
+  std::string encrypt_type_;
+
+  // Unique id of the node
+  std::string node_id_;
 };
 }  // namespace ps
 }  // namespace mindspore

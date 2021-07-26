@@ -224,7 +224,6 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, FuncGraphPtr *cons
   TraceGuard trace_guard(func_graph->debug_info(), target_relation_);
   *target_func_graph = std::make_shared<FuncGraph>();
   (*target_func_graph)->set_attrs(func_graph->attrs());
-  (*target_func_graph)->joined_shapes_ = func_graph->joined_shapes_;
   (*target_func_graph)->set_transforms(func_graph->transforms());
   (*target_func_graph)->set_has_vararg(func_graph->has_vararg());
   (*target_func_graph)->set_has_kwarg(func_graph->has_kwarg());
@@ -254,9 +253,24 @@ void Cloner::GenParameters(const FuncGraphPtr &func_graph) {
     return;
   }
 
+  CloneInfo item = todo_.back();
+  auto lift_top_func_graph = item.origin;
   for (auto &fv_map : iter->second) {
     auto &free_var = fv_map.first;
     if (utils::isa<AnfNodePtr>(free_var)) {
+      auto free_var_node = utils::cast<AnfNodePtr>(free_var);
+      // Don't lift weight parameter to top func_graph.
+      if (func_graph == lift_top_func_graph) {
+        if (free_var_node->isa<Parameter>()) {
+          auto free_var_param = free_var_node->cast<ParameterPtr>();
+          if (free_var_param->has_default()) {
+            MS_LOG(DEBUG) << "Bypass weight param: " << free_var_param->ToString()
+                          << " for top_func_graph: " << lift_top_func_graph->ToString();
+            continue;
+          }
+        }
+      }
+      MS_LOG(DEBUG) << "Gen param: " << free_var_node->ToString() << " for func_graph: " << func_graph->ToString();
       repl_func_graph_params_[func_graph].push_back(AddParameter(func_graph, utils::cast<AnfNodePtr>(free_var)));
     }
   }
@@ -301,6 +315,8 @@ void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList 
     }
   }
   AnfNodePtr new_param = nullptr;
+  CloneInfo item = todo_.back();
+  auto lift_top_func_graph = item.origin;
   for (auto &param : params) {
     auto old_param = repl_node_[param];
     if (old_param->isa<CNode>() && old_param->func_graph() == func_graph) {
@@ -314,6 +330,14 @@ void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList 
       input_params->push_back(new_param);
       continue;
     }
+    if (lift_top_func_graph == func_graph) {
+      // Don't lift parameter from used_graphs to my parameter if I am the top;
+      repl_node_[old_param] = old_param;
+      input_params->push_back(old_param);
+      MS_LOG(DEBUG) << "Bypass param: " << old_param->ToString()
+                    << " for top_func_graph: " << lift_top_func_graph->ToString();
+      continue;
+    }
     new_param = AddParameter(func_graph, old_param, false);
     parameters.push_back(new_param);
     lift_params->push_back(new_param);
@@ -321,6 +345,35 @@ void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList 
   }
   func_graph->set_parameters(parameters);
 }
+
+namespace {
+void FilterMonadInput(const AnfNodePtrList &old_inputs, AnfNodePtrList *new_inputs, AnfNodePtr *possible_u_monad,
+                      AnfNodePtr *possible_io_monad) {
+  AnfNodePtr local_u_monad = nullptr, local_io_monad = nullptr;
+  std::copy_if(old_inputs.cbegin(), old_inputs.cend(), std::back_inserter(*new_inputs),
+               [&local_u_monad, &local_io_monad](const auto &input) {
+                 if (HasAbstractUMonad(input)) {
+                   if (local_u_monad != nullptr) {
+                     MS_LOG(EXCEPTION) << "Cannot have multiple U Monad in one call, first: "
+                                       << local_u_monad->ToString() << ", second: " << input->ToString();
+                   }
+                   local_u_monad = input;
+                   return false;
+                 }
+                 if (HasAbstractIOMonad(input)) {
+                   if (local_io_monad != nullptr) {
+                     MS_LOG(EXCEPTION) << "Cannot have multiple IO Monad in one call, first: "
+                                       << local_io_monad->ToString() << ", second: " << input->ToString();
+                   }
+                   local_io_monad = input;
+                   return false;
+                 }
+                 return true;
+               });
+  *possible_u_monad = local_u_monad;
+  *possible_io_monad = local_io_monad;
+}
+}  // namespace
 
 void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &func_graph,
                        const AnfNodePtrList &params) {
@@ -337,16 +390,36 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
     return;
   }
   auto cnode = node->cast<CNodePtr>();
-  auto inputs = cnode->inputs();
+  AnfNodePtr input_u_monad = nullptr, input_io_monad = nullptr, param_u_monad = nullptr, param_io_monad = nullptr;
+  AnfNodePtrList inputs;
+  std::vector<AnfNodePtr> add_params;
+  FilterMonadInput(cnode->inputs(), &inputs, &input_u_monad, &input_io_monad);
+  FilterMonadInput(params, &add_params, &param_u_monad, &param_io_monad);
+
   constexpr auto caller_first_arg_index = 2;
-  std::vector<AnfNodePtr> add_params{params.begin(), params.end()};
   for (size_t i = caller_first_arg_index; i < inputs.size(); i++) {
     auto ret = std::find(add_params.begin(), add_params.end(), inputs[i]);
     if (ret != add_params.end()) {
       add_params.erase(ret);
     }
   }
+  if (input_u_monad != nullptr && param_u_monad != nullptr && input_u_monad != param_u_monad) {
+    MS_LOG(EXCEPTION) << "Cannot have multiple U Monad in one call, first: " << input_u_monad->ToString()
+                      << ", second: " << param_u_monad->ToString();
+  }
+  if (input_io_monad != nullptr && param_io_monad != nullptr && input_io_monad != param_io_monad) {
+    MS_LOG(EXCEPTION) << "Cannot have multiple IO Monad in one call, first: " << input_io_monad->ToString()
+                      << ", second: " << param_io_monad->ToString();
+  }
   (void)std::copy(add_params.begin(), add_params.end(), std::back_inserter(inputs));
+  auto &u_monad = input_u_monad != nullptr ? input_u_monad : param_u_monad;
+  auto &io_monad = input_io_monad != nullptr ? input_io_monad : param_io_monad;
+  if (u_monad != nullptr) {
+    inputs.push_back(u_monad);
+  }
+  if (io_monad != nullptr) {
+    inputs.push_back(io_monad);
+  }
   cnode->set_inputs(inputs);
   OrderParameters(func_graph, inputs, caller_first_arg_index);
 }
@@ -420,9 +493,8 @@ void Cloner::LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraph
   }
 }
 
-void Cloner::Lift() {
+void Cloner::Lift(const std::vector<FuncGraphPtr> &sorted) {
   // lift inner graph first
-  auto sorted = BroadFirstSearchGraphUsed(*(manager_->roots().begin()));
   for (auto r_iter = sorted.rbegin(); r_iter != sorted.rend(); ++r_iter) {
     auto func_graph = *r_iter;
     auto iter = repl_func_graph_params_.find(func_graph);
@@ -435,14 +507,14 @@ void Cloner::Lift() {
   }
 }
 
-void Cloner::LiftParameters() {
+void Cloner::LiftParameters(const FuncGraphPtr &lift_top_func_graph) {
   MS_EXCEPTION_IF_NULL(manager_);
   transaction_ = manager_->Transact();
-  const FuncGraphSet &func_graphs = manager_->func_graphs();
+  const auto &func_graphs = BroadFirstSearchGraphUsed(lift_top_func_graph);
   for (auto &func_graph : func_graphs) {
     GenParameters(func_graph);
   }
-  Lift();
+  Lift(func_graphs);
   for (auto &func_graph : func_graphs) {
     SetEdges(func_graph);
   }
@@ -518,7 +590,7 @@ void Cloner::Run() {
     // Lifting Clone
     CloneInfo item = todo_.back();
     manager_ = Manage(item.origin);
-    LiftParameters();
+    LiftParameters(item.origin);
   }
 }
 

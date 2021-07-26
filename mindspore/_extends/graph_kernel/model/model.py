@@ -158,17 +158,28 @@ class PrimLib:
         'Exp': Prim(ELEMWISE),
         'Rsqrt': Prim(ELEMWISE),
         'Sqrt': Prim(ELEMWISE),
+        'Div': Prim(ELEMWISE),
+        'FloorDiv': Prim(ELEMWISE),
         'RealDiv': Prim(ELEMWISE),
+        'Mod': Prim(ELEMWISE),
+        'Floor': Prim(ELEMWISE),
+        'FloorMod': Prim(ELEMWISE),
+        'Erf': Prim(ELEMWISE),
+        'Erfc': Prim(ELEMWISE),
         'Cast': Prim(ELEMWISE),
         'Pow': Prim(ELEMWISE),
         'Minimum': Prim(ELEMWISE),
         'Maximum': Prim(ELEMWISE),
         'Reciprocal': Prim(ELEMWISE),
         'Equal': Prim(ELEMWISE),
+        'NotEqual': Prim(ELEMWISE),
         'Greater': Prim(ELEMWISE),
         'GreaterEqual': Prim(ELEMWISE),
         'Less': Prim(ELEMWISE),
         'LessEqual': Prim(ELEMWISE),
+        'LogicalNot': Prim(ELEMWISE),
+        'LogicalAnd': Prim(ELEMWISE),
+        'LogicalOr': Prim(ELEMWISE),
         'Square': Prim(ELEMWISE),
         'AddN': Prim(ELEMWISE),
         'Select': Prim(ELEMWISE, 8),
@@ -176,7 +187,14 @@ class PrimLib:
         'ReduceMax': Prim(REDUCE),
         'ReduceMin': Prim(REDUCE),
         'Assign': Prim(ELEMWISE),
+        'Sign': Prim(ELEMWISE),
+        'Sin': Prim(ELEMWISE),
+        'Cos': Prim(ELEMWISE),
+        'Asin': Prim(ELEMWISE),
+        'ACos': Prim(ELEMWISE),
         'Tanh': Prim(ELEMWISE),
+        'Asinh': Prim(ELEMWISE),
+        'Acosh': Prim(ELEMWISE),
         'InplaceAssign': Prim(ELEMWISE),
         '@ReduceInit': Prim(ELEMWISE),
         'Reshape': Prim(RESHAPE),
@@ -192,6 +210,12 @@ class PrimLib:
         'UnPadAkg': Prim(OPAQUE),
         'PadAkg': Prim(OPAQUE),
         'Conv2D': Prim(OPAQUE),
+        'CReal': Prim(ELEMWISE),
+        'CImag': Prim(ELEMWISE),
+        'Complex': Prim(ELEMWISE),
+        'Atan': Prim(ELEMWISE),
+        'Atan2': Prim(ELEMWISE),
+        'Expm1': Prim(ELEMWISE),
     }
 
     default_primtive = Prim(UNKNOWN)
@@ -466,6 +490,7 @@ class GraphVisitor:
             for i in range(len(graph.ops)-1, -1, -1):
                 self.visit(graph.ops[i])
 
+
 class AlignShape(GraphVisitor):
     """Align shape"""
 
@@ -483,6 +508,7 @@ class AlignShape(GraphVisitor):
                     align_dim = len(t.shape)
             if align_dim > out_dim:
                 op.output.shape = [1] * (align_dim - out_dim) + op.output.shape
+
 
 class AddControlBuddy(GraphVisitor):
     """Add control buddy"""

@@ -31,6 +31,7 @@
 #include "frontend/parallel/graph_util/node_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "ir/anf.h"
+#include "ir/graph_utils.h"
 #include "base/core_ops.h"
 #include "utils/comm_manager.h"
 #include "utils/ms_context.h"
@@ -42,7 +43,7 @@ static std::unordered_map<AnfNodePtr, std::set<int64_t>> parameter_color_map;
 // map<rank, tag>
 static std::unordered_map<int64_t, int64_t> send_tag_map;
 static std::unordered_map<int64_t, int64_t> recv_tag_map;
-const std::set<PrimitivePtr> WHITE_LIST = {prim::kPrimCast, prim::kPrimTupleGetItem};
+const std::set<PrimitivePtr> WHITE_LIST = {prim::kPrimCast, prim::kPrimTupleGetItem, prim::kPrimMakeTuple};
 
 static bool IsInWhiteList(const CNodePtr &cnode) {
   for (auto &prim : WHITE_LIST) {
@@ -86,17 +87,61 @@ ValuePtr PipelineTransformer::SetMicroBatch(const AnfNodePtr &node, int64_t micr
   return MakeValue(micro);
 }
 
+bool PipelineTransformer::NeedGrad(const CNodePtr &cnode) {
+  for (auto &input : cnode->inputs()) {
+    if (input->isa<Parameter>() && ParameterRequireGrad(input)) {
+      return true;
+    }
+    if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+      auto load = input->cast<CNodePtr>();
+      if (load->input(1)->isa<Parameter>() && ParameterRequireGrad(load->input(1))) {
+        return true;
+      }
+    }
+    if (IsPrimitiveCNode(input, prim::kPrimCast)) {
+      return NeedGrad(input->cast<CNodePtr>());
+    }
+  }
+  return false;
+}
+
+void PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph) {
+  auto orders = graph->GetOrderedCnodes();
+  for (auto &node : orders) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (IsValueNode<FuncGraph>(cnode->input(0))) {
+      auto sub_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+      return LabelParameterStart(sub_graph);
+    }
+    if (!IsPipelineCareNode(cnode)) {
+      continue;
+    }
+    if (NeedGrad(cnode)) {
+      auto prim = GetCNodePrimitive(cnode);
+      prim->AddAttr(PARAMETER_START, MakeValue(0));
+      return;
+    }
+  }
+}
+
 void PipelineTransformer::LabelMicroBatch() {
   if (!root_->has_flag(TRAINING)) {
     return;
   }
   MS_EXCEPTION_IF_NULL(main_graph_);
+  LabelParameterStart(main_graph_);
   MS_EXCEPTION_IF_NULL(virtual_dataset_);
   auto node_user_map = manager_->node_users();
   auto node_users = node_user_map[virtual_dataset_];
   for (auto &node_user : node_users) {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
       auto data_users = manager_->node_users()[node_user.first];
+      auto node_first = data_users.front().first;
+      if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice)) {
+        data_users.clear();
+        data_users = node_user_map[node_first];
+      }
       auto micro_size = int64_t(data_users.size());
       micro_size_ = micro_size;
       MS_LOG(INFO) << "Micro Size is: " << micro_size;
@@ -258,7 +303,7 @@ OperatorInfoPtr PipelineTransformer::CreateOpInfo(const CNodePtr &cnode, int tup
   if (!StrategyFound(attrs)) {
     strategy = GenerateBatchParallelStrategy(op_info, prim);
   } else {
-    strategy = ExtractStrategy(attrs);
+    strategy = ExtractStrategy(attrs[STRATEGY]);
   }
   MS_EXCEPTION_IF_NULL(strategy);
   if (op_info->Init(strategy) == FAILED) {
@@ -653,7 +698,10 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
   auto depend_op = CreatOpInstance(depend_attrs, DEPEND, DEPEND);
   std::vector<AnfNodePtr> receive_ops;
   std::vector<AnfNodePtr> send_ops;
-  auto all_nodes = graph->nodes();
+  auto ret = graph->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::reverse(all_nodes.begin(), all_nodes.end());
   auto stage_num = g_device_manager->stage_num();
   if (root_->has_flag(TRAINING) && (stage_num > micro_size_)) {
     MS_LOG(EXCEPTION) << "MicroBatch size: " << micro_size_ << " can't less than stage num: " << stage_num;

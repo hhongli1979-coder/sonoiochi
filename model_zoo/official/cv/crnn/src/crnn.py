@@ -16,10 +16,11 @@
 
 import numpy as np
 import mindspore.nn as nn
-from mindspore import Tensor, Parameter
+from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.common import Parameter
 from mindspore.common.initializer import TruncatedNormal
 
 def _bn(channel):
@@ -71,7 +72,28 @@ class VGG(nn.Cell):
         return x
 
 
-class CRNN(nn.Cell):
+class BidirectionalLSTM(nn.Cell):
+
+    def __init__(self, nIn, nHidden, nOut, batch_size):
+        super(BidirectionalLSTM, self).__init__()
+
+        self.rnn = nn.LSTM(nIn, nHidden, bidirectional=True)
+        self.embedding = nn.Dense(in_channels=nHidden * 2, out_channels=nOut)
+        self.h0 = Tensor(np.zeros([1 * 2, batch_size, nHidden]).astype(np.float32))
+        self.c0 = Tensor(np.zeros([1 * 2, batch_size, nHidden]).astype(np.float32))
+
+    def construct(self, x):
+        recurrent, _ = self.rnn(x, (self.h0, self.c0))
+        T, b, h = P.Shape()(recurrent)
+        t_rec = P.Reshape()(recurrent, (T * b, h,))
+
+        out = self.embedding(t_rec)  # [T * b, nOut]
+        out = P.Reshape()(out, (T, b, -1,))
+
+        return out
+
+
+class CRNNV2(nn.Cell):
     """
      Define a CRNN network which contains Bidirectional LSTM layers and vgg layer.
 
@@ -82,7 +104,41 @@ class CRNN(nn.Cell):
         hidden_size(int): the hidden size in LSTM layers, default is 512
      """
     def __init__(self, config):
-        super(CRNN, self).__init__()
+        super(CRNNV2, self).__init__()
+        self.batch_size = config.batch_size
+        self.input_size = config.input_size
+        self.hidden_size = config.hidden_size
+        self.num_classes = config.class_num
+        self.reshape = P.Reshape()
+        self.transpose = P.Transpose()
+        self.vgg = VGG()
+        self.rnn = nn.SequentialCell([
+            BidirectionalLSTM(self.input_size, self.hidden_size, self.hidden_size, self.batch_size),
+            BidirectionalLSTM(self.hidden_size, self.hidden_size, self.num_classes, self.batch_size)])
+
+    def construct(self, x):
+        x = self.vgg(x)
+
+        x = self.reshape(x, (self.batch_size, self.input_size, -1))
+        x = self.transpose(x, (2, 0, 1))
+
+        x = self.rnn(x)
+
+        return x
+
+
+class CRNNV1(nn.Cell):
+    """
+     Define a CRNN network which contains Bidirectional LSTM layers and vgg layer.
+
+     Args:
+        input_size(int): Size of time sequence. Usually, the input_size is equal to three times of image height for
+        text images.
+        batch_size(int): batch size of input data, default is 64
+        hidden_size(int): the hidden size in LSTM layers, default is 512
+     """
+    def __init__(self, config):
+        super(CRNNV1, self).__init__()
         self.batch_size = config.batch_size
         self.input_size = config.input_size
         self.hidden_size = config.hidden_size
@@ -154,15 +210,9 @@ class CRNN(nn.Cell):
             y1_out = self.rnn_dropout(y1_out)
 
         y2, _, _, _, _, _, _, _ = self.rnn2(y1_out, self.w2, self.b2, None, self.h2, self.c2)
-        bw_y = self.reverse_seq3(y1_out, self.seq_length)
-        y2_bw, _, _, _, _, _, _, _ = self.rnn2(bw_y, self.w2_bw, self.b2_bw, None, self.h2_bw, self.c2_bw)
-        y2_bw = self.reverse_seq4(y2_bw, self.seq_length)
-        y2_out = self.concat1((y2, y2_bw))
-        if self.use_dropout:
-            y2_out = self.dropout(y2_out)
 
         output = ()
-        for i in range(F.shape(y2_out)[0]):
+        for i in range(F.shape(y2)[0]):
             y2_after_fc = self.fc(self.squeeze(y2[i:i+1:1]))
             y2_after_fc = self.expand_dims(y2_after_fc, 0)
             output += (y2_after_fc,)
@@ -172,7 +222,12 @@ class CRNN(nn.Cell):
 
 def crnn(config, full_precision=False):
     """Create a CRNN network with mixed_precision or full_precision"""
-    net = CRNN(config)
+    model_version_map = {
+        "V2": CRNNV2,
+        "V1": CRNNV1
+    }
+    net = model_version_map[config.model_version](config)
+
     if not full_precision:
         net = net.to_float(mstype.float16)
     return net

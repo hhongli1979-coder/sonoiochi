@@ -21,7 +21,6 @@
 
 namespace mindspore {
 namespace pipeline {
-
 void PrimBpropOptGraphLevel2Info::TryFreeArgsValue(const ValuePtrList &op_args, const ValuePtr &out) {
   // args_value_using_info_ contains out
   if (args_value_using_info_.size() != op_args.size() + 1) {
@@ -31,7 +30,7 @@ void PrimBpropOptGraphLevel2Info::TryFreeArgsValue(const ValuePtrList &op_args, 
   }
 
   ValuePtrList new_args(op_args);
-  new_args.emplace_back(out);
+  (void)new_args.emplace_back(out);
   TryFreeOneValue(new_args, args_value_using_info_);
 }
 
@@ -77,7 +76,6 @@ void PrimBpropOptGraphLevel2Info::AnalysisNodeUsingInfo(const NodeUsersMap &node
                                                         ParamUsingInfo *arg_info) const {
   MS_EXCEPTION_IF_NULL(arg_info);
   auto iter = node_users.find(param);
-
   if (iter == node_users.end()) {
     arg_info->using_flg_ = false;
     return;
@@ -130,7 +128,7 @@ void PrimBpropOptGraphLevel2Info::AalysisForTupleGetItem(const NodeUsersMap &nod
                       << " TupleGetItem idx node:" << idx_node->ToString() << " idx Value :" << value_ptr;
   }
 
-  auto idx = value_ptr->cast<Int64ImmPtr>()->value();
+  auto idx = LongToSize(value_ptr->cast<Int64ImmPtr>()->value());
   arg_info->sub_using_info_[idx].using_flg_ = true;
   ArgInfoRefresh(cnode, &(arg_info->sub_using_info_[idx]));
 
@@ -159,7 +157,7 @@ void PrimBpropOptGraphLevel2Info::ArgInfoRefresh(const std::shared_ptr<AnfNode> 
 }
 
 PrimBpropOptimizer &PrimBpropOptimizer::GetPrimBpropOptimizerInst() {
-  static PrimBpropOptimizer g_prim_bprop_opt;
+  static PrimBpropOptimizer g_prim_bprop_opt = PrimBpropOptimizer();
   return g_prim_bprop_opt;
 }
 
@@ -298,7 +296,7 @@ PrimBpropOptGraphLevel2InfoPtr PrimBpropOptimizer::PrimBpropOptStep2(
   return level_2_graph_info;
 }
 
-FuncGraphPtr PrimBpropOptimizer::BpropGraphFinalOpt(const ResourcePtr &res) {
+FuncGraphPtr PrimBpropOptimizer::BpropGraphFinalOpt(const ResourcePtr &res) const {
   MS_EXCEPTION_IF_NULL(res);
   auto after_opt_bg = BpropGraphFinalOptPass(res);
   return after_opt_bg;
@@ -338,11 +336,10 @@ void PrimBpropOptimizer::ArgsToAbs(const PrimitivePtr &prim, const ValuePtrList 
     auto &arg_value = op_args[i];
     auto arg_abs = arg_value->ToAbstract();
     if (!is_const_prim && !is_const_input) {
-      auto config = abstract::AbstractBase::kBroadenTensorOnly;
-      arg_abs = arg_abs->Broaden(config);
-      MS_LOG(DEBUG) << "Broaden for " << prim->ToString() << " " << config;
+      arg_abs = arg_abs->PartialBroaden();
+      MS_LOG(DEBUG) << "Broaden for " << prim->ToString();
     }
-    (*abs_list).emplace_back(arg_abs);
+    (void)abs_list->emplace_back(arg_abs);
   }
 }
 
@@ -353,12 +350,10 @@ abstract::AbstractBasePtrList PrimBpropOptimizer::AddOutToAbsList(const ValuePtr
   }
   abstract::AbstractBasePtrList new_abs_list(abs_list);
   auto out_abs = out->ToAbstract();
-  auto config = abstract::AbstractBase::kBroadenTensorOnly;
-  out_abs = out_abs->Broaden(config);
-  new_abs_list.emplace_back(out_abs);
-  new_abs_list.emplace_back(out_abs);
+  out_abs = out_abs->PartialBroaden();
+  (void)new_abs_list.emplace_back(out_abs);
+  (void)new_abs_list.emplace_back(out_abs);
   return new_abs_list;
 }
-
 }  // namespace pipeline
 }  // namespace mindspore

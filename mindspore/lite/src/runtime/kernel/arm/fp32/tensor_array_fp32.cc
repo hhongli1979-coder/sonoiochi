@@ -23,7 +23,7 @@
 #include "src/tensorlist.h"
 #include "src/common/log_util.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -32,7 +32,6 @@ using mindspore::schema::PrimitiveType_TensorArrayRead;
 using mindspore::schema::PrimitiveType_TensorArrayWrite;
 
 namespace mindspore::kernel {
-
 constexpr int kTensorArrayReadInSize = 3;
 constexpr int kTensorArrayWriteInSize = 4;
 constexpr int kHandleIndex = 0;
@@ -71,7 +70,7 @@ inline int TensorArrayCPUKernel::Run() {
   // set handle to outputs, fake malloc, call set_data
   lite::Tensor *output = out_tensors_.at(kOutputIndex);
   void *tensor_list = static_cast<void *>(this->tensor_list_.get());
-  void *delta = InnerKernel::context_->allocator->Malloc(sizeof(tensor_list));
+  void *delta = InnerKernel::ms_context_->allocator->Malloc(sizeof(tensor_list));
   MSLITE_CHECK_PTR(delta);
   memcpy(delta, &tensor_list, sizeof(tensor_list));
   output->set_data(delta);

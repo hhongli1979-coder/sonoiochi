@@ -33,48 +33,77 @@
 
 namespace mindspore {
 namespace abstract {
-constexpr size_t kInferTimeout = 1800;  // 60*30 30min, next pr will change the solution of endless.
-constexpr size_t kInferTryTimeout = 3;  // 3 microsecond.
 
-class HealthPointMgr {
+class AsyncAbstract;
+using AsyncAbstractPtr = std::shared_ptr<AsyncAbstract>;
+class AnalysisSchedule {
  public:
-  ~HealthPointMgr() = default;
-  HealthPointMgr(const HealthPointMgr &) = delete;
-  HealthPointMgr &operator=(const HealthPointMgr &) = delete;
-  static HealthPointMgr &GetInstance();
+  ~AnalysisSchedule() = default;
+  AnalysisSchedule(const AnalysisSchedule &) = delete;
+  AnalysisSchedule &operator=(const AnalysisSchedule &) = delete;
+  static AnalysisSchedule &GetInstance() { return instance_; }
+  static void SetThreadID(const std::string &caller);
+  static std::string &GetThreadID();
+  void HandleException(const std::exception &ex);
+  std::string GetExtendException() { return exceptionStream_.str(); }
+  void Wait();
 
-  void DropPoint() {
-    std::unique_lock<std::mutex> lock(lock_);
-    auto time = std::chrono::microseconds(kInferTryTimeout);
-    auto cond = condition_var_.wait_for(lock, time, [this] { return point_ > 1; });
-    if (cond) {
-      --point_;
-    } else {
-      MS_LOG(EXCEPTION) << "Enter endless loop. Please check the code. ";
+  void Reset() {
+    activeThreadCount_ = 1;
+    threadNum_ = 0;
+    exceptionStream_.clear();
+  }
+
+  void SetNextRunnable() {
+    std::lock_guard<std::mutex> lock(lock_);
+    SetNextRunnableImpl();
+  }
+
+  void Check() {
+    MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
+    if (activeThreadCount_ == 0) {
+      SetNextRunnableImpl();
     }
   }
 
-  void AddPoint() {
-    {
-      std::lock_guard<std::mutex> lock(lock_);
-      ++point_;
-    }
-    condition_var_.notify_all();
+  void EnterWaiting() {
+    std::lock_guard<std::mutex> lock(lock_);
+    --activeThreadCount_;
+    Check();
   }
 
-  int point() { return point_; }
+  void LeaveWaiting() {
+    std::lock_guard<std::mutex> lock(lock_);
+    ++activeThreadCount_;
+  }
+
+  void Add2Schedule(const AsyncAbstractPtr &asyncAbastract) {
+    std::lock_guard<std::mutex> lock(lock_);
+    asyncAbstractList_.push_back(asyncAbastract);
+  }
+  void IncreaseThreadCount() {
+    std::lock_guard<std::mutex> lock(lock_);
+    ++threadNum_;
+    ++activeThreadCount_;
+  }
+  void DecreaseThreadCount() {
+    std::lock_guard<std::mutex> lock(lock_);
+    --threadNum_;
+    --activeThreadCount_;
+    condition_var_.notify_one();
+    Check();
+  }
 
  private:
-  HealthPointMgr() = default;
-  int point_{1};
+  void SetNextRunnableImpl();
+  AnalysisSchedule() = default;
+  static AnalysisSchedule instance_;
+  int activeThreadCount_{1};
+  int threadNum_{0};
   std::mutex lock_;
   std::condition_variable condition_var_;
-};
-
-class HealthPointScopedDrop {
- public:
-  HealthPointScopedDrop() { HealthPointMgr::GetInstance().DropPoint(); }
-  ~HealthPointScopedDrop() { HealthPointMgr::GetInstance().AddPoint(); }
+  std::list<AsyncAbstractPtr> asyncAbstractList_;
+  std::ostringstream exceptionStream_;
 };
 
 template <typename KeyType, typename ValueType, typename CacheType>
@@ -109,7 +138,7 @@ class MultiThreadCache {
   std::string dump() {
     std::ostringstream buf;
     for (auto &item : cache_) {
-      buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
+      buf << "{" << item.first->ToString() << ": " << item.second->ToString() << "}" << std::endl;
     }
     return buf.str();
   }
@@ -134,7 +163,7 @@ class NormalCache {
   using iterator = typename CacheType::iterator;
   using const_iterator = typename CacheType::const_iterator;
 
-  ValueType get(const KeyType &key) {
+  ValueType get(const KeyType &key) const {
     auto it = cache_.find(key);
     if (it != cache_.end()) {
       return it->second;
@@ -146,14 +175,14 @@ class NormalCache {
 
   void clear() { cache_.clear(); }
 
-  size_t size() { return cache_.size(); }
+  size_t size() const { return cache_.size(); }
 
-  bool empty() { return size() == 0; }
+  bool empty() const { return size() == 0; }
 
-  std::string dump() {
+  std::string dump() const {
     std::ostringstream buf;
     for (auto &item : cache_) {
-      buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
+      buf << "{" << item.first->ToString() << ": " << item.second->ToString() << "}" << std::endl;
     }
     return buf.str();
   }
@@ -171,70 +200,61 @@ class NormalCache {
   CacheType cache_;
 };
 
-class AsyncEvalResult;
-using AsyncEvalResultPtr = std::shared_ptr<AsyncEvalResult>;
-
-using EvaluatorCacheMap =
-  std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvalResultCache = NormalCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
-
-class AsyncEvalResult {
+class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
  public:
-  AsyncEvalResult() = default;
-  ~AsyncEvalResult() = default;
+  AsyncAbstract() = default;
+  ~AsyncAbstract() = default;
   // Wait
-  EvalResultPtr GetResult();
-  // Not wait
-  EvalResultPtr TryGetResult(int ms = 0);
-  void JoinResult(const EvalResultPtr &result);
-  std::string ToString();
-
- private:
-  EvalResultPtr result_{nullptr};
-  std::mutex lock_;
-  std::condition_variable condition_var_;
-};
-
-template <typename Type>
-class AsyncResult {
- public:
-  AsyncResult() = default;
-  ~AsyncResult() = default;
-  // Wait
-  Type GetResult() {
+  AbstractBasePtr GetResult() {
+    StaticAnalysisException::Instance().CheckException();
     std::unique_lock<std::mutex> lock(lock_);
-    if (result_ != nullptr) {
-      return result_;
-    }
-    auto time = std::chrono::seconds(kInferTimeout);
-    // Check if enter endless loop
-    HealthPointScopedDrop health_point_check;
-    auto cond = condition_var_.wait_for(lock, time, [this] { return result_ != nullptr; });
-    if (cond) {
-      return result_;
-    } else {
-      MS_LOG(ERROR) << "Timeout!";
-      return nullptr;
+    while (true) {
+      ++count_;
+      // The active thread count should be dropped if it can't run. It will be added when it can run.
+      bool hasEnterWaiting = false;
+      if (!runnable_) {
+        AnalysisSchedule::GetInstance().EnterWaiting();
+        hasEnterWaiting = true;
+      }
+      MS_LOG(DEBUG) << this << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+      condition_var_.wait(lock, [this] { return runnable_; });
+      if (hasEnterWaiting) {
+        AnalysisSchedule::GetInstance().LeaveWaiting();
+      }
+      MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+
+      StaticAnalysisException::Instance().CheckException();
+      runnable_ = false;
+      if (result_ != nullptr) {
+        MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
+        return result_;
+      }
+      // Push to list
+      AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
+      // Notify the next asyncAbastract to run.
+      AnalysisSchedule::GetInstance().SetNextRunnable();
+      MS_LOG(DEBUG) << this << " SetNextRunnable "
+                    << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
     }
   }
+
+  void SetRunnable() {
+    MS_LOG(DEBUG) << this << " Runnable.";
+    runnable_ = true;
+    condition_var_.notify_one();
+  }
+  int count() const { return count_; }
+
+  bool HasResult() { return result_ != nullptr; }
   // Not wait
-  Type TryGetResult(int ms = 0) {
-    std::unique_lock<std::mutex> lock(lock_);
-    if (ms == 0) {
-      return result_;
-    }
-    auto time = std::chrono::microseconds(ms);
-    // Wait for ms.
-    (void)condition_var_.wait_for(lock, time, [this] { return result_ != nullptr; });
+  AbstractBasePtr TryGetResult() {
+    std::lock_guard<std::mutex> lock(lock_);
     return result_;
   }
-  void JoinResult(const Type &result) {
+  void SetResult(const AbstractBasePtr &result) {
     MS_EXCEPTION_IF_NULL(result);
-    {
-      std::lock_guard<std::mutex> lock(lock_);
-      result_ = result;
-    }
-    condition_var_.notify_all();
+    std::lock_guard<std::mutex> lock(lock_);
+    result_ = result;
   }
   std::string ToString() {
     std::ostringstream buffer;
@@ -244,13 +264,16 @@ class AsyncResult {
   }
 
  private:
-  Type result_{nullptr};
   std::mutex lock_;
   std::condition_variable condition_var_;
+  bool runnable_{false};
+  int count_{0};
+  AbstractBasePtr result_{nullptr};
 };
 
-using AsyncAbstractResult = AsyncResult<AbstractBasePtr>;
-using AsyncAbstractResultPtr = std::shared_ptr<AsyncAbstractResult>;
+using EvaluatorCacheMap =
+  std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+using EvalResultCache = NormalCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
 
 class EvaluatorCacheMgr {
  public:
@@ -258,7 +281,7 @@ class EvaluatorCacheMgr {
   ~EvaluatorCacheMgr() = default;
 
   void Clear() { eval_result_cache_.clear(); }
-  EvalResultCache &GetCache() { return eval_result_cache_; }
+  const EvalResultCache &GetCache() { return eval_result_cache_; }
   EvalResultPtr GetValue(const AbstractBasePtrList &key) { return eval_result_cache_.get(key); }
   void SetValue(const AbstractBasePtrList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
   size_t GetSize() { return eval_result_cache_.size(); }
@@ -273,39 +296,30 @@ class AnalysisResultCacheMgr {
   ~AnalysisResultCacheMgr() = default;
   AnalysisResultCacheMgr(const AnalysisResultCacheMgr &) = delete;
   AnalysisResultCacheMgr &operator=(const AnalysisResultCacheMgr &) = delete;
-  static AnalysisResultCacheMgr &GetInstance();
+  static AnalysisResultCacheMgr &GetInstance() { return instance_; }
   void Clear();
+  inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
+  inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
+  void PushTodo(const AnfNodeConfigPtr &conf);
+  void Todo();
+  void InitSwitchValue(const AnfNodeConfigPtr &conf);
+  AbstractBasePtr GetSwitchValue(const AnfNodeConfigPtr &conf);
+  AbstractBasePtr TryGetSwitchValue(const AnfNodeConfigPtr &conf);
+  void SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr &vale);
 
+ private:
   using AnalysisConfigAsyncResultMap =
-    std::unordered_map<AnfNodeConfigPtr, AsyncEvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+    std::unordered_map<AnfNodeConfigPtr, AsyncAbstractPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigAsyncResultCache =
-    MultiThreadCache<AnfNodeConfigPtr, AsyncEvalResultPtr, AnalysisConfigAsyncResultMap>;
+    MultiThreadCache<AnfNodeConfigPtr, AsyncAbstractPtr, AnalysisConfigAsyncResultMap>;
 
   using AnalysisConfigResultMap =
     std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigResultCache = NormalCache<AnfNodeConfigPtr, EvalResultPtr, AnalysisConfigResultMap>;
 
-  inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
-  inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
-
-  // Dump all the conf and result
-  void DumpCache(const std::string &filename);
-  // Wait for async Eval(conf) to finish.
-  void Wait();
-  void PushTowait(std::future<void> &&future0, std::future<void> &&future1);
-  void PushTodo(const AnfNodeConfigPtr &conf);
-  void Todo();
-  static void UpdateCaller(const std::string &caller);
-  static std::string &GetThreadid();
-
-  void InitSwitchValue(const AnfNodeConfigPtr &conf);
-  EvalResultPtr GetSwitchValue(const AnfNodeConfigPtr &conf);
-  void SetSwitchValue(const AnfNodeConfigPtr &conf, const EvalResultPtr vale);
-
- private:
   AnalysisResultCacheMgr() = default;
+  static AnalysisResultCacheMgr instance_;
   std::mutex lock_;
-  std::list<std::future<void>> waiting_;
   std::mutex todo_lock_;
   std::list<AnfNodeConfigPtr> todo_;
   AnalysisConfigResultCache cache_;
@@ -314,7 +328,7 @@ class AnalysisResultCacheMgr {
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
-inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisResultCacheMgr::GetThreadid() + ":"; }
+inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisSchedule::GetThreadID() + ":"; }
 
 }  // namespace abstract
 }  // namespace mindspore

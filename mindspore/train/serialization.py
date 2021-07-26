@@ -106,7 +106,7 @@ def _update_param(param, new_param, strict_load):
                    .format(param.name, param.data.dtype, new_param.data.dtype))
             raise RuntimeError(msg)
 
-        param.set_data(new_param.data)
+        param.set_data(new_param.data, param.sliced)
         return
 
     if isinstance(param.data, Tensor) and not isinstance(new_param.data, Tensor):
@@ -275,6 +275,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             data = param["data"].asnumpy().reshape(-1)
             data_list[key].append(data)
 
+    if not isinstance(ckpt_file_name, str):
+        raise ValueError("The ckpt_file_name must be string.")
+    ckpt_file_name = os.path.realpath(ckpt_file_name)
     if async_save:
         thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list, enc_key, enc_mode), name="asyn_save_ckpt")
         thr.start()
@@ -315,9 +318,9 @@ def load(file_name, **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - dec_key: Byte type key used for decryption. Tha valid length is 16, 24, or 32.
-            - dec_mode: Specifies the decryption mode, take effect when dec_key is set. Option: 'AES-GCM' | 'AES-CBC'.
-              Default: 'AES-GCM'.
+            - dec_key (bytes): Byte type key used for decryption. Tha valid length is 16, 24, or 32.
+            - dec_mode (str): Specifies the decryption mode, take effect when dec_key is set.
+              Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
     Returns:
         Object, a compiled graph that can executed by `GraphCell`.
 
@@ -331,23 +334,24 @@ def load(file_name, **kwargs):
         >>> from mindspore import Tensor
         >>> from mindspore.train import export, load
         >>>
-        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> export(net, input, file_name="net", file_format="MINDIR")
         >>> graph = load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input)
         >>> print(output)
-        [[[[0.03204346 0.04455566 0.03509521]
-           [0.02406311 0.04125977 0.02404785]
-           [0.02018738 0.0292511  0.00889587]]]]
+        [[[[4. 6. 4.]
+           [6. 9. 6.]
+           [4. 6. 4.]]]]
     """
     if not isinstance(file_name, str):
         raise ValueError("The file name must be string.")
-    if not os.path.exists(file_name):
-        raise ValueError("The file does not exist.")
     if not file_name.endswith(".mindir"):
         raise ValueError("The MindIR should end with mindir, please input the correct file name.")
+    if not os.path.exists(file_name):
+        raise ValueError("The file does not exist.")
+    file_name = os.path.realpath(file_name)
 
     logger.info("Execute the process of loading mindir.")
     if 'dec_key' in kwargs.keys():
@@ -395,8 +399,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         >>>
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
         >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
-        >>> print(param_dict["conv2.weight]")
-        Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True
+        >>> print(param_dict["conv2.weight"])
+        Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)
     """
     ckpt_file_name, filter_prefix = _check_checkpoint_param(ckpt_file_name, filter_prefix)
     dec_key = Validator.check_isinstance('dec_key', dec_key, (type(None), bytes))
@@ -479,6 +483,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
 
     if ckpt_file_name[-5:] != ".ckpt":
         raise ValueError("Please input the correct checkpoint file name.")
+    ckpt_file_name = os.path.realpath(ckpt_file_name)
 
     if filter_prefix is not None:
         if not isinstance(filter_prefix, (str, list, tuple)):
@@ -597,6 +602,9 @@ def _save_graph(network, file_name):
     """
     logger.info("Execute the process of saving graph.")
 
+    if not isinstance(file_name, str):
+        raise ValueError("The ckpt_file_name must be string.")
+    file_name = os.path.realpath(file_name)
     graph_pb = network.get_func_graph_proto()
     if graph_pb:
         with open(file_name, "wb") as f:
@@ -727,6 +735,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     check_input_data(*inputs, data_class=Tensor)
     if not isinstance(file_name, str):
         raise ValueError("Args file_name {} must be string, please check it".format(file_name))
+    file_name = os.path.realpath(file_name)
 
     Validator.check_file_name_by_regular(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)

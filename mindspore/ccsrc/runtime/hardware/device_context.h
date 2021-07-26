@@ -65,7 +65,7 @@ class DeviceContext {
   }
 
   // Create concrete device address according different device type.
-  virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+  virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                TypeId type_id) const = 0;
 
   // Get device address type according different device type, such GPU, Ascend.
@@ -85,6 +85,11 @@ class DeviceContext {
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
+
+  // Adjust kernel graph before run graph, used in Graph Mode.
+  virtual void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {}
+  // Adjust single op kernel graph before run graph, used in PyNative Mode.
+  virtual void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {}
 
   // Infer kernel shape and update abstract info for dynamic shape kernel.
   virtual void UpdateDynamicShape(const CNodePtr &kernel) const { AnfAlgo::InferShape(kernel); }

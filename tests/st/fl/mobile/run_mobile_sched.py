@@ -15,6 +15,7 @@
 
 import argparse
 import subprocess
+import os
 
 parser = argparse.ArgumentParser(description="Run test_mobile_lenet.py case")
 parser.add_argument("--device_target", type=str, default="CPU")
@@ -25,6 +26,7 @@ parser.add_argument("--scheduler_ip", type=str, default="127.0.0.1")
 parser.add_argument("--scheduler_port", type=int, default=8113)
 parser.add_argument("--fl_server_port", type=int, default=6666)
 parser.add_argument("--scheduler_manage_port", type=int, default=11202)
+parser.add_argument("--config_file_path", type=str, default="")
 
 if __name__ == "__main__":
     args, _ = parser.parse_known_args()
@@ -36,7 +38,9 @@ if __name__ == "__main__":
     scheduler_port = args.scheduler_port
     fl_server_port = args.fl_server_port
     scheduler_manage_port = args.scheduler_manage_port
+    config_file_path = args.config_file_path
 
+    os.environ['MS_NODE_ID'] = "20"
     cmd_sched = "execute_path=$(pwd) && self_path=$(dirname \"${script_self}\") && rm -rf ${execute_path}/scheduler/ &&"
     cmd_sched += "mkdir ${execute_path}/scheduler/ &&"
     cmd_sched += "cd ${execute_path}/scheduler/ || exit && export GLOG_v=1 &&"
@@ -48,6 +52,7 @@ if __name__ == "__main__":
     cmd_sched += " --server_num=" + str(server_num)
     cmd_sched += " --scheduler_ip=" + scheduler_ip
     cmd_sched += " --scheduler_port=" + str(scheduler_port)
+    cmd_sched += " --config_file_path=" + str(config_file_path)
     cmd_sched += " --fl_server_port=" + str(fl_server_port)
     cmd_sched += " --scheduler_manage_port=" + str(scheduler_manage_port)
     cmd_sched += " > scheduler.log 2>&1 &"

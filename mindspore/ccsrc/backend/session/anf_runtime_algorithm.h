@@ -154,6 +154,9 @@ class AnfRuntimeAlgorithm {
   static std::vector<size_t> GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx);
   // get input shapes which will built and run in device
   static std::vector<size_t> GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx);
+  // get output shapes for tbe build
+  static std::vector<int64_t> GetOutputDeviceShapeForTbeBuild(const AnfNodePtr &node, const size_t output_idx,
+                                                              const std::string &format);
   // Get Input Padding Axis
   static std::string GetInputReshapeType(const AnfNodePtr &node, size_t output_idx);
   // Get Output Padding Axis
@@ -206,6 +209,9 @@ class AnfRuntimeAlgorithm {
   static kernel::Processor GetProcessor(const AnfNodePtr &node);
   // get fusion type:AICORE,AICPU...
   static kernel::FusionType GetFusionType(const AnfNodePtr &node);
+  static void SetFusionType(const AnfNodePtr &node, const kernel::FusionType &type);
+  static void SetOutputDataDesc(const AnfNodePtr &node, const std::vector<nlohmann::json> &desc);
+  static std::vector<nlohmann::json> GetOutputDataDesc(const AnfNodePtr &node);
   // set select kernel_build_info
   static void SetSelectKernelBuildInfo(const kernel::KernelBuildInfoPtr &select_kernel_build_info, AnfNode *node);
   // get select kernel_build_info
@@ -300,6 +306,8 @@ class AnfRuntimeAlgorithm {
   // executed in vm. For example, the operator "bprop_cut" will be compiled into kernel graph and be launch
   // in backend in PyNative mode.
   static bool IsControlOpExecInBackend(const AnfNodePtr &node);
+
+  static bool IsNodeInputContainMonad(const AnfNodePtr &node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

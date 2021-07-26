@@ -27,9 +27,10 @@ backend_policy = os.getenv('BACKEND_POLICY')
 device_target = os.getenv('BACKEND_TARGET')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
 package_name = os.getenv('MS_PACKAGE_NAME').replace("\n", "")
+build_path = os.getenv('BUILD_PATH')
 
 pwd = os.path.dirname(os.path.realpath(__file__))
-pkg_dir = os.path.join(pwd, 'build/package')
+pkg_dir = os.path.join(build_path, 'package')
 
 
 def _read_file(filename):
@@ -37,7 +38,7 @@ def _read_file(filename):
         return f.read()
 
 
-version = _read_file('MS_VERSION').replace("\n", "")
+version = _read_file('version.txt').replace("\n", "")
 readme = _read_file('README.md')
 
 

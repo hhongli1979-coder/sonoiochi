@@ -15,6 +15,7 @@ enable_profiling: False
 # common options
 run_distribute: False
 model: "lowercase"
+model_version: "V1"
 
 # ======================================================================================
 # Training options
@@ -32,6 +33,7 @@ nesterov: True
 save_checkpoint: True
 save_checkpoint_steps: 1000
 keep_checkpoint_max: 30
+per_print_time: 100
 save_checkpoint_path: "./"
 class_num: 37
 input_size: 512
@@ -42,9 +44,10 @@ train_dataset_path: ""
 train_eval_dataset: "svt"
 train_eval_dataset_path: ""
 run_eval: False
+eval_all_saved_ckpts: False
 save_best_ckpt: True
 eval_start_epoch: 5
-eval_interval: 5
+eval_interval: 1
 
 # ======================================================================================
 # Eval options
@@ -61,8 +64,8 @@ file_format: "MINDIR"
 
 # ======================================================================================
 #postprocess
-ann_file: True
-result_path: True
+ann_file: ""
+result_path: ""
 dataset: "ic03"
 
 ---

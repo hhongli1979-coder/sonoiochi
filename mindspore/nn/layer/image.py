@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -444,11 +444,11 @@ class PSNR(Cell):
 
     Examples:
         >>> net = nn.PSNR()
-        >>> img1 = Tensor(np.random.random((1, 3, 16, 16)))
-        >>> img2 = Tensor(np.random.random((1, 3, 16, 16)))
+        >>> img1 = Tensor([[[[1, 2, 3, 4], [1, 2, 3, 4]]]])
+        >>> img2 = Tensor([[[[3, 4, 5, 6], [3, 4, 5, 6]]]])
         >>> output = net(img1, img2)
         >>> print(output)
-        [7.915369]
+        [-6.0206]
     """
     def __init__(self, max_val=1.0):
         super(PSNR, self).__init__()
@@ -503,7 +503,7 @@ def _get_bbox(rank, shape, central_fraction):
 
 class CentralCrop(Cell):
     """
-    Crops the centeral region of the images with the central_fraction.
+    Crops the central region of the images with the central_fraction.
 
     Args:
         central_fraction (float): Fraction of size to crop. It must be float and in range (0.0, 1.0].
