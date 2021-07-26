@@ -749,9 +749,11 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
       BuildKernel(graph);
     }
   });
-  auto iter = graph_build_future_.try_emplace(graph_info, std::move(future));
-  if (!iter.second) {
-    MS_LOG(EXCEPTION) << "graph_info " << graph_info << " already build";
+  if (need_build) {
+    auto iter = graph_build_future_.try_emplace(graph_info, std::move(future));
+    if (!iter.second) {
+      MS_LOG(EXCEPTION) << "graph_info " << graph_info << " already build";
+    }
   }
 
   // BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
