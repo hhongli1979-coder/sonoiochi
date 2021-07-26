@@ -21,7 +21,6 @@
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
-using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SplitWithOverlap;
 
@@ -75,9 +74,15 @@ int SplitWithOverlapBaseCPUKernel::ReSize() {
   param_->inner_stride_ = 1;
 
   for (int i = 0; i < static_cast<int>(input_shape.size()); i++) {
-    if (i < param_->split_dim_) param_->outer_total_dim_ *= input_shape[i];
-    if (i == param_->split_dim_) param_->split_dim_size_ = input_shape[param_->split_dim_];
-    if (i > param_->split_dim_) param_->inner_stride_ *= input_shape[i];
+    if (i < param_->split_dim_) {
+      param_->outer_total_dim_ *= input_shape[i];
+    }
+    if (i == param_->split_dim_) {
+      param_->split_dim_size_ = input_shape[param_->split_dim_];
+    }
+    if (i > param_->split_dim_) {
+      param_->inner_stride_ *= input_shape[i];
+    }
   }
 
   thread_count_ = MSMIN(param_->num_split_, op_parameter_->thread_num_);
@@ -105,18 +110,12 @@ int SplitWithOverlapRun(void *cdata, int task_id, float lhs_scale, float rhs_sca
 
 int SplitWithOverlapBaseCPUKernel::Run() {
   input_ptr_ = reinterpret_cast<char *>(in_tensors_.front()->data_c());
-  if (input_ptr_ == nullptr) {
-    return RET_NULL_PTR;
-  }
   output_ptr_.clear();
   for (int i = 0; i < param_->num_split_; i++) {
     output_ptr_.push_back(reinterpret_cast<char *>(out_tensors_.at(i)->data_c()));
-    if (output_ptr_.at(i) == nullptr) {
-      return RET_NULL_PTR;
-    }
   }
 
-  auto ret = ParallelLaunch(this->context_, SplitWithOverlapRun, this, thread_count_);
+  auto ret = ParallelLaunch(this->ms_context_, SplitWithOverlapRun, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParallelLaunch for SplitWIthOverlapRun run fail. errorcode:[" << ret << "]";
     return RET_ERROR;
