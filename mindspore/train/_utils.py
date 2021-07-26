@@ -238,6 +238,8 @@ def read_proto(file_name, proto_format="MINDIR", display_data=False):
     except BaseException as e:
         logger.error("Failed to read the file `%s`, please check the correct of the file.", file_name)
         raise ValueError(e.__str__())
+    finally:
+        pass
 
     if proto_format == "MINDIR" and not display_data:
         for param_proto in model.graph.parameter:
