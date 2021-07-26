@@ -83,6 +83,8 @@ def check_add_watchpoint(method):
                             check_uint32(param, "root_graph_id")
                 elif info_name in ["is_output"]:
                     type_check(info_param, (bool,), "is_output")
+                elif info_name in ["graph_name"]:
+                    type_check(info_param, (str,), "graph_name")
                 else:
                     raise ValueError("Node parameter {} is not defined.".format(info_name))
         param_names = ["param_{0}".format(i) for i in range(len(parameter_list))]
@@ -155,7 +157,7 @@ def check_tensor_info_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [node_name, slot, iteration, rank_id, root_graph_id,
-         is_output], _ = parse_user_args(method, *args, **kwargs)
+         is_output, graph_name], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(node_name, (str,), "node_name")
         check_uint32(slot, "slot")
@@ -163,6 +165,7 @@ def check_tensor_info_init(method):
         check_uint32(rank_id, "rank_id")
         check_uint32(root_graph_id, "root_graph_id")
         type_check(is_output, (bool,), "is_output")
+        type_check(graph_name, (str,), "graph_name")
 
         return method(self, *args, **kwargs)
 
