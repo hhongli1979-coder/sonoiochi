@@ -64,8 +64,8 @@ class AscendSession : public SessionBasic {
                    const std::vector<int64_t> &tensors_mask) override;
   void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
                  VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
-  void RunOpImplAsync(const GraphInfo &graph_info, OpRunInfo *op_run_info,
-                      std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+  void RunOpImplAsync(const GraphInfo &graph_info, bool is_dynamic_shape,
+                      const std::vector<tensor::TensorPtr> &input_tensors,
                       const std::vector<int64_t> &tensors_mask,
                       const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node);
   void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
@@ -144,7 +144,7 @@ class AscendSession : public SessionBasic {
   std::set<GraphId> built_graph_id_;
 
   std::thread thread_;
-  std::future<void> future_;
+  std::unordered_map<GraphInfo, std::future<void>> graph_build_future_;
   std::shared_ptr<LaunchExecutor> launch_executor_;
 
   void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);

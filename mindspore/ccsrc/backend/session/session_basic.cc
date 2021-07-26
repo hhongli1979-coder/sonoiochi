@@ -2235,6 +2235,21 @@ void SessionBasic::EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask
   *input_tensors = new_input_tensors;
 }
 
+std::vector<tensor::TensorPtr> SessionBasic::EraseValueNodeTensorTemp(const std::vector<int64_t> &tensors_mask,
+                                                                      const std::vector<tensor::TensorPtr> &input_tensors) {
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  std::vector<tensor::TensorPtr> new_input_tensors;
+  for (size_t index = 0; index < tensors_mask.size(); ++index) {
+    if (tensors_mask[index] != kValueNodeTensorMask) {
+      new_input_tensors.emplace_back(input_tensors[index]);
+    }
+  }
+  return new_input_tensors;
+}
+
 void SessionBasic::UpdateAllGraphDynamicShapeAttr(const std::vector<KernelGraphPtr> &all_graphs) {
   bool is_dynamic = false;
   for (const auto &graph : all_graphs) {

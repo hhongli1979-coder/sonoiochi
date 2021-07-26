@@ -134,6 +134,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                                       const std::vector<int64_t> &tensors_mask, bool is_ascend = false);
   void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask, std::vector<tensor::TensorPtr> *input_tensors);
+  std::vector<tensor::TensorPtr> EraseValueNodeTensorTemp(const std::vector<int64_t> &tensors_mask,
+                                                          const std::vector<tensor::TensorPtr> &input_tensors);
   void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) const;
   void RunOpHideNopNode(const KernelGraphPtr &kernel_graph) const;
   virtual void ReportWarningMessage() {}

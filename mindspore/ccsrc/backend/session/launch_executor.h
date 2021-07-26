@@ -38,18 +38,18 @@ class ExitTask : public Task {
 
 class LaunchTask : public Task {
  public:
-  LaunchTask(std::string graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
-             VectorRef *outputs, std::vector<int64_t> tensors_mask,
+  LaunchTask(std::string graph_info, bool is_dynamic_shape,
+             std::vector<tensor::TensorPtr> input_tensors,
+             std::vector<int64_t> tensors_mask,
              std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node,
-             std::function<void(const std::string &graph_info, OpRunInfo *op_run_info,
-                                std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+             std::function<void(const std::string &graph_info, bool is_dynamic_shape,
+                                const std::vector<tensor::TensorPtr> &input_tensors,
                                 const std::vector<int64_t> &tensors_mask,
-                                std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node)>
+                                const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node)>
                func)
       : graph_info_(std::move(graph_info)),
-        op_run_info_(op_run_info),
-        input_tensors_(input_tensors),
-        outputs_(outputs),
+        is_dynamic_shape_(is_dynamic_shape),
+        input_tensors_(std::move(input_tensors)),
         tensors_mask_(std::move(tensors_mask)),
         tensor_to_node_(std::move(tensor_to_node)),
         func_(std::move(func)){};
@@ -58,15 +58,14 @@ class LaunchTask : public Task {
 
  private:
   std::string graph_info_;
-  OpRunInfo *op_run_info_;
-  std::vector<tensor::TensorPtr> *input_tensors_;
-  VectorRef *outputs_;
+  bool is_dynamic_shape_;
+  std::vector<tensor::TensorPtr> input_tensors_;
   std::vector<int64_t> tensors_mask_;
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node_;
-  std::function<void(const std::string &graph_info, OpRunInfo *op_run_info,
-                     std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+  std::function<void(const std::string &graph_info, bool is_dynamic_shape,
+                     const std::vector<tensor::TensorPtr> &input_tensors,
                      const std::vector<int64_t> &tensors_mask,
-                     std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node)>
+                     const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node)>
     func_;
 };
 

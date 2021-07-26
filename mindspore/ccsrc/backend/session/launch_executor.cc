@@ -6,7 +6,7 @@
 
 namespace mindspore {
 namespace session {
-void LaunchTask::Run() { func_(graph_info_, op_run_info_, input_tensors_, outputs_, tensors_mask_, tensor_to_node_); }
+void LaunchTask::Run() { func_(graph_info_, is_dynamic_shape_, input_tensors_, tensors_mask_, tensor_to_node_); }
 
 LaunchExecutor::LaunchExecutor() { worker_ = std::make_shared<std::thread>(&LaunchExecutor::WorkerLoop, this); }
 
