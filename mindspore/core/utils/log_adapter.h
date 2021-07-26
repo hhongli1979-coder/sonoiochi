@@ -139,6 +139,7 @@ enum SubModuleId : int {
   SM_MINDQUANTUM,        // MindQuantum
   SM_RUNTIME_FRAMEWORK,  // Runtime framework
   SM_GE,                 // GraphEngine
+  SM_D_SCHEDULER,        // Distributed scheduler
   NUM_SUBMODUES          // number of submodules
 };
 
