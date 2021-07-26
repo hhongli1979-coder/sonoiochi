@@ -36,6 +36,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/speechcommands_node.h"
 
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
@@ -270,6 +271,17 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                                                   toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(voc->ValidateParams());
                       return voc;
+                    }));
+                }));
+
+PYBIND_REGISTER(SpeechCommandsNode, 2, ([](const py::module *m) {
+                (void)py::class_<SpeechCommandsNode, DatasetNode, std::shared_ptr<SpeechCommandsNode>>(
+                  *m, "SpeechCommandsNode", "to create a SpeechCommandsNode")
+                  .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                    auto speechcommands =
+                      std::make_shared<SpeechCommandsNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                    THROW_IF_ERROR(speechcommands->ValidateParams());
+                    return speechcommands;
                     }));
                 }));
 
