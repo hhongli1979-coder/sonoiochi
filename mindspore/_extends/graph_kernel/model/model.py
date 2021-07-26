@@ -189,6 +189,8 @@ class PrimLib:
         'ReduceSum': Prim(REDUCE),
         'ReduceMax': Prim(REDUCE),
         'ReduceMin': Prim(REDUCE),
+        'Argmax': Prim(REDUCE),
+        'Argmin': Prim(REDUCE),
         'Assign': Prim(ELEMWISE),
         'Sign': Prim(ELEMWISE),
         'Sin': Prim(ELEMWISE),

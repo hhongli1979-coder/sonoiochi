@@ -696,7 +696,12 @@ class GraphSplitGpu(GraphSplitByPattern):
             if any(["Reduce" in x.prim for x in dom.ops[1:]]):
                 return False
             op = dom.ops[0]
-            reduce_axis = op.attrs["reduce_axis"]
+            if "reduce_axis" in op.attrs:
+                reduce_axis = op.attrs["reduce_axis"]
+            elif "axis" in op.attrs:
+                reduce_axis = [op.attrs["axis"]]
+            else:
+                raise Exception("the operator has no attr reduce_axis or axis")
             if len(op.inputs[0].shape) - 1 in reduce_axis:
                 reduce_size = reduce(lambda x, y: x * y, [op.inputs[0].shape[i] for i in reduce_axis])
                 return reduce_size >= 1024
