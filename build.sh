@@ -449,6 +449,7 @@ build_mindspore()
     fi
     if [[ "X$ENABLE_SYM_FILE" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_SYM_FILE=ON"
+    fi
     if [[ "X$ENABLE_ASAN" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_ASAN=ON"
     fi
