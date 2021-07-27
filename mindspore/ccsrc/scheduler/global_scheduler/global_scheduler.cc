@@ -1,5 +1,5 @@
 /**
- * Copyright 20121 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,4 +14,19 @@
  * limitations under the License.
  */
 
-#include "global_scheduler.h"
+#include "scheduler/global_scheduler/global_scheduler.h"
+#include "scheduler/manager/graph_manager.h"
+
+namespace mindspore {
+namespace scheduler {
+void GlobalScheduler::DistributeGraphs() const {
+  auto graph_manager = GraphManager::GetInstance();
+  MS_EXCEPTION_IF_NULL(graph_manager);
+
+  auto graphs = graph_manager->GetGraphs();
+  MS_LOG(DEBUG) << "start scheduling subgraph, size: " << graphs.size();
+
+  // todo: assign subgraph to specified target
+}
+}  // namespace scheduler
+}  // namespace mindspore

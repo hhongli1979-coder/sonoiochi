@@ -38,6 +38,7 @@
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
+#include "scheduler/manager/graph_manager.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "frontend/optimizer/optimizer.h"
@@ -805,6 +806,13 @@ bool OptActionGePyStub(const ResourcePtr &res) {
   return true;
 }
 
+bool SpiltGraphForDistributedSchedule(const ResourcePtr &res) {
+  auto graph_manager = scheduler::GraphManager::GetInstance();
+  MS_EXCEPTION_IF_NULL(graph_manager);
+  graph_manager->SplitGraph(res);
+  return true;
+}
+
 static std::vector<ActionItem> CommonPipeline() {
   std::vector<ActionItem> actions;
 
@@ -830,6 +838,8 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
   // Do PipelineSplit
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
+  // split origin func graph for dynamic scheduling
+  (void)actions.emplace_back(std::make_pair("split_graph_for_distribute", SpiltGraphForDistributedSchedule));
 
   return actions;
 }
