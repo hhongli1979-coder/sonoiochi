@@ -175,10 +175,10 @@ if __name__ == '__main__':
         device_target="Ascend",
         device_id=opts.id,
         save_graphs=False)
-    seqs_str = '''MOT20-01'''
-                  # MOT20-02
-                  # MOT20-03
-                  # MOT20-05 '''
+    seqs_str = '''MOT20-01
+                  MOT20-02
+                  MOT20-03
+                  MOT20-05 '''
     data_roots = os.path.join(opts.data_dir, 'MOT20/train')
     seq = [seq.strip() for seq in seqs_str.split()]
     main(opts,
