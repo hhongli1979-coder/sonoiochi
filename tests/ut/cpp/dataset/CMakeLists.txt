@@ -24,6 +24,7 @@ SET(DE_UT_SRCS
         c_api_dataset_minddata_test.cc
         c_api_dataset_ops_test.cc
         c_api_dataset_randomdata_test.cc
+        c_api_dataset_speechcommands_test.cc
         c_api_dataset_save.cc
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
