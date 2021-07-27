@@ -90,13 +90,11 @@ std::vector<PrimitivePtr> GetClusterableOpList() {
     prim::kPrimLogicalAnd,
     prim::kPrimLogicalOr,
     prim::kPrimLogicalNot,
-    prim::kPrimMod,
-    prim::kPrimNotEqual,
-    prim::kPrimReduceMax,
-    prim::kPrimReduceMin,
-    prim::kPrimSelect,
-    prim::kPrimSign,
-    prim::kPrimSin,
+    prim::kPrimIsNan,
+    prim::kPrimIsInf,
+    prim::kPrimIsFinite,
+    prim::kPrimArgMax,
+    prim::kPrimArgMin,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
