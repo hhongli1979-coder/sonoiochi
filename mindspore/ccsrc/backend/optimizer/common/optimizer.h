@@ -41,6 +41,7 @@ class PatternProcessPass : public NodePass {
   virtual const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const = 0;
   virtual const BaseRef DefinePattern() const;
   AnfNodePtr Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) override;
+  void RemoveOnlyUsedByUpdateState(const FuncGraphPtr &func_graph);
 
  private:
   void Build();
