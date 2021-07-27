@@ -100,6 +100,7 @@ AbstractBasePtr InferImplEnvAdd(const AnalysisEnginePtr &, const PrimitivePtr &p
 
 AbstractBasePtr InferImplMakeRefKey(const AnalysisEnginePtr &, const PrimitivePtr &prim, const AbstractBasePtrList &) {
   ValuePtr name_value = prim->GetAttr("tag");
+  MS_EXCEPTION_IF_NULL(name_value);
   auto name = name_value->cast<StringImmPtr>();
   if (name == nullptr) {
     MS_LOG(EXCEPTION) << "MakeRefKey attr tag should be a String " << name_value->ToString() << ".";
@@ -132,7 +133,9 @@ AbstractBasePtr InferImplGetRefKey(const AnalysisEnginePtr &, const PrimitivePtr
   if (type->type_id() != kObjectTypeRef) {
     MS_LOG(EXCEPTION) << "First input of get_ref_key should be a Ref but a " << type->ToString();
   }
-  return args_spec_list[0]->cast<AbstractRefPtr>()->ref();
+  auto abs_ref = args_spec_list[0]->cast<AbstractRefPtr>();
+  MS_EXCEPTION_IF_NULL(abs_ref);
+  return abs_ref->ref();
 }
 
 AbstractBasePtr InferImplGetRefValue(const AnalysisEnginePtr &, const PrimitivePtr &,
@@ -146,7 +149,8 @@ AbstractBasePtr InferImplGetRefValue(const AnalysisEnginePtr &, const PrimitiveP
   if (type->type_id() != kObjectTypeRef) {
     return args_spec_list[0];
   }
-  return args_spec_list[0]->cast<AbstractRefPtr>()->ref();
+  auto ref_abs = args_spec_list[0]->cast<AbstractRefPtr>();
+  return ref_abs->ref();
 }
 
 AbstractBasePtr InferImplStateSetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -213,7 +217,7 @@ AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const Primitiv
                             << values_shp[0] << ", but got " << indices_shp[0];
   }
 
-  for (auto elem_type : dense_shape->ElementsType()) {
+  for (const auto &elem_type : dense_shape->ElementsType()) {
     if (!elem_type->isa<Int>()) {
       MS_EXCEPTION(TypeError) << "The element type of dense_shape must be Int, but got " << elem_type->ToString();
     }
@@ -321,7 +325,7 @@ AbstractBasePtr InferImplMakeSparseTensor(const AnalysisEnginePtr &, const Primi
                             << values_shp[0] << ", but got " << indices_shp[0];
   }
 
-  for (auto elem_type : dense_shape->ElementsType()) {
+  for (const auto &elem_type : dense_shape->ElementsType()) {
     if (!elem_type->isa<Int>()) {
       MS_EXCEPTION(TypeError) << "The element type of dense_shape must be Int, but got " << elem_type->ToString();
     }

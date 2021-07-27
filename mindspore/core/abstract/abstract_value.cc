@@ -238,6 +238,7 @@ std::string AbstractError::ToString() const {
   std::ostringstream buffer;
   auto value_track = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
+  MS_EXCEPTION_IF_NULL(node_);
   buffer << type_name() << "("
          << "Value: " << value_track->ToString() << ", Node: " << node_->DebugString() << ")";
   return buffer.str();
