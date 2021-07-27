@@ -112,9 +112,9 @@ file(GLOB DEBUG_SYM_FILE
     ${MS_PACK_ROOT_DIR}/mindspore/lib/*.sym
 )
 
-file(MAKE_DIRECTORY ${MS_ROOT_DIR}/debug_info/)
+file(MAKE_DIRECTORY ${MS_ROOT_DIR}/debug_info)
 file(COPY ${DEBUG_SYM_FILE} DESTINATION ${MS_ROOT_DIR}/debug_info)
-file(REMOVE ${DEBUG_SYM_FILE})
+file(REMOVE_RECURSE ${DEBUG_SYM_FILE})
 
 execute_process(
     COMMAND ${PYTHON} ${MS_ROOT_DIR}/setup.py "bdist_wheel"
@@ -144,4 +144,4 @@ file(COPY ${MS_PACK_ROOT_DIR}/${NEW_FILE_NAME} DESTINATION ${MS_ROOT_DIR}/output
 file(SHA256 ${MS_ROOT_DIR}/output/${NEW_FILE_NAME} SHA256_VAR)
 file(WRITE ${MS_ROOT_DIR}/output/${NEW_FILE_NAME}.sha256 ${SHA256_VAR} " " ${NEW_FILE_NAME})
 file(COPY ${MS_ROOT_DIR}/debug_info DESTINATION ${MS_PACK_ROOT_DIR})
-file(REMOVE ${MS_ROOT_DIR}/debug_info)
+file(REMOVE_RECURSE ${MS_ROOT_DIR}/debug_info)
