@@ -7,7 +7,6 @@
     - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
-    - [Dataset Preparation](#dataset-preparation)
     - [Model Checkpoints](#model-checkpoints)
     - [Running](#running)
 - [Script Description](#script-description)
@@ -38,15 +37,88 @@ The overall network architecture of FairMOT is shown below:
 
 # [Dataset](#contents)
 
-Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. In the following sections, we will introduce how to run the scripts using the related dataset below.
+FairMot model uses mix dataset to train and validate in this repository. Please refer to their [DATA ZOO](https://github.com/Zhongdao/Towards-Realtime-MOT/blob/master/DATASET_ZOO.md) to download and prepare all the training data including Caltech, CityPersons, CUHK-SYSU, PRW, ETHZ and MOT17. In addition, you need to download the index files for each dataset.
 
-Dataset used: ETH, CalTech, MOT17, CUHK-SYSU, PRW, CityPerson
+- Download dataset:
+    - [Caltech](https://pan.baidu.com/s/1FORGE1GRqj2rAZw_OXoGyA) (code:vzpr)
+    - [CityPersons](https://pan.baidu.com/s/1ItSNa96rRGNZgViacD_d9A) (code:x40v)
+    - [CUHK-SYSU](https://pan.baidu.com/s/1YFrlyB1WjcQmFW3Vt_sEaQ)
+    - [PRW](https://pan.baidu.com/s/1iqOVKO57dL53OI1KOmWeGQ)
+    - [ETHZ](https://pan.baidu.com/s/14EauGb2nLrcB3GRSlQ4K9Q)
+    - [MOT-17](https://pan.baidu.com/s/1lHa6UagcosRBz-_Y308GvQ)
+
+- Download the dataset index file:
+    - [data_index](https://pan.baidu.com/s/1Tdo_BZekqKwqVngOv7bxNg) (code:1234)
+
+- After downloading the data and index file, save the data in the following format:
+
+    ```path
+        └── dataset
+            ├── data
+            |   ├─ caltech.all
+            |   ├─ prw.train
+            |   ├─ mot17.half
+            |   ├─ eth.train
+            |   ├─ cuhksysu.train
+            |   └─ citypersons.train
+            ├── Caltech
+            |   └─ data
+            |       ├─ images
+            |       │    ├─set00_V000_1271.png
+            |       │    ├─ ...
+            |       │    └─set07_V011_1391.png
+            |       └─ labels_with_ids
+            |            ├─set00_V000_1271.txt
+            |            ├─ ...
+            |            └─set07_V011_1391.txt
+            ├── Cityscapes
+            |   ├─ images
+            |   │   ├─test
+            |   │   ├─train
+            |   │   └─val
+            |   └─ labels_with_ids
+            |       ├─train
+            |       └─val
+            ├── CUHKSYSU
+            |   ├─ images
+            |   │    ├─s1.jpg
+            |   │    ├─ ...
+            |   │    └─s9999.jpg
+            |   └─ labels_with_ids
+            |        ├─s1.txt
+            |        ├─ ...
+            |        └─s9999.txt
+            ├── ETHZ
+            |   ├─ eth01
+            |   ├─ eth02
+            |   ├─ eth03
+            |   ├─ eth05
+            |   └─ eth07
+            ├── PRW
+            |   ├─ images
+            |   │    ├─c1s1_000151.jpg
+            |   │    ├─ ...
+            |   │    └─c6s2_125693.jpg
+            |   └─ labels_with_ids
+            |        ├─c1s1_000151.txt
+            |        ├─ ...
+            |        └─c6s2_125693.txt
+            └── MOT17
+                ├─ images
+                │    ├─test
+                │    └─train
+                └─ labels_with_ids
+                     └─train
+
+    ```
+
+You also need to change the root path of  `data/data.json.sh` to the corresponding dataset path.
 
 # [Features](#contents)
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
+The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
 
@@ -70,45 +142,16 @@ To run the python scripts in the repository, you need to prepare the environment
     - mindspore 1.2.0
     - pycocotools 2.0
 - For more information, please check the resources below：
-    - [MindSpore tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
+    - [MindSpore tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
-
-## [Dataset Preparation](#contents)
-
-FairMot model uses mix dataset to train and validate in this repository. We use the training data as [JDE](https://github.com/Zhongdao/Towards-Realtime-MOT) in this part and we call it "MIX". Please refer to their [DATA ZOO](https://github.com/Zhongdao/Towards-Realtime-MOT/blob/master/DATASET_ZOO.md) to download and prepare all the training data including Caltech Pedestrian, CityPersons, CUHK-SYSU, PRW, ETHZ, MOT17 and MOT16.
 
 ## [Model Checkpoints](#contents)
 
 Before you start your training process, you need to obtain mindspore pretrained models.
 The FairMOT model (DLA-34 backbone_conv) can be downloaded here:
-[dla34-ba72cf86.pth](http://dl.yf.io/dla/models/imagenet/dla34-ba72cf86.pth)
-
-## [Running](#contents)
-
-To train the model, run the shell script `scripts/train_standalone.sh` with the format below:
-
-```shell
-# standalone training
-sh scripts/run_standalone_train.sh [device_id]
-
-# distributed training
-sh scripts/run_distribute_train.sh [device_num]
-```
-
-To validate the model, change the settings in `src/opts.py` to the path of the model you want to validate. For example:
-
-```python
-self.parser.add_argument('--load_model', default='XXX.ckpt',
-                            help='path to pretrained model')
-```
-
-Then, run the shell script `scripts/run_eval.sh` with the format below:
-
-```shell
-sh scripts/run_eval.sh [device_id]
-```
+[dla34-ba72cf86.pth](http://dl.yf.io/dla/models/imagenet/dla34-ba72cf86.pth), Save the downloaded PTH file in `src/utils/`, then run `src/utils/pth2ckpt.py` to convert the PTH file to CKPT.
 
 # [Script Description](#contents)
 
@@ -118,10 +161,14 @@ The structure of the files in this repository is shown below.
 
 ```text
 └─mindspore-fairmot
+ ├─data
+ │ └─data.json                    // dataset index file directory
  ├─scripts
  │ ├─run_eval.sh                  // launch ascend standalone evaluation
  │ ├─run_distribute_train.sh      // launch ascend distributed training
+ │ ├─run_infer_310.sh             // shell script for 310 inference
  │ └─run_standalone_train.sh      // launch ascend standalone training
+ ├─ascend310_infer                // application for 310 inference
  ├─src
  │ ├─tracker
  │ │ ├─basetrack.py               // basic tracker
@@ -149,6 +196,7 @@ The structure of the files in this repository is shown below.
  │ ├─util.py                      // routine operation
  │ ├─infer_net.py                 // infer net
  │ └─backbone_dla_conv.py         // dla34_conv net
+ ├─postprogress.py                // post process for 310 inference
  ├─fairmot_eval.py                // eval fairmot
  ├─fairmot_run.py                 // run fairmot
  ├─fairmot_train.py               // train fairmot
@@ -200,7 +248,7 @@ The model checkpoint will be saved into `train_parallel[X]/ckpt`.
 
 The evaluation data set was [MOT20](https://motchallenge.net/data/MOT20/)
 
-### Running on Ascend
+### Running on Ascend910
 
 Run `scripts/run_eval.sh` to evaluate the model with one Ascend processor. The usage of the script is:
 
@@ -212,6 +260,20 @@ For example, you can run the shell command below to launch the validation proced
 
 ```shell
 sh run_eval.sh 0 ./dla34.ckpt
+```
+
+### Running on Ascend310
+
+Run `scripts/run_infer_310.sh` to evaluate the model with one Ascend310 processor. The usage of the script is:
+
+```shell
+sh run_infer_310.sh MODEL_PATH DATA_PATH DEVICE_ID
+```
+
+For example, you can run the shell command below to launch the validation procedure.
+
+```shell
+sh run_infer_310.sh ../fairmot.mindir ../MOT20 0
 ```
 
 The tracing results can be viewed in `/MOT20/distribute_dla34_conv`.
