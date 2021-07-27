@@ -1,5 +1,5 @@
 /**
- * Copyright 20121 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,28 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_GLOBAL_SCHEDULER_H
-#define MINDSPORE_GLOBAL_SCHEDULER_H
+#ifndef MINDSPORE_CCSRC_SCHEDULER_GLOBAL_SCHEDULER_H_
+#define MINDSPORE_CCSRC_SCHEDULER_GLOBAL_SCHEDULER_H_
 
-#include "ir/func_graph.h"
+#include <map>
+#include <string>
+#include <vector>
+#include <memory>
+#include "scheduler/local_scheduler/local_scheduler.h"
 
-class GlobalScheduler{
+namespace mindspore {
+namespace scheduler {
+class GlobalScheduler {
+ public:
+  GlobalScheduler() = default;
+  ~GlobalScheduler() = default;
 
+  void DistributeGraphs() const;
+
+ private:
+  std::vector<LocalSchedulerPtr> local_schedulers_;
 };
+}  // namespace scheduler
+}  // namespace mindspore
 
-#endif  // MINDSPORE_GLOBAL_SCHEDULER_H
+#endif  // MINDSPORE_CCSRC_SCHEDULER_GLOBAL_SCHEDULER_H_
