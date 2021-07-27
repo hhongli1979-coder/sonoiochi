@@ -2,7 +2,7 @@
 
 display_usage()
 {
-  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q] [-o] [-b virtual_batch] [-m mindir]\n"
+  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q] [-o] [-b virtual_batch] [-m mindir] [-e epochs_to_train]\n"
 }
 
 checkopts()
@@ -14,7 +14,8 @@ checkopts()
   QUANTIZE=""
   FP16_FLAG=""
   VIRTUAL_BATCH=-1
-  while getopts 'D:b:d:m:oqr:t:' opt
+  EPOCHS="-e 5"
+  while getopts 'D:b:d:e:m:oqr:t:' opt
   do
     case "${opt}" in
       b)
@@ -25,6 +26,9 @@ checkopts()
         ;;
       d)
         DOCKER=$OPTARG
+        ;;
+      e)
+        EPOCHS="-e $OPTARG"
         ;;
       m)
         MINDIR_FILE=$OPTARG
@@ -111,11 +115,12 @@ cp scripts/*.sh ${PACKAGE}/
 tar -xzf ${TARBALL}
 mv mindspore-*/runtime/lib ${PACKAGE}/
 mv mindspore-*/runtime/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
-if [ "${TARGET}" == "arm64" ]; then
-  tar -xzf ${TARBALL} --wildcards --no-anchored hiai_ddk
-  mv mindspore-*/runtime/third_party/hiai_ddk/lib/* ${PACKAGE}/lib/
+cd mindspore-*
+if [[ "${TARGET}" == "arm64" ]] && [[ -d "runtime/third_party/hiai_ddk/lib" ]]; then
+  mv runtime/third_party/hiai_ddk/lib/* ../${PACKAGE}/lib/
 fi
 
+cd ../
 rm -rf msl
 mv mindspore-* msl/
 rm -rf msl/tools/
@@ -138,7 +143,7 @@ if [ "${TARGET}" == "arm64" ]; then
   adb push ${PACKAGE} /data/local/tmp/
 
   echo "========Training on Device====="
-  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh ${FP16_FLAG} -b ${VIRTUAL_BATCH}"
+  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh ${EPOCHS} ${FP16_FLAG} -b ${VIRTUAL_BATCH}"
 
   echo
   echo "===Evaluating trained Model====="
@@ -147,7 +152,7 @@ if [ "${TARGET}" == "arm64" ]; then
 else
   cd ${PACKAGE} || exit 1
   echo "======Training Locally========="
-  ./train.sh
+  ./train.sh ${EPOCHS}
 
   echo "===Evaluating trained Model====="
   ./eval.sh

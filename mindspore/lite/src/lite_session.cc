@@ -59,7 +59,8 @@ int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
                          src_tensor.quantParams()->Get(0) != nullptr && src_tensor.quantParams()->Get(0)->inited();
   if (need_bit_unpack) {
     auto num_bits = src_tensor.quantParams()->Get(0)->numBits();
-    need_bit_unpack = ((num_bits > 0 && num_bits < 8) || (num_bits > 8 && num_bits < 16));
+    need_bit_unpack = ((num_bits >= WeightDecoder::kBitNum1 && num_bits < WeightDecoder::kBitNum8) ||
+                       (num_bits > WeightDecoder::kBitNum8 && num_bits < WeightDecoder::kBitNum16));
   }
   if (!src_tensor.enableHuffmanCode() && !need_bit_unpack) {
     return RET_NO_CHANGE;
@@ -661,7 +662,7 @@ int LiteSession::Init(const Context *context) {
   }
 #if SUPPORT_NPU
   if (delegate_ == nullptr && context_->IsNpuEnabled()) {
-    delegate_ = std::shared_ptr<NPUDelegate>(new (std::nothrow) NPUDelegate(context_->GetNpuInfo()));
+    delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
     if (delegate_ == nullptr) {
       MS_LOG(ERROR) << "New delegate_ failed";
       return RET_ERROR;
@@ -670,7 +671,7 @@ int LiteSession::Init(const Context *context) {
 #endif
 #if GPU_TENSORRT
   if (delegate_ == nullptr && context_->IsGpuEnabled()) {
-    delegate_ = std::shared_ptr<TensorRTDelegate>(new (std::nothrow) TensorRTDelegate(ms_context_));
+    delegate_ = std::make_shared<TensorRTDelegate>(ms_context_);
     if (delegate_ == nullptr) {
       MS_LOG(ERROR) << "New tensorrt delegate_ failed";
       return RET_ERROR;
@@ -924,23 +925,6 @@ int LiteSession::InitGPURuntime() {
     auto enable_arm_import_memory = opencl_runtime->isExtensionEnable(EXT_ARM_IMPORT_MEMORY_HOST);
     if (!enable_arm_import_memory) {
       MS_LOG(WARNING) << "GPU do not support shared memory!";
-    }
-  }
-#elif GPU_VULKAN
-  if (this->context_->IsGpuEnabled()) {
-    auto gpu_device_info = this->context_->GetGpuInfo();
-    vk_runtime_wrap_ = new (std::nothrow) gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime>;
-    if (vk_runtime_wrap_ == nullptr) {
-      MS_LOG(ERROR) << "create vk_runtime failed";
-      return RET_ERROR;
-    }
-    auto vk_runtime = vk_runtime_wrap_->GetInstance();
-    vk_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
-    if (vk_runtime->Init() != RET_OK) {
-      this->context_->device_list_ = {{DT_CPU, {gpu_device_info.enable_float16_, MID_CPU}}};
-      MS_LOG(WARNING) << "Init Vulkan runtime failed, change to CPU mode.";
-    } else {
-      MS_LOG(INFO) << "Init Vulkan runtime success.";
     }
   }
 #endif

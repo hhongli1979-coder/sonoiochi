@@ -1785,7 +1785,7 @@ class ArgMaxWithValue(PrimitiveWithInfer):
         TypeError: If `axis` is not an int.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
@@ -1858,7 +1858,7 @@ class ArgMinWithValue(PrimitiveWithInfer):
         (Tensor(shape=[], dtype=Int32, value= 0), Tensor(shape=[], dtype=Float32, value= 0.0))
         >>> output = ops.ArgMinWithValue(keep_dims=True)(input_x)
         >>> print(output)
-        (Tensor(shape=[1], dtype=Int32, value= [0]), Tensor(shape=[1], dtype=Float32, value= [0.0]))
+        (Tensor(shape=[1], dtype=Int32, value= [0]), Tensor(shape=[1], dtype=Float32, value= [ 0.00000000e+00]))
     """
 
     @prim_attr_register
@@ -3484,7 +3484,7 @@ class ScatterNd(PrimitiveWithInfer):
         ValueError: If any element of `shape` is less than 1.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> op = ops.ScatterNd()
@@ -4129,7 +4129,7 @@ class ScatterAdd(_ScatterOpDynamic):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class ScatterSub(_ScatterOp):
+class ScatterSub(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the subtraction operation.
 
@@ -4229,6 +4229,13 @@ class ScatterSub(_ScatterOp):
         [[ -8.  -8.  -8.]
          [-12. -12. -12.]]
     """
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterSub"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class ScatterMul(_ScatterOp):
@@ -4479,7 +4486,7 @@ class ScatterNdAdd(_ScatterNdOp):
         ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
@@ -4556,7 +4563,7 @@ class ScatterNdSub(_ScatterNdOp):
         ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")

@@ -60,6 +60,7 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimTile,
     prim::kPrimMatMul,
     prim::kPrimBatchMatMul,
+    prim::kPrimErfc,
 #if ENABLE_D
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
@@ -86,6 +87,7 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimSoftmaxCrossEntropyWithLogits,
     prim::kPrimSquaredDifference,
     prim::kPrimSqueeze,
+    prim::kPrimEqualCount,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();

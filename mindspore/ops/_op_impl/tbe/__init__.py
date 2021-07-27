@@ -115,6 +115,7 @@ from .bn_training_update_grad import _bn_training_update_grad_tbe
 from .bn_infer import _bn_infer_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
 from .bn_inference import _bn_inference_tbe
+from .fused_dbn_dw import _fused_dbn_dw_tbe
 from .reciprocal import _reciprocal_tbe
 from .reverse_v2_d import _reverse_v2_d_tbe
 from .rint import _rint_tbe
@@ -389,3 +390,7 @@ from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
 from .ctc_loss_v2 import _ctc_loss_v2_tbe
 from .ctc_loss_v2_grad import _ctc_loss_v2_grad_tbe
+from .soft_shrink import _soft_shrink_tbe
+from .soft_shrink_grad import _soft_shrink_grad_tbe
+from .hsigmoid_grad import _hsigmoid_grad_tbe
+from .hsigmoid import _hsigmoid_tbe

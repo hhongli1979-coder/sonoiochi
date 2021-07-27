@@ -138,8 +138,7 @@ STATUS CaffeModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {
       MS_LOG(ERROR) << "weight node must param value";
       return RET_OK;
     }
-    lite::STATUS status;
-    status = HardCodeCaffe(conv_cnode, tensor_info, graph);
+    auto status = HardCodeCaffe(conv_cnode, tensor_info, graph);
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
       return RET_ERROR;
@@ -389,13 +388,14 @@ STATUS CaffeModelParser::ConvertGraphInputsOfShape() {
 }
 
 STATUS CaffeModelParser::ConvertGraphInputsOfDim() {
+  const int default_input_dim_size = 4;
   for (int i = 0; i < caffe_model_.input_size(); i++) {
     std::vector<int64_t> shape = ConverterContext::GetInstance()->GetGraphInputTensorShape(caffe_model_.input(i));
     if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape.empty()) {
       MS_LOG(WARNING) << "Can not find name in map. name is " << caffe_model_.input(i);
     }
     if (shape.empty()) {
-      if (caffe_model_.input_dim_size() > 4) {
+      if (caffe_model_.input_dim_size() > default_input_dim_size) {
         int step = caffe_model_.input_dim_size() / caffe_model_.input_size();
         for (int j = i * step; j < (i + 1) * step; j++) {
           shape.push_back(caffe_model_.input_dim(j));

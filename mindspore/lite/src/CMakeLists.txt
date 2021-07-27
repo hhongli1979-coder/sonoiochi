@@ -109,17 +109,6 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             )
 endif()
 
-if(MSLITE_GPU_BACKEND STREQUAL vulkan)
-    file(GLOB VULKAN_RUNTIME_SRC
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/vulkan/*.cc
-            )
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${VULKAN_RUNTIME_SRC}
-            )
-endif()
-
 if(MSLITE_GPU_BACKEND STREQUAL cuda)
     file(GLOB CUDA_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
@@ -270,7 +259,7 @@ if(NOT APPLE AND PLATFORM_ARM)
     set(NDK_STRIP
         "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
     if(TARGET_HIMIX200)
-        set(NDK_STRIP "arm-himix200-linux-strip")
+        set(NDK_STRIP ${HIMIX_STRIP})
     endif()
 endif()
 

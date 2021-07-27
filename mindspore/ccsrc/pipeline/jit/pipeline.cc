@@ -138,14 +138,7 @@ bool CheckArgValid(const py::handle &arg) {
 
 std::string GetCompileExceptionInfo() {
   std::ostringstream oss;
-  trace::TraceGraphEval();
-  trace::GetEvalStackInfo(oss);
-  if (oss.str().empty()) {
-    DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
-    if (debug_info != nullptr) {
-      oss << "\n\n# " << trace::GetDebugInfo(debug_info);
-    }
-  }
+  trace::GetTraceStackInfo(oss);
   return oss.str();
 }
 
@@ -445,9 +438,6 @@ void ExecutorPy::DelNetRes(const std::string &id) {
 #endif
   }
   nested_called = false;
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ClearAll();
-#endif
 }
 
 void ExecutorPy::ClearRes() {
@@ -1132,6 +1122,9 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   app_init->set_abstract(abstract_none);
   // Before the graph compiling, need reset the iter num.
   ConfigManager::GetInstance().ResetIterNum();
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ResetRecorder();
+#endif
 
   compile::SetMindRTEnable();
   auto backend = compile::CreateBackend();
@@ -1233,7 +1226,15 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
                         const std::string &dec_mode) {
-  return mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+  auto func_graph =
+    mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    DumpIR("load.ir", func_graph);
+  }
+  return func_graph;
 }
 
 void ReleaseGeTsd() {
@@ -1298,6 +1299,9 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
+#endif
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ResetRecorder();
 #endif
   session::ExecutorManager::Instance().Clear();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();

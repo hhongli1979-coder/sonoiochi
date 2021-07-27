@@ -42,6 +42,10 @@ namespace mindspore {
 namespace lite {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
+constexpr int kTensorListDatasize = 3;
+constexpr int kTypeIndex = 0;
+constexpr int kElementShapeIndex = 1;
+constexpr int kTensorsNumIndex = 2;
 }  // namespace
 std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_INT8, mindspore::kNumberTypeInt8},
@@ -122,8 +126,7 @@ STATUS OnnxModelParser::WeightFormatTransform(const std::set<FuncGraphPtr> &all_
       auto weight_node = conv_cnode->input(kConvWeightIndex);
       MS_ASSERT(weight_node != nullptr);
       auto tensor_info = opt::GetTensorInfo(weight_node);
-      lite::STATUS status;
-      status = HardCodeONNX(conv_cnode, tensor_info, graph);
+      auto status = HardCodeONNX(conv_cnode, tensor_info, graph);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
         return RET_ERROR;
@@ -1034,10 +1037,10 @@ STATUS OnnxModelParser::AddTensorArrayEdge(const FuncGraphPtr &anf_graph, std::v
   for (int i = 0; i < act_output_num; i++) {
     // tensor_array need as root while input
     auto while_tensor_array_input = anf_root_graph->add_parameter();
-    std::vector<int> tensor_list_data(3);
-    tensor_list_data[0] = kTypeUnknown;
-    tensor_list_data[1] = 0;
-    tensor_list_data[2] = -1;
+    std::vector<int> tensor_list_data(kTensorListDatasize);
+    tensor_list_data[kTypeIndex] = kTypeUnknown;
+    tensor_list_data[kElementShapeIndex] = 0;
+    tensor_list_data[kTensorsNumIndex] = -1;
     auto tensor_info = CreateTensorInfo(tensor_list_data.data(), tensor_list_data.size() * sizeof(int),
                                         {static_cast<int64_t>(tensor_list_data.size())}, kObjectTypeTensorType);
     if (tensor_info == nullptr) {
