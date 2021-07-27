@@ -37,7 +37,7 @@ def fairmot_export(opt):
                               head_conv=256,
                               is_training=True)
     load_checkpoint(opt.load_model, net=backbone_net)
-    infer_net = InferNet()
+    infer_net = InferNet(infer_310=True)
     net = WithNetCell(backbone_net, infer_net)
     net.set_train(False)
     input_data = Tensor(np.zeros([1, 3, 608, 1088]), mstype.float32)
