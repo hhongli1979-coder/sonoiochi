@@ -121,7 +121,9 @@ The structure of the files in this repository is shown below.
  ├─scripts
  │ ├─run_eval.sh                  // launch ascend standalone evaluation
  │ ├─run_distribute_train.sh      // launch ascend distributed training
+ │ ├─run_infer_310.sh             // shell script for 310 inference
  │ └─run_standalone_train.sh      // launch ascend standalone training
+ ├─ascend310_infer                // application for 310 inference
  ├─src
  │ ├─tracker
  │ │ ├─basetrack.py               // basic tracker
@@ -149,6 +151,7 @@ The structure of the files in this repository is shown below.
  │ ├─util.py                      // routine operation
  │ ├─infer_net.py                 // infer net
  │ └─backbone_dla_conv.py         // dla34_conv net
+ ├─postprogress.py                // post process for 310 inference
  ├─fairmot_eval.py                // eval fairmot
  ├─fairmot_run.py                 // run fairmot
  ├─fairmot_train.py               // train fairmot
@@ -200,7 +203,7 @@ The model checkpoint will be saved into `train_parallel[X]/ckpt`.
 
 The evaluation data set was [MOT20](https://motchallenge.net/data/MOT20/)
 
-### Running on Ascend
+### Running on Ascend910
 
 Run `scripts/run_eval.sh` to evaluate the model with one Ascend processor. The usage of the script is:
 
@@ -212,6 +215,20 @@ For example, you can run the shell command below to launch the validation proced
 
 ```shell
 sh run_eval.sh 0 ./dla34.ckpt
+```
+
+### Running on Ascend310
+
+Run `scripts/run_infer_310.sh` to evaluate the model with one Ascend310 processor. The usage of the script is:
+
+```shell
+sh run_infer_310.sh MODEL_PATH DATA_PATH DEVICE_ID
+```
+
+For example, you can run the shell command below to launch the validation procedure.
+
+```shell
+sh run_infer_310.sh ../fairmot.mindir ../MOT20 0
 ```
 
 The tracing results can be viewed in `/MOT20/distribute_dla34_conv`.
