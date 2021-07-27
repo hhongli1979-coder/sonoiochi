@@ -50,11 +50,11 @@ void MatmulCPUKernel::InitShapeB() {
 int MatmulCPUKernel::Init() {
   MatmulFp32BaseCPUKernel::InitParameter();
 
-  if (params_->a_const_ == true) {
+  if (params_->a_const_) {
     InitShapeA();
   }
 
-  if (params_->b_const_ == true) {
+  if (params_->b_const_) {
     InitShapeB();
   }
 

@@ -19,13 +19,14 @@
 #include <map>
 #include "coder/allocator/memory_manager.h"
 #include "coder/opcoders/op_coder.h"
-#include "coder/generator/component/component.h"
 
 namespace mindspore::lite::micro {
+namespace {
+const std::map<TypeId, size_t> size_map = {
+  {kNumberTypeFloat, sizeof(float)},   {kNumberTypeFloat32, sizeof(float)}, {kNumberTypeInt32, sizeof(int32_t)},
+  {kNumberTypeInt16, sizeof(int16_t)}, {kNumberTypeInt8, sizeof(int8_t)},   {kNumberTypeUInt8, sizeof(uint8_t)}};
+}
 void *MemoryAllocator::MallocWeightTensor(TypeId type_id, size_t size, MallocType type) {
-  static const std::map<TypeId, size_t> size_map = {
-    {kNumberTypeFloat, sizeof(float)},   {kNumberTypeFloat32, sizeof(float)}, {kNumberTypeInt32, sizeof(int32_t)},
-    {kNumberTypeInt16, sizeof(int16_t)}, {kNumberTypeInt8, sizeof(int8_t)},   {kNumberTypeUInt8, sizeof(uint8_t)}};
   auto item = size_map.find(type_id);
   MS_CHECK_TRUE_RET_NULL(item != size_map.end(), "unsupported type idnex");
 
@@ -41,6 +42,14 @@ void *MemoryAllocator::MallocWeightTensor(TypeId type_id, size_t size, MallocTyp
   }
   MS_CHECK_RET_CODE_RET_NULL(weight->MallocData(), "weight malloc data failed!");
   return weight->data_c();
+}
+
+Tensor *MemoryAllocator::MallocTensor(TypeId data_type, const std::vector<int> &shape) {
+  auto result = new Tensor(data_type, shape);
+  size_t size = result->ElementsNum() * size_map.at(data_type);
+  result->MallocData();
+  AssignWorkspaces(result, size);
+  return result;
 }
 
 void MemoryAllocator::Free() {
@@ -68,7 +77,7 @@ std::map<Tensor *, std::string> MemoryAllocator::tensors_map() const {
   return res;
 }
 
-void MemoryAllocator::AssignWorkspaces(void *addr, size_t size) {
+size_t MemoryAllocator::AssignWorkspaces(void *addr, size_t size) {
   if (is_next_) {
     is_next_ = false;
     offset_ = 0;
@@ -78,6 +87,7 @@ void MemoryAllocator::AssignWorkspaces(void *addr, size_t size) {
   if (workspace_size_ < offset_) {
     workspace_size_ = offset_;
   }
+  return offset_;
 }
 
 void MemoryAllocator::RecordTensorsAddr(const std::map<Tensor *, size_t> &offsets) {
