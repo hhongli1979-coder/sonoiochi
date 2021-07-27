@@ -17,7 +17,6 @@
 #ifndef MINNIE_BENCHMARK_BENCHMARK_BASE_H_
 #define MINNIE_BENCHMARK_BENCHMARK_BASE_H_
 
-#include <getopt.h>
 #include <signal.h>
 #include <random>
 #include <unordered_map>
@@ -41,8 +40,19 @@
 namespace mindspore::lite {
 enum MS_API InDataType { kImage = 0, kBinary = 1 };
 
+enum MS_API AiModelDescription_Frequency {
+  AiModelDescription_Frequency_LOW = 1,
+  AiModelDescription_Frequency_MEDIUM = 2,
+  AiModelDescription_Frequency_HIGH = 3,
+  AiModelDescription_Frequency_EXTREME = 4
+};
+
+enum MS_API DumpMode { DUMP_MODE_ALL = 0, DUMP_MODE_INPUT = 1, DUMP_MODE_OUTPUT = 2 };
+
 constexpr float relativeTolerance = 1e-5;
 constexpr float absoluteTolerance = 1e-8;
+
+constexpr float kFloatMSEC = 1000.0f;
 
 constexpr int kNumPrintMin = 5;
 constexpr const char *DELIM_COLON = ":";
@@ -206,8 +216,8 @@ class MS_API BenchmarkBase {
     if (iter != this->benchmark_data_.end()) {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
-      for (int64_t dim : msShape) {
-        castedMSShape.push_back(size_t(dim));
+      for (ST dim : msShape) {
+        castedMSShape.push_back(dim);
         shapeSize *= dim;
       }
 
@@ -235,7 +245,7 @@ class MS_API BenchmarkBase {
           std::cout << static_cast<float>(msTensorData[j]) << " ";
         }
 
-        if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
+        if (std::is_same<T, float>::value && (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j]))) {
           std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
           MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
           return RET_ERROR;
@@ -276,9 +286,9 @@ class MS_API BenchmarkBase {
   }
 
   template <typename T, typename Distribution>
-  void FillInputData(int size, void *data, Distribution distribution) {
+  void FillInputData(size_t size, void *data, Distribution distribution) {
     MS_ASSERT(data != nullptr);
-    int elements_num = size / sizeof(T);
+    size_t elements_num = size / sizeof(T);
     (void)std::generate_n(static_cast<T *>(data), elements_num,
                           [&]() { return static_cast<T>(distribution(random_engine_)); });
   }

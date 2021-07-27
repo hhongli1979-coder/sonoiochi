@@ -794,7 +794,7 @@ class Sigmoid(PrimitiveWithInfer):
         return input_x
 
 
-class HSigmoid(PrimitiveWithInfer):
+class HSigmoid(Primitive):
     r"""
     Hard sigmoid activation function.
 
@@ -810,37 +810,28 @@ class HSigmoid(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+          additional dimensions.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> hsigmoid = ops.HSigmoid()
-        >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mstype.float16)
         >>> result = hsigmoid(input_x)
         >>> print(result)
-        [0.3333  0.1666  0.5  0.833  0.6665]
+        [0.3333 0.1666 0.5    0.8335 0.6665]
     """
-
     @prim_attr_register
     def __init__(self):
         """Initialize HSigmoid."""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
 class Tanh(PrimitiveWithInfer):
@@ -4093,14 +4084,14 @@ class MirrorPad(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> # case1: mode="REFLECT"
+        # case1: mode="REFLECT"
         >>> class Net(nn.Cell):
-        ...     def __init__(self, mode):
-        ...         super(Net, self).__init__()
-        ...         self.pad = ops.MirrorPad(mode=mode)
-        ...         self.paddings = Tensor([[1, 1], [2, 2]])
-        ...     def construct(self, input_x):
-        ...         return self.pad(input_x)
+        ...    def __init__(self, mode):
+        ...        super(Net, self).__init__()
+        ...        self.pad = ops.MirrorPad(mode=mode)
+        ...        self.paddings = Tensor([[1, 1], [2, 2]])
+        ...    def construct(self, input_x):
+        ...        return self.pad(input_x, self.paddings)
         ...
         >>> input_x = Tensor([[1,2,3], [4,5,6], [7,8,9]])
         >>> pad = Net("REFLECT")
@@ -4262,7 +4253,7 @@ class ROIAlign(PrimitiveWithInfer):
         TypeError: If `features` or `rois` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_tensor = Tensor(np.array([[[[1., 2.], [3., 4.]]]]), mindspore.float32)
@@ -7287,7 +7278,7 @@ class CTCGreedyDecoder(PrimitiveWithCheck):
         ``Ascend``
 
     Examples:
-        >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]]
+        >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
         ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
         >>> ctc_greedyDecoder = ops.CTCGreedyDecoder()
@@ -7526,7 +7517,8 @@ class DynamicRNN(PrimitiveWithInfer):
         validator.check("h_shape[1]", h_shape[1], "batch_size", batch_size, Rel.EQ, self.name)
         validator.check("h_shape[2]", h_shape[2], "hidden_size", hidden_size, Rel.EQ, self.name)
         validator.check("c_shape", c_shape, "h_shape", h_shape, Rel.EQ, self.name)
-
+        self.placeholder_index = [3]
+        self.add_prim_attr("placeholder_index", self.placeholder_index)
         y_shape = (num_step, batch_size, hidden_size)
         return y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape
 
@@ -8669,3 +8661,49 @@ class Conv3DTranspose(PrimitiveWithInfer):
             'dtype': x['dtype'],
         }
         return out
+
+
+class SoftShrink(Primitive):
+    r"""
+    Applies the soft shrinkage function elementwise.
+    .. math::
+        \text{SoftShrink}(x) =
+        \begin{cases}
+        x - \lambda, & \text{ if } x > \lambda \\
+        x + \lambda, & \text{ if } x < -\lambda \\
+        0, & \text{ otherwise }
+        \end{cases}
+
+    Args:
+        lambd: the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
+
+    Inputs:
+        - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
+          Any number of additional dimensions.
+
+    Outputs:
+        Tensor, has the same shape and data type as `input_x`.
+
+    Raises:
+        TypeError: If lambd is not a float.
+        TypeError: If input_x is not a Tensor.
+        TypeError: If dtype of input_x is neither float16 nor float32.
+        ValueError: If lambd is less than 0.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float16)
+        >>> softshrink = ops.SoftShrink()
+        >>> output = softshrink(input_x)
+        >>> print(output)
+        [[ 0.02979  0.287    0.676  ]
+         [ 0.2837   0.1216  -0.6543 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, lambd=0.5):
+        """Initialize SoftShrink"""
+        validator.check_value_type("lambd", lambd, [float], self.name)
+        validator.check_number("lambd", lambd, 0, Rel.GE, self.name)

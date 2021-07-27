@@ -104,7 +104,7 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
                                       &update_meta_rsp_msg)) {
       MS_LOG(ERROR) << "Sending updating metadata message to server " << stored_rank << " failed.";
       if (reason != nullptr) {
-        *reason = "Send to rank " + std::to_string(stored_rank) + " failed. " + kNetworkError;
+        *reason = kNetworkError;
       }
       return false;
     }
@@ -195,7 +195,10 @@ void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr
   } else {
     update_meta_rsp_msg = "Success";
   }
-  (void)communicator_->SendResponse(update_meta_rsp_msg.data(), update_meta_rsp_msg.size(), message);
+  if (!communicator_->SendResponse(update_meta_rsp_msg.data(), update_meta_rsp_msg.size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
   return;
 }
 
@@ -213,7 +216,10 @@ void DistributedMetadataStore::HandleGetMetadataRequest(const std::shared_ptr<ps
   std::unique_lock<std::mutex> lock(mutex_[name]);
   PBMetadata stored_meta = metadata_[name];
   std::string getting_meta_rsp_msg = stored_meta.SerializeAsString();
-  (void)communicator_->SendResponse(getting_meta_rsp_msg.data(), getting_meta_rsp_msg.size(), message);
+  if (!communicator_->SendResponse(getting_meta_rsp_msg.data(), getting_meta_rsp_msg.size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
   return;
 }
 
@@ -289,8 +295,8 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
   } else if (meta.has_one_client_noises()) {
     auto &client_noises = *metadata_[name].mutable_client_noises();
     if (client_noises.has_one_client_noises()) {
-      MS_LOG(ERROR) << "Leader server updating value for " << name
-                    << " failed: The Protobuffer of this value already exists.";
+      MS_LOG(WARNING) << "Leader server updating value for " << name
+                      << " failed: The Protobuffer of this value already exists.";
       client_noises.Clear();
     }
     client_noises.mutable_one_client_noises()->MergeFrom(meta.one_client_noises());

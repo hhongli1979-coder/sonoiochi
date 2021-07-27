@@ -69,7 +69,6 @@ void ActorMgr::AddUrl(const std::string &protocol, const std::string &url) {
 void ActorMgr::AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr) { ioMgrs[protocol] = ioMgr; }
 
 void ActorMgr::RemoveActor(const std::string &name) {
-  MS_LOG(DEBUG) << "ACTOR was terminated with aid= " << name.c_str();
   actorsMutex.lock();
   (void)actors.erase(name);
   actorsMutex.unlock();
@@ -86,10 +85,10 @@ void ActorMgr::TerminateAll() {
 
   // send terminal msg to all actors.
   for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
+    (*actorIt)->SetRunningStatus(true);
     std::unique_ptr<MessageBase> msg(new (std::nothrow) MessageBase("Terminate", MessageBase::Type::KTERMINATE));
     MINDRT_OOM_EXIT(msg);
     (void)(*actorIt)->EnqueMessage(std::move(msg));
-    (*actorIt)->SetRunningStatus(true);
   }
 
   // wait actor's thread to finish.

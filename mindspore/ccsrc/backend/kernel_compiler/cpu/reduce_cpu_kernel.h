@@ -41,6 +41,7 @@ class ReduceCPUKernel : public CPUKernel {
   std::vector<int64_t> axis_;
   ReduceType reduce_type_{kReduceAll};
   std::function<void(const T *, size_t, T *)> reduce_func_;
+  bool simple_execute_{false};
 };
 
 MS_REG_CPU_KERNEL_T(ReduceMean, KernelAttr(), ReduceCPUKernel, float);
