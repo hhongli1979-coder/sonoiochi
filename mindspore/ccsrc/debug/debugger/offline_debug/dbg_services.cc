@@ -67,7 +67,7 @@ int32_t DbgServices::Initialize(std::string net_name, std::string dump_folder_pa
 
 int32_t DbgServices::AddWatchpoint(
   unsigned int id, unsigned int watch_condition,
-  std::map<std::string, std::map<std::string, std::variant<bool, std::vector<std::string>>>> check_nodes,
+  std::map<std::string, std::map<std::string, std::variant<bool, std::vector<std::string>, std::string>>> check_nodes,
   std::vector<parameter_t> parameter_list) {
   MS_LOG(INFO) << "cpp start";
 
@@ -79,6 +79,9 @@ int32_t DbgServices::AddWatchpoint(
 
     bool is_output = std::get<bool>(attr_map["is_output"]);
     MS_LOG(INFO) << "cpp DbgServices AddWatchpoint is_output " << is_output;
+
+    std::string graph_name = std::get<std::string>(attr_map["graph_name"]);
+    MS_LOG(INFO) << "cpp DbgServices AddWatchpoint graph_name " << graph_name;
 
     std::vector<std::string> rank_id_str = std::get<std::vector<std::string>>(attr_map["rank_id"]);
     std::vector<std::uint32_t> rank_id;

@@ -299,9 +299,9 @@ class TensorInfo():
     """
 
     @check_tensor_info_init
-    def __init__(self, node_name, slot, iteration, rank_id, root_graph_id, is_output=True):
+    def __init__(self, node_name, slot, iteration, rank_id, root_graph_id, is_output=True, graph_name =""):
         iteration = replace_minus_one(iteration)
-        self.instance = cds.tensor_info(node_name, slot, iteration, rank_id, root_graph_id, is_output)
+        self.instance = cds.tensor_info(node_name, slot, iteration, rank_id, root_graph_id, is_output, graph_name)
 
     @property
     def node_name(self):

@@ -77,25 +77,28 @@ struct watchpoint_hit_t {
 
 struct tensor_info_t {
   tensor_info_t(const std::string &node_name, uint32_t slot, uint32_t iteration, uint32_t rank_id,
-                uint32_t root_graph_id, bool is_output)
+                uint32_t root_graph_id, bool is_output, std::string graph_name)
       : node_name(node_name),
         slot(slot),
         iteration(iteration),
         rank_id(rank_id),
         root_graph_id(root_graph_id),
-        is_output(is_output) {}
+        is_output(is_output),
+        graph_name(graph_name) {}
   const std::string get_node_name() const { return node_name; }
   const uint32_t get_slot() const { return slot; }
   const uint32_t get_iteration() const { return iteration; }
   const uint32_t get_rank_id() const { return rank_id; }
   const uint32_t get_root_graph_id() const { return root_graph_id; }
   const bool get_is_output() const { return is_output; }
+  const std::string get_graph_name() const{ return graph_name;}
   std::string node_name;
   uint32_t slot;
   uint32_t iteration;
   uint32_t rank_id;
   uint32_t root_graph_id;
   bool is_output;
+  std::string graph_name;
 };
 
 struct tensor_data_t {
@@ -134,7 +137,7 @@ class DbgServices {
 
   int32_t AddWatchpoint(
     unsigned int id, unsigned int watch_condition,
-    std::map<std::string, std::map<std::string, std::variant<bool, std::vector<std::string>>>> check_nodes,
+    std::map<std::string, std::map<std::string, std::variant<bool, std::vector<std::string>, std::string>>> check_nodes,
     std::vector<parameter_t> parameter_list);
 
   int32_t RemoveWatchpoint(unsigned int id);
