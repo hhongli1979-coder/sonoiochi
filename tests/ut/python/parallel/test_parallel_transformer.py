@@ -19,8 +19,11 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.context import set_auto_parallel_context, ParallelMode
 from mindspore.ops import composite as C
-from mindspore.nn.parallel import TransformerEncoder, TransformerDecoder, Transformer, TransformerParallelConfig,\
-    VocabEmbedding
+from mindspore.nn.parallel import TransformerEncoder, TransformerDecoder, Transformer, TransformerParallelConfig, \
+    VocabEmbedding, ParallelTrainOneStepWithLossScaleCell, ParallelTrainPipelineOneStepWithLossScaleCell
+from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
+from mindspore.nn.optim import AdamWeightDecay
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell, PipelineCell
 from mindspore.train import Model
 from tests.dataset_mock import MindData
 from tests.ut.python.ops.test_math_ops import VirtualLoss
@@ -48,17 +51,18 @@ class Dataset(MindData):
         self.index = 0
 
 
+class NetWithLossFiveInputs(nn.Cell):
+    def __init__(self, network):
+        super(NetWithLossFiveInputs, self).__init__()
+        self.loss = VirtualLoss()
+        self.network = network
+
+    def construct(self, x1, x2, x3, x4, x5):
+        predict, _, _ = self.network(x1, x2, x3, x4, x5)
+        return self.loss(predict)
+
+
 def test_transformer_model():
-    class NetWithLoss(nn.Cell):
-        def __init__(self, network):
-            super(NetWithLoss, self).__init__()
-            self.loss = VirtualLoss()
-            self.network = network
-
-        def construct(self, x1, x2, x3, x4, x5):
-            predict, _, _ = self.network(x1, x2, x3, x4, x5)
-            return self.loss(predict)
-
     config = TransformerParallelConfig(dp=1, mp=8)
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
     net = Transformer(encoder_layers=1,
@@ -75,12 +79,51 @@ def test_transformer_model():
     decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
     decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
     memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
-    net = NetWithLoss(net)
-
+    net = NetWithLossFiveInputs(net)
+    net = _VirtualDatasetCell(net)
+    params = net.trainable_params()
+    optimizer = AdamWeightDecay(params)
     dataset = Dataset(encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask,
                       memory_mask)
+    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=1024, scale_factor=2, scale_window=1000)
+    net_with_grad = ParallelTrainOneStepWithLossScaleCell(net, optimizer=optimizer, scale_sense=update_cell,
+                                                          parallel_config=config)
+    model = Model(net_with_grad)
 
-    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
+
+def test_pipeline():
+    config = TransformerParallelConfig(dp=1, mp=8, pp=4, micro_size=4, vocab_emb_dp=False)
+    set_auto_parallel_context(device_num=32, pipeline_stages=config.pp, global_rank=0,
+                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+
+    net = Transformer(encoder_layers=1,
+                      decoder_layers=2,
+                      hidden_size=64,
+                      num_heads=8,
+                      ffn_hidden_size=64,
+                      src_seq_length=20,
+                      tgt_seq_length=20,
+                      parallel_config=config)
+
+    encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
+    encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), mstype.float16)
+    decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
+    decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
+    memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
+    net = NetWithLossFiveInputs(net)
+    net = PipelineCell(net, config.micro_size)
+    net = _VirtualDatasetCell(net)
+    params = net.infer_param_pipeline_stage()
+    optimizer = AdamWeightDecay(params)
+    dataset = Dataset(encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask,
+                      memory_mask)
+    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=1024, scale_factor=2, scale_window=1000)
+    net_with_grad = ParallelTrainPipelineOneStepWithLossScaleCell(net, optimizer=optimizer,
+                                                                  scale_sense=update_cell,
+                                                                  parallel_config=config)
+    model = Model(net_with_grad)
 
     model.train(1, dataset, dataset_sink_mode=False)
 
