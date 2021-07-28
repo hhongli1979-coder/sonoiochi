@@ -36,6 +36,7 @@
 #include "utils/ms_context.h"
 #include "ir/anf.h"
 #include "pipeline/jit/resource.h"
+#include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/optimizer/ad/kpynative.h"
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/pynative/pynative_abs_cache.h"
@@ -302,6 +303,8 @@ class ForwardExecutor {
   AnfNodePtr ConstructForwardGraph(const OpExecInfoPtr &op_exec_info);
 
  private:
+  void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
+                     const abstract::AbstractBasePtrList &args_spec_list);
   GradExecutorPtr grad() const;
   MsBackendPolicy InitEnv(const OpExecInfoPtr &op_exec_info);
   py::tuple RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_exec_info);
@@ -330,6 +333,7 @@ class ForwardExecutor {
   GradExecutorWeakPtr grad_executor_;
   PrimAbsCache prim_abs_list_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  std::shared_ptr<abstract::PynativePrimEvaluator> pynative_evaluator_ = nullptr;
 };
 
 class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {

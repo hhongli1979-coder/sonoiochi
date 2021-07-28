@@ -266,16 +266,6 @@ bool GetSignatureType(const PrimitivePyPtr &prim, std::vector<SignatureEnumDType
   return has_sig_dtype;
 }
 
-void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
-                   const abstract::AbstractBasePtrList &args_spec_list) {
-  MS_LOG(DEBUG) << "Prim " << prim->name() << " input infer " << mindspore::ToString(args_spec_list);
-  prim->BeginRecordAddAttr();
-  AbstractBasePtr infer_res = EvalOnePrim(prim, args_spec_list)->abstract();
-  prim->EndRecordAddAttr();
-  op_exec_info->abstract = infer_res;
-  MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result " << op_exec_info->abstract->ToString();
-}
-
 std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<tensor::TensorPtr> &input_tensors,
                                  const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
@@ -939,6 +929,18 @@ AnfNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_i
     MS_LOG(DEBUG) << "Make CNode for " << op_exec_info->op_name << ", new cnode is " << cnode->DebugString();
   }
   return cnode;
+}
+
+void ForwardExecutor::PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
+                   const abstract::AbstractBasePtrList &args_spec_list) {
+  MS_LOG(DEBUG) << "Prim " << prim->name() << " input infer " << mindspore::ToString(args_spec_list);
+  if(pynative_evaluator_ == nullptr){
+    pynative_evaluator_ = std::make_shared<abstract::PynativePrimEvaluator>();
+  }
+  pynative_evaluator_->ResetPrimitive(prim);
+  AbstractBasePtr infer_res = pynative_evaluator_->EvalPrim(nullptr,args_spec_list)->abstract();
+  op_exec_info->abstract = infer_res;
+  MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result " << op_exec_info->abstract->ToString();
 }
 
 void ForwardExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,

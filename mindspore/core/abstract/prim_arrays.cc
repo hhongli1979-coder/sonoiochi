@@ -26,6 +26,32 @@
 
 namespace mindspore {
 namespace abstract {
+void CheckScatterOpDynamic(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
+  auto name = primitive->name();
+  auto x = CheckArg<AbstractTensor>(name, args_spec_list, 0);
+  auto indices = CheckArg<AbstractTensor>(name, args_spec_list, 1);
+  auto updates = CheckArg<AbstractTensor>(name, args_spec_list, 2);
+  auto x_shapeptr = x->BuildShape();
+  auto indices_shapeptr = indices->BuildShape();
+  auto updates_shapeptr = updates->BuildShape();
+  MS_EXCEPTION_IF_NULL(x_shapeptr);
+  MS_EXCEPTION_IF_NULL(indices_shapeptr);
+  MS_EXCEPTION_IF_NULL(updates_shapeptr);
+  auto x_tensor_shape_ptr = x_shapeptr->cast<ShapePtr>();
+  auto indices_tensor_shape_ptr = indices_shapeptr->cast<ShapePtr>();
+  auto updates_tensor_shape_ptr = updates_shapeptr->cast<ShapePtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor_shape_ptr);
+  MS_EXCEPTION_IF_NULL(indices_tensor_shape_ptr);
+  MS_EXCEPTION_IF_NULL(updates_tensor_shape_ptr);
+  auto x_shape = x_tensor_shape_ptr->shape();
+  auto indices_shape = indices_tensor_shape_ptr->shape();
+  auto updates_shape = updates_tensor_shape_ptr->shape();
+  auto _positive = [](int64_t item) ->bool{ return item < 0;};
+  if(std::any_of(x_shape.begin(),x_shape.end(),[](int64_t item) ->bool{ return item < 0;})){
+    MS_EXCEPTION(ValueError) << "x does not support dynamic shape";
+  }
+  if(std::any_of(indices_shape))
+}
 AbstractBasePtr InferImplScalarToArray(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a scalar.
