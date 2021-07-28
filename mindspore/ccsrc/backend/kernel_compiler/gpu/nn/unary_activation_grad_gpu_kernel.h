@@ -14,21 +14,31 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_HSIGMOID_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_HSIGMOID_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_UNARY_ACTIVATION_GRAD_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_UNARY_ACTIVATION_GRAD_GPU_KERNEL_H_
 
 #include <vector>
+#include <string>
+#include <map>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/gpu/cuda_impl/hsigmoid_impl.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/unary_activation_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
+
+static const std::map<std::string, UnaryActivationType> kUnaryActivationTypeMap = {
+  {"HSigmoidGrad", HSIGMOID},
+  {"HSwishGrad", HSWISH},
+  {"GeLUGrad", GELU},
+  {"SoftplusGrad", SOFT_PLUS},
+};
+
 template <typename T>
-class HSigmoidKernel : public GpuKernel {
+class UnaryActivationGradKernel : public GpuKernel {
  public:
-  HSigmoidKernel() { ResetResource(); }
-  ~HSigmoidKernel() override = default;
+  UnaryActivationGradKernel() { ResetResource(); }
+  ~UnaryActivationGradKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
@@ -38,21 +48,30 @@ class HSigmoidKernel : public GpuKernel {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     VARIABLE_NOT_USED(workspace);
     T *input = GetDeviceAddress<T>(inputs, 0);
+    T *x = GetDeviceAddress<T>(inputs, 1);
     T *output = GetDeviceAddress<T>(outputs, 0);
-    CalHSigmoid(input_size_, input, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalUnaryActivationGrad(unary_activation_type_, input_size_, input, x, output,
+                           reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto iter = kUnaryActivationTypeMap.find(kernel_name);
+    if (iter == kUnaryActivationTypeMap.end()) {
+      MS_LOG(EXCEPTION) << "Activation function " << kernel_name << " is not supported.";
+    } else {
+      unary_activation_type_ = iter->second;
+    }
     kernel_node_ = kernel_node;
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but HSigmoid needs 1 inputs.";
+    if (input_num < 2) {
+      MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but " << kernel_name << " needs at least 2 inputs.";
       return false;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but HSigmoid has 1 output.";
+      MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but " << kernel_name << " has 1 output.";
       return false;
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -74,10 +93,12 @@ class HSigmoidKernel : public GpuKernel {
  protected:
   void InitSizeLists() override {
     input_size_list_.push_back(input_size_ * sizeof(T));
+    input_size_list_.push_back(input_size_ * sizeof(T));
     output_size_list_.push_back(input_size_ * sizeof(T));
   }
 
  private:
+  UnaryActivationType unary_activation_type_;
   size_t input_size_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
@@ -85,4 +106,5 @@ class HSigmoidKernel : public GpuKernel {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_HSIGMOID_GPU_KERNEL_H_
+
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_UNARY_ACTIVATION_GRAD_GPU_KERNEL_H_

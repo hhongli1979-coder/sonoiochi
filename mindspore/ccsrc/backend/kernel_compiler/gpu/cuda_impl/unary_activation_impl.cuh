@@ -14,16 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_HSWISH_IMPL_CUH_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_HSWISH_IMPL_CUH_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_UNARY_ACTIVATION_IMPL_CUH_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_UNARY_ACTIVATION_IMPL_CUH_
 
 #include <cuda_runtime.h>
 #include "runtime/device/gpu/cuda_common.h"
 
-template <typename T>
-void CalHSwish(const size_t &size, const T *input, T *output, cudaStream_t cuda_stream);
+enum UnaryActivationType { HSIGMOID = 0, HSWISH, GELU, SOFT_PLUS, UNARY_ACTIVATION_INVALID_TYPE = 255 };
 
 template <typename T>
-void CalHSwishGrad(const size_t &size, const T *dout, const T *x, T *output, cudaStream_t cuda_stream);
+void CalUnaryActivation(enum UnaryActivationType act_type, const size_t &size, const T *input, T *output,
+                        cudaStream_t cuda_stream);
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_HSWISH_IMPL_CUH_
+template <typename T>
+void CalUnaryActivationGrad(enum UnaryActivationType act_type, const size_t &size, const T *dout, const T *x, T *output,
+                            cudaStream_t cuda_stream);
+
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_UNARY_ACTIVATION_IMPL_CUH_

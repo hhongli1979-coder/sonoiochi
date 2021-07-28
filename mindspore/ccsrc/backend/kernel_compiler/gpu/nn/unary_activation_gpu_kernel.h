@@ -14,21 +14,31 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_HSWISH_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_HSWISH_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_UNARY_ACTIVATION_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_UNARY_ACTIVATION_GPU_KERNEL_H_
 
 #include <vector>
+#include <string>
+#include <map>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/gpu/cuda_impl/hswish_impl.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/unary_activation_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
+
+static const std::map<std::string, UnaryActivationType> kUnaryActivationTypeMap = {
+  {"HSigmoid", HSIGMOID},
+  {"HSwish", HSWISH},
+  {"GeLU", GELU},
+  {"Softplus", SOFT_PLUS},
+};
+
 template <typename T>
-class HSwishKernel : public GpuKernel {
+class UnaryActivationKernel : public GpuKernel {
  public:
-  HSwishKernel() { ResetResource(); }
-  ~HSwishKernel() override = default;
+  UnaryActivationKernel() { ResetResource(); }
+  ~UnaryActivationKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
@@ -39,19 +49,29 @@ class HSwishKernel : public GpuKernel {
     VARIABLE_NOT_USED(workspace);
     T *input = GetDeviceAddress<T>(inputs, 0);
     T *output = GetDeviceAddress<T>(outputs, 0);
-    CalHSwish(input_size_, input, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+
+    CalUnaryActivation(unary_activation_type_, input_size_, input, output, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto iter = kUnaryActivationTypeMap.find(kernel_name);
+    if (iter == kUnaryActivationTypeMap.end()) {
+      MS_LOG(EXCEPTION) << "Activation function " << kernel_name << " is not supported.";
+    } else {
+      unary_activation_type_ = iter->second;
+    }
     kernel_node_ = kernel_node;
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but HSwish needs 1 inputs.";
+      MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but " << kernel_name << " needs 1 inputs.";
+      return false;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but HSwish has 1 output.";
+      MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but " << kernel_name << " has 1 output.";
+      return false;
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     input_size_ = 1;
@@ -76,6 +96,7 @@ class HSwishKernel : public GpuKernel {
   }
 
  private:
+  UnaryActivationType unary_activation_type_;
   size_t input_size_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
@@ -83,4 +104,4 @@ class HSwishKernel : public GpuKernel {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_HSWISH_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_UNARY_ACTIVATION_GPU_KERNEL_H_
