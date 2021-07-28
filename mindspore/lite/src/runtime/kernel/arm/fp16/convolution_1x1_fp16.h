@@ -39,7 +39,6 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int Eval() override;
 
  public:
   int RunOc(int task_id);
@@ -50,6 +49,7 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
   int InitConv1x1Param();
   int InitMatmulParam();
   int InitWeightBias();
+  void WeightPack();
 
  private:
   bool pre_trans_input_ = false;

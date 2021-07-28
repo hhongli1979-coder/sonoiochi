@@ -38,15 +38,18 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseCPUKernel {
         origin_bias_(origin_bias) {}
   ~ConvolutionWinogradFP16CPUKernel() override {
     if (trans_weight_ != nullptr) {
-      free(trans_weight_);
-      trans_weight_ = nullptr;
+      if (!op_parameter_->is_train_session_) {
+        free(trans_weight_);
+        trans_weight_ = nullptr;
+      } else {
+        trans_weight_ = nullptr;
+      }
     }
   }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int Eval() override;
   int RunImpl(int task_id);
   int InitWeightBias();
   int InitTmpBuffer();
@@ -73,6 +76,7 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseCPUKernel {
       col_buffer_ = nullptr;
     }
   }
+  int FilterWeight();
   int kernel_unit_ = 0;
   int input_unit_ = 0;
   int output_unit_;

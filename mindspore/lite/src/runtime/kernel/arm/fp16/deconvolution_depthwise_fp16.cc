@@ -28,8 +28,12 @@ DeconvolutionDepthwiseFp16CPUKernel::~DeconvolutionDepthwiseFp16CPUKernel() {
     sliding_ = nullptr;
   }
   if (packed_weight_ != nullptr) {
-    free(packed_weight_);
-    packed_weight_ = nullptr;
+    if (!op_parameter_->is_train_session_) {
+      free(packed_weight_);
+      packed_weight_ = nullptr;
+    } else {
+      packed_weight_ = nullptr;
+    }
   }
 }
 
@@ -77,13 +81,19 @@ int DeconvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
   MS_ASSERT(origin_weight != nullptr);
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
 
-  packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
+  if (op_parameter_->is_train_session_) {
+      set_workspace_size(weight_pack_size * sizeof(float16_t));
+  } else {
+    packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+    if (packed_weight_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc buffer failed.";
+      return RET_ERROR;
+    }
   }
-  PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
-                           weight_tensor->Batch());
+  if (!op_parameter_->is_train_session_) {
+    PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
+                            weight_tensor->Batch());
+  }
 
   bias_data_ = reinterpret_cast<float16_t *>(malloc(C8NUM * OC8 * sizeof(float16_t)));
   if (bias_data_ == nullptr) {
@@ -167,6 +177,14 @@ int DeconvolutionDepthwiseFp16CPUKernel::Run() {
   if (input_ptr == nullptr || output_ptr == nullptr) {
     MS_LOG(ERROR) << "Deconvolution depthwise Fp16 get null tensor data!";
     return RET_ERROR;
+  }
+
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
+    packed_weight_ = reinterpret_cast<float16_t *>(workspace());
+    PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
+                            weight_tensor->Batch());
   }
 
   if (need_align_) {
