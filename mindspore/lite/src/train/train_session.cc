@@ -168,14 +168,16 @@ int TrainSession::AllocTensors() {
     for (auto tensor : kernel->out_tensors()) {
       size_t size = tensor->Size();
       size_t offset = allocator.Malloc(size);
+      std::cout << "Malloc(" << size << ")=" << offset << "\n";
       offset_map[tensor] = offset;
-      ref_count[tensor] = tensor->ref_count();
+      ref_count[tensor] = tensor->init_ref_count();
     }
     for (auto tensor : kernel->in_tensors()) {
         if (tensor->category() == lite::Tensor::VAR) {
           int count = ref_count[tensor] - 1;
           ref_count[tensor] = count;
           if (count == 0) {
+            std::cout << "free(" << offset_map[tensor] << ")\n";
             allocator.Free(offset_map[tensor]);
           }
         }
