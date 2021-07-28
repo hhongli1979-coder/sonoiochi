@@ -26,16 +26,16 @@ namespace mindspore {
 template <typename T, typename F = Failure>
 class Try {
  public:
-  Try() : errorCode(Status::KOK) {}
+  Try() : errorCode(MindrtStatus::KOK) {}
 
-  Try(const T &t) {
-    data = Some(t);
-    errorCode = Status::KOK;
+  explicit Try(const T &t) {
+    data = Option<T>(Some(t));
+    errorCode = static_cast<Failure>(MindrtStatus::KOK);
   }
 
-  Try(const F &errCode) { errorCode = errCode; }
+  explicit Try(const F &errCode) { errorCode = errCode; }
 
-  virtual ~Try() {}
+  virtual ~Try() = default;
 
   bool IsOK() { return !IsError(); }
 
