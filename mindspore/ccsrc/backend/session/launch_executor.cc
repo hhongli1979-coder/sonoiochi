@@ -30,6 +30,7 @@ void LaunchExecutor::RunTask(const std::shared_ptr<Task> &task) {
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
     ready_tasks_.push(task);
+    MS_LOG(INFO) << "task pushed, ready_tasks_.size:" << ready_tasks_.size();
   }
   task_cond_var_.notify_all();
 }
@@ -46,9 +47,12 @@ void LaunchExecutor::WorkerLoop() {
     if (task->task_type_ == kExitTask) {
       return;
     }
+    MS_LOG(INFO) << "start task->Run";
     task->Run();
+    MS_LOG(INFO) << "end task->Run";
     ready_tasks_.pop();
     task_cond_var_.notify_all();
+    MS_LOG(INFO) << "loop end, ready_tasks_.size:" << ready_tasks_.size();
   }
 }
 

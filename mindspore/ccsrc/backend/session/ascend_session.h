@@ -32,6 +32,7 @@
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/session_factory.h"
 #include "backend/session/launch_executor.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
 
 namespace mindspore {
 namespace session {
@@ -85,10 +86,10 @@ class AscendSession : public SessionBasic {
   void HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
-  void RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+  void RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph, kernel::BuildContext *build_context = nullptr) const;
   void AssignStream(NotNull<KernelGraphPtr> kernel_graph) const;
-  void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
-  void BuildKernel(const std::vector<CNodePtr> &kernels) const;
+  void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph, kernel::BuildContext *build_context = nullptr) const;
+  void BuildKernel(const std::vector<CNodePtr> &kernels, kernel::BuildContext *build_context = nullptr) const;
   void BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void MemoryAlloc(KernelGraph *kernel_graph) const;
   void RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph) const;
@@ -144,7 +145,7 @@ class AscendSession : public SessionBasic {
   std::set<GraphId> built_graph_id_;
 
   std::thread thread_;
-  std::unordered_map<GraphInfo, std::future<void>> graph_build_future_;
+  std::unordered_map<GraphInfo, std::future<kernel::BuildContext>> graph_build_future_;
   std::shared_ptr<LaunchExecutor> launch_executor_;
 
   void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);

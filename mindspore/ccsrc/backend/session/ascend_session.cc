@@ -681,7 +681,11 @@ void AscendSession::RunOpImplAsync(const GraphInfo &graph_info, bool is_dynamic_
   auto iter = graph_build_future_.find(graph_info);
   if (iter != graph_build_future_.end()) {
     if (iter->second.valid()) {
-      iter->second.wait();
+      auto build_context = iter->second.get();
+      const auto &task_ids = build_context.task_ids();
+      for (auto task_id : task_ids) {
+        kernel::GlobalBuildManager::GetInstance().WaitForTask(task_id);
+      }
     }
   }
 
@@ -743,11 +747,13 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
 
   auto &graph = run_op_graphs_[graph_info];
   auto future = std::async(std::launch::async, [&]() {
+    kernel::BuildContext build_context;
     if (need_build) {
       // build kernel
-      RunOpAdjustKernel(graph);
-      BuildKernel(graph);
+      RunOpAdjustKernel(graph, &build_context);
+      BuildKernel(graph, &build_context);
     }
+    return build_context;
   });
   if (need_build) {
     auto iter = graph_build_future_.try_emplace(graph_info, std::move(future));
@@ -835,6 +841,13 @@ void AscendSession::GetOpInputStubTensors(const CNodePtr &cnode, const std::map<
   }
 }
 
+void WaitForBuildTaskFinish(const kernel::BuildContext &build_context) {
+  const auto &task_ids = build_context.task_ids();
+  for (auto task_id : task_ids) {
+    kernel::GlobalBuildManager::GetInstance().WaitForTask(task_id);
+  }
+}
+
 void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                                     const std::vector<tensor::TensorPtr> &graph_inputs,
                                     const std::map<KernelWithIndex, size_t> &cnode_refcount) {
@@ -877,16 +890,28 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
   InitRuntimeResource();
+  kernel::BuildContext build_context;
   // Compile all kernels parallel
-  BuildKernel(kernels);
+  BuildKernel(kernels, &build_context);
   // Some new kernel may be added after KernelBuildPreprocess, so collect and build kernels again
   kernels.clear();
+
+  // wait for BuildKernel Finish
+  WaitForBuildTaskFinish(build_context);
+  build_context.ClearTaskIds();
+  // BuildKernel Finish
+
   for (const auto &graph_item : single_op_graphs) {
     device::ascend::KernelBuildPreprocess(graph_item.first.get());
     const auto &execution_order = graph_item.first->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
-  BuildKernel(kernels);
+  BuildKernel(kernels, &build_context);
+
+  // Wait for BuildKernel Finish
+  WaitForBuildTaskFinish(build_context);
+  build_context.ClearTaskIds();
+
   // Record single op graphs in run_op_graphs_ so that these graphs can be reused in BuildOpImpl
   for (const auto &graph_item : single_op_graphs) {
     RunOpMemoryClear(graph_item.first.get());
@@ -992,12 +1017,21 @@ void AscendSession::AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_grap
   MS_LOG(INFO) << "Finish!";
 }
 
-void AscendSession::RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+void AscendSession::RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph,
+                                      kernel::BuildContext *build_context) const {
   MS_LOG(INFO) << "Start!";
   // RunOpHideNopNode(kernel_graph);
   // Insert CLearZero op
   // prepare for next step from json get atomic info
-  BuildKernel(kernel_graph);
+  BuildKernel(kernel_graph, build_context);
+
+  // Wait for TBE build finish
+  auto &task_ids = build_context->task_ids();
+  for (auto task_id : task_ids) {
+    kernel::GlobalBuildManager::GetInstance().WaitForTask(task_id);
+  }
+  build_context->ClearTaskIds();
+
   device::ascend::KernelBuildPreprocess(kernel_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
@@ -1008,15 +1042,16 @@ void AscendSession::AssignStream(NotNull<KernelGraphPtr> kernel_graph) const {
   MS_LOG(INFO) << "Finish!";
 }
 
-void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
-  BuildKernel(kernel_graph->execution_order());
+void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph,
+                                kernel::BuildContext *build_context) const {
+  BuildKernel(kernel_graph->execution_order(), build_context);
 }
 
-void AscendSession::BuildKernel(const std::vector<CNodePtr> &kernels) const {
+void AscendSession::BuildKernel(const std::vector<CNodePtr> &kernels, kernel::BuildContext *build_context) const {
   MS_LOG(INFO) << "Start!";
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
-  auto ret = device::ascend::KernelBuild(kernels);
+  auto ret = device::ascend::KernelBuild(kernels, build_context);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }

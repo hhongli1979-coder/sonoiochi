@@ -69,7 +69,7 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   return kernel_mod_ptr;
 }
 
-static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
+static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels, kernel::BuildContext *build_context = nullptr) {
   std::vector<AnfNodePtr> tbe_nodes;
   std::vector<AnfNodePtr> akg_nodes;
   std::vector<AnfNodePtr> other_nodes;
@@ -96,7 +96,13 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
       }
     }
   }
-  bool tbe_ret = kernel::TbeOpParallelBuild(tbe_nodes);
+  bool tbe_ret;
+  if (build_context == nullptr) {
+    tbe_ret = kernel::TbeOpParallelBuild(tbe_nodes);
+  } else {
+    tbe_ret = kernel::GlobalBuildManager::GetInstance().AddTask(tbe_nodes, build_context);
+  }
+
   kernel::AkgAscendKernelBuilder akg_ascend_kernel_builder;
   bool akg_ret = akg_ascend_kernel_builder.AkgKernelParallelBuild(akg_nodes);
   auto bin_map = kernel::tbe::KernelMeta::GetInstance();
@@ -257,9 +263,9 @@ static bool IsAtomicNode(const CNodePtr &kernel_node) {
   return !(workspace_indexs.empty() && output_indexs.empty());
 }
 
-bool KernelBuild(const std::vector<CNodePtr> &kernels) {
+bool KernelBuild(const std::vector<CNodePtr> &kernels, kernel::BuildContext *build_context) {
   TbeUtils::LoadCache();
-  return device::ascend::KernelBuildParallelCompile(kernels);
+  return device::ascend::KernelBuildParallelCompile(kernels, build_context);
 }
 
 std::map<AnfNodePtr, std::vector<size_t>> GetCommunicationOpInputInfo(
