@@ -17,8 +17,22 @@ import numpy as np
 from mindspore import Tensor
 from mindspore.common import dtype
 from mindspore.nn.parallel import MultiHeadAttention, FeedForward, TransformerEncoderLayer, TransformerEncoder, \
-    TransformerDecoder, TransformerDecoderLayer, Transformer
+    TransformerDecoder, TransformerDecoderLayer, Transformer, LayerNorm, Dropout
 from mindspore.common.api import _executor
+
+
+def test_layernorm():
+    model = LayerNorm(normalized_shape=(1024,))
+
+    encoder_input_value = Tensor(np.ones((2, 1024)), dtype.float32)
+    _executor.compile(model, encoder_input_value)
+
+
+def test_dropout():
+    model = Dropout(keep_prob=0.1)
+
+    encoder_input_value = Tensor(np.ones((2, 1024)), dtype.float32)
+    _executor.compile(model, encoder_input_value)
 
 
 def test_transformer_encoder_only():
