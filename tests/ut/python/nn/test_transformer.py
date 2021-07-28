@@ -25,9 +25,7 @@ def test_transformer_encoder_only():
     model = Transformer(encoder_layers=2,
                         decoder_layers=0,
                         hidden_size=64,
-                        ffn_hidden_size=64,
-                        src_seq_length=16,
-                        tgt_seq_length=32)
+                        ffn_hidden_size=64)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
     encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), dtype.float16)
@@ -39,9 +37,7 @@ def test_encoder_and_decoder():
     model = Transformer(encoder_layers=1,
                         decoder_layers=2,
                         hidden_size=64,
-                        ffn_hidden_size=64,
-                        src_seq_length=20,
-                        tgt_seq_length=20)
+                        ffn_hidden_size=64)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
     encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), dtype.float16)
@@ -60,7 +56,6 @@ def test_transformer_encoder():
     model = TransformerEncoder(num_layers=2,
                                hidden_size=8,
                                ffn_hidden_size=64,
-                               seq_length=16,
                                num_heads=2)
 
     encoder_input_value = Tensor(np.ones((2, 16, 8)), dtype.float32)
@@ -84,7 +79,7 @@ def test_transformer_encoder_layer():
 
 
 def test_transformer_encoder_layer_post_ture():
-    model = TransformerEncoderLayer(hidden_size=8, ffn_hidden_size=64, seq_length=16,
+    model = TransformerEncoderLayer(hidden_size=8, ffn_hidden_size=64,
                                     num_heads=2, post_layernorm_residual=True)
 
     encoder_input_value = Tensor(np.ones((2, 16, 8)), dtype.float32)
@@ -99,8 +94,7 @@ def test_transformer_decoder():
     model = TransformerDecoder(num_layers=1,
                                hidden_size=64,
                                ffn_hidden_size=64,
-                               num_heads=2,
-                               seq_length=10)
+                               num_heads=2)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
 
@@ -117,8 +111,7 @@ def test_transformer_decoder_layer():
     model = TransformerDecoderLayer(
         hidden_size=64,
         ffn_hidden_size=64,
-        num_heads=2,
-        seq_length=10)
+        num_heads=2)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
 
