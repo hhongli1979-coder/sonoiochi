@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,8 +29,10 @@ AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  auto inputs_type = input_args[0]->BuildType()->cast<TuplePtr>()->elements();
-  auto inputs_shape = input_args[0]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
+  const int kZeroIndex = 0;
+  MS_EXCEPTION_IF_NULL(input_args[kZeroIndex]);
+  auto inputs_type = input_args[kZeroIndex]->BuildType()->cast<TuplePtr>()->elements();
+  auto inputs_shape = input_args[kZeroIndex]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
   std::map<std::string, TypePtr> args;
   for (size_t i = 0; i != inputs_type.size(); i++) {
     args.insert({"input[" + std::to_string(i) + "]", inputs_type[i]});

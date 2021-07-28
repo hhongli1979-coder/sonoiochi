@@ -597,8 +597,8 @@ def set_context(**kwargs):
         profiling_options (str): Set profiling collection options, operators can profiling data here.
             The values of profiling collection options are as follows, supporting the collection of multiple data.
 
-            - output: the saving the path of the profiling collection result file. The directory spectified by this
-              parameter needs to be created in advance on the training environment (container or host side) and ensure
+            - output: the saving path of the profiling collection result. The directory specified by this
+              parameter needs to be created in advance in the training environment (container or host side) and ensure
               that the running user configured during installation has read and write permissions.It supports the
               configuration of absolute or relative paths(relative to the current path when executing the command line).
               The absolute path configuration starts with '/', for example:/home/data/output.
@@ -651,7 +651,7 @@ def set_context(**kwargs):
             RL: rl_tune;
             GA: ga_tune;
             RL,GA: rl_tune/ga_tune(Automatic selection).
-            - rl_tune: Reinforecement Learning tune.
+            - rl_tune: Reinforcement Learning tune.
             - ga_tune: Genetic Algorithm tune.
         grad_for_scalar (bool): Whether to get gradient for scalar. If set, the gradient of scalar input parameter
             can be calculated. Now, only part of the scalar operators support this calculation. Default: False.

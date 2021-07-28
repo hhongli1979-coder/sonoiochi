@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,7 +37,9 @@ AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   auto infer_shape = std::make_shared<abstract::Shape>(x_shape);
 
   // Infer Type
-  auto dtype = input_args[0]->BuildType();
+  const int kZeroIndex = 0;
+  MS_EXCEPTION_IF_NULL(kZeroIndex);
+  auto dtype = input_args[kZeroIndex]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32};
   auto infered_type = CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);
 

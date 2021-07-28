@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -146,6 +146,7 @@ class OpAdapter : public BaseOpAdapter {
     OperatorPtr op = nullptr;
     // There are duplicate names in ANF graph, do not assign ANF node name to GE
     // GE will generate unique name automatically
+    MS_EXCEPTION_IF_NULL(anf);
     if (anf != nullptr && anf->fullname_with_scope() != "") {
       MS_LOG(DEBUG) << anf->fullname_with_scope();
       op = std::make_shared<OpType>(anf->fullname_with_scope());

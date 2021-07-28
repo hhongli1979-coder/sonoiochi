@@ -42,6 +42,9 @@ AbstractBasePtr SigmoidCrossEntropyWithLogitsInfer(const abstract::AnalysisEngin
   const std::set<TypePtr> valid_types = {kBool,   kInt,    kInt8,   kInt16, kInt32,   kInt64,   kUInt,    kUInt8,
                                          kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64};
   std::map<std::string, TypePtr> args;
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   args.emplace("x_type", input_args[0]->BuildType());
   args.emplace("y_type", input_args[1]->BuildType());
   auto x_type = CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
