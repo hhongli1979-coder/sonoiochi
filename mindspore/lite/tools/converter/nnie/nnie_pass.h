@@ -85,8 +85,6 @@ class NniePass : public Pass {
   STATUS PrepareGraph(const FuncGraphPtr &func_graph);
 
   STATUS ModifyGraphInputs(const FuncGraphPtr &func_graph);
-  static STATUS AdjustFormatAndWeight(const FuncGraphPtr &func_graph);
-  STATUS ResetFormatAndWeight(const FuncGraphPtr &func_graph);
 
  private:
   std::string config_file_;
@@ -97,6 +95,13 @@ class NniePass : public Pass {
   std::map<AnfNodePtr, int32_t> node_subgraph_map_;
   std::map<AnfNodePtr, AnfNodePtr> replaced_node_map_;
   std::map<std::string, AnfNodePtr> outname_node_map_;
+};
+
+class NnieDumpGraph : public Pass {
+ public:
+  NnieDumpGraph() : Pass("NnieDumpGraph") {}
+  ~NnieDumpGraph() override = default;
+  bool Run(const FuncGraphPtr &func_graph) override;
 };
 }  // namespace opt
 }  // namespace mindspore

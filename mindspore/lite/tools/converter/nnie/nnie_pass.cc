@@ -28,8 +28,6 @@
 #include "./nnie_inplace_fusion_pass.h"
 #include "./mindir_to_wk_pass.h"
 #include "deparser/caffe_node_deparser.h"
-#include "./unify_format_to_caffe_pass.h"
-#include "./conv_weight_to_caffe_pass.h"
 #include "./dump_graph.h"
 #include "./pass_registry.h"
 #include "./ops_def.h"
@@ -1238,44 +1236,10 @@ STATUS NniePass::ModifyGraphInputs(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS NniePass::AdjustFormatAndWeight(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
-  auto format_adjust_pass = std::make_shared<opt::UnifyFormatToCaffe>();
-  auto weight_adjust_pass = std::make_shared<opt::ConvWeightToCaffe>();
-  if (!format_adjust_pass->Run(func_graph)) {
-    MS_LOG(ERROR) << "unify format failed.";
-    return RET_ERROR;
-  }
-  if (!weight_adjust_pass->Run(func_graph)) {
-    MS_LOG(ERROR) << "unify weight failed.";
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
-
-STATUS NniePass::ResetFormatAndWeight(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
-  auto format_reset = std::make_shared<lite::InsertTranspose>();
-  auto weight_adjust_pass = std::make_shared<opt::ConvWeightToCaffe>();
-  if (!format_reset->Run(func_graph)) {
-    MS_LOG(ERROR) << "reset format failed.";
-    return RET_ERROR;
-  }
-  if (!weight_adjust_pass->RunReset(func_graph)) {
-    MS_LOG(ERROR) << "reset weight failed.";
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
-
 bool NniePass::Run(const FuncGraphPtr &func_graph) {
   // prepare
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func_graph is nullptr";
-    return false;
-  }
-  if (mindspore::lite::DumpGraph(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "export ms model failed.";
     return false;
   }
   manager_ = Manage(func_graph, true);
@@ -1289,10 +1253,6 @@ bool NniePass::Run(const FuncGraphPtr &func_graph) {
     this->config_file_ = "./nnie.cfg";
   } else {
     this->config_file_ = std::string(nnie_config_path);
-  }
-  if (AdjustFormatAndWeight(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "adjust format and weight failed.";
-    return false;
   }
 
   // prepare graph for NNIE mapper
@@ -1310,13 +1270,26 @@ bool NniePass::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "modify graph inputs failed";
     return false;
   }
-  if (ResetFormatAndWeight(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "reset graph failed.";
+  return true;
+}
+
+bool NnieDumpGraph::Run(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "func_graph is nullptr";
+    return false;
+  }
+  if (mindspore::lite::DumpGraph(func_graph) != RET_OK) {
+    MS_LOG(ERROR) << "export ms model failed.";
     return false;
   }
   return true;
 }
 
-REG_PASS(POSITION_BEGIN, NniePass)
+REG_PASS(NnieDumpGraph, NnieDumpGraph)
+REG_PASS(NniePass, NniePass)
+std::vector<std::string> assigned = {
+  "NnieDumpGraph",         "ConvWeightToKCHW", "ToNCHWFormat",     "DeleteRedundantTranspose",
+  "DecreaseTransposeAlgo", "NniePass",         "ConvWeightToKHWC", "ToNHWCFormat"};
+REG_SCHEDULED_PASS(POSITION_BEGIN, assigned)
 }  // namespace opt
 }  // namespace mindspore
