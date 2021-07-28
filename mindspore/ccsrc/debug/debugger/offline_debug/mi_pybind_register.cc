@@ -46,7 +46,8 @@ PYBIND11_MODULE(_mindspore_offline_debug, m) {
     .def("get_parameters", &watchpoint_hit_t::get_parameters)
     .def("get_error_code", &watchpoint_hit_t::get_error_code)
     .def("get_rank_id", &watchpoint_hit_t::get_rank_id)
-    .def("get_root_graph_id", &watchpoint_hit_t::get_root_graph_id);
+    .def("get_root_graph_id", &watchpoint_hit_t::get_root_graph_id)
+    .def("get_graph_name", &watchpoint_hit_t::get_graph_name);
 
   py::class_<tensor_info_t>(m, "tensor_info")
     .def(py::init<std::string, uint32_t, uint32_t, uint32_t, uint32_t, bool, std::string>())

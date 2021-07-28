@@ -199,7 +199,7 @@ def check_watchpoint_hit_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [name, slot, condition, watchpoint_id,
-         parameters, error_code, rank_id, root_graph_id], _ = parse_user_args(method, *args, **kwargs)
+         parameters, error_code, rank_id, root_graph_id, graph_name], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(name, (str,), "name")
         check_uint32(slot, "slot")
@@ -210,6 +210,7 @@ def check_watchpoint_hit_init(method):
         type_check(error_code, (int,), "error_code")
         check_uint32(rank_id, "rank_id")
         check_uint32(root_graph_id, "root_graph_id")
+        type_check(graph_name, (str,), "graph_name")
 
         return method(self, *args, **kwargs)
 

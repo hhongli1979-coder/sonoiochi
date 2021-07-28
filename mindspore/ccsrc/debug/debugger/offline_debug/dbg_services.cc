@@ -214,6 +214,7 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
     MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t error_code " << hit.error_code;
     MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t rank_id " << hit.rank_id;
     MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t root_graph_id " << hit.root_graph_id;
+    MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t graph_name " << hit.graph_name;
 
     for (auto const &parameter_i : api_parameter_vector) {
       MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t parameter name " << parameter_i.name;

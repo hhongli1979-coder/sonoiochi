@@ -225,6 +225,7 @@ class DbgServices():
             error_code = watchpoint.get_error_code()
             rank_id = watchpoint.get_rank_id()
             root_graph_id = watchpoint.get_root_graph_id()
+            graph_name = watchpoint.get_graph_name()
             param_list = []
             for param in parameters:
                 p_name = param.get_name()
@@ -234,7 +235,7 @@ class DbgServices():
                 actual_value = param.get_actual_value()
                 param_list.append(Parameter(p_name, disabled, value, hit, actual_value))
             watchpoint_hit_list.append(WatchpointHit(name, slot, condition, watchpoint_id,
-                                                     param_list, error_code, rank_id, root_graph_id))
+                                                     param_list, error_code, rank_id, root_graph_id, graph_name))
         return watchpoint_hit_list
 
     @check_initialize_done
@@ -407,6 +408,9 @@ class TensorInfo():
         """
 
         return self.instance.get_root_graph_id()
+    @property
+    def graph_name(self):
+        return self.instance.get_graph_name()
 
     @property
     def is_output(self):
@@ -555,12 +559,12 @@ class WatchpointHit():
     """
 
     @check_watchpoint_hit_init
-    def __init__(self, name, slot, condition, watchpoint_id, parameters, error_code, rank_id, root_graph_id):
+    def __init__(self, name, slot, condition, watchpoint_id, parameters, error_code, rank_id, root_graph_id, graph_name):
         parameter_list_inst = []
         for elem in parameters:
             parameter_list_inst.append(elem.instance)
         self.instance = cds.watchpoint_hit(name, slot, condition, watchpoint_id,
-                                           parameter_list_inst, error_code, rank_id, root_graph_id)
+                                           parameter_list_inst, error_code, rank_id, root_graph_id, graph_name)
 
     @property
     def name(self):
@@ -754,6 +758,10 @@ class WatchpointHit():
         """
 
         return self.instance.get_root_graph_id()
+
+    @property
+    def graph_name(self):
+        return self.instance.get_graph_name()
 
 class Parameter():
     """

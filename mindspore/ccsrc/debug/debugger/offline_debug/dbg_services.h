@@ -66,6 +66,7 @@ struct watchpoint_hit_t {
   const int32_t get_error_code() const { return error_code; }
   const uint32_t get_rank_id() const { return rank_id; }
   const uint32_t get_root_graph_id() const { return root_graph_id; }
+  const std::string get_graph_name() const { return graph_name; }
   std::string name;
   uint32_t slot;
   int condition;
@@ -93,7 +94,7 @@ struct tensor_info_t {
   const uint32_t get_rank_id() const { return rank_id; }
   const uint32_t get_root_graph_id() const { return root_graph_id; }
   const bool get_is_output() const { return is_output; }
-  const std::string get_graph_name() const{ return graph_name;}
+  const std::string get_graph_name() const { return graph_name; }
   std::string node_name;
   uint32_t slot;
   uint32_t iteration;

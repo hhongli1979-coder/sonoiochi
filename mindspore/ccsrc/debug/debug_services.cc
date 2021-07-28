@@ -209,8 +209,9 @@ void DebugServices::CheckWatchpointsForTensor(
   const std::vector<std::string> &async_file_pool, partitioned_numbers *chunk_exec_orders,
   std::vector<std::shared_ptr<TensorData>> *tensor_list, int begin, int end, int chunk_id, const bool init_dbg_suspend,
   const bool step_end, const bool recheck, partitioned_id *chunk_device_id, partitioned_id *chunk_root_graph_id,
-  std::vector<uint64_t> *chunk_tensor_byte_size, std::vector<unsigned int> *device_id,
-  std::vector<unsigned int> *root_graph_id) {
+  partitioned_names *chunk_graph_name, std::vector<uint64_t> *chunk_tensor_byte_size,
+  std::vector<unsigned int> *device_id, std::vector<unsigned int> *root_graph_id,
+  std::vector<std::string> *graph_name) {
   for (int i = begin; i < end; i++) {
     auto &tensor = (*tensor_list)[i];
 #ifdef OFFLINE_DBG_MODE
@@ -228,6 +229,10 @@ void DebugServices::CheckWatchpointsForTensor(
     }
 #endif
     const auto tensor_name = tensor->GetName();
+    MS_LOG(INFO) << "tensor name is: " << tensor_name;
+    if (graph_name != nullptr) {
+      MS_LOG(INFO) << "tensor kernel graph name is here: " << tensor->GetGraphName();
+    }
     const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
     const auto tensor_slot = std::to_string(tensor->GetSlot());
     // no elements to analyze
@@ -283,6 +288,10 @@ void DebugServices::CheckWatchpointsForTensor(
         if (root_graph_id != nullptr) {
           (*chunk_root_graph_id)[chunk_id].push_back(tensor->GetRootGraphId());
         }
+        if (graph_name != nullptr) {
+          MS_LOG(INFO) << "kernel graph name is: " << tensor->GetGraphName();
+          (*chunk_graph_name)[chunk_id].push_back(tensor->GetGraphName());
+        }
         (*chunk_parameters)[chunk_id].push_back(parameter_list);
         (*chunk_error_codes)[chunk_id].push_back(error_code);
       }
@@ -333,6 +342,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
   partitioned_error_code chunk_error_codes(max_thread_num);
   partitioned_id chunk_device_id(max_thread_num);
   partitioned_id chunk_root_graph_id(max_thread_num);
+  partitioned_names chunk_graph_name(max_thread_num);
   std::vector<uint64_t> chunk_tensor_byte_size(max_thread_num, 0);
 
   std::vector<std::future<void>> tensor_future_vec;
@@ -344,11 +354,11 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       end++;
       remainder--;
     }
-    tensor_future_vec.push_back(
-      std::async(std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, &chunk_names, &chunk_slots,
-                 &chunk_conditions, &chunk_watchpoint_id, &chunk_parameters, &chunk_error_codes, op_overflows,
-                 async_file_pool, &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end, recheck,
-                 &chunk_device_id, &chunk_root_graph_id, &chunk_tensor_byte_size, device_id, root_graph_id));
+    tensor_future_vec.push_back(std::async(
+      std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, &chunk_names, &chunk_slots,
+      &chunk_conditions, &chunk_watchpoint_id, &chunk_parameters, &chunk_error_codes, op_overflows, async_file_pool,
+      &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end, recheck, &chunk_device_id,
+      &chunk_root_graph_id, &chunk_graph_name, &chunk_tensor_byte_size, device_id, root_graph_id, graph_name));
     begin = end;
   }
   for (unsigned int i = 0; i < tensor_future_vec.size(); i++) {
@@ -370,6 +380,9 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       if (root_graph_id != nullptr) {
         root_graph_id->insert(root_graph_id->begin() + position, chunk_root_graph_id[i][j]);
       }
+      if (graph_name != nullptr) {
+        graph_name->insert(graph_name->begin() + position, chunk_graph_name[i][j]);
+      }
       parameters->insert(parameters->begin() + position, chunk_parameters[i][j]);
       error_codes->insert(error_codes->begin() + position, chunk_error_codes[i][j]);
     }
@@ -383,6 +396,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
     std::vector<int32_t>().swap(chunk_error_codes[i]);
     std::vector<unsigned int>().swap(chunk_device_id[i]);
     std::vector<unsigned int>().swap(chunk_root_graph_id[i]);
+    std::vector<std::string>().swap(chunk_graph_name[i]);
     tensor_list_byte_size += chunk_tensor_byte_size[i];
   }
   auto t2 = std::chrono::high_resolution_clock::now();
