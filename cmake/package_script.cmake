@@ -113,9 +113,11 @@ file(GLOB DEBUG_SYM_FILE
     ${MS_PACK_ROOT_DIR}/mindspore/lib/*.sym
 )
 
-file(MAKE_DIRECTORY ${MS_ROOT_DIR}/debug_info)
-file(COPY ${DEBUG_SYM_FILE} DESTINATION ${MS_ROOT_DIR}/debug_info)
-file(REMOVE_RECURSE ${DEBUG_SYM_FILE})
+if(CPACK_ENABLE_SYM_FILE)
+    file(MAKE_DIRECTORY ${MS_ROOT_DIR}/debug_info)
+    file(COPY ${DEBUG_SYM_FILE} DESTINATION ${MS_ROOT_DIR}/debug_info)
+    file(REMOVE_RECURSE ${DEBUG_SYM_FILE})
+endif()
 
 execute_process(
     COMMAND ${PYTHON} ${MS_ROOT_DIR}/setup.py "bdist_wheel"
