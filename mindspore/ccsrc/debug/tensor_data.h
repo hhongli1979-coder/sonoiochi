@@ -230,6 +230,8 @@ class TensorData {
 
   std::string GetGraphName() { return graph_name; }
 
+  void SetGraphName(std::string graph_name) { this->graph_name = graph_name; }
+
   void SetIsOutput(bool is_output) { this->is_output = is_output; }
 
   void ConvertMsToDbgType(uint32_t type) {

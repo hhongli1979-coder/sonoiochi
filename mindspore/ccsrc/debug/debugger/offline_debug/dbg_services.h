@@ -48,7 +48,7 @@ struct parameter_t {
 struct watchpoint_hit_t {
   watchpoint_hit_t(const std::string &name, uint32_t slot, int condition, uint32_t watchpoint_id,
                    const std::vector<parameter_t> &parameters, int32_t error_code, uint32_t rank_id,
-                   uint32_t root_graph_id)
+                   uint32_t root_graph_id, const std::string graph_name)
       : name(name),
         slot(slot),
         condition(condition),
@@ -56,7 +56,8 @@ struct watchpoint_hit_t {
         parameters(parameters),
         error_code(error_code),
         rank_id(rank_id),
-        root_graph_id(root_graph_id) {}
+        root_graph_id(root_graph_id),
+        graph_name(graph_name) {}
   const std::string get_name() const { return name; }
   const uint32_t get_slot() const { return slot; }
   const int get_condition() const { return condition; }
@@ -73,6 +74,7 @@ struct watchpoint_hit_t {
   int32_t error_code;
   uint32_t rank_id;
   uint32_t root_graph_id;
+  std::string graph_name;
 };
 
 struct tensor_info_t {

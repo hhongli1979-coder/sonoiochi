@@ -116,11 +116,19 @@ int32_t DbgServices::AddWatchpoint(
   std::vector<std::tuple<std::string, std::vector<uint32_t>>> check_node_device_list;
   std::vector<std::tuple<std::string, std::vector<uint32_t>>> check_node_graph_list;
   std::vector<DebugServices::parameter_t> parameter_list_backend;
+  // List of kernel graph names in string
+  std::vector<std::tuple<std::string, std::string>> check_node_graph_name_list;
 
   std::transform(check_nodes.begin(), check_nodes.end(), std::back_inserter(check_node_list),
                  [](auto &node) -> std::tuple<std::string, bool> {
                    auto attr_map = node.second;
                    return std::make_tuple(node.first, std::get<bool>(attr_map["is_output"]));
+                 });
+
+  std::transform(check_nodes.begin(), check_nodes.end(), std::back_inserter(check_node_graph_name_list),
+                 [](auto &node) -> std::tuple<std::string, std::string> {
+                   auto attr_map = node.second;
+                   return std::make_tuple(node.first, std::get<std::string>(attr_map["graph_name"]));
                  });
 
   std::transform(check_nodes.begin(), check_nodes.end(), std::back_inserter(check_node_device_list),
@@ -153,7 +161,7 @@ int32_t DbgServices::AddWatchpoint(
     });
 
   debug_services->AddWatchpoint(id, watch_condition, 0, check_node_list, parameter_list_backend,
-                                &check_node_device_list, &check_node_graph_list);
+                                &check_node_device_list, &check_node_graph_list, &check_node_graph_name_list);
   MS_LOG(INFO) << "cpp end";
   return 0;
 }
@@ -176,6 +184,7 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
   std::vector<int32_t> error_codes;
   std::vector<unsigned int> rank_id;
   std::vector<unsigned int> root_graph_id;
+  std::vector<std::string> graph_name;
 
   std::vector<std::shared_ptr<TensorData>> tensor_list;
   std::vector<std::string> file_paths;
@@ -185,7 +194,8 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
   tensor_list = debug_services->ReadNeededDumpedTensors(iteration, &file_paths);
 
   debug_services->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                   file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id);
+                                   file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id,
+                                   &graph_name);
 
   std::vector<watchpoint_hit_t> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
@@ -196,7 +206,7 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
       api_parameter_vector.push_back(api_parameter);
     }
     watchpoint_hit_t hit(name[i], std::stoi(slot[i]), condition[i], watchpoint_id[i], api_parameter_vector,
-                         error_codes[i], rank_id[i], root_graph_id[i]);
+                         error_codes[i], rank_id[i], root_graph_id[i], graph_name[i]);
 
     MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t name " << hit.name;
     MS_LOG(INFO) << "cpp DbgServices watchpoint_hit_t slot " << hit.slot;
@@ -230,11 +240,13 @@ unsigned int GetTensorSlot(tensor_info_t info) { return info.slot; }
 
 bool GetTensorIsOutput(tensor_info_t info) { return info.is_output; }
 
+std::string GetTensorGraphName(tensor_info_t info) { return info.graph_name; }
+
 std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
   for (auto i : info) {
     MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration "
-                 << i.iteration << ", rank_id " << i.rank_id << ", root_graph_id " << i.root_graph_id << ", is_output "
-                 << i.is_output;
+                 << i.iteration << ", rank_id " << i.rank_id << ", root_graph_id " << i.root_graph_id << ", graph_name"
+                 << i.graph_name << ", is_output " << i.is_output;
   }
   std::vector<std::string> backend_name;
   std::vector<unsigned int> rank_id;
@@ -244,6 +256,7 @@ std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> i
   std::vector<std::shared_ptr<TensorData>> result_list;
   std::vector<tensor_data_t> tensors_read;
   std::vector<bool> is_output;
+  std::vector<std::string> graph_name;
 
   std::transform(info.begin(), info.end(), std::back_inserter(backend_name), GetTensorFullName);
   std::transform(info.begin(), info.end(), std::back_inserter(slot), GetTensorSlot);
@@ -251,6 +264,7 @@ std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> i
   std::transform(info.begin(), info.end(), std::back_inserter(root_graph_id), GetTensorRootGraphId);
   std::transform(info.begin(), info.end(), std::back_inserter(iteration), GetTensorIteration);
   std::transform(info.begin(), info.end(), std::back_inserter(is_output), GetTensorIsOutput);
+  std::transform(info.begin(), info.end(), std::back_inserter(graph_name), GetTensorGraphName); 
 
   MS_LOG(INFO) << "cpp before";
   std::vector<std::string> file_paths;
@@ -259,7 +273,7 @@ std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> i
   if (!debug_services->GetSyncMode()) {
     debug_services->ConvertReadTensors(backend_name, slot, rank_id, iteration, root_graph_id, &file_paths);
   }
-  debug_services->ReadDumpedTensor(backend_name, slot, rank_id, iteration, root_graph_id, is_output, file_paths,
+  debug_services->ReadDumpedTensor(backend_name, slot, rank_id, iteration, root_graph_id, graph_name, is_output, file_paths,
                                    &result_list);
   auto t2 = std::chrono::high_resolution_clock::now();
   /* Getting number of milliseconds as a double. */

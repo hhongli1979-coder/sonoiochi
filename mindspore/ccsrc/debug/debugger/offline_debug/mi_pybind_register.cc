@@ -38,7 +38,7 @@ PYBIND11_MODULE(_mindspore_offline_debug, m) {
     .def("get_actual_value", &parameter_t::get_actual_value);
 
   py::class_<watchpoint_hit_t>(m, "watchpoint_hit")
-    .def(py::init<std::string, uint32_t, int, uint32_t, std::vector<parameter_t>, int32_t, uint32_t, uint32_t>())
+    .def(py::init<std::string, uint32_t, int, uint32_t, std::vector<parameter_t>, int32_t, uint32_t, uint32_t,std::string>())
     .def("get_name", &watchpoint_hit_t::get_name)
     .def("get_slot", &watchpoint_hit_t::get_slot)
     .def("get_condition", &watchpoint_hit_t::get_condition)

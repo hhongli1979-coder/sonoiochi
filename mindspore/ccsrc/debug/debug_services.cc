@@ -52,7 +52,8 @@ void DebugServices::AddWatchpoint(
   unsigned int id, unsigned int watch_condition, float parameter,
   const std::vector<std::tuple<std::string, bool>> &check_node_list, const std::vector<parameter_t> &parameter_list,
   const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list,
-  const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_graph_list) {
+  const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_graph_list,
+  const std::vector<std::tuple<std::string, std::string>> *check_node_graph_name_list) {
   std::lock_guard<std::mutex> lg(lock_);
 
   watchpoint_t watchpoint_item;
@@ -65,6 +66,9 @@ void DebugServices::AddWatchpoint(
   }
   if (check_node_graph_list != nullptr) {
     watchpoint_item.check_node_graph_list = *check_node_graph_list;
+  }
+  if (check_node_graph_name_list != nullptr) {
+    watchpoint_item.check_node_graph_name_list = *check_node_graph_name_list;
   }
   watchpoint_item.parameter_list = parameter_list;
   watchpoint_table[id] = watchpoint_item;
@@ -138,11 +142,11 @@ void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bo
                          std::vector<unsigned int>{tensor->GetRootGraphId()}, &file_paths);
     }
     std::vector<std::shared_ptr<TensorData>> result_list_prev;
-    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
-                     std::vector<unsigned int>{tensor->GetDeviceId()},
-                     std::vector<unsigned int>{tensor->GetIteration() - 1},
-                     std::vector<unsigned int>{tensor->GetRootGraphId()}, std::vector<bool>{tensor->GetIsOutput()},
-                     file_paths, &result_list_prev);
+    ReadDumpedTensor(
+      std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
+      std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned int>{tensor->GetIteration() - 1},
+      std::vector<unsigned int>{tensor->GetRootGraphId()}, std::vector<std::string>{tensor->GetGraphName()},
+      std::vector<bool>{tensor->GetIsOutput()}, file_paths, &result_list_prev);
     tensor_prev = result_list_prev[0];
     if (!tensor_prev->GetByteSize()) {
       tensor_prev.reset();
@@ -212,11 +216,11 @@ void DebugServices::CheckWatchpointsForTensor(
 #ifdef OFFLINE_DBG_MODE
     // read data in offline mode
     std::vector<std::shared_ptr<TensorData>> result_list;
-    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
-                     std::vector<unsigned int>{tensor->GetDeviceId()},
-                     std::vector<unsigned int>{tensor->GetIteration()},
-                     std::vector<unsigned int>{tensor->GetRootGraphId()}, std::vector<bool>{tensor->GetIsOutput()},
-                     async_file_pool, &result_list);
+    ReadDumpedTensor(
+      std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
+      std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned int>{tensor->GetIteration()},
+      std::vector<unsigned int>{tensor->GetRootGraphId()}, std::vector<std::string>{tensor->GetGraphName()},
+      std::vector<bool>{tensor->GetIsOutput()}, async_file_pool, &result_list);
     tensor = result_list[0];
     if (!tensor->GetByteSize()) {
       tensor.reset();
@@ -298,7 +302,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
                                      const std::vector<std::string> &async_file_pool,
                                      std::vector<std::shared_ptr<TensorData>> *tensor_list, const bool init_dbg_suspend,
                                      const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
-                                     std::vector<unsigned int> *root_graph_id) {
+                                     std::vector<unsigned int> *root_graph_id, std::vector<std::string> *graph_name) {
   std::lock_guard<std::mutex> lg(lock_);
   auto t1 = std::chrono::high_resolution_clock::now();
   if (watchpoint_table.empty()) return;
@@ -577,9 +581,9 @@ void DebugServices::ConvertReadTensors(std::vector<std::string> backend_name, st
   ConvertToHostFormat(dir_to_files_map, result_list);
 }
 
-void DebugServices::ConvertWatchPointNodes(const std::vector<std::tuple<std::string, std::string>> &proto_dump,
-                                           const std::string &specific_dump_dir,
-                                           std::vector<std::string> *result_list) {
+void DebugServices::ConvertWatchPointNodes(
+  const std::vector<std::tuple<std::string, std::string, std::string>> &proto_dump,
+  const std::string &specific_dump_dir, std::vector<std::string> *result_list) {
   std::string file_format = "npy";
   std::map<std::string, std::vector<std::string>> dir_to_files_map;
   for (const auto &node : proto_dump) {
@@ -615,10 +619,10 @@ void DebugServices::ConvertWatchPointNodes(const std::vector<std::tuple<std::str
   ConvertToHostFormat(dir_to_files_map, result_list);
 }
 
-void DebugServices::GetTensorDataInfoAsync(const std::vector<std::tuple<std::string, std::string>> &proto_dump,
-                                           const std::string &specific_dump_dir, uint32_t iteration, uint32_t device_id,
-                                           uint32_t root_graph_id, const std::vector<std::string> &async_file_pool,
-                                           std::vector<std::shared_ptr<TensorData>> *tensor_list) {
+void DebugServices::GetTensorDataInfoAsync(
+  const std::vector<std::tuple<std::string, std::string, std::string>> &proto_dump,
+  const std::string &specific_dump_dir, uint32_t iteration, uint32_t device_id, uint32_t root_graph_id,
+  const std::vector<std::string> &async_file_pool, std::vector<std::shared_ptr<TensorData>> *tensor_list) {
   for (auto &node : proto_dump) {
     std::vector<size_t> slot_list;
     std::string dump_style_name = std::get<1>(node);
@@ -663,9 +667,10 @@ void DebugServices::GetTensorDataInfoAsync(const std::vector<std::tuple<std::str
 
 void DebugServices::AddToTensorData(const std::string &backend_name, const std::size_t slot,
                                     const unsigned int iteration, const unsigned int device_id,
-                                    const unsigned int root_graph_id, const bool is_output, const std::size_t data_size,
-                                    const std::string &type_name, const std::vector<int64_t> &shape,
-                                    std::vector<char> *buffer, std::vector<std::shared_ptr<TensorData>> *result_list) {
+                                    const unsigned int root_graph_id, const std::string graph_name,
+                                    const bool is_output, const std::size_t data_size, const std::string &type_name,
+                                    const std::vector<int64_t> &shape, std::vector<char> *buffer,
+                                    std::vector<std::shared_ptr<TensorData>> *result_list) {
   // call LoadNewTensor to store tensor in internal cache
   auto tensor_data = std::make_shared<TensorData>();
   tensor_data->SetName(backend_name);
@@ -674,6 +679,7 @@ void DebugServices::AddToTensorData(const std::string &backend_name, const std::
   tensor_data->SetIteration(iteration);
   tensor_data->SetDeviceId(device_id);
   tensor_data->SetRootGraphId(root_graph_id);
+  tensor_data->SetGraphName(graph_name);
   tensor_data->SetIsOutput(is_output);
   if (data_size) {
     tensor_data->SetDataPtr(buffer->data());
@@ -718,7 +724,8 @@ std::string GetNewestFilePath(std::vector<std::string> file_list) {
 
 void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<size_t> slot,
                                      std::vector<unsigned int> device_id, std::vector<unsigned int> iteration,
-                                     std::vector<unsigned int> root_graph_id, const std::vector<bool> &is_output,
+                                     std::vector<unsigned int> root_graph_id, std::vector<std::string> graph_name,
+                                     const std::vector<bool> &is_output,
                                      const std::vector<std::string> &async_file_pool,
                                      std::vector<std::shared_ptr<TensorData>> *result_list) {
   for (unsigned int i = 0; i < backend_name.size(); i++) {
@@ -775,11 +782,11 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
         shape.clear();
         std::string result_path = GetNewestFilePath(matched_paths);
         ReadTensorFromNpy(result_path, &type_name, &data_size, &shape, &buffer);
-        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], is_output[i], data_size,
-                        type_name, shape, buffer, result_list);
+        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], graph_name[i],
+                        is_output[i], data_size, type_name, shape, buffer, result_list);
       } else {
-        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], is_output[i], 0,
-                        type_name, shape, buffer, result_list);
+        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], graph_name[i],
+                        is_output[i], 0, type_name, shape, buffer, result_list);
         MS_LOG(INFO) << "Target tensor has not been found.";
       }
       closedir(d);
@@ -799,12 +806,12 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
         shape.clear();
         std::string result_path = GetNewestFilePath(matched_paths);
         ReadTensorFromNpy(result_path, &type_name, &data_size, &shape, &buffer);
-        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], is_output[i], data_size,
-                        type_name, shape, buffer, result_list);
+        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], graph_name[i],
+                        is_output[i], data_size, type_name, shape, buffer, result_list);
       } else {
         // If no npy file is found, add empty tensor data.
-        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], is_output[i], 0,
-                        type_name, shape, buffer, result_list);
+        AddToTensorData(backend_name[i], slot[i], iteration[i], device_id[i], root_graph_id[i], graph_name[i],
+                        is_output[i], 0, type_name, shape, buffer, result_list);
         MS_LOG(INFO) << "Target tensor has not been found.";
       }
     }
@@ -838,17 +845,22 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
   unsigned int iteration, std::vector<std::string> *async_file_pool) {
   // get a list of nodes and the devices they are on to monitor
   std::vector<std::shared_ptr<TensorData>> tensor_list;
-  std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> device_and_graph_to_nodes;
+  // std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> device_and_graph_to_nodes;
+  std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool, std::string>>>
+    device_and_graph_to_nodes;
   for (auto w_table_item : watchpoint_table) {
     auto wp = std::get<1>(w_table_item);
     unsigned int index = 0;
     for (auto check_node : wp.check_node_list) {
       std::vector<uint32_t> devices = std::get<1>(wp.check_node_device_list[index]);
       std::vector<uint32_t> graphs = std::get<1>(wp.check_node_graph_list[index]);
+      std::string graph_name = std::get<1>(wp.check_node_graph_name_list[index]);
       for (auto device : devices) {
         for (auto graph : graphs) {
           std::tuple<uint32_t, uint32_t> key(device, graph);
-          device_and_graph_to_nodes[key].push_back(check_node);
+          std::tuple<std::string, bool, std::string> check_node_and_graph_name =
+            std::make_tuple(std::get<0>(check_node), std::get<1>(check_node), graph_name);
+          device_and_graph_to_nodes[key].push_back(check_node_and_graph_name);
         }
       }
 
@@ -862,8 +874,8 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     std::tuple<uint32_t, uint32_t> device_and_graph = device_and_graph_item.first;
     uint32_t device_id = std::get<0>(device_and_graph);
     uint32_t root_graph_id = std::get<1>(device_and_graph);
-    std::vector<std::tuple<std::string, bool>> wp_nodes = device_and_graph_item.second;
-    std::vector<std::tuple<std::string, std::string>> proto_to_dump;
+    std::vector<std::tuple<std::string, bool, std::string>> wp_nodes = device_and_graph_item.second;
+    std::vector<std::tuple<std::string, std::string, std::string>> proto_to_dump;
 
     std::string specific_dump_dir = dump_dir + "/rank_" + std::to_string(device_id) + "/" + net_name + "/" +
                                     std::to_string(root_graph_id) + "/" + IterationString(iteration);
@@ -872,6 +884,7 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     for (auto node : wp_nodes) {
       std::string orig_name = std::get<0>(node);
       std::string dump_style_name = orig_name;
+      std::string graph_name = std::get<2>(node);
       // Remove the scope from the fully qualified name to compare for both sync and async case.
       GetNodeNameWithoutScope(&dump_style_name);
 
@@ -882,7 +895,8 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
         dump_style_name += ".input";
       }
 
-      proto_to_dump.push_back(std::tuple<std::string, std::string>(orig_name, dump_style_name));
+      proto_to_dump.push_back(
+        std::tuple<std::string, std::string, std::string>(orig_name, dump_style_name, graph_name));
     }
 
     if (!is_sync_mode) {
@@ -900,7 +914,7 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
             std::string file_name = dir->d_name;
             for (auto &node : proto_to_dump) {
               std::string dump_name = std::get<1>(node);
-
+              std::string graph_name = std::get<2>(node);
               std::string stripped_file_name = GetStrippedFilename(file_name);
               if (stripped_file_name.empty()) {
                 continue;
@@ -913,8 +927,8 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
                 std::string output_str = dump_name.substr(dump_name.rfind(".") + 1);
                 bool output_flag = (output_str == "output");
 
-                AddToTensorData(orig_name, slot, iteration, device_id, root_graph_id, output_flag, 0, "", shape, NULL,
-                                &tensor_list);
+                AddToTensorData(orig_name, slot, iteration, device_id, root_graph_id, graph_name, output_flag, 0, "",
+                                shape, NULL, &tensor_list);
                 break;
               }
             }
