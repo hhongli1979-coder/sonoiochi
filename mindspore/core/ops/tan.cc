@@ -38,7 +38,7 @@ AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
 
   // Infer Type
   const int kZeroIndex = 0;
-  MS_EXCEPTION_IF_NULL(kZeroIndex);
+  MS_EXCEPTION_IF_NULL(input_args[kZeroIndex]);
   auto dtype = input_args[kZeroIndex]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32};
   auto infered_type = CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);
