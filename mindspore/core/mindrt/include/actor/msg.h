@@ -50,7 +50,7 @@ class MessageBase {
                        Type eType = Type::KMSG)
       : from(aFrom), to(aTo), name(sName), body(std::move(sBody)), type(eType) {}
 
-  virtual ~MessageBase() {}
+  virtual ~MessageBase() = default;
 
   inline std::string &Name() { return name; }
 
