@@ -530,7 +530,7 @@ def set_context(**kwargs):
     description. Additionally, the configuration is optional and can be enabled when needed.
 
     Note:
-        Attribute name is required for setting attributes. 
+        Attribute name is required for setting attributes.
         The mode is not recommended to be changed after net was initialized because the implementations of some
         operations are different in graph mode and pynative mode. Default: GRAPH_MODE.
 
