@@ -146,5 +146,8 @@ file(COPY ${MS_PACK_ROOT_DIR}/${NEW_FILE_NAME} DESTINATION ${MS_ROOT_DIR}/output
 
 file(SHA256 ${MS_ROOT_DIR}/output/${NEW_FILE_NAME} SHA256_VAR)
 file(WRITE ${MS_ROOT_DIR}/output/${NEW_FILE_NAME}.sha256 ${SHA256_VAR} " " ${NEW_FILE_NAME})
-file(COPY ${MS_ROOT_DIR}/debug_info DESTINATION ${MS_ROOT_DIR}/output/)
-file(REMOVE_RECURSE ${MS_ROOT_DIR}/debug_info)
+
+if(CPACK_ENABLE_SYM_FILE)
+    file(COPY ${MS_ROOT_DIR}/debug_info DESTINATION ${MS_ROOT_DIR}/output/)
+    file(REMOVE_RECURSE ${MS_ROOT_DIR}/debug_info)
+endif()
