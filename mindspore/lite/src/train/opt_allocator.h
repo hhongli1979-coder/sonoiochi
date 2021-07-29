@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_OPT_ALLOCATOR_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_OPT_ALLOCATOR_H_
+#ifndef MINDSPORE_LITE_SRC_TRAIN_OPT_ALLOCATOR_H_
+#define MINDSPORE_LITE_SRC_TRAIN_OPT_ALLOCATOR_H_
 
 #include <map>
 #include "include/api/allocator.h"
@@ -37,5 +37,5 @@ class OptAllocator {
   size_t heap_ = 0;
   size_t align_size_;
 };
-};  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_OPT_ALLOCATOR_H_
+};      // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_TRAIN_OPT_ALLOCATOR_H_
