@@ -246,7 +246,7 @@ std::string GetTensorGraphName(tensor_info_t info) { return info.graph_name; }
 std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
   for (auto i : info) {
     MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration "
-                 << i.iteration << ", rank_id " << i.rank_id << ", root_graph_id " << i.root_graph_id << ", graph_name"
+                 << i.iteration << ", rank_id " << i.rank_id << ", root_graph_id " << i.root_graph_id << ", graph_name "
                  << i.graph_name << ", is_output " << i.is_output;
   }
   std::vector<std::string> backend_name;

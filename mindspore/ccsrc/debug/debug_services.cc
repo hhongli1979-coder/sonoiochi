@@ -661,6 +661,7 @@ void DebugServices::GetTensorDataInfoAsync(
       // add a TensorData entry (data will be read when needed)
       std::vector<int64_t> shape;
       std::string orig_name = std::get<0>(node);
+      std::string graph_name = std::get<2>(node);
       auto tensor_data = std::make_shared<TensorData>();
       tensor_data->SetName(orig_name);
       tensor_data->SetExecutionOrder(0);
@@ -668,6 +669,7 @@ void DebugServices::GetTensorDataInfoAsync(
       tensor_data->SetIteration(iteration);
       tensor_data->SetDeviceId(device_id);
       tensor_data->SetRootGraphId(root_graph_id);
+      tensor_data->SetGraphName(graph_name);
       tensor_data->SetDataPtr(NULL);
       tensor_data->SetByteSize(0);
       tensor_data->SetType("");
