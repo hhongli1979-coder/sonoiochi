@@ -97,7 +97,10 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
   for (size_t i = 0; i < ndim_; i++) {
     if (new_axis_mask_[i]) {
       ndim_ += 1;
-      ShapeInsert(in_shape_, &in_shape_size, i, 1);
+      int ret = ShapeInsert(in_shape_, &in_shape_size, i, 1);
+      if (ret != NNACL_OK) {
+        return NNACL_ERR;
+      }
       begins_[i] = 0;
       ends_[i] = 1;
       strides_[i] = 1;
