@@ -41,6 +41,7 @@
 #include "src/train/train_export.h"
 #include "src/common/prim_util.h"
 #include "src/train/opt_allocator.h"
+#include "src/train/static_allocator.h"
 
 namespace mindspore {
 namespace lite {
@@ -68,6 +69,7 @@ int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
     }
     cfg_ = *train_cfg;
   }
+  allocator_ = context->allocator;
   return lite::LiteSession::Init(context);
 }
 
@@ -172,13 +174,13 @@ int TrainSession::AllocTensors() {
       ref_count[tensor] = tensor->init_ref_count();
     }
     for (auto tensor : kernel->in_tensors()) {
-        if (tensor->category() == lite::Tensor::VAR) {
-          int count = ref_count[tensor] - 1;
-          ref_count[tensor] = count;
-          if (count == 0) {
-            allocator.Free(offset_map[tensor]);
-          }
+      if (tensor->category() == lite::Tensor::VAR) {
+        int count = ref_count[tensor] - 1;
+        ref_count[tensor] = count;
+        if (count == 0) {
+          allocator.Free(offset_map[tensor]);
         }
+      }
     }
   }
   // Set Tensor data
@@ -197,6 +199,10 @@ int TrainSession::AllocTensors() {
       }
     }
   }
+  if (allocator_->RefCount(buf) == STATIC_ALLOCATION) {
+    StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
+    alloc->SetContex(buf, size);
+  }
   return RET_OK;
 }
 
@@ -210,7 +216,7 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
     MS_LOG(ERROR) << "Failed to create SchedulerCb node";
     return RET_ERROR;
   }
-  
+
   auto ret = lite::LiteSession::CompileGraph(model_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -239,13 +245,13 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
   return RET_OK;
 }
 
-TrainSession::~TrainSession() { 
+TrainSession::~TrainSession() {
   FreeWorkSpace();
   if (tensors_data_ != nullptr) {
     free(tensors_data_);
     tensors_data_ = nullptr;
-   }
   }
+}
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               const std::vector<kernel::LiteKernel *> &run_kernels) {
