@@ -7,7 +7,7 @@
 
 #ifndef __LITEBUS_TIMEWATCH_HPP__
 #define __LITEBUS_TIMEWATCH_HPP__
-
+#ifdef USE_FUSE_CAL
 #include "timer/duration.h"
 namespace mindspore {
 constexpr Duration MICRTONANO = 1000;
@@ -17,7 +17,7 @@ class TimeWatch {
  public:
   TimeWatch();
 
-  TimeWatch(const Duration &duration);
+  explicit TimeWatch(const Duration &duration);
 
   TimeWatch(const TimeWatch &that);
   ~TimeWatch();
@@ -51,5 +51,5 @@ class TimeWatch {
 };
 
 }  // namespace mindspore
-
+#endif
 #endif

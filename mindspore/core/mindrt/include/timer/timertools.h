@@ -7,7 +7,7 @@
 
 #ifndef __LITEBUS_TIMETOOLS_HPP__
 #define __LITEBUS_TIMETOOLS_HPP__
-
+#ifdef USE_FUSE_CAL
 #include <atomic>
 #include <list>
 #include <map>
@@ -24,5 +24,5 @@ class TimerTools {
   static std::atomic_bool g_initStatus;
 };
 }  // namespace mindspore
-
+#endif
 #endif

@@ -7,17 +7,17 @@
 
 #ifndef __SYSMGR_ACTOR_HPP__
 #define __SYSMGR_ACTOR_HPP__
-
+#ifdef USE_FUSE_CAL
 #include <queue>
-
+#include <string>
+#include <memory>
 #include "async/async.h"
 #include "async/asyncafter.h"
 #include "actor/actorapp.h"
 
 namespace mindspore {
-
-const std::string SYSMGR_ACTOR_NAME = "SysMgrActor";
-const std::string METRICS_SEND_MSGNAME = "SendMetrics";
+const char SYSMGR_ACTOR_NAME[] = "SysMgrActor";
+const char METRICS_SEND_MSGNAME[] = "SendMetrics";
 const int LINK_RECYCLE_PERIOD_MIN = 20;
 const int LINK_RECYCLE_PERIOD_MAX = 360;
 
@@ -50,7 +50,7 @@ class SysMgrActor : public mindspore::AppActor {
   ~SysMgrActor() override {}
 
  protected:
-  virtual void Init() override {
+  void Init() override {
     // ICTSBASE_LOG0(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_INFO, PID_LITEBUS_LOG, "Initiaize SysMgrActor");
 
     // register receive handle
@@ -62,13 +62,13 @@ class SysMgrActor : public mindspore::AppActor {
     char *linkRecycleEnv = getenv("LITEBUS_LINK_RECYCLE_PERIOD");
     if (linkRecycleEnv != nullptr) {
       int period = 0;
-      try {
-        period = std::stoi(linkRecycleEnv);
-      } catch (...) {
-        //        ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "stoi fail:%s", "%s",
-        //                            linkRecycleEnv);
-        period = 0;
-      }
+      // try {
+      period = std::stoi(linkRecycleEnv);
+      // } catch (...) {
+      //        ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "stoi fail:%s", "%s",
+      //                            linkRecycleEnv);
+      // period = 0;
+      //}
       if (period >= LINK_RECYCLE_PERIOD_MIN && period <= LINK_RECYCLE_PERIOD_MAX) {
         // ICTSBASE_LOG1(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_INFO, PID_LITEBUS_LOG, "link recycle set:%d", period);
         linkRecyclePeriod = period;
@@ -87,4 +87,5 @@ class SysMgrActor : public mindspore::AppActor {
 };
 
 }  // namespace mindspore
+#endif
 #endif

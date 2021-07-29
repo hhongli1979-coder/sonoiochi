@@ -7,7 +7,7 @@
 
 #ifndef LITEBUS_OS_UTILS_H
 #define LITEBUS_OS_UTILS_H
-
+#ifdef USE_FUSE_CAL
 #include <assert.h>
 #include <errno.h>
 #include <fts.h>
@@ -15,7 +15,10 @@
 #include <unistd.h>
 #include <iostream>
 #include <map>
-#include "mindrt.hpp"
+#include <vector>
+#include <memory>
+#include <string>
+#include "include/mindrt.hpp"
 #include "async/option.h"
 #include "async/future.h"
 #include "actor/log.h"
@@ -91,8 +94,8 @@ std::string ReadPipe(int fd);
 
 class PipeReadActor : public ActorBase {
  public:
-  PipeReadActor(const std::string &name) : ActorBase(name){};
-  ~PipeReadActor(){};
+  explicit PipeReadActor(const std::string &name) : ActorBase(name) {}
+  ~PipeReadActor() {}
   std::string ReadPipeByPoll(int fd);
   // void ReadFromPipe, read by actor;readAsync:read once return atonce, long readMaxSize
   void ReadFromPipe(int fd, std::shared_ptr<Promise<std::string>> promise, AID aid,
@@ -104,5 +107,5 @@ mindspore::Future<std::string> ReadPipeAsync(int fd, bool readASync = true);
 
 }  // namespace os
 }  // namespace mindspore
-
+#endif
 #endif

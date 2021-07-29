@@ -195,7 +195,7 @@ TCipherContext *CreateTCipherContext(const char *rootKeyPath, const char *workKe
   if (context->rootKeyPath != NULL) {
     rc = memcpy_s(context->rootKeyPath, strlen(rootKeyPath) + 1, rootKeyPath, strlen(rootKeyPath) + 1);
     if (rc != EOK) {
-      CleanTCipherContex(context);
+      CleanTCipherContext(context);
       return NULL;
     }
   }
@@ -205,7 +205,7 @@ TCipherContext *CreateTCipherContext(const char *rootKeyPath, const char *workKe
     if (context->workKeyPath != NULL) {
       rc = memcpy_s(context->workKeyPath, strlen(workKeyPath) + 1, workKeyPath, strlen(workKeyPath) + 1);
       if (rc != EOK) {
-        CleanTCipherContex(context);
+        CleanTCipherContext(context);
         return NULL;
       }
       context->workKey.materialDef = (TMaterialDefInfo *)malloc(sizeof(TMaterialDefInfo) * (MAX_KEY_NUM + 1));
@@ -222,20 +222,20 @@ int OssCipherInitFromFile(OSSCipherContext *ctx, const char *rootKeyPath, const 
     return RTN_ERR_PARM;
   }
   TCipherContext *context = NULL;
-  context = CreateTCipherContex(rootKeyPath, workKeyPath);
+  context = CreateTCipherContext(rootKeyPath, workKeyPath);
   if (context == NULL) {
     return RTN_ERR_MALLOC;
   }
 
   int rtn = SetKeyFileMTime(context, rootKeyPath, workKeyPath);
   if (rtn != 0) {
-    CleanTCipherContex(context);
+    CleanTCipherContext(context);
     return RTN_ERR_INIT_NO_FILE;
   }
 
   rtn = GenKeys(&(context->workKey), rootKeyPath, workKeyPath);
   if (rtn != RTN_OK) {
-    CleanTCipherContex(context);
+    CleanTCipherContext(context);
     return rtn;
   }
   *ctx = (OSSCipherContext)context;
@@ -244,7 +244,7 @@ int OssCipherInitFromFile(OSSCipherContext *ctx, const char *rootKeyPath, const 
 
 void OssCipherContextCleanup(OSSCipherContext ctx) {
   TCipherContext *context = (TCipherContext *)ctx;
-  CleanTCipherContex(context);
+  CleanTCipherContext(context);
 }
 
 int GetKenLenFromCBC(int iType) {

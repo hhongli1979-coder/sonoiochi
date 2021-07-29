@@ -1,16 +1,29 @@
 SET(Protobuf_USE_STATIC_LIBS ON)
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    set(protobuf_c_CXXFLAGS "-fstack-protector-all -Wno-uninitialized -Wno-unused-parameter -fPIC \
-            -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
-elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-        set(protobuf_c_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
+if(BUILD_LITE)
+    set(protobuf_c_CFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
             -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
+    set(protobuf_c_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
+                -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
 else()
+    if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+        set(protobuf_c_CFLAGS "-fstack-protector-all -Wno-uninitialized -Wno-unused-parameter -fPIC \
+                    -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
+        set(protobuf_c_CXXFLAGS "-fstack-protector-all -Wno-uninitialized -Wno-unused-parameter -fPIC \
+                            -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
+    elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+        set(protobuf_c_CFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
+                    -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
         set(protobuf_c_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
-            -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
+                            -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
+    else()
+        set(protobuf_c_CFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
+                    -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
+        set(protobuf_c_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
+                            -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
         if(NOT ENABLE_GLIBCXX)
             set(protobuf_c_CXXFLAGS "${protobuf_c_CXXFLAGS} -D_GLIBCXX_USE_CXX11_ABI=0")
         endif()
+    endif()
 endif()
 
 set(protobuf_c_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack -fpermissive")
@@ -18,7 +31,10 @@ set(_ms_tmp_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
 string(REPLACE " -Wall" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 string(REPLACE " -Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-
+set(_ms_tmp_CMAKE_CFLAGS ${CMAKE_C_FLAGS})
+set(CMAKE_CFLAGS ${_ms_tmp_CMAKE_C_FLAGS})
+string(REPLACE " -Wall" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+string(REPLACE " -Werror" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 if(ENABLE_GITEE)
     MESSAGE("To Update")
     #set(REQ_URL "https://gitee.com/mirrors/nccl/repository/archive/v2.7.6-1.tar.gz")

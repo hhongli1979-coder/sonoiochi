@@ -150,7 +150,13 @@ if(ENABLE_MINDRT)
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
 elseif(TARGET_HIMIX200 OR TARGET_OHOS_LITE)
-    file(GLOB MINDRT_ACTOR ${CORE_DIR}/mindrt/src/actor/*.cc)
+    # file(GLOB MINDRT_ACTOR ${CORE_DIR}/mindrt/src/actor/*.cc)
+    set(MINDRT_ACTOR
+        ${CORE_DIR}/mindrt/src/actor/actor.cc
+        ${CORE_DIR}/mindrt/src/actor/actormgr.cc
+        ${CORE_DIR}/mindrt/src/actor/aid.cc
+        ${CORE_DIR}/mindrt/src/actor/actorpolicy.cc
+        )
     set(LITE_SRC
         ${LITE_SRC}
         ${MINDRT_ACTOR}

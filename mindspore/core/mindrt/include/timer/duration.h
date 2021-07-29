@@ -7,7 +7,7 @@
 
 #ifndef __LITEBUS_DURATION_HPP__
 #define __LITEBUS_DURATION_HPP__
-
+#ifdef USE_FUSE_CAL
 #include <deque>
 #include <functional>
 #include <list>
@@ -19,4 +19,5 @@
 namespace mindspore {
 using Duration = uint64_t;
 }
+#endif
 #endif

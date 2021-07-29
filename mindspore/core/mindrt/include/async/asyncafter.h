@@ -7,7 +7,8 @@
 
 #ifndef __LITEBUS_ASYNCAFTER_HPP__
 #define __LITEBUS_ASYNCAFTER_HPP__
-
+#ifdef USE_FUSE_CAL
+#include <utility>
 #include "async/async.h"
 #include "timer/timertools.h"
 constexpr mindspore::Duration MILLISECONDS = 1;
@@ -34,5 +35,5 @@ Timer AsyncAfter(const Duration &duration, const AID &aid, void (T::*method)(Arg
 }
 
 };  // namespace mindspore
-
+#endif
 #endif

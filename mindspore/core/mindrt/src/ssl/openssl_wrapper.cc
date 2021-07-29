@@ -22,7 +22,7 @@
 #include <mutex>
 #include <sstream>
 #include <string>
-#include "mindrt.hpp"
+#include "include/mindrt.hpp"
 #include "utils/os_utils.h"
 #include "openssl/err.h"
 #include "openssl/rand.h"
@@ -530,7 +530,7 @@ struct CRYPTO_dynlock_value {
 };
 #endif
 
-namespace litebus {
+namespace mindspore {
 namespace openssl {
 
 static SSL_CTX *g_sslServerCtx = nullptr;
@@ -737,7 +737,7 @@ bool SslInitInternal() {
     }
   }
 
-  // Install functions for muti-thread support. In litebus we may access SSL context in both
+  // Install functions for muti-thread support. In mindspore we may access SSL context in both
   // http client evloop thread and server evloop thread. Note one:CRYPTO_THREADID and associated
   // functions were introduced in OpenSSL 1.0.0  to replace (actually, deprecate) the
   // CRYPTO_set_id_callback().
@@ -782,7 +782,7 @@ void SslFinalize() {
 }
 
 /**
- * it should be initialized only once in litebus::initialize as it is not threadsafe
+ * it should be initialized only once in mindspore::initialize as it is not threadsafe
  */
 bool SslInit() {
   if (g_sslServerCtx != nullptr || g_sslClientCtx != nullptr) {
@@ -866,4 +866,4 @@ bool IsSslSupportDowngrade() {
   return isSupportDowngrade;
 }
 }  // namespace openssl
-}  // namespace litebus
+}  // namespace mindspore

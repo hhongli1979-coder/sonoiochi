@@ -7,7 +7,7 @@
 
 #ifndef __LITEBUS_TIMER_HPP__
 #define __LITEBUS_TIMER_HPP__
-
+#ifdef USE_FUSE_CAL
 #include "actor/aid.h"
 #include "timer/timewatch.h"
 namespace mindspore {
@@ -34,5 +34,5 @@ class Timer {
 };
 
 }  // namespace mindspore
-
+#endif
 #endif
