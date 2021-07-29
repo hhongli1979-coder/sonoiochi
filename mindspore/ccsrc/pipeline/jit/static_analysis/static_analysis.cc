@@ -1009,17 +1009,5 @@ AbstractBasePtr FromValueInside(const ValuePtr &value, bool broaden) {
   }
   return a;
 }
-
-EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrList &arg_specs) {
-  auto evaluator = GetPrimEvaluator(primitive, nullptr);
-  MS_EXCEPTION_IF_NULL(evaluator);
-  if (!evaluator->isa<TrivialPrimEvaluator>()) {
-    MS_LOG(EXCEPTION) << "Prim " << primitive->ToString() << " should build a TrivialPrimEvaluator, but "
-                      << evaluator->ToString();
-  }
-  auto trivial_evaluator = dyn_cast<TrivialPrimEvaluator>(evaluator);
-  auto eval_result = trivial_evaluator->EvalPrim(nullptr, arg_specs);
-  return eval_result;
-}
 }  // namespace abstract
 }  // namespace mindspore

@@ -1571,5 +1571,15 @@ bool IsSubtype(const AbstractBasePtr x, const TypePtr model) {
       MS_LOG(EXCEPTION) << "Invalid model type: " << model->ToString() << ".";
   }
 }
+
+void PynativePrimEvaluator::ResetPrimitive(const PrimitivePtr &primitive) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  this->prim_ = primitive;
+  auto infer_impl = GetPrimitiveInferImpl(prim_);
+  if(infer_impl.infer_shape_impl_ == nullptr){
+    need_cache_ = true;
+  }
+  this->eval_impl_ = infer_impl;
+}
 }  // namespace abstract
 }  // namespace mindspore

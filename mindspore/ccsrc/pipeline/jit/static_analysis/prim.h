@@ -41,12 +41,12 @@ class StandardPrimEvaluator : public TrivialPrimEvaluator {
 
   std::string ToString() const override { return identifier_ + prim_->name(); }
 
- private:
+ protected:
   EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args);
   EvalResultPtr RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
                                 const AbstractBasePtrList &args);
   PrimitivePtr prim_;
-  const StandardPrimitiveImplReg eval_impl_;
+  StandardPrimitiveImplReg eval_impl_;
 };
 
 using StandardPrimEvaluatorPtr = std::shared_ptr<StandardPrimEvaluator>;
@@ -64,6 +64,18 @@ class PythonPrimEvaluator : public TrivialPrimEvaluator {
 
  private:
   PrimitivePyPtr prim_py_;
+};
+
+class PynativePrimEvaluator : public TrivialPrimEvaluator {
+ public:
+  PynativePrimEvaluator() : TrivialPrimEvaluator("PynativePrimEvaluator") {}
+  void ResetPrimitive(const PrimitivePtr &primitive);
+  bool need_cache() { return need_cache_; }
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) override;
+ private:
+  PrimitivePtr prim_ = nullptr;
+  StandardPrimitiveImplReg eval_impl_ = StandardPrimitiveImplReg{nullptr, nullptr, false};
+  bool need_cache_ = false;
 };
 
 class DoSignatureEvaluator : public Evaluator {
