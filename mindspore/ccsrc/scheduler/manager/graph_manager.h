@@ -22,10 +22,10 @@
 #include <memory>
 #include "vm/backend.h"
 #include "pipeline/jit/resource.h"
+#include "scheduler/manager/graph_split.h"
 
 namespace mindspore {
 namespace scheduler {
-using ResourcePtr = pipeline::ResourceBasePtr;
 
 class GraphManager {
  public:
@@ -34,13 +34,15 @@ class GraphManager {
     return &manager;
   }
   // split graph, according to hardware information
-  void SplitGraph(const ResourcePtr &res);
+  void SplitGraph(const ResourcePtr &res, GraphSplitPolicy policy = kSimpleSplitPolicy);
 
   std::map<std::string, FuncGraphPtr> GetGraphs() const { return graphs_; }
   FuncGraphPtr GetGraph(const std::string &id) const;
 
  private:
-  // include all subgraphs, key: group_device_id, value: FuncGraph
+  // support multi split strategy
+  GraphSplitPtr graph_split_{nullptr};
+  // include all subgraph, key: group_device_id, value: FuncGraph
   std::map<std::string, FuncGraphPtr> graphs_;
 };
 

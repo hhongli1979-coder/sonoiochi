@@ -38,6 +38,7 @@
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
+#include "scheduler/scheduler_context.h"
 #include "scheduler/manager/graph_manager.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/remove_value_node_dup.h"
@@ -849,7 +850,12 @@ bool OptActionGePyStub(const ResourcePtr &res) {
   return true;
 }
 
-bool SpiltGraphForDistributedSchedule(const ResourcePtr &res) {
+bool SpiltGraphForDistributedAction(const ResourcePtr &res) {
+  auto scheduler_context = scheduler::SchedulerContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(scheduler_context);
+  if (!scheduler_context->distributed_scheduler_enabled()) {
+    return true;
+  }
   auto graph_manager = scheduler::GraphManager::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_manager);
   graph_manager->SplitGraph(res);
@@ -887,11 +893,6 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
   // Do PipelineSplit
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
-
-  // split origin func graph for dynamic scheduling
-  (void)actions.emplace_back(std::make_pair("split_graph_for_distribute", SpiltGraphForDistributedSchedule));
-  // add action for global scheduler
-  (void)actions.emplace_back(std::make_pair("distribute_scheduler", StartDistributeSchedulerAction));
 
   return actions;
 }
@@ -933,6 +934,11 @@ std::vector<ActionItem> VmPipeline() {
     }
   }
 #endif
+  // split origin func graph for dynamic scheduling
+  (void)actions.emplace_back(std::make_pair("distributed_split", SpiltGraphForDistributedAction));
+  // add action for global scheduler
+  (void)actions.emplace_back(std::make_pair("distributed_scheduler", StartDistributeSchedulerAction));
+
   // compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 

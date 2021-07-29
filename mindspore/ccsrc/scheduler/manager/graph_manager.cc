@@ -15,16 +15,23 @@
  */
 
 #include "scheduler/manager/graph_manager.h"
-#include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 
 namespace mindspore {
 namespace scheduler {
 
-void GraphManager::SplitGraph(const ResourcePtr &res) {
-  // todo: yangjie
-  // temp code, split the func graph into two sub_graph
-  // eg: [a -> b] ==> [a]-->[b]
-  MS_LOG(INFO) << "split graphs";
+void GraphManager::SplitGraph(const ResourcePtr &res, GraphSplitPolicy policy) {
+  switch (policy) {
+    case kSimpleSplitPolicy:
+      graph_split_ = std::make_shared<SimpleGraphSplit>();
+      break;
+    case kOptimizeSplitPolicy:
+      graph_split_ = std::make_shared<OptimizeGraphSplit>();
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "unsupported graph split policy: " << policy;
+  }
+  MS_EXCEPTION_IF_NULL(graph_split_);
+  graphs_ = graph_split_->SplitGraph(res);
 }
 
 FuncGraphPtr GraphManager::GetGraph(const std::string &id) const {
