@@ -14,23 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_BOOL_SCALAR_ELIMINATE_H
-#define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_BOOL_SCALAR_ELIMINATE_H
-
-#include "ir/func_graph.h"
-#include "frontend/optimizer/optimizer_caller.h"
-#include "ir/pattern_matcher.h"
+#include "backend/kernel_compiler/gpu/sponge/vatom/v0_force_redistribute_kernel.h"
 
 namespace mindspore {
-namespace opt {
-namespace irpass {
+namespace kernel {
+MS_REG_GPU_KERNEL_TWO(
+  v0forceredistribute,
+  KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  v0ForceRedistributeGpuKernel, float, int)
 
-class BoolScalarEliminate : public OptimizerCaller {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override;
-};
-}  // namespace irpass
-}  // namespace opt
+}  // namespace kernel
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_BOOL_SCALAR_ELIMINATE_H
