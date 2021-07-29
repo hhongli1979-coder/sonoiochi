@@ -19,18 +19,18 @@
 namespace mindspore {
 
 size_t OptAllocator::FindFree(size_t size) {
-  size_t max_size = 0;
-  size_t max_addr = 0;
+  size_t min_size = INT64_MAX;
+  size_t min_addr = 0;
   for (auto const &itr : arena_) {
     // best fit
     if (itr.second >= size) {
-      if (max_size < itr.second) {
-        max_size = itr.second;
-        max_addr = itr.first;
+      if (min_size > itr.second) {
+        min_size = itr.second;
+        min_addr = itr.first;
       }
     }
   }
-  return max_addr;
+  return min_addr;
 }
 
 void OptAllocator::Reorder(size_t addr) {
@@ -39,12 +39,12 @@ void OptAllocator::Reorder(size_t addr) {
   // connect to upper block
   auto it = arena_.find(post);
   if (it != arena_.end()) {
-    size_t p = it->first;
-    arena_[addr] = length + p;
+    size_t post_size = it->second;
+    arena_[addr] = length + post_size;
     arena_.erase(post);
   }
   // connect to lower block
-  auto itr = arena_.upper_bound(addr);
+  auto itr = arena_.lower_bound(addr);
   if (itr != arena_.begin()) {
     itr--;
     size_t last = itr->first;

@@ -168,7 +168,6 @@ int TrainSession::AllocTensors() {
     for (auto tensor : kernel->out_tensors()) {
       size_t size = tensor->Size();
       size_t offset = allocator.Malloc(size);
-      std::cout << "Malloc(" << size << ")=" << offset << "\n";
       offset_map[tensor] = offset;
       ref_count[tensor] = tensor->init_ref_count();
     }
@@ -177,7 +176,6 @@ int TrainSession::AllocTensors() {
           int count = ref_count[tensor] - 1;
           ref_count[tensor] = count;
           if (count == 0) {
-            std::cout << "free(" << offset_map[tensor] << ")\n";
             allocator.Free(offset_map[tensor]);
           }
         }
@@ -194,7 +192,7 @@ int TrainSession::AllocTensors() {
   for (auto kernel : train_kernels_) {
     for (auto tensor : kernel->out_tensors()) {
       auto it = offset_map.find(tensor);
-      if (it != offset_map.end() && (it->second != 0)) {
+      if (it != offset_map.end()) {
         tensor->set_data(reinterpret_cast<void *>(reinterpret_cast<char *>(buf) + it->second));
       }
     }
