@@ -23,6 +23,7 @@
 #include "tools/converter/import/mindir_adjust.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/tensor_util.h"
+#include "tools/converter/parser/insert_transpose.h"
 
 namespace mindspore::lite {
 namespace {
@@ -185,12 +186,17 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
       return nullptr;
     }
     func_graph = LoadMindIR(flag.modelFile, false, key, key_len, flag.dec_mode);
-    memset(key, 0, key_len);
+    auto ret = memset_s(key, sizeof(key), 0, key_len);
+    if (ret != 0) {
+      MS_LOG(EXCEPTION) << "memset_s error";
+    }
   } else {
     func_graph = LoadMindIR(flag.modelFile);
   }
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "get funcGraph failed for fmk:MINDIR";
+    MS_LOG(ERROR)
+      << "The model maybe an old model, Please download the package whose version is before 1.2 and then try again.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
@@ -200,6 +206,11 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  auto insert_transpose = std::make_shared<InsertTranspose>(lite::converter::FmkType_MS, flag.trainModel);
+  if (!insert_transpose->Run(func_graph)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
   }
   if ((status = WeightFormatTransform(func_graph)) != RET_OK) {

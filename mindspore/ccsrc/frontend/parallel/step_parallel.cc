@@ -815,7 +815,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
       replace_input.push_back(node->input(i));
     }
   }
-
+  SetCommunicationOpGroupLabel(replace_input);
   return replace_input;
 }
 
@@ -2012,13 +2012,23 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == VIRTUAL_DATA_SET || prim->name() == VIRTUAL_OUTPUT) {
     CheckGlobalDeviceManager();
+    auto attrs_temp = prim->attrs();
+    if (!ParallelContext::GetInstance()->dataset_strategy().empty() && prim->name() == VIRTUAL_DATA_SET) {
+      std::vector<ValuePtr> elements;
+      auto dataset_strategy = ParallelContext::GetInstance()->dataset_strategy();
+      std::transform(dataset_strategy.begin(), dataset_strategy.end(), std::back_inserter(elements),
+                     [](auto input_stra) { return MakeValue(input_stra); });
+      ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
+      attrs_temp[STRATEGY] = strategy;
+      (void)prim->SetAttrs(attrs_temp);
+      return;
+    }
     int64_t dev_num;
     if (full_batch) {
       dev_num = 1;
     } else {
       dev_num = SizeToLong(g_device_manager->stage_device_num());
     }
-    auto attrs_temp = prim->attrs();
     std::vector<Shapes> shape_list = ExtractShape(node);
     if (shape_list.empty()) {
       MS_LOG(EXCEPTION) << "Failure:node " << node->ToString() << " failed to extract shape";
@@ -2478,9 +2488,8 @@ CNodePtr HandleDependLoss(const CNodePtr &cnode, size_t curr_depth) {
     return nullptr;
   }
   // Handle return->depend->loss
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  if (prim->name() == DEPEND) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
+      (IsPrimitiveCNode(cnode, prim::kPrimCast) && !cnode->has_user_data<OperatorInfo>())) {
     auto depend_before = cnode->input(1)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_before);
     return HandleDependLoss(depend_before, ++curr_depth);
@@ -2494,16 +2503,20 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
   CNodePtr return_node = func_graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
   if (return_node->size() < 2) {
-    MS_LOG(EXCEPTION) << "Failure: " << return_node->ToString() << " size is smaller than 2";
+    MS_LOG(EXCEPTION) << "Failure: " << return_node->DebugString() << " size is smaller than 2";
   }
   AnfNodePtr pre_node = return_node->input(1);
   MS_EXCEPTION_IF_NULL(pre_node);
-  if (IsPrimitiveCNode(pre_node, prim::kPrimDepend)) {
-    pre_node = pre_node->cast<CNodePtr>()->input(1);
-    MS_EXCEPTION_IF_NULL(pre_node);
-  }
-
   auto pre_cnode = pre_node->cast<CNodePtr>();
+  pre_cnode = HandleDependLoss(pre_cnode, 0);
+  if (pre_cnode->input(0)->isa<CNode>()) {
+    auto switch_cnode = pre_cnode->input(0)->cast<CNodePtr>();
+    if (IsPrimitiveCNode(switch_cnode, prim::kPrimSwitch)) {
+      MS_EXCEPTION_IF_NULL(switch_cnode);
+      auto switch_graph = GetValueNode<FuncGraphPtr>(switch_cnode->input(2));
+      return FindLossCNode(switch_graph);
+    }
+  }
   if (pre_cnode == nullptr || !IsValueNode<Primitive>(pre_cnode->input(0))) {
     return loss_node_info;
   }
@@ -2511,15 +2524,7 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
     MS_LOG(DEBUG) << "pre_cnode:" << pre_cnode->ToString();
     return loss_node_info;
   }
-  auto prim = GetValueNode<PrimitivePtr>(pre_cnode->input(0));
-  // return -> cast
-  if (prim->name() == CAST && !pre_cnode->has_user_data<OperatorInfo>()) {
-    pre_cnode = pre_cnode->input(1)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(pre_cnode);
-  }
-  pre_cnode = HandleDependLoss(pre_cnode, 0);
   auto current_prim = GetValueNode<PrimitivePtr>(pre_cnode->input(0));
-
   // notice: the GetNext op has not input
   if (INVALID_LOSS_OPS.find(current_prim->name()) != INVALID_LOSS_OPS.end()) {
     MS_LOG(INFO) << "The loss is: " << current_prim->name();
@@ -3707,6 +3712,11 @@ void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphManagerPtr
   }
 }
 
+bool IsInsertVirtualOutput(const FuncGraphPtr &root) {
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  return (!root->has_flag(TRAINING) && ParallelContext::GetInstance()->dataset_strategy().empty());
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
 #if (ENABLE_CPU && !_WIN32)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -3767,7 +3777,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       MS_LOG(EXCEPTION) << "The graph contain communication op";
     }
 
-    if (!root->has_flag(TRAINING)) {
+    if (IsInsertVirtualOutput(root)) {
       InsertVirtualOutput(root, all_nodes);
       AnfNodePtr ret_after = root->get_return();
       MS_EXCEPTION_IF_NULL(ret_after);

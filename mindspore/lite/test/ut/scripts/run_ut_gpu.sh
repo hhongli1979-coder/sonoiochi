@@ -5,6 +5,8 @@ echo ${basepath}
 test_dir=${basepath}/../../
 echo ${test_dir}
 
+export GLOG_v=2
+
 # Example:sh run_ut_gpu.sh -r /home/temp_test -d "8KE5T19620002408"
 while getopts "r:d:" opt; do
     case ${opt} in
@@ -41,9 +43,6 @@ function Run_gpu_ut() {
     echo 'cd  /data/local/tmp/ut_test' > adb_cmd.txt
     echo 'cp  /data/local/tmp/libc++_shared.so ./' >> adb_cmd.txt
     echo 'cp  /data/local/tmp/libgtest.so ./' >> adb_cmd.txt
-    echo 'cp  /data/local/tmp/libhiai.so ./' >> adb_cmd.txt
-    echo 'cp  /data/local/tmp/libhiai_ir.so ./' >> adb_cmd.txt
-    echo 'cp  /data/local/tmp/libhiai_ir_build.so ./' >> adb_cmd.txt
     echo 'chmod 777 lite-test' >> adb_cmd.txt
 
     adb -s ${device_id} shell < adb_cmd.txt

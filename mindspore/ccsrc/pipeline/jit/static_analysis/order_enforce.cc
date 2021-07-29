@@ -26,7 +26,6 @@
 
 namespace mindspore::pipeline {
 namespace {
-
 class OrderEnforcer {
  public:
   explicit OrderEnforcer(const FuncGraphPtr &func_graph) : func_graph_(func_graph), manager_(func_graph->manager()) {
@@ -38,7 +37,13 @@ class OrderEnforcer {
   void Run() {
     auto nodes = MakeTopoSortMap();
     for (auto &node : nodes) {
-      HandleNode(node);
+      if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+        HandleUpdateState(node);
+      } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+        // op(MakTuple(Load, ...)) sometimes do not attach update_state,
+        // So need special treatment in order to ensure the exec_order of MakeTuple users.
+        HandleMakeTupleUsers(node);
+      }
     }
   }
 
@@ -51,11 +56,7 @@ class OrderEnforcer {
     return nodes;
   }
 
-  void HandleNode(const AnfNodePtr &node) {
-    if (!IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
-      // Skip nodes other than UpdateState.
-      return;
-    }
+  void HandleUpdateState(const AnfNodePtr &node) {
     auto update_state = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(update_state);
     const size_t update_state_inputs_size = 3;
@@ -75,12 +76,130 @@ class OrderEnforcer {
     }
   }
 
+  bool CheckMakeTupleHaveLoad(const CNodePtr &cnode) {
+    auto inputs = cnode->inputs();
+    for (size_t index = 1; index < inputs.size(); index++) {
+      auto input = cnode->input(index);
+      if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  std::vector<AnfNodePtr> FindUpdateStateUsers(const CNodePtr &cnode) {
+    auto &node_users = manager_->node_users();
+    auto iter = node_users.find(cnode);
+    if (iter == node_users.end()) {
+      return {};
+    }
+    std::vector<AnfNodePtr> update_states;
+    auto &users = iter->second;
+    for (auto &user : users) {
+      auto &user_node = user.first;
+      if (IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
+        update_states.emplace_back(user_node);
+      } else if (IsPrimitiveCNode(user_node, prim::kPrimMakeTuple)) {
+        auto make_tuple_users = FindUpdateStateUsers(user_node->cast<CNodePtr>());
+        for (auto make_tuple_user : make_tuple_users) {
+          if (IsPrimitiveCNode(make_tuple_user, prim::kPrimUpdateState)) {
+            update_states.emplace_back(make_tuple_user);
+          }
+        }
+      }
+    }
+    return update_states;
+  }
+
+  AnfNodePtr FindLastUpdateState(const CNodePtr &cnode) {
+    auto inputs = cnode->inputs();
+    std::vector<AnfNodePtr> all_update_states;
+    for (size_t index = 1; index < inputs.size(); index++) {
+      auto input = cnode->input(index);
+      if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+        std::vector<AnfNodePtr> update_states = FindUpdateStateUsers(input->cast<CNodePtr>());
+        std::copy(update_states.begin(), update_states.end(), std::back_inserter(all_update_states));
+      }
+    }
+    AnfNodePtr last_update_state = nullptr;
+    if (all_update_states.empty()) {
+      return last_update_state;
+    }
+    if (all_update_states.size() == 1) {
+      return all_update_states[0];
+    }
+    for (size_t i = 0; i < all_update_states.size() - 1; i++) {
+      auto cur_update_state = all_update_states[i];
+      auto next_update_state = all_update_states[i + 1];
+      if (topo_sort_map_[cur_update_state] <= topo_sort_map_[next_update_state]) {
+        last_update_state = next_update_state;
+      }
+    }
+    return last_update_state;
+  }
+
+  // Convert:
+  // load1 = Load(para1, u1)
+  // load2 = Load(para2, u2)
+  // maketuple1 = MakeTuple(inputs, load1, load2)
+  // addn = AddN(maketupe1) or other-op
+  // maketuple2 = MakeTuple(load1, load2)
+  // u3 = UpdateState(u', maketuple2)
+  // assign = Assign(para2, inputs, u3)
+  // To:
+  // load1 = Load(para1, u1)
+  // load2 = Load(para2, u2)
+  // maketuple1 = MakeTuple(inputs, load1, load2)
+  // addn = AddN(maketupe1) or other-op
+  // maketuple2 = MakeTuple(load1, load2)
+  // u3 = UpdateState(u', maketuple2, addn) # need put addn or other-op into u3 inputs
+  // assign = Assign(para2, inputs, u3)
+  void HandleMakeTupleUsers(const AnfNodePtr &node) {
+    auto maketuple = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(maketuple);
+    if (CheckMakeTupleHaveLoad(maketuple)) {
+      auto update_state = FindLastUpdateState(maketuple);
+      if (update_state != nullptr) {
+        std::unordered_set<AnfNodePtr> maketuple_users = GetSpecialOperatorRealUsers(maketuple);
+        auto update_state_cnode = update_state->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(update_state_cnode);
+        AddInputEdges(update_state_cnode, maketuple_users);
+      }
+    }
+  }
+
   bool IsRef(const AnfNodePtr &node) {
     auto &abs = node->abstract();
     return abs != nullptr && abs->isa<abstract::AbstractRef>();
   }
 
+  // Find Load or parameter users as the candidate nodes to enforce order of execution.
+  std::unordered_set<AnfNodePtr> GetSpecialOperatorRealUsers(const AnfNodePtr &node) {
+    auto &node_users = manager_->node_users();
+    auto iter = node_users.find(node);
+    if (iter == node_users.end()) {
+      return {};
+    }
+    std::unordered_set<AnfNodePtr> real_users;
+    auto &users = iter->second;
+    for (auto &user : users) {
+      auto &user_node = user.first;
+      real_users.insert(user_node);
+    }
+    return real_users;
+  }
+
+  bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<PrimitivePtr> &special_node_types) const {
+    for (const auto &type : special_node_types) {
+      if (IsPrimitiveCNode(node, type)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void EnforceOrderForOtherCNode(const CNodePtr &cnode) {
+    MS_EXCEPTION_IF_NULL(cnode);
     // Find refs from the cnode inputs.
     auto &inputs = cnode->inputs();
     const size_t last_index = inputs.size() - 1;
@@ -88,6 +207,7 @@ class OrderEnforcer {
     if (!IsPrimitiveCNode(last_input, prim::kPrimUpdateState)) {
       return;
     }
+    const std::set<PrimitivePtr> special_operators = {prim::kPrimExpandDims};
     for (size_t i = 1; i < inputs.size(); ++i) {
       auto &input = inputs.at(i);
       if (!IsRef(input)) {
@@ -97,12 +217,23 @@ class OrderEnforcer {
       auto loads = FindLoadUsers(input);
       for (auto load : loads) {
         std::unordered_set<AnfNodePtr> load_users = FindUsers(load);
-        AddInputEdges(last_input->cast<CNodePtr>(), load_users);
+        std::unordered_set<AnfNodePtr> real_users;
+        for (auto load_user : load_users) {
+          // check the special operator, only one level of user is considered for now
+          if (IsOneOfPrimitive(load_user, special_operators)) {
+            std::unordered_set<AnfNodePtr> special_real_users = GetSpecialOperatorRealUsers(load_user);
+            real_users.insert(special_real_users.begin(), special_real_users.end());
+          } else {
+            real_users.insert(load_user);
+          }
+        }
+        AddInputEdges(last_input->cast<CNodePtr>(), real_users);
       }
     }
   }
 
   bool IsInUpdateState(const AnfNodePtr &load_user, const CNodePtr &update_state) {
+    MS_EXCEPTION_IF_NULL(update_state);
     const size_t attach_index = 2;
     const size_t input_size = update_state->inputs().size();
     for (size_t index = attach_index; index < input_size; index++) {
@@ -127,7 +258,10 @@ class OrderEnforcer {
   void AddInputEdges(const CNodePtr &update_state, const std::unordered_set<AnfNodePtr> &load_users) {
     auto sorted_load_users = SortLoadUsers(load_users);
     for (auto &load_user : sorted_load_users) {
-      if (!IsDependOn(load_user, update_state) && !IsPrimitiveCNode(load_user, prim::kPrimUpdateState)) {
+      if (IsPrimitiveCNode(load_user, prim::kPrimMakeTuple) || IsPrimitiveCNode(load_user, prim::kPrimUpdateState)) {
+        continue;
+      }
+      if (!IsDependOn(load_user, update_state)) {
         processed_nodes_.insert(load_user);
         if (!IsInUpdateState(load_user, update_state)) {
           manager_->AddEdge(update_state, load_user);
@@ -226,7 +360,6 @@ class OrderEnforcer {
     return loads;
   }
 
- private:
   const FuncGraphPtr &func_graph_;
   FuncGraphManagerPtr manager_;
   std::unordered_map<AnfNodePtr, size_t> topo_sort_map_;
@@ -235,10 +368,9 @@ class OrderEnforcer {
 
 }  // namespace
 
-//
 // Enforce order of execution for Load users node.
-//
 void OrderEnforce(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   OrderEnforcer enforcer(func_graph);
   enforcer.Run();
   auto fg_used_total = func_graph->func_graphs_used_total();

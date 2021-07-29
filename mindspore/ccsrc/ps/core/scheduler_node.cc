@@ -83,7 +83,15 @@ void SchedulerNode::Initialize() {
   InitCommandHandler();
   CreateTcpServer();
   is_already_stopped_ = false;
-  node_info_.node_id_ = CommUtil::GenerateUUID();
+  if (PSContext::instance()->node_id().empty() && config_->Exists(kNodeId)) {
+    node_info_.node_id_ = config_->Get(kNodeId, "");
+  } else {
+    node_info_.node_id_ = PSContext::instance()->node_id();
+  }
+
+  if (node_info_.node_id_.empty()) {
+    node_info_.node_id_ = CommUtil::GenerateUUID();
+  }
   node_info_.node_role_ = NodeRole::SCHEDULER;
   leader_scaler_ = std::make_unique<LeaderScaler>(this);
   MS_LOG(INFO) << "[Scheduler start]: 2. The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
@@ -142,6 +150,12 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
   const std::string &node_id = register_message.node_id();
   node_manager_.UpdateHeartbeat(node_id);
 
+  client_mutex_.lock();
+  if (connected_nodes_.count(node_id)) {
+    connected_nodes_.erase(node_id);
+  }
+  client_mutex_.unlock();
+
   RegisterRespMessage register_resp_message;
   register_resp_message.set_node_id(node_id);
 
@@ -158,6 +172,7 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
         MS_LOG(INFO) << "The scheduler send metadata to scale in node:" << id;
         auto scale_in_client = GetOrCreateClient(nodes[id]);
         SendMetadata(scale_in_client, nodes[id].rank_id_);
+        node_manager_.UpdateHeartbeat(id);
       }
     }
     node_manager_.UpdateNodesInfo();
@@ -165,6 +180,7 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
     for (const auto &kvs : node_infos) {
       auto client = GetOrCreateClient(kvs.second);
       SendMetadata(client, kvs.second.rank_id_);
+      node_manager_.UpdateHeartbeat(kvs.first);
     }
     node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
     wait_start_cond_.notify_all();
@@ -405,7 +421,7 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
 
       if (node_manager_.GetClusterState() == ClusterState::CLUSTER_EXIT) {
         std::this_thread::sleep_for(
-          std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval * 2));
+          std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval * kHeartbeatTimes));
         is_finish_ = true;
         wait_finish_cond_.notify_all();
       }
@@ -414,6 +430,7 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
 }
 
 const std::shared_ptr<TcpClient> &SchedulerNode::GetOrCreateClient(const NodeInfo &node_info) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   if (connected_nodes_.count(node_info.node_id_)) {
     return connected_nodes_[node_info.node_id_];
   } else {
@@ -423,8 +440,9 @@ const std::shared_ptr<TcpClient> &SchedulerNode::GetOrCreateClient(const NodeInf
     std::string ip = node_info.ip_;
     uint16_t port = node_info.port_;
     auto client = std::make_shared<TcpClient>(ip, port, config_.get());
-    client->SetMessageCallback([&](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data,
-                                   size_t size) { NotifyMessageArrival(meta); });
+    client->SetMessageCallback([&](const std::shared_ptr<MessageMeta> &meta, const Protos &, const void *, size_t) {
+      NotifyMessageArrival(meta);
+    });
     client->Init();
     if (is_client_started_ == false) {
       is_client_started_ = true;
@@ -743,7 +761,9 @@ void SchedulerNode::StartRestfulServer(const std::string &address, std::uint16_t
 
 void SchedulerNode::StopRestfulServer() {
   MS_LOG(INFO) << "Scheduler stop https server.";
-  http_server_->Stop();
+  if (!http_server_->Stop()) {
+    MS_LOG(WARNING) << "Stop http server failed.";
+  }
   if (restful_thread_ != nullptr && restful_thread_->joinable()) {
     restful_thread_->join();
   }

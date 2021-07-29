@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -238,7 +238,8 @@ class FTRL(Optimizer):
     def target(self, value):
         """
         If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-        optimizer operation."""
+        optimizer operation.
+        """
         if not isinstance(value, str):
             raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
 

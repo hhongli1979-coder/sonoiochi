@@ -26,6 +26,10 @@
 #endif
 
 namespace mindspore::lite {
+namespace {
+constexpr int kDefaultParallelNum = 2;
+}  // namespace
+
 InnerContext::InnerContext(const Context *context) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
@@ -67,7 +71,7 @@ int InnerContext::Init() {
     return RET_NOT_SUPPORT;
   }
   if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
-    int actor_parallel_thread = this->enable_parallel_ ? 2 : 1;
+    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
     thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_);
     if (thread_pool_ == nullptr) {
       MS_LOG(ERROR) << "Create ThreadPool failed";

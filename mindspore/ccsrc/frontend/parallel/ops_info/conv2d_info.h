@@ -46,6 +46,7 @@ class Conv2DInfo : public OperatorInfo {
   Status GetAttrsBase();
   Status GetAttrs() override;
   Status CheckStrategyBase(const StrategyPtr &strategy);
+  Status CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy);
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferForwardCommunication() override;
   Status InferDevMatrixShape() override;
@@ -53,7 +54,13 @@ class Conv2DInfo : public OperatorInfo {
   Status InferRankBias();
   Status InferOverlapSize();
   void InferNewOperatorAttrs();
+  void InferSendRecvFlag();
+  void InferOverlapShapes();
+  void InferStridedSliceAttrs();
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
+  OperatorAttrs CreatNeighborExchangeAttrs(const CNodePtr &cnode);
+  OperatorAttrs CreatConv2DAttrs();
+  Status ComputeReplaceGraph(const CNodePtr &cnode);
 
   int64_t out_channel_ = 1;
   std::vector<int64_t> kernel_size_;  // two integers
@@ -72,6 +79,8 @@ class Conv2DInfo : public OperatorInfo {
   int64_t rank_bias_ = 0;
   int64_t left_rank_bias_ = -1;
   int64_t right_rank_bias_ = -1;
+  int64_t left_rank_id_ = -1;
+  int64_t right_rank_id_ = -1;
   int64_t overlap_left_size_ = 0;
   int64_t overlap_right_size_ = 0;
   int64_t left_rank_overlap_left_size_ = 0;
@@ -92,7 +101,9 @@ class Conv2DInfo : public OperatorInfo {
   Shape right_strided_slice_end_;
   Shape right_strided_slice_strides_;
 
-  std::vector<int64_t> exchange_rank_ids_;
+  std::vector<int64_t> send_rank_ids_;
+  std::vector<int64_t> recv_rank_ids_;
+  Shapes send_shapes_;
   Shapes recv_shapes_;
 
   virtual Status CheckHWStrategy(int64_t h_strategy, int64_t w_strategy);
@@ -117,10 +128,10 @@ class Conv2DBackpropInputInfo : public Conv2DInfo {
   Status InferTensorMap() override;
   Status InferMirrorOps() override;  // can not use OperatorInfo::InferMirrorOps(), since the 'out_shape' is not tensor
 
-  Status CheckHWStrategy(int64_t h_strategy, int64_t w_strategy);
-  void InferNewPadList();
-  int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias);
-  int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias);
+  Status CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) override;
+  void InferNewPadList() override;
+  int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) override;
+  int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias) override;
 
  private:
   Shape out_shape_;

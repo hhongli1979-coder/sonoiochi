@@ -107,31 +107,38 @@ void Round::BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel) 
 }
 
 void Round::LaunchRoundKernel(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    MS_LOG(ERROR) << "Message is nullptr.";
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
   // If the server is still in the process of scaling, refuse the request.
   if (Server::GetInstance().IsSafeMode()) {
     MS_LOG(WARNING) << "The cluster is still in process of scaling, please retry " << name_ << " later.";
     std::string reason = "The cluster is in safemode.";
-    (void)communicator_->SendResponse(reason.c_str(), reason.size(), message);
+    if (!communicator_->SendResponse(reason.c_str(), reason.size(), message)) {
+      MS_LOG(ERROR) << "Sending response failed.";
+      return;
+    }
     return;
   }
 
   AddressPtr input = std::make_shared<Address>();
   AddressPtr output = std::make_shared<Address>();
+  MS_ERROR_IF_NULL_WO_RET_VAL(input);
+  MS_ERROR_IF_NULL_WO_RET_VAL(output);
   input->addr = message->data();
   input->size = message->len();
   bool ret = kernel_->Launch({input}, {}, {output});
   if (output->size == 0) {
     std::string reason = "The output of the round " + name_ + " is empty.";
     MS_LOG(WARNING) << reason;
-    (void)communicator_->SendResponse(reason.c_str(), reason.size(), message);
+    if (!communicator_->SendResponse(reason.c_str(), reason.size(), message)) {
+      MS_LOG(ERROR) << "Sending response failed.";
+      return;
+    }
     return;
   }
-  (void)communicator_->SendResponse(output->addr, output->size, message);
+  if (!communicator_->SendResponse(output->addr, output->size, message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
   kernel_->Release(output);
 
   // Must send response back no matter what value Launch method returns.

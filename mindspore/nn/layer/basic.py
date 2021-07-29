@@ -801,7 +801,7 @@ class Pad(Cell):
         if mode == "CONSTANT":
             self.pad = P.Pad(self.paddings)
         else:
-            self.paddings = Tensor(np.array(self.paddings))
+            self.paddings = Tensor(np.array(self.paddings), dtype=mstype.int64)
             self.pad = P.MirrorPad(mode=mode)
 
     def construct(self, x):
@@ -875,7 +875,7 @@ class ResizeBilinear(Cell):
         [[[[1. 2. 3. 4.]
            [5. 6. 7. 8.]]]]
         >>> print(result)
-        [[[[1.        1.8.      2.6       3.4       4.       ]
+        [[[[1.        1.8       2.6       3.4       4.       ]
            [2.6       3.4       4.2000003 5.        5.6000004]
            [4.2       5.0000005 5.8       6.6       7.2      ]
            [5.        5.8       6.6       7.4       8.       ]

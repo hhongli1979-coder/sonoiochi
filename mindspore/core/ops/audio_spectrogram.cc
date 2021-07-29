@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,6 @@ namespace ops {
 namespace {
 abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   if (input_shape.size() != 2) {
     MS_LOG(ERROR) << "input shape is error, which need to be 2 dimensions";
@@ -53,27 +52,20 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr AudioSpectrogramInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto infer_type = input_args[0]->BuildType();
-  auto tensor_type = infer_type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto data_type = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(data_type);
-  return data_type;
+  const int64_t x_index = 0;
+  return CheckAndConvertUtils::GetInputTensorType(input_args, x_index, prim->name());
 }
 }  // namespace
 
 void AudioSpectrogram::set_window_size(const int64_t window_size) {
-  this->AddAttr(kWindowSize, MakeValue(window_size));
+  (void)this->AddAttr(kWindowSize, MakeValue(window_size));
 }
 int64_t AudioSpectrogram::get_window_size() const {
   auto value_ptr = GetAttr(kWindowSize);
   return GetValue<int64_t>(value_ptr);
 }
 
-void AudioSpectrogram::set_stride(const int64_t stride) { this->AddAttr(kStride, MakeValue(stride)); }
+void AudioSpectrogram::set_stride(const int64_t stride) { (void)this->AddAttr(kStride, MakeValue(stride)); }
 int64_t AudioSpectrogram::get_stride() const {
   auto value_ptr = GetAttr(kStride);
   return GetValue<int64_t>(value_ptr);
@@ -100,7 +92,7 @@ int64_t GetFftLength(int64_t length) {
   return SizeToLong(1 << (unsigned int)shift);
 }
 
-void AudioSpectrogram::set_mag_square(const bool mag_square) { this->AddAttr(kMagSquare, MakeValue(mag_square)); }
+void AudioSpectrogram::set_mag_square(const bool mag_square) { (void)this->AddAttr(kMagSquare, MakeValue(mag_square)); }
 bool AudioSpectrogram::get_mag_square() const {
   auto value_ptr = GetAttr(kMagSquare);
   return GetValue<bool>(value_ptr);
@@ -113,8 +105,11 @@ void AudioSpectrogram::Init(const int64_t window_size, const int64_t stride, con
 
 AbstractBasePtr AudioSpectrogramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
   return std::make_shared<abstract::AbstractTensor>(AudioSpectrogramInferType(primitive, input_args),
-                                                    AudioSpectrogramInferShape(primitive, input_args)->shape());
+                                                    AudioSpectrogramInferShape(primitive, input_args));
 }
 REGISTER_PRIMITIVE_C(kNameAudioSpectrogram, AudioSpectrogram);
 }  // namespace ops

@@ -34,7 +34,7 @@
 
 namespace mindspore {
 namespace lite {
-struct QuantArg {
+struct LiteQuantParam {
   double scale;
   int32_t zeroPoint;
   float var_corr{1};
@@ -162,9 +162,11 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   std::string ToString() const;
 
-  void AddQuantParam(const QuantArg &quant_arg);
+  void AddQuantParam(const LiteQuantParam &quant_param);
 
-  std::vector<QuantArg> quant_params() const;
+  std::vector<LiteQuantParam> quant_params() const override;
+
+  void set_quant_params(std::vector<LiteQuantParam>) override;
 
   std::vector<float> quant_clusters() const;
 
@@ -221,13 +223,13 @@ class Tensor : public mindspore::tensor::MSTensor {
 
  private:
   template <typename T>
-  std::string DataToString(void *data, size_t data_number) const {
+  std::string DataToString(void *data, size_t data_number, size_t print_len = 40) const {
     if (data == nullptr) {
       return "Data of tensor is nullptr";
     }
     std::ostringstream oss;
     auto casted_data = static_cast<T *>(data);
-    for (size_t i = 0; i < 40 && i < data_number; i++) {
+    for (size_t i = 0; i < print_len && i < data_number; i++) {
       oss << " " << casted_data[i];
     }
     return oss.str();
@@ -242,7 +244,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   Category category_;
   std::atomic_int ref_count_ = {0};
   size_t init_ref_count_ = 0;
-  std::vector<QuantArg> quant_params_;
+  std::vector<LiteQuantParam> quant_params_;
   std::vector<float> quant_clusters_;
   AllocatorPtr allocator_ = nullptr;
   Tensor *root_tensor_ = nullptr;

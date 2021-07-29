@@ -69,6 +69,7 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
     auto ret = CopyTensorData(src_tensor, result);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "CopyTensorData error";
+      delete result;
       return nullptr;
     }
     result->own_data_ = src_tensor.own_data_;
@@ -236,7 +237,7 @@ int32_t Tensor::ElementsC4Num() const {
 
 int Tensor::DimensionSize(const size_t index) const {
   int dim_size = -1;
-  if (index < shape_.size()) {
+  if (index < shape_.size() && index >= 0) {
     dim_size = shape_[index];
   } else {
     MS_LOG(ERROR) << "Dimension index is wrong: " << index;
@@ -391,9 +392,11 @@ void Tensor::DecRefCount() {
   }
 }
 
-void Tensor::AddQuantParam(const QuantArg &quant_arg) { this->quant_params_.push_back(quant_arg); }
+void Tensor::AddQuantParam(const LiteQuantParam &quant_param) { this->quant_params_.push_back(quant_param); }
 
-std::vector<QuantArg> Tensor::quant_params() const { return this->quant_params_; }
+std::vector<LiteQuantParam> Tensor::quant_params() const { return this->quant_params_; }
+
+void Tensor::set_quant_params(const std::vector<LiteQuantParam> quant_params) { this->quant_params_ = quant_params; }
 
 std::vector<float> Tensor::quant_clusters() const { return this->quant_clusters_; }
 
@@ -401,7 +404,7 @@ void Tensor::set_quant_clusters(const std::vector<float> &clusters) { this->quan
 
 std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &src) {
   std::vector<tensor::MSTensor *> target(src.size());
-  std::transform(src.begin(), src.end(), target.begin(), [](Tensor *t) { return dynamic_cast<tensor::MSTensor *>(t); });
+  std::transform(src.begin(), src.end(), target.begin(), [](Tensor *t) { return static_cast<tensor::MSTensor *>(t); });
   return target;
 }
 

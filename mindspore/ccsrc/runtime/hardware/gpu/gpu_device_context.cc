@@ -38,6 +38,7 @@
 #include "debug/rdr/running_data_recorder.h"
 #include "utils/comm_manager.h"
 #include "debug/debugger/debugger.h"
+#include "backend/optimizer/pass/optimize_updatestate.h"
 
 namespace mindspore {
 namespace device {
@@ -46,13 +47,13 @@ using KernelGraph = mindspore::session::KernelGraph;
 
 static thread_local bool cur_thread_device_inited{false};
 
-bool GPUDeviceContext::Initialize() {
+void GPUDeviceContext::Initialize() {
   if (initialized_ == true) {
     if (!BindDeviceToCurrentThread()) {
-      return false;
+      MS_LOG(EXCEPTION) << "BindDeviceToCurrentThread failed.";
     }
     GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
-    return true;
+    return;
   }
 
   // Set device id
@@ -73,10 +74,8 @@ bool GPUDeviceContext::Initialize() {
   }
 
   // Set device id and initialize device resource.
-  bool ret = InitDevice();
-  if (!ret) {
-    MS_LOG(ERROR) << "GPU InitDevice failed.";
-    return ret;
+  if (!InitDevice()) {
+    MS_LOG(EXCEPTION) << "GPU InitDevice failed.";
   }
 
   // Initialize memory pool.
@@ -100,7 +99,6 @@ bool GPUDeviceContext::Initialize() {
   json_parser.CopyMSCfgJsonToDir(rank_id);
 
   initialized_ = true;
-  return ret;
 }
 
 bool GPUDeviceContext::InitDevice() {
@@ -198,7 +196,7 @@ bool GPUDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddressP
   return mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
 }
 
-DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
   return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
 }
@@ -251,6 +249,8 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
   pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
   pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    // Remove node only used by UpdateState, in order to ensure the correct execution sequence in CudnnInplaceAggregate.
+    pm->AddPass(std::make_shared<opt::OptimizeUpdateState>());
     pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
   }
   pm->AddPass(std::make_shared<opt::ReluV2Pass>());
@@ -361,7 +361,6 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   bool is_pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-
   if (is_pynative_infer || is_pynative_mode) {
     return;
   }

@@ -59,7 +59,8 @@ int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
                          src_tensor.quantParams()->Get(0) != nullptr && src_tensor.quantParams()->Get(0)->inited();
   if (need_bit_unpack) {
     auto num_bits = src_tensor.quantParams()->Get(0)->numBits();
-    need_bit_unpack = ((num_bits > 0 && num_bits < 8) || (num_bits > 8 && num_bits < 16));
+    need_bit_unpack = ((num_bits >= WeightDecoder::kBitNum1 && num_bits < WeightDecoder::kBitNum8) ||
+                       (num_bits > WeightDecoder::kBitNum8 && num_bits < WeightDecoder::kBitNum16));
   }
   if (!src_tensor.enableHuffmanCode() && !need_bit_unpack) {
     return RET_NO_CHANGE;
@@ -93,7 +94,7 @@ void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lit
   auto quant_params = src_tensor->quantParams();
   if (quant_params != nullptr) {
     for (size_t j = 0; j < quant_params->size(); j++) {
-      QuantArg quant_arg{};
+      LiteQuantParam quant_arg{};
       quant_arg.bitNum = quant_params->Get(j)->numBits();
       quant_arg.scale = quant_params->Get(j)->scale();
       quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
@@ -377,7 +378,7 @@ void LiteSession::IsolateOutputTensor() {
       new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Tensor::GRAPH_OUTPUT);
     new_tensor->set_allocator(src_tensor->allocator()); /* GPU use opencl allocator */
     new_tensor->set_tensor_name(src_tensor->tensor_name() + "_duplicate");
-    for (QuantArg quant : src_tensor->quant_params()) {
+    for (LiteQuantParam quant : src_tensor->quant_params()) {
       new_tensor->AddQuantParam(quant);
     }
     new_tensor->set_init_ref_count(src_tensor->init_ref_count());
@@ -653,9 +654,15 @@ int LiteSession::Init(const Context *context) {
   if (context->delegate != nullptr) {
     delegate_ = context->delegate;
   }
+  ms_context_ = MSContextFromContext(context);
+  if (ms_context_ == nullptr) {
+    MS_LOG(ERROR) << "transfer context to ms context failed.";
+    is_running_.store(false);
+    return RET_NULL_PTR;
+  }
 #if SUPPORT_NPU
   if (delegate_ == nullptr && context_->IsNpuEnabled()) {
-    delegate_ = std::shared_ptr<NPUDelegate>(new (std::nothrow) NPUDelegate(context_->GetNpuInfo()));
+    delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
     if (delegate_ == nullptr) {
       MS_LOG(ERROR) << "New delegate_ failed";
       return RET_ERROR;
@@ -664,7 +671,7 @@ int LiteSession::Init(const Context *context) {
 #endif
 #if GPU_TENSORRT
   if (delegate_ == nullptr && context_->IsGpuEnabled()) {
-    delegate_ = std::shared_ptr<TensorRTDelegate>(new (std::nothrow) TensorRTDelegate());
+    delegate_ = std::make_shared<TensorRTDelegate>(ms_context_);
     if (delegate_ == nullptr) {
       MS_LOG(ERROR) << "New tensorrt delegate_ failed";
       return RET_ERROR;
@@ -693,12 +700,6 @@ int LiteSession::Init(const Context *context) {
     MS_LOG(ERROR) << "Init GPU runtime failed.";
     is_running_.store(false);
     return ret;
-  }
-  ms_context_ = MSContextFromContext(context);
-  if (ms_context_ == nullptr) {
-    MS_LOG(ERROR) << "transfer context to ms context failed.";
-    is_running_.store(false);
-    return RET_NULL_PTR;
   }
   is_running_.store(false);
   return RET_OK;
@@ -926,23 +927,6 @@ int LiteSession::InitGPURuntime() {
       MS_LOG(WARNING) << "GPU do not support shared memory!";
     }
   }
-#elif GPU_VULKAN
-  if (this->context_->IsGpuEnabled()) {
-    auto gpu_device_info = this->context_->GetGpuInfo();
-    vk_runtime_wrap_ = new (std::nothrow) gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime>;
-    if (vk_runtime_wrap_ == nullptr) {
-      MS_LOG(ERROR) << "create vk_runtime failed";
-      return RET_ERROR;
-    }
-    auto vk_runtime = vk_runtime_wrap_->GetInstance();
-    vk_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
-    if (vk_runtime->Init() != RET_OK) {
-      this->context_->device_list_ = {{DT_CPU, {gpu_device_info.enable_float16_, MID_CPU}}};
-      MS_LOG(WARNING) << "Init Vulkan runtime failed, change to CPU mode.";
-    } else {
-      MS_LOG(INFO) << "Init Vulkan runtime success.";
-    }
-  }
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
   thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
@@ -975,11 +959,14 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
   auto *model = lite::ImportFromBuffer(model_buf, size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
+    delete session;
     return nullptr;
   }
   auto ret = session->CompileGraph(model);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
+    delete model;
+    delete session;
     return nullptr;
   }
   model->buf = nullptr;
