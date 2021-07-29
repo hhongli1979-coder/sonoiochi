@@ -58,7 +58,7 @@ fi
 mkdir ./eval
 cp ../*.py ./eval
 cp *.sh ./eval
-cp -r ../*.yaml ./eval
+cp -r ../config/*.yaml ./eval
 cp -r ../src ./eval
 cd ./eval || exit
 env > env.log

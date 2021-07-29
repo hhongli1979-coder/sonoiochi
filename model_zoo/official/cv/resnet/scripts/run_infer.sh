@@ -56,7 +56,7 @@ then
     rm -rf ./infer
 fi
 mkdir ./infer
-cp ../*.yaml ./infer
+cp ../config/*.yaml ./infer
 cp ../*.py ./infer
 cp *.sh ./infer
 cp -r ../src ./infer
