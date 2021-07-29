@@ -27,13 +27,13 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 ConvolutionDepthwise3x3Fp16CPUKernel::~ConvolutionDepthwise3x3Fp16CPUKernel() {
-  if (!op_parameter_->is_train_session_) {
-    if (packed_weight_ != nullptr) {
+  if (packed_weight_ != nullptr) {
+    if (!op_parameter_->is_train_session_) {
       free(packed_weight_);
       packed_weight_ = nullptr;
+    } else {
+      packed_weight_ = nullptr;
     }
-  } else {
-    packed_weight_ = nullptr;
   }
 }
 

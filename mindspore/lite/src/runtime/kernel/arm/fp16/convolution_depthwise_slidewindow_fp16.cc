@@ -28,13 +28,13 @@ ConvolutionDepthwiseSWFp16CPUKernel::~ConvolutionDepthwiseSWFp16CPUKernel() {
     delete sliding_;
     sliding_ = nullptr;
   }
-  if (!op_parameter_->is_train_session_) {
-    if (packed_weight_ != nullptr) {
+  if (packed_weight_ != nullptr) {
+    if (!op_parameter_->is_train_session_) {
       free(packed_weight_);
       packed_weight_ = nullptr;
+    } else {
+      packed_weight_ = nullptr;
     }
-  } else {
-    packed_weight_ = nullptr;
   }
 }
 

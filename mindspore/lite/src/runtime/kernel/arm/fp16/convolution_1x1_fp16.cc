@@ -38,13 +38,13 @@ int Convolution1x1FP16CPUKernel::InitMatmulParam() {
 
 Convolution1x1FP16CPUKernel::~Convolution1x1FP16CPUKernel() {
   FreeTmpBuffer();
-  if (!op_parameter_->is_train_session_) {
-    if (weight_ptr_ != nullptr) {
+  if (weight_ptr_ != nullptr) {
+    if (!op_parameter_->is_train_session_) {
       free(weight_ptr_);
       weight_ptr_ = nullptr;
+    } else {
+      weight_ptr_ = nullptr;
     }
-  } else {
-    weight_ptr_ = nullptr;
   }
   
   if (matmul_param_ != nullptr) {
