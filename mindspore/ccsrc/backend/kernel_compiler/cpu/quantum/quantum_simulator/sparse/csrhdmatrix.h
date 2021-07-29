@@ -13,14 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDQUANTUM_CSR_HD_MATRIX_H_
-#define MINDQUANTUM_CSR_HD_MATRIX_H_
+#ifndef MINDQUANTUM_SPARSE_CSR_HD_MATRIX_H_
+#define MINDQUANTUM_SPARSE_CSR_HD_MATRIX_H_
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
 #else
 #include "../utils.h"
 #endif
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 namespace sparse {
 template <typename T>
@@ -87,5 +88,6 @@ struct CsrHdMatrix {
 };
 }  // namespace sparse
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_CSR_HD_MATRIX_H_
+#endif  // MINDQUANTUM_SPARSE_CSR_HD_MATRIX_H_

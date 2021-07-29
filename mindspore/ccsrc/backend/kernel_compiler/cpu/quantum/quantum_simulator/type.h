@@ -15,11 +15,11 @@
  */
 #ifndef MINDQUANTUM_TYPE_H_
 #define MINDQUANTUM_TYPE_H_
-#ifndef MQONLY
-#include "backend/kernel_compiler/cpu/quantum/quantum_simulator/popcnt.h"
-#else
-#include "./popcnt.h"
-#endif
+// #ifndef MQONLY
+// #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/popcnt.h"
+// #else
+// #include "./popcnt.h"
+// #endif
 
 #include <cmath>
 #include <utility>
@@ -29,14 +29,15 @@
 #include <set>
 #include <string>
 #include <vector>
-
+#include <iostream>
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 #define PRECISION 1e-8
-#define COS1_2(theta) static_cast<MT>(cos(theta / 2))
-#define SIN1_2(theta) static_cast<MT>(sin(theta / 2))
+#define COS1_2(theta) static_cast<T>(cos(theta / 2))
+#define SIN1_2(theta) static_cast<T>(sin(theta / 2))
 
-using Index = uint64_t;
+using Index = int64_t;
 #ifdef DOUBLE
 using MT = double;
 #else
@@ -62,7 +63,7 @@ template <typename T>
 using MST = std::map<std::string, T>;
 
 using SS = std::set<std::string>;
-
+using VS = VT<std::string>;
 using PauliWord = std::pair<Index, char>;
 
 template <typename T>
@@ -70,12 +71,9 @@ using PauliTerm = std::pair<VT<PauliWord>, T>;
 
 using TimePoint = std::chrono::steady_clock::time_point;
 
-TimePoint NOW() { return std::chrono::steady_clock::now(); }
+TimePoint NOW();
 
-int TimeDuration(TimePoint start, TimePoint end) {
-  auto d = end - start;
-  return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
-}
+int TimeDuration(TimePoint start, TimePoint end);
 
 // void Duration()
 struct PauliMask {
@@ -96,16 +94,18 @@ const char kGateNames[] = "gate_names";
 const char kGateMatrix[] = "gate_matrix";
 const char kGateObjQubits[] = "gate_obj_qubits";
 const char kGateCtrlQubits[] = "gate_ctrl_qubits";
+const char kGateThetas[] = "gate_thetas";
+const char kNPG[] = "npg";
 const char kGateParamsNames[] = "gate_params_names";
 const char kGateCoeff[] = "gate_coeff";
 const char kGateRequiresGrad[] = "gate_requires_grad";
 const char kHamsPauliCoeff[] = "hams_pauli_coeff";
 const char kHamsPauliWord[] = "hams_pauli_word";
 const char kHamsPauliQubit[] = "hams_pauli_qubit";
-const char kHamsSparse[] = "hams_sparse";
+const char kHowTo[] = "how_to";
 const char kHamsSparseData[] = "hams_sparse_data";
-const char kHamsSparseCol[] = "hams_sparse_col";
-const char kHamsSparseRow[] = "hams_sparse_row";
+const char kHamsSparseIndice[] = "hams_sparse_indice";
+const char kHamsSparseIndptr[] = "hams_sparse_indptr";
 const char kIsProjector[] = "is_projector";
 const char kProjectors[] = "projectors";
 
@@ -133,7 +133,9 @@ const char gXX[] = "XX";
 const char gYY[] = "YY";
 const char gZZ[] = "ZZ";
 
-VT<CT<float>> POLAR = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+template <typename T>
+VT<CT<T>> POLAR = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDQUANTUM_TYPE_H_

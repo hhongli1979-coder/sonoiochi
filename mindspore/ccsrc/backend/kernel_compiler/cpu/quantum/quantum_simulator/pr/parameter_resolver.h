@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
-#define MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
+#ifndef MINDQUANTUM_PR_PARAMETER_RESOLVER_H_
+#define MINDQUANTUM_PR_PARAMETER_RESOLVER_H_
 #include <map>
 #include <set>
 #include <string>
@@ -25,6 +25,7 @@
 #include "../utils.h"
 #endif
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 template <typename T>
 struct ParameterResolver {
@@ -35,7 +36,32 @@ struct ParameterResolver {
   ParameterResolver() {}
   ParameterResolver(const MST<T> &data, const SS &ngp, const SS &rgp)
       : data_(data), no_grad_parameters_(ngp), requires_grad_parameters_(rgp) {}
+  ParameterResolver(const VT<std::string> &names, const VT<T> &coeffs, const VT<bool> &requires_grads) {
+    for (Index i = 0; i < static_cast<Index>(names.size()); i++) {
+      data_[names[i]] = coeffs[i];
+      if (requires_grads[i]) {
+        requires_grad_parameters_.insert(names[i]);
+      } else {
+        no_grad_parameters_.insert(names[i]);
+      }
+    }
+  }
+  void Times(T f) {
+    for (auto &it : data_) {
+      data_[it.first] = -it.second;
+    }
+  }
 };
+
+template <typename T>
+T LinearCombine(const ParameterResolver<T> &pr_big, const ParameterResolver<T> &pr_small) {
+  T res = 0;
+  for (typename MST<T>::const_iterator i = pr_small.data_.begin(); i != pr_small.data_.end(); i++) {
+    res += (pr_big.data_.at(i.first * i->second));
+  }
+  return res;
+}
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_ENGINE_PARAMETER_RESOLVER_H_
+#endif  // MINDQUANTUM_PR_PARAMETER_RESOLVER_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDQUANTUM_ENGINE_UTILS_H_
-#define MINDQUANTUM_ENGINE_UTILS_H_
+#ifndef MINDQUANTUM_UTILS_H_
+#define MINDQUANTUM_UTILS_H_
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/type.h"
 #else
@@ -38,6 +38,7 @@
 #endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 template <typename T, typename ST>
 CT<T> ComplexInnerProduct(const ST *v1, const ST *v2, Index len) {
@@ -72,33 +73,19 @@ CT<T> ComplexInnerProductWithControl(const ST *v1, const ST *v2, Index len, Inde
   return result;
 }
 
-Index GetControlMask(const VT<Index> &ctrls) {
-  Index ctrlmask = std::accumulate(ctrls.begin(), ctrls.end(), 0, [&](Index a, Index b) { return a | (1UL << b); });
-  return ctrlmask;
-}
+Index GetControlMask(const VT<Index> &ctrls);
 
-PauliMask GetPauliMask(const VT<PauliWord> &pws) {
-  VT<Index> out = {0, 0, 0, 0, 0, 0};
-  for (auto &pw : pws) {
-    for (Index i = 0; i < 3; i++) {
-      if ((pw.second - 'X') == i) {
-        out[i] += (1UL << pw.first);
-        out[3 + i] += 1;
-      }
-    }
-  }
-  PauliMask res = {out[0], out[1], out[2], out[3], out[4], out[5]};
-  return res;
-}
+PauliMask GetPauliMask(const VT<PauliWord> &pws);
+
 // inline int CountOne(uint32_t n) { return __popcntd(n); }
 // inline int CountOne(uint64_t n) { return __popcntq(n);}
 inline int CountOne(uint32_t n) {
-  register int result;
+  int result;
   asm("popcnt %1,%0" : "=r"(result) : "r"(n));
   return result;
 }
 
-inline int CountOne(uint64_t n) {
+inline int CountOne(int64_t n) {
   uint32_t *p = reinterpret_cast<uint32_t *>(&n);
   return CountOne(p[0]) + CountOne(p[1]);
 }
@@ -135,16 +122,16 @@ PauliTerm<T> GenerateRandomPauliTerm(Index n_qubits) {
 template <typename T>
 void ShowPauliTerm(const PauliTerm<T> &pt) {
   std::cout << pt.second << " [";
-  for (Index i = 0; i < pt.first.size(); i++) {
+  for (Index i = 0; i < static_cast<Index>(pt.first.size()); i++) {
     auto &pw = pt.first[i];
     std::cout << pw.second << pw.first;
-    if (i != pt.first.size() - 1) {
+    if (i != static_cast<Index>(pt.first.size()) - 1) {
       std::cout << " ";
     }
   }
   std::cout << "]" << std::endl;
 }
-
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_ENGINE_UTILS_H_
+#endif  // MINDQUANTUM_UTILS_H_

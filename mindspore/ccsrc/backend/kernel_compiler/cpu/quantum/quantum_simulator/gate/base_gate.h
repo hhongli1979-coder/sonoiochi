@@ -14,19 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDQUANTUM_BASE_GATE_
-#define MINDQUANTUM_BASE_GATE_
+#ifndef MINDQUANTUM_GATE_BASE_GATE_H_
+#define MINDQUANTUM_GATE_BASE_GATE_H_
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
+#include "backend/kernel_compiler/cpu/quantum/quantum_simulator/matrix/two_dim_matrix.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/pr/parameter_resolver.h"
 #else
 #include "../utils.h"
 #include "../pr/parameter_resolver.h"
+#include "../matrix/two_dim_matrix.h"
 #endif
 
 #include <string>
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 template <typename T>
 struct BaseGate {
@@ -35,10 +38,26 @@ struct BaseGate {
   VT<Index> obj_qubits_;
   VT<Index> ctrl_qubits_;
   ParameterResolver<T> params_;
-  VVT<CT<T>> base_matrix_;
-  VVT<CT<T>> (*para_matrix_)(T para);
-  VVT<CT<T>> (*para_diff_matrix_)(T para);
+  Dim2Matrix<T> base_matrix_;
+  Dim2Matrix<T> (*param_matrix_)(T para);
+  Dim2Matrix<T> (*param_diff_matrix_)(T para);
+  void ApplyValue(T theta) {
+    if (parameterized_) {
+      parameterized_ = false;
+      base_matrix_ = param_matrix_(theta);
+    }
+  }
+  BaseGate() {}
+  BaseGate(bool parameterized, std::string name, Dim2Matrix<T> base_matrix)
+      : parameterized_(parameterized), name_(name), base_matrix_(base_matrix) {}
+  BaseGate(bool parameterized, std::string name, Dim2Matrix<T> (*param_matrix)(T para),
+           Dim2Matrix<T> (*param_diff_matrix)(T para))
+      : parameterized_(parameterized),
+        name_(name),
+        param_matrix_(param_matrix),
+        param_diff_matrix_(param_diff_matrix) {}
 };
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_BASE_GATE_
+#endif  // MINDQUANTUM_GATE_BASE_GATE_H_

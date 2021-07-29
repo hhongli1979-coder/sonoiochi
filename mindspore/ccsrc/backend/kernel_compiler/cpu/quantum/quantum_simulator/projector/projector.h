@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDQUANTUM_ENGINE_PROJECTOR_H_
-#define MINDQUANTUM_ENGINE_PROJECTOR_H_
+#ifndef MINDQUANTUM_PROJECTOR_PROJECTOR_H_
+#define MINDQUANTUM_PROJECTOR_PROJECTOR_H_
 #include <string>
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
@@ -24,6 +24,7 @@
 #endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 struct Projector {
   std::string proj_str_;
@@ -50,5 +51,6 @@ struct Projector {
   }
 };
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_ENGINE_PROJECTOR_H_
+#endif  // MINDQUANTUM_PROJECTOR_PROJECTOR_H_

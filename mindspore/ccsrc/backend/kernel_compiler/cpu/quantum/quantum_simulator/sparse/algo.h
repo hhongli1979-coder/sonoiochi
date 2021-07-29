@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDQUANTUM_ALGO_H_
-#define MINDQUANTUM_ALGO_H_
+#ifndef MINDQUANTUM_SPARSE_ALGO_H_
+#define MINDQUANTUM_SPARSE_ALGO_H_
 #include <memory>
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/sparse/csrhdmatrix.h"
@@ -27,6 +27,7 @@
 #endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 namespace sparse {
 template <typename T>
@@ -88,9 +89,9 @@ std::shared_ptr<CsrHdMatrix<T>> PauliMatToCsrHdMatrix(std::shared_ptr<PauliMat<T
     if (i <= col[i]) {
       indptr[i + 1] = indptr[i] + 1;
       if (i == col[i]) {
-        data[j] = p * POLAR[coeff[i]] * (T)(0.5);
+        data[j] = p * POLAR<T>[coeff[i]] * (T)(0.5);
       } else {
-        data[j] = p * POLAR[coeff[i]];
+        data[j] = p * POLAR<T>[coeff[i]];
       }
       indices[j] = col[i];
       j++;
@@ -129,12 +130,12 @@ std::shared_ptr<CsrHdMatrix<T>> SparseHamiltonian(const VT<PauliTerm<T>> &hams, 
   VT<std::shared_ptr<CsrHdMatrix<T>>> sp_hams(hams.size());
 
 #pragma omp parallel for schedule(static)
-  for (Index i = 0; i < hams.size(); i++) {
+  for (Index i = 0; i < static_cast<Index>(hams.size()); i++) {
     auto pm = GetPauliMat(hams[i], n_qubits);
     sp_hams[i] = PauliMatToCsrHdMatrix(pm);
     pm->Reset();
   }
-  Index tot = hams.size();
+  Index tot = static_cast<Index>(hams.size());
   while (tot > 1) {
     Index half = tot / 2 + tot % 2;
 #pragma omp parallel for schedule(static) num_threads(half)
@@ -169,5 +170,6 @@ T2 *Csr_Dot_Vec(std::shared_ptr<CsrHdMatrix<T>> a, T2 *vec) {
 }
 }  // namespace sparse
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_ALGO_H_
+#endif  // MINDQUANTUM_SPARSE_ALGO_H_

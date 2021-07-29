@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDQUANTUM_PAULIMAT_H_
-#define MINDQUANTUM_PAULIMAT_H_
+#ifndef MINDQUANTUM_SPARSE_PAULI_MAT_H_
+#define MINDQUANTUM_SPARSE_PAULI_MAT_H_
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
 #else
@@ -22,6 +22,7 @@
 #endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 namespace sparse {
 template <typename T>
@@ -86,5 +87,6 @@ struct PauliMat {
 };
 }  // namespace sparse
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_PAULIMAT_H_
+#endif  // MINDQUANTUM_SPARSE_PAULI_MAT_H_

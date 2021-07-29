@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDQUANTUM_ENGINE_CHAMILTONIAN_H_
-#define MINDQUANTUM_ENGINE_CHAMILTONIAN_H_
+#ifndef MINDQUANTUM_HAMILTONIAN_HAMILTONIAN_H_
+#define MINDQUANTUM_HAMILTONIAN_HAMILTONIAN_H_
 #ifndef MQONLY
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/sparse/algo.h"
 #include "backend/kernel_compiler/cpu/quantum/quantum_simulator/utils.h"
@@ -26,10 +26,11 @@
 #include <memory>
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
-using mindspore::mindquantum::sparse::CsrHdMatrix;
-using mindspore::mindquantum::sparse::SparseHamiltonian;
-using mindspore::mindquantum::sparse::TransposeCsrHdMatrix;
+using mindspore::kernel::mindquantum::sparse::CsrHdMatrix;
+using mindspore::kernel::mindquantum::sparse::SparseHamiltonian;
+using mindspore::kernel::mindquantum::sparse::TransposeCsrHdMatrix;
 
 template <typename T>
 struct Hamiltonian {
@@ -41,17 +42,18 @@ struct Hamiltonian {
 
   Hamiltonian() {}
   Hamiltonian(const VT<PauliTerm<T>> &ham, Index n_qubits, int64_t how_to)
-      : ham_(ham), n_qubits_(n_qubits), how_to_(how_to) {
+      : how_to_(how_to), n_qubits_(n_qubits), ham_(ham) {
     if (how_to_ == BACKEND) {
       ham_sparse_main_ = SparseHamiltonian(ham_, n_qubits_);
       ham_sparse_second_ = TransposeCsrHdMatrix(ham_sparse_main_);
     }
   }
   Hamiltonian(std::shared_ptr<CsrHdMatrix<T>> csr_mat, Index n_qubits, Index how_to)
-      : n_qubits_(n_qubits), how_to_(how_to) {
+      : how_to_(how_to), n_qubits_(n_qubits) {
     ham_sparse_main_ = csr_mat;
   }
 };
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_ENGINE_CHAMILTONIAN_H_
+#endif  // MINDQUANTUM_HAMILTONIAN_HAMILTONIAN_H_

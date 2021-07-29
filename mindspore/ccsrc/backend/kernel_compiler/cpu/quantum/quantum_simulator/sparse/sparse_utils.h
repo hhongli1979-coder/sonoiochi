@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDQUANTUM_SPARSE_UTILS_H_
-#define MINDQUANTUM_SPARSE_UTILS_H_
+#ifndef MINDQUANTUM_SPARSE_SPARSE_UTILS_H_
+#define MINDQUANTUM_SPARSE_SPARSE_UTILS_H_
 #include <complex>
 #include <vector>
 #ifndef MQONLY
@@ -24,6 +24,7 @@
 #endif
 
 namespace mindspore {
+namespace kernel {
 namespace mindquantum {
 namespace sparse {
 template <typename T>
@@ -92,8 +93,8 @@ void csr_plus_csr(Index dim, Index *a_indptr, Index *aj, T *ad, Index *b_indptr,
     cp[i + 1] = nnz;
   }
 }
-
 }  // namespace sparse
 }  // namespace mindquantum
+}  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDQUANTUM_SPARSE_UTILS_H_
+#endif  // MINDQUANTUM_SPARSE_SPARSE_UTILS_H_
