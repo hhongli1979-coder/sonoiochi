@@ -149,6 +149,7 @@ class _Context:
         self._thread_local_info = _ThreadLocalInfo()
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
+        self.device_id = -1
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -214,6 +215,8 @@ class _Context:
             raise ValueError(f"Tune mode must be in ['NO_TUNE', 'RL', 'GA', 'RL,GA', 'GA,RL'], but got {tune_mode}")
 
     def set_device_id(self, device_id):
+        if self.device_id > -1 or os.environ.get("DEVICE_ID") is not None:
+            raise ValueError(f"The device ID is repeatedly set to {device_id}, but it does not take effect.")
         if device_id < 0 or device_id > 4095:
             raise ValueError(f"Device id must be in [0, 4095], but got {device_id}")
         self.set_param(ms_ctx_param.device_id, device_id)
