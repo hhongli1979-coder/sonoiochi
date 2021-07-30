@@ -552,6 +552,7 @@ else
   fi
   if [ -d "${BASEPATH}/output/debug_info" ];then
       tar -czPf ${BASEPATH}/output/debug_info.tar.gz ${BASEPATH}/output/debug_info/*.sym
+      rm -rf ${BASEPATH}/output/debug_info
   fi
 fi
 echo "---------------- MindSpore: build end   ----------------"
