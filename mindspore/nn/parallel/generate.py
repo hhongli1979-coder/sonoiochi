@@ -83,7 +83,64 @@ def sampler(log_probs_revised, top_p, top_k_num, use_pynative=False):
     return p, p_args
 
 
-def generate(model, origin_inputs, config):
+class Generator():
+    def __init__(self, model, frequency_penalty, presence_penalty, top_p, top_k_num,
+             max_generate_length, seq_length, vocab_size, end_token, use_pynative):
+
+        self.model = model
+
+        self.max_generate_length = max_generate_length
+        self.seq_length = seq_length
+        self.vocab_size = vocab_size
+        self.frequency_penalty = frequency_penalty
+        self.eod_token = end_token
+
+
+    def predict(self, origin_inputs):
+        _, valid_length = origin_inputs.shape
+        # If target length exceeds seq_length, use seq_length instead
+        target_length = valid_length + self.max_generate_length
+        target_length = self.seq_length if target_length > self.seq_length else target_length
+
+        # A list of the frequency of each token
+        frequency_list = np.array([[0 for _ in range(self.vocab_size)]])
+        pad_length = self.seq_length - origin_inputs.shape[-1]
+        # Pad original inputs to seq_length
+        input_ids = np.pad(origin_inputs, ((0, 0), (0, pad_length)), 'constant', constant_values=(0, 0))
+        print("input_ids is ", input_ids)
+
+        # A single loop generates one token, loop until reaching target seq_length or generating eod token
+        while valid_length < target_length:
+            inputs = Tensor(input_ids, mstype.int32)
+            # Indicate the exact token position
+            current_index = valid_length - 1 if valid_length - 1 > 0 else 0
+            current_index = Tensor([current_index], mstype.int32)
+            # Call a single inference
+            log_probs = self.model.predict(inputs, current_index)
+            # Get the revised log_probs considering frequency and presence penalty to eliminate duplicate in generated results
+            log_probs = log_probs.asnumpy().reshape(1, self.vocab_size)
+            log_probs_revised = log_probs - frequency_list * self.frequency_penalty - (frequency_list > 0) * presence_penalty
+
+            p, p_args = sampler(log_probs_revised, top_p, top_k_num, use_pynative)
+            # Random select a token as final output for this round
+            target_index = np.random.choice(len(p), p=p)
+            # Stop judgment
+            if p_args[target_index] == self.end_token or valid_length == target_length - 1:
+                outputs = input_ids
+                break
+
+            # update frequency list
+            target = p_args[target_index]
+            frequency_list[0][target] = frequency_list[0][target] + 1
+            # Modify input_ids with newly generated token
+            input_ids[0][valid_length] = p_args[target_index]
+            valid_length += 1
+        # Return valid outputs out of padded outputs
+        length = np.sum(outputs != 0)
+        outputs = outputs[0][:length]
+        return outputs
+
+def generate(model, origin_inputs, config)
     """
     Text generation
 
