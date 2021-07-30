@@ -261,13 +261,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {
-  resolver_resolve_and_getattr_ =
-    MakeSubstitution(std::make_shared<ResolverResolveAndGetAttr>(), "resolver_resolve_and_getattr",
-                     {prim::kPrimGetAttr, prim::kPrimResolve});
-  resolver_resolve_ = MakeSubstitution(std::make_shared<ResolverResolve>(), "resolver_resolve", prim::kPrimResolve);
-  resolver_getattr_ = MakeSubstitution(std::make_shared<ResolverGetAttr>(), "resolver_getattr", prim::kPrimGetAttr);
-  resolver_getattr_resolve_ =
-    MakeSubstitution(std::make_shared<ResolverGetAttrResolve>(), "resolver_getattr_resolve", prim::kPrimGetAttr);
+  resolver_getattr_ = MakeSubstitution(std::make_shared<ResolverGetAttr>(), "getattr", prim::kPrimGetAttr);
+  resolver_resolve_ = MakeSubstitution(std::make_shared<ResolverResolve>(), "resolve", prim::kPrimResolve);
 }
 
 InferenceOptPrepareLib::InferenceOptPrepareLib() {
