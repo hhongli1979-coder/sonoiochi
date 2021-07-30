@@ -63,14 +63,14 @@ class TransformerParallelConfig:
     def __init__(self, dp=1, mp=1, pp=1, micro_size=1, recompute=False, optimizer_parallel=True,
                  gradient_aggregation_group=4,
                  vocab_emb_dp=True):
-        self.dp = dp
-        self.mp = mp
-        self.pp = pp
-        self.micro_size = micro_size
-        self.recompute = recompute
-        self.optimizer_parallel = optimizer_parallel
-        self.gradient_aggregation_group = gradient_aggregation_group
-        self.vocab_emb_dp = vocab_emb_dp
+        self._dp = dp
+        self._mp = mp
+        self._pp = pp
+        self._micro_size = micro_size
+        self._recompute = recompute
+        self._optimizer_parallel = optimizer_parallel
+        self._gradient_aggregation_group = gradient_aggregation_group
+        self._vocab_emb_dp = vocab_emb_dp
 
     def __str__(self):
         info = "[TransformerParallelConfig]" + '\n'
@@ -78,6 +78,22 @@ class TransformerParallelConfig:
             var_info = "{}:{}\n".format(k, v)
             info += var_info
         return info
+
+    @property
+    def dp(self):
+        return self._dp
+    @property.setter
+    def dp(self, value):
+        self._check_certain_value("dp", value, int, 0)
+        self._dp = value
+
+    @property
+    def mp(self):
+        return self._mp
+    @property.setter
+    def mp(self, value):
+        self._check_certain_value("mp", value, int, 0)
+        self._mp = value
 
 
 # In case the user doesn't pass a config as args.
@@ -147,9 +163,10 @@ class FeedForward(Cell):
 
 class AttentionMask(Cell):
     r"""
-    Get the Lower triangular matrix.
+    Get the Lower triangular matrix from the input mask. The input mask is a 2D tensor (N, seq_length) with 1s and 0s.
+    1 indicates the current position is a valid token, otherwise not.
     Args:
-        seq_length: the length of the
+        seq_length(int): the sequence length of the input tensor.
         parallel_config(parallel_config): the parallel configure
     Inputs:
         input_mask: the mask indicating whether each position is a valid input with (batch_size, seq_length)
@@ -158,6 +175,16 @@ class AttentionMask(Cell):
 
     Supported Platforms:
         ``Ascend`` ``GPU``
+
+    Examples:
+        >>> mask = nn.parallel.AttentionMask(seq_length=4)
+        >>> mask_array = np.array([[1, 1, 1, 0]], np.int32)
+        >>> inputs = Tensor(mask_array)
+        >>> res = mask(inputs)
+        [[[1, 0, 0, 0],
+         [1, 1, 0, 0],
+         [1, 1, 1, 0],
+         [0, 0, 0, 0],]]
     """
 
     def __init__(self, seq_length, parallel_config=default_transformer_config):

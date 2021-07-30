@@ -17,33 +17,44 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn import Cell
+from mindspore.nn.loss.loss import _check_is_tensor
+from .transformer.transformer import default_transformer_config, TransformerParallelConfig
 
 __all__ = ["CrossEntropyLoss"]
 
 
 class CrossEntropyLoss(Cell):
     """
-    Calculate the cross entropy loss
+    Calculate the cross entropy loss.
     Args:
-        classes: The number of class to predict.
-        parallel_config(TransformerParallelConfig): the configure of the parallel.
+        parallel_config(TransformerParallelConfig): the configure of the parallel. Default:'default_transformer_config'
     Inputs:
-        logits: the output logits of the backbone
-        label: the ground truth label of the sample
-        input_mask: the mask indicating whether each position is a valid input
+        - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32. the output logits of
+                                the backbone.
+        - **labels** (Tensor) - Tensor of shape (N, ). The ground truth label of the sample.
+        - **input_mask** (Tensor): Tensor of shape (N, ). input_mask indicates whether there is padded inputs and for
+                                    padded inputs it will not be counted into loss.
     Returns:
         loss: Tensor, the corresponding cross entropy loss
+
+    Exapmes:
+        >>> loss = nn.parallel.CrossEntropyLoss()
+        >>> logits = Tensor(np.array([[3, 5, 6, 9, 12, 33, 42, 12, 32, 72]]), mindspore.float32)
+        >>> labels_np = np.array([1]).astype(np.int32)
+        >>> input_mask = Tensor(np.ones(1).astype(np.float32))
+        >>> labels = Tensor(labels_np)
+        >>> output = loss(logits, labels, input_mask)
+        >>> print(output)
     """
-    def __init__(self, classes, parallel_config):
+    def __init__(self, parallel_config=default_transformer_config):
         super(CrossEntropyLoss, self).__init__()
-        if not isinstance(classes, int) or classes <=0:
-            raise ValueError(f"Classes must be a positive int, but found {classes}")
+        if not isinstance(parallel_config, TransformerParallelConfig):
+            raise TypeError("Input args parallel_config must be the type TransformerParallelConfig.")
         self.sum = P.ReduceSum().shard(((parallel_config.dp, parallel_config.mp),))
         self.onehot = P.OneHot().shard(((parallel_config.dp, parallel_config.mp), (), ()))
         # on/off value for onehot, for smooth labeling, modify the off_value
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0.0, mstype.float32)
-        self.vocab_size = classes
         self.max = P.ArgMaxWithValue(axis=-1, keep_dims=True).shard(
             ((parallel_config.dp, parallel_config.mp),))
         self.eps_const = Tensor(1e-24, mstype.float32)
@@ -65,6 +76,10 @@ class CrossEntropyLoss(Cell):
         r"""
         Compute loss using logits, label and input mask
         """
+        _check_is_tensor('logits', logits, self.cls_name)
+        _check_is_tensor('label', label, self.cls_name)
+        _check_is_tensor('input_mask', input_mask, self.cls_name)
+
         # [bs*seq_length, vocab_size]
         logits = F.cast(logits, mstype.float32)
         # LogSoftmax for logits over last dimension
@@ -79,7 +94,7 @@ class CrossEntropyLoss(Cell):
         # Flatten label to [bs*seq_length]
         label = P.Reshape()(label, (-1,))
         # Get onehot label [bs*seq_length, vocab_size]
-        one_hot_label = self.onehot(label, self.vocab_size, self.on_value,
+        one_hot_label = self.onehot(label, F.shape(logits)[-1], self.on_value,
                                     self.off_value)
         # Cross-Entropy loss
         loss = self.mul(log_softmax_result, one_hot_label)

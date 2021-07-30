@@ -37,9 +37,9 @@ __all__ = [
     "Linear"]
 
 
-class Dropout(Cell):
+class Dropout(nn.Dropout):
     r"""
-        A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
+        A Dropout Implements with dropout supprted.
         Args:
             keep_prob: the keep probability of the inputs. Default 0.5
             dtype: the input type. Default mstype.float32
@@ -58,49 +58,6 @@ class Dropout(Cell):
             >>> print(output.shape)
             (2, 2, 3)
     """
-
-    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
-        super(Dropout, self).__init__()
-        if keep_prob <= 0 or keep_prob > 1:
-            raise ValueError(
-                "dropout probability should be a number in range (0, 1], but got {}".format(
-                    keep_prob))
-        Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
-        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
-        self.keep_prob = keep_prob
-        self.is_ascend = context.get_context('device_target') in ["Ascend"]
-        if self.is_ascend:
-            seed0, seed1 = _get_graph_seed(0, "dropout")
-            self.seed0 = seed0
-            self.seed1 = seed1
-            self.dtype = dtype
-            self.get_shape = P.Shape()
-            self.dropout_gen_mask = P.DropoutGenMask(Seed0=self.seed0, Seed1=self.seed1)
-            self.dropout_do_mask = P.DropoutDoMask()
-            self.cast = P.Cast()
-        else:
-            self.dropout = P.Dropout(keep_prob)
-
-    def construct(self, x):
-        if not self.training:
-            return x
-
-        if not self.is_ascend:
-            out, _ = self.dropout(x)
-            return out
-
-        if self.keep_prob == 1:
-            return x
-
-        shape = self.get_shape(x)
-        dtype = P.DType()(x)
-        keep_prob = self.cast(self.keep_prob, dtype)
-        output = self.dropout_gen_mask(shape, keep_prob)
-        return self.dropout_do_mask(x, output, keep_prob)
-
-    def extend_repr(self):
-        return 'keep_prob={}, dtype={}'.format(self.keep_prob, self.dtype)
-
     def shard(self, strategy):
         r"""
         Set the shard for the dropout. the strategy size should be equal to the inputs.
@@ -120,11 +77,7 @@ class Dropout(Cell):
             Dropout<keep_prob=0.8>
             >>> net.shard(((2, 1),))
         """
-        if self.is_ascend:
-            self.dropout_gen_mask.shard(strategy)
-            self.dropout_do_mask.shard(strategy)
-        else:
-            self.dropout.shard(strategy)
+        self.dropout.shard(strategy)
 
         return self
 

@@ -20,7 +20,8 @@ from mindspore import Tensor
 from mindspore.context import set_auto_parallel_context, ParallelMode
 from mindspore.ops import composite as C
 from mindspore.nn.parallel import TransformerEncoder, TransformerDecoder, Transformer, TransformerParallelConfig, \
-    VocabEmbedding, ParallelTrainOneStepWithLossScaleCell, ParallelTrainPipelineOneStepWithLossScaleCell
+    VocabEmbedding, ParallelTrainOneStepWithLossScaleCell, ParallelTrainPipelineOneStepWithLossScaleCell, \
+    CrossEntropyLoss, Linear, AttentionMask
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell, PipelineCell
@@ -51,6 +52,9 @@ class Dataset(MindData):
         self.index = 0
 
 
+config = TransformerParallelConfig(dp=1, mp=8, vocab_emb_dp=False)
+pipeline_config = TransformerParallelConfig(dp=1, mp=8, pp=4, micro_size=4, vocab_emb_dp=False)
+
 class NetWithLossFiveInputs(nn.Cell):
     def __init__(self, network):
         super(NetWithLossFiveInputs, self).__init__()
@@ -63,7 +67,6 @@ class NetWithLossFiveInputs(nn.Cell):
 
 
 def test_transformer_model():
-    config = TransformerParallelConfig(dp=1, mp=8)
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
@@ -93,9 +96,50 @@ def test_transformer_model():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
-def test_pipeline():
-    config = TransformerParallelConfig(dp=1, mp=8, pp=4, micro_size=4, vocab_emb_dp=False)
-    set_auto_parallel_context(device_num=32, pipeline_stages=config.pp, global_rank=0,
+def test_transformer_model_head():
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+
+    class Net(nn.Cell):
+        def __init__(self, parallel_config):
+            self.embedding = VocabEmbedding(vocab_size=200, embedding_size=20, parallel_config=config)
+            self.net = Transformer(encoder_layers=1,
+                                   decoder_layers=2,
+                                   hidden_size=64,
+                                   num_heads=8,
+                                   ffn_hidden_size=64,
+                                   src_seq_length=20,
+                                   tgt_seq_length=20,
+                                   parallel_config=parallel_config)
+            self.head = Linear(in_channels=64, out_channels=200)
+            self.loss = CrossEntropyLoss(classes=10, parallel_config=config)
+
+        def construct(self, x1, x2, x3, x4, x5, y):
+            predict, _, _ = self.network(x1, x2, x3, x4, x5)
+            return self.loss(predict, y)
+
+    encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
+    encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), mstype.float16)
+    decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
+    decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
+    memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
+    label = Tensor(np.ones((2, 10)), mstype.int32)
+    net = NetWithLossFiveInputs(Net(config))
+    net = _VirtualDatasetCell(net)
+    params = net.trainable_params()
+    optimizer = AdamWeightDecay(params)
+    dataset = Dataset(encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask,
+                      memory_mask, label)
+    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=1024, scale_factor=2, scale_window=1000)
+    net_with_grad = ParallelTrainOneStepWithLossScaleCell(net, optimizer=optimizer, scale_sense=update_cell,
+                                                          parallel_config=config)
+    model = Model(net_with_grad)
+
+    model.train(1, dataset, dataset_sink_mode=False)
+
+
+def test_pipeline_single_transformer():
+
+    set_auto_parallel_context(device_num=32, pipeline_stages=pipeline_config.pp, global_rank=0,
                               parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     net = Transformer(encoder_layers=1,
@@ -105,7 +149,7 @@ def test_pipeline():
                       ffn_hidden_size=64,
                       src_seq_length=20,
                       tgt_seq_length=20,
-                      parallel_config=config)
+                      parallel_config=pipeline_config)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
     encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), mstype.float16)
@@ -139,7 +183,7 @@ def test_encoder():
             predict, _ = self.network(x1, x2)
             return self.loss(predict)
 
-    config = TransformerParallelConfig(dp=1, mp=8)
+
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
     net = TransformerEncoder(num_layers=2,
                              hidden_size=8,
@@ -171,7 +215,6 @@ def test_decoder():
             predict, _, _ = self.network(x1, x2, x3, x4)
             return self.loss(predict)
 
-    config = TransformerParallelConfig(dp=1, mp=8)
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
     net = TransformerDecoder(num_layers=1,
                              hidden_size=16,
@@ -194,7 +237,8 @@ def test_decoder():
 
 
 def test_vocabembedding_dp_true():
-    config = TransformerParallelConfig(dp=1, mp=8)
+
+
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -225,7 +269,7 @@ def test_vocabembedding_dp_true():
 
 
 def test_vocabembedding_dp_false():
-    config = TransformerParallelConfig(dp=1, mp=8, vocab_emb_dp=False)
+
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -250,6 +294,39 @@ def test_vocabembedding_dp_false():
     net = NetWithLoss(net)
     encoder_input_value = Tensor(np.ones((2, 64)), mstype.int32)
     dataset = Dataset(encoder_input_value)
+
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
+
+def test_parallel_cross_entroy_loss_semi_auto_parallel():
+
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+
+    class NetWithLoss(nn.Cell):
+        def __init__(self, network):
+            super(NetWithLoss, self).__init__()
+            self.loss = CrossEntropyLoss()
+            self.network = network
+
+        def construct(self, x1, x2, x3):
+            predict, _ = self.network(x1)
+            return self.loss(predict, x2, x3)
+
+    class GradWrap(nn.Cell):
+        def __init__(self, network):
+            super(GradWrap, self).__init__()
+            self.network = network
+
+        def construct(self, x1):
+            return grad_all(self.network)(x1)
+
+    net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=config)
+    net = NetWithLoss(net)
+    embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
+    labels = Tensor(np.ones((2*64, )), mstype.int32)
+    input_mask = Tensor(np.ones((2*64, )), mstype.int32)
+    dataset = Dataset(embed_ids, labels, input_mask)
 
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)

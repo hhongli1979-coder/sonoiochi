@@ -12,27 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 import mindspore.common.dtype as mstype
 from mindspore import context
-from mindspore.context import ParallelMode
 from mindspore.common.tensor import Tensor
-from mindspore.nn.learning_rate_schedule import LearningRateSchedule, PolynomialDecayLR, WarmUpLR, CosineDecayLR
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.communication.management import get_rank, get_group_size, create_group
 
-__all__ = [
-    "ClipByGlobalNorm",
-]
 
-get_square_sum = C.MultitypeFuncGraph("get_square_sum")
+_get_square_sum = C.MultitypeFuncGraph("_get_square_sum")
 
 
-@get_square_sum.register("Tensor", "Number")
+@_get_square_sum.register("Tensor", "Number")
 def _get_square_sum(grad, value):
     norm = P.ReduceSum(False)(F.square(grad), ()) / value
     norm = F.expand_dims(F.cast(norm, mstype.float32), 0)
@@ -46,10 +40,6 @@ apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 def _apply_global_norm(clip_norm, global_norm, grad):
     grad = grad * clip_norm / global_norm
     return grad
-
-
-grad_scale = C.MultitypeFuncGraph("grad_scale")
-reciprocal = P.Reciprocal()
 
 
 def _get_model_parallel_group(mp):
@@ -90,13 +80,13 @@ def _get_pipeline_group():
     return rank_list, rank_list_str
 
 
-class GlobalNorm(nn.Cell):
+class _GlobalNorm(nn.Cell):
     """
     Calculate the global norm value of given tensors
     """
 
     def __init__(self, params, config):
-        super(GlobalNorm, self).__init__()
+        super(_GlobalNorm, self).__init__()
         self.hyper_map = C.HyperMap()
         self.is_pipeline = (config.pp > 1)
         if self.is_pipeline:
@@ -124,7 +114,7 @@ class GlobalNorm(nn.Cell):
 
     def construct(self, grads):
         """Calculate global norm construct"""
-        square_sum = self.hyper_map(get_square_sum, grads, self.allreduce_group_size)
+        square_sum = self.hyper_map(_get_square_sum, grads, self.allreduce_group_size)
         square_reduce_sum = F.addn(square_sum)
         if self.is_pipeline:
             stage_square_reduce_sum = self.allreduce(square_reduce_sum)
@@ -135,15 +125,15 @@ class GlobalNorm(nn.Cell):
         return global_norms
 
 
-class ClipByGlobalNorm(nn.Cell):
+class _ClipByGlobalNorm(nn.Cell):
     """
         Clip grads by global norm
     """
     def __init__(self, params, parallel_config, clip_norm=1.0):
-        super(ClipByGlobalNorm, self).__init__()
+        super(_ClipByGlobalNorm, self).__init__()
         # According to the parallel mode, enabling the parallel global norm or not
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        self.global_norm = GlobalNorm(params, parallel_config)
+        self.global_norm = _GlobalNorm(params, parallel_config)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
 
