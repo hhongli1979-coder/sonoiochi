@@ -19,11 +19,11 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.context import set_auto_parallel_context, ParallelMode
 from mindspore.ops import composite as C
+from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-import mindspore.ops as P
 from mindspore.nn.parallel import TransformerEncoder, TransformerDecoder, Transformer, TransformerParallelConfig, \
     VocabEmbedding, ParallelTrainOneStepWithLossScaleCell, ParallelTrainPipelineOneStepWithLossScaleCell, \
-    CrossEntropyLoss, Linear
+    CrossEntropyLoss, Linear, AttentionMask, Sampler, Generator, GeneratorIncremental
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell, PipelineCell
@@ -54,6 +54,60 @@ class Dataset(MindData):
         self.index = 0
 
 
+def get_data_inputs(batch_size, src_seq_length, tgt_seq_length, hidden_size, input_type):
+    if input_type == 'transformer':
+        encoder_input_value = Tensor(np.ones((batch_size, src_seq_length, hidden_size)), mstype.float32)
+        encoder_input_mask = Tensor(np.ones((batch_size, 1, src_seq_length, src_seq_length)), mstype.float16)
+        decoder_input_value = Tensor(np.ones((batch_size, tgt_seq_length, hidden_size)), mstype.float32)
+        decoder_input_mask = Tensor(np.ones((batch_size, 1, tgt_seq_length, tgt_seq_length)), mstype.float16)
+        memory_mask = Tensor(np.ones((batch_size, 1, tgt_seq_length, src_seq_length)), mstype.float16)
+        return encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask, memory_mask
+    elif input_type == 'transformer_label':
+        encoder_input_value = Tensor(np.ones((batch_size, src_seq_length, hidden_size)), mstype.float32)
+        encoder_input_mask = Tensor(np.ones((batch_size, 1, src_seq_length, src_seq_length)), mstype.float16)
+        decoder_input_value = Tensor(np.ones((batch_size, tgt_seq_length, hidden_size)), mstype.float32)
+        decoder_input_mask = Tensor(np.ones((batch_size, 1, tgt_seq_length, tgt_seq_length)), mstype.float16)
+        memory_mask = Tensor(np.ones((batch_size, 1, tgt_seq_length, src_seq_length)), mstype.float16)
+        label = Tensor(np.ones((batch_size * tgt_seq_length,)), mstype.int32)
+        input_mask = Tensor(np.ones((batch_size * tgt_seq_length,)), mstype.float32)
+        return encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask, memory_mask, label, input_mask
+    elif input_type == 'encoder':
+        encoder_input_value = Tensor(np.ones((batch_size, src_seq_length, hidden_size)), mstype.float32)
+        encoder_input_mask = Tensor(np.ones((batch_size, 1, src_seq_length, src_seq_length)), mstype.float16)
+        return encoder_input_value, encoder_input_mask
+
+    elif input_type == 'decoder':
+        encoder_input_value = Tensor(np.ones((batch_size, src_seq_length, hidden_size)), mstype.float32)
+        decoder_input_value = Tensor(np.ones((batch_size, tgt_seq_length, hidden_size)), mstype.float32)
+        decoder_input_mask = Tensor(np.ones((batch_size, 1, tgt_seq_length, tgt_seq_length)), mstype.float16)
+        memory_mask = Tensor(np.ones((batch_size, 1, tgt_seq_length, src_seq_length)), mstype.float16)
+        return encoder_input_value, decoder_input_value, decoder_input_mask, memory_mask
+
+
+class EvalNet(nn.Cell):
+    def __init__(self, backbone, batch_size, generate=False, pad_token=6, seq_length=1024):
+        super(EvalNet, self).__init__(auto_prefix=False)
+        self.backbone = backbone
+        self.pad_token = pad_token
+        self.argmax = P.Argmax()
+        self.generate = generate
+        self.batch_size = batch_size
+        self.topk = P.TopK(sorted=True).shard(((1, 1),))
+        self.gather = P.GatherV2().shard(((1, 1), (1,)))
+        self.log_softmax = P.LogSoftmax().shard(((1, 1, 1),))
+        self.get_attention_mask = AttentionMask(seq_length)
+
+    def construct(self, input_ids, current_index, init_reset=True, batch_valid_length=None):
+        """evaluation net"""
+        logits = self.backbone(input_ids, current_index, init_reset, batch_valid_length)
+        index = current_index.view(1, )
+        logits = P.Reshape()(logits, (-1, F.shape(logits)[-1]))
+        logits = self.gather(logits, index, 0)
+        logits = logits.view(self.batch_size, 1, -1)
+        log_probs = self.log_softmax(logits)
+        return log_probs
+
+
 config = TransformerParallelConfig(dp=1, mp=8, vocab_emb_dp=False)
 pipeline_config = TransformerParallelConfig(dp=1, mp=8, pp=4, micro_size=4, vocab_emb_dp=False)
 
@@ -71,20 +125,24 @@ class NetWithLossFiveInputs(nn.Cell):
 
 def test_transformer_model():
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    batch_size = 2
+    src_seq_length = 20
+    tgt_seq_length = 10
+    hidden_size = 64
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
-                      hidden_size=64,
+                      batch_size=batch_size,
+                      hidden_size=hidden_size,
                       num_heads=8,
                       ffn_hidden_size=64,
-                      src_seq_length=20,
-                      tgt_seq_length=20,
+                      src_seq_length=src_seq_length,
+                      tgt_seq_length=tgt_seq_length,
                       parallel_config=config)
 
-    encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
-    encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), mstype.float16)
-    decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
-    decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
-    memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
+    encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask, memory_mask \
+        = get_data_inputs(batch_size=batch_size, src_seq_length=src_seq_length, tgt_seq_length=tgt_seq_length,
+                          hidden_size=64, input_type='transformer')
+
     net = NetWithLossFiveInputs(net)
     net = _VirtualDatasetCell(net)
     params = net.trainable_params()
@@ -101,18 +159,17 @@ def test_transformer_model():
 
 def test_transformer_model_head():
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    batch_size = 2
+    src_seq_length = 20
+    tgt_seq_length = 10
 
     class Net(nn.Cell):
         def __init__(self, parallel_config):
             super(Net, self).__init__()
             self.embedding = VocabEmbedding(vocab_size=240, embedding_size=20, parallel_config=config)
-            self.network = Transformer(encoder_layers=1,
-                                       decoder_layers=2,
-                                       hidden_size=64,
-                                       num_heads=8,
-                                       ffn_hidden_size=64,
-                                       src_seq_length=20,
-                                       tgt_seq_length=20,
+            self.network = Transformer(encoder_layers=1, decoder_layers=2, batch_size=batch_size, hidden_size=64,
+                                       num_heads=8, ffn_hidden_size=64, src_seq_length=src_seq_length,
+                                       tgt_seq_length=tgt_seq_length,
                                        parallel_config=parallel_config)
             self.head = Linear(in_channels=64, out_channels=200)
             self.loss = CrossEntropyLoss(parallel_config=config)
@@ -122,13 +179,9 @@ def test_transformer_model_head():
             predict = P.Reshape()(predict, (-1, F.shape(predict)[-1]))
             return self.loss(predict, y, mask)
 
-    encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
-    encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), mstype.float16)
-    decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
-    decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
-    memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
-    label = Tensor(np.ones((2*10,)), mstype.int32)
-    input_mask = Tensor(np.ones((2*10,)), mstype.float32)
+    encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask, memory_mask, label, input_mask \
+        = get_data_inputs(batch_size=batch_size, src_seq_length=src_seq_length, tgt_seq_length=tgt_seq_length,
+                          hidden_size=64, input_type='transformer_label')
     net = Net(config)
     net = _VirtualDatasetCell(net)
     params = net.trainable_params()
@@ -146,21 +199,23 @@ def test_transformer_model_head():
 def test_pipeline_single_transformer():
     set_auto_parallel_context(device_num=32, pipeline_stages=pipeline_config.pp, global_rank=0,
                               parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-
+    batch_size = 2
+    src_seq_length = 20
+    tgt_seq_length = 10
     net = Transformer(encoder_layers=2,
                       decoder_layers=2,
+                      batch_size=batch_size,
                       hidden_size=64,
                       num_heads=8,
                       ffn_hidden_size=64,
-                      src_seq_length=20,
-                      tgt_seq_length=20,
+                      src_seq_length=src_seq_length,
+                      tgt_seq_length=tgt_seq_length,
                       parallel_config=pipeline_config)
 
-    encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
-    encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), mstype.float16)
-    decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
-    decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
-    memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
+    encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask, memory_mask \
+        = get_data_inputs(batch_size=batch_size, src_seq_length=src_seq_length, tgt_seq_length=tgt_seq_length,
+                          hidden_size=64, input_type='transformer')
+
     net = NetWithLossFiveInputs(net)
     net = PipelineCell(net, pipeline_config.micro_size)
     net = _VirtualDatasetCell(net)
@@ -188,17 +243,20 @@ def test_encoder():
             predict, _ = self.network(x1, x2)
             return self.loss(predict)
 
+    batch_size = 2
+    seq_length = 16
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
     net = TransformerEncoder(num_layers=2,
+                             batch_size=batch_size,
                              hidden_size=8,
                              ffn_hidden_size=64,
-                             seq_length=16,
+                             seq_length=seq_length,
                              num_heads=8,
                              parallel_config=config)
 
-    encoder_input_value = Tensor(np.ones((2, 16, 8)), mstype.float32)
-    encoder_input_mask = Tensor(np.ones((2, 1, 16, 16)), mstype.float16)
-
+    encoder_input_value, encoder_input_mask = get_data_inputs(batch_size=batch_size, src_seq_length=seq_length,
+                                                              tgt_seq_length=seq_length,
+                                                              hidden_size=8, input_type='encoder')
     net = NetWithLoss(net)
 
     dataset = Dataset(encoder_input_value, encoder_input_mask)
@@ -219,18 +277,24 @@ def test_decoder():
             predict, _, _ = self.network(x1, x2, x3, x4)
             return self.loss(predict)
 
+    batch_size = 2
+    src_seq_length = 20
+    tgt_seq_length = 10
+    hidden_size = 16
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
     net = TransformerDecoder(num_layers=1,
-                             hidden_size=16,
+                             hidden_size=hidden_size,
                              ffn_hidden_size=8,
+                             batch_size=batch_size,
                              num_heads=8,
-                             seq_length=10,
+                             src_seq_length=src_seq_length,
+                             tgt_seq_length=tgt_seq_length,
                              parallel_config=config)
 
-    encoder_input_value = Tensor(np.ones((2, 20, 16)), mstype.float32)
-    decoder_input_value = Tensor(np.ones((2, 10, 16)), mstype.float32)
-    decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), mstype.float16)
-    memory_mask = Tensor(np.ones((2, 1, 10, 20)), mstype.float16)
+    encoder_input_value, decoder_input_value, decoder_input_mask, memory_mask = \
+        get_data_inputs(batch_size=batch_size, src_seq_length=src_seq_length,
+                        tgt_seq_length=tgt_seq_length,
+                        hidden_size=hidden_size, input_type='decoder')
 
     net = NetWithLoss(net)
 
@@ -348,3 +412,93 @@ def test_config():
     parallel_test_config.recompute = False
 
     assert not parallel_test_config.recompute
+
+
+def test_transformer_encoder_predict_no_incremental():
+    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                              full_batch=True)
+
+    class Net(nn.Cell):
+        def __init__(self, batch, seq_length, vocab_size, parallel_config):
+            super(Net, self).__init__()
+            self.no_equal = P.NotEqual()
+            self.seq_length = seq_length
+            self.batch = batch
+            self.mask = AttentionMask(seq_length)
+            self.embedding = VocabEmbedding(vocab_size=vocab_size, embedding_size=64, parallel_config=config)
+            self.net = TransformerEncoder(num_layers=2,
+                                          batch_size=batch,
+                                          hidden_size=64,
+                                          num_heads=8,
+                                          ffn_hidden_size=64,
+                                          seq_length=seq_length,
+                                          use_past=False,
+                                          parallel_config=parallel_config)
+            self.expand_dim = P.ExpandDims().shard(((1, 1, 1),))
+
+        def construct(self, input_ids, current_index, init_reset=True, batch_valid_length=None):
+            attention_mask = self.mask(input_ids)
+            attention_mask = self.expand_dim(attention_mask, 1)
+            embed, _ = self.embedding(input_ids)
+            predict, _ = self.net(embed, attention_mask, init_reset, batch_valid_length)
+            return predict
+
+    batch_size = 1
+    vocab_length = 200
+    backbone = Net(batch=batch_size, seq_length=20, vocab_size=vocab_length, parallel_config=config)
+    eval_net = EvalNet(backbone, batch_size=batch_size, generate=True, pad_token=6, seq_length=20)
+    eval_net.set_train(False)
+
+    encoder_input_id = np.ones((batch_size, 10,))
+    model = Model(eval_net)
+    sample = Sampler(top_p=0.8, top_k_num=0.3, use_pynative=False)
+    generator = Generator(model=model, end_token=6, frequency_penalty=0.6, presence_penalty=0.8,
+                          max_generate_length=20, seq_length=20, vocab_size=20, sampler=sample)
+
+    res = generator.predict(encoder_input_id)
+
+
+def test_transformer_encoder_predict_incremental():
+    set_auto_parallel_context(device_num=16, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                              full_batch=True)
+
+    class Net(nn.Cell):
+        def __init__(self, batch, seq_length, hidden_size, vocab_size, use_past, parallel_config):
+            super(Net, self).__init__()
+            self.no_equal = P.NotEqual()
+            self.seq_length = seq_length
+            self.batch = batch
+            self.mask = AttentionMask(seq_length)
+            self.embedding = VocabEmbedding(vocab_size=vocab_size, embedding_size=hidden_size, parallel_config=config)
+            self.net = TransformerEncoder(num_layers=2,
+                                          batch_size=batch,
+                                          hidden_size=hidden_size,
+                                          num_heads=8,
+                                          ffn_hidden_size=64,
+                                          seq_length=seq_length,
+                                          use_past=use_past,
+                                          parallel_config=parallel_config)
+            self.expand_dim = P.ExpandDims().shard(((1, 1, 1),))
+
+        def construct(self, input_ids, current_index, init_reset=True, batch_valid_length=None):
+            attention_mask = self.mask(input_ids)
+            attention_mask = self.expand_dim(attention_mask, 1)
+            embed, _ = self.embedding(input_ids)
+            predict, _ = self.net(embed, attention_mask, init_reset, batch_valid_length)
+            return predict
+
+    batch_size = 1
+    vocab_length = 40
+    backbone = Net(batch=batch_size, seq_length=vocab_length, use_past=True, hidden_size=vocab_length,
+                   vocab_size=vocab_length, parallel_config=config)
+    eval_net = EvalNet(backbone, batch_size=batch_size, generate=True, pad_token=6, seq_length=20)
+    eval_net.set_train(False)
+
+    encoder_input_id = np.ones((batch_size, 10,))
+    model = Model(eval_net)
+    sample = Sampler(top_p=0.8, top_k_num=0.3, use_pynative=False)
+    generator = GeneratorIncremental(model=model, end_token=6, frequency_penalty=0.6, presence_penalty=0.8,
+                                     max_generate_length=1, seq_length=vocab_length, vocab_size=vocab_length,
+                                     sampler=sample)
+
+    res = generator.predict(encoder_input_id)

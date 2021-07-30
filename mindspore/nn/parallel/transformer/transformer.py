@@ -354,7 +354,10 @@ class MultiHeadAttention(Cell):
         >>> model(from_tensor, to_tensor, attention_mask)
     """
 
-    def __init__(self, hidden_size,
+    def __init__(self, batch_size,
+                 src_seq_length,
+                 tgt_seq_legnth,
+                 hidden_size,
                  num_heads,
                  hidden_dropout_rate=0.1,
                  attention_dropout_rate=0.1,
@@ -362,6 +365,8 @@ class MultiHeadAttention(Cell):
                  use_past=False,
                  parallel_config=default_transformer_config):
         super(MultiHeadAttention, self).__init__()
+        self.src_seq_length = src_seq_length
+        self.tgt_seq_length = tgt_seq_legnth
         # Output layer
         self.projection = Linear(in_channels=hidden_size,
                                  out_channels=hidden_size).to_float(compute_dtype)
@@ -416,12 +421,42 @@ class MultiHeadAttention(Cell):
                              hidden_size).to_float(compute_dtype)
         self.dense3.shard(strategy_matmul=((parallel_config.dp, 1), (parallel_config.mp, 1)),
                           strategy_bias=((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
+        self.dtype = compute_dtype
+        if self.use_past:
+            # operators used for state reuse
+            seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
+            self.range = Tensor(np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
+            self.seq_length = src_seq_length
+            self.attention_mask = Tensor(np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
+            self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
+            self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
+            self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
+            self.expand_dims = P.ExpandDims().shard(((1, 1, 1),))
+            self.tensor_le = P.LessEqual().shard(((1, 1, 1), (1, 1, 1)))
+            self.add = P.TensorAdd().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+            self.equal = P.Equal().shard(((1, 1, 1), (1, 1, 1)))
+            self.sub1 = P.Sub().shard(((1,), ()))
+            self.tile = P.Tile().shard(((1, 1, 1, 1),))
+            self.less = P.Less().shard(((1, 1, 1), (1, 1, 1)))
+            self.mul1 = P.Mul().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
 
-    def construct(self, from_tensor, to_tensor, attention_mask, layer_past=None):
+    def construct(self, from_tensor, to_tensor, attention_mask, key_past=None,
+                  value_past=None, batch_valid_length=None):
         """
-        multi-head attention
-        """
+        multi head attention
 
+        Inputs:
+            from_tensor: output of previous layer
+            attention_mask: the attention mask matrix with shape (batch_size, 1,
+            seq_length, seq_length)
+            key_past: previous saved key state
+            value_past: previous saved value state
+            batch_valid_length: the valid input seq_length without padding
+
+        Returns:
+            output: Tensor, the output logit of this layer
+            layer_present: Tensor, the feature map of current layer
+        """
         from_tensor_original_shape = F.shape(from_tensor)
         from_tensor = F.reshape(from_tensor, (-1, from_tensor_original_shape[-1]))
 
@@ -449,13 +484,44 @@ class MultiHeadAttention(Cell):
                 value,
                 (-1, to_tensor_original_shape[1], self.n_head, self.size_per_head)),
             (0, 2, 1, 3))
+        # key and value for current token(s)
+        key_present = key
+        value_present = value
         if self.use_past:
-            past_value = layer_past[1]
-            past_key = self.transpose(layer_past[0], (0, 1, 3, 2))
-            key = self.concat_k((past_key, key))
-            value = self.concat_v(past_value, value)
-        layer_present = (key, value)
-        # attention considering attention mask
+            # The first graph with the input size of (bs, seq_length)
+            if self.is_first_iteration:
+                # Get the valid input length without padding
+                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(1, 1, -1)), self.dtype)
+                # Cover the key and value numbers corresponding to the padding position
+                key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
+                value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
+            # The second graph with the inpus size of (bs, 1)
+            # the shape of query is (bs, num_heads, 1, size_per_head)
+            # the shape of key is   (bs, num_heads, size_per_head, 1)
+            # the shape of value is (bs, num_heads, 1, size_per_head)
+            else:
+                # Get the current token position index
+                valid_length = self.reducesum(F.cast(self.not_equal(self.slice(key_past, (0, 0, 0, 0),
+                                                                               (F.shape(from_tensor)[0], 1, 1, self.src_seq_length),
+                                                                               (1, 1, 1, 1)),
+                                                                    0), mstype.float32), (1, 2, 3))
+                valid_length = F.reshape(valid_length, (-1, 1, 1))
+                valid_length_vector = F.cast(self.equal(valid_length, self.range), self.dtype)
+                # Pad the key and value to seq_length with only the position index not zero
+                current_key = self.mul1(self.tile(key, (1, 1, 1, self.seq_length)),
+                                        self.expand_dims(valid_length_vector, 2))
+                current_value = self.mul1(self.tile(value, (1, 1, self.seq_length, 1)),
+                                          self.expand_dims(valid_length_vector, 3))
+                # Concat the previous saved state and current state
+                key = self.add(key_past, current_key)
+                value = self.add(value_past, current_value)
+                # Update key_present and value_present for state update
+                key_present = key
+                value_present = value
+                attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
+
+        layer_present = (key_present, value_present)
+        # multi head attention considering attention mask
         attention = self._attn(query, key, value, attention_mask)
         # [bs, seq_length, embedding_size]
         attention_merge = self.merge_heads(attention)
@@ -519,6 +585,22 @@ class MultiHeadAttention(Cell):
 
         ori_dtype = P.DType()(score)
         score = P.Cast()(score, mstype.float32)
+
+        # for input size of (bs, 1) namely the second graph, the shape of attention_mask matrix should be
+        # (bs, 1, 1, seq_length)
+        if self.use_past and not self.is_first_iteration:
+            # Calculate the current total token
+            current_index = self.reducesum(F.cast(self.not_equal(self.slice(key, (0, 0, 0, 0),
+                                                                            (F.shape(query)[0], 1, 1, self.seq_length),
+                                                                            (1, 1, 1, 1)),
+                                                                 0), mstype.float32), (1, 2, 3))
+            # Get the precise position index
+            index = self.sub1(F.cast(current_index, mstype.int32), 1)
+            index = F.reshape(index, (-1, 1, 1))
+            # Calculate the attention_mask matrix via the position index
+            attention_mask = F.cast(self.tensor_le(self.range, index), mstype.int32)
+            attention_mask = self.expand_dims(attention_mask, 2)
+
         # Minus 10000 for the position where masked to exclude them from softmax
         multiplu_out = self.sub(
             P.Cast()(F.tuple_to_array((1.0,)), P.DType()(score)),
@@ -573,6 +655,7 @@ class TransformerEncoderLayer(Cell):
     """
 
     def __init__(self,
+                 batch_size,
                  hidden_size,
                  ffn_hidden_size,
                  num_heads,
@@ -581,21 +664,26 @@ class TransformerEncoderLayer(Cell):
                  hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
                  hidden_act='gelu',
+                 use_past=False,
                  parallel_config=default_transformer_config):
         super(TransformerEncoderLayer, self).__init__()
         if num_heads % parallel_config.mp != 0:
             raise ValueError(
                 f"num heads must be divisibled by the model parallel way {parallel_config.mp}, but found {num_heads}")
-
+        self.use_past = use_past
         self.layernorm1 = LayerNorm((hidden_size,)).to_float(mstype.float32)
         self.layernorm1.shard(((parallel_config.dp, 1, 1),))
         self.layernorm2 = LayerNorm((hidden_size,)).to_float(mstype.float32)
         self.layernorm2.shard(((parallel_config.dp, 1, 1),))
 
-        self.attention = MultiHeadAttention(hidden_size=hidden_size,
+        self.attention = MultiHeadAttention(batch_size=batch_size,
+                                            src_seq_length=seq_length,
+                                            tgt_seq_legnth=seq_length,
+                                            hidden_size=hidden_size,
                                             num_heads=num_heads,
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             attention_dropout_rate=attention_dropout_rate,
+                                            use_past=use_past,
                                             parallel_config=parallel_config)
         # Feed Forward Network, FFN
         self.output = FeedForward(hidden_size=hidden_size,
@@ -607,15 +695,43 @@ class TransformerEncoderLayer(Cell):
         self.add = P.TensorAdd().shard(((parallel_config.dp, 1, 1), (parallel_config.dp, 1, 1)))
         self.dtype = mstype.float16
 
-    def construct(self, x, input_mask, layer_past=None):
+        if self.use_past:
+            # operator used for state reuse
+            self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
+            self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
+            self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
+            size_per_head = int(hidden_size / num_heads)
+            self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
+            self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
+            # parameters saving key and value states
+            self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
+            self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
+            self.tile = P.Tile().shard(((1, 1),))
+            self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
+            self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+
+    def construct(self, x, input_mask, init_reset=True, batch_valid_length=None):
         r"""
         The forward process of the block.
         """
         # [bs, seq_length, embedding_size]
         input_x = self.layernorm1(x)
         input_x = F.cast(input_x, self.dtype)
+
+        # indicate whether reset saved states
+        key_reset = None
+        value_reset = None
+
+        if self.use_past:
+            # reset states, init_reset True for reuse and False for reset
+            key_reset = self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
+            value_reset = self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            # add dependency for desired execution order
+            input_x = F.depend(input_x, key_reset)
+            input_x = F.depend(input_x, value_reset)
+
         attention, layer_present = self.attention(input_x, input_x, input_mask,
-                                                  layer_past)
+                                                  self.key_past, self.value_past, batch_valid_length)
         # For post-layernorm the inputs for residual path are output of self-attention and output of layernorm
         if self.post_layernorm_residual:
             x = self.add(input_x, attention)
@@ -626,6 +742,23 @@ class TransformerEncoderLayer(Cell):
         output_x = self.layernorm2(x)
         output_x = F.cast(output_x, self.dtype)
         mlp_logit = self.output(output_x)
+
+        value_update = None
+        key_update = None
+        if self.use_past:
+            # current key and value
+            key_present, value_present = layer_present
+            # update key and value calculated this step
+            key_update = self.assign(self.key_past, key_present)
+            value_update = self.assign(self.value_past, value_present)
+            # add dependency for desired execution order
+            key_update = F.depend(key_update, key_reset)
+            value_update = F.depend(value_update, value_reset)
+
+        # add dependency for desired execution order
+        mlp_logit = F.depend(mlp_logit, value_update)
+        mlp_logit = F.depend(mlp_logit, key_update)
+
         if self.post_layernorm_residual:
             output = self.add(output_x, mlp_logit)
         else:
@@ -670,13 +803,16 @@ class TransformerDecoderLayer(Cell):
     def __init__(self, hidden_size,
                  ffn_hidden_size,
                  num_heads,
-                 seq_length,
+                 batch_size,
+                 src_seq_length,
+                 tgt_seq_length,
                  attention_dropout_rate=0.1,
                  hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
                  hidden_act='gelu',
                  parallel_config=default_transformer_config):
         super(TransformerDecoderLayer, self).__init__()
+        self.batch_size = batch_size
         if num_heads % parallel_config.mp != 0:
             raise ValueError(
                 f"num heads must be divisibled by the model parallel way {parallel_config.mp}, but found {num_heads}")
@@ -688,12 +824,18 @@ class TransformerDecoderLayer(Cell):
 
         self.attention = MultiHeadAttention(hidden_size=hidden_size,
                                             num_heads=num_heads,
+                                            batch_size=batch_size,
+                                            src_seq_length=tgt_seq_length,
+                                            tgt_seq_legnth=tgt_seq_length,
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             attention_dropout_rate=attention_dropout_rate,
                                             parallel_config=parallel_config)
         # Cross attention with the output of encoder as memory tensor
         self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
                                                   num_heads=num_heads,
+                                                  batch_size=batch_size,
+                                                  src_seq_length=src_seq_length,
+                                                  tgt_seq_legnth=tgt_seq_length,
                                                   hidden_dropout_rate=hidden_dropout_rate,
                                                   attention_dropout_rate=attention_dropout_rate,
                                                   parallel_config=parallel_config)
@@ -826,6 +968,7 @@ class TransformerEncoder(Cell):
     """
 
     def __init__(self,
+                 batch_size,
                  num_layers,
                  hidden_size,
                  ffn_hidden_size,
@@ -837,12 +980,14 @@ class TransformerEncoder(Cell):
                  post_layernorm_residual=False,
                  lambda_func=None,
                  offset=0,
+                 use_past=False,
                  parallel_config=default_transformer_config):
         super(TransformerEncoder, self).__init__()
         self.num_layers = num_layers
         self.blocks = nn.CellList()
         for i in range(num_layers):
             block = TransformerEncoderLayer(hidden_size=hidden_size,
+                                            batch_size=batch_size,
                                             ffn_hidden_size=ffn_hidden_size,
                                             seq_length=seq_length,
                                             attention_dropout_rate=attention_dropout_rate,
@@ -850,6 +995,7 @@ class TransformerEncoder(Cell):
                                             num_heads=num_heads,
                                             hidden_act=hidden_act,
                                             post_layernorm_residual=post_layernorm_residual,
+                                            use_past=use_past,
                                             parallel_config=parallel_config)
             # If the user doesn't pass the fusion function, use the default one
             if not lambda_func:
@@ -859,7 +1005,7 @@ class TransformerEncoder(Cell):
                         offset=offset, parallel_config=parallel_config)
             self.blocks.append(block)
 
-    def construct(self, hidden_states, attention_mask, layer_past=None):
+    def construct(self, hidden_states, attention_mask, init_reset=True, batch_valid_length=None):
         r"""
         The forward process of the block.
         """
@@ -867,7 +1013,8 @@ class TransformerEncoder(Cell):
         for i in range(self.num_layers):
             hidden_states, present = self.blocks[i](hidden_states,
                                                     attention_mask,
-                                                    layer_past)
+                                                    init_reset,
+                                                    batch_valid_length)
             present_layer = present_layer + (present,)
 
         return hidden_states, present_layer
@@ -923,9 +1070,11 @@ class TransformerDecoder(Cell):
 
     def __init__(self,
                  num_layers,
+                 batch_size,
                  hidden_size,
                  ffn_hidden_size,
-                 seq_length,
+                 src_seq_length,
+                 tgt_seq_length,
                  num_heads,
                  attention_dropout_rate=0.1,
                  hidden_dropout_rate=0.1,
@@ -939,8 +1088,10 @@ class TransformerDecoder(Cell):
         self.blocks = nn.CellList()
         for i in range(num_layers):
             block = TransformerDecoderLayer(hidden_size=hidden_size,
+                                            batch_size=batch_size,
                                             ffn_hidden_size=ffn_hidden_size,
-                                            seq_length=seq_length,
+                                            src_seq_length=src_seq_length,
+                                            tgt_seq_length=tgt_seq_length,
                                             attention_dropout_rate=attention_dropout_rate,
                                             hidden_dropout_rate=hidden_dropout_rate,
                                             num_heads=num_heads,
@@ -1028,6 +1179,7 @@ class Transformer(Cell):
 
     def __init__(self,
                  hidden_size,
+                 batch_size,
                  ffn_hidden_size,
                  src_seq_length,
                  tgt_seq_length,
@@ -1048,6 +1200,7 @@ class Transformer(Cell):
 
         if encoder_layers > 0:
             self.encoder = TransformerEncoder(num_layers=encoder_layers,
+                                              batch_size=batch_size,
                                               hidden_size=hidden_size,
                                               ffn_hidden_size=ffn_hidden_size,
                                               num_heads=num_heads,
@@ -1065,11 +1218,13 @@ class Transformer(Cell):
         # so the decoder need to increase the flags based on the encoder layer
         if decoder_layers > 0:
             self.decoder = TransformerDecoder(num_layers=decoder_layers,
+                                              batch_size=batch_size,
                                               hidden_size=hidden_size,
                                               ffn_hidden_size=ffn_hidden_size,
                                               parallel_config=parallel_config,
                                               num_heads=num_heads,
-                                              seq_length=tgt_seq_length,
+                                              src_seq_length=src_seq_length,
+                                              tgt_seq_length=tgt_seq_length,
                                               attention_dropout_rate=attention_dropout_rate,
                                               hidden_dropout_rate=hidden_dropout_rate,
                                               hidden_act=hidden_act,
