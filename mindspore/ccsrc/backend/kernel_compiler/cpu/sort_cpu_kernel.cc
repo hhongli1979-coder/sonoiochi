@@ -15,6 +15,7 @@
  */
 #include "backend/kernel_compiler/cpu/sort_cpu_kernel.h"
 #include <vector>
+#include "common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -23,12 +24,12 @@ template <typename T>
 void SortCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t input_count = AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_count != 1) {
-    MS_LOG(ERROR) << input_count << " inputs were provided, but SortGpuKernel expects 1.";
+    MS_LOG(EXCEPTION) << input_count << " inputs were provided, but SortGpuKernel expects 1.";
   }
 
   size_t output_count = AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_count != 2) {
-    MS_LOG(ERROR) << "Number of outputs is " << output_count << ", but should be 2 for SortGpuKernel.";
+    MS_LOG(EXCEPTION) << "Number of outputs is " << output_count << ", but should be 2 for SortGpuKernel.";
   }
 
   auto x_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -41,7 +42,7 @@ void SortCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   }
 
   if ((axis < 0) || (axis >= static_cast<int64_t>(input_rank))) {
-    MS_LOG(ERROR) << "evaluated axis is " << axis << ", but should be in range [0, " << input_rank << "].";
+    MS_LOG(EXCEPTION) << "evaluated axis is " << axis << ", but should be in range [0, " << input_rank << "].";
   }
 
   size_t axis_t = axis;
@@ -76,31 +77,38 @@ bool SortCpuKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::
   if (outputs[0]->size != inputs[0]->size) {
     MS_LOG(EXCEPTION) << "Error output data size!";
   }
-  std::vector<size_t> idx(axis_size_);
+
+  std::vector<common::Task> tasks;
+  tasks.reserve(outer_size_ * inner_size_);
   for (size_t i = 0; i < outer_size_; ++i) {
     const auto out_offset = i * axis_size_ * inner_size_;
     for (size_t j = 0; j < inner_size_; ++j) {
-      const auto axis_offset = out_offset + j;
-      // fill idx starts with out_offset + j, step inner_size_
-      for (size_t k = 0; k < axis_size_; ++k) {
-        idx[k] = axis_offset + k * inner_size_;
-      }
+      tasks.emplace_back([this, j, out_offset, input, indices, output] {
+        std::vector<size_t> idx(axis_size_);
+        const auto axis_offset = out_offset + j;
+        // fill idx starts with out_offset + j, step inner_size_
+        for (size_t k = 0; k < axis_size_; ++k) {
+          idx[k] = axis_offset + k * inner_size_;
+        }
 
-      if (descending_) {
-        stable_sort(idx.begin(), idx.end(),
-                    [&input](size_t index_1, size_t index_2) { return input[index_1] > input[index_2]; });
-      } else {
-        stable_sort(idx.begin(), idx.end(),
-                    [&input](size_t index_1, size_t index_2) { return input[index_1] < input[index_2]; });
-      }
+        if (descending_) {
+          stable_sort(idx.begin(), idx.end(),
+                      [&input](size_t index_1, size_t index_2) { return input[index_1] > input[index_2]; });
+        } else {
+          stable_sort(idx.begin(), idx.end(),
+                      [&input](size_t index_1, size_t index_2) { return input[index_1] < input[index_2]; });
+        }
 
-      for (size_t k = 0; k < axis_size_; ++k) {
-        const auto index = axis_offset + k * inner_size_;
-        indices[index] = (SizeToInt(idx[k]) - SizeToInt(axis_offset)) / inner_size_;
-        output[index] = input[idx[k]];
-      }
+        for (size_t k = 0; k < axis_size_; ++k) {
+          const auto index = axis_offset + k * inner_size_;
+          indices[index] = (SizeToInt(idx[k]) - SizeToInt(axis_offset)) / inner_size_;
+          output[index] = input[idx[k]];
+        }
+        return common::SUCCESS;
+      });
     }
   }
+  common::ThreadPool::GetInstance().SyncRun(tasks);
   return true;
 }
 }  // namespace kernel
