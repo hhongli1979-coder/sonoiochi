@@ -20,5 +20,16 @@
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 
 namespace mindspore {
-namespace dataset {}  // namespace dataset
+namespace dataset {
+PYBIND_REGISTER(
+  ComputeDeltasOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::ComputeDeltasOperation, TensorOperation, std::shared_ptr<audio::ComputeDeltasOperation>>(
+      *m, "ComputeDeltasOperation")
+      .def(py::init([](int32_t win_length, BorderType pad_mode) {
+        auto compute_deltas = std::make_shared<audio::ComputeDeltasOperation>(win_length, pad_mode);
+        THROW_IF_ERROR(compute_deltas->ValidateParams());
+        return compute_deltas;
+      }));
+  }));
+}  // namespace dataset
 }  // namespace mindspore

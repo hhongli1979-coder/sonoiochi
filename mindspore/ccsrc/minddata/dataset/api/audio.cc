@@ -21,6 +21,11 @@
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+ComputeDeltas::ComputeDeltas(int32_t win_length, BorderType pad_mode) : win_length_(win_length), pad_mode_(pad_mode) {}
+std::shared_ptr<TensorOperation> ComputeDeltas::Parse() {
+  return std::make_shared<ComputeDeltasOperation>(win_length_, pad_mode_);
+}
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

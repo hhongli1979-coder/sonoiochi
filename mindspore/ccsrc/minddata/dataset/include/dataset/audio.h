@@ -16,11 +16,26 @@
 
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
+#include <memory>
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+
+class ComputeDeltas final : public TensorTransform {
+ public:
+  explicit ComputeDeltas(int32_t win_length = 5, BorderType pad_mode = BorderType::kEdge);
+  ~ComputeDeltas() = default;
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  int32_t win_length_;
+  BorderType pad_mode_;
+};
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
 
