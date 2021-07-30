@@ -94,4 +94,4 @@ def pth2ckpt(path='fairmot_dla34.pth'):
     save_checkpoint(new_params_list, '{}_ms.ckpt'.format(path[:path.rfind('.pth')]))
 
 
-pth2ckpt('/opt_data/xidian_wks/kasor/Fairmot/src/utils/dla34-ba72cf86.pth')
+pth2ckpt('dla34-ba72cf86.pth')
