@@ -856,6 +856,12 @@ bool SpiltGraphForDistributedSchedule(const ResourcePtr &res) {
   return true;
 }
 
+bool StartDistributeSchedulerAction(const ResourcePtr &res) {
+  MS_LOG(WARNING) << "distribute scheduler exit";
+
+  return true;
+}
+
 static std::vector<ActionItem> CommonPipeline() {
   std::vector<ActionItem> actions;
 
@@ -881,8 +887,11 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
   // Do PipelineSplit
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
+
   // split origin func graph for dynamic scheduling
   (void)actions.emplace_back(std::make_pair("split_graph_for_distribute", SpiltGraphForDistributedSchedule));
+  // add action for global scheduler
+  (void)actions.emplace_back(std::make_pair("distribute_scheduler", StartDistributeSchedulerAction));
 
   return actions;
 }

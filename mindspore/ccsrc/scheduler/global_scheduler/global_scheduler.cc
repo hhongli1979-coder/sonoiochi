@@ -19,6 +19,15 @@
 
 namespace mindspore {
 namespace scheduler {
+std::shared_ptr<GlobalScheduler> GlobalScheduler::instance_ = nullptr;
+
+std::shared_ptr<GlobalScheduler> GlobalScheduler::GetInstance() {
+  if (instance_ == nullptr) {
+    instance_.reset(new (std::nothrow) GlobalScheduler());
+  }
+  return instance_;
+}
+
 void GlobalScheduler::DistributeGraphs() const {
   auto graph_manager = GraphManager::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_manager);
@@ -27,6 +36,10 @@ void GlobalScheduler::DistributeGraphs() const {
   MS_LOG(DEBUG) << "start scheduling subgraph, size: " << graphs.size();
 
   // todo: assign subgraph to specified target
+}
+
+void GlobalScheduler::InitScheduler() {
+  // init worker
 }
 }  // namespace scheduler
 }  // namespace mindspore

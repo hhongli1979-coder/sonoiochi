@@ -21,19 +21,22 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "scheduler/local_scheduler/local_scheduler.h"
 
 namespace mindspore {
 namespace scheduler {
 class GlobalScheduler {
  public:
-  GlobalScheduler() = default;
+  std::shared_ptr<GlobalScheduler> GetInstance();
+
   ~GlobalScheduler() = default;
 
   void DistributeGraphs() const;
 
+  void InitScheduler();
+
  private:
-  std::vector<LocalSchedulerPtr> local_schedulers_;
+  GlobalScheduler() = default;
+  static std::shared_ptr<GlobalScheduler> instance_;
 };
 }  // namespace scheduler
 }  // namespace mindspore

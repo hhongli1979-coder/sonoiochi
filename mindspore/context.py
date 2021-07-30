@@ -28,11 +28,12 @@ from mindspore._checkparam import args_type_check, Validator
 from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context, _get_auto_parallel_context, \
     _reset_auto_parallel_context
 from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context
+from mindspore.parallel._scheduler_context import _set_scheduler_context
 from .default_config import __device_target__, __package_name__
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
            'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
-           'get_ps_context', 'reset_ps_context', 'set_fl_context', 'get_fl_context']
+           'get_ps_context', 'reset_ps_context', 'set_fl_context', 'get_fl_context', 'set_scheduler_context']
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
@@ -894,3 +895,8 @@ def get_fl_context(attr_key):
         >>> context.get_fl_context("server_mode")
     """
     return _get_ps_context(attr_key)
+
+
+@args_type_check(distributed_scheduler_enabled=bool)
+def set_scheduler_context(**kwargs):
+    _set_scheduler_context(**kwargs)
