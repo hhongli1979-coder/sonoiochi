@@ -10,6 +10,10 @@ set(CCSRC_SRC
 include(${TOP_DIR}/cmake/external_libs/glog.cmake)
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
+if(NOT WIN32)
+    set(CMAKE_EXE_LINKER_FLAGS "-ldl -rdynamic")
+endif()
+
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../flag/flag_parser.cc
