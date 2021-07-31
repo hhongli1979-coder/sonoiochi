@@ -610,7 +610,7 @@ def test_switch_layer_single_layer():
     net = Net()
     net2 = NetGrad(net)
     x = Tensor(np.ones((3, 1, 12, 12)), ms.float32)
-    i = Tensor(1, ms.int32)
+    i = Tensor(0, ms.int32)
     net2(x, i)
 
 

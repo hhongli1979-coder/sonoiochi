@@ -1375,7 +1375,7 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   auto scalar_to_tensor = prim::GetPythonOps("ScalarToTensor", "mindspore.ops.operations");
   auto scalar_to_tensor_node = block->func_graph()->NewCNodeInOrder({NewValueNode(scalar_to_tensor)});
 
-  CNodePtr len_iter = block->func_graph()->NewCNodeInOrder({scalar_to_tensor_node, scalar_len});
+  CNodePtr len_iter = block->func_graph()->NewCNodeInOrder({scalar_to_tensor_node, scalar_len, NewValueNode(kInt32)});
 
   FunctionBlockPtr header_block =
     GenerateBlockInFor(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
@@ -1399,8 +1399,8 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   auto prim_add = prim::GetPythonOps("Add", "mindspore.ops.operations");
   auto add_node = body_func_graph->NewCNodeInOrder({NewValueNode(prim_add)});
   auto body_scalar_to_tensor_node = body_func_graph->NewCNodeInOrder({NewValueNode(scalar_to_tensor)});
-  auto add_tensor_node =
-    body_func_graph->NewCNodeInOrder({body_scalar_to_tensor_node, NewValueNode(static_cast<int64_t>(1))});
+  auto add_tensor_node = body_func_graph->NewCNodeInOrder(
+    {body_scalar_to_tensor_node, NewValueNode(static_cast<int32_t>(1)), NewValueNode(kInt32)});
   CNodePtr loop_var_inc = body_func_graph->NewCNodeInOrder({add_node, loop_var, add_tensor_node});
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
@@ -1417,8 +1417,8 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   MS_EXCEPTION_IF_NULL(after_block);
   after_block->AddPrevBlock(header_block);
 
-  CNodePtr zero_tensor =
-    block->func_graph()->NewCNodeInOrder({scalar_to_tensor_node, NewValueNode(static_cast<int64_t>(0))});
+  CNodePtr zero_tensor = block->func_graph()->NewCNodeInOrder(
+    {scalar_to_tensor_node, NewValueNode(static_cast<int32_t>(0)), NewValueNode(kInt32)});
   block->Jump(header_block, zero_tensor);
   body_block->Mature();
 
