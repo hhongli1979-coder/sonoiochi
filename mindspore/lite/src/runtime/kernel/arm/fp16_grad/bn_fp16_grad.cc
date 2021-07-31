@@ -37,7 +37,7 @@ namespace mindspore::kernel {
 int BNGradCPUKernelFp16::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  ws_size_ = 2 * channels;
+  ws_size_ = C2NUM * channels;
   set_workspace_size(ws_size_ * sizeof(float16_t));
   return RET_OK;
 }
@@ -91,7 +91,7 @@ int BNGradCPUKernelFp16::Execute(int task_id) {
   count = (count < 0) ? 0 : count;
   switch (stage) {
     case 0: {
-      for (int job = task_id; job < 4; job += thread_num) {
+      for (int job = task_id; job < C4NUM; job += thread_num) {
         switch (job) {
           case 0:
             var2InvarFp16(save_var, input_var->ElementsNum(), bn_param->epsilon_);
