@@ -1389,25 +1389,14 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   }
 
   vector<CNodePtr> final_inputs;
-  const uint32_t max = 0;
-  CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {
       auto cur_group = GetHcomGroup(item.second.first);
       if (cur_group == group_name) {
         continue;
-      } else {
-        final_inputs.emplace_back(item.second.first);
-      }
-    } else {
-      if (item.second.second > max) {
-        max_common_cnode = item.second.first;
       }
     }
-  }
-
-  if (max_common_cnode != nullptr) {
-    final_inputs.emplace_back(max_common_cnode);
+    final_inputs.emplace_back(item.second.first);
   }
   return final_inputs;
 }
