@@ -23,10 +23,11 @@ __all__ = ["Generator",
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
+from mindspore._checkparam import Validator
 from mindspore.ops import operations as P
 
 
-def topk_fun(logits, topk=5):
+def _topk_fun(logits, topk=5):
     """Get topk"""
     target_column = logits[0].tolist()
     sorted_array = [(k, v) for k, v in enumerate(target_column)]
@@ -39,7 +40,22 @@ def topk_fun(logits, topk=5):
 
 
 class Sampler:
+    """
+     A sample function samples tokens according to the TopK or TopP algorithm
+
+     Args:
+         top_p (float):
+         top_k_num (float): the original inputs based on which the model will continue writing
+         use_pynative (Bool): inference configurations. If ture
+
+     Returns:
+
+
+     Returns:
+         outputs: the ids for the generated text
+    """
     def __init__(self, top_p, top_k_num, use_pynative):
+        Validator.check_float(top_p)
         self.top_p = top_p
         self.top_k_num = top_k_num
         self.use_pynative = use_pynative
@@ -61,7 +77,7 @@ class Sampler:
                 index = index.asnumpy()
                 sorted_logits = sorted_logits.asnumpy()
             else:
-                sorted_logits, index = topk_fun(logits, 5000)
+                sorted_logits, index = _topk_fun(logits, 5000)
                 cumsum_logits = np.cumsum(sorted_logits, 1)
             cumsum_logits = cumsum_logits[0]
             index = index[0]
@@ -82,7 +98,7 @@ class Sampler:
                 probs = probs.asnumpy()
                 p_args = p_args.asnumpy()
             else:
-                probs, p_args = topk_fun(logits, self.top_k_num)
+                probs, p_args = _topk_fun(logits, self.top_k_num)
             probs = probs[0]
             p_args = p_args[0]
             # Avoid rounding error
@@ -143,7 +159,8 @@ class Generator:
             current_index = Tensor([current_index], mstype.int32)
             # Call a single inference
             log_probs = self.model.predict(inputs, current_index)
-            # Get the revised log_probs considering frequency and presence penalty to eliminate duplicate in generated results
+            # Get the revised log_probs considering frequency and presence penalty
+            # to eliminate duplicate in generated results
             log_probs = log_probs.asnumpy().reshape(1, self.vocab_size)
             log_probs_revised = log_probs - frequency_list * self.frequency_penalty - (
                         frequency_list > 0) * self.presence_penalty
@@ -237,7 +254,8 @@ class GeneratorIncremental:
             logits = logits.asnumpy()
             log_probs = logits.reshape(1, self.vocab_size)
 
-            # Get the revised log_probs considering frequency and presence penalty to eliminate duplicate in generated results
+            # Get the revised log_probs considering frequency and presence penalty to
+            # eliminate duplicate in generated results
             log_probs_revised = log_probs - frequency_list * self.frequency_penalty - (frequency_list > 0) * self.presence_penalty
 
             p, p_args = self.sampler.sample_from_logits(log_probs_revised)
