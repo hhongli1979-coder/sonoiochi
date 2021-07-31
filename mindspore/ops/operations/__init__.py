@@ -110,6 +110,8 @@ from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAto
                          Dihedral14LJAtomEnergy, Dihedral14CFEnergy, Dihedral14CFAtomEnergy, MDIterationLeapFrog,
                          GetCenterOfGeometry, MDTemperature, NeighborListUpdate, MDIterationLeapFrogLiujian,
                          CrdToUintCrd, MDIterationSetupRandState, TransferCrd)
+from ._sparse_attention_ops import (
+    DSDMatmul, DSDGrad, CusMatmulDDS, CusMatmulDDSGrad)
 
 __all__ = [
     'Unique',
