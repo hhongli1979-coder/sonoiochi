@@ -33,15 +33,18 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
         origin_bias_(origin_bias) {}
   ~ConvolutionFP16CPUKernel() override {
     if (packed_weight_ != nullptr) {
-      free(packed_weight_);
-      packed_weight_ = nullptr;
+      if (!op_parameter_->is_train_session_) {
+        free(packed_weight_);
+        packed_weight_ = nullptr;
+      } else {
+        packed_weight_ = nullptr;
+      }
     }
   }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int Eval() override;
   int RunImpl(int task_id);
   int InitWeightBias();
   int InitTmpBuffer();

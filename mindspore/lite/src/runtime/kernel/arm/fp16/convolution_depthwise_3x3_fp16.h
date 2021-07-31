@@ -37,7 +37,6 @@ class ConvolutionDepthwise3x3Fp16CPUKernel : public ConvolutionBaseCPUKernel {
 
   int InitWeightBias();
   int Execute(int task_id);
-  int Eval() override;
 
  private:
   float16_t *packed_weight_ = nullptr;

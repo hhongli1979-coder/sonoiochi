@@ -28,8 +28,12 @@ using mindspore::lite::RET_OK;
 namespace mindspore::kernel {
 ConvolutionDepthwise3x3Fp16CPUKernel::~ConvolutionDepthwise3x3Fp16CPUKernel() {
   if (packed_weight_ != nullptr) {
-    free(packed_weight_);
-    packed_weight_ = nullptr;
+    if (!op_parameter_->is_train_session_) {
+      free(packed_weight_);
+      packed_weight_ = nullptr;
+    } else {
+      packed_weight_ = nullptr;
+    }
   }
 }
 
@@ -41,14 +45,21 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::InitWeightBias() {
   int c8 = UP_ROUND(channel, C8NUM);
   int pack_weight_size = c8 * C12NUM;
 
-  if (packed_weight_ == nullptr) {
-    packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+  if (op_parameter_->is_train_session_) {
+      set_workspace_size(pack_weight_size * sizeof(float16_t));
+  } else {
     if (packed_weight_ == nullptr) {
-      MS_LOG(ERROR) << "Malloc buffer failed.";
-      return RET_ERROR;
+      packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+      if (packed_weight_ == nullptr) {
+        MS_LOG(ERROR) << "Malloc buffer failed.";
+        return RET_ERROR;
+      }
     }
   }
-  PackWeightConvDw3x3Fp16(origin_weight, packed_weight_, channel);
+
+  if (!op_parameter_->is_train_session_) {
+    PackWeightConvDw3x3Fp16(origin_weight, packed_weight_, channel);
+  }
 
   if (bias_data_ == nullptr) {
     bias_data_ = reinterpret_cast<float16_t *>(malloc(c8 * sizeof(float16_t)));
@@ -108,13 +119,11 @@ int ConvDw3x3Fp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale)
 }
 
 int ConvolutionDepthwise3x3Fp16CPUKernel::Run() {
-  if (IsTrainable() && (IsTrain() || IsRepack())) {
-    auto ret = InitWeightBias();
-    if (ret != 0) {
-      MS_LOG(ERROR) << "Convolution depthwise fp16 repack weight failure";
-      return RET_ERROR;
-    }
-    is_repack_ = false;
+  auto weight_tensor = in_tensors_[kWeightIndex];
+  auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->MutableData());
+  if (op_parameter_->is_train_session_) {
+    packed_weight_ = reinterpret_cast<float16_t *>(workspace());
+    PackWeightConvDw3x3Fp16(origin_weight, packed_weight_, weight_tensor->Batch());
   }
   int units = UP_DIV(conv_param_->output_w_, C2NUM);  // F(2, 3) contains 2 conv units
   int c8 = UP_ROUND(conv_param_->input_channel_, C8NUM);
@@ -140,11 +149,5 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::Run() {
   return RET_OK;
 }
 
-int ConvolutionDepthwise3x3Fp16CPUKernel::Eval() {
-  if (IsTrainable()) {
-    is_repack_ = true;
-  }
-  return InnerKernel::Eval();
-}
 }  // namespace mindspore::kernel
 #endif

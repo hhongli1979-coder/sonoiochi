@@ -32,8 +32,12 @@ DeConvolutionFp16CPUKernel::~DeConvolutionFp16CPUKernel() {
     matmul_param_ = nullptr;
   }
   if (pack_weight_ != nullptr) {
-    free(pack_weight_);
-    pack_weight_ = nullptr;
+    if (!op_parameter_->is_train_session_) {
+      free(pack_weight_);
+      pack_weight_ = nullptr;
+    } else {
+      pack_weight_ = nullptr;
+    }
   }
   return;
 }
@@ -81,18 +85,24 @@ int DeConvolutionFp16CPUKernel::InitWeightBias() {
   }
 
   size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
-  pack_weight_ = reinterpret_cast<float16_t *>(malloc(weight_pack_size));
-  if (pack_weight_ == nullptr) {
-    MS_LOG(ERROR) << "deconv malloc pack_weight_ error!";
-    return RET_ERROR;
+  if (op_parameter_->is_train_session_) {
+      set_workspace_size(weight_pack_size);
+  } else {
+    pack_weight_ = reinterpret_cast<float16_t *>(malloc(weight_pack_size));
+    if (pack_weight_ == nullptr) {
+      MS_LOG(ERROR) << "deconv malloc pack_weight_ error!";
+      return RET_ERROR;
+    }
   }
-  memset(pack_weight_, 0, weight_pack_size);
-  if (in_tensors_.at(1)->data_type() != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "deconv fp16 kernel require fp16 weight";
-    return RET_ERROR;
+  if (!op_parameter_->is_train_session_) {
+    memset(pack_weight_, 0, weight_pack_size);
+    if (in_tensors_.at(1)->data_type() != kNumberTypeFloat16) {
+      MS_LOG(ERROR) << "deconv fp16 kernel require fp16 weight";
+      return RET_ERROR;
+    }
+    PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(in_tensors_.at(kWeightIndex)->data_c()), pack_weight_,
+                            input_channel, kernel_w * kernel_h, output_channel);
   }
-  PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(in_tensors_.at(kWeightIndex)->data_c()), pack_weight_,
-                           input_channel, kernel_w * kernel_h, output_channel);
   return RET_OK;
 }
 
@@ -208,7 +218,13 @@ int DeConvolutionFp16CPUKernel::Run() {
     MS_LOG(ERROR) << "DeConvolution Fp16 get null tensor data!";
     return RET_ERROR;
   }
-
+  if (op_parameter_->is_train_session_) {
+    size_t weight_pack_size = in_tensors_.at(kWeightIndex)->Batch() * in_tensors_.at(kWeightIndex)->Width() * in_tensors_.at(kWeightIndex)->Height() * UP_ROUND(in_tensors_.at(kWeightIndex)->Channel(), C8NUM) * sizeof(float16_t);
+    pack_weight_ = reinterpret_cast<float16_t *>(workspace());
+    memset(pack_weight_, 0, weight_pack_size);
+    PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(in_tensors_.at(kWeightIndex)->data_c()), pack_weight_,
+                            in_tensors_.at(kWeightIndex)->Batch(), (in_tensors_.at(kWeightIndex)->Width() * in_tensors_.at(kWeightIndex)->Height()), in_tensors_.at(kWeightIndex)->Channel());
+  }
   int error_code = InitRunBuf();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "deconv fp16 InitRunBuf error! error_code[" << error_code << "]";
