@@ -46,6 +46,7 @@ using mindspore::ops::PrimitiveC;
 
 namespace mindspore::lite {
 namespace {
+constexpr size_t kDimNumber = 4;
 constexpr int kBitNum8 = 8;
 constexpr int kBitNum16 = 16;
 constexpr int kIndexOfValueInputOfGetTupleItem = 2;
@@ -542,8 +543,9 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
 }
 
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive,
-                                        bool train_flag) {
+                                        bool train_flag, mindspore::Format input_format) {
   this->train_flag_ = train_flag;
+  this->graph_inputs_format_ = input_format;
   auto meta_graphT = std::make_unique<schema::MetaGraphT>();
   auto fmk = func_graph->get_attr("fmk");
   MS_ASSERT(fmk != nullptr);
@@ -741,6 +743,9 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
         graph_inputs_has_exported_.insert(input_node);
         meta_graphT->inputIndex.push_back(meta_graphT->allTensors.size() - 1);
         meta_graphT->allTensors.back()->format = schema::Format_NHWC;
+        if (meta_graphT->allTensors.back()->dims.size() == kDimNumber && graph_inputs_format_ == mindspore::NCHW) {
+          meta_graphT->allTensors.back()->format = schema::Format_NCHW;
+        }
       }
     } else if (input_node->isa<ValueNode>()) {
       auto ret = ConvertInputValueNode(cnode, i, primitive_c, meta_graphT, fb_node);
@@ -889,8 +894,9 @@ CNodePtr AnfExporter::CreatePartialCnode(const FuncGraphPtr &fg, const AnfNodePt
   }
 }
 
-schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive, bool train_flag) {
+schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive, bool train_flag,
+                           mindspore::Format input_format) {
   AnfExporter anf_exporter;
-  return anf_exporter.Export(func_graph, keep_graph, copy_primitive, train_flag);
+  return anf_exporter.Export(func_graph, keep_graph, copy_primitive, train_flag, input_format);
 }
 }  // namespace mindspore::lite

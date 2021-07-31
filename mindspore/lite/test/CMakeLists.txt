@@ -11,17 +11,17 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/external_libs/gtest.cmake)
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 
-if(MSLITE_ENABLE_CONVERTER)
+if (MSLITE_ENABLE_CONVERTER)
     set(CCSRC_SRC
             ## ccsrc
             ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
             ${CCSRC_DIR}/backend/optimizer/common/visit.cc
             ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
             )
-else()
+else ()
     set(TEST_LITE_SRC ${LITE_DIR}/src/common/log_adapter.cc)
     add_compile_definitions(USE_ANDROID_LOG)
-endif()
+endif ()
 
 ### cpu kernel
 file(GLOB KERNEL_OP_SRC
@@ -31,12 +31,12 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/string/*.cc
         )
 
-if(NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+if (NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math")
-endif()
+endif ()
 
 file(GLOB KERNEL_OP_TRAIN_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
@@ -46,16 +46,16 @@ file(GLOB FP16_KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/fp16/*.cc
         )
 
-if(SUPPORT_TRAIN)
+if (SUPPORT_TRAIN)
     list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
-endif()
+endif ()
 
-if(ENABLE_FP16)
+if (ENABLE_FP16)
     list(APPEND KERNEL_OP_SRC ${FP16_KERNEL_OP_SRC})
-endif()
+endif ()
 
 ### gpu kernel
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
+if (MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB GPU_KERNEL_OP_SRC
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/*.cc
             )
@@ -67,31 +67,31 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             ${LITE_DIR}/src/runtime/kernel/opencl/opencl_fusion.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
             )
-endif()
+endif ()
 
 ### runtime framework
 add_definitions(-DENABLE_V0)
 
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
 file(GLOB CXX_SRC
-            ${LITE_DIR}/src/cxx_api/*.cc
-            ${LITE_DIR}/src/cxx_api/graph/*.cc
-            ${LITE_DIR}/src/cxx_api/model/*.cc
-            ${LITE_DIR}/src/cxx_api/tensor/*.cc
-            )
+        ${LITE_DIR}/src/cxx_api/*.cc
+        ${LITE_DIR}/src/cxx_api/graph/*.cc
+        ${LITE_DIR}/src/cxx_api/model/*.cc
+        ${LITE_DIR}/src/cxx_api/tensor/*.cc
+        )
 
-    file(GLOB CXX_API_TRAIN_SRCS
-            ${LITE_DIR}/src/cxx_api/train/*.cc
-            ${LITE_DIR}/src/cxx_api/metrics/*.cc
-            ${LITE_DIR}/src/cxx_api/callback/*.cc
-            )
+file(GLOB CXX_API_TRAIN_SRCS
+        ${LITE_DIR}/src/cxx_api/train/*.cc
+        ${LITE_DIR}/src/cxx_api/metrics/*.cc
+        ${LITE_DIR}/src/cxx_api/callback/*.cc
+        )
 file(GLOB TRAIN_SRCS
-            ${LITE_DIR}/src/train/*.cc
-            )
+        ${LITE_DIR}/src/train/*.cc
+        )
 
-if(MSLITE_ENABLE_CONVERTER)
+if (MSLITE_ENABLE_CONVERTER)
     set(OPS_SRC ${OPS_SRC})
-endif()
+endif ()
 set(TEST_LITE_SRC
         ${TEST_LITE_SRC}
         ${CCSRC_SRC}
@@ -136,19 +136,19 @@ set(TEST_LITE_SRC
 file(GLOB KERNEL_REG_SRC ${LITE_DIR}/src/registry/*.cc)
 set(TEST_LITE_SRC ${TEST_LITE_SRC} ${KERNEL_REG_SRC})
 
-if(MSLITE_ENABLE_TOOLS)
+if (MSLITE_ENABLE_TOOLS)
     set(TEST_LITE_SRC
-        ${TEST_LITE_SRC}
-        ${LITE_DIR}/tools/benchmark/run_benchmark.cc
-        ${LITE_DIR}/tools/benchmark/benchmark_base.cc
-        ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
-        ${LITE_DIR}/tools/benchmark/benchmark.cc
-        ${LITE_DIR}/test/st/benchmark_test.cc
-        )
-endif()
+            ${TEST_LITE_SRC}
+            ${LITE_DIR}/tools/benchmark/run_benchmark.cc
+            ${LITE_DIR}/tools/benchmark/benchmark_base.cc
+            ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
+            ${LITE_DIR}/tools/benchmark/benchmark.cc
+            ${LITE_DIR}/test/st/benchmark_test.cc
+            )
+endif ()
 
 ### gpu runtime
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
+if (MSLITE_GPU_BACKEND STREQUAL opencl)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-headers-src)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-clhpp-src/include)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
@@ -158,9 +158,9 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             ${TEST_LITE_SRC}
             ${OPENCL_RUNTIME_SRC}
             )
-endif()
+endif ()
 
-if(ENABLE_MINDRT)
+if (ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt/)
     include_directories(${CORE_DIR}/mindrt/src/)
     set(TEST_LITE_SRC ${TEST_LITE_SRC}
@@ -178,11 +178,11 @@ if(ENABLE_MINDRT)
             ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
             ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
             )
-endif()
+endif ()
 
 
 ### converter
-if(MSLITE_ENABLE_CONVERTER)
+if (MSLITE_ENABLE_CONVERTER)
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     file(GLOB_RECURSE TEST_CASE_TFLITE_PARSERS_SRC
@@ -258,6 +258,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/transpose_strategy.cc
             ${LITE_DIR}/tools/optimizer/graph/reduce_same_act_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/split_one_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/specify_graph_input_format.cc
             ${LITE_DIR}/tools/optimizer/fisson/eliminate_concat_split.cc
             ${LITE_DIR}/tools/optimizer/fisson/fisson_util.cc
             ${LITE_DIR}/tools/optimizer/fisson/iter_node_outputs.cc
@@ -285,16 +286,16 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/converter/import/primitive_adjust.cc
             ${LITE_DIR}/tools/converter/import/mindir_adjust.cc
             )
-endif()
+endif ()
 ### train
-if(SUPPORT_TRAIN)
+if (SUPPORT_TRAIN)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
             ${CXX_API_TRAIN_SRCS}
             ${TRAIN_SRCS}
             ${LITE_DIR}/tools/common/storage.cc
             )
-endif()
+endif ()
 ### test src
 file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
         ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
@@ -324,7 +325,7 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         )
 
-if(MSLITE_ENABLE_CONVERTER)
+if (MSLITE_ENABLE_CONVERTER)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/st/converter_test.cc
@@ -338,20 +339,20 @@ if(MSLITE_ENABLE_CONVERTER)
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/constant_folding_fusion_test.cc
             )
-else()
+else ()
     set(TEST_SRC
             ${TEST_SRC}
             ${CORE_DIR}/utils/status.cc)
-endif()
+endif ()
 
-if(SUPPORT_TRAIN)
+if (SUPPORT_TRAIN)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_CASE_KERNEL_TRAIN_SRC}
             )
-endif()
+endif ()
 
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
+if (MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE TEST_CASE_KERNEL_GPU_SRC
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
             )
@@ -359,9 +360,9 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             ${TEST_SRC}
             ${TEST_CASE_KERNEL_GPU_SRC}
             )
-endif()
+endif ()
 
-if(ENABLE_FP16)
+if (ENABLE_FP16)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/*.cc
             )
@@ -374,23 +375,23 @@ if(ENABLE_FP16)
             ${KERNEL_FP16_SRC}
             ${TEST_CASE_KERNEL_FP16_SRC}
             )
-endif()
+endif ()
 
-if(ENABLE_FP16 AND SUPPORT_TRAIN)
+if (ENABLE_FP16 AND SUPPORT_TRAIN)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC_GRAD
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16_grad/*.cc)
     list(APPEND TEST_SRC ${TEST_CASE_KERNEL_FP16_SRC_GRAD})
-endif()
+endif ()
 
 file(GLOB_RECURSE API_SRC ${LITE_DI}/src/cxx_api/*.cc)
 set(TEST_SRC ${TEST_SRC} ${API_SRC})
 add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src)
 
-if(SUPPORT_TRAIN)
+if (SUPPORT_TRAIN)
     add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test minddata-lite)
-endif()
+endif ()
 
 target_link_libraries(lite-test
         nnacl_mid
@@ -398,25 +399,25 @@ target_link_libraries(lite-test
         mindspore::gtest
         )
 
-if(PLATFORM_ARM AND ENABLE_FP16)
+if (PLATFORM_ARM AND ENABLE_FP16)
     target_link_libraries(lite-test nnacl_fp16_mid)
-    if(PLATFORM_ARM64)
+    if (PLATFORM_ARM64)
         target_link_libraries(lite-test nnacl_optimize_mid)
-    endif()
-endif()
+    endif ()
+endif ()
 
-if(PLATFORM_ARM)
+if (PLATFORM_ARM)
     target_link_libraries(lite-test log)
-else()
+else ()
     target_link_libraries(lite-test ${SECUREC_LIBRARY} pthread)
-endif()
+endif ()
 
-if(SUPPORT_NPU)
+if (SUPPORT_NPU)
     include_directories(${DDK_PATH})
     include_directories(${DDK_INCLUDE_PATH})
     target_link_libraries(lite-test npu_kernel_mid c++_shared)
-endif()
-if(MSLITE_ENABLE_CONVERTER)
+endif ()
+if (MSLITE_ENABLE_CONVERTER)
     add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test
             anf_exporter_mid
@@ -435,7 +436,7 @@ if(MSLITE_ENABLE_CONVERTER)
             -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
             mindspore::glog
             )
-endif()
-if(ENABLE_MODEL_OBF)
+endif ()
+if (ENABLE_MODEL_OBF)
     target_link_libraries(lite-test ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
-endif()
+endif ()
