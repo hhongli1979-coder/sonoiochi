@@ -46,9 +46,8 @@ class AnfExporter {
  public:
   AnfExporter() = default;
   virtual ~AnfExporter() = default;
-  void set_train_flag(bool train_flag) { train_flag_ = train_flag; }
   schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph = false, bool copy_primitive = false,
-                             bool train_flag = false);
+                             bool train_flag = false, mindspore::Format input_format = mindspore::NHWC);
   void SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                        schema::CNodeT *fb_node);
   int SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
@@ -96,12 +95,13 @@ class AnfExporter {
   std::set<AnfNodePtr> graph_inputs_has_exported_;
   uint32_t node_idx_ = 0;
   bool train_flag_ = false;
+  mindspore::Format graph_inputs_format_;
 };
 // by default, copy_primitive is false, which means that the MetaGraph and func_graph share the same schema::PrimitiveT.
 // but in PostQuantization, the func_graph need to transfer to MetaGraph first and do MetaGraph pass, which may modify
 // the schema::PrimitiveT and cause bug; If all the passes have been done in func_graph, every thing would be simple
 // and clear.
 schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph = false, bool copy_primitive = false,
-                           bool train_flag = false);
+                           bool train_flag = false, mindspore::Format input_format = mindspore::NHWC);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_TOOLS_ANF_EXPORTER_ANF_EXPORTER_H_

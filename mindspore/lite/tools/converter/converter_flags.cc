@@ -74,6 +74,7 @@ Flags::Flags() {
           "set this option. Model input shapes is same with origin model by default."
           "e.g. inTensor1:1,32,32,32;inTensor2:1,1,32,32,4",
           "");
+  AddFlag(&Flags::graphInputFormatStr, "inputFormat", "Assign the format of model inputs, NHWC | NCHW", "NHWC");
 }
 
 int Flags::InitInputOutputDataType() {
@@ -240,6 +241,18 @@ int Flags::InitInTensorShape() {
   return RET_OK;
 }
 
+int Flags::InitGraphInputFormat() {
+  if (this->graphInputFormatStr == "NHWC") {
+    graphInputFormat = mindspore::NHWC;
+  } else if (this->graphInputFormatStr == "NCHW") {
+    graphInputFormat = mindspore::NCHW;
+  } else if (!this->graphInputFormatStr.empty()) {
+    MS_LOG(ERROR) << "graph input format is invalid.";
+    return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
 int Flags::InitConfigFile() {
   auto plugins_path_str = GetStrFromConfigFile(this->configFile, "plugin_path");
   if (!plugins_path_str.empty()) {
@@ -355,6 +368,12 @@ int Flags::Init(int argc, const char **argv) {
       std::cerr << "Init input tensor shape failed." << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
+  }
+
+  ret = InitGraphInputFormat();
+  if (ret != RET_OK) {
+    std::cerr << "Init graph input format failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
 }
