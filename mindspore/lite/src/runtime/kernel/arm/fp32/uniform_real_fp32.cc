@@ -26,31 +26,46 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_UniformReal;
 
 namespace mindspore::kernel {
-
+const int first_key_index = 0;
+const int second_key_index = 1;
+const int first_counter_index = 0;
+const int second_counter_index = 1;
+const int third_counter_index = 2;
+const int fourth_counter_index = 3;
+const int first_result_index = 0;
+const int second_result_index = 1;
+const int third_result_index = 2;
+const int fourth_result_index = 3;
+const int first_data_index = 0;
+const int second_data_index = 1;
+const int third_data_index = 2;
+const int fourth_data_index = 3;
+const int bit_width = 32;
+const int per_seg_num = 4;
 class PhiloxRandom {
  public:
   explicit PhiloxRandom(uint64_t seed_lo, uint64_t seed_hi) {
-    key_[0] = static_cast<uint32_t>(seed_lo);
-    key_[1] = static_cast<uint32_t>(seed_lo >> 32);
-    counter_[2] = static_cast<uint32_t>(seed_hi);
-    counter_[3] = static_cast<uint32_t>(seed_hi >> 32);
+    key_[first_key_index] = static_cast<uint32_t>(seed_lo);
+    key_[second_key_index] = static_cast<uint32_t>(seed_lo >> bit_width);
+    counter_[third_counter_index] = static_cast<uint32_t>(seed_hi);
+    counter_[fourth_counter_index] = static_cast<uint32_t>(seed_hi >> bit_width);
   }
   ~PhiloxRandom() = default;
 
   // Skip the specified number of samples of 128-bits in the current stream.
   void Skip(uint64_t count) {
     const uint32_t count_lo = static_cast<uint32_t>(count);
-    uint32_t count_hi = static_cast<uint32_t>(count >> 32);
+    uint32_t count_hi = static_cast<uint32_t>(count >> bit_width);
 
-    counter_[0] += count_lo;
-    if (counter_[0] < count_lo) {
+    counter_[first_counter_index] += count_lo;
+    if (counter_[first_counter_index] < count_lo) {
       ++count_hi;
     }
 
-    counter_[1] += count_hi;
-    if (counter_[1] < count_hi) {
-      if (++counter_[2] == 0) {
-        ++counter_[3];
+    counter_[second_counter_index] += count_hi;
+    if (counter_[second_counter_index] < count_hi) {
+      if (++counter_[third_counter_index] == 0) {
+        ++counter_[fourth_counter_index];
       }
     }
   }
@@ -95,10 +110,10 @@ class PhiloxRandom {
 
   // Helper function to skip the next sample of 128-bits in the current stream.
   void SkipOne() {
-    if (++counter_[0] == 0) {
-      if (++counter_[1] == 0) {
-        if (++counter_[2] == 0) {
-          ++counter_[3];
+    if (++counter_[first_counter_index] == 0) {
+      if (++counter_[second_counter_index] == 0) {
+        if (++counter_[third_counter_index] == 0) {
+          ++counter_[fourth_counter_index];
         }
       }
     }
@@ -107,7 +122,7 @@ class PhiloxRandom {
   static void MultiplyHighLow(uint32_t a, uint32_t b, uint32_t *result_low, uint32_t *result_high) {
     const uint64_t product = static_cast<uint64_t>(a) * b;
     *result_low = static_cast<uint32_t>(product);
-    *result_high = static_cast<uint32_t>(product >> 32);
+    *result_high = static_cast<uint32_t>(product >> bit_width);
   }
 
   // Helper function for a single round of the underlying Philox algorithm.
@@ -115,17 +130,17 @@ class PhiloxRandom {
                                                   const std::vector<uint32_t> &key) {
     uint32_t lo0;
     uint32_t hi0;
-    MultiplyHighLow(kPhiloxM4x32A, counter[0], &lo0, &hi0);
+    MultiplyHighLow(kPhiloxM4x32A, counter[first_counter_index], &lo0, &hi0);
 
     uint32_t lo1;
     uint32_t hi1;
-    MultiplyHighLow(kPhiloxM4x32B, counter[2], &lo1, &hi1);
+    MultiplyHighLow(kPhiloxM4x32B, counter[third_counter_index], &lo1, &hi1);
 
     std::vector<uint32_t> result = {0, 0, 0, 0};
-    result[0] = hi1 ^ counter[1] ^ key[0];
-    result[1] = lo1;
-    result[2] = hi0 ^ counter[3] ^ key[1];
-    result[3] = lo0;
+    result[first_result_index] = hi1 ^ counter[second_counter_index] ^ key[0];
+    result[second_result_index] = lo1;
+    result[third_result_index] = hi0 ^ counter[fourth_counter_index] ^ key[1];
+    result[fourth_result_index] = lo0;
     return result;
   }
 
@@ -152,29 +167,29 @@ float uint32ToFloat(uint32_t x) {
 
 void GetPhiloxRandomFloat(float *data, size_t length, int seed, int seed2) {
   PhiloxRandom philoxRandom(seed, seed2);
-  if (length < 4) {
+  if (length < per_seg_num) {
     auto randNum = philoxRandom.operator()();
     for (size_t i = 0; i < length; i++) {
       data[i] = uint32ToFloat(randNum[i]);
     }
   } else {
     auto randNum = philoxRandom.operator()();
-    data[0] = uint32ToFloat(randNum[0]);
-    data[1] = uint32ToFloat(randNum[1]);
-    data[2] = uint32ToFloat(randNum[2]);
-    data[3] = uint32ToFloat(randNum[3]);
-    for (size_t i = 1; i < length / 4; i++) {
+    data[first_data_index] = uint32ToFloat(randNum[first_data_index]);
+    data[second_data_index] = uint32ToFloat(randNum[second_data_index]);
+    data[third_data_index] = uint32ToFloat(randNum[third_data_index]);
+    data[fourth_data_index] = uint32ToFloat(randNum[fourth_data_index]);
+    for (size_t i = 1; i < length / per_seg_num; i++) {
       philoxRandom.Skip(0);
       randNum = philoxRandom.operator()();
-      data[4 * i] = uint32ToFloat(randNum[0]);
-      data[4 * i + 1] = uint32ToFloat(randNum[1]);
-      data[4 * i + 2] = uint32ToFloat(randNum[2]);
-      data[4 * i + 3] = uint32ToFloat(randNum[3]);
+      data[per_seg_num * i] = uint32ToFloat(randNum[0]);
+      data[per_seg_num * i + 1] = uint32ToFloat(randNum[1]);
+      data[per_seg_num * i + 2] = uint32ToFloat(randNum[2]);
+      data[per_seg_num * i + 3] = uint32ToFloat(randNum[3]);
     }
     philoxRandom.Skip(0);
     randNum = philoxRandom.operator()();
-    for (size_t i = 0; i < length % 4; i++) {
-      data[4 * (length / 4) + i] = uint32ToFloat(randNum[i]);
+    for (size_t i = 0; i < length % per_seg_num; i++) {
+      data[per_seg_num * (length / per_seg_num) + i] = uint32ToFloat(randNum[i]);
     }
   }
 }
