@@ -20,7 +20,7 @@ namespace mindspore {
 
 size_t OptAllocator::FindFree(size_t size) {
   size_t min_size = INT64_MAX;
-  size_t min_addr = 0;
+  size_t min_addr = INT64_MAX;
   for (auto const &itr : arena_) {
     // best fit
     if (itr.second >= size) {
@@ -59,7 +59,7 @@ size_t OptAllocator::Malloc(size_t size) {
   size = UP_DIV(size, align_size_) * align_size_;
   size_t addr = FindFree(size);
   // free block not found
-  if (addr == 0) {
+  if (addr == INT64_MAX) {
     if (!arena_.empty()) {
       addr = arena_.rbegin()->first;
       if (addr + arena_[addr] < heap_) {
