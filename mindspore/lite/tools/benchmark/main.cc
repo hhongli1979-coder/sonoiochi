@@ -17,7 +17,14 @@
 #include "tools/benchmark/run_benchmark.h"
 #include "include/version.h"
 
+namespace mindspore {
+extern "C" {
+extern void common_log_init();
+}
+}  // namespace mindspore
+
 int main(int argc, const char **argv) {
+  mindspore::common_log_init();
   MS_LOG(INFO) << mindspore::lite::Version();
   return mindspore::lite::RunBenchmark(argc, argv);
 }

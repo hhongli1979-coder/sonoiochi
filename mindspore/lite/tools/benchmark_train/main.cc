@@ -18,7 +18,14 @@
 #include "tools/benchmark_train/net_train.h"
 #include "include/version.h"
 
+namespace mindspore {
+extern "C" {
+extern void common_log_init();
+}
+}  // namespace mindspore
+
 int main(int argc, const char **argv) {
+  mindspore::common_log_init();
   MS_LOG(INFO) << mindspore::lite::Version();
   int res = mindspore::lite::RunNetTrain(argc, argv);
   struct mallinfo info = mallinfo();
