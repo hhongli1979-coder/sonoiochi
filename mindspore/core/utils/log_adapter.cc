@@ -414,12 +414,13 @@ void InitSubModulesLogLevel() {
 }  // namespace mindspore
 
 extern "C" {
-#if defined(_WIN32) || defined(_WIN64)
+#if defined(_WIN32) || defined(_WIN64) || !defined(PLATFORM_ARM)
 __attribute__((constructor)) void common_log_init(void) {
 #else
 void common_log_init(void) {
 #endif
 #ifdef USE_GLOG
+#define google mindspore_private
   // do not use glog predefined log prefix
   FLAGS_log_prefix = false;
   FLAGS_logbufsecs = 0;
@@ -444,12 +445,19 @@ void common_log_init(void) {
   auto threshold = mindspore::GetEnv("GLOG_stderrthreshold");
   FLAGS_stderrthreshold = mindspore::GetThresholdLevel(threshold);
 
+  // clean your logs after saved_days，int only, default not
+  auto saved_days = mindspore::GetEnv("GLOG_saved_days");
+  if (!saved_days.empty() && std::stoi(saved_days) > 0) {
+    google::EnableLogCleaner(std::stoi(saved_days));
+  }
+
 #endif
   mindspore::InitSubModulesLogLevel();
 }
 
 // shared lib init hook
-#if defined(_WIN32) || defined(_WIN64)
+
+#if defined(_WIN32) || defined(_WIN64) || !defined(PLATFORM_ARM)
 __attribute__((constructor)) void mindspore_log_init(void) {
 #else
 void mindspore_log_init(void) {
@@ -458,9 +466,7 @@ void mindspore_log_init(void) {
 #define google mindspore_private
   static bool is_glog_initialzed = false;
   if (!is_glog_initialzed) {
-#if !defined(_WIN32) && !defined(_WIN64)
     google::InitGoogleLogging("mindspore");
-#endif
     is_glog_initialzed = true;
   }
 #undef google

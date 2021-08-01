@@ -7,7 +7,6 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
         )
 
-include(${TOP_DIR}/cmake/external_libs/glog.cmake)
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}

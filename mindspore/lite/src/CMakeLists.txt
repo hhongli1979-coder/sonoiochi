@@ -1,4 +1,8 @@
 add_compile_definitions(USE_ANDROID_LOG)
+if(NOT PLATFORM_ARM)
+    add_compile_definitions(USE_GLOG)
+endif()
+
 if(ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
@@ -68,7 +72,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
@@ -94,6 +97,9 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/weight_decoder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/utils/log_adapter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/gvar/logging_level.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/gvar/log_adapter_common.cc
         )
 
 file(GLOB KERNEL_REG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc)
@@ -310,4 +316,10 @@ endif()
 if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+endif()
+
+
+if(NOT PLATFORM_ARM)
+    target_link_libraries(mindspore-lite mindspore::glog)
+    target_link_libraries(mindspore-lite_static mindspore::glog)
 endif()
