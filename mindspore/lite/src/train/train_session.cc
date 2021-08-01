@@ -162,6 +162,7 @@ int TrainSession::InitCallBack() {
 }
 
 int TrainSession::AllocTensors() {
+  if (!IS_STATIC_ALLOCATOR(allocator_)) return RET_OK;
   OptAllocator allocator;
   std::unordered_map<lite::Tensor *, int> ref_count;
   std::unordered_map<lite::Tensor *, size_t> offset_map;

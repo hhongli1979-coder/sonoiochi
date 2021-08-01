@@ -16,7 +16,6 @@
 #ifndef MINDSPORE_LITE_SRC_TRAIN_STATIC_ALLOCATOR_H_
 #define MINDSPORE_LITE_SRC_TRAIN_STATIC_ALLOCATOR_H_
 
-#define STATIC_ALLOCATION -2
 namespace mindspore {
 class StaticAllocator : public Allocator {
  public:

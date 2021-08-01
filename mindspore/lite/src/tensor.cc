@@ -315,7 +315,7 @@ void Tensor::FreeData() {
     free(this->data_);
     this->data_ = nullptr;
   } else {
-    if (allocator_->RefCount(this->data_) != -2) {
+    if (IS_STATIC_ALLOCATOR(allocator_)) {
       allocator_->Free(this->data_);
       this->data_ = nullptr;
     }
