@@ -30,8 +30,8 @@ const BaseRef PReluFusion::DefinePattern() const {
   MS_EXCEPTION_IF_NULL(mul);
 
   VectorRef pattern({prim::kPrimAdd, VectorRef({prim::kPrimRelu, x_}),
-                      VectorRef({mul, VectorRef({prim::kPrimNeg, weight_}),
-                                 VectorRef({prim::kPrimRelu, VectorRef({prim::kPrimNeg, x_})})})});
+                     VectorRef({mul, VectorRef({prim::kPrimNeg, weight_}),
+                                VectorRef({prim::kPrimRelu, VectorRef({prim::kPrimNeg, x_})})})});
   return pattern;
 }
 
