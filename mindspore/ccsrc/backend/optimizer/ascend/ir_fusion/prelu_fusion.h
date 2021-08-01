@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace opt {
-constexpr auto kXVarName = "x";	
+constexpr auto kXVarName = "x";
 constexpr auto kWeightVarName = "weight";
   
 class PReluFusion : public PatternProcessPass {
