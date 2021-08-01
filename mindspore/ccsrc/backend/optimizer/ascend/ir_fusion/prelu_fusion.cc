@@ -29,7 +29,7 @@ const BaseRef PReluFusion::DefinePattern() const {
   auto mul = std::make_shared<Primitive>(kMulOpName);
   MS_EXCEPTION_IF_NULL(mul);
 
-   VectorRef pattern({prim::kPrimAdd, VectorRef({prim::kPrimRelu, x_}),
+  VectorRef pattern({prim::kPrimAdd, VectorRef({prim::kPrimRelu, x_}),
                       VectorRef({mul, VectorRef({prim::kPrimNeg, weight_}),
                                  VectorRef({prim::kPrimRelu, VectorRef({prim::kPrimNeg, x_})})})});
   return pattern;
@@ -42,10 +42,10 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &graph, const AnfNodePt
 
   BaseRef &x_gnode = (*equiv)[x_];
   BaseRef &weight_gnode = (*equiv)[weight_];
-          
+
   auto x = utils::cast<AnfNodePtr>(x_gnode);
   auto weight = utils::cast<AnfNodePtr>(weight_gnode);
-           
+
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(weight);
 
