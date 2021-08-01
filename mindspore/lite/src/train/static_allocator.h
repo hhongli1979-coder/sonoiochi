@@ -35,7 +35,7 @@ class StaticAllocator : public Allocator {
   void Free(void *ptr) override {
     char *ptrc = reinterpret_cast<char *>(ptr);
     char *bufc = reinterpret_cast<char *>(start_buf_);
-    if ((ptrc < bufc)  || (ptrc - bufc >= static_cast<int64_t>(size_))) free(ptr);
+    if ((ptrc < bufc) || (ptrc - bufc >= static_cast<int64_t>(size_))) free(ptr);
   }
   int RefCount(void *ptr) override { return STATIC_ALLOCATION; }
 
@@ -44,5 +44,5 @@ class StaticAllocator : public Allocator {
   size_t size_;
   size_t total_size_ = 0;
 };
-};  // namespace mindspore
-#endif // MINDSPORE_LITE_SRC_TRAIN_STATIC_ALLOCATOR_H_
+};      // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_TRAIN_STATIC_ALLOCATOR_H_

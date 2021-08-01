@@ -50,8 +50,6 @@ struct LiteQuantParam {
   int dstDtype;
 };
 
-
-
 class Tensor : public mindspore::tensor::MSTensor {
  public:
   enum Category {
