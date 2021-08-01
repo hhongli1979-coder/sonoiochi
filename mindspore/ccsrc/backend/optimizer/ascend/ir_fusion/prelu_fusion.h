@@ -34,6 +34,7 @@ class PReluFusion : public PatternProcessPass {
   ~PReluFusion() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+
  private:
   VarPtr x_;
   VarPtr weight_;
