@@ -53,6 +53,7 @@ namespace mindspore {
             auto shapes = { AnfAlgo::GetOutputInferShape(node, 0) };
             AnfAlgo::SetOutputInferTypeAndShape(types, shapes, fusion_node.get());
             fusion_node->set_scope(node->scope());
+            fusion_node->set_abstract(node->abstract());
             return fusion_node;
         }
     }  // namespace opt
