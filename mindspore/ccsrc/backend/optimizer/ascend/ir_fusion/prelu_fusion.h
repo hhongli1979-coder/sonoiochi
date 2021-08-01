@@ -38,7 +38,7 @@ class PReluFusion : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr&, const AnfNodePtr&, const EquivPtr&) const override;
  private:
   VarPtr x_;
-  VarPtr weight_;
+  VarPtr weight_; 
 };
 }  // namespace opt
 }  // namespace mindspore
