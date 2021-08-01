@@ -39,6 +39,6 @@ class PReluFusion : public PatternProcessPass {
   VarPtr x_;
   VarPtr weight_;
 };
-}  // namespace opt 
+}  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_PRELU_FUSION_H_
