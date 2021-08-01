@@ -199,10 +199,8 @@ int TrainSession::AllocTensors() {
       }
     }
   }
-  if (allocator_->RefCount(buf) == STATIC_ALLOCATION) {
-    StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
-    alloc->SetContex(buf, size);
-  }
+  StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
+  alloc->SetContex(buf, size);
   return RET_OK;
 }
 
