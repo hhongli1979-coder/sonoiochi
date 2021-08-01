@@ -21,6 +21,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
+#include "runtime/device/ascend/lic_manager.h"
 #include "backend/optimizer/common/helper.h"
 
 namespace mindspore {
@@ -40,6 +41,9 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &graph, const AnfNodePt
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(equiv);
 
+  if (!LicManager::GetInstance().GetPassSwitch(OptPassEnum::PReluFusion)) {
+    return node;
+  }
   BaseRef &x_gnode = (*equiv)[x_];
   BaseRef &weight_gnode = (*equiv)[weight_];
 
@@ -58,7 +62,6 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto shapes = {AnfAlgo::GetOutputInferShape(node, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, fusion_node.get());
   fusion_node->set_scope(node->scope());
-  fusion_node->set_abstract(node->abstract());
   return fusion_node;
 }
 }  // namespace opt
