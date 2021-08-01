@@ -30,6 +30,7 @@ enum class OptPassEnum {
   SquareSumFusion,
   TransposeReshapeFusion,
   ClipByNormNoDivSquareSumFusion,
+  PReluFusion,
   MomentumLossscaleFusion,
   DereluFusion,
   FusedBatchNormFusion,
