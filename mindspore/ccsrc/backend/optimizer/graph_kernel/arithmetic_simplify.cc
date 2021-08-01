@@ -176,7 +176,6 @@ graphkernel::NType PatternNodeType(const std::string &n) {
     return graphkernel::NType::Primitive;
   }
 }
-bool IsEqual(double a, double b) { return (abs(a - b) < 0.0000001); }
 
 std::string CleanStr(const std::string &s) {
   std::string res = "";
@@ -213,13 +212,13 @@ bool CheckCurNode(const graphkernel::NodePtr &tmp_node, const std::string &tmp_p
           auto pattern_value_str =
             std::static_pointer_cast<graphkernel::ConstTensorNode>((*const_to_ref)[tmp_pattern_op])->ToString();
           double pattern_value = std::stod(CleanStr(pattern_value_str));
-          if (!IsEqual(pattern_value, node_value)) return false;
+          if (pattern_value != node_value) return false;
         } else {
           (*const_to_ref)[tmp_pattern_op] = tmp_node;
         }
       } else {
         double pattern_value = std::stod(tmp_pattern_op);
-        if (!IsEqual(pattern_value, node_value)) {
+        if (pattern_value != node_value) {
           return false;
         }
       }
@@ -621,6 +620,23 @@ bool ArithmeticSimplify::DoConstantFold(const graphkernel::LiteGraphPtr &litegra
   return changed;
 }
 
+void ReorganizeEmptyGraph(const graphkernel::LiteGraphPtr &litegraph) {
+  auto &outputs = litegraph->GetOutputs();
+  for (size_t i = 0; i < outputs.size(); i++) {
+    if (outputs[i]->NodeType() == graphkernel::NType::Value) {
+      graphkernel::PrimOpPtr op_ptr = std::make_shared<graphkernel::BroadcastToOp>("BroadcastTo", "");
+      std::vector<int64_t> new_shape = {1};
+      op_ptr->Infer({outputs[i]}, {{"shape", MakeValue(new_shape)}});
+      litegraph->output()->SetInput(i, op_ptr);
+    } else if (outputs[i]->NodeType() == graphkernel::NType::Parameter) {
+      graphkernel::PrimOpPtr op_ptr = std::make_shared<graphkernel::ReshapeOp>("Reshape", "");
+      op_ptr->Infer({outputs[i]}, {{"shape", MakeValue(outputs[i]->shape)}});
+      litegraph->output()->SetInput(i, op_ptr);
+    }
+  }
+  return;
+}
+
 bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
   auto mng = func_graph->manager();
   bool do_simplify = false;
@@ -638,11 +654,13 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
         change_anf_graph = change_anf_graph || find_pattern;
       }
       if (!change_anf_graph) continue;
+      ReorganizeEmptyGraph(lg);
       AnfNodePtrList outputs;
       auto new_funcgraph = LiteGraph2AnfGraph(lg, &outputs);
       new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, sub_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
       auto cnode = node->cast<CNodePtr>();
       AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
+      EliminateRedundantParameters(new_funcgraph, &inputs);
       auto new_node = CreateNewFuseCNode(func_graph, new_funcgraph, inputs, outputs);
       SetNewKernelInfo(new_node, new_funcgraph, inputs, outputs);
       mng->Replace(node, new_node);

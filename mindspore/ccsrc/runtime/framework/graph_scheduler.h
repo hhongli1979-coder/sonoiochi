@@ -196,24 +196,24 @@ class GraphScheduler {
   // 1. The processing of linking data arrows.
   // The gather of linking data arrows of kernel, it will call following functions by the different from actor type.
   void LinkDataArrow(KernelActor *to_actor, const GraphCompilerInfo &graph_compiler_info, const KernelGraphPtr &graph,
-                     KernelWithIndex from_kernel_with_output_idx, KernelWithIndex to_kernel_with_input_idx,
-                     const TensorPtr &tensor);
+                     KernelWithIndex from_kernel_with_output_idx, KernelWithIndex to_kernel_with_input_idx);
   // Link data arrows for internal parameter, convert internal parameter to actor by internal parameter cache to link.
   void LinkDataArrowForInternalParameter(const AnfNodePtr &internal_parameter,
                                          const std::vector<AnfNodePtr> &host_parameters, const KernelGraphPtr &graph,
-                                         KernelActor *to_actor, KernelWithIndex to_kernel_with_input_idx);
+                                         KernelActor *to_actor, const KernelWithIndex &to_kernel_with_input_idx);
   // Link data arrows in the copy actor scene, insert the copy actor between from_actor and to_actor.
-  void LinkDataArrowForCopyActor(OpActor<DeviceTensor> *from_actor, KernelActor *to_actor,
-                                 KernelWithIndex from_kernel_with_output_idx, KernelWithIndex to_kernel_with_input_idx);
-  void LinkDataArrowForDeviceDSActor(DeviceQueueDataSourceActor *from_actor, KernelActor *to_actor,
-                                     KernelWithIndex from_kernel_with_output_idx,
-                                     KernelWithIndex to_to_kernel_with_input_idx);
-  void LinkDataArrowForHostDSActor(HostQueueDataSourceActor *from_actor, KernelActor *to_actor,
+  void LinkDataArrowForCopyActor(OpActor<DeviceTensor> *const from_actor, KernelActor *const to_actor,
+                                 const KernelWithIndex &from_kernel_with_output_idx,
+                                 const KernelWithIndex &to_kernel_with_input_idx);
+  void LinkDataArrowForDeviceDSActor(DeviceQueueDataSourceActor *const from_actor, KernelActor *const to_actor,
+                                     const KernelWithIndex &from_kernel_with_output_idx,
+                                     const KernelWithIndex &to_to_kernel_with_input_idx);
+  void LinkDataArrowForHostDSActor(HostQueueDataSourceActor *const from_actor, KernelActor *const to_actor,
+                                   const KernelWithIndex &from_kernel_with_output_idx,
+                                   const KernelWithIndex &to_kernel_with_input_idx);
+  void LinkDataArrowForKernelActor(KernelActor *from_actor, KernelActor *const to_actor,
                                    KernelWithIndex from_kernel_with_output_idx,
-                                   KernelWithIndex to_kernel_with_input_idx);
-  void LinkDataArrowForKernelActor(KernelActor *from_actor, KernelActor *to_actor,
-                                   KernelWithIndex from_kernel_with_output_idx,
-                                   KernelWithIndex to_kernel_with_input_idx);
+                                   const KernelWithIndex &to_kernel_with_input_idx);
 
   // 2. The processing of linking control arrows.
   void LinkControlArrowForLoopCountActor(LoopCountActor *loop_count_actor, const ActorSet *actor_set,
@@ -257,7 +257,7 @@ class GraphScheduler {
   // In control flow, there are scenarios where there are multi-branch outputs, and the gather actor needs to
   // send the branch id to the loop count actor.
   void LinkBranchArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info);
-  void LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
+  void LinkBranchArrowForGatherActor(const GraphCompilerInfo &graph_compiler_info);
   void LinkOutputResultArrowForSwitchActor(const GraphCompilerInfo &graph_compiler_info, const ActorSet *actor_set);
   void PrepareDataForControlNode(HostQueueDataSourceActor *host_data_source_actor,
                                  const ControlNodeParserPtr &control_node_parser,
@@ -293,7 +293,7 @@ class GraphScheduler {
   // Host parameters are parameters of root funcgraph, in control flow, only the parameters of the root funcgraph are
   // in the host data source.
   bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
-                          const TensorPtr &tensor = nullptr, const std::vector<AnfNodePtr> &host_parameters = {},
+                          const std::vector<AnfNodePtr> &host_parameters = {},
                           GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
   // Display the actor information of corresponding kernel graph.
