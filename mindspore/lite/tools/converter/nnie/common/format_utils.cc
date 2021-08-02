@@ -38,25 +38,13 @@
 #include "ops/space_to_depth.h"
 
 namespace nnie {
-static const std::set<std::string> AssignedFormatOpSet = {mindspore::ops::kNameActivation,
-                                                          mindspore::ops::kNameAvgPoolFusion,
-                                                          mindspore::ops::kNameBatchNorm,
-                                                          mindspore::ops::kNameBatchToSpace,
-                                                          mindspore::ops::kNameBiasAdd,
-                                                          mindspore::ops::kNameConv2DFusion,
-                                                          mindspore::ops::kNameConv2dTransposeFusion,
-                                                          mindspore::ops::kNameDepthToSpace,
-                                                          mindspore::ops::kNameFusedBatchNorm,
-                                                          mindspore::ops::kNameInstanceNorm,
-                                                          mindspore::ops::kNameLRN,
-                                                          mindspore::ops::kNameMaxPoolFusion,
-                                                          mindspore::ops::kNamePReLUFusion,
-                                                          mindspore::ops::kNameResize,
-                                                          mindspore::ops::kNameROIPooling,
-                                                          mindspore::ops::kNameSpaceToBatch,
-                                                          mindspore::ops::kNameSpaceToBatchND,
-                                                          mindspore::ops::kNameSpaceToDepth,
-                                                          mindspore::ops::kNameTopKFusion};
+static const std::set<std::string> AssignedFormatOpSet = {
+  mindspore::ops::kNameAvgPoolFusion, mindspore::ops::kNameBatchNorm,      mindspore::ops::kNameBatchToSpace,
+  mindspore::ops::kNameBiasAdd,       mindspore::ops::kNameConv2DFusion,   mindspore::ops::kNameConv2dTransposeFusion,
+  mindspore::ops::kNameDepthToSpace,  mindspore::ops::kNameFusedBatchNorm, mindspore::ops::kNameLRN,
+  mindspore::ops::kNameMaxPoolFusion, mindspore::ops::kNamePReLUFusion,    mindspore::ops::kNameResize,
+  mindspore::ops::kNameROIPooling,    mindspore::ops::kNameSpaceToBatch,   mindspore::ops::kNameSpaceToBatchND,
+  mindspore::ops::kNameSpaceToDepth,  mindspore::ops::kNameTopKFusion};
 
 const std::set<std::string> &GetAssignedFormatOpSet() { return AssignedFormatOpSet; }
 
@@ -67,4 +55,3 @@ bool IsSpecialType(const mindspore::CNodePtr &cnode) {
          nnie::CheckPrimitiveType(cnode, mindspore::prim::kPrimReturn);
 }
 }  // namespace nnie
-
