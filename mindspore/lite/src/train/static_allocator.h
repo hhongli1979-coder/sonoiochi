@@ -33,16 +33,15 @@ class StaticAllocator : public Allocator {
     return malloc(size);
   }
   void Free(void *ptr) override {
-     if (RefCount(ptr) != 0 )
-      free(ptr);
+    if (RefCount(ptr) != 0) free(ptr);
   }
-  
+
   int RefCount(void *ptr) override {
-     if (ptr == nullptr) return STATIC_ALLOCATION;
-     char *ptrc = reinterpret_cast<char *>(ptr);
-     char *bufc = reinterpret_cast<char *>(start_buf_);
-     return ((ptrc < bufc) || (ptrc - bufc >= static_cast<ptrdiff_t>(size_))?1:0);
-    }
+    if (ptr == nullptr) return STATIC_ALLOCATION;
+    char *ptrc = reinterpret_cast<char *>(ptr);
+    char *bufc = reinterpret_cast<char *>(start_buf_);
+    return ((ptrc < bufc) || (ptrc - bufc >= static_cast<ptrdiff_t>(size_)) ? 1 : 0);
+  }
 
  private:
   void *start_buf_;
