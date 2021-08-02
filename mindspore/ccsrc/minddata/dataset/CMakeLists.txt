@@ -234,11 +234,12 @@ else()
         target_link_libraries(_c_dataengine PRIVATE -ldl ${SECUREC_LIBRARY})
     endif()
     target_link_libraries(_c_dataengine PUBLIC mindspore::sentencepiece mindspore::z)
+    set(FFMPEG_LIB mindspore::avcodec mindspore::avformat mindspore::avutil mindspore::swresample mindspore::swscale)
 endif()
 
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
-                                          mindspore::sentencepiece_train ${ICU_LIB})
+                                          mindspore::sentencepiece_train ${ICU_LIB} ${FFMPEG_LIB})
 
 target_link_libraries(_c_dataengine PRIVATE mindspore_backend)
 
