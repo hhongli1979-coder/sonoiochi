@@ -32,8 +32,8 @@ int main(int argc, char *argv[])
     initParam.deviceId = 0;
     initParam.classNum = CLASS_NUM;
     initParam.modelType = MODEL_TYPE;
-    initParam.labelPath = "../../data/models/unet_simple.names"; //根据实际路径修改
-    initParam.modelPath = "../../data/models/unet_nested_isbi2012.om"; // 根据实际路径修改
+    initParam.labelPath = "./models/unet_simple.names"; //根据实际路径修改
+    initParam.modelPath = "./models/unet_nested_isbi2012.om"; // 根据实际路径修改
     UnetSegmentation unetSeg;
     APP_ERROR ret = unetSeg.Init(initParam);
     if (ret != APP_ERR_OK) {

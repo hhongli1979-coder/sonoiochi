@@ -73,6 +73,6 @@ def calculate_origin_accuracy(multiclass_dir, infer_result_dir):
 
 if __name__ == '__main__':
     args = _parser_args()
-    calculate_origin_accuracy(args.multiclass_dir, args.infer_dir)
+    calculate_origin_accuracy(args.dataset_dir, args.infer_dir)
 
 
