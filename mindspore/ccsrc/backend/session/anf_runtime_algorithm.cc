@@ -329,10 +329,10 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
       auto value_tuple = value->cast<ValueTuplePtr>();
       auto value_tuple_size = CountValueNum(value_tuple);
       for (size_t i = 0; i < value_tuple_size; ++i) {
-        ret.emplace_back(node, i);
+        (void)ret.emplace_back(node, i);
       }
     } else {
-      ret.emplace_back(node, 0);
+      (void)ret.emplace_back(node, 0);
     }
     return ret;
   }
@@ -344,7 +344,7 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const An
   }
   // The output may be the tuple of node, so need visit all the outputs of node.
   for (size_t i = 0; i < outputs_num; ++i) {
-    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(node, i, false, return_types);
+    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(node, SizeToInt(i), false, return_types);
     MS_EXCEPTION_IF_NULL(output_with_index.first);
 
     // The depend and makeTuple node need recurse.

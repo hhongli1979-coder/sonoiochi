@@ -94,7 +94,7 @@ void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lit
   auto quant_params = src_tensor->quantParams();
   if (quant_params != nullptr) {
     for (size_t j = 0; j < quant_params->size(); j++) {
-      QuantArg quant_arg{};
+      LiteQuantParam quant_arg{};
       quant_arg.bitNum = quant_params->Get(j)->numBits();
       quant_arg.scale = quant_params->Get(j)->scale();
       quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
@@ -378,7 +378,7 @@ void LiteSession::IsolateOutputTensor() {
       new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Tensor::GRAPH_OUTPUT);
     new_tensor->set_allocator(src_tensor->allocator()); /* GPU use opencl allocator */
     new_tensor->set_tensor_name(src_tensor->tensor_name() + "_duplicate");
-    for (QuantArg quant : src_tensor->quant_params()) {
+    for (LiteQuantParam quant : src_tensor->quant_params()) {
       new_tensor->AddQuantParam(quant);
     }
     new_tensor->set_init_ref_count(src_tensor->init_ref_count());
@@ -689,12 +689,6 @@ int LiteSession::Init(const Context *context) {
       return RET_ERROR;
     }
   }
-  ret = KernelRegistry::GetInstance()->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "KernelRegistry Init Failed.";
-    is_running_.store(false);
-    return ret;
-  }
   ret = InitGPURuntime();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init GPU runtime failed.";
@@ -959,11 +953,14 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
   auto *model = lite::ImportFromBuffer(model_buf, size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
+    delete session;
     return nullptr;
   }
   auto ret = session->CompileGraph(model);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
+    delete model;
+    delete session;
     return nullptr;
   }
   model->buf = nullptr;

@@ -227,7 +227,7 @@ void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
     auto inplace_group_attr = primitive->GetAttr("inplace_group");
     MS_EXCEPTION_IF_NULL(inplace_group_attr);
     auto group_id = GetValue<uint32_t>(inplace_group_attr);
-    inplace_groups[group_id].emplace_back(kernel);
+    (void)inplace_groups[group_id].emplace_back(kernel);
   }
 
   const size_t kMinInplaceGroupSize = 2;
@@ -320,18 +320,23 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
 
-  // Execute optimization pass.
+  MS_LOG(INFO) << "Get graph outputs before optimizer, graph id: " << graph->graph_id();
   auto outputs_before_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
+
+  // Execute optimization pass.
   device_context->OptimizeGraph(graph);
-  auto outputs_after_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
-  // Update the output map of kernel graph by modified output nodes.
-  graph->UpdateGraphOutputMap(outputs_before_optimizer, outputs_after_optimizer);
 
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   device_context->CreateKernel(graph->execution_order());
 
+  // Adjust kernel graph before run graph.
   device_context->PreprocessBeforeRunGraph(graph);
+
+  MS_LOG(INFO) << "Get graph outputs after optimizer, graph id: " << graph->graph_id();
+  auto outputs_after_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
+  // Update the output map of kernel graph by modified output nodes.
+  graph->UpdateGraphOutputMap(outputs_before_optimizer, outputs_after_optimizer);
 
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
     // Create device address for all anf nodes of graph.
@@ -362,10 +367,10 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #ifdef ENABLE_DUMP_IR
   std::string name = "graph_build";
   DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
-  mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, dump_params, ".ir,.pb");
+  (void)mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, dump_params, ".ir,.pb");
   auto &kernels = graph->execution_order();
   std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
-  mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, kernels);
+  (void)mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, kernels);
 #endif
 
   session_->DumpGraph(graph);

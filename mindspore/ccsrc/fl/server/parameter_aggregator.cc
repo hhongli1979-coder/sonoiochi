@@ -49,7 +49,10 @@ bool ParameterAggregator::Init(const CNodePtr &cnode, size_t threshold_count) {
 
 bool ParameterAggregator::ReInitForScaling() {
   auto result = std::find_if(aggregation_kernel_parameters_.begin(), aggregation_kernel_parameters_.end(),
-                             [](auto aggregation_kernel) { return !aggregation_kernel.first->ReInitForScaling(); });
+                             [](auto aggregation_kernel) {
+                               MS_ERROR_IF_NULL_W_RET_VAL(aggregation_kernel.first, true);
+                               return !aggregation_kernel.first->ReInitForScaling();
+                             });
   if (result != aggregation_kernel_parameters_.end()) {
     MS_LOG(ERROR) << "Reinitializing aggregation kernel after scaling failed";
     return false;
@@ -65,6 +68,9 @@ bool ParameterAggregator::UpdateData(const std::map<std::string, Address> &new_d
       continue;
     }
 
+    MS_ERROR_IF_NULL_W_RET_VAL(name_to_addr[name], false);
+    MS_ERROR_IF_NULL_W_RET_VAL(name_to_addr[name]->addr, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(data.second.addr, false);
     MS_LOG(DEBUG) << "Update data for " << name << ". Destination size: " << name_to_addr[name]->size
                   << ". Source size: " << data.second.size;
     int ret = memcpy_s(name_to_addr[name]->addr, name_to_addr[name]->size, data.second.addr, data.second.size);
@@ -80,8 +86,7 @@ bool ParameterAggregator::LaunchAggregators() {
   for (auto &aggregator_with_params : aggregation_kernel_parameters_) {
     KernelParams &params = aggregator_with_params.second;
     std::shared_ptr<kernel::AggregationKernel> aggr_kernel = aggregator_with_params.first;
-    RETURN_IF_NULL(aggr_kernel, false);
-
+    MS_ERROR_IF_NULL_W_RET_VAL(aggr_kernel, false);
     bool ret = aggr_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {
       MS_LOG(ERROR) << "Launching aggregation kernel " << typeid(aggr_kernel.get()).name() << " failed.";
@@ -95,8 +100,7 @@ bool ParameterAggregator::LaunchOptimizers() {
   for (auto &optimizer_with_params : optimizer_kernel_parameters_) {
     KernelParams &params = optimizer_with_params.second;
     std::shared_ptr<kernel::OptimizerKernel> optimizer_kernel = optimizer_with_params.first;
-    RETURN_IF_NULL(optimizer_kernel, false);
-
+    MS_ERROR_IF_NULL_W_RET_VAL(optimizer_kernel, false);
     bool ret = optimizer_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {
       MS_LOG(ERROR) << "Launching optimizer kernel " << typeid(optimizer_kernel.get()).name() << " failed.";
@@ -158,7 +162,7 @@ bool ParameterAggregator::IsAggregationDone() const {
   // Only consider aggregation done after each aggregation kernel is done.
   for (auto &aggregator_with_params : aggregation_kernel_parameters_) {
     std::shared_ptr<kernel::AggregationKernel> aggr_kernel = aggregator_with_params.first;
-    RETURN_IF_NULL(aggr_kernel, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(aggr_kernel, false);
     if (!aggr_kernel->IsAggregationDone()) {
       return false;
     }
@@ -230,9 +234,10 @@ bool ParameterAggregator::InitOptimizerKernels(const CNodePtr &cnode) {
 template <typename K>
 bool ParameterAggregator::AssignMemory(K server_kernel, const CNodePtr &cnode,
                                        const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                                       std::shared_ptr<MemoryRegister> memory_register) {
+                                       const std::shared_ptr<MemoryRegister> &memory_register) {
   MS_EXCEPTION_IF_NULL(server_kernel);
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(memory_register);
 
   const std::vector<std::string> &input_names = server_kernel->input_names();
   const std::vector<size_t> &input_size_list = server_kernel->GetInputSizeList();
@@ -274,10 +279,10 @@ bool ParameterAggregator::AssignMemory(K server_kernel, const CNodePtr &cnode,
   return true;
 }
 
-bool ParameterAggregator::GenerateAggregationKernelParams(const std::shared_ptr<kernel::AggregationKernel> aggr_kernel,
-                                                          const std::shared_ptr<MemoryRegister> memory_register) {
-  RETURN_IF_NULL(aggr_kernel, false);
-  RETURN_IF_NULL(memory_register, false);
+bool ParameterAggregator::GenerateAggregationKernelParams(const std::shared_ptr<kernel::AggregationKernel> &aggr_kernel,
+                                                          const std::shared_ptr<MemoryRegister> &memory_register) {
+  MS_ERROR_IF_NULL_W_RET_VAL(aggr_kernel, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register, false);
   KernelParams aggr_params = {};
 
   const std::vector<std::string> &input_names = aggr_kernel->input_names();
@@ -297,10 +302,11 @@ bool ParameterAggregator::GenerateAggregationKernelParams(const std::shared_ptr<
   return true;
 }
 
-bool ParameterAggregator::GenerateOptimizerKernelParams(const std::shared_ptr<kernel::OptimizerKernel> optimizer_kernel,
-                                                        const std::shared_ptr<MemoryRegister> memory_register) {
-  RETURN_IF_NULL(optimizer_kernel, false);
-  RETURN_IF_NULL(memory_register, false);
+bool ParameterAggregator::GenerateOptimizerKernelParams(
+  const std::shared_ptr<kernel::OptimizerKernel> &optimizer_kernel,
+  const std::shared_ptr<MemoryRegister> &memory_register) {
+  MS_ERROR_IF_NULL_W_RET_VAL(optimizer_kernel, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register, false);
   KernelParams optimizer_params = {};
 
   const std::vector<std::string> &input_names = optimizer_kernel->input_names();
@@ -337,12 +343,12 @@ std::vector<std::string> ParameterAggregator::SelectAggregationAlgorithm(const C
 template bool ParameterAggregator::AssignMemory(std::shared_ptr<kernel::OptimizerKernel> server_kernel,
                                                 const CNodePtr &cnode,
                                                 const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                                                std::shared_ptr<MemoryRegister> memory_register);
+                                                const std::shared_ptr<MemoryRegister> &memory_register);
 
 template bool ParameterAggregator::AssignMemory(std::shared_ptr<kernel::AggregationKernel> server_kernel,
                                                 const CNodePtr &cnode,
                                                 const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                                                std::shared_ptr<MemoryRegister> memory_register);
+                                                const std::shared_ptr<MemoryRegister> &memory_register);
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore

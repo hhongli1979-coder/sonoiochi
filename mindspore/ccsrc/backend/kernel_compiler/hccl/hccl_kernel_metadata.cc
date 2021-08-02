@@ -51,7 +51,7 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
       return kOpFormat_DEFAULT;
     }
   }
-  if (format == kOpFormat_FRAC_NZ && input_shape.size() <= 2) {
+  if (format == kOpFormat_FRAC_NZ && input_shape.size() <= kShape2dDims) {
     return kOpFormat_DEFAULT;
   }
   if (kReduceNoSupportedSet.find(format) != kReduceNoSupportedSet.end()) {
@@ -67,7 +67,7 @@ void HcclMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<K
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
   if (op_name != kAllGather && op_name != kAllReduce && op_name != kBroadcast && op_name != kReduceScatter &&
-      op_name != kHcomSend && op_name != kReceive) {
+      op_name != kHcomSend && op_name != kReceive && op_name != kAllToAllv) {
     MS_LOG(DEBUG) << "Hccl does not have op [" << op_name << "]";
     return;
   }

@@ -149,20 +149,18 @@ int CheckAugmentWithMinSize(const TensorC *const *inputs, size_t inputs_size, Te
   return NNACL_OK;
 }
 
-int SetShapeTensor(TensorC *dst, const TensorC *src) {
+void SetShapeTensor(TensorC *dst, const TensorC *src) {
   for (size_t i = 0; i < src->shape_size_; i++) {
     dst->shape_[i] = src->shape_[i];
   }
   dst->shape_size_ = src->shape_size_;
-  return NNACL_OK;
 }
 
-int SetShapeArray(TensorC *dst, const int *src, size_t src_size) {
+void SetShapeArray(TensorC *dst, const int *src, size_t src_size) {
   for (size_t i = 0; i < src_size; i++) {
     dst->shape_[i] = src[i];
   }
   dst->shape_size_ = src_size;
-  return NNACL_OK;
 }
 
 void SetDataTypeFormat(TensorC *dst, const TensorC *src) {
@@ -287,18 +285,16 @@ int GetDimensionSize(const TensorC *tensor, const size_t index) {
   return dim_size;
 }
 
-int ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size) {
+void ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size) {
   for (size_t i = 0; i < src_shape_size; i++) {
     dst_shape[i] = src_shape[i];
   }
   *dst_shape_size = src_shape_size;
-  return NNACL_OK;
 }
 
-int ShapePush(int *shape, size_t *shape_size, int value) {
+void ShapePush(int *shape, size_t *shape_size, int value) {
   shape[*shape_size] = value;
   *shape_size = *shape_size + 1;
-  return NNACL_OK;
 }
 
 int ShapeInsert(int *shape, size_t *shape_size, int index, int value) {
@@ -362,6 +358,22 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   return NNACL_OK;
 }
 
+int CommonInferShapeWithNHWC(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+                             OpParameter *parameter) {
+  if (parameter == NULL || inputs[0] == NULL || outputs[0] == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  if (inputs[0]->format_ != Format_NHWC) {
+    return NNACL_FORMAT_ERROR;
+  }
+  SetDataTypeFormat(outputs[0], inputs[0]);
+  if (!InferFlag(inputs, inputs_size)) {
+    return NNACL_INFER_INVALID;
+  }
+  SetShapeTensor(outputs[0], inputs[0]);
+  return NNACL_OK;
+}
+
 int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   const OpParameter *parameter) {
   int ret = CheckAugmentWithMinSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
@@ -408,6 +420,9 @@ int VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size) {
     vc->size_ = 0;
   } else {
     free(vc->data_);
+    if (vc->per_malloc_size_ == 0) {
+      return NNACL_ERR;
+    }
     vc->max_size_ = (src_shape_size / vc->per_malloc_size_ + 1) * vc->per_malloc_size_;
     vc->data_ = (int *)malloc(sizeof(int) * vc->max_size_);
     if (vc->data_ == NULL) {
@@ -524,7 +539,7 @@ REG_INFER(LeakyRelu, PrimType_LeakyRelu, CommonInferShape)
 REG_INFER(Log, PrimType_Log, CommonInferShape)
 REG_INFER(LogGrad, PrimType_LogGrad, CommonInferShape)
 REG_INFER(LogicalNot, PrimType_LogicalNot, CommonInferShape)
-REG_INFER(LRN, PrimType_LRN, CommonInferShape)
+REG_INFER(LRN, PrimType_LRN, CommonInferShapeWithNHWC)
 REG_INFER(L2Normalize, PrimType_L2NormalizeFusion, CommonInferShape)
 REG_INFER(Neg, PrimType_Neg, CommonInferShape)
 REG_INFER(NegGrad, PrimType_NegGrad, CommonInferShape)

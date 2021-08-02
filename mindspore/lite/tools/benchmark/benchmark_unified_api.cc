@@ -39,6 +39,8 @@ constexpr size_t kDataToStringMaxNum = 40;
 constexpr int kPrintDataNum = 20;
 constexpr int kFrequencyDefault = 3;
 constexpr int kPercentageDivisor = 100;
+constexpr int kDumpInputsAndOutputs = 0;
+constexpr int kDumpOutputs = 2;
 
 namespace lite {
 int BenchmarkUnifiedApi::GenerateInputData() {
@@ -650,7 +652,10 @@ int BenchmarkUnifiedApi::InitPerfProfilingCallbackParameter() {
                             const std::vector<mindspore::MSTensor> &after_outputs, const MSCallBackParam &call_param) {
     struct PerfResult res;
     ioctl(perf_fd, PERF_EVENT_IOC_DISABLE, PERF_IOC_FLAG_GROUP);
-    read(perf_fd, &res, sizeof(struct PerfResult));
+    if (read(perf_fd, &res, sizeof(struct PerfResult)) == -1) {
+      MS_LOG(ERROR) << "Failed to read perf_fd";
+      return false;
+    }
 
     if (after_inputs.empty()) {
       MS_LOG(INFO) << "The num of after inputs is empty";
@@ -797,8 +802,9 @@ int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
     auto dump_mode = dump_cfg_json_[dump::kSettings][dump::kMode].get<int>();
     auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
     auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
-    if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name_) != kernels.end()) {
-      if (input_output_mode == 0 || input_output_mode == 2) {
+    if (dump_mode == kDumpInputsAndOutputs ||
+        std::find(kernels.begin(), kernels.end(), call_param.node_name_) != kernels.end()) {
+      if (input_output_mode == kDumpInputsAndOutputs || input_output_mode == kDumpOutputs) {
         for (size_t i = 0; i < after_outputs.size(); i++) {
           auto ms_tensor = after_outputs.at(i);
           auto file_name = GenerateOutputFileName(&ms_tensor, call_param.node_name_, "output", i);

@@ -46,9 +46,9 @@ int ConcatInt8CPUKernel::Init() {
   }
 
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  auto quant_args = output_tensor->quant_params();
-  concat_param_->quant_arg_.out_args_.scale_ = quant_args.front().scale;
-  concat_param_->quant_arg_.out_args_.zp_ = quant_args.front().zeroPoint;
+  auto quant_params = output_tensor->quant_params();
+  concat_param_->quant_arg_.out_args_.scale_ = quant_params.front().scale;
+  concat_param_->quant_arg_.out_args_.zp_ = quant_params.front().zeroPoint;
 
   concat_param_->quant_arg_.output_activation_min_ = std::numeric_limits<int8_t>::min();
   concat_param_->quant_arg_.output_activation_max_ = std::numeric_limits<int8_t>::max();
@@ -122,7 +122,11 @@ int ConcatInt8CPUKernel::Run() {
 
 int ConcatInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto concat = reinterpret_cast<ConcatInt8CPUKernel *>(cdata);
-  concat->DoExecute(task_id);
+  auto ret = concat->DoExecute(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConcatInt8Run task_id " << task_id << " failed.";
+    return ret;
+  }
   return lite::RET_OK;
 }
 

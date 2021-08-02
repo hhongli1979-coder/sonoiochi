@@ -212,13 +212,13 @@ void KernelGraph::SetExecOrderByDefault() {
   execution_order_.clear();
   std::unordered_set<AnfNodePtr> visited_nodes;
   std::queue<AnfNodePtr> zero_input_nodes;
-  std::stack<AnfNodePtr> delay_comm_stack;
+  std::queue<AnfNodePtr> delay_comm_stack;
   std::queue<AnfNodePtr> communication_descendants;
   std::string optimized_comm_group;
   while (!seed_nodes.empty() || !delay_comm_stack.empty()) {
     // seed nodes first, then delay comm nodes
     if (seed_nodes.empty()) {
-      EnqueueActiveNodes(delay_comm_stack.top(), &communication_descendants, &visited_nodes, false);
+      EnqueueActiveNodes(delay_comm_stack.front(), &communication_descendants, &visited_nodes, false);
       delay_comm_stack.pop();
     } else {
       zero_input_nodes.push(seed_nodes.front());
@@ -253,7 +253,7 @@ void KernelGraph::SetExecOrderByDefault() {
       }
       if (optimize_comm) {
         while (!delay_comm_stack.empty()) {
-          EnqueueActiveNodes(delay_comm_stack.top(), &communication_descendants, &visited_nodes, false);
+          EnqueueActiveNodes(delay_comm_stack.front(), &communication_descendants, &visited_nodes, false);
           delay_comm_stack.pop();
         }
         delay_comm_stack.push(node);
@@ -556,8 +556,6 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
 ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   auto abstract = parameter == nullptr ? std::make_shared<abstract::AbstractNone>() : parameter->abstract();
   auto new_parameter = NewParameter(abstract);
-  MS_EXCEPTION_IF_NULL(new_parameter);
-
   // if don't use default parameter = nullptr,it remarks create a new parameter from a old parameter
   if (parameter != nullptr) {
     new_parameter->set_name(parameter->name());
@@ -574,7 +572,6 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
 ParameterPtr KernelGraph::NewParameter(const abstract::AbstractBasePtr &abstract) {
   ParameterPtr new_parameter = add_parameter();
   new_parameter->set_abstract(abstract);
-  MS_EXCEPTION_IF_NULL(new_parameter);
   // create kernel_info form new parameter
   SetKernelInfoForNode(new_parameter);
   AnfAlgo::SetGraphId(graph_id_, new_parameter.get());
@@ -1124,10 +1121,27 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
 
 void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
                                                     const AnfWithOutIndex &front_node_with_index) {
-  if (parameter == nullptr) {
+  if ((parameter == nullptr) || (front_node_with_index.first == nullptr)) {
     return;
   }
-  internal_parameter_to_front_node_map_[parameter] = front_node_with_index;
+
+  auto front_outputs = AnfAlgo::GetAllOutputWithIndex(front_node_with_index.first);
+  AnfWithOutIndex new_front_node_with_index;
+  if (front_node_with_index.second < front_outputs.size()) {
+    new_front_node_with_index = front_outputs[front_node_with_index.second];
+  } else {
+    new_front_node_with_index = front_node_with_index;
+  }
+
+  if (new_front_node_with_index.first == nullptr) {
+    return;
+  }
+  MS_LOG(INFO) << "Cache internal parameter: " << parameter->DebugString()
+               << " to front node: " << new_front_node_with_index.first->DebugString()
+               << " with index: " << new_front_node_with_index.second
+               << ", from front node: " << front_node_with_index.first->DebugString()
+               << " with index: " << front_node_with_index.second;
+  internal_parameter_to_front_node_map_[parameter] = new_front_node_with_index;
 }
 
 AnfWithOutIndex KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
@@ -1202,19 +1216,13 @@ void KernelGraph::UpdateGraphOutputMap(const std::vector<AnfWithOutIndex> &old_o
     if (old_output == new_output) {
       continue;
     }
-
     // Update the graph output map.
     if (graph_output_to_front_node_map_.count(old_output) > 0) {
       MS_LOG(INFO) << "Replace backend output node " << old_output.first->fullname_with_scope() << " with index "
                    << old_output.second << " to " << new_output.first->fullname_with_scope() << " with index "
                    << new_output.second;
       graph_output_to_front_node_map_[new_output] = graph_output_to_front_node_map_[old_output];
-      graph_output_to_front_node_map_.erase(old_output);
-    }
-
-    // Update the internal output map.
-    if (IsInternalOutput(old_output.first, old_output.second)) {
-      ReplaceInternalOutput(old_output.first, new_output.first, old_output.second, new_output.second);
+      (void)graph_output_to_front_node_map_.erase(old_output);
     }
 
     if (old_output.first == new_output.first) {

@@ -33,12 +33,12 @@ void SwitchActor::Init() {
     for (auto &data_arrow : output_branch_arrow) {
       MS_EXCEPTION_IF_NULL(data_arrow);
       auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-      output_data.emplace_back(std::move(data));
+      (void)output_data.emplace_back(std::move(data));
     }
   }
 }
 
-void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
+void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_data_[sequential_num];
@@ -208,7 +208,7 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
       return;
     }
-    device_tensor_store_keys_.emplace_back(input_nodes_.size(), node.get());
+    (void)device_tensor_store_keys_.emplace_back(input_nodes_.size(), node.get());
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
     input_nodes_.push_back(node_with_index);
     return;
@@ -291,8 +291,8 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
   char buf[kMaxSwitchCondSize] = {0};
   ShapeVector host_shape;
   if (!device_tensor->SyncDeviceToHost(host_shape, size, type_id, static_cast<void *>(buf))) {
-    MS_LOG(ERROR) << GetAID().Name() + " get index from device address failed, type id:" + std::to_string(type_id) +
-                       ", device type:" + std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
+    MS_LOG(ERROR) << GetAID().Name() << " get index from device address failed, type id:" << std::to_string(type_id)
+                  << ", device type:" << std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
   }
 
   if (type_id == TypeId::kNumberTypeInt32) {
@@ -371,8 +371,8 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 
   auto control_iter = input_controls_.find(context->sequential_num_);
   if (control_iter != input_controls_.end()) {
-    for_each(control_iter->second.begin(), control_iter->second.end(),
-             [](auto &input_control) { input_control.second--; });
+    (void)for_each(control_iter->second.begin(), control_iter->second.end(),
+                   [](auto &input_control) { input_control.second--; });
   }
 }
 
@@ -413,7 +413,8 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
       for (size_t j = 0; j < AnfAlgo::GetOutputTensorNum(backend_node.first); ++j) {
         if (backend_node.first->kernel_info() != nullptr && AnfAlgo::OutputAddrExist(backend_node.first, j, false) &&
             AnfAlgo::GetMutableOutputAddr(backend_node.first, j, false).get() == input_device_tensors_[from_index]) {
-          Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, j,
+          auto output_index = j;
+          Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, output_index,
                 result_arrow->to_input_index_, context);
           is_send = true;
           MS_LOG(DEBUG) << "Switch actor:" << GetAID() << " send result addr:" << input_device_tensors_[from_index]
@@ -426,7 +427,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
       std::string error_info = "Failed to get backend node of switch actor output, actor:" + GetAID().Name() +
                                " branch:" + std::to_string(index) +
                                " index:" + std::to_string(result_arrow->from_output_index_) + " output pos" +
-                               std::to_string(branch_inputs_pos_[index][result_arrow->from_output_index_]) +
+                               std::to_string(branch_inputs_pos_[index][IntToSize(result_arrow->from_output_index_)]) +
                                " output index" + std::to_string(result_arrow->to_input_index_);
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
@@ -440,7 +441,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     auto &data = output_data[i];
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
-    data->data_ = input_device_tensors_[data_arrow->from_output_index_];
+    data->data_ = input_device_tensors_[IntToSize(data_arrow->from_output_index_)];
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
@@ -477,7 +478,7 @@ void SwitchActor::EraseInput(OpContext<DeviceTensor> *context) {
   }
 }
 
-void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
+void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_, context);
 }
 
@@ -493,7 +494,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     if (backend_weight == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
-    backend_parameters_[i].insert({backend_weight, 0});
+    (void)backend_parameters_[i].emplace(backend_weight, 0);
   }
 }
 }  // namespace runtime

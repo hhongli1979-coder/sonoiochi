@@ -34,7 +34,7 @@
 
 namespace mindspore {
 namespace lite {
-struct QuantArg {
+struct LiteQuantParam {
   double scale;
   int32_t zeroPoint;
   float var_corr{1};
@@ -119,12 +119,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void *data() override { return this->data_; }
 
-  virtual void *data_c() const {
-    if (this->root_tensor_ != nullptr) {
-      return this->root_tensor_->data_;
-    }
-    return data_;
-  }
+  virtual void *data_c() const { return data_; }
 
   void set_data(void *data) override {
     this->data_ = data;
@@ -162,9 +157,11 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   std::string ToString() const;
 
-  void AddQuantParam(const QuantArg &quant_arg);
+  void AddQuantParam(const LiteQuantParam &quant_param);
 
-  std::vector<QuantArg> quant_params() const;
+  std::vector<LiteQuantParam> quant_params() const override;
+
+  void set_quant_params(std::vector<LiteQuantParam>) override;
 
   std::vector<float> quant_clusters() const;
 
@@ -185,10 +182,6 @@ class Tensor : public mindspore::tensor::MSTensor {
       data_ = allocator_->Prepare(data_);
     }
   }
-
-  virtual void set_root_tensor(Tensor *tensor);
-
-  Tensor *root_tensor() const { return this->root_tensor_; }
 
   bool IsReady() const {
     return this->IsConst() || (this->IsGraphInput() && this->data_ != nullptr) || ref_count() >= 1;
@@ -242,10 +235,9 @@ class Tensor : public mindspore::tensor::MSTensor {
   Category category_;
   std::atomic_int ref_count_ = {0};
   size_t init_ref_count_ = 0;
-  std::vector<QuantArg> quant_params_;
+  std::vector<LiteQuantParam> quant_params_;
   std::vector<float> quant_clusters_;
   AllocatorPtr allocator_ = nullptr;
-  Tensor *root_tensor_ = nullptr;
   bool own_data_{false};
   float scale_ = 1.0f;
 };

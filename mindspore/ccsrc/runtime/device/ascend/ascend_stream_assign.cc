@@ -234,7 +234,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     SubModuleId module = SubModuleId::SM_SESSION;
     std::string name = "assign_stream." + std::to_string(graph_ptr->graph_id());
     const std::vector<CNodePtr> &exec_order = graph_ptr->execution_order();
-    mindspore::RDR::RecordStreamExecOrder(module, name, exec_order);
+    (void)mindspore::RDR::RecordStreamExecOrder(module, name, exec_order);
 #endif
     graph_ptr->PrintGraphExecuteOrder();
 
@@ -1389,7 +1389,6 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   }
 
   vector<CNodePtr> final_inputs;
-  const uint32_t max = 0;
   CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {
@@ -1400,9 +1399,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
         final_inputs.emplace_back(item.second.first);
       }
     } else {
-      if (item.second.second > max) {
-        max_common_cnode = item.second.first;
-      }
+      max_common_cnode = item.second.first;
     }
   }
 
@@ -1641,11 +1638,11 @@ void AscendStreamAssign::InsertEventForIndependentParallel(const NotNull<KernelG
       MS_LOG(DEBUG) << "Deal independent op[" << (*it)->DebugString() << "]";
       CNodePtr send_cnode_ptr = CreateSendApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId(*it));
 
-      auto target = FindTargetOp(it, cnodes.end(), *(it - 1), false);
+      auto target = FindTargetOp(it + 1, cnodes.end(), *it, false);
       if (target == cnodes.end()) {
-        it++;
-        MS_LOG(DEBUG) << "Independent node[" << (*(it - 1))->fullname_with_scope()
+        MS_LOG(DEBUG) << "Independent node[" << (*it)->fullname_with_scope()
                       << "] can't find target for insert recv op, no insert send/recv";
+        it++;
         continue;
       }
 

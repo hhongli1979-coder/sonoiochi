@@ -225,7 +225,7 @@ bool CompileGraph::Compile(const FuncGraphPtr &graph) {
     int64_t ret = RET_SUCCESS;
     if (!segment->is_cut_) {
       MS_LOG(DEBUG) << "Start a extern LinConvert";
-      if (segment->nodes_.size() > 0) {
+      if (!segment->nodes_.empty()) {
         std::string cur_target = GetCNodeTarget(segment->nodes_[0]);
         ret = LinConvert(graph, segment, cur_target);
       } else {
@@ -238,14 +238,14 @@ bool CompileGraph::Compile(const FuncGraphPtr &graph) {
       if (ret == RET_CONTINUE) {
         continue;
       }
-    } else {
+    } else if (!segment->nodes_.empty()) {
       MS_LOG(DEBUG) << "Start a cut node";
       auto &cut_node = segment->nodes_[0];
       MS_EXCEPTION_IF_NULL(cut_node);
       if (!cut_node->isa<CNode>()) {
         MS_LOG(EXCEPTION) << "must be anfnode here NodeInfo: " << trace::GetDebugInfo(graph->debug_info());
       }
-      CNodePtr node = cut_node->cast<CNodePtr>();
+      auto node = cut_node->cast<CNodePtr>();
       ret = InterpretNode(graph, node);
       MS_LOG(DEBUG) << "End a cut node";
       if (ret == RET_BREAK) {
@@ -505,7 +505,7 @@ void CompileGraphs::Compile(const FuncGraphPtr &graph) {
 }
 
 // Link instructions from multiple function graphs together.
-FinalVMPtr CompileGraphs::Link(const FuncGraphPtr &graph) {
+FinalVMPtr CompileGraphs::Link() {
   MS_LOG(DEBUG) << "Start";
   for (std::size_t i = 0; i < insts_.size(); i++) {
     InstType inst = insts_[i];
@@ -543,7 +543,7 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
     }
   }
 
-  FinalVMPtr rt = Link(graph);
+  FinalVMPtr rt = Link();
   Reset();
   MS_LOG(DEBUG) << "End";
   return rt;
@@ -609,6 +609,5 @@ void SetMindRTEnable() {
   MS_LOG(INFO) << "Enable mindRT.";
   context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
 }
-
 }  // namespace compile
 }  // namespace mindspore

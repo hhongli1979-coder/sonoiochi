@@ -54,7 +54,7 @@ int CumSumCPUKernel::Init() {
 }
 
 int CumSumCPUKernel::ReSize() {
-  MS_ASSERT(in_tensors_.size() == 2);
+  MS_ASSERT(in_tensors_.size() == kInputSize1);
   auto input_tensor = in_tensors_.at(0);
   auto axis_tensor = in_tensors_.at(1);
   int *axis_data = reinterpret_cast<int *>(axis_tensor->data_c());
@@ -137,7 +137,6 @@ int CumSumCPUKernel::DoCumsumInt(int task_id) {
 
 int CumSumCPUKernel::Run() {
   int ret = ParallelLaunch(this->ms_context_, CumsumLaunch, this, op_parameter_->thread_num_);
-
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Crop launch fail!ret: " << ret;
     return RET_ERROR;

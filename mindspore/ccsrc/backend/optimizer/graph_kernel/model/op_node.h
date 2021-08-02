@@ -45,6 +45,7 @@ class PrimOp : public Node {
 
   const std::string &op() const { return op_; }
   ComputeType compute_type() const { return compute_type_; }
+  virtual NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs, const std::string &op);
 
  protected:
   std::string op_;
@@ -60,6 +61,22 @@ class ElemwiseOp : public PrimOp {
   ElemwiseOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, ELEMWISE) {}
   void Infer(const NodePtrList &inputs, const DAttrs &attrs) override;
   // TODO(dayschan) rewrite InferShape/InferFormat
+};
+
+class ReshapeOp : public PrimOp {
+ public:
+  ReshapeOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, RESHAPE) {}
+
+ protected:
+  DShape InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+};
+
+class BroadcastToOp : public PrimOp {
+ public:
+  BroadcastToOp(const std::string &op, const std::string &node_name) : PrimOp(op, node_name, BROADCAST) {}
+
+ protected:
+  DShape InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
 };
 
 class ReduceOp : public PrimOp {

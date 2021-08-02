@@ -50,12 +50,16 @@ int ReduceMean(int outer_size, int inner_size, int axis_size, const float *src_d
 
 int IntReduceMean(int outer_size, int inner_size, int axis_size, const int *src_data, int *dst_data, int tid,
                   int thread_num) {
+  if (axis_size == 0) {
+    return NNACL_ERR;
+  }
   if (src_data == NULL || dst_data == NULL) {
     return NNACL_NULL_PTR;
   }
   if (thread_num == 0) {
     return NNACL_PARAM_INVALID;
   }
+  NNACL_CHECK_ZERO_RETURN_ERR(axis_size);
   int i, j;
 #ifdef ENABLE_NEON
   int block_mod = inner_size % C4NUM;
