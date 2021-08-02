@@ -161,12 +161,12 @@ int TrainSession::InitCallBack() {
   return RET_OK;
 }
 
-int TrainSession::AllocTensors() {
+int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels) {
   if (!IS_STATIC_ALLOCATOR(allocator_)) return RET_OK;
   OptAllocator allocator;
   std::unordered_map<lite::Tensor *, int> ref_count;
   std::unordered_map<lite::Tensor *, size_t> offset_map;
-  for (auto kernel : train_kernels_) {
+  for (auto kernel : kernels) {
     for (auto tensor : kernel->out_tensors()) {
       size_t size = tensor->Size();
       size_t offset = allocator.Malloc(size);
@@ -184,23 +184,25 @@ int TrainSession::AllocTensors() {
     }
   }
   // Set Tensor data
-  auto size = allocator.total_size();
-  auto buf = malloc(size);
-  if (buf == nullptr) {
-    MS_LOG(ERROR) << "cannot allocate buffer size" << size;
-    return RET_ERROR;
+  if (tensors_data_ == nullptr) {
+    auto size = allocator.total_size();
+    auto buf = malloc(size);
+    if (buf == nullptr) {
+      MS_LOG(ERROR) << "cannot allocate buffer size" << size;
+      return RET_ERROR;
+    }
+    StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
+    alloc->SetContex(buf, size);
+    tensors_data_ = buf;
   }
-  tensors_data_ = buf;
   for (auto kernel : train_kernels_) {
     for (auto tensor : kernel->out_tensors()) {
       auto it = offset_map.find(tensor);
       if (it != offset_map.end()) {
-        tensor->set_data(reinterpret_cast<void *>(reinterpret_cast<char *>(buf) + it->second));
+        tensor->set_data(reinterpret_cast<void *>(reinterpret_cast<char *>(tensors_data_) + it->second));
       }
     }
   }
-  StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
-  alloc->SetContex(buf, size);
   return RET_OK;
 }
 
@@ -239,7 +241,7 @@ int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
     MS_LOG(ERROR) << "failed to allocate space";
     return RET_ERROR;
   }
-  ret = AllocTensors();
+  ret = AllocTensors(train_kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to allocate space";
     return RET_ERROR;
@@ -469,6 +471,11 @@ int TrainSession::Train() {
   output_node_map_ = train_output_node_map_;
   output_tensor_map_ = train_output_tensor_map_;
   output_tensor_names_ = train_output_tensor_names_;
+  auto ret = AllocTensors(train_kernels_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate tensor space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -488,6 +495,11 @@ int TrainSession::Eval() {
   output_node_map_ = eval_output_node_map_;
   output_tensor_map_ = eval_output_tensor_map_;
   output_tensor_names_ = eval_output_tensor_names_;
+  auto ret = AllocTensors(inference_kernels_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
