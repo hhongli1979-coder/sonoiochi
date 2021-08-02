@@ -35,12 +35,9 @@ class DenseNoTranpose(nn.Cell):
 
         self.matmul = P.MatMul(transpose_b=False)
         self.bias_add = P.BiasAdd()
-        self.cast = P.Cast()
 
     def construct(self, x):
-        x = self.cast(x, mstype.float16)
-        weight = self.cast(self.weight, mstype.float16)
-        output = self.bias_add(self.matmul(x, weight), self.bias)
+        output = self.bias_add(self.matmul(x, self.weight), self.bias)
         return output
 
 
@@ -148,7 +145,7 @@ class Rcnn(nn.Cell):
             bbox_weights = self.cast(self.logicaland(self.greater(labels, 0), mask), mstype.int32) * labels
             if self.use_ambigous_sample:
                 bbox_weights = self.cast(self.logicaland(self.equal(labels, 1), mask), mstype.int32) * labels
-            labels = self.cast(self.onehot(labels, self.num_classes, self.on_value, self.off_value), mstype.float32)
+            labels = self.cast(self.onehot(labels, self.num_classes, self.on_value, self.off_value), mstype.float16)
             bbox_targets = self.tile(self.expandims(bbox_targets, 1), (1, self.num_classes, 1))
 
             loss, loss_cls, loss_reg, loss_print = self.loss(x_cls, x_reg, bbox_targets, bbox_weights, labels, mask)
