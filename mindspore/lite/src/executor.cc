@@ -18,7 +18,6 @@
 #include <queue>
 #include "include/errorcode.h"
 #include "src/common/tensor_util.h"
-
 namespace mindspore::lite {
 int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
