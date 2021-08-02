@@ -1,10 +1,11 @@
-/*
- * Copyright (c) 2021. Huawei Technologies Co., Ltd. All rights reserved.
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -56,7 +57,7 @@ APP_ERROR UnetSegmentation::ReadImage(const std::string &imgPath, cv::Mat &image
     return APP_ERR_OK;
 }
 
-APP_ERROR UnetSegmentation::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat,
+void UnetSegmentation::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dstImageMat,
     MxBase::ResizedImageInfo &resizedImageInfo)
 {
     static constexpr uint32_t resizeHeight = 96;
@@ -69,7 +70,7 @@ APP_ERROR UnetSegmentation::ResizeImage(const cv::Mat &srcImageMat, cv::Mat &dst
     resizedImageInfo.resizeType = RESIZER_STRETCHING;
 
     cv::resize(srcImageMat, dstImageMat, cv::Size(resizeHeight, resizeWidth));
-    return APP_ERR_OK;
+    return;
 }
 
 APP_ERROR UnetSegmentation::CVMatToTensorBase(const cv::Mat &imageMat, MxBase::TensorBase &tensorBase)
@@ -116,7 +117,7 @@ APP_ERROR UnetSegmentation::Inference(const std::vector<MxBase::TensorBase> &inp
     return APP_ERR_OK;
 }
 
-APP_ERROR UnetSegmentation::PostProcess(std::vector<MxBase::TensorBase> &inputs,
+APP_ERROR UnetSegmentation::PostProcess(const std::vector<MxBase::TensorBase> &inputs,
     const MxBase::ResizedImageInfo &resizedInfo, cv::Mat &output)
 {
     MxBase::TensorBase &tensor = inputs[0];

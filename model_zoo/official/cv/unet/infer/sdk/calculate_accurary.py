@@ -31,6 +31,17 @@ def _parser_args():
 
 
 def _calculate_accuracy(infer_image, mask_image):
+    """
+    calculate dice and iou
+
+    Args:
+        infer_image (array): The result of an inference, of type array
+        mask_image (array): The label of an image, of type array
+
+    Returns:
+        float, float
+
+    """
     mask_image = (mask_image / 255.0).astype(int)
     mask_image = (np.arange(2) == mask_image[..., None]).astype(int)
 
