@@ -25,6 +25,7 @@
 #include "async/asyncafter.h"
 #include "async/flag_parser_fuse_impl.h"
 #include "mindrt/include/mindrt.hpp"
+#include "actor/sysmgr_actor.h"
 
 static inline uint64_t get_time_us(void) {
   uint64_t retval = 0;
@@ -244,7 +245,13 @@ int main(int argc, char **argv) {
     std::cout << flags.Usage() << std::endl;
     return 0;
   }
-
+  mindspore::ActorThreadPool *sys_actor_thread_pool =
+    mindspore::ActorThreadPool::CreateThreadPool(mindspore::SYSMGR_DEFAULT_THREAD_NUM);
+  std::shared_ptr<mindspore::SysMgrActor> sys_actor =
+    std::make_shared<mindspore::SysMgrActor>(mindspore::SYSMGR_ACTOR_NAME, mindspore::SYSMGR_TIMER_DURATION);
+  sys_actor->set_thread_pool(sys_actor_thread_pool);
+  mindspore::Spawn(sys_actor);
+  mindspore::ActorThreadPool *system_thread_pool = sys_actor->get_thread_pool();
   if (flags.type == "client") {
     // ProfilerStart("my.prof");
     mindspore::Initialize(flags.clientUrl);
@@ -254,12 +261,14 @@ int main(int argc, char **argv) {
       std::string clientname = "client" + std::to_string(i);
       std::string servername = "server" + std::to_string(i % flags.serverActorNum);
       mindspore::ActorReference clientActor1(new ClientActor(clientname, servername, flags));
+      clientActor1->set_thread_pool(system_thread_pool);
       mindspore::Spawn(clientActor1);
       clients.push_back(clientActor1);
     }
     sleep(1);
     std::string servername = "server" + std::to_string(flags.serverActorNum - 1);
     mindspore::ActorReference mainActor(new MainActor("main", servername, flags));
+    mainActor->set_thread_pool(system_thread_pool);
     mindspore::Spawn(mainActor);
 
     mindspore::Await(mindspore::AID("main"));
@@ -269,8 +278,8 @@ int main(int argc, char **argv) {
     int i;
     for (i = 0; i < flags.serverActorNum; i++) {
       std::string servername = "server" + std::to_string(i);
-
       mindspore::ActorReference serverActor(new ServerActor(servername));
+      serverActor->set_thread_pool(system_thread_pool);
       mindspore::Spawn(serverActor);
       servers.push_back(serverActor);
     }

@@ -26,7 +26,9 @@
 
 namespace mindspore {
 
-std::string g_advertiseAddr;
+namespace event {
+static std::string g_advertiseAddr;
+}
 
 void EvbufMgr::HeaderNtoH(MsgHeader *header) {
   header->nameLen = ntohl(header->nameLen);
@@ -79,9 +81,9 @@ void EvbufMgr::PrepareRecvMsg(Connection *conn) {
 void SetAdvertiseAddr(const std::string &advertiseUrl) {
   size_t index = advertiseUrl.find(URL_PROTOCOL_IP_SEPARATOR);
   if (index == std::string::npos) {
-    g_advertiseAddr = advertiseUrl;
+    event::g_advertiseAddr = advertiseUrl;
   } else {
-    g_advertiseAddr = advertiseUrl.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR));
+    event::g_advertiseAddr = advertiseUrl.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1);
   }
 }
 
@@ -108,9 +110,9 @@ std::string EncodeHttpMsg(MessageBase *msg) {
     postLine = postLineBegin + msg->Name() + postLineEnd;
   }
 
-  std::string userAgentLine = userAgentLineBegin + msg->From().Name() + "@" + g_advertiseAddr + commonEndLine;
+  std::string userAgentLine = userAgentLineBegin + msg->From().Name() + "@" + event::g_advertiseAddr + commonEndLine;
 
-  std::string fromLine = fromLineBegin + msg->From().Name() + "@" + g_advertiseAddr + commonEndLine;
+  std::string fromLine = fromLineBegin + msg->From().Name() + "@" + event::g_advertiseAddr + commonEndLine;
 
   if (msg->Body().size() > 0) {
     std::ostringstream bodyLine;
@@ -163,7 +165,7 @@ void EvbufMgr::PrepareSendMsg(Connection *conn, MessageBase *msg, const std::str
 
       return;
     } else {
-      if (g_advertiseAddr.empty()) {
+      if (event::g_advertiseAddr.empty()) {
         SetAdvertiseAddr(advertiseUrl);
       }
 

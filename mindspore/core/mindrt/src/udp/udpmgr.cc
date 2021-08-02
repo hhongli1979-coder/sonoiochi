@@ -40,7 +40,9 @@ namespace mindspore {
 
 IOMgr::MsgHandler g_udpMsgHandler;
 
-std::string g_udpAdvertiseUrl = "";
+namespace udpmgr {
+static std::string g_udpAdvertiseUrl = "";
+}
 
 std::recursive_mutex UDPMgr::sendRecordMutex; /* Protect _sendRecord */
 std::map<std::string, CircleArray<UdpRecord> *> UDPMgr::sendRecord;
@@ -131,7 +133,7 @@ void UdpUtil::logRecordUdp(const UdpRecord *record) {
 
 bool UdpUtil::WriteMsgMagicID(MsgHeader *header, const unsigned int headerLen) {
   errno_t ret;
-  ret = memcpy_s(header, headerLen, MINDRT_MAGICID, sizeof(MINDRT_MAGICID));
+  ret = memcpy_s(header, headerLen, MINDRT_MAGICID, sizeof(MINDRT_MAGICID) - 1);
   if (ret != EOK) {
     //    ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG,
     //                        "copy magic to buf failed,errno,magic:%s", "err:%d,m:%s", ret, BUS_MAGICID.c_str());
@@ -428,7 +430,7 @@ void UDPMgr::RecvMsg(int server, uint32_t events, void *arg) {
 
   std::unique_ptr<MessageBase> msg;
 
-  ssize_t magicSize = sizeof(MINDRT_MAGICID);
+  ssize_t magicSize = sizeof(MINDRT_MAGICID) - 1;
   if (count > magicSize && 0 == strncmp(buf, MINDRT_MAGICID, magicSize)) {
     msg = UdpUtil::ParseMsg(buf, count);
   } else {
@@ -467,10 +469,10 @@ void UDPMgr::RecvMsg(int server, uint32_t events, void *arg) {
 bool UDPMgr::StartIOServer(const std::string &url, const std::string &advertiseUrl) {
   IOSockaddr addr;
   url_ = url;
-  g_udpAdvertiseUrl = advertiseUrl;
+  udpmgr::g_udpAdvertiseUrl = advertiseUrl;
 
-  if (g_udpAdvertiseUrl.empty()) {
-    g_udpAdvertiseUrl = url_;
+  if (udpmgr::g_udpAdvertiseUrl.empty()) {
+    udpmgr::g_udpAdvertiseUrl = url_;
   }
   if (!SocketOperate::GetSockAddr(url_, addr)) {
     return false;
@@ -510,7 +512,7 @@ bool UDPMgr::StartIOServer(const std::string &url, const std::string &advertiseU
 
 int UDPMgr::Send(std::unique_ptr<MessageBase> &&msg, bool remoteLink, bool isExactNotRemote) {
   IOSockaddr toAddr;
-  std::string from = msg->from.Name() + "@" + g_udpAdvertiseUrl;
+  std::string from = msg->from.Name() + "@" + udpmgr::g_udpAdvertiseUrl;
   std::string to = msg->to;
 
   size_t sendLen = sizeof(MsgHeader) + std::string(msg->name).size() + to.size() + from.size() + msg->body.size();

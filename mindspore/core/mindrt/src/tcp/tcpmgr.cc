@@ -364,12 +364,12 @@ bool TCPMgr::StartIOServer(const std::string &url, const std::string &aAdvertise
 
   size_t index = url.find(URL_PROTOCOL_IP_SEPARATOR);
   if (index != std::string::npos) {
-    url_ = url.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR));
+    url_ = url.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1);
   }
 
   index = advertiseUrl.find(URL_PROTOCOL_IP_SEPARATOR);
   if (index != std::string::npos) {
-    advertiseUrl = advertiseUrl.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR));
+    advertiseUrl = advertiseUrl.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1);
   }
 
   // register read event callback for server socket

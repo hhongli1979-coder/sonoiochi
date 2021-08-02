@@ -20,6 +20,8 @@ const char SYSMGR_ACTOR_NAME[] = "SysMgrActor";
 const char METRICS_SEND_MSGNAME[] = "SendMetrics";
 const int LINK_RECYCLE_PERIOD_MIN = 20;
 const int LINK_RECYCLE_PERIOD_MAX = 360;
+const int SYSMGR_TIMER_DURATION = 6000000;
+const int SYSMGR_DEFAULT_THREAD_NUM = 20;
 
 using IntTypeMetrics = std::queue<int>;
 using StringTypeMetrics = std::queue<std::string>;
@@ -31,7 +33,7 @@ class MetricsMessage : public MessageBase {
                           const StringTypeMetrics &tStrings = StringTypeMetrics())
       : MessageBase(AID(tfrom), AID(tTo), tName), intTypeMetrics(tInts), stringTypeMetrics(tStrings) {}
 
-  ~MetricsMessage() override {}
+  ~MetricsMessage() override = default;
 
   void PrintMetrics();
 
@@ -47,7 +49,9 @@ class SysMgrActor : public mindspore::AppActor {
     linkRecyclePeriod = 0;
   }
 
-  ~SysMgrActor() override {}
+  ~SysMgrActor() override = default;
+
+  ActorThreadPool *get_thread_pool() { return this->pool_; }
 
  protected:
   void Init() override {

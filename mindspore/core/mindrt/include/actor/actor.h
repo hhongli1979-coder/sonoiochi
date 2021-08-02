@@ -153,6 +153,8 @@ class ActorBase : std::enable_shared_from_this<ActorBase> {
   void Terminate();
   void Await();
 
+  ActorThreadPool *pool_{nullptr};
+
  private:
   friend class ActorMgr;
   friend class ActorWorker;
@@ -210,8 +212,6 @@ class ActorBase : std::enable_shared_from_this<ActorBase> {
 
   std::string msgRecords[MAX_ACTOR_RECORD_SIZE];
   uint32_t recordNextPoint = 0;
-
-  ActorThreadPool *pool_{nullptr};
 };
 
 };  // namespace mindspore

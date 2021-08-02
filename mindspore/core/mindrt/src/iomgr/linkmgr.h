@@ -45,7 +45,7 @@ using ConnectionCallBack = void (*)(void *conn);
 constexpr int SENDMSG_IOVLEN = 5;
 constexpr int RECVMSG_IOVLEN = 4;
 
-constexpr unsigned int BUSMAGIC_LEN = 4;
+constexpr unsigned int BUSMAGIC_LEN = sizeof(MINDRT_MAGICID) - 1;
 constexpr int SENDMSG_QUEUELEN = 1024;
 constexpr int SENDMSG_DROPED = -1;
 
@@ -67,7 +67,7 @@ enum ConnectionPriority { PRI_LOW = 1, PRI_HIGH };
 struct MsgHeader {
   MsgHeader() : nameLen(0), token(0), fromLen(0), bodyLen(0) {
     for (unsigned int i = 0; i < BUSMAGIC_LEN; i++) {
-      if (i < sizeof(MINDRT_MAGICID)) {
+      if (i < sizeof(MINDRT_MAGICID) - 1) {
         magic[i] = MINDRT_MAGICID[i];
       } else {
         magic[i] = '\0';
@@ -229,7 +229,7 @@ class LinkMgr {
   void RefreshMetrics();
 
   void ExactDeleteLink(const std::string &to, bool remoteLink);
-  void DeleteAllLink(std::map<std::string, Connection *> &alllinks);
+  void DeleteAllLink(std::map<std::string, Connection *> *alllinks);
   void AddLink(Connection *conn);
   void AddRemoteLink(Connection *conn);
   void DelRemoteLink(const Connection *conn);
@@ -271,7 +271,7 @@ class ConnectionUtil {  // recv msg
   static void CheckRecvMsgType(Connection *conn);
   static int RecvKMsg(Connection *conn, IOMgr::MsgHandler msgHandler);
   static bool Parse(int fd, Connection *conn);
-  static bool ParseHeader(Connection *conn, uint32_t &recvLen, int &retval);
+  static bool ParseHeader(Connection *conn, uint32_t *recvLen, int *retval);
   static void SetSocketOperate(Connection *conn);
 
   static int RecvMsg(Connection *conn);

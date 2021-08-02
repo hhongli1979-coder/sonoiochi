@@ -207,15 +207,15 @@ void LinkMgr::ExactDeleteLink(const std::string &to, bool remoteLink) {
   }
 }
 
-void LinkMgr::DeleteAllLink(std::map<std::string, Connection *> &_links) {
-  auto iter = _links.begin();
-  while (iter != _links.end()) {
+void LinkMgr::DeleteAllLink(std::map<std::string, Connection *> *_links) {
+  auto iter = _links->begin();
+  while (iter != _links->end()) {
     Connection *conn = iter->second;
     // erase link
     if (conn->recvMsgBase != nullptr) {
       delete conn->recvMsgBase;
     }
-    iter = _links.erase(iter);
+    iter = _links->erase(iter);
 
     //    ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_DEBUG, PID_LITEBUS_LOG, "connection]%s",
     //                        "fd:%d,from:%s,to:%s,isRemote:%d", conn->fd, conn->from.c_str(), conn->to.c_str(),
@@ -402,8 +402,8 @@ LinkMgr::~LinkMgr() {
   try {
     httpRemoteLinks.clear();
     allRemoteLinks.clear();
-    DeleteAllLink(links);
-    DeleteAllLink(remoteLinks);
+    DeleteAllLink(&(links));
+    DeleteAllLink(&(remoteLinks));
     DeleteAllLinker();
   } catch (...) {
   }
@@ -430,21 +430,21 @@ void ConnectionUtil::SetSocketOperate(Connection *conn) {
   // BUS_OOM_EXIT(conn->socketOperate);
 }
 
-bool ConnectionUtil::ParseHeader(Connection *conn, uint32_t &recvLen, int &retval) {
+bool ConnectionUtil::ParseHeader(Connection *conn, uint32_t *recvLen, int *retval) {
   char *recvBuf = reinterpret_cast<char *>(&conn->recvHeader) + conn->recvLen;
-  retval = conn->socketOperate->Recv(conn, recvBuf, sizeof(MsgHeader) - conn->recvLen, recvLen);
-  if (retval < 0) {
+  *retval = conn->socketOperate->Recv(conn, recvBuf, sizeof(MsgHeader) - conn->recvLen, *recvLen);
+  if (*retval < 0) {
     conn->connState = ConnectionState::DISCONNECTING;
-    conn->recvLen += recvLen;
+    conn->recvLen += (*recvLen);
     return false;
   }
-  if ((recvLen + conn->recvLen) != sizeof(MsgHeader)) {
-    conn->recvLen += recvLen;
+  if ((*recvLen + conn->recvLen) != sizeof(MsgHeader)) {
+    conn->recvLen += (*recvLen);
     return false;
   }
   conn->recvLen = 0;
 
-  if (strncmp(conn->recvHeader.magic, MINDRT_MAGICID, sizeof(MINDRT_MAGICID)) != 0) {
+  if (strncmp(conn->recvHeader.magic, MINDRT_MAGICID, sizeof(MINDRT_MAGICID) - 1) != 0) {
     //    ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG, "check magicid fail]%s",
     //                        "BUS_MAGICID:%s,recv magicID:%s", BUS_MAGICID.c_str(), magicID.c_str());
     conn->connState = ConnectionState::DISCONNECTING;
@@ -471,7 +471,7 @@ bool ConnectionUtil::Parse(int fd, Connection *conn) {
   // run state machine
   switch (conn->recvState) {
     case State::MSG_HEADER:
-      if (!ParseHeader(conn, recvLen, retval)) {
+      if (!ParseHeader(conn, &recvLen, &retval)) {
         return false;
       }
       conn->recvState = State::BODY;
@@ -560,11 +560,11 @@ void ConnectionUtil::CheckRecvMsgType(Connection *conn) {
   }
 
   std::string magicID = "";
-  magicID.resize(sizeof(MINDRT_MAGICID));
+  magicID.resize(sizeof(MINDRT_MAGICID) - 1);
   char *buf = const_cast<char *>(magicID.data());
 
-  int size = conn->socketOperate->RecvPeek(conn, buf, sizeof(MINDRT_MAGICID));
-  if (size < static_cast<int>(sizeof(MINDRT_MAGICID))) {
+  int size = conn->socketOperate->RecvPeek(conn, buf, sizeof(MINDRT_MAGICID) - 1);
+  if (size < static_cast<int>(sizeof(MINDRT_MAGICID) - 1)) {
     if (size == 0) {
       //      ICTSBASE_LOG4(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_INFO, PID_LITEBUS_LOG,
       //                    "recvmsg]fd:%d,size:%d,magicSize:%d,errno:%d", conn->fd, size,
@@ -769,7 +769,7 @@ Connection::Connection()
   recvMsgBase = nullptr;
 
   for (unsigned int i = 0; i < BUSMAGIC_LEN; i++) {
-    if (i < sizeof(MINDRT_MAGICID)) {
+    if (i < sizeof(MINDRT_MAGICID) - 1) {
       sendHeader.magic[i] = MINDRT_MAGICID[i];
     } else {
       sendHeader.magic[i] = '\0';

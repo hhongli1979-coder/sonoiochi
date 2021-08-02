@@ -126,7 +126,7 @@ uint16_t SocketOperate::GetPort(const std::string &url) {
   }
 
   try {
-    port = (uint16_t)std::stoul(url.substr(index + sizeof(URL_IP_PORT_SEPARATOR)));
+    port = (uint16_t)std::stoul(url.substr(index + sizeof(URL_IP_PORT_SEPARATOR) - 1));
   } catch (...) {
     //        ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG,
     //                            "Couldn't find port in url: %s", "%s", url.c_str());
@@ -143,7 +143,7 @@ std::string SocketOperate::GetIP(const std::string &url) {
     if (index1 == std::string::npos) {
       index1 = 0;
     } else {
-      index1 = index1 + sizeof(URL_PROTOCOL_IP_SEPARATOR);
+      index1 = index1 + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1;
     }
   } else {
     index1 = index1 + 1;
@@ -195,7 +195,7 @@ bool SocketOperate::GetSockAddr(const std::string &url, IOSockaddr &addr) {
   if (index1 == std::string::npos) {
     index1 = 0;
   } else {
-    index1 = index1 + sizeof(URL_PROTOCOL_IP_SEPARATOR);
+    index1 = index1 + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1;
   }
 
   size_t index2 = url.rfind(':');
@@ -214,7 +214,7 @@ bool SocketOperate::GetSockAddr(const std::string &url, IOSockaddr &addr) {
   }
 
   try {
-    port = (uint16_t)std::stoul(url.substr(index2 + sizeof(URL_IP_PORT_SEPARATOR)));
+    port = (uint16_t)std::stoul(url.substr(index2 + sizeof(URL_IP_PORT_SEPARATOR) - 1));
   } catch (...) {
     //        ICTSBASE_LOG_STRING(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_ERROR, PID_LITEBUS_LOG,
     //                            "Couldn't find port in url:%s", "%s", url.c_str());
