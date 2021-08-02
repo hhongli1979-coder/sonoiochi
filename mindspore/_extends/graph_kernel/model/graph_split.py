@@ -807,7 +807,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             return fused, True
 
         def _gather(dom):
-            if dom.dom_op().prim != "Gather":
+            if not dom.dom_op().prim in ("Gather", "GatherNd"):
                 return None
             layout_ops = {"TensorScatterAdd", "UnsortedSegmentSum"}
             fused = []
@@ -817,7 +817,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             return None
 
         def _broadcast_opaque(dom):
-            fuse_arg = {"TensorScatterAdd" : 2, "UnsortedSegmentSum" : 0}
+            fuse_arg = {"TensorScatterAdd": slice(1, None), "UnsortedSegmentSum": slice(0, 2)}
             arg_idx = fuse_arg.get(dom.dom_op().prim, -1)
             if arg_idx == -1 or len(dom.ops) != 1:
                 return None

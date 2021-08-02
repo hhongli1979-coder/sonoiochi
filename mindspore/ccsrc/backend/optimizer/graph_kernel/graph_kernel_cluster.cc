@@ -99,10 +99,6 @@ std::vector<PrimitivePtr> GetClusterableOpList() {
     prim::kPrimSelect,
     prim::kPrimSign,
     prim::kPrimSin,
-    prim::kPrimTensorScatterAdd,
-    prim::kPrimGather,
-    prim::kPrimGatherND,
-    prim::kPrimUnsortedSegmentSum,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
