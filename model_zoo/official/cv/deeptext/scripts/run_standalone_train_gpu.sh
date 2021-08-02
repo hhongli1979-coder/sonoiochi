@@ -56,7 +56,7 @@ cp ../*.yaml ./train
 cp *.sh ./train
 cp -r ../src ./train
 cp -r ../model_utils ./train
-cd ./train_parallel || exit
+cd ./train || exit
 
 export RANK_SIZE=1
 cp $PATH4 ../src/
