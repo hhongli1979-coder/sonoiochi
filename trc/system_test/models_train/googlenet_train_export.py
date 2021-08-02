@@ -17,7 +17,7 @@ epoch_num = 1
 if (len(sys.argv) > 1):
     epoch_num = int(sys.argv[1])
 
-batch = 2
+batch = 8
 
 n = GoogleNet(num_classes=10)
 

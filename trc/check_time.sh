@@ -106,7 +106,7 @@ while getopts "fhi:t:pdve:m:Fol:" opt; do
            echo "in folder is {in_folder}"
            ;;
         v)
-           debug="valgrind --leak-check=full --track-origins=yes" # --vgdb=yes --vgdb-error=0"
+           debug="valgrind --leak-check=full --track-origins=yes --log-file=valgrind.txt" # --vgdb=yes --vgdb-error=0"
            echo "debug is valgrind"
            platform="pc"
             ;;

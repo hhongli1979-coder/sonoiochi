@@ -35,7 +35,7 @@
 namespace mindspore {
 namespace lite {
 
-#define STATIC_ALLOCATION -2
+#define STATIC_ALLOCATION -271964
 #define IS_STATIC_ALLOCATOR(allocator) ((allocator != nullptr) && (allocator->RefCount(nullptr) == STATIC_ALLOCATION))
 struct LiteQuantParam {
   double scale;
