@@ -19,6 +19,7 @@
 
 namespace mindspore {
 namespace session {
+namespace executor {
 enum TaskType { kLaunchTask, kExitTask };
 
 class Task {
@@ -29,10 +30,10 @@ class Task {
   TaskType task_type_{kLaunchTask};
 };
 
-class ExitTask : public Task {
+class LaunchExitTask : public Task {
  public:
-  ExitTask() { task_type_ = kExitTask; };
-  ~ExitTask() override = default;
+  LaunchExitTask() { task_type_ = kExitTask; };
+  ~LaunchExitTask() override = default;
   void Run() override {}
 };
 
@@ -46,13 +47,13 @@ class LaunchTask : public Task {
                                 const std::vector<tensor::TensorPtr> &input_tensors,
                                 const std::vector<int64_t> &tensors_mask,
                                 const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node)>
-               func)
+             func)
       : graph_info_(std::move(graph_info)),
         is_dynamic_shape_(is_dynamic_shape),
         input_tensors_(std::move(input_tensors)),
         tensors_mask_(std::move(tensors_mask)),
         tensor_to_node_(std::move(tensor_to_node)),
-        func_(std::move(func)){};
+        func_(std::move(func)) {};
   ~LaunchTask() override = default;
   void Run() override;
 
@@ -66,7 +67,7 @@ class LaunchTask : public Task {
                      const std::vector<tensor::TensorPtr> &input_tensors,
                      const std::vector<int64_t> &tensors_mask,
                      const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node)>
-    func_;
+      func_;
 };
 
 class LaunchExecutor {
@@ -84,6 +85,7 @@ class LaunchExecutor {
   std::mutex task_mutex_;
   std::condition_variable task_cond_var_;
 };
+}  // namespace executor
 }  // namespace session
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_BACKEND_SESSION_LAUNCH_EXECUTOR_H_

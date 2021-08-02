@@ -2,10 +2,11 @@
 // Created by jojo on 2021/7/23.
 //
 
-#include "backend/session/launch_executor.h"
+#include "backend/session/executor/launch_executor.h"
 
 namespace mindspore {
 namespace session {
+namespace executor {
 void LaunchTask::Run() { func_(graph_info_, is_dynamic_shape_, input_tensors_, tensors_mask_, tensor_to_node_); }
 
 LaunchExecutor::LaunchExecutor() { worker_ = std::make_shared<std::thread>(&LaunchExecutor::WorkerLoop, this); }
@@ -17,7 +18,7 @@ void LaunchExecutor::WorkerJoin() {
   if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {
     {
       std::lock_guard<std::mutex> lock(task_mutex_);
-      auto task = std::make_shared<ExitTask>();
+      auto task = std::make_shared<executor::LaunchExitTask>();
       ready_tasks_.push(task);
       task_cond_var_.notify_all();
     }
@@ -48,7 +49,11 @@ void LaunchExecutor::WorkerLoop() {
       return;
     }
     MS_LOG(INFO) << "start task->Run";
-    task->Run();
+    try {
+      task->Run();
+    } catch (std::exception &e) {
+      MS_LOG(ERROR) << "catch exception:" << e.what();
+    }
     MS_LOG(INFO) << "end task->Run";
     ready_tasks_.pop();
     task_cond_var_.notify_all();
@@ -64,5 +69,6 @@ void LaunchExecutor::WaitAllTaskFinish() {
     MS_LOG(INFO) << "end wait";
   }
 }
+}  // namespace executor
 }  // namespace session
 }  // namespace mindspore

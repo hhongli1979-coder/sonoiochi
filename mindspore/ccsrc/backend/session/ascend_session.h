@@ -31,7 +31,7 @@
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/session_factory.h"
-#include "backend/session/launch_executor.h"
+#include "backend/session/executor/launch_executor.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
 
 namespace mindspore {
@@ -146,7 +146,7 @@ class AscendSession : public SessionBasic {
 
   std::thread thread_;
   std::unordered_map<GraphInfo, std::future<kernel::BuildContext>> graph_build_future_;
-  std::shared_ptr<LaunchExecutor> launch_executor_;
+  std::shared_ptr<executor::LaunchExecutor> launch_executor_;
 
   void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);
 };

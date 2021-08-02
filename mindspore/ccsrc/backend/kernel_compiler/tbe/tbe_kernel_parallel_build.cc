@@ -39,7 +39,7 @@ GlobalBuildManager::GlobalBuildManager() {
 }
 
 bool GlobalBuildManager::AddTask(const std::vector<AnfNodePtr> &anf_nodes, kernel::BuildContext *build_context) {
-  std::unique_lock<std::mutex> lock(build_mutex_);
+  // std::unique_lock<std::mutex> lock(build_mutex_);
   // === ignore start ===
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -94,6 +94,7 @@ bool GlobalBuildManager::AddTask(const std::vector<AnfNodePtr> &anf_nodes, kerne
     build_context->AddTaskId(task_id);
 
     auto iter = ready_flag_.try_emplace(task_id, false);
+    MS_LOG(INFO) << "===debug=== anf_node:" << anf_node->fullname_with_scope() << " task_id:" << task_id;
     if (!iter.second) {
       MS_LOG(EXCEPTION) << "Tbe build task_id:" << task_id << " already exist";
     }
@@ -108,31 +109,35 @@ void GlobalBuildManager::WaitForTask(int task_id) {
 }
 
 void GlobalBuildManager::WaitAndUpdate() {
-  while (true) {
-    std::unique_lock<std::mutex> lock(build_mutex_);
-    MS_LOG(INFO) << "TBE start cv wait";
-    build_cv_.wait(lock, [this]() { return !build_manager_.IsAllTaskFinish(); });
-    MS_LOG(INFO) << "TBE end cv wait";
+  try {
+    while (true) {
+      std::unique_lock<std::mutex> lock(build_mutex_);
+      MS_LOG(INFO) << "TBE start cv wait";
+      build_cv_.wait(lock, [this]() { return !build_manager_.IsAllTaskFinish(); });
+      MS_LOG(INFO) << "TBE end cv wait";
 
-    int task_id = -1;
-    std::string task_result;
-    std::string build_result;
-    MS_LOG(INFO) << "WaitOne start";
-    auto ret = ParallelBuildManager::WaitOne(&task_id, &task_result, &build_result);
-    MS_LOG(INFO) << "WaitOne end";
-    if (!ret) {
-      MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id
-                                  << " trace: " << trace::DumpSourceLines(build_manager_.GetAnfNodeByTaskID(task_id));
-    }
+      int task_id = -1;
+      std::string task_result;
+      std::string build_result;
+      MS_LOG(INFO) << "WaitOne start";
+      auto ret = ParallelBuildManager::WaitOne(&task_id, &task_result, &build_result);
+      MS_LOG(INFO) << "WaitOne end";
+      if (!ret) {
+        MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id
+                                    << " trace: " << trace::DumpSourceLines(build_manager_.GetAnfNodeByTaskID(task_id));
+      }
 
-    if (task_result != "Success") {
-      MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result
-                                  << " trace: " << trace::DumpSourceLines(build_manager_.GetAnfNodeByTaskID(task_id));
+      if (task_result != "Success") {
+        MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result
+                                    << " trace: " << trace::DumpSourceLines(build_manager_.GetAnfNodeByTaskID(task_id));
+      }
+      (void) build_manager_.TaskFinishProcess(task_id, build_result);
+      // TODO: Update same json op
+      ready_flag_[task_id] = true;
+      build_cv_.notify_all();
     }
-    (void)build_manager_.TaskFinishProcess(task_id, build_result);
-    // TODO: Update same json op
-    ready_flag_[task_id] = true;
-    build_cv_.notify_all();
+  } catch (std::exception &e) {
+    MS_LOG(ERROR) << "catch exception:" << e.what();
   }
 }
 

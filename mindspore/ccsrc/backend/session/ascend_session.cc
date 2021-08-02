@@ -62,7 +62,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "abstract/utils.h"
-#include "backend/session/launch_executor.h"
+#include "backend/session/executor/launch_executor.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"
 #else
@@ -260,7 +260,7 @@ bool TensorNeedSync(const AnfNodePtr &parameter, const tensor::TensorPtr &tensor
 
 void AscendSession::Init(uint32_t device_id) {
   InitExecutor(kAscendDevice, device_id);
-  launch_executor_ = std::make_shared<LaunchExecutor>();
+  launch_executor_ = std::make_shared<executor::LaunchExecutor>();
 }
 
 void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
@@ -773,7 +773,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   }
 
   auto launch_task =
-    std::make_shared<LaunchTask>(graph_info, op_run_info->is_dynamic_shape, *input_tensors, tensors_mask, tensor_to_node,
+    std::make_shared<executor::LaunchTask>(graph_info, op_run_info->is_dynamic_shape, *input_tensors, tensors_mask, tensor_to_node,
                                  [this](auto &&PH1, auto &&PH2, auto &&PH3, auto &&PH4, auto &&PH5) {
                                    RunOpImplAsync(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
                                                   std::forward<decltype(PH3)>(PH3), std::forward<decltype(PH4)>(PH4),
