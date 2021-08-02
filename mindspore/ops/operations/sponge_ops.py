@@ -2460,7 +2460,8 @@ class NeighborListUpdate(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, grid_numbers, atom_numbers, not_first_time, nxy, excluded_atom_numbers,
                  cutoff_square, half_skin_square, cutoff_with_skin, half_cutoff_with_skin, cutoff_with_skin_square,
-                 refresh_interval=20, cutoff=10.0, skin=2.0, max_atom_in_grid_numbers=64, max_neighbor_numbers=800):
+                 refresh_interval=20, cutoff=10.0, skin=2.0, max_atom_in_grid_numbers=64, max_neighbor_numbers=800,
+                 forced_update=0, forced_check=0):
         """Initialize NeighborListUpdate."""
         self.grid_numbers = grid_numbers
         self.atom_numbers = atom_numbers
@@ -2477,6 +2478,8 @@ class NeighborListUpdate(PrimitiveWithInfer):
         self.half_cutoff_with_skin = half_cutoff_with_skin
         self.cutoff_with_skin_square = cutoff_with_skin_square
         self.max_neighbor_numbers = max_neighbor_numbers
+        self.forced_update = forced_update
+        self.forced_check = forced_check
         self.init_prim_io_names(
             inputs=['atom_numbers_in_grid_bucket', 'bucket', 'crd', 'box_length', 'grid_n', 'grid_length_inverse',
                     'atom_in_grid_serial', 'old_crd', 'crd_to_uint_crd_cof', 'uint_crd', 'gpointer', 'nl_atom_numbers',
