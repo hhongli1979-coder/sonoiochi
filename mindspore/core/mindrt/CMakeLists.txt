@@ -37,15 +37,11 @@ set(MINDRT_SRC_COMMON
         ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/threadpool.cc
         )
 
-if((BUILD_LITE))
-    add_library(mindrt_mid OBJECT ${MINDRT_SRC_COMMON})
-endif()
-
-if(NOT(BUILD_LITE))
-    add_definitions(-DHTTP_ENABLED)
-    add_definitions(-DSSL_ENABLED)
-    add_definitions(-DUSE_FUSE_CAL)
-    if((${CMAKE_SYSTEM_NAME} MATCHES "Linux"))
+if((${CMAKE_SYSTEM_NAME} MATCHES "Linux"))
+    if(NOT(BUILD_LITE))
+        add_definitions(-DHTTP_ENABLED)
+        add_definitions(-DSSL_ENABLED)
+        add_definitions(-DUSE_FUSE_CAL)
         file(GLOB MINDRT_SRC_FUSE
             ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/src/actor/*.cc
@@ -66,10 +62,11 @@ if(NOT(BUILD_LITE))
             ${CMAKE_CURRENT_SOURCE_DIR}/src/utils/*.cc
             )
         add_library(mindrt_mid OBJECT ${MINDRT_SRC_FUSE})
-        target_link_libraries(mindrt_mid PRIVATE mindspore::protobuf_c mindspore::cjson
-                              mindspore::crypto mindspore::ssl)
+        target_link_libraries(mindrt_mid PRIVATE mindspore::protobuf_c mindspore::cjson)
     else()
         add_library(mindrt_mid OBJECT ${MINDRT_SRC_COMMON})
     endif()
+else()
+    add_library(mindrt_mid OBJECT ${MINDRT_SRC_COMMON})
 endif()
 
