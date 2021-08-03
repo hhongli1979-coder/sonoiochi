@@ -165,14 +165,14 @@ class InnerKernel : public Kernel {
   void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
 
   virtual void set_in_tensor(lite::Tensor *in_tensor, int index) {
-    MS_ASSERT(index < in_tensors_.size());
+    MS_ASSERT(index < static_cast<int>(in_tensors_.size()));
     this->in_tensors_[index] = in_tensor;
   }
 
   void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
 
   virtual void set_out_tensor(lite::Tensor *out_tensor, int index) {
-    MS_ASSERT(index < out_tensors_.size());
+    MS_ASSERT(index < static_cast<int>(out_tensors_.size()));
     this->out_tensors_[index] = out_tensor;
   }
 
