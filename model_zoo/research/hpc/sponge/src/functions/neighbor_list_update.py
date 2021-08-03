@@ -17,10 +17,7 @@ def not_excluded_mask(atom_numbers, excluded_list_start, excluded_list, excluded
 
 def find_atom_neighbors(atom_numbers, uint_crd, uint_dr_to_dr_cof, cutoff_skin_square):
     dr = get_periodic_displacement(uint_crd, np.expand_dims(uint_crd, -2), uint_dr_to_dr_cof)
-    dr_x = dr[..., 0]
-    dr_y = dr[..., 1]
-    dr_z = dr[..., 2]
-    dr2 = dr_x ** 2 + dr_y ** 2 + dr_z ** 2
+    dr2 = np.sum(dr ** 2, -1)
     atom_idx = get_range_tensor(atom_numbers)
     nl_mask = np.logical_and(atom_idx.reshape(-1, 1) < atom_idx, dr2 < cutoff_skin_square)
     return nl_mask
@@ -37,26 +34,8 @@ def delete_excluded_atoms_serial_in_neighbor_list(
 
 
 def crd_periodic_map(crd, box_length):
-    crd_x = crd[:, 0]
-    crd_y = crd[:, 1]
-    crd_z = crd[:, 2]
-
-    box_length_x = box_length[0]
-    box_length_y = box_length[1]
-    box_length_z = box_length[2]
-
-    crd[:, 0] = np.where(crd_x < 0, crd_x + box_length_x, crd_x)
-    crd_x = crd[:, 0]
-    crd[:, 0] = np.where(crd_x > box_length_x, crd_x - box_length_x, crd_x)
-
-    crd[:, 1] = np.where(crd_y < 0, crd_y + box_length_y, crd_y)
-    crd_y = crd[:, 1]
-    crd[:, 1] = np.where(crd_y > box_length_y, crd_y - box_length_y, crd_y)
-
-    crd[:, 2] = np.where(crd_z < 0, crd_z + box_length_z, crd_z)
-    crd_z = crd[:, 2]
-    crd[:, 2] = np.where(crd_z > box_length_z, crd_z - box_length_z, crd_z)
-
+    crd = np.where(crd < 0, crd + box_length, crd)
+    crd = np.where(crd > box_length, crd - box_length, crd)
     return crd
 
 
@@ -76,20 +55,24 @@ def neighbor_list_update(grid_numbers, atom_numbers, not_first_time, Nxy, exclud
     half_crd_to_uint_crd_cof = 0.5 * crd_to_uint_crd_cof
     if not_first_time:
         if refresh_interval > 0:
-            if refresh_count % refresh_interval == 0:
-                trans_vec = np.full(3, -skin, np.float32)
-                crd += trans_vec
-                crd = crd_periodic_map(crd, box_length)
-                crd -= trans_vec
-                old_crd[...] = crd
+            refresh_cond = (refresh_count % refresh_interval) == 0
+            trans_vec = np.full(3, -skin, np.float32)
+            crd = np.where(refresh_cond, crd + trans_vec, crd)
+            crd = np.where(refresh_cond, crd_periodic_map(crd, box_length), crd)
+            crd = np.where(refresh_cond, crd - trans_vec, crd)
+            old_crd = np.where(refresh_cond, crd, old_crd)
 
-                uint_crd = crd_to_uint_crd(half_crd_to_uint_crd_cof, crd)
+            uint_crd = np.where(refresh_cond,
+                                crd_to_uint_crd(half_crd_to_uint_crd_cof, crd).astype(np.int32),
+                                uint_crd.astype(np.int32)).astype(np.uint32)
 
-                nl_mask = find_atom_neighbors(
-                    atom_numbers, uint_crd, uint_dr_to_dr_cof, cutoff_square)
+            nl_mask = find_atom_neighbors(
+                atom_numbers, uint_crd, uint_dr_to_dr_cof, cutoff_square)
 
-                nl_atom_numbers, nl_atom_serial = delete_excluded_atoms_serial_in_neighbor_list(
-                    atom_numbers, max_neighbor_numbers, nl_mask, not_excluded)
+            nl_atom_numbers_updated, nl_atom_serial_updated = delete_excluded_atoms_serial_in_neighbor_list(
+                atom_numbers, max_neighbor_numbers, nl_mask, not_excluded)
+            nl_atom_numbers = np.where(refresh_cond, nl_atom_numbers_updated, nl_atom_numbers)
+            nl_atom_serial = np.where(refresh_cond, nl_atom_serial_updated, nl_atom_serial)
 
             refresh_count += 1
         else:

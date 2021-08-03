@@ -437,18 +437,10 @@ class Simulation(nn.Cell):
         uint_crd = self.simulation_beforce_caculate_force()
         force = self.simulation_caculate_force(uint_crd, self.uint_dr_to_dr_cof, self.nl_atom_numbers,
                                                self.nl_atom_serial)
-        if print_step == 0:
-            bond_energy_sum, angle_energy_sum, dihedral_energy_sum, nb14_lj_energy_sum, nb14_cf_energy_sum, \
-            lj_energy_sum, ee_ene, total_energy = self.simulation_caculate_energy(uint_crd, self.uint_dr_to_dr_cof)
-        else:
-            bond_energy_sum = self.zero_fp_tensor
-            angle_energy_sum = self.zero_fp_tensor
-            dihedral_energy_sum = self.zero_fp_tensor
-            nb14_lj_energy_sum = self.zero_fp_tensor
-            nb14_cf_energy_sum = self.zero_fp_tensor
-            lj_energy_sum = self.zero_fp_tensor
-            ee_ene = self.zero_fp_tensor
-            total_energy = self.zero_fp_tensor
+
+        bond_energy_sum, angle_energy_sum, dihedral_energy_sum, nb14_lj_energy_sum, nb14_cf_energy_sum, \
+        lj_energy_sum, ee_ene, total_energy = self.simulation_caculate_energy(uint_crd, self.uint_dr_to_dr_cof)
+
         temperature = self.simulation_temperature()
         self.velocity = F.depend(self.velocity, temperature)
         self.velocity, self.crd, _ = self.simulation_md_iteration_leap_frog_liujian(self.mass_inverse,

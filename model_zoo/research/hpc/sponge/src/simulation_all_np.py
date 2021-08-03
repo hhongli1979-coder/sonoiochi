@@ -35,7 +35,8 @@ from .functions import angle_energy, angle_force_with_atom_energy, bond_force_wi
                        md_iteration_leap_frog_liujian, pme_excluded_force, lj_force_pme_direct_force, \
                        dihedral_force_with_atom_energy, bond_energy, nb14_lj_energy, \
                        nb14_cf_energy, md_temperature, dihedral_energy, pme_energy, \
-                       pme_reciprocal_force, reform_excluded_list, get_pme_bc
+                       pme_reciprocal_force, reform_excluded_list, get_pme_bc, neighbor_list_update, \
+                       not_excluded_mask
 
 
 class controller:
@@ -421,19 +422,11 @@ class Simulation(nn.Cell):
         uint_crd = self.simulation_beforce_caculate_force(crd)
         force = self.simulation_caculate_force(uint_crd, self.uint_dr_to_dr_cof, nl_atom_numbers,
                                                nl_atom_serial)
-        if print_step == 0:
-            bond_energy_sum, angle_energy_sum, dihedral_energy_sum, nb14_lj_energy_sum, nb14_cf_energy_sum, \
-            lj_energy_sum, ee_ene, total_energy = self.simulation_caculate_energy(uint_crd, self.uint_dr_to_dr_cof,
-                                                                                  nl_atom_numbers, nl_atom_serial)
-        else:
-            bond_energy_sum = self.zero_fp_tensor
-            angle_energy_sum = self.zero_fp_tensor
-            dihedral_energy_sum = self.zero_fp_tensor
-            nb14_lj_energy_sum = self.zero_fp_tensor
-            nb14_cf_energy_sum = self.zero_fp_tensor
-            lj_energy_sum = self.zero_fp_tensor
-            ee_ene = self.zero_fp_tensor
-            total_energy = self.zero_fp_tensor
+
+        bond_energy_sum, angle_energy_sum, dihedral_energy_sum, nb14_lj_energy_sum, nb14_cf_energy_sum, \
+        lj_energy_sum, ee_ene, total_energy = self.simulation_caculate_energy(uint_crd, self.uint_dr_to_dr_cof,
+                                                                              nl_atom_numbers, nl_atom_serial)
+
         temperature = self.simulation_temperature()
         self.velocity = F.depend(self.velocity, temperature)
         self.velocity, crd, _ = self.simulation_md_iteration_leap_frog_liujian(self.mass_inverse,

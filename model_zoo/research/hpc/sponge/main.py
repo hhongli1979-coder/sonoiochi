@@ -38,7 +38,6 @@ parser.add_argument('--checkpoint', type=str, default="", help='Checkpoint file'
 args_opt = parser.parse_args()
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU", device_id=args_opt.device_id, save_graphs=False, enable_graph_kernel=True)
-context.set_context(graph_kernel_flags="--enable_cluster_ops=TensorScatterAdd")
 
 if __name__ == "__main__":
     simulation = Simulation(args_opt)
