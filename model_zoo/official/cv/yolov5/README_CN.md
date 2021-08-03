@@ -44,7 +44,7 @@ YOLOv5作为先进的检测器，它比所有可用的替代检测器更快（FP
 
 - 目录结构如下，由用户定义目录和文件的名称：
 
-    ```shell
+    ```text
         ├── dataset
             ├── YOLOv5
                 ├── annotations
