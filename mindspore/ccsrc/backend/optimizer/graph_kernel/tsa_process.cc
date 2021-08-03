@@ -87,10 +87,10 @@ AnfNodePtr TensorScatterAddProcess::FindTsaFirstRealInputInGraph(const KernelGra
   }
 
   auto res = cnode->input(tsa_first_input_index_ + 1);  // CNode input have a primitive, so add 1.
-  if (IsPrimitiveCNode(res, prim::kPrimDepend) || IsPrimitiveCNode(res, prim::kPrimLoad) ||
-      IsPrimitiveCNode(res, prim::kPrimReshape)) {
-    MS_LOG(EXCEPTION) << "Not process Depend, Load or Reshape as input now!";
-  }
+  //if (IsPrimitiveCNode(res, prim::kPrimDepend) || IsPrimitiveCNode(res, prim::kPrimLoad) ||
+  //    IsPrimitiveCNode(res, prim::kPrimReshape)) {
+  //  MS_LOG(EXCEPTION) << "Not process Depend, Load or Reshape as input now!";
+  //}
   return res;
 }
 
