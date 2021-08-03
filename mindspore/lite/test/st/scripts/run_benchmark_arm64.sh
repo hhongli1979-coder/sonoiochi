@@ -129,7 +129,7 @@ else
     echo "Run converter failed"
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
-    exit 1
+#    exit 1
 fi
 
 # Write benchmark result to temp file
