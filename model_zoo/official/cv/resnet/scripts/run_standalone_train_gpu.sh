@@ -83,7 +83,7 @@ then
     rm -rf ./train
 fi
 mkdir ./train
-cp ../*.yaml ./train
+cp ../config/*.yaml ./train
 cp ../*.py ./train
 cp *.sh ./train
 cp -r ../src ./train
