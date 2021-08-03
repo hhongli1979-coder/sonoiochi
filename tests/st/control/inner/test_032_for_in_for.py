@@ -90,7 +90,7 @@ def test_for_in_for_02():
             for _ in range(0, 10):
                 x = x * 2
                 self.assign(self.param_a, x + self.param_a)
-                for _ in range(0, 5):
+                for _ in range(0, 2):
                     x = self.add(x, x)
                     self.param_b += 1
             y = self.sub(x, self.param_b + self.param_a)
