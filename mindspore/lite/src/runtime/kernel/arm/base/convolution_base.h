@@ -61,7 +61,6 @@ class ConvolutionBaseCPUKernel : public InnerKernel {
   void FreeAlignedData(void **ptr);
 
  protected:
-  bool IsRepack() { return is_repack_; }
   std::unordered_map<uintptr_t, void *> addr_map;
   void *bias_data_ = nullptr;
   const InnerContext *ctx_ = nullptr;
@@ -69,7 +68,6 @@ class ConvolutionBaseCPUKernel : public InnerKernel {
   ConvQuantArg *conv_quant_arg_ = nullptr;
   int tile_num_ = 0;
   int thread_count_ = 1;
-  bool is_repack_ = false;
 };
 }  // namespace mindspore::kernel
 
