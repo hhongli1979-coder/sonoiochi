@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_TENSOR_H_
 #define MINDSPORE_LITE_SRC_TENSOR_H_
 
-#include <math.h>
+#include <cmath>
 #include <memory>
 #include <vector>
 #include <string>
@@ -35,8 +35,8 @@
 namespace mindspore {
 namespace lite {
 struct LiteQuantParam {
-  double scale;
-  int32_t zeroPoint;
+  double scale{1};
+  int32_t zeroPoint{0};
   float var_corr{1};
   float mean_corr{0};
   bool inited{false};
