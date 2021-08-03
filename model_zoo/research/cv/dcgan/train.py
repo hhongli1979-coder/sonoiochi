@@ -22,14 +22,14 @@ import numpy as np
 
 from mindspore import context
 from mindspore import nn, Tensor
-from mindspore.train.callback import CheckpointConfig, _InternalCallbackParam
+from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 from mindspore.context import ParallelMode
 from mindspore.communication.management import init, get_group_size
 from src.dataset import create_dataset_imagenet
 from src.config import dcgan_imagenet_cfg as cfg
 from src.generator import Generator
 from src.discriminator import Discriminator
-from src.cell import WithLossCellD, WithLossCellG, ModelCheckpoint
+from src.cell import WithLossCellD, WithLossCellG
 from src.dcgan import DCGAN
 
 if __name__ == '__main__':
@@ -82,7 +82,16 @@ if __name__ == '__main__':
                                    keep_checkpoint_max=cfg.epoch_size)
     ckpt_cb = ModelCheckpoint(config=ckpt_config, directory=args.save_path, prefix='dcgan')
 
-    cb_params = _InternalCallbackParam()
+    class CallbackParam(dict):
+        """Internal callback object's parameters."""
+
+        def __getattr__(self, key):
+            return self[key]
+
+        def __setattr__(self, key, value):
+            self[key] = value
+
+    cb_params = CallbackParam()
     cb_params.train_network = dcgan
     cb_params.batch_num = steps_per_epoch
     cb_params.epoch_num = cfg.epoch_size
