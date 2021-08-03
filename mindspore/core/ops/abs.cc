@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <set>
 #include <map>
+#include <complex>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -40,6 +41,19 @@ void ImpleAbs(void *origin, void *target, size_t size) {
   }
 }
 
+template <typename T>
+void ImpleComplexAbs(void *origin, void *target, size_t size) {
+  MS_EXCEPTION_IF_NULL(origin);
+  MS_EXCEPTION_IF_NULL(target);
+  auto origin_data = reinterpret_cast<std::complex<T> *>(origin);
+  auto target_data = reinterpret_cast<T *>(target);
+  MS_EXCEPTION_IF_NULL(origin_data);
+  MS_EXCEPTION_IF_NULL(target_data);
+  for (size_t i = 0; i < size; ++i) {
+    target_data[i] = std::abs(origin_data[i]);
+  }
+}
+
 abstract::ShapePtr AbsInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   return std::make_shared<abstract::Shape>(in_shape);
@@ -47,7 +61,13 @@ abstract::ShapePtr AbsInferShape(const PrimitivePtr &primitive, const std::vecto
 
 TypePtr AbsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_type = input_args[0]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, common_valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, all_types, prim->name());
+  auto tensor_type = x_type->cast<TensorTypePtr>();
+  auto element = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  if (element->type_id() == kComplex64->type_id()) {
+    return kFloat32;
+  }
   return x_type;
 }
 
@@ -73,6 +93,9 @@ ValuePtr AbsInferValue(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   auto dtype = x_tensor->data_type();
   auto shape = AbsInferShape(prim, input_args);
   auto result_tensor = std::make_shared<tensor::Tensor>(dtype, shape->shape());
+  if (dtype == kNumberTypeComplex64) {
+    result_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, shape->shape());
+  }
   auto x_datac = x_tensor->data_c();
   auto result_datac = result_tensor->data_c();
   switch (dtype) {
@@ -118,6 +141,10 @@ ValuePtr AbsInferValue(const PrimitivePtr &prim, const std::vector<AbstractBaseP
     }
     case kNumberTypeFloat64: {
       ImpleAbs<double>(x_datac, result_datac, data_size);
+      break;
+    }
+    case kNumberTypeComplex64: {
+      ImpleComplexAbs<float>(x_datac, result_datac, data_size);
       break;
     }
     default: {
