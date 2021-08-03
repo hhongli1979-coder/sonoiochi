@@ -58,8 +58,6 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto shapes = {AnfAlgo::GetOutputInferShape(node, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, fusion_node.get());
   fusion_node->set_scope(node->scope());
-  fusion_node->set_abstract(node->abstract());
-  fusion_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   return fusion_node;
 }
 }  // namespace opt
