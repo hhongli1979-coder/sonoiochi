@@ -696,7 +696,7 @@ def check_skip(method):
         [count], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(count, (int,), "count")
-        check_value(count, (-1, INT32_MAX), "count")
+        check_value(count, (0, INT32_MAX), "count")
 
         return method(self, *args, **kwargs)
 
@@ -711,7 +711,8 @@ def check_take(method):
         [count], _ = parse_user_args(method, *args, **kwargs)
         type_check(count, (int,), "count")
         if (count <= 0 and count != -1) or count > INT32_MAX:
-            raise ValueError("count should be either -1 or positive integer.")
+            raise ValueError("count should be either -1 or within the required interval of ({}, {}], got {}."
+                             .format(0, INT32_MAX, count))
 
         return method(self, *args, **kwargs)
 
@@ -1325,6 +1326,37 @@ def check_to_device_send(method):
         if num_epochs is not None:
             type_check(num_epochs, (int,), "num_epochs")
             check_value(num_epochs, [-1, INT32_MAX], "num_epochs")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_sb_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Semantic Boundaries Dataset."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "val", "train_noval", "all"], "usage")
+
+        task = param_dict.get('task')
+        if task is not None:
+            check_valid_str(task, ["Boundaries", "Segmentation"], "task")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
 
         return method(self, *args, **kwargs)
 
