@@ -106,13 +106,13 @@ class AscendKernelRuntime : public KernelRuntime {
   bool AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel, AddressPtrList *kernel_inputs);
   bool AllocKernelInputDynamicRes(const AnfNodePtr &kernel, AddressPtrList *kernel_inputs, bool mock);
   bool AllocKernelOutputDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
-                                   AddressPtrList *kernel_outputs, bool mock);
+                                   AddressPtrList *kernel_outputs, const session::KernelGraph *graph, bool mock);
   bool AllocKernelWorkspaceDynamicRes(const kernel::KernelMod &kernel_mod,
                                       const AnfNodePtr &kernel, AddressPtrList *kernel_workspaces,
                                       bool mock);
   bool AllocKernelDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
                              AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
-                             AddressPtrList *kernel_outputs, bool mock);
+                             AddressPtrList *kernel_outputs, const session::KernelGraph *graph, bool mock);
   bool UpdateRefOutputDynamicRes(const session::KernelGraph *graph, const mindspore::kernel::KernelMod &kernel_mod,
                                  const AnfNodePtr &kernel, AddressPtrList *kernel_outputs);
   void FreeKernelDynamicRes(const AnfNodePtr &kernel);

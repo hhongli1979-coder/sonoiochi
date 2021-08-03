@@ -1306,11 +1306,24 @@ bool AscendKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr
   if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
     return AllocAtomicAddrCleanDynamicRes(kernel->cast<CNodePtr>(), kernel_inputs);
   }
+  constexpr size_t kNonePlaceholderIdx = 3;
+  const auto &op_name = AnfAlgo::GetCNodeName(kernel);
   for (size_t i = 0; i < input_num; ++i) {
+    if (op_name == kDynamicRNNOpName && i == kNonePlaceholderIdx) {
+      continue;
+    }
+    if (op_name == kDynamicGRUV2OpName) {
+      auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel, "placeholder_index");
+      auto item = std::find(none_index.begin(), none_index.end(), i);
+      if (item != none_index.end()) {
+        continue;
+      }
+    }
+    const auto real_input = AnfAlgo::GetRealInputIndex(kernel, i);
     DeviceAddressPtr device_address;
     // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
     // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
-    device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, !mem_reuse_util_->is_all_nop_node());
+    device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, real_input, !mem_reuse_util_->is_all_nop_node());
 
     MS_EXCEPTION_IF_NULL(device_address);
     // TODO swap UpdateHostSwapInQueue(device_address, mock);
@@ -1326,7 +1339,8 @@ bool AscendKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr
 
 bool AscendKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
                                                        const mindspore::AnfNodePtr &kernel,
-                                                       AddressPtrList *kernel_outputs, bool mock) {
+                                                       AddressPtrList *kernel_outputs,
+                                                       const session::KernelGraph *graph,bool mock) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_outputs);
   // TODO swap UpdateHostSwapOutQueue(mock);
@@ -1336,13 +1350,24 @@ bool AscendKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::K
   auto output_sizes = kernel_mod.GetOutputSizeList();
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
   for (size_t i = 0; i < output_sizes.size(); ++i) {
-    const auto kernel_ref_count = mem_reuse_util_->GetRef(kernel, i);
-    if (kernel_ref_count->type_ == memreuse::KernelRefType::kRefNodeOutput) {
-      kernel_outputs->emplace_back(nullptr);
-      continue;
-    }
+    const KernelWithIndex out_pair = {kernel, i};
     auto device_address = GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_address);
+    if (graph->IsInRefOutputMap(out_pair)) {
+      auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
+      const auto origin_output_address = GetMutableOutputAddr(origin_pair.first, origin_pair.second, false);
+      MS_EXCEPTION_IF_NULL(origin_output_address);
+      MS_EXCEPTION_IF_NULL(origin_output_address->ptr_);
+      kernel::AddressPtr output = std::make_shared<kernel::Address>();
+      MS_EXCEPTION_IF_NULL(output);
+      output->addr = origin_output_address->ptr_;
+      output->size = output_sizes[i];
+      kernel_outputs->emplace_back(output);
+      device_address->set_ptr(origin_output_address->ptr_);
+      device_address->size = output_sizes[i];
+      device_address->from_mem_pool_ = true;
+      continue;
+    }
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
       return false;
     }
@@ -1382,44 +1407,14 @@ bool AscendKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel
 bool AscendKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
                                                 const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
                                                 AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs,
-                                                bool mock) {
+                                                const session::KernelGraph *graph, bool mock) {
   if (!AllocKernelInputDynamicRes(kernel, kernel_inputs, mock)) {
     return false;
   }
-  if (!AllocKernelOutputDynamicRes(kernel_mod, kernel, kernel_outputs, mock)) {
+  if (!AllocKernelOutputDynamicRes(kernel_mod, kernel, kernel_outputs, graph, mock)) {
     return false;
   }
   return AllocKernelWorkspaceDynamicRes(kernel_mod, kernel, kernel_workspaces, mock);
-}
-
-bool AscendKernelRuntime::UpdateRefOutputDynamicRes(const session::KernelGraph *graph,
-                                                    const mindspore::kernel::KernelMod &kernel_mod,
-                                                    const AnfNodePtr &kernel, AddressPtrList *kernel_outputs) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_outputs);
-  // TODO swap UpdateHostSwapOutQueue(mock);
-  auto output_sizes = kernel_mod.GetOutputSizeList();
-  if (output_sizes.size() != kernel_outputs->size()) {
-    MS_LOG(EXCEPTION) << "Size of output address is not equal to size of output_sizes.";
-  }
-  for (size_t i = 0; i < output_sizes.size(); i += 1) {
-    if ((*kernel_outputs)[i] != nullptr) {
-      continue;
-    }
-    const KernelWithIndex out_pair {kernel, i};
-    if (!graph->IsInRefOutputMap(out_pair)) {
-      MS_LOG(EXCEPTION) << "Can not find ref info for nullptr output address, kernel: " << kernel->fullname_with_scope()
-                        << ", output index: " << i;
-    }
-    auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
-    const auto origin_output_address = GetMutableOutputAddr(origin_pair.first, origin_pair.second, false);
-    kernel::AddressPtr output = std::make_shared<kernel::Address>();
-    MS_EXCEPTION_IF_NULL(output);
-    output->addr = origin_output_address->ptr_;
-    output->size = output_sizes[i];
-    (*kernel_outputs)[i] = output;
-  }
-  return true;
 }
 
 void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel) {
@@ -1461,6 +1456,9 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
     }
     if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
       auto device_address = GetMutableOutputAddr(kernel, i, false);
+      if (device_address->ptr_ == nullptr) {
+        continue;
+      }
       mem_manager_->FreeMemFromMemPool(device_address);
       device_address->set_status(DeviceAddressStatus::kInDevice);
     }
@@ -1492,14 +1490,14 @@ bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph)
 
   for (size_t i = 0; i < kernels.size(); i += 1) {
     auto &kernel = kernels[i];
+    MS_EXCEPTION_IF_NULL(kernel);
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
 
     AddressPtrList kernel_inputs;
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
-    AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, false);
-    UpdateRefOutputDynamicRes(graph, *kernel_mod, kernel, &kernel_outputs);
+    AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, graph, false);
     bool ret;
     if (AnfAlgo::IsCommunicationOp(kernel)) {
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
