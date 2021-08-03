@@ -20,7 +20,6 @@
 #include <tuple>
 #include <memory>
 #include <utility>
-
 #include "actor/actor.h"
 #include "actor/log.h"
 #include "actor/actormgr.h"
@@ -28,13 +27,12 @@
 #include "async/future.h"
 
 namespace mindspore {
-
 using MessageHandler = std::function<void(ActorBase *)>;
-
+void Async(const AID &aid, std::unique_ptr<std::function<void(ActorBase *)>> handler);
 class MessageAsync : public MessageBase {
  public:
   explicit MessageAsync(MessageHandler &h) : MessageBase("Async", Type::KASYNC), handler(h) {}
-  ~MessageAsync() override {}
+  ~MessageAsync() override = default;
   void Run(ActorBase *actor) override { (handler)(actor); }
 
  private:

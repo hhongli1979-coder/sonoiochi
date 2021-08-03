@@ -28,6 +28,7 @@
 #include "utils/ms_utils.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/costmodel_context.h"
+#include "scheduler/scheduler_context.h"
 #ifdef ENABLE_GPU_COLLECTIVE
 #include "runtime/device/gpu/distribution/collective_init.h"
 #else
@@ -53,6 +54,7 @@ using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
+using SchedulerContext = mindspore::scheduler::SchedulerContext;
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -416,4 +418,12 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");
+
+  // register for Distributed scheduler py front
+  (void)py::class_<SchedulerContext, std::shared_ptr<SchedulerContext>>(m, "SchedulerContext")
+    .def_static("get_instance", &SchedulerContext::GetInstance, "Get Distributed context instance.")
+    .def("set_enable_distributed_scheduler", &SchedulerContext::enable_distributed_scheduler,
+         "enable/disable distributed scheduler")
+    .def("get_distributed_scheduler_enabled", &SchedulerContext::distributed_scheduler_enabled,
+         "if distributed scheduler enabled");
 }

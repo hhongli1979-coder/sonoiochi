@@ -15,6 +15,11 @@ include(${CMAKE_SOURCE_DIR}/cmake/external_libs/json.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf.cmake)
 
+if(NOT(BUILD_LITE))
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf_c.cmake)
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/cjson.cmake)
+endif()
+
 if(MS_BUILD_GRPC)
     # build dependencies of gRPC
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/openssl.cmake)

@@ -51,6 +51,7 @@ static const std::vector<std::string> sub_module_names = {
   "MINDQUANTUM",        // SM_MINDQUANTUM
   "RUNTIME_FRAMEWORK",  // SM_RUNTIME_FRAMEWORK
   "GE",                 // SM_GE
+  "D_SCHEDULER",        // SM_DISTRIBUTED_SCHEDULER
 };
 
 const std::string GetSubModuleName(SubModuleId module_id) {

@@ -19,11 +19,9 @@
 #include <memory>
 #include <string>
 #include "actor/aid.h"
-
 #include "actor/msg.h"
 
 namespace mindspore {
-
 class AID;
 class MessageBase;
 
@@ -42,18 +40,18 @@ static const int SOCKET_KEEPINTERVAL = 5;
 // probes without getting a reply.
 static const int SOCKET_KEEPCOUNT = 3;
 
-static const char MINDRT_MAGICID[] = "MINDRT0";
-
-static const char URL_PROTOCOL_IP_SEPARATOR[] = "://";
-
-static const char URL_IP_PORT_SEPARATOR[] = ":";
-
 static const char UDP_EVLOOP_THREADNAME[] = "MINDRT_Udp";
 
 static const char TCP_RECV_EVLOOP_THREADNAME[] = "MINDRT_TcpR";
 static const char TCP_SEND_EVLOOP_THREADNAME[] = "MINDRT_TcpS";
 
 static const char HTTP_CLIENT_EVLOOP_THREADNAME[] = "MINDRT_Htp";
+
+static const char MINDRT_MAGICID[] = "MINDRT0";
+
+static const char URL_PROTOCOL_IP_SEPARATOR[] = "://";
+
+static const char URL_IP_PORT_SEPARATOR[] = ":";
 
 class IOMgr {
  public:

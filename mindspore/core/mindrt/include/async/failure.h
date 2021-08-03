@@ -18,21 +18,19 @@
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_FAILURE_H
 
 #include "async/status.h"
-
 namespace mindspore {
-
-class Failure : public Status {
+class Failure : public MindrtStatus {
  public:
-  Failure() : Status(Status::KOK), errorCode(Status::KOK) {}
+  Failure() : MindrtStatus(MindrtStatus::KOK), errorCode(MindrtStatus::KOK) {}
 
-  Failure(int32_t code) : Status(code), errorCode(code) {}
+  explicit Failure(int32_t code) : MindrtStatus(code), errorCode(code) {}
 
-  ~Failure() {}
+  ~Failure() override {}
 
   const int32_t GetErrorCode() const { return errorCode; }
 
  private:
-  Status::Code errorCode;
+  MindrtStatus::Code errorCode;
 };
 
 }  // namespace mindspore

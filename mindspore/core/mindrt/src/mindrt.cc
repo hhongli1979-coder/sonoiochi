@@ -20,6 +20,18 @@
 #include "src/actor/iomgr.h"
 #include "include/mindrt.hpp"
 #include "include/mindrt.h"
+#ifdef USE_FUSE_CAL
+#include "timer/timertools.h"
+#include "tcp/tcpmgr.h"
+#include "actor/sysmgr_actor.h"
+#ifdef HTTP_ENABLED
+#include "httpd/http_iomgr.h"
+#include "httpd/http_client.h"
+#endif
+#ifdef SSL_ENABLED
+#include "ssl/openssl_wrapper.h"
+#endif
+#endif
 
 extern "C" {
 int MindrtInitializeC(const struct MindrtConfig *config) {
@@ -66,10 +78,105 @@ class MindrtExit {
   }
 };
 
+#ifdef USE_FUSE_CAL
+// bool SetServerIo(std::shared_ptr<mindspore::IOMgr> &io, const std::string &advertise_url, const std::string
+// &protocol,
+//                 const std::string &url) {
+//  std::string advertise_url_address;
+//  if (protocol == "tcp") {
+//    size_t index = advertise_url.find(URL_PROTOCOL_IP_SEPARATOR);
+//    if (index != std::string::npos) {
+//      advertise_url_address = advertise_url.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1);
+//    }
+//    if (local::g_mindrtAddress == nullptr) {
+//      return false;
+//    }
+//    local::g_mindrtAddress->scheme = protocol;
+//    local::g_mindrtAddress->ip = AID("test@" + advertise_url_address).GetIp();
+//    local::g_mindrtAddress->port = AID("test@" + advertise_url_address).GetPort();
+// #ifdef HTTP_ENABLED
+//    mindspore::HttpIOMgr::EnableHttp();
+// #endif
+//    io.reset(new (std::nothrow) mindspore::TCPMgr());
+//    if (io == nullptr) {
+//      return false;
+//    }
+//  } else {
+//    return false;
+//  }
+//  return true;
+//}
+
+int StartServer(const std::string &url, const std::string &adv_url, IOMgr::MsgHandler handler) {
+  std::string protocol = "tcp";
+  std::shared_ptr<mindspore::IOMgr> io = nullptr;
+  std::string advertise_url = adv_url;
+  if (!AID("test@" + url).OK()) {
+    return MINDRT_ERROR;
+  }
+  if (advertise_url.empty()) {
+    advertise_url = url;
+  }
+  if (!AID("test@" + url).OK()) {
+    return MINDRT_ERROR;
+  }
+  size_t index = url.find(URL_PROTOCOL_IP_SEPARATOR);
+  if (index != std::string::npos) {
+    protocol = url.substr(0, index);
+  }
+  std::shared_ptr<mindspore::IOMgr> io_mgr_ref = ActorMgr::GetIOMgrRef(protocol);
+  if (io_mgr_ref != nullptr) {
+    return MINDRT_OK;
+  }
+  //  if (!SetServerIo(io, advertise_url, protocol, url)) {
+  //    return MINDRT_ERROR;
+  //  }
+  bool init_ok = io->Init();
+  if (!init_ok) {
+    return MINDRT_ERROR;
+  }
+  io->RegisterMsgHandle(handler);
+  ActorMgr::GetActorMgrRef()->AddUrl(protocol, advertise_url);
+  ActorMgr::GetActorMgrRef()->AddIOMgr(protocol, io);
+  init_ok = io->StartIOServer(url, advertise_url);
+  if (!init_ok) {
+    return MINDRT_ERROR;
+  }
+  MS_LOG(DEBUG) << "StartServerIo success---------";
+  return MINDRT_OK;
+}
+#endif
+
 int InitializeImp(const std::string &tcpUrl, const std::string &tcpUrlAdv, const std::string &udpUrl,
                   const std::string &udpUrlAdv, int threadCount) {
   MS_LOG(DEBUG) << "mindrt starts ......";
+#ifdef USE_FUSE_CAL
+  signal(SIGPIPE, SIG_IGN);
+#ifdef SSL_ENABLED
+  bool ssl_initialzed = mindspore::openssl::SslInit();
+  if (!ssl_initialzed) {
+    return MINDRT_ERROR;
+  }
+#endif
+  if (!TimerTools::Initialize()) {
+    return MINDRT_ERROR;
+  }
+#endif
   ActorMgr::GetActorMgrRef()->Initialize();
+#ifdef USE_FUSE_CAL
+#ifdef HTTP_ENABLED
+  if (!mindspore::http::HttpClient::GetInstance()->Initialize()) {
+    return MINDRT_ERROR;
+  }
+#endif
+  if (!tcpUrl.empty()) {
+    auto result = StartServer(tcpUrl, tcpUrlAdv, &ActorMgr::Receive);
+    if (result != MINDRT_OK) {
+      return result;
+    }
+  }
+#endif
+
   MS_LOG(DEBUG) << "mindrt has started.";
   return MINDRT_OK;
 }
