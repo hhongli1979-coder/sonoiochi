@@ -1,6 +1,6 @@
 base=`git rev-parse --show-toplevel`
 device_id=66J0218B22000854
-#device_id=MUN0218A15000284
+# device_id=MUN0218929013491
 epoch_num=10
 work_dir=/data/local/yoni
 adb=/opt/tools/platform-tools/adb
@@ -8,7 +8,7 @@ model_name=mobilenetv2
 threads=1
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
-
+version=1.3.0
 
 function run_arm() {
 if [ "${save_inference}" = "1" ]; then
@@ -32,16 +32,24 @@ ${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_b
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai.so ${work_dir}
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir.so ${work_dir}
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir_build.so ${work_dir}
+
+if [ "$1" == arm32 ]; then
+   echo "arm32"
+   ${adb} -s ${device_id} shell cp /data/local/tmp/arm32/libc++_shared.so ${work_dir}
+   ${adb} -s ${device_id} push ${base}/trc/system_test/release/android_aarch32/npu/mindspore-lite-${version}-android-aarch32/runtime/third_party/hiai_ddk/lib/libhiai.so ${work_dir}
+   ${adb} -s ${device_id} push ${base}/trc/system_test/release/android_aarch32/npu/mindspore-lite-${version}-android-aarch32/runtime/third_party/hiai_ddk/lib/libhiai_ir.so ${work_dir}
+   ${adb} -s ${device_id} push ${base}/trc/system_test/release/android_aarch32/npu/mindspore-lite-${version}-android-aarch32/runtime/third_party/hiai_ddk/lib/libhiai_ir_build.so ${work_dir}
+fi
 adb_cmd=$(cat <<-ENDM
         cd ${work_dir} ; \
         LD_LIBRARY_PATH=. ./benchmark_train \
         --epochs=${epoch_num} \
-        --modelFile=${model_name}_train.ms \
+        --modelFile=${model_name}_${model_name_suffix}.ms \
         --inDataFile=${model_name}_input \
         --expectedDataFile=${model_name}_output \
         --exportFile="" \
         --timeProfiling=true \
-        --layerCheckSum=false \
+        --layerCheckSum=true \
 	      --enableFp16=${enableFp16} \
         --inferenceFile="${inference}" \
         --numThreads=${threads} \
@@ -60,7 +68,8 @@ function run_arm_lock() {
         run_arm
     ) 200> /var/lock/mylock
     else
-    run_arm
+    echo "Device ID: " ${device_id}
+    run_arm ${arch}
     fi
 }
 
@@ -74,8 +83,8 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
-   --layerCheckSum=true \
-   --timeProfiling=true \
+   --layerCheckSum=false \
+   --timeProfiling=false \
    --numThreads=${threads} \
    --inferenceFile=${inference} \
    --lossName=${loss_name}
@@ -86,7 +95,9 @@ enableFp16="false"
 save_inference=0
 inference=""
 loss_name=""
-while getopts "fhi:t:pdve:m:Fol:" opt; do
+model_name_suffix="train"
+arch=arm64
+while getopts "fhi:t:pdve:m:Fol:wa" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -138,13 +149,22 @@ while getopts "fhi:t:pdve:m:Fol:" opt; do
           loss_name=${OPTARG}
           echo "loss name is ${loss_name}"
           ;;
+        w)
+          model_name_suffix="fwd"
+          echo "Run inference model"
+          ;;
+        a)
+          arch="arm32"
+          device_id=MUN0218929013491
+          echo "Run inference model"
+          ;;  
 
         ?)
             echo "unknown para"
             exit 1;;
     esac
 done
-model_path=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_train.ms
+model_path=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_${model_name_suffix}.ms
 
 if [ ${platform} = "pc" ]; then 
         run_pc

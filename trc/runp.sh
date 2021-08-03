@@ -2,6 +2,7 @@
 base=`git rev-parse --show-toplevel`
 version=1.3.0
 image=mindspore/mindspore-gpu:1.2.0
+# image=mindspore_build:210712
 models_path=${base}/trc/system_test/models_train
 rm -f ${base}/trc/system_test/models_train/$1_fwd.mindir
 rm -f ${base}/trc/system_test/models_train/$1_train.mindir
@@ -25,12 +26,27 @@ if [ "$?" != "0" ]; then
   exit 1
 fi
 
+model_name=${models_path}/$1_fwd.mindir
+if [ -f "$model_name" ]; then
+  echo "convert fwd file"
+  LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
+  ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
+  --fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
+  
+  if [ "$?" != "0" ]; then
+    echo "failed convert on ${model_name}"
+    exit 1
+  fi
+fi
+
  echo "copy files"
- rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
+ rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
- chmod u+w ${base}/mindspore/lite/examples/export_models/mindir/$1_train.mindir
- cp ${models_path}/$1_train.mindir ${base}/mindspore/lite/examples/export_models/mindir || exit 1
- chmod u-w ${base}/mindspore/lite/examples/export_models/mindir
+ cp ${models_path}/$1_fwd.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
+ chmod -R u+w ${base}/mindspore/lite/examples/export_models/mindir
+ cp ${models_path}/$1_train.mindir ${base}/mindspore/lite/examples/export_models/mindir/ || exit 1
+ cp ${models_path}/$1_fwd.mindir ${base}/mindspore/lite/examples/export_models/mindir/ || exit 1
+ chmod u-w ${base}/mindspore/lite/examples/export_models/mindir/*.mindir
  rm ${base}/mindspore/lite/examples/export_models/train_io/$1_input*.bin
  cp ${base}/trc/system_test/train_io/$1_input*.bin ${base}/mindspore/lite/examples/export_models/train_io
  rm -f ${base}/mindspore/lite/examples/export_models/train_io/$1_output*.bin

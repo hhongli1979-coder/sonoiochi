@@ -32,11 +32,11 @@ if [[ "${no_compile}" != "1" ]]; then
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I arm64  -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/android_aarch64/npu || exit 1
-  cp output/mindspore-lite-${version}-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
+  cp output/mindspore-lite-${version}-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64/npu || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I arm32 -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/android_aarch32/npu || exit 1
-  cp output/mindspore-lite-${version}-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
+  cp output/mindspore-lite-${version}-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32/npu || exit 1
   rm -rf third_party/libjpeg-turbo
   ./build.sh -I x86_64 -j 30 || exit 1
   mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
