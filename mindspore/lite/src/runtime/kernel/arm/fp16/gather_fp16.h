@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GATHER_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GATHER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GATHER_FP16_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GATHER_FP16_H_
 
 #include <arm_neon.h>
 #include <vector>
@@ -34,7 +34,6 @@ class GatherFp16CPUKernel : public InnerKernel {
 
   int Init() override;
   int ReSize() override;
-  int PreProcess() override;
   int Run() override;
   int DoGather(int task_id);
 
@@ -48,4 +47,4 @@ class GatherFp16CPUKernel : public InnerKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GATHER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GATHER_FP16_H_
