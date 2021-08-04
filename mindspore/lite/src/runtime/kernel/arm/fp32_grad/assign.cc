@@ -76,6 +76,7 @@ kernel::InnerKernel *CpuAssignFp32KernelCreator(const std::vector<lite::Tensor *
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new AssignCPUKernel fail!";
     free(opParameter);
+    opParameter = nullptr;
     return nullptr;
   }
   return kernel;

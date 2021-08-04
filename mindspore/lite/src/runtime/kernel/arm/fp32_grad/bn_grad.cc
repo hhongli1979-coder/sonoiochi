@@ -43,7 +43,7 @@ int BNGradCPUKernel::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
   ws_size_ = kWsMultiplier * channels;
-  set_workspace_size(ws_size_ * sizeof(float));
+  set_workspace_size(static_cast<size_t>(ws_size_) * sizeof(float));
   return RET_OK;
 }
 
@@ -169,6 +169,7 @@ kernel::InnerKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new BNGradCPUKernel fail!";
     free(opParameter);
+    opParameter = nullptr;
     return nullptr;
   }
   return kernel;

@@ -34,8 +34,8 @@ class DeConvolutionGradFilterCPUKernel : public InnerKernel {
   int Execute(int task_id);
 
  private:
-  size_t ws_size = 0;
-  const int chunk = 1;
+  int ws_size_ = 0;
+  const int chunk_ = 1;
 };
 }  // namespace mindspore::kernel
 

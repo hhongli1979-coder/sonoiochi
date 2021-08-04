@@ -50,14 +50,14 @@ int DeConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  ws_size = chunk * conv_param->input_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->output_channel_ /
-            conv_param->group_;
+  ws_size_ = chunk_ * conv_param->input_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
+             conv_param->output_channel_ / conv_param->group_;
 
   int m = conv_param->input_channel_ / conv_param->group_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->output_channel_ / conv_param->group_;
-  size_t mat_alloc = MatSizeTotal(n, m, chunk * conv_param->input_w_, conv_param->input_channel_);
+  auto mat_alloc = MatSizeTotal(n, m, chunk_ * conv_param->input_w_, conv_param->input_channel_);
 
-  set_workspace_size((ws_size + mat_alloc) * sizeof(float));
+  set_workspace_size(static_cast<size_t>(ws_size_ + mat_alloc) * sizeof(float));
 
   return RET_OK;
 }
@@ -90,13 +90,13 @@ int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
   const int n = k_h * k_w * out_ch / groups;
 
   float *workspace_temp = reinterpret_cast<float *>(workspace());
-  float *mat_workspace = workspace_temp + ws_size;
+  float *mat_workspace = workspace_temp + ws_size_;
   // zero out pointer
   memset(dw_addr, 0, out_dw->Size());
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
-      for (int ci = 0; ci < in_h; ci += chunk) {
-        int real_chunk = MSMIN(in_h - ci, chunk);
+      for (int ci = 0; ci < in_h; ci += chunk_) {
+        int real_chunk = MSMIN(in_h - ci, chunk_);
         float *mat_a = x_addr + (i * (in_ch * in_h * in_w) + j * (in_ch / groups)) + ci * in_w * in_ch;
         float *mat_b = workspace_temp;
         float *mat_c = dw_addr + j * m;
@@ -141,6 +141,7 @@ kernel::InnerKernel *CpuDeConvGradFilterFp32KernelCreator(const std::vector<lite
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new kernel fail!";
     free(opParameter);
+    opParameter = nullptr;
     return nullptr;
   }
   return kernel;

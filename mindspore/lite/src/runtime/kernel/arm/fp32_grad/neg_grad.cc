@@ -76,6 +76,7 @@ kernel::InnerKernel *CpuNegGradFp32KernelCreator(const std::vector<lite::Tensor 
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new NegGradCPUKernel fail!";
     free(param);
+    param = nullptr;
     return nullptr;
   }
   return kernel;

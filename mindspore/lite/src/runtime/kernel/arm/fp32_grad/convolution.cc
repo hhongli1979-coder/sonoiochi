@@ -186,6 +186,7 @@ kernel::InnerKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tenso
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ConvolutionTrainCPUKernel failed!";
     free(opParameter);
+    opParameter = nullptr;
     return nullptr;
   }
   return kernel;

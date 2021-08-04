@@ -56,7 +56,7 @@ int ConvolutionGradInputCPUKernel::ReSize() {
   int k = conv_param->output_channel_ / conv_param->group_;
   int thread_num = op_parameter_->thread_num_;
   mat_alloc_ = MatSizeTotal(chunk_, n, k, 0);
-  set_workspace_size((ws_size_ + mat_alloc_) * sizeof(float) * thread_num);
+  set_workspace_size(static_cast<size_t>(ws_size_ + mat_alloc_) * sizeof(float) * thread_num);
 
   do_img2col_ = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
                     (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
