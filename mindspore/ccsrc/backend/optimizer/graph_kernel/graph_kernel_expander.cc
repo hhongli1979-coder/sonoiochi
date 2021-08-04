@@ -46,45 +46,50 @@ constexpr size_t kLambWeightInputIdx = 4;
 std::vector<PrimitivePtr> GetExpandOps() {
   std::vector<PrimitivePtr> expand_ops = {
     prim::kPrimAddN,
-    prim::kPrimSquare,
-    prim::kPrimGeLUGrad,
     prim::kPrimAssignAdd,
-    prim::kPrimLayerNorm,
-    prim::kPrimLayerNormGrad,
+    prim::kPrimErfc,
     prim::kPrimExpandDims,
-    prim::kPrimBiasAddGrad,
     prim::kPrimGeLU,
-    prim::kPrimSoftmax,
-    prim::kPrimLogSoftmax,
-    prim::kPrimLogSoftmaxGrad,
+    prim::kPrimGeLUGrad,
+    prim::kPrimSquare,
     prim::kPrimTile,
-    prim::kPrimMatMul,
-    prim::kPrimBatchMatMul,
 #if ENABLE_D
-    prim::kPrimSqrtGrad,
-    prim::kPrimClipByNormNoDivSum,
     prim::kLambApplyOptimizerAssign,
     prim::kLambApplyWeightAssign,
+    prim::kPrimClipByNormNoDivSum,
+    prim::kPrimSqrtGrad,
     prim::kSoftmaxGradExt,
-    prim::kSquareSumV1,
     prim::kFusedMulAdd,
 #elif ENABLE_GPU
+    prim::kPrimBatchMatMul,
     prim::kPrimBiasAdd,
-    prim::kPrimFusedAdam,
-    prim::kPrimFusedAdamWeightDecay,
-    prim::kPrimReduceMean,
-    prim::kPrimMaximumGrad,
-    prim::kPrimMinimumGrad,
+    prim::kPrimBiasAddGrad,
     prim::kPrimDropout,
     prim::kPrimDropoutGrad,
+    prim::kPrimFusedAdam,
+    prim::kPrimFusedAdamWeightDecay,
+    prim::kPrimMaximumGrad,
+    prim::kPrimMinimumGrad,
+    prim::kPrimLayerNorm,
+    prim::kPrimLayerNormGrad,
+    prim::kPrimLogSoftmax,
+    prim::kPrimLogSoftmaxGrad,
+    prim::kPrimMatMul,
+    prim::kPrimReduceMean,
     prim::kPrimRelu,
     prim::kPrimReluGrad,
     prim::kPrimSigmoid,
     prim::kPrimSigmoidGrad,
     prim::kPrimSigmoidCrossEntropyWithLogits,
     prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
+    prim::kPrimSoftmax,
     prim::kPrimSoftmaxCrossEntropyWithLogits,
+    prim::kPrimSquaredDifference,
     prim::kPrimSqueeze,
+    prim::kPrimEqualCount,
+    prim::kPrimSquareSumAll,
+    prim::kPrimIdentityMath,
+    prim::kPrimOnesLike,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
@@ -123,29 +128,6 @@ FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   }
   // decode json to func_graph.
   return JsonDescToAnf(kernel_desc_str);
-}
-
-void DefaultExpander::EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
-  const auto &ori_parameter = func_graph->parameters();
-  auto todos = TopoSort(func_graph->get_return());
-  std::set<AnfNodePtr> used_param;
-  for (auto node : todos) {
-    if (node->isa<Parameter>()) {
-      used_param.insert(node);
-    }
-  }
-  if (used_param.size() == ori_parameter.size()) {
-    return;
-  }
-  AnfNodePtrList new_parameter, new_inputs;
-  for (size_t i = 0; i < ori_parameter.size(); ++i) {
-    if (used_param.count(ori_parameter[i])) {
-      new_parameter.push_back(ori_parameter[i]);
-      new_inputs.push_back((*inputs)[i]);
-    }
-  }
-  func_graph->set_parameters(new_parameter);
-  *inputs = std::move(new_inputs);
 }
 
 AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {

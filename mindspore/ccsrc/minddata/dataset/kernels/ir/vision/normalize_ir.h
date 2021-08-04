@@ -37,7 +37,7 @@ constexpr char kNormalizeOperation[] = "Normalize";
 
 class NormalizeOperation : public TensorOperation {
  public:
-  NormalizeOperation(std::vector<float> mean, std::vector<float> std);
+  NormalizeOperation(const std::vector<float> &mean, const std::vector<float> &std);
 
   ~NormalizeOperation();
 
@@ -48,6 +48,8 @@ class NormalizeOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<float> mean_;

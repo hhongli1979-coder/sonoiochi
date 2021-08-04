@@ -29,6 +29,11 @@
 namespace mindspore {
 namespace lite {
 namespace converter {
+namespace {
+constexpr int kBase = 10;
+constexpr int kQuantBitNumInt16 = 16;
+constexpr int kPathLengthUpperLimit = 1024;
+}  // namespace
 Flags::Flags() {
   AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX", "");
   AddFlag(&Flags::modelFile, "modelFile",
@@ -129,7 +134,7 @@ int Flags::InitFmk() {
 
 bool Flags::IsValidNum(const std::string &str, int *num) {
   char *ptr = nullptr;
-  *num = strtol(str.c_str(), &ptr, 10);
+  *num = strtol(str.c_str(), &ptr, kBase);
   return ptr == (str.c_str() + str.size());
 }
 
@@ -154,7 +159,7 @@ int Flags::QuantParamInputCheck() {
     std::cerr << "bitNum should be a valid number." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
-  if (this->bitNum <= 0 || this->bitNum > 16) {
+  if (this->bitNum <= 0 || this->bitNum > kQuantBitNumInt16) {
     std::cerr << "bitNum should be greater than zero and lesser than 16 currently." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
@@ -207,10 +212,10 @@ int Flags::InitTrainModel() {
 int Flags::InitInTensorShape() {
   std::string content = this->inTensorShape;
   std::vector<int64_t> shape;
-  auto shape_strs = StringSplit(content, std::string(";"));
+  auto shape_strs = StrSplit(content, std::string(";"));
   for (const auto &shape_str : shape_strs) {
     shape.clear();
-    auto string_split = StringSplit(shape_str, std::string(":"));
+    auto string_split = StrSplit(shape_str, std::string(":"));
     auto name = string_split[0];
     if (name.empty()) {
       MS_LOG(ERROR) << "input tensor name is empty";
@@ -219,7 +224,7 @@ int Flags::InitInTensorShape() {
     if (dim_strs.empty()) {
       MS_LOG(ERROR) << "input tensor dim string is empty";
     }
-    auto dims = StringSplit(dim_strs, std::string(","));
+    auto dims = StrSplit(dim_strs, std::string(","));
     if (dims.empty()) {
       MS_LOG(ERROR) << "input tensor dim is empty";
     }
@@ -424,7 +429,7 @@ std::string GetStrFromConfigFile(const std::string &file, const std::string &tar
   }
 
 #ifdef _WIN32
-  char *real_path = _fullpath(resolved_path.get(), file.c_str(), 1024);
+  char *real_path = _fullpath(resolved_path.get(), file.c_str(), kPathLengthUpperLimit);
 #else
   char *real_path = realpath(file.c_str(), resolved_path.get());
 #endif
@@ -482,7 +487,6 @@ std::vector<std::string> SplitStringToVector(const std::string &raw_str, const c
   }
   return res;
 }
-
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore

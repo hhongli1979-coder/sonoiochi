@@ -9,7 +9,7 @@ from train_utils import saveInOut, TrainWrap
 from mindspore import Tensor
 
 
-batch = 2
+batch = 8
 class GlobalAvgPooling(nn.Cell):
     """
     Global avg pooling definition.

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@
 #include "utils/overload.h"
 #include "./securec.h"
 #ifdef USE_GLOG
+#define GLOG_NO_ABBREVIATED_SEVERITIES
 #define google mindspore_private
 #include "glog/logging.h"
 #undef google
@@ -224,11 +225,34 @@ class LogWriter {
     }                                                                \
   } while (0)
 
+#define MS_EXCEPTION_IF_ZERO(name, value)                   \
+  do {                                                      \
+    if (value == 0) {                                       \
+      MS_LOG(EXCEPTION) << ": The " << name << " is zero."; \
+    }                                                       \
+  } while (0)
+
 #define MS_ERROR_IF_NULL(ptr)                                    \
   do {                                                           \
     if ((ptr) == nullptr) {                                      \
       MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
       return false;                                              \
+    }                                                            \
+  } while (0)
+
+#define MS_ERROR_IF_NULL_W_RET_VAL(ptr, val)                     \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return val;                                                \
+    }                                                            \
+  } while (0)
+
+#define MS_ERROR_IF_NULL_WO_RET_VAL(ptr)                         \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return;                                                    \
     }                                                            \
   } while (0)
 

@@ -211,8 +211,15 @@ int Convolution1x1Int8CPUKernel::InitBiasByzp(const void *src_weight, int input_
 int Convolution1x1Int8CPUKernel::InitWeightBias() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = filter_tensor->Channel();
+  if (input_channel < 0) {
+    MS_LOG(ERROR) << "get channel from filter_tensor failed.";
+    return RET_ERROR;
+  }
   auto output_channel = filter_tensor->Batch();
-
+  if (output_channel < 0) {
+    MS_LOG(ERROR) << "get batch from filter_tensor failed.";
+    return RET_ERROR;
+  }
   /* weight */
   size_t size = support_optimize_ ? UP_ROUND(input_channel, C4NUM) * UP_ROUND(output_channel, C16NUM) * sizeof(int8_t)
                                   : UP_ROUND(input_channel, C16NUM) * UP_ROUND(output_channel, C4NUM) * sizeof(int8_t);
@@ -248,7 +255,15 @@ int Convolution1x1Int8CPUKernel::InitWeightBias() {
 int Convolution1x1Int8CPUKernel::InitWeightBiasArm32() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = filter_tensor->Channel();
+  if (input_channel < 0) {
+    MS_LOG(ERROR) << "get channel from filter_tensor failed.";
+    return RET_ERROR;
+  }
   auto output_channel = filter_tensor->Batch();
+  if (output_channel < 0) {
+    MS_LOG(ERROR) << "get batch from filter_tensor failed.";
+    return RET_ERROR;
+  }
 
   /* weight */
   size_t size = UP_ROUND(input_channel, C16NUM) * UP_ROUND(output_channel, C2NUM) * sizeof(int8_t);
@@ -371,9 +386,13 @@ int Convolution1x1Int8CPUKernel::InitParam() {
 int Convolution1x1Int8CPUKernel::ReSize() {
   FreeResizeBuf();
 
-  ConvolutionBaseCPUKernel::Init();
+  int error_code = ConvolutionBaseCPUKernel::Init();
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Convolution base init failed.";
+    return error_code;
+  }
 
-  int error_code = InitParam();
+  error_code = InitParam();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution base init failed.";
     return error_code;
@@ -494,7 +513,7 @@ int Convolution1x1Int8CPUKernel::RunArmOc(int task_id) {
   return RET_OK;
 }
 
-int Convolution1x1Int8CPUKernel::OcOptPre(int task_id) {
+int Convolution1x1Int8CPUKernel::OcOptPre(int task_id) const {
   int cur_stride = thread_stride_hw_ * C4NUM;
   int res_stride = matmul_param_->row_ - task_id * thread_stride_hw_ * C4NUM;
   int cur_hw = MSMIN(cur_stride, res_stride);

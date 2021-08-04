@@ -141,14 +141,8 @@ FusionType GetFusionTypeByName(const std::string &name) {
   return iter->first;
 }
 
-void KernelMeta::Initialize(int pid) {
-  if (pid == -1) {
-    kernel_meta_path_ = std::string(kGpuKernelMeta) + "_" + std::to_string(getpid()) + "/";
-  } else {
-    kernel_meta_path_ = std::string(kGpuKernelMeta) + "_" + std::to_string(pid) + "/";
-  }
-  // remove old kernel cache
-  RemoveKernelCache();
+void KernelMeta::Initialize() {
+  kernel_meta_path_ = std::string(kGpuKernelMeta) + "/";
 
 #if defined(_WIN32) || defined(_WIN64)
   auto ret = mkdir(kernel_meta_path_.c_str());
@@ -159,21 +153,6 @@ void KernelMeta::Initialize(int pid) {
     MS_LOG(INFO) << "kernel dir [" << kernel_meta_path_ << "], will be created later";
   }
   initialized_ = true;
-}
-
-void KernelMeta::RemoveKernelCache() {
-  DIR *dir = opendir(kernel_meta_path_.c_str());
-  if (dir == nullptr) {
-    return;
-  }
-  struct dirent *entry;
-  while ((entry = readdir(dir)) != nullptr) {
-    std::string kernel_file = entry->d_name;
-    std::string kernel_file_realpath = kernel_meta_path_ + kernel_file;
-    (void)remove(kernel_file_realpath.c_str());
-  }
-  (void)closedir(dir);
-  (void)rmdir(kernel_meta_path_.c_str());
 }
 
 std::string KernelMeta::Search(const std::string &kernel_name) const {
@@ -227,7 +206,7 @@ KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &pro
     KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
     // just a tmp solution.
     if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
-      MS_LOG(DEBUG) << "Read cache json and bin file failed[" << kernel_json << "].";
+      MS_LOG(ERROR) << "Read cache json and bin file failed[" << kernel_json << "].";
       return nullptr;
     } else {
       return kernel_pack;
@@ -250,7 +229,7 @@ KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &pro
   (void)kernel_json.append(kernel_name).append(kJsonSuffix);
   KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
   if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
-    MS_LOG(DEBUG) << "Read json and bin file failed[" << kernel_json << "].";
+    MS_LOG(ERROR) << "Read json and bin file failed[" << kernel_json << "].";
     return nullptr;
   }
 
@@ -585,7 +564,6 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     auto const &input = input_list[i];
     MS_EXCEPTION_IF_NULL(input);
     bool found = false;
-    // using NodeUsersMap = std::unordered_map<AnfNodePtr, std::set<std::pair<AnfNodePtr, int>>>;
     auto mng = input->func_graph()->manager();
     MS_EXCEPTION_IF_NULL(mng);
     const NodeUsersMap &users = mng->node_users();
@@ -617,7 +595,7 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
           int accum_idx = 0;
           size_t dyn_i = 0;
           for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
-            accum_idx += dyn_input_sizes[dyn_i];
+            accum_idx += LongToInt(dyn_input_sizes[dyn_i]);
             if (used_as_idx < accum_idx) {
               input_index.push_back(std::make_pair(
                 anf_node, std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - dyn_input_sizes[dyn_i])))));
@@ -960,10 +938,10 @@ size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int
                    const std::vector<int64_t> &stop) {
   for (size_t i = 0; i < start.size(); ++i) {
     if (stop[i] - start[i] != 1) {
-      return (stop[i] - start[i]) * dim_offset[i];
+      return SizetMulWithOverflowCheck(LongToSize(stop[i] - start[i]), LongToSize(dim_offset[i]));
     }
   }
-  return dim_offset[start.size() - 1];
+  return LongToSize(dim_offset[start.size() - 1]);
 }
 
 std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape) {
@@ -982,7 +960,7 @@ size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &
   size_t size = start.size();
   size_t offset = 0;
   for (size_t i = 0; i < size; ++i) {
-    offset += dim_offset[i] * start[i];
+    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), start[i]);
     if (stop[i] - start[i] != 1) {
       break;
     }

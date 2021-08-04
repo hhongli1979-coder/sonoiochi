@@ -26,6 +26,9 @@ int PoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   }
 
   const TensorC *input = inputs[0];
+  if (input->format_ != Format_NHWC) {
+    return NNACL_FORMAT_ERROR;
+  }
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
   PoolingParameter *param = (PoolingParameter *)parameter;
@@ -41,8 +44,8 @@ int PoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   int window_h = param->window_h_;
   int window_w = param->window_w_;
   if (param->global_) {
-    window_h = input_h;
-    window_w = input_w;
+    param->window_h_ = window_h = input_h;
+    param->window_w_ = window_w = input_w;
   }
   int output_h = 0;
   int output_w = 0;

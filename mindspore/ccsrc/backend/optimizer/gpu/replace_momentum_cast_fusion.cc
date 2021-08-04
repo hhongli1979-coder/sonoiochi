@@ -14,11 +14,6 @@
  * limitations under the License.
  */
 #include "backend/optimizer/gpu/replace_momentum_cast_fusion.h"
-
-#include <memory>
-#include <vector>
-#include <string>
-
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
@@ -33,10 +28,9 @@ const BaseRef ReplaceMomentumCastFusion::DefinePattern() const {
 }
 
 const AnfNodePtr ReplaceMomentumCastFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                    const EquivPtr &equiv) const {
+                                                    const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(equiv);
 
   auto grad_cast = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), kGradIndex);
   MS_EXCEPTION_IF_NULL(grad_cast);

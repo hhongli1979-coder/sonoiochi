@@ -28,7 +28,7 @@ namespace dataset {
 namespace vision {
 #ifndef ENABLE_ANDROID
 // SoftDvppDecodeResizeJpegOperation
-SoftDvppDecodeResizeJpegOperation::SoftDvppDecodeResizeJpegOperation(std::vector<int32_t> size) : size_(size) {}
+SoftDvppDecodeResizeJpegOperation::SoftDvppDecodeResizeJpegOperation(const std::vector<int32_t> &size) : size_(size) {}
 
 SoftDvppDecodeResizeJpegOperation::~SoftDvppDecodeResizeJpegOperation() = default;
 
@@ -71,6 +71,15 @@ Status SoftDvppDecodeResizeJpegOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
   return Status::OK();
 }
+
+Status SoftDvppDecodeResizeJpegOperation::from_json(nlohmann::json op_params,
+                                                    std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("size") != op_params.end(), "Fail to find size");
+  std::vector<int32_t> size = op_params["size"];
+  *operation = std::make_shared<vision::SoftDvppDecodeResizeJpegOperation>(size);
+  return Status::OK();
+}
+
 #endif
 }  // namespace vision
 }  // namespace dataset

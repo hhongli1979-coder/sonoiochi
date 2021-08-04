@@ -23,8 +23,8 @@ namespace mindspore {
 namespace fl {
 namespace server {
 void DistributedMetadataStore::Initialize(const std::shared_ptr<ps::core::ServerNode> &server_node) {
-  server_node_ = server_node;
   MS_EXCEPTION_IF_NULL(server_node);
+  server_node_ = server_node;
   local_rank_ = server_node_->rank_id();
   server_num_ = ps::PSContext::instance()->initial_server_num();
   InitHashRing();
@@ -32,8 +32,8 @@ void DistributedMetadataStore::Initialize(const std::shared_ptr<ps::core::Server
 }
 
 void DistributedMetadataStore::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
+  MS_EXCEPTION_IF_NULL(communicator);
   communicator_ = communicator;
-  MS_EXCEPTION_IF_NULL(communicator_);
   communicator_->RegisterMsgCallBack(
     "updateMetadata", std::bind(&DistributedMetadataStore::HandleUpdateMetadataRequest, this, std::placeholders::_1));
   communicator_->RegisterMsgCallBack(
@@ -104,11 +104,12 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
                                       &update_meta_rsp_msg)) {
       MS_LOG(ERROR) << "Sending updating metadata message to server " << stored_rank << " failed.";
       if (reason != nullptr) {
-        *reason = "Send to rank " + std::to_string(stored_rank) + " failed. " + kNetworkError;
+        *reason = kNetworkError;
       }
       return false;
     }
 
+    MS_ERROR_IF_NULL_W_RET_VAL(update_meta_rsp_msg, false);
     std::string update_meta_rsp =
       std::string(reinterpret_cast<char *>(update_meta_rsp_msg->data()), update_meta_rsp_msg->size());
     if (update_meta_rsp != kSuccess) {
@@ -141,6 +142,8 @@ PBMetadata DistributedMetadataStore::GetMetadata(const std::string &name) {
       MS_LOG(ERROR) << "Sending getting metadata message to server " << stored_rank << " failed.";
       return get_metadata_rsp;
     }
+
+    MS_ERROR_IF_NULL_W_RET_VAL(get_meta_rsp_msg, get_metadata_rsp);
     (void)get_metadata_rsp.ParseFromArray(get_meta_rsp_msg->data(), SizeToInt(get_meta_rsp_msg->size()));
     return get_metadata_rsp;
   }
@@ -178,11 +181,7 @@ void DistributedMetadataStore::InitHashRing() {
 }
 
 void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    MS_LOG(ERROR) << "Message is nullptr.";
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
   PBMetadataWithName meta_with_name;
   (void)meta_with_name.ParseFromArray(message->data(), SizeToInt(message->len()));
   const std::string &name = meta_with_name.name();
@@ -195,30 +194,40 @@ void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr
   } else {
     update_meta_rsp_msg = "Success";
   }
-  (void)communicator_->SendResponse(update_meta_rsp_msg.data(), update_meta_rsp_msg.size(), message);
+  if (!communicator_->SendResponse(update_meta_rsp_msg.data(), update_meta_rsp_msg.size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
   return;
 }
 
 void DistributedMetadataStore::HandleGetMetadataRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    MS_LOG(ERROR) << "Message is nullptr.";
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
   GetMetadataRequest get_metadata_req;
   (void)get_metadata_req.ParseFromArray(message->data(), message->len());
   const std::string &name = get_metadata_req.name();
   MS_LOG(INFO) << "Getting metadata for " << name;
 
   std::unique_lock<std::mutex> lock(mutex_[name]);
+  if (metadata_.count(name) == 0) {
+    MS_LOG(ERROR) << "The metadata of " << name << " is not registered.";
+    return;
+  }
   PBMetadata stored_meta = metadata_[name];
   std::string getting_meta_rsp_msg = stored_meta.SerializeAsString();
-  (void)communicator_->SendResponse(getting_meta_rsp_msg.data(), getting_meta_rsp_msg.size(), message);
+  if (!communicator_->SendResponse(getting_meta_rsp_msg.data(), getting_meta_rsp_msg.size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
   return;
 }
 
 bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const PBMetadata &meta) {
   std::unique_lock<std::mutex> lock(mutex_[name]);
+  if (metadata_.count(name) == 0) {
+    MS_LOG(ERROR) << "The metadata of " << name << " is not registered.";
+    return false;
+  }
   if (meta.has_device_meta()) {
     auto &fl_id_to_meta_map = *metadata_[name].mutable_device_metas()->mutable_fl_id_to_meta();
     auto &device_meta_fl_id = meta.device_meta().fl_id();
@@ -289,8 +298,8 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
   } else if (meta.has_one_client_noises()) {
     auto &client_noises = *metadata_[name].mutable_client_noises();
     if (client_noises.has_one_client_noises()) {
-      MS_LOG(ERROR) << "Leader server updating value for " << name
-                    << " failed: The Protobuffer of this value already exists.";
+      MS_LOG(WARNING) << "Leader server updating value for " << name
+                      << " failed: The Protobuffer of this value already exists.";
       client_noises.Clear();
     }
     client_noises.mutable_one_client_noises()->MergeFrom(meta.one_client_noises());

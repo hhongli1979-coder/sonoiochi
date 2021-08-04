@@ -32,6 +32,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+TcpConnection::~TcpConnection() { bufferevent_free(buffer_event_); }
 void TcpConnection::InitConnection(const messageReceive &callback) { tcp_message_handler_.SetCallback(callback); }
 
 void TcpConnection::OnReadHandler(const void *buffer, size_t num) { tcp_message_handler_.ReceiveMessage(buffer, num); }
@@ -307,7 +308,7 @@ void TcpServer::ListenerCallback(struct evconnlistener *, evutil_socket_t fd, st
 
     // 2. Parse the server password.
     std::string server_password = CommUtil::ParseConfig(*(server->config_), kServerPassword);
-    if (!server_password.empty()) {
+    if (server_password.empty()) {
       MS_LOG(EXCEPTION) << "The key:" << kServerPassword << "'s value is empty.";
     }
 
@@ -432,12 +433,10 @@ void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void
     }
     // Free connection structures
     srv->RemoveConnection(conn->GetFd());
-    bufferevent_free(bev);
   } else if (events & BEV_EVENT_ERROR) {
     MS_LOG(WARNING) << "Event buffer remain data: " << remain;
     // Free connection structures
     srv->RemoveConnection(conn->GetFd());
-    bufferevent_free(bev);
 
     // Notify about disconnection
     if (srv->client_disconnection_) {

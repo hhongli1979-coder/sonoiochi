@@ -54,6 +54,7 @@ class KernelBuildClient {
   constexpr inline static auto kFinish = "FINISH";
   constexpr inline static auto kAkgStart = "AKG/START";
   constexpr inline static auto kAkgData = "AKG/DATA";
+  constexpr inline static auto kAkgAttr = "AKG/ATTR";
   constexpr inline static auto kAkgWait = "AKG/WAIT";
   // Receive the response from server
   constexpr inline static auto kAck = "ACK";
@@ -65,8 +66,6 @@ class KernelBuildClient {
   constexpr inline static auto kLF = "[LF]";
   constexpr inline static auto kCR = "[CR]";
   constexpr inline static auto kSP = "[SP]";
-
-  constexpr inline static unsigned int kTimeOutSeconds = 350;
 
   virtual std::string GetEnv() = 0;
   virtual std::string GetScript() = 0;
@@ -129,6 +128,7 @@ class KernelBuildClient {
 
   // Run AKG building.
   bool AkgStart(int process_num, int wait_time);
+  bool AkgSendAttr(const std::string &attr);
   bool AkgSendData(const std::vector<std::string> &jsons);
   bool AkgWait();
 

@@ -29,6 +29,9 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Gather;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kSecondInput = 2;
+}
 GatherFp16CPUKernel::~GatherFp16CPUKernel() {
   if (input_data_) {
     ms_context_->allocator->Free(input_data_);
@@ -37,14 +40,19 @@ GatherFp16CPUKernel::~GatherFp16CPUKernel() {
 }
 
 int GatherFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 3);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto input_tensor = in_tensors_.at(0);
+  MS_ASSERT(input_tensor != nullptr);
   if (input_tensor->data_type() == kNumberTypeFloat32 && input_tensor->data_c() != nullptr) {
     const_input_ = true;
     input_data_ =
       reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
     Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
   }
-  (reinterpret_cast<GatherParameter *>(op_parameter_))->axis_ = *(reinterpret_cast<int *>(in_tensors_.at(2)->data_c()));
+  MS_ASSERT(in_tensors_.at(kSecondInput)->data_c() != nullptr);
+  (reinterpret_cast<GatherParameter *>(op_parameter_))->axis_ =
+    *(reinterpret_cast<int *>(in_tensors_.at(kSecondInput)->data_c()));
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -114,6 +122,8 @@ int GatherFp16CPUKernel::DoGather(int task_id) {
     return RET_ERROR;
   }
   int8_t *int8_out = reinterpret_cast<int8_t *>(out_tensor->data_c());
+  MS_ASSERT(int8_in != nullptr);
+  MS_ASSERT(int8_out != nullptr);
   int data_size = lite::DataTypeSize(kNumberTypeFloat16);
   int8_in += thread_stride * limit * inner_size * data_size;
   int8_out += thread_stride * indices_element_size * inner_size * data_size;
@@ -130,28 +140,8 @@ int GatherRunFp16(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   return error_code;
 }
 
-int GatherFp16CPUKernel::Run() {
-  auto indices_tensor = in_tensors_.at(1);
-  int indices_num = indices_tensor->ElementsNum();
-  bool isIndicesInt32 = indices_tensor->data_type() == kNumberTypeInt32;
-  int ret = AssignIndicesData(isIndicesInt32, indices_num, indices_tensor);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "AssignIndicesData failed, error_code[" << ret << "]";
-    return ret;
-  }
-  if (!const_input_) {
-    auto input_tensor = in_tensors_.at(0);
-    if (input_tensor->data_type() == kNumberTypeFloat32) {
-      input_data_ =
-        reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
-      Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
-    }
-  }
-  ret = ParallelLaunch(this->ms_context_, GatherRunFp16, this, op_parameter_->thread_num_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Gather function error error_code[" << ret << "]";
-  }
-  if (!isIndicesInt32) {
+void GatherFp16CPUKernel::FreeIndicesData() {
+  if (!is_indices_int32_) {
     ms_context_->allocator->Free(indices_data_);
     indices_data_ = nullptr;
   }
@@ -159,10 +149,41 @@ int GatherFp16CPUKernel::Run() {
     ms_context_->allocator->Free(input_data_);
     input_data_ = nullptr;
   }
+}
+
+int GatherFp16CPUKernel::Run() {
+  auto indices_tensor = in_tensors_.at(1);
+  int indices_num = indices_tensor->ElementsNum();
+  is_indices_int32_ = indices_tensor->data_type() == kNumberTypeInt32;
+  int ret = AssignIndicesData(is_indices_int32_, indices_num, indices_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "AssignIndicesData failed, error_code[" << ret << "]";
+    return ret;
+  }
+  if (!const_input_) {
+    auto input_tensor = in_tensors_.at(0);
+    MS_ASSERT(input_tensor->data_c() != nullptr);
+    if (input_tensor->data_type() == kNumberTypeFloat32) {
+      input_data_ =
+        reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
+      if (input_data_ == nullptr) {
+        MS_LOG(ERROR) << "Malloc data failed";
+        FreeIndicesData();
+        return RET_ERROR;
+      }
+      Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
+    }
+  }
+  ret = ParallelLaunch(this->ms_context_, GatherRunFp16, this, op_parameter_->thread_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Gather function error error_code[" << ret << "]";
+  }
+  FreeIndicesData();
   return ret;
 }
 
 int GatherFp16CPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num, lite::Tensor *indices_tensor) {
+  MS_ASSERT(indices_tensor->data_c() != nullptr);
   if (!isIndicesInt32) {
     if (indices_num >= std::numeric_limits<int>::max() / static_cast<int>(sizeof(int))) {
       MS_LOG(ERROR) << "Input indices_num is invalid, indices_num: " << indices_num;
@@ -175,18 +196,20 @@ int GatherFp16CPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num,
     }
     if (indices_tensor->data_type() == kNumberTypeInt64) {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->data_c())[i];
       }
     } else if (indices_tensor->data_type() == kNumberTypeFloat16) {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<float16_t *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = reinterpret_cast<float16_t *>(indices_tensor->data_c())[i];
       }
     } else {
       MS_LOG(ERROR) << "The data type of indices tensor is wrong";
+      ms_context_->allocator->Free(indices_data_);
+      indices_data_ = nullptr;
       return RET_ERROR;
     }
   } else {
-    indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->MutableData());
+    indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->data_c());
   }
   return RET_OK;
 }

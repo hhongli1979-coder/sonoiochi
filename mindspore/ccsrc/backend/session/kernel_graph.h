@@ -319,10 +319,10 @@ class KernelGraph : public FuncGraph {
   void InsertToSendRecvPair(const CNodePtr &allreduce, const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
     allreduce_to_send_recv_pairs_[allreduce] = send_recv_pair;
   }
-  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_from_send_recv_pairs() {
+  const std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_from_send_recv_pairs() const {
     return allreduce_from_send_recv_pairs_;
   }
-  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_to_send_recv_pairs() {
+  const std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_to_send_recv_pairs() const {
     return allreduce_to_send_recv_pairs_;
   }
 
@@ -340,6 +340,10 @@ class KernelGraph : public FuncGraph {
   bool is_all_nop_node() const { return is_all_nop_node_; }
   void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
   std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_map() { return graph_output_to_front_node_map_; }
+
+  // The interface to set/get the graph GIL flag.
+  void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
+  bool is_need_gil() { return is_need_gil_; }
 
  private:
   // remove value node form graph
@@ -446,6 +450,9 @@ class KernelGraph : public FuncGraph {
 
   // If all the nodes of graph is the nop node.
   bool is_all_nop_node_{false};
+
+  // Indicate whether the kernels in the graphs acquire Python GIL.
+  bool is_need_gil_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

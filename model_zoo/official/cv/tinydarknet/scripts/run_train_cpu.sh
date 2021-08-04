@@ -49,7 +49,7 @@ rm -rf ./train_cpu
 mkdir ./train_cpu
 cp ./train.py ./train_cpu
 cp -r ./src ./train_cpu
-cp ./*.yaml ./train_cpu
+cp -r ./config ./train_cpu
 echo "start training for device CPU"
 cd ./train_cpu || exit
 env > env.log

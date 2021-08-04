@@ -29,6 +29,7 @@
 #include "include/errorcode.h"
 #include "include/lite_utils.h"
 #include "include/ms_tensor.h"
+#include "src/tensor.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
@@ -113,9 +114,9 @@ class MSTensor::Impl {
       return empty;
     }
     auto shape = lite_tensor_->shape();
-    lite_shape.resize(shape.size());
-    std::transform(shape.begin(), shape.end(), lite_shape.begin(), [](int c) { return static_cast<int64_t>(c); });
-    return lite_shape;
+    lite_shape_.resize(shape.size());
+    std::transform(shape.begin(), shape.end(), lite_shape_.begin(), [](int c) { return static_cast<int64_t>(c); });
+    return lite_shape_;
   }
 
   virtual std::shared_ptr<Impl> Clone() const { return nullptr; }
@@ -168,12 +169,6 @@ class MSTensor::Impl {
       MS_LOG(ERROR) << "Invalid tensor.";
       return nullptr;
     }
-
-    if (DataSize() == 0) {
-      MS_LOG(ERROR) << "Invalid data size.";
-      return nullptr;
-    }
-
     return std::shared_ptr<const void>(lite_tensor_->data(), [](const void *) {});
   }
 
@@ -201,6 +196,39 @@ class MSTensor::Impl {
     lite_tensor_->set_data(data);
   }
 
+  virtual std::vector<QuantParam> QuantParams() const {
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return std::vector<QuantParam>{};
+    }
+    auto lite_quant_params = lite_tensor_->quant_params();
+    std::vector<QuantParam> quant_params;
+    for (size_t i = 0; i < lite_quant_params.size(); i++) {
+      QuantParam param;
+      param.bit_num = lite_quant_params[i].bitNum;
+      param.scale = lite_quant_params[i].scale;
+      param.zero_point = lite_quant_params[i].zeroPoint;
+      quant_params.push_back(param);
+    }
+    return quant_params;
+  }
+
+  void SetQuantParams(std::vector<QuantParam> quant_params) {
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return;
+    }
+    std::vector<lite::LiteQuantParam> lite_quant_params;
+    for (size_t i = 0; i < quant_params.size(); i++) {
+      lite::LiteQuantParam lite_arg;
+      lite_arg.bitNum = quant_params[i].bit_num;
+      lite_arg.scale = quant_params[i].scale;
+      lite_arg.zeroPoint = quant_params[i].zero_point;
+      lite_quant_params.push_back(lite_arg);
+    }
+    lite_tensor_->set_quant_params(lite_quant_params);
+  }
+
   virtual bool IsDevice() const { return false; }
 
   tensor::MSTensor *lite_tensor() const { return lite_tensor_; }
@@ -221,7 +249,7 @@ class MSTensor::Impl {
  private:
   tensor::MSTensor *lite_tensor_ = nullptr;
   std::string tensor_name_ = "";
-  mutable std::vector<int64_t> lite_shape;
+  mutable std::vector<int64_t> lite_shape_;
   bool own_data_ = false;
   bool from_session_ = false;
 };

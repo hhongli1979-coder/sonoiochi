@@ -29,6 +29,8 @@ void CollectiveOpsImpl::Initialize(const std::shared_ptr<ps::core::ServerNode> &
 
 template <typename T>
 bool CollectiveOpsImpl::RingAllReduce(const void *sendbuff, void *recvbuff, size_t count) {
+  MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(recvbuff, false);
   int ret = memcpy_s(recvbuff, count * sizeof(T), sendbuff, count * sizeof(T));
   if (ret != 0) {
     MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
@@ -62,6 +64,7 @@ bool CollectiveOpsImpl::RingAllReduce(const void *sendbuff, void *recvbuff, size
   // Ring ReduceScatter.
   MS_LOG(DEBUG) << "Start Ring ReduceScatter.";
   std::unique_ptr<T[]> tmp_recv_chunk = std::make_unique<T[]>(chunk_sizes[0]);
+  MS_EXCEPTION_IF_NULL(tmp_recv_chunk);
   for (size_t i = 0; i < rank_size - 1; i++) {
     // Step 1: Async send data to next rank.
     size_t send_chunk_index = (local_rank_ - i + rank_size) % rank_size;
@@ -134,6 +137,8 @@ bool CollectiveOpsImpl::RingAllReduce(const void *sendbuff, void *recvbuff, size
 
 template <typename T>
 bool CollectiveOpsImpl::ReduceBroadcastAllReduce(const void *sendbuff, void *recvbuff, size_t count) {
+  MS_ERROR_IF_NULL_W_RET_VAL(recvbuff, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
   uint32_t rank_size = server_num_;
   MS_LOG(DEBUG) << "Reduce Broadcast AllReduce rank_size:" << rank_size << ", local_rank_:" << local_rank_
                 << ", count:" << count;
@@ -147,6 +152,7 @@ bool CollectiveOpsImpl::ReduceBroadcastAllReduce(const void *sendbuff, void *rec
   MS_LOG(DEBUG) << "Start Reduce to rank 0 process.";
   if (local_rank_ == 0) {
     std::unique_ptr<T[]> tmp_recv_buff = std::make_unique<T[]>(count);
+    MS_EXCEPTION_IF_NULL(tmp_recv_buff);
     for (uint32_t i = 1; i < rank_size; i++) {
       std::shared_ptr<std::vector<unsigned char>> recv_str;
       MS_LOG(DEBUG) << "Reduce rank 0 receive from rank " << i;
@@ -208,11 +214,8 @@ template <typename T>
 bool CollectiveOpsImpl::AllReduce(const void *sendbuff, void *recvbuff, size_t count) {
   // The collective communication API does not support calling Send and Recv concurrently with multiple threads;
   std::unique_lock<std::mutex> lock(mtx_);
-  if (sendbuff == nullptr || recvbuff == nullptr) {
-    MS_LOG(ERROR) << "AllReduce sendbuff or recvbuff is nullptr.";
-    return false;
-  }
-
+  MS_ERROR_IF_NULL_W_RET_VAL(recvbuff, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
   uint32_t rank_size = server_num_;
   if (count >= rank_size) {
     return RingAllReduce<T>(sendbuff, recvbuff, count);

@@ -18,7 +18,7 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
-constexpr size_t MAX_READY_ACTOR_NR = 1024;
+constexpr size_t MAX_READY_ACTOR_NR = 4096;
 void ActorWorker::CreateThread(ActorThreadPool *pool) {
   THREAD_RETURN_IF_NULL(pool);
   pool_ = pool;
@@ -26,7 +26,7 @@ void ActorWorker::CreateThread(ActorThreadPool *pool) {
 }
 
 void ActorWorker::RunWithSpin() {
-#ifndef __APPLE__
+#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
   static std::atomic_int index = {0};
   pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
 #endif

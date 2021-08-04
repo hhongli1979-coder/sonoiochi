@@ -18,7 +18,6 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/int8/bias_add_int8.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH;
@@ -58,10 +57,10 @@ int BiasCPUKernel::Run() {
     ms_context_->allocator->Free(tile_bias);
     return RET_ERROR;
   }
-  BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param_);
+  auto ret = BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param_);
   ms_context_->allocator->Free(tile_in);
   ms_context_->allocator->Free(tile_bias);
-  return RET_OK;
+  return ret;
 }
 
 int BiasCPUKernel::Init() {

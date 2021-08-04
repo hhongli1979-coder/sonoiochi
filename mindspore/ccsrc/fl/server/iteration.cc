@@ -63,19 +63,18 @@ void Iteration::InitRounds(const std::vector<std::shared_ptr<ps::core::Communica
     return;
   }
 
-  std::for_each(communicators.begin(), communicators.end(),
-                [&](const std::shared_ptr<ps::core::CommunicatorBase> &communicator) {
-                  for (auto &round : rounds_) {
-                    if (round == nullptr) {
-                      continue;
-                    }
-                    round->Initialize(communicator, timeout_cb, finish_iteration_cb);
-                  }
-                });
+  (void)std::for_each(communicators.begin(), communicators.end(),
+                      [&](const std::shared_ptr<ps::core::CommunicatorBase> &communicator) {
+                        for (auto &round : rounds_) {
+                          MS_EXCEPTION_IF_NULL(round);
+                          round->Initialize(communicator, timeout_cb, finish_iteration_cb);
+                        }
+                      });
 
   // The time window for one iteration, which will be used in some round kernels.
   size_t iteration_time_window = std::accumulate(rounds_.begin(), rounds_.end(), IntToSize(0),
                                                  [](size_t total, const std::shared_ptr<Round> &round) {
+                                                   MS_EXCEPTION_IF_NULL(round);
                                                    return round->check_timeout() ? total + round->time_window() : total;
                                                  });
   LocalMetaStore::GetInstance().put_value(kCtxTotalTimeoutDuration, iteration_time_window);
@@ -90,6 +89,7 @@ void Iteration::MoveToNextIteration(bool is_last_iter_valid, const std::string &
     return;
   }
 
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_node_);
   if (server_node_->rank_id() == kLeaderServerRank) {
     if (!BroadcastPrepareForNextIterRequest(is_last_iter_valid, reason)) {
       MS_LOG(ERROR) << "Broadcast prepare for next iteration request failed.";
@@ -114,10 +114,7 @@ void Iteration::MoveToNextIteration(bool is_last_iter_valid, const std::string &
 
 void Iteration::SetIterationRunning() {
   MS_LOG(INFO) << "Iteration " << iteration_num_ << " start running.";
-  if (server_node_ == nullptr) {
-    MS_LOG(ERROR) << "Server node is empty.";
-    return;
-  }
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_node_);
   if (server_node_->rank_id() == kLeaderServerRank) {
     // This event helps worker/server to be consistent in iteration state.
     server_node_->BroadcastEvent(static_cast<uint32_t>(ps::CustomEvent::kIterationRunning));
@@ -127,10 +124,7 @@ void Iteration::SetIterationRunning() {
 
 void Iteration::SetIterationCompleted() {
   MS_LOG(INFO) << "Iteration " << iteration_num_ << " completes.";
-  if (server_node_ == nullptr) {
-    MS_LOG(ERROR) << "Server node is empty.";
-    return;
-  }
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_node_);
   if (server_node_->rank_id() == kLeaderServerRank) {
     // This event helps worker/server to be consistent in iteration state.
     server_node_->BroadcastEvent(static_cast<uint32_t>(ps::CustomEvent::kIterationCompleted));
@@ -167,6 +161,7 @@ const std::vector<std::shared_ptr<Round>> &Iteration::rounds() const { return ro
 bool Iteration::is_last_iteration_valid() const { return is_last_iteration_valid_; }
 
 bool Iteration::SyncIteration(uint32_t rank) {
+  MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
   SyncIterationRequest sync_iter_req;
   sync_iter_req.set_rank(rank);
 
@@ -176,11 +171,8 @@ bool Iteration::SyncIteration(uint32_t rank) {
     MS_LOG(ERROR) << "Sending synchronizing iteration message to leader server failed.";
     return false;
   }
-  if (sync_iter_rsp_msg == nullptr) {
-    MS_LOG(ERROR) << "Response from server 0 is empty.";
-    return false;
-  }
 
+  MS_ERROR_IF_NULL_W_RET_VAL(sync_iter_rsp_msg, false);
   SyncIterationResponse sync_iter_rsp;
   (void)sync_iter_rsp.ParseFromArray(sync_iter_rsp_msg->data(), SizeToInt(sync_iter_rsp_msg->size()));
   iteration_num_ = sync_iter_rsp.iteration();
@@ -190,10 +182,8 @@ bool Iteration::SyncIteration(uint32_t rank) {
 }
 
 void Iteration::HandleSyncIterationRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    MS_LOG(ERROR) << "Message is nullptr.";
-    return;
-  }
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
 
   SyncIterationRequest sync_iter_req;
   (void)sync_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
@@ -203,7 +193,10 @@ void Iteration::HandleSyncIterationRequest(const std::shared_ptr<ps::core::Messa
   SyncIterationResponse sync_iter_rsp;
   sync_iter_rsp.set_iteration(iteration_num_);
   std::string sync_iter_rsp_msg = sync_iter_rsp.SerializeAsString();
-  (void)communicator_->SendResponse(sync_iter_rsp_msg.data(), sync_iter_rsp_msg.size(), message);
+  if (!communicator_->SendResponse(sync_iter_rsp_msg.data(), sync_iter_rsp_msg.size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
 }
 
 bool Iteration::IsMoveToNextIterRequestReentrant(uint64_t iteration_num) {
@@ -217,6 +210,7 @@ bool Iteration::IsMoveToNextIterRequestReentrant(uint64_t iteration_num) {
 }
 
 bool Iteration::NotifyLeaderMoveToNextIteration(bool is_last_iter_valid, const std::string &reason) {
+  MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
   MS_LOG(INFO) << "Notify leader server to control the cluster to proceed to next iteration.";
   NotifyLeaderMoveToNextIterRequest notify_leader_to_next_iter_req;
   notify_leader_to_next_iter_req.set_rank(server_node_->rank_id());
@@ -232,14 +226,15 @@ bool Iteration::NotifyLeaderMoveToNextIteration(bool is_last_iter_valid, const s
 }
 
 void Iteration::HandleNotifyLeaderMoveToNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
   NotifyLeaderMoveToNextIterResponse notify_leader_to_next_iter_rsp;
   notify_leader_to_next_iter_rsp.set_result("success");
-  (void)communicator_->SendResponse(notify_leader_to_next_iter_rsp.SerializeAsString().data(),
-                                    notify_leader_to_next_iter_rsp.SerializeAsString().size(), message);
+  if (!communicator_->SendResponse(notify_leader_to_next_iter_rsp.SerializeAsString().data(),
+                                   notify_leader_to_next_iter_rsp.SerializeAsString().size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
 
   NotifyLeaderMoveToNextIterRequest notify_leader_to_next_iter_req;
   (void)notify_leader_to_next_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
@@ -269,8 +264,8 @@ void Iteration::HandleNotifyLeaderMoveToNextIterRequest(const std::shared_ptr<ps
 }
 
 bool Iteration::BroadcastPrepareForNextIterRequest(bool is_last_iter_valid, const std::string &reason) {
+  MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
   PrepareForNextIter();
-
   MS_LOG(INFO) << "Notify all follower servers to prepare for next iteration.";
   PrepareForNextIterRequest prepare_next_iter_req;
   prepare_next_iter_req.set_is_last_iter_valid(is_last_iter_valid);
@@ -286,7 +281,7 @@ bool Iteration::BroadcastPrepareForNextIterRequest(bool is_last_iter_valid, cons
   }
 
   // Retry sending to offline servers to notify them to prepare.
-  std::for_each(offline_servers.begin(), offline_servers.end(), [&](uint32_t rank) {
+  (void)std::for_each(offline_servers.begin(), offline_servers.end(), [&](uint32_t rank) {
     // Should avoid endless loop if the server communicator is stopped.
     while (communicator_->running() &&
            !communicator_->SendPbRequest(prepare_next_iter_req, rank, ps::core::TcpUserCommand::kPrepareForNextIter)) {
@@ -301,10 +296,8 @@ bool Iteration::BroadcastPrepareForNextIterRequest(bool is_last_iter_valid, cons
 }
 
 void Iteration::HandlePrepareForNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
   PrepareForNextIterRequest prepare_next_iter_req;
   (void)prepare_next_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
   const auto &reason = prepare_next_iter_req.reason();
@@ -313,8 +306,11 @@ void Iteration::HandlePrepareForNextIterRequest(const std::shared_ptr<ps::core::
 
   PrepareForNextIterResponse prepare_next_iter_rsp;
   prepare_next_iter_rsp.set_result("success");
-  (void)communicator_->SendResponse(prepare_next_iter_rsp.SerializeAsString().data(),
-                                    prepare_next_iter_rsp.SerializeAsString().size(), message);
+  if (!communicator_->SendResponse(prepare_next_iter_rsp.SerializeAsString().data(),
+                                   prepare_next_iter_rsp.SerializeAsString().size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
 }
 
 void Iteration::PrepareForNextIter() {
@@ -323,6 +319,7 @@ void Iteration::PrepareForNextIter() {
 }
 
 bool Iteration::BroadcastMoveToNextIterRequest(bool is_last_iter_valid, const std::string &reason) {
+  MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
   MS_LOG(INFO) << "Notify all follower servers to proceed to next iteration. Set last iteration number "
                << iteration_num_;
   MoveToNextIterRequest proceed_to_next_iter_req;
@@ -341,14 +338,15 @@ bool Iteration::BroadcastMoveToNextIterRequest(bool is_last_iter_valid, const st
 }
 
 void Iteration::HandleMoveToNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
   MoveToNextIterResponse proceed_to_next_iter_rsp;
   proceed_to_next_iter_rsp.set_result("success");
-  (void)communicator_->SendResponse(proceed_to_next_iter_rsp.SerializeAsString().data(),
-                                    proceed_to_next_iter_rsp.SerializeAsString().size(), message);
+  if (!communicator_->SendResponse(proceed_to_next_iter_rsp.SerializeAsString().data(),
+                                   proceed_to_next_iter_rsp.SerializeAsString().size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
 
   MoveToNextIterRequest proceed_to_next_iter_req;
   (void)proceed_to_next_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
@@ -370,21 +368,23 @@ void Iteration::Next(bool is_iteration_valid, const std::string &reason) {
   if (is_iteration_valid) {
     // Store the model which is successfully aggregated for this iteration.
     const auto &model = Executor::GetInstance().GetModel();
-    (void)ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
+    ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
     MS_LOG(INFO) << "Iteration " << iteration_num_ << " is successfully finished.";
   } else {
     // Store last iteration's model because this iteration is considered as invalid.
     const auto &model = ModelStore::GetInstance().GetModelByIterNum(iteration_num_ - 1);
-    (void)ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
+    ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
     MS_LOG(WARNING) << "Iteration " << iteration_num_ << " is invalid. Reason: " << reason;
   }
 
   for (auto &round : rounds_) {
+    MS_ERROR_IF_NULL_WO_RET_VAL(round);
     round->Reset();
   }
 }
 
 bool Iteration::BroadcastEndLastIterRequest(uint64_t last_iter_num) {
+  MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
   MS_LOG(INFO) << "Notify all follower servers to end last iteration.";
   EndLastIterRequest end_last_iter_req;
   end_last_iter_req.set_last_iter_num(last_iter_num);
@@ -400,10 +400,8 @@ bool Iteration::BroadcastEndLastIterRequest(uint64_t last_iter_num) {
 }
 
 void Iteration::HandleEndLastIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  if (message == nullptr) {
-    return;
-  }
-
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
   EndLastIterRequest end_last_iter_req;
   (void)end_last_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
   const auto &last_iter_num = end_last_iter_req.last_iter_num();
@@ -413,8 +411,11 @@ void Iteration::HandleEndLastIterRequest(const std::shared_ptr<ps::core::Message
                          std::to_string(iteration_num_) + ", iteration to be ended is " + std::to_string(last_iter_num);
     EndLastIterResponse end_last_iter_rsp;
     end_last_iter_rsp.set_result(reason);
-    (void)communicator_->SendResponse(end_last_iter_rsp.SerializeAsString().data(),
-                                      end_last_iter_rsp.SerializeAsString().size(), message);
+    if (!communicator_->SendResponse(end_last_iter_rsp.SerializeAsString().data(),
+                                     end_last_iter_rsp.SerializeAsString().size(), message)) {
+      MS_LOG(ERROR) << "Sending response failed.";
+      return;
+    }
     return;
   }
 
@@ -422,8 +423,11 @@ void Iteration::HandleEndLastIterRequest(const std::shared_ptr<ps::core::Message
 
   EndLastIterResponse end_last_iter_rsp;
   end_last_iter_rsp.set_result("success");
-  (void)communicator_->SendResponse(end_last_iter_rsp.SerializeAsString().data(),
-                                    end_last_iter_rsp.SerializeAsString().size(), message);
+  if (!communicator_->SendResponse(end_last_iter_rsp.SerializeAsString().data(),
+                                   end_last_iter_rsp.SerializeAsString().size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
 }
 
 void Iteration::EndLastIter() {
@@ -438,7 +442,9 @@ void Iteration::EndLastIter() {
     ModelStore::GetInstance().Reset();
   }
 
+  std::unique_lock<std::mutex> lock(pinned_mtx_);
   pinned_iter_num_ = 0;
+  lock.unlock();
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   Server::GetInstance().CancelSafeMode();
   SetIterationCompleted();

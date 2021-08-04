@@ -58,8 +58,8 @@ bool IsSerializableBprop(const PrimitivePtr &prim) {
                      [&prim](const PrimitivePtr &serializable_bprop_prim) {
                        auto str1 = prim->name();
                        auto str2 = serializable_bprop_prim->name();
-                       transform(str1.begin(), str1.end(), str1.begin(), ::tolower);
-                       transform(str2.begin(), str2.end(), str2.begin(), ::tolower);
+                       (void)transform(str1.begin(), str1.end(), str1.begin(), ::tolower);
+                       (void)transform(str2.begin(), str2.end(), str2.begin(), ::tolower);
                        return str1 == str2;
                      });
 }
@@ -175,7 +175,7 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim, const pipeline::ResourceB
     func_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   }
   pipeline::ResourceBasePtr res = (resources != nullptr) ? resources : std::make_shared<pipeline::Resource>();
-  parse::ResolveFuncGraph(func_graph, res);
+  (void)parse::ResolveFuncGraph(func_graph, res);
 #ifndef _WIN32
   // Check whether the bprop needs to be exported.
   if (serializable) {
@@ -312,7 +312,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   if (resources != nullptr) {
     auto manager = resources->manager();
     auto &users = manager->node_users()[value_node];
-    for (auto user_iter = users.begin(); user_iter != users.end(); user_iter++) {
+    for (auto user_iter = users.begin(); user_iter != users.end(); ++user_iter) {
       primal_debug_infos.push_back(user_iter->first->debug_info());
     }
   }
@@ -348,7 +348,19 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
                   << current_primal_fg_param_size - bprop_fg_param_size;
     for (auto i = bprop_fg_param_size; i < current_primal_fg_param_size; ++i) {
       const auto &primal_node = current_primal_fg->parameters()[i];
-      auto extra_node = bprop_fg->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), primal_node});
+      AnfNodePtr extra_node;
+      // Simplify zeros_like(primal_node) to U or IO, so extra_node in bprop_fg will not refer to primal_node
+      // as a free variable of primal_graph.
+      // Notes: if the implementation of zeros_like changes, here too.
+      if (HasAbstractUMonad(primal_node)) {
+        extra_node = NewValueNode(kUMonad);
+      } else if (HasAbstractIOMonad(primal_node)) {
+        extra_node = NewValueNode(kIOMonad);
+      } else {
+        MS_EXCEPTION(TypeError) << "Function: " << current_primal_fg->ToString()
+                                << ", has extra parameter which is not UMoand or IOMonad, but: "
+                                << primal_node->DebugString();
+      }
       extra_args.push_back(extra_node);
       MS_LOG(DEBUG) << "Insert to bprop_fg for node: " << primal_node->DebugString();
     }
@@ -444,8 +456,13 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
 
       TraceGuard trace_guard(std::make_shared<TraceGradFprop>(p->debug_info()));
       auto transf_p = outer->add_parameter();
-
-      (void)mng->Replace(p, transf_p);
+      // See also Notes on extra_node of BuildOutput.
+      // Notes: No need to replace p with transf_p as the only use of p is here.
+      // If extra_node in bprop_fg use p as free variable, a replacement of p is required here.
+      // This replacement will make the usage of p in current_primal_fg got replaced with transf_p
+      // of outer. outer will be released after it is being cloned to fprop_fg, so the func_graph_
+      // in transf_p will be nullptr.
+      // So the RULE is DONT tamper the current_primal_fg;
       transf_args->push_back(transf_p);
     }
   }
@@ -476,8 +493,8 @@ void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check
   inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
   constexpr int primitive_size = 1;
   constexpr int brprop_offset_size = 2;
-  inputs.insert(inputs.begin() + primitive_size, bprop_fg->parameters().begin(),
-                bprop_fg->parameters().end() - brprop_offset_size);
+  (void)inputs.insert(inputs.begin() + primitive_size, bprop_fg->parameters().begin(),
+                      bprop_fg->parameters().end() - brprop_offset_size);
   AnfNodePtr params = bprop_fg->NewCNode(inputs);
 
   inputs.clear();

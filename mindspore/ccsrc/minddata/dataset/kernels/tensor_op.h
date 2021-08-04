@@ -136,6 +136,11 @@ constexpr char kComposeOp[] = "Compose";
 constexpr char kRandomSelectSubpolicyOp[] = "RandomSelectSubpolicyOp";
 constexpr char kSentencepieceTokenizerOp[] = "SentencepieceTokenizerOp";
 
+// audio
+constexpr char kAllpassBiquadOp[] = "AllpassBiquadOp";
+constexpr char kBandBiquadOp[] = "BandBiquadOp";
+constexpr char kBandpassBiquadOp[] = "BandpassBiquadOp";
+
 // data
 constexpr char kConcatenateOp[] = "ConcatenateOp";
 constexpr char kDuplicateOp[] = "DuplicateOp";

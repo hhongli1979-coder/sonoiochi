@@ -68,6 +68,10 @@ void GpuDataSaver::ParseEvent(const std::vector<Event> &events) {
   for (auto &device_infos : activity_infos_) {
     // device_infos: <device_id, DeviceActivityInfos>
     for (auto &activity_info : device_infos.second) {
+      if (activity_info.second.count_ == 0) {
+        MS_LOG(ERROR) << "The num of operations can not be 0.";
+        return;
+      }
       // activity_info: <kernel_name, Activity>
       activity_info.second.avg_duration_ = activity_info.second.total_duration_ / activity_info.second.count_;
     }
@@ -234,7 +238,7 @@ void GpuDataSaver::WriteStepTraceAsyncLaunchKernel(const std::string &saver_base
     }
     if (iter_start_op_timestamp->second.size() <= step || fp_op_timestamp->second.size() <= step ||
         iter_end_op_timestamp->second.size() <= step || bp_end_op_timestamp->second.size() <= step) {
-      MS_LOG(ERROR) << "[profiling step trace] the number of fp/bp/iter_end timestamp not enough";
+      MS_LOG(WARNING) << "[profiling step trace] insufficient number of timestamps for fp/bp/iter_end operators.";
       ofs.close();
       return;
     }
@@ -259,7 +263,7 @@ void GpuDataSaver::WriteStepTraceAsyncLaunchKernel(const std::string &saver_base
         }
 
         if (iter_op_timestamp->second.size() <= step) {
-          MS_LOG(ERROR) << "[profiling step trace] the number of communication op timestamp not enough";
+          MS_LOG(WARNING) << "[profiling step trace] insufficient number of timestamps for communication operators.";
           ofs.close();
           return;
         }

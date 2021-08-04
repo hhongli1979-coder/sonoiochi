@@ -28,6 +28,9 @@ constexpr size_t kConvWeightIndex = 2;
 constexpr size_t kConvBiasIndex = 3;
 constexpr size_t kConvNoBiasLen = 3;
 constexpr size_t kConvWithBiasLen = 4;
+constexpr size_t kNumDim1 = 1;
+constexpr size_t kNumDim2 = 2;
+constexpr size_t kDim4D = 4;
 int GetOutChannels(const CNodePtr &conv_node) {
   MS_ASSERT(conv_node != nullptr);
   auto value_node = conv_node->input(0);
@@ -72,7 +75,7 @@ void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weig
   MS_ASSERT(group > 0);
   auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
   auto cin_group = weight_tensor->shape()[0] / group;
-  int area_size = weight_tensor->shape()[1] * weight_tensor->shape()[2];
+  int area_size = weight_tensor->shape()[kNumDim2] * weight_tensor->shape()[kNumDim2];
   for (int k = 0; k < cin_group; ++k) {
     for (int j = 0; j < area_size; j++) {
       for (int i = 0; i < kernel_num; ++i) {
@@ -228,7 +231,7 @@ void ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const te
                                              int kernel_num, const float *trans_scale) const {
   MS_ASSERT(weight_data != nullptr);
   MS_ASSERT(trans_scale != nullptr);
-  if (weight_tensor->shape().size() > 4) {
+  if (weight_tensor->shape().size() > kDim4D) {
     MS_LOG(ERROR) << "weight tensor shape error";
     return;
   }

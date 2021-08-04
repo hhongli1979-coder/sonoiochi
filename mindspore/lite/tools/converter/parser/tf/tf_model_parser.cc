@@ -33,6 +33,7 @@
 #include "tools/converter/parser/tf/functionalize_control_op_pass.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/common/tensor_util.h"
+#include "tools/converter/parser/unify_format.h"
 
 using mindspore::lite::converter::FmkType_TF;
 namespace mindspore {
@@ -575,6 +576,11 @@ FuncGraphPtr TFModelParser::Parse(const converter::ConverterParameters &flag) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(lite::converter::FmkType_TF, false);
+  if (!unify_format->Run(res_graph_)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
+    return nullptr;
+  }
   if ((status = WeightFormatTransform(res_graph_)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -602,8 +608,7 @@ STATUS TFModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {
     auto weight_node = conv_cnode->input(kConvWeightIndex);
     MS_ASSERT(weight_node != nullptr);
     auto tensor_info = opt::GetTensorInfo(weight_node);
-    lite::STATUS status;
-    status = HardCodeTF(conv_cnode, tensor_info, graph);
+    auto status = HardCodeTF(conv_cnode, tensor_info, graph);
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
       return RET_ERROR;
@@ -641,7 +646,6 @@ STATUS TFModelParser::HardCodeTF(const CNodePtr &conv_node, const tensor::Tensor
           prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
           weight_src_format = schema::Format::Format_HWKC;
         }
-
       } else if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion) && !is_depth_wise) {
         prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
         weight_src_format = schema::Format::Format_HWCK;

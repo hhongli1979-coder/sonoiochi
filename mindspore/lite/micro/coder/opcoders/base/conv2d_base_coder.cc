@@ -22,7 +22,9 @@
 #include "coder/log.h"
 #include "src/weight_decoder.h"
 namespace mindspore::lite::micro {
-
+namespace {
+constexpr int kRoundUp = 2;
+}
 Conv2DBaseCoder::~Conv2DBaseCoder() {
   FreeConvQuantParams();
   conv_param_ = nullptr;
@@ -182,7 +184,7 @@ int Conv2DBaseCoder::MallocQuantParam() {
 int Conv2DBaseCoder::SetInputTensorQuantParam() {
   size_t in_arg_num = conv_quant_arg_->input_arg_num_;
   if (in_arg_num == kPerTensor) {
-    QuantArg input_quant_arg = input_tensor_->quant_params().at(0);
+    LiteQuantParam input_quant_arg = input_tensor_->quant_params().at(0);
     conv_quant_arg_->input_quant_args_[0].zp_ = input_quant_arg.zeroPoint;
     conv_quant_arg_->input_quant_args_[0].scale_ = static_cast<float>(input_quant_arg.scale);
     return RET_OK;
@@ -196,11 +198,11 @@ int Conv2DBaseCoder::SetInputTensorQuantParam() {
 int Conv2DBaseCoder::SetFilterTensorQuantParam() {
   size_t weight_arg_num = conv_quant_arg_->filter_arg_num_;
   if (weight_arg_num == kPerTensor) {
-    QuantArg weight_quant_arg = filter_tensor_->quant_params().at(0);
+    LiteQuantParam weight_quant_arg = filter_tensor_->quant_params().at(0);
     conv_quant_arg_->filter_quant_args_[0].zp_ = weight_quant_arg.zeroPoint;
     conv_quant_arg_->filter_quant_args_[0].scale_ = static_cast<float>(weight_quant_arg.scale);
   } else {
-    std::vector<QuantArg> weight_quant_arg = filter_tensor_->quant_params();
+    std::vector<LiteQuantParam> weight_quant_arg = filter_tensor_->quant_params();
     for (int i = 0; i < static_cast<int>(weight_arg_num); ++i) {
       conv_quant_arg_->filter_quant_args_[i].zp_ = weight_quant_arg[i].zeroPoint;
       conv_quant_arg_->filter_quant_args_[i].scale_ = static_cast<float>(weight_quant_arg[i].scale);
@@ -212,7 +214,7 @@ int Conv2DBaseCoder::SetFilterTensorQuantParam() {
 int Conv2DBaseCoder::SetOutputTensorQuantParam() {
   size_t out_arg_num = conv_quant_arg_->output_arg_num_;
   if (out_arg_num == kPerTensor) {
-    QuantArg output_quant_arg = output_tensor_->quant_params().at(0);
+    LiteQuantParam output_quant_arg = output_tensor_->quant_params().at(0);
     conv_quant_arg_->output_quant_args_[0].zp_ = output_quant_arg.zeroPoint;
     conv_quant_arg_->output_quant_args_[0].scale_ = static_cast<float>(output_quant_arg.scale);
   } else {
@@ -290,7 +292,7 @@ void Conv2DBaseCoder::SetRoundingAndMultipilerMode() {
     case 1:
       conv_quant_arg_->round_mode_ = Rounding_Away_from_zero;
       break;
-    case 2:
+    case kRoundUp:
       conv_quant_arg_->round_mode_ = Rounding_Up;
       break;
     default:

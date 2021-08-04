@@ -71,7 +71,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void Init() override;
 
   // The switch actor run when receive the input data.
-  void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context);
+  void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
   // The switch actor run when receive the input control.
   void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context);
   // The switch actor run when receive the input branch id.
@@ -108,7 +108,7 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void SendOutput(OpContext<DeviceTensor> *context);
   // Erase input data and input controls when finish switch launch.
   void EraseInput(OpContext<DeviceTensor> *context);
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *context);
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context);
 
   // Collect all the backend inputs of switch actor.
   void FetchInputNode(const ControlNodeParserPtr &parser);
@@ -171,11 +171,6 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
 
   //  The output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<std::vector<OpDataUniquePtr<DeviceTensor>>> output_data_;
-
-  // Used to indicate that in the control flow, when the input of the call node is a call node, the switch actor
-  // corresponding to the switch node called by the sub call node. At this time, the funcgraph of the input of
-  // the switch actor will return to a partial node or funcgraph.
-  bool is_mulit_call_{false};
 };
 
 using SwitchActorPtr = std::shared_ptr<SwitchActor>;
