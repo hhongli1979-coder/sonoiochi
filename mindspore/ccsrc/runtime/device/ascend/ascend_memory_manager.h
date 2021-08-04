@@ -31,6 +31,7 @@ class AscendMemoryManager : public MemoryManager {
   void ResetDynamicMemory() override;
   void ClearGlobalIdleMem() override;
   void *MallocMemFromMemPool(size_t size) override;
+  void FreeMemFromMemPool(void *device_ptr) override;
   uint64_t GetDeviceMemSize();
   void MallocSomasDynamicMem(const session::KernelGraph *graph) override;
   uint8_t *MallocCommunicationMemFromMemPool(size_t size) override;
@@ -44,7 +45,7 @@ class AscendMemoryManager : public MemoryManager {
 
  private:
   uint8_t *device_mem_pool_base_{nullptr};
-  uint64_t device_mem_pool_size_{0};+-
+  uint64_t device_mem_pool_size_{0};
 
   uint64_t GetDeviceMemSizeFromContext();
 };

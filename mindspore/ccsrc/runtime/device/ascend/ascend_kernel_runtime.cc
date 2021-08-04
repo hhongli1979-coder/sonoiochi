@@ -36,6 +36,7 @@
 #include "backend/session/kernel_build_client.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
+#include "runtime/device/ascend/ascend_memory_copy_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_server.h"
@@ -356,8 +357,7 @@ void AscendKernelRuntime::AssignMemory(session::KernelGraph *graph) {
   if (is_enable_dynamic_mem) {
     // Use the dynamic memory pool.
     InitKernelRefCount(graph);
-    // TODO swap
-    // InitMemorySwapInfo(graph);
+    InitMemorySwapInfo(graph);
     InitKernelOutputAddress(graph);
     InitKernelWorkspaceAddress(graph);
     SaveGraphOutputNode(graph);
@@ -669,12 +669,19 @@ bool AscendKernelRuntime::Run(session::KernelGraph *const graph, bool is_task_si
   const bool run_dynamic_mem_pool = is_enable_dynamic_mem && !is_enable_pynative_infer && !is_pynative_mode;
 
   if (run_dynamic_mem_pool) {
-    auto mem_reuse_iter = mem_reuse_util_map_.find(graph->graph_id());
+    const auto graph_id = graph->graph_id();
+    auto mem_reuse_iter = mem_reuse_util_map_.find(graph_id);
     if (mem_reuse_iter == mem_reuse_util_map_.end()) {
       MS_LOG(EXCEPTION) << "Find memory reuse map failed.";
     }
     mem_reuse_util_ = mem_reuse_iter->second;
     MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+    auto iter = mem_swap_map_.find(graph_id);
+    if (iter == mem_swap_map_.end()) {
+      MS_LOG(EXCEPTION) << "Find memory swap map failed.";
+    }
+    mem_swap_manager_ = iter->second;
+    MS_EXCEPTION_IF_NULL(mem_swap_manager_);
     ret = RunOneStep(graph);
   } else if (is_task_sink) {
 #if defined(_WIN32) || defined(_WIN64)
@@ -1125,6 +1132,12 @@ void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) 
   }
 }
 
+memswap::MemCopyManagerPtr AscendKernelRuntime::CreateMemoryCopyManager() {
+  AscendMemCopyManagerPtr mem_copy_manager = std::make_shared<AscendMemCopyManager>();
+  MS_EXCEPTION_IF_NULL(mem_copy_manager);
+  return mem_copy_manager;
+}
+
 std::shared_ptr<DeviceEvent> AscendKernelRuntime::CreateDeviceEvent() {
   auto ascend_event = std::make_shared<AscendEvent>();
   MS_EXCEPTION_IF_NULL(ascend_event);
@@ -1208,38 +1221,6 @@ void AscendKernelRuntime::SetMemUnitSize(const session::KernelGraph *graph) {
     unit_size = std::min(unit_size, free_mem_size);
     AscendMemoryPool::GetInstance().set_mem_alloc_unit_size(unit_size);
   }
-}
-
-bool AscendKernelRuntime::AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock) {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-//  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
-  auto ret = mem_manager_->MallocMemFromMemPool(device_address, size);
-  if (!ret) {
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    MS_LOG(EXCEPTION) << "Device(id:" << device_id << ") memory isn't enough and alloc failed, alloc size:" << size;
-    /* TODO swap
-    if (!mem_swap_manager_->trigger_swap()) {
-      return false;
-    }
-    if (!mock) {
-      mem_swap_manager_->SyncMemCopyStream(SwapKind::kDeviceToHost);
-    }
-    UpdateHostSwapOutQueue(mock);
-
-    ret = mem_manager_->MallocMemFromMemPool(device_address, size);
-    if (!ret) {
-      if (!mock) {
-        auto context_ptr = MsContext::GetInstance();
-        MS_EXCEPTION_IF_NULL(context_ptr);
-        auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-        MS_LOG(EXCEPTION) << "Device(id:" << device_id << ") memory isn't enough and alloc failed, alloc size:" << size;
-      }
-      return false;
-    } */
-  }
-  return true;
 }
 
 bool AscendKernelRuntime::AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel,
@@ -1326,7 +1307,7 @@ bool AscendKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr
     device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, real_input, !mem_reuse_util_->is_all_nop_node());
 
     MS_EXCEPTION_IF_NULL(device_address);
-    // TODO swap UpdateHostSwapInQueue(device_address, mock);
+    UpdateHostSwapInQueue(device_address, mock);
     MS_EXCEPTION_IF_NULL(device_address->ptr_);
     kernel::AddressPtr input = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(input);
@@ -1343,7 +1324,7 @@ bool AscendKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::K
                                                        const session::KernelGraph *graph,bool mock) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_outputs);
-  // TODO swap UpdateHostSwapOutQueue(mock);
+  UpdateHostSwapOutQueue(mock);
   if (AnfAlgo::IsCommunicationOp(kernel)) {
     AllocCommunicationOpOutputDynamicRes(kernel);
   }
@@ -1364,7 +1345,7 @@ bool AscendKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::K
       output->size = output_sizes[i];
       kernel_outputs->emplace_back(output);
       device_address->set_ptr(origin_output_address->ptr_);
-      device_address->size = output_sizes[i];
+      device_address->size_ = output_sizes[i];
       device_address->from_mem_pool_ = true;
       continue;
     }
@@ -1475,7 +1456,7 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
   }
 }
 
-bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph) {
+bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bool profiling) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
   // Reset the reference count.
@@ -1497,8 +1478,10 @@ bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph)
     AddressPtrList kernel_inputs;
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
-    AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, graph, false);
-    bool ret;
+    bool ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, graph, false);
+    if (!ret) {
+      return false;
+    }
     if (AnfAlgo::IsCommunicationOp(kernel)) {
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
     } else {
@@ -1515,12 +1498,113 @@ bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph)
     MS_LOG(ERROR) << "SyncStream failed";
     return false;
   }
-  // TODO swap ClearSwapInfo(mock);
+
+  ClearSwapInfo(true);
+  return true;
+}
+
+bool AscendKernelRuntime::LaunchKernelDynamicMock(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(mem_reuse_util_);
+  // Reset the reference count.
+  mem_reuse_util_->ResetDynamicUsedRefCount();
+  auto &kernels = graph->execution_order();
+  for (size_t i = 0; i < kernels.size(); i += 1) {
+    auto &kernel = kernels[i];
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+
+    AddressPtrList kernel_inputs;
+    AddressPtrList kernel_workspaces;
+    AddressPtrList kernel_outputs;
+    auto ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, graph, true);
+    if (!ret) {
+      return false;
+    }
+    FreeKernelDynamicRes(kernel);
+    if (!UpdateMemorySwapTask(kernel, true, false)) {
+      return false;
+    }
+  }
+  ClearSwapInfo(true);
+  return true;
+}
+
+bool AscendKernelRuntime::SearchMemSwapScheme(const session::KernelGraph *graph) {
+  MS_LOG(INFO) << "Run out of memory and try memory swapping, it may take some time, please wait a moment.";
+  bool ret = false;
+  ClearKernelOldOutputAndWorkspace(graph);
+  if (!mem_swap_manager_->mem_swap_init()) {
+    if (!mem_swap_manager_->Init(graph)) {
+      return false;
+    }
+  }
+
+  while (!ret) {
+    if (!mem_swap_manager_->RetreatSwapInfo()) {
+      MS_LOG(ERROR) << "Device memory is not enough, run graph failed!";
+      return false;
+    }
+    ret = LaunchKernelDynamicMock(graph);
+    if (!ret) {
+      ClearKernelOldOutputAndWorkspace(graph);
+    }
+  }
+  mem_swap_manager_->AssignHostMemory();
+
+  // Time profiling
+  ret = LaunchKernelDynamic(graph, true);
+  if (!ret) {
+    return ret;
+  }
+  return RefineMemSwapScheme(graph);
+}
+
+bool AscendKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph) {
+  MS_LOG(INFO) << "Refine memory swap scheme, it may take some time, please wait a moment.";
+  auto &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    if (!mem_swap_manager_->QueryKernelTriggerSwapIn(kernel)) {
+      continue;
+    }
+
+    size_t swap_in_task_num = mem_swap_manager_->QueryKernelTriggerSwapInTaskNum(kernel);
+    for (size_t swap_in_task_idx = 0; swap_in_task_idx < swap_in_task_num; swap_in_task_idx++) {
+      bool ret = false;
+      while (!ret) {
+        mem_swap_manager_->AdjustSwapInPos(kernel, swap_in_task_idx);
+        ret = LaunchKernelDynamicMock(graph);
+        if (!ret) {
+          ClearKernelOldOutputAndWorkspace(graph);
+          ClearSwapInfo(true);
+        }
+      }
+    }
+  }
   return true;
 }
 
 bool AscendKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto graph_id = graph->graph_id();
+  if (!is_first_step_map_[graph_id] || graph->is_dynamic_shape()) {
+    // Normally run graph
+    return LaunchKernelDynamic(graph);
+  }
+  // Mock run first step
   SetMemUnitSize(graph);
-  return LaunchKernelDynamic(graph);
+  bool ret = LaunchKernelDynamicMock(graph);
+  is_first_step_map_[graph_id] = false;
+  if (ret) {
+    // Normally run graph
+    return LaunchKernelDynamic(graph);
+  }
+  if (IsDistributedTraining(graph)) {
+    MS_LOG(ERROR) << "Device memory is not enough, run graph failed!";
+    return false;
+  }
+  // Trigger memory swap
+  return SearchMemSwapScheme(graph);
 }
 }  // namespace mindspore::device::ascend

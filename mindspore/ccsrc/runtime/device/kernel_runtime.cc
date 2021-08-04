@@ -42,6 +42,9 @@ using mindspore::kernel::AddressPtr;
 
 namespace mindspore {
 namespace device {
+using mindspore::device::memswap::MemSwapInfoSet;
+using mindspore::device::memswap::MemSwapManager;
+using mindspore::device::memswap::SwapKind;
 namespace {
 std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1161,18 +1164,22 @@ void KernelRuntime::InitKernelRefCount(const session::KernelGraph *graph) {
   mem_reuse_util_map_[graph_id] = mem_reuse_util_ptr;
 }
 
-/* TODO swap
+memswap::MemCopyManagerPtr KernelRuntime::CreateMemoryCopyManager() {
+  memswap::MemCopyManagerPtr mem_copy_manager = std::make_shared<memswap::MemCopyManager>();
+  MS_EXCEPTION_IF_NULL(mem_copy_manager);
+  return mem_copy_manager;
+}
+
 void KernelRuntime::InitMemorySwapInfo(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  GPUMemCopyManagerPtr gpu_mem_copy_manager = std::make_shared<GPUMemCopyManager>();
-  MS_EXCEPTION_IF_NULL(gpu_mem_copy_manager);
-  MemSwapManagerPtr mem_swap_manager = std::make_shared<MemSwapManager>(gpu_mem_copy_manager);
+  memswap::MemCopyManagerPtr mem_copy_manager = CreateMemoryCopyManager();
+  MS_EXCEPTION_IF_NULL(mem_copy_manager);
+  memswap::MemSwapManagerPtr mem_swap_manager = std::make_shared<memswap::MemSwapManager>(mem_copy_manager);
   MS_EXCEPTION_IF_NULL(mem_swap_manager);
   auto graph_id = graph->graph_id();
   mem_swap_map_[graph_id] = mem_swap_manager;
   is_first_step_map_[graph_id] = true;
 }
-*/
 
 void KernelRuntime::InitKernelOutputAddress(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1293,6 +1300,210 @@ void KernelRuntime::AllocCommunicationOpMemory(bool is_need_alloc_memory, bool, 
   auto ret = mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Malloc device memory failed.";
+  }
+}
+
+bool KernelRuntime::AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  auto ret = mem_manager_->MallocMemFromMemPool(device_address, size);
+  if (!ret) {
+    if (!mem_swap_manager_->trigger_swap()) {
+      return false;
+    }
+    if (!mock) {
+      mem_swap_manager_->SyncMemCopyStream(SwapKind::kDeviceToHost);
+    }
+    UpdateHostSwapOutQueue(mock);
+
+    ret = mem_manager_->MallocMemFromMemPool(device_address, size);
+    if (!ret) {
+      if (!mock) {
+        auto context_ptr = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(context_ptr);
+        auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+        MS_LOG(EXCEPTION) << "Device(id:" << device_id << ") memory isn't enough and alloc failed, alloc size:" << size;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+bool KernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  const MemSwapInfoSet &mem_swap_info_set = mem_swap_manager_->QueryKernelMemSwapInfo(kernel);
+  for (auto &mem_swap_info : mem_swap_info_set) {
+    auto need_swap_kernel = mem_swap_manager_->QueryKernelByTopoOrder(mem_swap_info.topo_order_);
+    MS_EXCEPTION_IF_NULL(need_swap_kernel);
+    const HostAddress &host_address =
+            mem_swap_manager_->QueryKernelHostAddr(need_swap_kernel, mem_swap_info.output_idx_);
+    auto device_address = GetMutableOutputAddr(need_swap_kernel, mem_swap_info.output_idx_, false);
+
+    if (mem_swap_info.swap_kind_ == SwapKind::kDeviceToHost) {
+      if (mem_swap_manager_->QueryKernelHostAddrIsDirty(need_swap_kernel, mem_swap_info.output_idx_)) {
+        mem_swap_manager_->AddMemSwapTask(SwapKind::kDeviceToHost, device_address, host_address, mock);
+        mem_swap_manager_->AddKernelHostAddrIsDirty(need_swap_kernel, mem_swap_info.output_idx_, false);
+      } else {
+        mem_manager_->FreeMemFromMemPool(device_address);
+        device_address->set_status(DeviceAddressStatus::kInHost);
+      }
+    } else if (mem_swap_info.swap_kind_ == SwapKind::kHostToDevice) {
+      auto status = device_address->status();
+      if (status == DeviceAddressStatus::kInDeviceToHost) {
+        device_address->set_status(DeviceAddressStatus::kInDevice);
+      } else if (status == DeviceAddressStatus::kInHost) {
+        if (!device_address->ptr_ && !AttemptMallocMem(device_address, device_address->size_, mock)) {
+          return false;
+        }
+        float cost_time = 0;
+        mem_swap_manager_->AddMemSwapTask(SwapKind::kHostToDevice, device_address, host_address, mock, profiling,
+                                          &cost_time);
+        if (profiling) {
+          mem_swap_manager_->AddKernelSwapPerform(need_swap_kernel, mem_swap_info.output_idx_,
+                                                  std::make_pair(0, cost_time));
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool KernelRuntime::UpdateMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  if (!mem_swap_manager_->trigger_swap()) {
+    return true;
+  }
+  if (mem_swap_manager_->QueryKernelTriggerSwap(kernel)) {
+    if (!mock && !SyncStream()) {
+      MS_LOG(EXCEPTION) << "Sync stream failed.";
+    }
+    if (!AddMemorySwapTask(kernel, mock, profiling)) {
+      return false;
+    }
+    if (!mock && !mem_swap_manager_->SyncMemCopyStream(SwapKind::kDeviceToHost)) {
+      MS_LOG(EXCEPTION) << "SyncCopyStream failed.";
+    }
+  }
+  return true;
+}
+
+void KernelRuntime::UpdateHostSwapInQueue(const DeviceAddressPtr device_address, bool mock) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  if (!mem_swap_manager_->trigger_swap()) {
+    return;
+  }
+  while (auto device_address_swap_in = mem_swap_manager_->UpdateSwapQueue(SwapKind::kHostToDevice, mock)) {
+    device_address_swap_in->set_status(DeviceAddressStatus::kInDevice);
+  }
+
+  auto status = device_address->status();
+  switch (status) {
+    case DeviceAddressStatus::kInDevice:
+      break;
+    case DeviceAddressStatus::kInDeviceToHost: {
+      device_address->set_status(DeviceAddressStatus::kInDevice);
+      break;
+    }
+    case DeviceAddressStatus::kInHostToDevice: {
+      while (device_address->status() != DeviceAddressStatus::kInDevice) {
+        while (auto device_address_swap_in = mem_swap_manager_->UpdateSwapQueue(SwapKind::kHostToDevice, mock)) {
+          device_address_swap_in->set_status(DeviceAddressStatus::kInDevice);
+        }
+      }
+      break;
+    }
+    case DeviceAddressStatus::kInHost:
+      MS_LOG(WARNING) << "Unexpected device address status: " << status;
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Invalid device address status: " << status;
+  }
+}
+
+void KernelRuntime::UpdateHostSwapOutQueue(bool mock) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  if (!mem_swap_manager_->trigger_swap()) {
+    return;
+  }
+  while (auto device_address_swap_out = mem_swap_manager_->UpdateSwapQueue(SwapKind::kDeviceToHost, mock)) {
+    if (device_address_swap_out->status() == DeviceAddressStatus::kInDeviceToHost && device_address_swap_out->ptr_) {
+      device_address_swap_out->set_status(DeviceAddressStatus::kInHost);
+      mem_manager_->FreeMemFromMemPool(device_address_swap_out);
+    }
+  }
+}
+
+void KernelRuntime::ClearSwapInfo(bool mock) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  if (!mem_swap_manager_->trigger_swap()) {
+    return;
+  }
+  mem_swap_manager_->ClearSwapQueue(mock);
+  mem_swap_manager_->ResetHostAddrIsDirty();
+}
+
+bool KernelRuntime::IsDistributedTraining(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  const auto &kernels = graph->execution_order();
+  return std::any_of(kernels.begin(), kernels.end(),
+                     [](const AnfNodePtr &kernel) { return AnfAlgo::IsCommunicationOp(kernel); });
+}
+
+void KernelRuntime::ClearKernelOldOutputAndWorkspace(const session::KernelGraph *graph) {
+  ClearKernelOutputAddress(graph);
+  ClearKernelWorkspaceAddress(graph);
+}
+
+bool KernelRuntime::IsGraphOutput(const session::KernelGraph *graph, const mindspore::AnfNodePtr &kernel) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto graph_id = graph->graph_id();
+  auto iter = graph_output_map_.find(graph_id);
+  if (iter == graph_output_map_.end()) {
+    MS_LOG(EXCEPTION) << "Find graph output info failed.";
+  }
+  auto &graph_output_set = iter->second;
+  return (graph_output_set.find(kernel) != graph_output_set.end());
+}
+
+void KernelRuntime::ClearKernelOutputAddress(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    if (IsGraphOutput(graph, kernel)) {
+      continue;
+    }
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto output_sizes = kernel_mod->GetOutputSizeList();
+    for (size_t i = 0; i < output_sizes.size(); ++i) {
+      if (!AnfAlgo::OutputAddrExist(kernel, i)) {
+        continue;
+      }
+      auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+      MS_EXCEPTION_IF_NULL(device_address);
+      if (device_address->ptr_) {
+        mem_manager_->FreeMemFromMemPool(device_address);
+      }
+      device_address->set_status(DeviceAddressStatus::kInDevice);
+    }
+  }
+}
+
+void KernelRuntime::ClearKernelWorkspaceAddress(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
+    for (size_t i = 0; i < workspace_sizes.size(); ++i) {
+      auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
+      MS_EXCEPTION_IF_NULL(device_address);
+      if (device_address->ptr_) {
+        mem_manager_->FreeMemFromMemPool(device_address);
+      }
+    }
   }
 }
 

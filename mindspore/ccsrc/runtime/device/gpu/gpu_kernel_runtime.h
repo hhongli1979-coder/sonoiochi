@@ -28,7 +28,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "backend/optimizer/mem_reuse/mem_swap_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -63,6 +62,7 @@ class GPUKernelRuntime : public KernelRuntime {
   DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) override;
   DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) override;
   session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i) override;
+  memswap::MemCopyManagerPtr CreateMemoryCopyManager() override;
 
  private:
   GPUKernelRuntime(const GPUKernelRuntime &);
@@ -71,10 +71,6 @@ class GPUKernelRuntime : public KernelRuntime {
   bool device_init_{false};
 
   // The related functions and members for using dynamic memory pool.
-  bool IsGraphOutput(const session::KernelGraph *graph, const mindspore::AnfNodePtr &kernel) const;
-  void ClearKernelOutputAddress(const session::KernelGraph *graph);
-  void ClearKernelWorkspaceAddress(const session::KernelGraph *graph);
-  void ClearKernelOldOutputAndWorkspace(const session::KernelGraph *graph);
   bool RunOneStep(const session::KernelGraph *graph);
   bool SearchMemSwapScheme(const session::KernelGraph *graph);
   bool RefineMemSwapScheme(const session::KernelGraph *graph);
@@ -82,7 +78,6 @@ class GPUKernelRuntime : public KernelRuntime {
   bool RunOpLaunchKernelDynamic(const session::KernelGraph *graph);
   void LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
                                      const AddressPtrList &workspace, const AddressPtrList &outputs);
-  bool AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock);
   bool AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod, const mindspore::AnfNodePtr &kernel,
                              AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
                              AddressPtrList *kernel_outputs, bool mock);
@@ -93,25 +88,14 @@ class GPUKernelRuntime : public KernelRuntime {
                                       const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_workspaces,
                                       bool mock);
   void FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel);
-  bool UpdateMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
-  bool AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
-  void UpdateHostSwapInQueue(const DeviceAddressPtr device_address, bool mock);
-  void UpdateHostSwapOutQueue(bool mock);
-  void ClearSwapInfo(bool mock);
   void AllocInplaceNodeMemory(const session::KernelGraph *graph);
-  bool IsDistributedTraining(const session::KernelGraph *graph);
   void SetMemUnitSize(const session::KernelGraph *graph);
 
   void LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
                                const AddressPtrList &inputs, const AddressPtrList &workspaces,
                                const AddressPtrList &outputs, bool profiling);
 
-  std::unordered_map<uint32_t, MemSwapManagerPtr> mem_swap_map_;
-  std::unordered_map<uint32_t, bool> is_first_step_map_;
   std::unordered_map<uint32_t, bool> is_alloc_inplace_res_;
-
-  MemReuseUtilPtr mem_reuse_util_{nullptr};
-  MemSwapManagerPtr mem_swap_manager_{nullptr};
 
   bool enable_relation_cache_{false};
 

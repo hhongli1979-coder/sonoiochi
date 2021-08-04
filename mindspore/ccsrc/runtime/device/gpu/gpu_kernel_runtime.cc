@@ -52,9 +52,6 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-using mindspore::device::memswap::MemSwapInfoSet;
-using mindspore::device::memswap::MemSwapManager;
-using mindspore::device::memswap::SwapKind;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static thread_local bool cur_thread_device_inited{false};
 
@@ -343,13 +340,6 @@ void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph)
   }
 }
 
-bool GPUKernelRuntime::IsDistributedTraining(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  const auto &kernels = graph->execution_order();
-  return std::any_of(kernels.begin(), kernels.end(),
-                     [](const AnfNodePtr &kernel) { return AnfAlgo::IsCommunicationOp(kernel); });
-}
-
 void GPUKernelRuntime::SetMemUnitSize(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto max_sum_size = mem_reuse_util_->GetMaxMemSize(graph);
@@ -514,65 +504,6 @@ bool GPUKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph) {
     }
   }
   return true;
-}
-
-bool GPUKernelRuntime::IsGraphOutput(const session::KernelGraph *graph, const mindspore::AnfNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto graph_id = graph->graph_id();
-  auto iter = graph_output_map_.find(graph_id);
-  if (iter == graph_output_map_.end()) {
-    MS_LOG(EXCEPTION) << "Find graph output info failed.";
-  }
-  auto &graph_output_set = iter->second;
-  return (graph_output_set.find(kernel) != graph_output_set.end());
-}
-
-void GPUKernelRuntime::ClearKernelOldOutputAndWorkspace(const session::KernelGraph *graph) {
-  ClearKernelOutputAddress(graph);
-  ClearKernelWorkspaceAddress(graph);
-}
-
-void GPUKernelRuntime::ClearKernelOutputAddress(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    if (IsGraphOutput(graph, kernel)) {
-      continue;
-    }
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto output_sizes = kernel_mod->GetOutputSizeList();
-    for (size_t i = 0; i < output_sizes.size(); ++i) {
-      if (!AnfAlgo::OutputAddrExist(kernel, i)) {
-        continue;
-      }
-      auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
-      MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->ptr_) {
-        mem_manager_->FreeMemFromMemPool(device_address);
-      }
-      device_address->set_status(DeviceAddressStatus::kInDevice);
-    }
-  }
-}
-
-void GPUKernelRuntime::ClearKernelWorkspaceAddress(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-    for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-      auto device_address = AnfAlgo::GetMutableWorkspaceAddr(kernel, i);
-      MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->ptr_) {
-        mem_manager_->FreeMemFromMemPool(device_address);
-      }
-    }
-  }
 }
 
 CNodePtr GetLastKernel(const session::KernelGraph *graph) {
@@ -780,6 +711,7 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::DestroyEvent(end), "Failed to destroy event.");
 }
 
+<<<<<<< HEAD
 bool GPUKernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling) {
   MS_EXCEPTION_IF_NULL(mem_swap_manager_);
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -924,6 +856,8 @@ bool GPUKernelRuntime::AttemptMallocMem(const DeviceAddressPtr &device_address, 
   return true;
 }
 
+=======
+>>>>>>> ascend swap
 bool GPUKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
                                              const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
                                              AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs,
@@ -1173,6 +1107,12 @@ session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &n
   }
 
   return addr_iter->second[i];
+}
+
+memswap::MemCopyManagerPtr GPUKernelRuntime::CreateMemoryCopyManager() {
+  GPUMemCopyManagerPtr mem_copy_manager = std::make_shared<GPUMemCopyManager>();
+  MS_EXCEPTION_IF_NULL(mem_copy_manager);
+  return mem_copy_manager;
 }
 }  // namespace gpu
 }  // namespace device

@@ -124,6 +124,10 @@ void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
   return AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
 }
 
+void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
+  AscendMemoryPool::GetInstance().FreeTensorMem(device_ptr);
+}
+
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
   size_t align_size = 0;
   if (communication_mem) {

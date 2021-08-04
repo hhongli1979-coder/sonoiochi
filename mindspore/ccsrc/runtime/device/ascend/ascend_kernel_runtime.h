@@ -76,6 +76,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
 
   void KernelLaunchProfiling(const std::string &kernel_name) override;
+  memswap::MemCopyManagerPtr CreateMemoryCopyManager() override;
 
  private:
   bool InitDevice();
@@ -101,8 +102,10 @@ class AscendKernelRuntime : public KernelRuntime {
   static std::string GetRealPath(std::string path);
   bool RunOneStep(const session::KernelGraph *graph);
   void SetMemUnitSize(const session::KernelGraph *graph);
-  bool LaunchKernelDynamic(const session::KernelGraph *graph);
-  bool AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock);
+  bool LaunchKernelDynamic(const session::KernelGraph *graph, bool profiling = false);
+  bool LaunchKernelDynamicMock(const session::KernelGraph *graph);
+  bool SearchMemSwapScheme(const session::KernelGraph *graph);
+  bool RefineMemSwapScheme(const session::KernelGraph *graph);
   bool AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel, AddressPtrList *kernel_inputs);
   bool AllocKernelInputDynamicRes(const AnfNodePtr &kernel, AddressPtrList *kernel_inputs, bool mock);
   bool AllocKernelOutputDynamicRes(const kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,

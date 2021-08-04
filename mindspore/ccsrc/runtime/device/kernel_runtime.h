@@ -26,6 +26,7 @@
 #include "ir/tensor.h"
 #include "utils/convert_utils.h"
 #include "backend/optimizer/mem_reuse/mem_reuse.h"
+#include "backend/optimizer/mem_reuse/mem_swap_manager.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -135,7 +136,8 @@ class KernelRuntime {
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
 
   void InitKernelRefCount(const session::KernelGraph *graph);
-  // TODO swap void InitMemorySwapInfo(const session::KernelGraph *graph);
+  void InitMemorySwapInfo(const session::KernelGraph *graph);
+  virtual memswap::MemCopyManagerPtr CreateMemoryCopyManager();
   void InitKernelOutputAddress(const session::KernelGraph *graph);
   void InitKernelWorkspaceAddress(const session::KernelGraph *graph);
   void SaveGraphOutputNode(const session::KernelGraph *graph);
@@ -155,6 +157,17 @@ class KernelRuntime {
   virtual session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i) {
     return AnfAlgo::GetPrevNodeOutput(node, i);
   }
+  bool AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock);
+  bool UpdateMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
+  bool AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
+  void UpdateHostSwapInQueue(const DeviceAddressPtr device_address, bool mock);
+  void UpdateHostSwapOutQueue(bool mock);
+  void ClearSwapInfo(bool mock);
+  bool IsGraphOutput(const session::KernelGraph *graph, const mindspore::AnfNodePtr &kernel) const;
+  bool IsDistributedTraining(const session::KernelGraph *graph);
+  void ClearKernelOutputAddress(const session::KernelGraph *graph);
+  void ClearKernelWorkspaceAddress(const session::KernelGraph *graph);
+  void ClearKernelOldOutputAndWorkspace(const session::KernelGraph *graph);
 
  private:
   bool LaunchKernelMod(const session::KernelGraph &graph);
@@ -191,6 +204,9 @@ class KernelRuntime {
   std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
   std::unordered_map<uint32_t, std::set<AnfNodePtr>> graph_output_map_;
   MemReuseUtilPtr mem_reuse_util_{nullptr};
+  memswap::MemSwapManagerPtr mem_swap_manager_{nullptr};
+  std::unordered_map<uint32_t, memswap::MemSwapManagerPtr> mem_swap_map_;
+  std::unordered_map<uint32_t, bool> is_first_step_map_;
   std::unordered_map<uint32_t, bool> is_alloc_communication_res_;
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;
