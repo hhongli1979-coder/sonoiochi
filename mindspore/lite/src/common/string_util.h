@@ -28,6 +28,7 @@
 
 namespace mindspore {
 namespace lite {
+#ifdef ENABLE_STRING_KERNEL
 typedef struct StringPack {
   int len = 0;
   const char *data = nullptr;
@@ -47,7 +48,7 @@ int WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<
 
 int GetStringCount(const void *data);
 int GetStringCount(Tensor *tensor);
-
+#endif
 uint64_t StringHash64(const char *s, size_t len);
 }  // namespace lite
 }  // namespace mindspore

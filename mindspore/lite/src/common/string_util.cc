@@ -20,6 +20,7 @@
 
 namespace mindspore {
 namespace lite {
+#ifdef ENABLE_STRING_KERNEL
 std::vector<StringPack> ParseTensorBuffer(Tensor *tensor) {
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "tensor is nullptr.";
@@ -131,8 +132,9 @@ int GetStringCount(Tensor *tensor) {
   }
   return GetStringCount(tensor->MutableData());
 }
-
+#endif
 int StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *tensor) {
+#ifdef ENABLE_STRING_KERNEL
   if (tensor == nullptr) {
     return RET_PARAM_INVALID;
   }
@@ -142,9 +144,14 @@ int StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *
     all_pack.push_back(pack);
   }
   return WriteStringsToTensor(static_cast<Tensor *>(tensor), all_pack);
+#else
+  MS_LOG(ERROR) << "This library does not support string tensors";
+  return RET_ERROR;
+#endif
 }
 
 std::vector<std::string> MSTensorToStrings(const tensor::MSTensor *tensor) {
+#ifdef ENABLE_STRING_KERNEL
   if (tensor == nullptr) {
     return {""};
   }
@@ -156,8 +163,11 @@ std::vector<std::string> MSTensorToStrings(const tensor::MSTensor *tensor) {
     return str;
   });
   return result;
+#else
+  MS_LOG(ERROR) << "This library does not support string tensors";
+  return {""};
+#endif
 }
-
 // Some primes between 2^63 and 2^64
 namespace {
 static const uint64_t k0 = 0xc3a5c85c97cb3127ULL;
