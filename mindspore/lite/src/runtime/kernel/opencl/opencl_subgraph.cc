@@ -396,34 +396,7 @@ int OpenCLSubGraph::ReSize(bool interrupt) {
   return RET_OK;
 }
 
-int OpenCLSubGraph::Execute() {
-  if (executor_ == nullptr) {
-    MS_LOG(ERROR) << "executor is nullptr";
-    return RET_ERROR;
-  }
-  int ret;
-  for (auto &tensor : in_tensors()) {
-    MS_ASSERT(tensor);
-    if (tensor->data_c() == nullptr) {
-      MS_LOG(ERROR) << "OpenCL subgraph input tensor data is null";
-      return RET_ERROR;
-    }
-    ret = allocator_->UnmapBuffer(tensor->data_c());
-    if (ret != RET_OK) {
-      return ret;
-    }
-  }
-
-  ret = executor_->Run(in_tensors(), out_tensors(), nodes_, allocator_.get());
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Run opencl executor failed: " << ret;
-    return ret;
-  }
-  if (!ocl_runtime_->SyncCommandQueue()) {
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
+int OpenCLSubGraph::Execute() { return Execute(nullptr, nullptr); }
 
 int OpenCLSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
   if (executor_ == nullptr) {
