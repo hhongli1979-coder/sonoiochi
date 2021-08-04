@@ -34,7 +34,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedSelect, SearchSorted, TensorScatterMax,
-                        TensorScatterMin, TensorScatterSub)
+                        TensorScatterMin, TensorScatterSub, ExtractVolumePatches)
 from .comm_ops import (AllGather, AllReduce, _AlltoAll, AllSwap, ReduceScatter, Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
                        _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
@@ -486,7 +486,8 @@ __all__ = [
     "SoftShrink",
     "FFT3D",
     "IFFT3D",
-    "HShrink"
+    "HShrink",
+    "ExtractVolumePatches"
 
 ]
 

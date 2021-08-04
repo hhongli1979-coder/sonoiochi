@@ -6126,3 +6126,98 @@ class TensorScatterSub(PrimitiveWithInfer):
         args = {"x": x_dtype, "value": value_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
         return x_dtype
+
+
+class ExtractVolumePatches(Primitive):
+    """
+    Extract patches from input and put them in the "depth" output dimension. 3D extension of extract_image_patches.
+
+    Args:
+        ksizes (listInt): A list of ints that has length >= 5.
+            The size of the sliding window for each dimension of input.
+        strides (listInt): A list of ints that has length >= 5. 1-D of length 5. How far the centers of two consecutive
+            patches are in input. Must be: [1, stride_planes, stride_rows, stride_cols, 1].
+        padding (str):A string from: "SAME", "VALID". The type of padding algorithm to use.
+
+    Inputs:
+        - **input_x** (Tensor) - A Tensor. Must be one of the following types: float16, int8, uint8.
+          5-D Tensor with shape [batch, in_planes, in_rows, in_cols, depth].
+
+    Outputs:
+        - **output_y** (Tensor) - A Tensor. Has the same type as input.
+
+    Raises:
+        ValueError: if the length of ksizes or strides is less than 5.
+        ValueError: if padding is not "VALID" and is not "SAME".
+        ValueError: if elements of ksizes or strides are not positive integer.
+        ValueError: if ksizes_h or ksizes_w < 1, ksizes_h or ksizes_w > 255,
+                    strides_h or strides_w < 1 or strides_h or stides_w > 63.
+        TypeError: if dtype of input_x is not float16, int8 or uint8
+        TypeError: if ksizes or strides is not a list.
+        AttributeError: if input_x is not a tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        >>> ksizes = [1, 1, 2, 2, 2]
+        >>> strides = [1, 1, 1, 1, 1]
+        >>> padding = "VALID"
+        >>> input_x = reshape(Tensor(np.arange(1, 28), mstype.float16), (1, 1, 3, 3, 3))
+        >>> output_y = P.ExtractVolumePatches(ksizes, strides, padding)(input_x)
+        >>> print(output_y)
+        [[[[[ 1.  2.]
+            [ 4.  5.]]
+           [[10. 11.]
+            [13. 14.]]]
+          [[[ 2.  3.]
+            [ 5.  6.]]
+           [[11. 12.]
+            [14. 15.]]]
+          [[[ 4.  5.]
+            [ 7.  8.]]
+            [[13. 14.]
+            [16. 17.]]]
+          [[[ 5.  6.]
+            [ 8.  9.]]
+           [[14. 15.]
+            [17. 18.]]]
+          [[[10. 11.]
+            [13. 14.]]
+           [[19. 20.]
+            [22. 23.]]]
+          [[[11. 12.]
+            [14. 15.]]
+           [[20. 21.]
+            [23. 24.]]]
+          [[[13. 14.]
+            [16. 17.]]
+           [[22. 23.]
+            [25. 26.]]]
+          [[[14. 15.]
+            [17. 18.]]
+           [[23. 24.]
+            [26. 27.]]]]]
+
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T),
+    )
+
+    @prim_attr_register
+    def __init__(self, ksizes, strides, padding):
+        """Initialize ExtractVolumePatches"""
+        def _check_list(arg_name, arg_val, prim_name):
+            validator.check_value_type(f"{arg_name}s", arg_val, [list], prim_name)
+            if len(arg_val) < 5:
+                raise ValueError(f"For \'{prim_name}\' the format of {arg_name}s should be [1, {arg_name}_planes, "
+                                 f"{arg_name}_rows, {arg_name}_cols, 1], but get{arg_val}")
+            if (not isinstance(arg_val[1], int) or not isinstance(arg_val[2], int) or not isinstance(arg_val[3], int)
+                    or not isinstance(arg_val[0], int) or not isinstance(arg_val[4], int) or arg_val[1] < 1
+                    or arg_val[2] < 1 or arg_val[3] < 1 or arg_val[0] < 1 or arg_val[4] < 1):
+                raise ValueError(f"For \'{prim_name}\' the {arg_name}_planes, {arg_name}_rows, {arg_name}_cols in "
+                                 f"{arg_name}s should be an positive integer number, but got {arg_name}_planes is "
+                                 f"{arg_val[1]}, {arg_name}_rows is {arg_val[2]} and {arg_name}_cols is {arg_val[3]}.")
+        _check_list("ksize", ksizes, self.name)
+        _check_list("stride", strides, self.name)
+        self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
