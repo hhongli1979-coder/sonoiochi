@@ -246,6 +246,7 @@ kernel::InnerKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ArithmeticGradCPUKernel fail!";
     free(opParameter);
+    opParameter = nullptr;
     return nullptr;
   }
   return kernel;
