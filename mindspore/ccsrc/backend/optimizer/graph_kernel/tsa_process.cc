@@ -122,8 +122,8 @@ AnfNodePtr TensorScatterAddProcess::ProcessTsaFirstNode(const KernelGraphPtr &ma
   }
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder para_info_builder;
-  para_info_builder.SetOutputsFormat({kOpFormat_DEFAULT});
-  para_info_builder.SetOutputsDeviceType({tensor->data_type()});
+  para_info_builder.SetOutputsFormat({parameter_format});
+  para_info_builder.SetOutputsDeviceType({parameter_type});
   para_info_builder.SetKernelType(KernelType::AKG_KERNEL);
   para_info_builder.SetProcessor(kernel::GetProcessorFromContext());
   AnfAlgo::SetSelectKernelBuildInfo(para_info_builder.Build(), parameter.get());
