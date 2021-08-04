@@ -3,6 +3,7 @@ export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
 export MSLITE_ENABLE_TOOLS=on
 export MSLITE_ENABLE_TESTCASES=on
 export MSLITE_ENABLE_NPU=on
+export MSLIBS_SERVER=localHost
 version=1.3.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
