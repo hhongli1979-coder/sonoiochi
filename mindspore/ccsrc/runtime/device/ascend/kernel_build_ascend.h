@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "backend/session/kernel_graph.h"
+#include "backend/kernel_compiler/kernel.h"
 
 namespace mindspore {
 namespace device {
@@ -27,7 +28,7 @@ namespace ascend {
 /**
  * @brief kernel build for ascend.
  */
-bool KernelBuild(const std::vector<CNodePtr> &kernels);
+bool KernelBuild(const std::vector<CNodePtr> &kernels, kernel::BuildContext *build_context = nullptr);
 /**
  * @brief preporcess of kernel build for ascend, e.g. inserting clear_zero node for maxpool, bn.
  * Must DO these changes just before kernel build, and after all of other optimizations on AnfGraph

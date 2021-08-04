@@ -26,10 +26,13 @@
 #include <map>
 #include <tuple>
 #include <set>
+#include <future>
 #include "backend/session/session_basic.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/session_factory.h"
+#include "backend/session/executor/launch_executor.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
 
 namespace mindspore {
 namespace session {
@@ -62,6 +65,10 @@ class AscendSession : public SessionBasic {
                    const std::vector<int64_t> &tensors_mask) override;
   void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
                  VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
+  void RunOpImplAsync(const GraphInfo &graph_info, bool is_dynamic_shape,
+                      const std::vector<tensor::TensorPtr> &input_tensors,
+                      const std::vector<int64_t> &tensors_mask,
+                      const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node);
   void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                        const std::vector<tensor::TensorPtr> &graph_inputs,
                        const std::map<KernelWithIndex, size_t> &cnode_refcount) override;
@@ -79,10 +86,10 @@ class AscendSession : public SessionBasic {
   void HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
-  void RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+  void RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph, kernel::BuildContext *build_context = nullptr) const;
   void AssignStream(NotNull<KernelGraphPtr> kernel_graph) const;
-  void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
-  void BuildKernel(const std::vector<CNodePtr> &kernels) const;
+  void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph, kernel::BuildContext *build_context = nullptr) const;
+  void BuildKernel(const std::vector<CNodePtr> &kernels, kernel::BuildContext *build_context = nullptr) const;
   void BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void MemoryAlloc(KernelGraph *kernel_graph) const;
   void RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph) const;
@@ -136,6 +143,12 @@ class AscendSession : public SessionBasic {
   GraphId final_graph_id_;
   // record graph ids of bp graphs that has been built in PyNative mode
   std::set<GraphId> built_graph_id_;
+
+  std::thread thread_;
+  std::unordered_map<std::string, std::future<kernel::BuildContext>> graph_build_future_;
+  std::shared_ptr<executor::LaunchExecutor> launch_executor_;
+
+  void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);
 };
 MS_REG_SESSION(kAscendDevice, AscendSession);
 }  // namespace session

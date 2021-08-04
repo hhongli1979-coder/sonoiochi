@@ -73,6 +73,43 @@ class ParallelBuildManager {
   std::map<int32_t, KernelBuildTaskInfo> task_map_;
   std::vector<KernelBuildTaskInfo> same_op_list_;
 };
+
+class GlobalBuildManager {
+ public:
+  static GlobalBuildManager &GetInstance() {
+    static GlobalBuildManager instance;
+    return instance;
+  }
+
+  bool AddTask(const std::vector<AnfNodePtr> &anf_nodes, kernel::BuildContext *build_context);
+  bool TaskReady(int task_id) {
+    auto iter = ready_flag_.find(task_id);
+    if (iter == ready_flag_.end()) {
+      MS_LOG(EXCEPTION) << "Tbe build task_id:" << task_id;
+    }
+    return iter->second;
+  }
+
+  std::mutex &GetMutex() { return build_mutex_; }
+
+  void WaitForTask(int task_id);
+
+
+ private:
+  GlobalBuildManager();
+  ~GlobalBuildManager() = default;
+  DISABLE_COPY_AND_ASSIGN(GlobalBuildManager);
+
+  void WaitAndUpdate();
+
+  ParallelBuildManager build_manager_;
+
+  std::unordered_map<int, bool> ready_flag_;
+  std::set<std::string> processed_kernel_;
+  std::mutex build_mutex_;
+  std::condition_variable build_cv_;
+  std::shared_ptr<std::thread> worker_;
+};
 }  // namespace kernel
 }  // namespace mindspore
 

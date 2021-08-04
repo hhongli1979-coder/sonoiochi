@@ -170,6 +170,23 @@ struct KernelLaunchInfo {
   std::vector<AddressPtr> workspaces_;
 };
 
+class BuildContext {
+ public:
+  BuildContext() = default;
+  ~BuildContext() = default;
+
+  void AddTaskId(int task_id) {
+    task_ids_.push_back(task_id);
+  }
+
+  const std::vector<int> &task_ids() const { return task_ids_; }
+
+  void ClearTaskIds() { task_ids_.clear(); }
+
+ private:
+  std::vector<int> task_ids_;
+};
+
 class KernelMod {
  public:
   virtual const std::vector<size_t> &GetInputSizeList() const = 0;

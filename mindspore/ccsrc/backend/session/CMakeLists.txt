@@ -4,6 +4,7 @@ file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "session_basic.cc"
     "session_factory.cc"
     "executor.cc"
+    "executor/launch_executor.cc"
     "executor_manager.cc"
     "anf_runtime_algorithm.cc"
     "single_kernel_graph.cc"
