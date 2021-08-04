@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -97,11 +97,12 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &fo
     MS_LOG(EXCEPTION) << "not ValueTuplePtr";
   }
   std::vector<int64_t> list;
+  const int input_value = 4;
   list.resize(vec->value().size());
   (void)std::transform(vec->value().begin(), vec->value().end(), list.begin(),
                        [](const ValuePtr &val) { return static_cast<int64_t>(GetValue<int64_t>(val)); });
   if (format == kOpFormat_NHWC) {
-    if (list.size() < 4) {
+    if (list.size() < input_value) {
       MS_LOG(EXCEPTION) << "The size of list is less than 4";
     } else {
       int64_t temp = list[1];
