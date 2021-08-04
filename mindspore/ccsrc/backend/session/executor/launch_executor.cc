@@ -53,6 +53,8 @@ void LaunchExecutor::WorkerLoop() {
       task->Run();
     } catch (std::exception &e) {
       MS_LOG(ERROR) << "catch exception:" << e.what();
+      MsException::Instance().SetException();
+      return;
     }
     MS_LOG(INFO) << "end task->Run";
     ready_tasks_.pop();

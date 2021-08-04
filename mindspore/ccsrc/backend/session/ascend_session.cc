@@ -678,7 +678,8 @@ void AscendSession::RunOpImplAsync(const GraphInfo &graph_info, bool is_dynamic_
                                    const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
   MS_LOG(INFO) << "Start RunOpImplAsync";
   // Wait for Build Finish
-  auto iter = graph_build_future_.find(graph_info);
+  auto graph = run_op_graphs_[graph_info];
+  auto iter = graph_build_future_.find(graph->execution_order().front()->UniqueId());
   if (iter != graph_build_future_.end()) {
     if (iter->second.valid()) {
       auto build_context = iter->second.get();
@@ -701,7 +702,6 @@ void AscendSession::RunOpImplAsync(const GraphInfo &graph_info, bool is_dynamic_
     }
   }
   // Run op
-  auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
   // malloc mem
   RunOpRemoveNopNode(graph);
@@ -755,11 +755,10 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
     }
     return build_context;
   });
-  if (need_build) {
-    auto iter = graph_build_future_.try_emplace(graph_info, std::move(future));
-    if (!iter.second) {
-      MS_LOG(EXCEPTION) << "graph_info " << graph_info << " already build";
-    }
+
+  auto iter = graph_build_future_.try_emplace(graph->execution_order().front()->UniqueId(), std::move(future));
+  if (!iter.second) {
+    MS_LOG(EXCEPTION) << "graph node: " << graph->execution_order().front()->UniqueId() << " already build";
   }
 
   // BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);

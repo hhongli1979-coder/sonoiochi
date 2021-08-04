@@ -145,7 +145,7 @@ class AscendSession : public SessionBasic {
   std::set<GraphId> built_graph_id_;
 
   std::thread thread_;
-  std::unordered_map<GraphInfo, std::future<kernel::BuildContext>> graph_build_future_;
+  std::unordered_map<std::string, std::future<kernel::BuildContext>> graph_build_future_;
   std::shared_ptr<executor::LaunchExecutor> launch_executor_;
 
   void ExecuteLaunchInThread(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task);
