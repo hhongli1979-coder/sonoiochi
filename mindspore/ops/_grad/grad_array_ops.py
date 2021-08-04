@@ -1070,3 +1070,46 @@ def get_bprop_masked_select(self):
         return (dx, zeros_like(mask))
 
     return bprop
+
+
+@bprop_getters.register(P.ExtractVolumePatches)
+def get_bprop_extract_volume_patches(self):
+    """Generate bprop for ExtractVolumePatches"""
+    extract_volume_patches = P.ExtractVolumePatches(ksizes=self.ksizes, strides=self.strides, padding=self.padding)
+    concat = P.Concat(axis=-1)
+    expend_dims = P.ExpandDims()
+    scatter_nd = P.ScatterNd()
+    slice_op = P.Slice()
+    fill = P.Fill()
+    dtype = P.DType()
+    cast = P.Cast()
+    matmul = P.MatMul()
+    _, _, ksize_d, ksize_h, ksize_w = self.ksizes
+
+    def bprop(x, out, dout):
+        x_shape = P.Shape()(x)
+        x_n, x_c, x_d, x_h, x_w = x_shape
+        x_indices_num = 1 + x_d * x_h * x_w
+        x_idx = cast(F.tuple_to_array(range(1, x_indices_num)), mstype.float16)
+        x_idx = P.Reshape()(x_idx, (1, 1, x_d, x_h, x_w))
+        x_idx_patched = extract_volume_patches(x_idx)
+        x_idx_patched = cast(x_idx_patched, mstype.int32)
+        out_shape = P.Shape()(out)
+        _, _, out_planes, out_rows, out_cols = out_shape
+        out_indices_num = out_planes * out_rows * out_cols * ksize_d * ksize_h * ksize_w
+        out_idx = F.tuple_to_array(range(out_indices_num))
+        out_idx = P.Reshape()(out_idx, (1, ksize_d * ksize_h * ksize_w, out_planes, out_rows, out_cols))
+        idx_tensor = concat((expend_dims(x_idx_patched, -1), expend_dims(out_idx, -1)))
+        idx_map = P.Reshape()(idx_tensor, (-1, 2))
+        sp_shape = (x_indices_num, out_indices_num)
+        sp_mat_full = scatter_nd(idx_map, fill(dtype(dout), (out_indices_num,), 1), sp_shape)
+        sp_tensor = slice_op(sp_mat_full, (1, 0), (x_indices_num - 1, out_indices_num))
+        grad_expended = P.Transpose()(P.Reshape()(dout, (x_n, x_c, out_planes, out_rows, out_cols,
+                                                         ksize_d, ksize_h, ksize_w)), (2, 3, 4, 5, 6, 7, 0, 1))
+        grad_flat = P.Reshape()(grad_expended, (-1, x_n * x_c))
+        jac = matmul(sp_tensor, grad_flat)
+        dx = P.Reshape()(jac, (x_d, x_h, x_w, x_n, x_c))
+        dx = P.Transpose()(dx, (3, 4, 0, 1, 2))
+        return (dx,)
+
+    return bprop
