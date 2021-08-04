@@ -48,7 +48,13 @@ Tensor *MemoryAllocator::MallocTensor(TypeId data_type, const std::vector<int> &
   auto result = new Tensor(data_type, shape);
   size_t size = result->ElementsNum() * size_map.at(data_type);
   result->MallocData();
-  AssignWorkspaces(result, size);
+  AssignWorkspaces(result->data_c(), size);
+  if (workspaces_addr_.find(result->data_c()) == workspaces_addr_.end()) {
+    MS_LOG(ERROR) << "Assign workspace for tensor failed.";
+    return nullptr;
+  }
+  allocated_.push_back(result->data_c());
+  malloc_weights_addr_.insert(std::make_pair(result, workspaces_addr_.at(result->data_c())));
   return result;
 }
 

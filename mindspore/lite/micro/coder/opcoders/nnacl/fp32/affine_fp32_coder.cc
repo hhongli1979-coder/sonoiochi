@@ -142,7 +142,7 @@ int AffineFP32Coder::Prepare(CoderContext *const context) {
 std::string AffineFP32Coder::GenSpliceCode() {
   NNaclFp32Serializer splice_code;
   splice_code.CodeStruct("splice_param", *splice_param_);
-  splice_code.CodeFunction("FullSpliceRun", input_tensors_.at(0), full_input_, "&splice_param");
+  splice_code.CodeFunction("FullSpliceRun", input_tensors_.at(0), full_input_->data_c(), "&splice_param");
   return splice_code.str();
 }
 
