@@ -86,12 +86,7 @@ AnfNodePtr TensorScatterAddProcess::FindTsaFirstRealInputInGraph(const KernelGra
     MS_LOG(EXCEPTION) << "Cannot find tensor scatter add first input in sub-graph paramters!";
   }
 
-  auto res = cnode->input(tsa_first_input_index_ + 1);  // CNode input have a primitive, so add 1.
-  //if (IsPrimitiveCNode(res, prim::kPrimDepend) || IsPrimitiveCNode(res, prim::kPrimLoad) ||
-  //    IsPrimitiveCNode(res, prim::kPrimReshape)) {
-  //  MS_LOG(EXCEPTION) << "Not process Depend, Load or Reshape as input now!";
-  //}
-  return res;
+  return cnode->input(tsa_first_input_index_ + 1);  // CNode input have a primitive, so add 1.
 }
 
 AnfNodePtr TensorScatterAddProcess::ProcessTsaFirstNode(const KernelGraphPtr &main_graph, const AnfNodePtr &node) {
@@ -111,26 +106,32 @@ AnfNodePtr TensorScatterAddProcess::ProcessTsaFirstNode(const KernelGraphPtr &ma
   // Create composite op's sub-graph.
   auto new_sub_graph = std::make_shared<FuncGraph>();
   auto parameter = new_sub_graph->add_parameter();
-  parameter->set_abstract(tsa_first_input->abstract());
-  if (utils::isa<ValueNodePtr>(tsa_first_input)) {
-    auto tensor = GetValueNode<tensor::TensorPtr>(tsa_first_input);
+  auto kernel_with_index = AnfAlgo::VisitKernel(tsa_first_input, 0);
+  parameter->set_abstract(GetOutputAbstract(kernel_with_index.first, kernel_with_index.second));
+  parameter->set_kernel_info(std::make_shared<device::KernelInfo>());
+  std::string parameter_format;
+  TypeId parameter_type;
+  if (utils::isa<ValueNodePtr>(kernel_with_index.first)) {
+    auto tensor = GetValueNode<tensor::TensorPtr>(kernel_with_index.first);
     MS_EXCEPTION_IF_NULL(tensor);
-    parameter->set_kernel_info(std::make_shared<device::KernelInfo>());
-
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder para_info_builder;
-    para_info_builder.SetOutputsFormat({kOpFormat_DEFAULT});
-    para_info_builder.SetOutputsDeviceType({tensor->data_type()});
-    para_info_builder.SetKernelType(KernelType::AKG_KERNEL);
-    para_info_builder.SetProcessor(kernel::GetProcessorFromContext());
-    AnfAlgo::SetSelectKernelBuildInfo(para_info_builder.Build(), parameter.get());
+    parameter_format = kOpFormat_DEFAULT;
+    parameter_type = tensor->data_type();
   } else {
-    parameter->set_kernel_info(tsa_first_input->kernel_info_ptr());
+    parameter_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    parameter_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
   }
 
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder para_info_builder;
+  para_info_builder.SetOutputsFormat({kOpFormat_DEFAULT});
+  para_info_builder.SetOutputsDeviceType({tensor->data_type()});
+  para_info_builder.SetKernelType(KernelType::AKG_KERNEL);
+  para_info_builder.SetProcessor(kernel::GetProcessorFromContext());
+  AnfAlgo::SetSelectKernelBuildInfo(para_info_builder.Build(), parameter.get());
+
   // Create inner op.
-  auto identity_node = CreateCNode(
-    {NewValueNode(std::make_shared<Primitive>("Reshape")), parameter}, new_sub_graph,
-    {.format = GetFormat(tsa_first_input), .shape = GetShape(tsa_first_input), .type = GetType(tsa_first_input)});
+  auto identity_node =
+    CreateCNode({NewValueNode(std::make_shared<Primitive>("Reshape")), parameter}, new_sub_graph,
+                {.format = GetFormat(parameter), .shape = GetShape(parameter), .type = GetType(parameter)});
   SetNodeAttrSafely("shape", MakeValue(GetDeviceShape(tsa_first_input)), identity_node);
 
   // Makeup sub-graph.
