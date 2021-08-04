@@ -27,10 +27,8 @@ namespace mindspore {
 namespace lite {
 void GetAllFuncGraph(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
 int PostAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
-int HandleWeightConst(const FuncGraphPtr &graph, const CNodePtr &conv_node, const CNodePtr &weight_node,
-                      mindspore::Format src_format, mindspore::Format dst_format);
-int HandleWeightSharing(const FuncGraphPtr &graph, int64_t format, const ParameterPtr &weight_node,
-                        mindspore::Format src_format, mindspore::Format dst_format);
+int UnifyConvWeightFormat(const FuncGraphPtr &graph, const CNodePtr &cnode, mindspore::Format src_format,
+                          mindspore::Format dst_format, std::set<AnfNodePtr> *has_visited);
 }  // namespace lite
 }  // namespace mindspore
 

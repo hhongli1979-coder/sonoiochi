@@ -395,7 +395,7 @@ template <typename T>
 static STATUS TransFilterFormat(const mindspore::tensor::TensorPtr &tensor, kTransFilterType type) {
   MS_ASSERT(tensor != nullptr);
   auto oriDims = tensor->shape_c();
-  if (oriDims.size() != kDim4) {
+  if (oriDims.size() != kInputSizeFour) {
     MS_LOG(ERROR) << "Filter dim-num is not supported, dim-num: " << oriDims.size();
     return RET_ERROR;
   }
@@ -445,7 +445,7 @@ STATUS TransFilterFormat(const mindspore::tensor::TensorPtr &tensor, mindspore::
     return RET_ERROR;
   }
   auto ori_dims = tensor->shape_c();
-  if (ori_dims.size() != kDim4) {
+  if (ori_dims.size() != kInputSizeFour) {
     MS_LOG(ERROR) << "Filter dim-num is not supported, dim-num: " << ori_dims.size();
     return RET_ERROR;
   }

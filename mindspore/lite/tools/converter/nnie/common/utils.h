@@ -40,7 +40,11 @@ namespace mindspore::lite {
 using PrimitiveCPtr = std::shared_ptr<mindspore::ops::PrimitiveC>;
 }
 namespace nnie {
-constexpr uint32_t kDim4 = 4;
+constexpr int kInputIndexTwo = 2;
+constexpr int kInputIndexThree = 3;
+constexpr size_t kInputSizeFour = 4;
+const std::vector<int> kNH2NC = {0, 3, 1, 2};
+const std::vector<int> kNC2NH = {0, 2, 3, 1};
 enum FormatTransNodeType { kNCHW2NHWC, kNHWC2NCHW, kNONE };
 struct TransTypePair {
   FormatTransNodeType pre_;
@@ -129,7 +133,7 @@ std::string GetDynamicLibraryPathProvided();
 
 template <typename T>
 STATUS NHWC2NCHW(T *src_data, T *dst_data, std::vector<int32_t> shape) {
-  if (shape.size() != kDim4) {
+  if (shape.size() != kInputSizeFour) {
     MS_LOG(ERROR) << "The dim should be 4.";
     return RET_ERROR;
   }
@@ -150,7 +154,7 @@ STATUS NHWC2NCHW(T *src_data, T *dst_data, std::vector<int32_t> shape) {
 
 template <typename T>
 STATUS NCHW2NHWC(T *src_data, T *dst_data, std::vector<int32_t> shape) {
-  if (shape.size() != kDim4) {
+  if (shape.size() != kInputSizeFour) {
     MS_LOG(ERROR) << "The dim should be 4.";
     return RET_ERROR;
   }
@@ -190,5 +194,7 @@ STATUS GetParameterShape(const mindspore::ParameterPtr &param_node, std::vector<
 std::string FormatEnumToString(mindspore::Format format);
 
 std::vector<std::string> StringSplit(std::string str, const std::string &pattern);
+
+STATUS FetchShapeFromAbstract(const mindspore::abstract::AbstractBasePtr &abstract, ShapeVector *shape);
 }  // namespace nnie
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_NNIE_COMMON_UTILS_H

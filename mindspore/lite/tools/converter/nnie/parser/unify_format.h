@@ -27,27 +27,22 @@
 
 namespace mindspore {
 namespace lite {
-class InsertTranspose {
+class UnifyFormatToNHWC {
  public:
-  InsertTranspose() = default;
-  ~InsertTranspose() = default;
+  UnifyFormatToNHWC() = default;
+  ~UnifyFormatToNHWC() = default;
   bool Run(const FuncGraphPtr &func_graph);
+
+ private:
   STATUS InsertPostTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
   STATUS InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
   STATUS GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm, bool before,
                      size_t index = 0);
-
- private:
-  AnfNodePtr GenNewInputWithoutShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                     const std::vector<int> &perm, bool before, size_t index);
-  bool ResetFuncGraph(const FuncGraphPtr &func_graph);
   bool BasicProcess(const FuncGraphPtr &func_graph, bool main_graph);
   void GetTransNodeFormatType(const CNodePtr &cnode, nnie::TransTypePair *trans_info);
-  STATUS HandleGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  STATUS HandleGraphInput(const FuncGraphPtr &func_graph);
   STATUS HandleGraphNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  void SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
-  void SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
-  void SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
+  STATUS ConvWeightFormatTrans(const FuncGraphPtr &graph, std::set<AnfNodePtr> *has_visited);
   std::map<FuncGraphPtr, std::vector<AnfNodePtr>> sub_inputs_map_;
 };
 }  // namespace lite

@@ -58,11 +58,18 @@ STATUS TransBinDataToTxt(const char *buf, const size_t size, const std::string &
   size_t elem_count = size / sizeof(T);
   T *src_data = static_cast<T *>(static_cast<void *>(const_cast<char *>(buf)));
   T *tensor_data = new T[elem_count];
-  if (memcpy_s(tensor_data, size, src_data, size)) {
+  if (tensor_data == nullptr) {
+    MS_LOG(ERROR) << "malloc memory failed.";
+    return RET_ERROR;
+  }
+  if (memcpy_s(tensor_data, size, src_data, size) != EOK) {
+    delete[] tensor_data;
     MS_LOG(ERROR) << "copy data failed.";
     return RET_ERROR;
   }
-  if (format == "NHWC" && shape.size() == nnie::kDim4 && nnie::NHWC2NCHW<T>(src_data, tensor_data, shape) != RET_OK) {
+  if (format == "NHWC" && shape.size() == nnie::kInputSizeFour &&
+      nnie::NHWC2NCHW<T>(src_data, tensor_data, shape) != RET_OK) {
+    delete[] tensor_data;
     MS_LOG(ERROR) << "Transpose nhwc2nchw failed.";
     return RET_ERROR;
   }
