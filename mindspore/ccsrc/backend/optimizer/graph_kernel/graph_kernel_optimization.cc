@@ -42,6 +42,8 @@
 #include "backend/optimizer/graph_kernel/reorder_ops.h"
 #include "backend/optimizer/graph_kernel/update_state_formatter.h"
 #include "backend/optimizer/graph_kernel/axis_normalizer.h"
+#include "backend/optimizer/graph_kernel/tsa_process.h"
+#include "backend/optimizer/graph_kernel/uss_process.h"
 #include "backend/optimizer/pass/getitem_tuple.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_pass_manager.h"
 
@@ -151,6 +153,10 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   // Enable atomic add for stitch nodes.
   auto level = GetPassLevelByFlag(context::GraphKernelFlags::GetInstance().enable_stitch_fusion);
   pm->AddPass(std::make_shared<StitchAtomicCleanInsertter>(), level, is_gpu);
+
+  // Enable tsa and uss
+  pm->AddPass(std::make_shared<TensorScatterAddProcess>(), OptLevel_1);
+  pm->AddPass(std::make_shared<UnsortedSegmentSumProcess>(), OptLevel_1);
 
   return pm;
 }

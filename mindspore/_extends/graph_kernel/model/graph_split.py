@@ -483,6 +483,8 @@ class GraphSplitByPattern:
         def _find_cheap_regions(dom):
             sub = self.to_subgraph(dom)
             inputs, outputs = sub.deduce_parameters()
+            if not inputs:
+                return list()
             cheap_regions = []
             for output in outputs:
                 #  tensor should have user other than user_area to be fused
@@ -804,6 +806,28 @@ class GraphSplitGpu(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
+        def _gather(dom):
+            if not dom.dom_op().prim in ("Gather", "GatherNd"):
+                return None
+            layout_ops = {"TensorScatterAdd", "UnsortedSegmentSum"}
+            fused = []
+            for a, _ in dom.out_relations.items():
+                if (a.pattern <= PrimLib.BROADCAST or a.dom_op().prim in layout_ops) and dom.check_acyclic(a):
+                    return [a], False
+            return None
+
+        def _broadcast_opaque(dom):
+            fuse_arg = {"TensorScatterAdd": slice(1, None), "UnsortedSegmentSum": slice(0, 2)}
+            arg_idx = fuse_arg.get(dom.dom_op().prim, -1)
+            if arg_idx == -1 or len(dom.ops) != 1:
+                return None
+            fuse_tensor = dom.dom_op().inputs[arg_idx]
+            fused = []
+            for a, _ in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and dom.check_acyclic(a) and any([op.output == fuse_tensor for op in a.ops]):
+                    return [a], True
+            return None
+
         def _fuse_loop():
             changed = True
             while changed:
@@ -814,6 +838,8 @@ class GraphSplitGpu(GraphSplitByPattern):
                 changed = self.fuse(_reduce_width) or changed
                 changed = self.fuse(_broadcast_depth) or changed
                 changed = self.fuse(_broadcast_width) or changed
+                changed = self.fuse(_broadcast_opaque) or changed
+                changed = self.fuse(_gather) or changed
                 if use_poly_reduce:
                     changed = self.fuse(_reduce_output) or changed
                     if enable_stitch_fusion:

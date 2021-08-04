@@ -25,6 +25,7 @@ from collections.abc import Iterable
 import numpy as np
 from mindspore import context
 from mindspore import log as logger
+from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 
