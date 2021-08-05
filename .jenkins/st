@@ -1,0 +1,3 @@
+#!/bin/bash
+# Mindspore package
+export MINDSPORE_PACKAGE_URL=http://repo.mindspore.cn/mindspore/mindspore/daily/202107/20210708/master_20210708041530_f9a2a0ba711afeaf173fab1b65d2da24b02ca30e/
