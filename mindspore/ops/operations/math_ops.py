@@ -5175,3 +5175,33 @@ class IndexAdd(PrimitiveWithInfer):
             if dim != axis:
                 validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
         return x_shape
+
+
+class Trunc(Primitive):
+    """
+    Returns a new tensor with the truncated integer values of the elements of input.
+
+    Args:
+        input_x (Tensor):  the input tensor.
+
+    Inputs:
+        - **input_x** (Tensor) - the input tensor.
+
+    Outputs:
+        - **output_y** (Tensor) - the output tensor.
+
+    Raises:
+        TypeError: If dtype of `input` is not Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> trunc = ops.Trunc()
+        >>> output = trunc(Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32))
+        >>> print(output)
+        [ 3. 0. 0. -3.]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Trunc"""
