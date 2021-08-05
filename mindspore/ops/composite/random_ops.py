@@ -15,6 +15,7 @@
 """Operations for random number generators."""
 
 from mindspore.ops.primitive import constexpr
+from mindspore.common.tensor import Tensor
 from .. import operations as P
 from .. import functional as F
 from .multitype_ops import _constexpr_utils as const_utils
@@ -67,8 +68,10 @@ def normal(shape, mean, stddev, seed=None):
     const_utils.check_type_valid(mean_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     const_utils.check_type_valid(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = _get_seed(seed, "normal")
-    stdnormal = P.StandardNormal(seed1, seed2)
-    random_normal = stdnormal(shape)
+    stdnormal = P.StandardNormal()
+    seed_t = Tensor(seed1, mstype.uint32)
+    seed2_t = Tensor(seed2, mstype.uint32)
+    random_normal = stdnormal(shape, seed_t, seed2_t)
     value = random_normal * stddev + mean
     return value
 
@@ -113,8 +116,10 @@ def laplace(shape, mean, lambda_param, seed=None):
     const_utils.check_tensors_dtype_same(mean_dtype, mstype.float32, "laplace")
     const_utils.check_tensors_dtype_same(lambda_param_dtype, mstype.float32, "laplace")
     seed1, seed2 = _get_seed(seed, "laplace")
-    stdlaplace = P.StandardLaplace(seed1, seed2)
-    rnd = stdlaplace(shape)
+    stdlaplace = P.StandardLaplace()
+    seed_t = Tensor(seed1, mstype.uint32)
+    seed2_t = Tensor(seed2, mstype.uint32)
+    rnd = stdlaplace(shape, seed_t, seed2_t)
     value = rnd * lambda_param + mean
     return value
 
@@ -180,11 +185,13 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
     const_utils.check_tensors_dtype_same(minval_dtype, dtype, "uniform")
     const_utils.check_tensors_dtype_same(maxval_dtype, dtype, "uniform")
     seed1, seed2 = _get_seed(seed, "uniform")
+    seed_t = Tensor(seed1, mstype.uint32)
+    seed2_t = Tensor(seed2, mstype.uint32)
     if const_utils.is_same_type(dtype, mstype.int32):
-        random_uniform = P.UniformInt(seed1, seed2)
-        value = random_uniform(shape, minval, maxval)
+        random_uniform = P.UniformInt()
+        value = random_uniform(shape, minval, maxval, seed_t, seed2_t)
     else:
-        uniform_real = P.UniformReal(seed1, seed2)
+        uniform_real = P.UniformReal()
         random_uniform = uniform_real(shape)
         value = random_uniform * (maxval - minval) + minval
     return value
@@ -228,8 +235,10 @@ def gamma(shape, alpha, beta, seed=None):
         (3, 2, 2)
     """
     seed1, seed2 = _get_seed(seed, "gamma")
-    random_gamma = P.Gamma(seed1, seed2)
-    value = random_gamma(shape, alpha, beta)
+    random_gamma = P.Gamma()
+    seed_t = Tensor(seed1, mstype.uint32)
+    seed2_t = Tensor(seed2, mstype.uint32)
+    value = random_gamma(shape, alpha, beta, seed_t, seed2_t)
     return value
 
 
@@ -272,8 +281,10 @@ def poisson(shape, mean, seed=None):
         (4, 2)
     """
     seed1, seed2 = _get_seed(seed, "poisson")
-    random_poisson = P.Poisson(seed1, seed2)
-    value = random_poisson(shape, mean)
+    random_poisson = P.Poisson()
+    seed_t = Tensor(seed1, mstype.uint32)
+    seed2_t = Tensor(seed2, mstype.uint32)
+    value = random_poisson(shape, mean, seed_t, seed2_t)
     return value
 
 

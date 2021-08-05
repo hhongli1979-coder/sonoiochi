@@ -30,12 +30,10 @@ class StandardNormal(PrimitiveWithInfer):
     .. math::
         f(x)=\frac{1}{\sqrt{2 \pi}} e^{\left(-\frac{x^{2}}{2}\right)}
 
-    Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
-
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **seed** (uint32) - Random seed, must be non-negative.
+        - **seed2** (uint32) - Random seed2, must be non-negative.
 
     Outputs:
         Tensor. The shape is the same as the input `shape`. The dtype is float32.
@@ -66,11 +64,15 @@ class StandardNormal(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, seed, seed2):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
+        Validator.check_tensor_dtype_valid("seed", seed["dtype"], [mstype.uint32], self.name)
+        Validator.check_tensor_dtype_valid("seed2", seed2["dtype"], [mstype.uint32], self.name)
+        Validator.check("dim of seed", len(seed["shape"]), '1-D', 1, Rel.LE, self.name)
+        Validator.check("dim of seed2", len(seed2["shape"]), '1-D', 1, Rel.LE, self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
         out = {
@@ -88,12 +90,10 @@ class StandardLaplace(PrimitiveWithInfer):
     .. math::
         \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),
 
-    Args:
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
-
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **seed** (uint32) - Random seed, must be non-negative.
+        - **seed2** (uint32) - Random seed2, must be non-negative.
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
@@ -123,11 +123,15 @@ class StandardLaplace(PrimitiveWithInfer):
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, seed, seed2):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
+        Validator.check_tensor_dtype_valid("seed", seed["dtype"], [mstype.uint32], self.name)
+        Validator.check_tensor_dtype_valid("seed2", seed2["dtype"], [mstype.uint32], self.name)
+        Validator.check("dim of seed", len(seed["shape"]), '1-D', 1, Rel.LE, self.name)
+        Validator.check("dim of seed2", len(seed2["shape"]), '1-D', 1, Rel.LE, self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
         out = {
@@ -144,16 +148,14 @@ class Gamma(PrimitiveWithInfer):
     .. math::
         \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}},
 
-    Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
-
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
         - **alpha** (Tensor) - The α distribution parameter. It must be greater than 0.
           It is also known as the shape parameter with float32 data type.
         - **beta** (Tensor) - The β distribution parameter. It must be greater than 0.
           It is also known as the scale parameter with float32 data type.
+        - **seed** (uint32) - Random seed, must be non-negative.
+        - **seed2** (uint32) - Random seed2, must be non-negative.
 
     Outputs:
         Tensor. The shape must be the broadcasted shape of Input "shape" and shapes of alpha and beta.
@@ -186,7 +188,7 @@ class Gamma(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, alpha, beta):
+    def __infer__(self, shape, alpha, beta, seed, seed2):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -195,6 +197,10 @@ class Gamma(PrimitiveWithInfer):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
         Validator.check_tensor_dtype_valid("alpha", alpha["dtype"], [mstype.float32], self.name)
         Validator.check_tensor_dtype_valid("beta", beta["dtype"], [mstype.float32], self.name)
+        Validator.check_tensor_dtype_valid("seed", seed["dtype"], [mstype.uint32], self.name)
+        Validator.check_tensor_dtype_valid("seed2", seed2["dtype"], [mstype.uint32], self.name)
+        Validator.check("dim of seed", len(seed["shape"]), '1-D', 1, Rel.LE, self.name)
+        Validator.check("dim of seed2", len(seed2["shape"]), '1-D', 1, Rel.LE, self.name)
         broadcast_shape = get_broadcast_shape(alpha['shape'], beta['shape'], self.name)
         broadcast_shape = get_broadcast_shape(broadcast_shape, shape_v, self.name)
         out = {
@@ -211,14 +217,12 @@ class Poisson(PrimitiveWithInfer):
     .. math::
         \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!},
 
-    Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
-
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
         - **mean** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
           of occurrences of the event. It must be greater than 0. With float32 data type.
+        - **seed** (uint32) - Random seed, must be non-negative.
+        - **seed2** (uint32) - Random seed2, must be non-negative.
 
     Outputs:
         Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `mean`.
@@ -250,7 +254,7 @@ class Poisson(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, mean):
+    def __infer__(self, shape, mean, seed, seed2):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -258,6 +262,10 @@ class Poisson(PrimitiveWithInfer):
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
         Validator.check_tensor_dtype_valid("mean", mean["dtype"], [mstype.float32], self.name)
+        Validator.check_tensor_dtype_valid("seed", seed["dtype"], [mstype.uint32], self.name)
+        Validator.check_tensor_dtype_valid("seed2", seed2["dtype"], [mstype.uint32], self.name)
+        Validator.check("dim of seed", len(seed["shape"]), '1-D', 1, Rel.LE, self.name)
+        Validator.check("dim of seed2", len(seed2["shape"]), '1-D', 1, Rel.LE, self.name)
         broadcast_shape = get_broadcast_shape(mean['shape'], shape_v, self.name)
         out = {
             'shape': broadcast_shape,
@@ -280,16 +288,14 @@ class UniformInt(PrimitiveWithInfer):
     Note:
         The number in tensor minval must be strictly less than maxval at any position after broadcasting.
 
-    Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
-
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
         - **minval** (Tensor) - The distribution parameter, a.
           It defines the minimum possibly generated value, with int32 data type. Only one number is supported.
         - **maxval** (Tensor) - The distribution parameter, b.
           It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
+        - **seed** (uint32) - Random seed, must be non-negative.
+        - **seed2** (uint32) - Random seed2, must be non-negative.
 
     Raises:
         TypeError: If neither `seed` nor `seed2` is an int.
@@ -322,7 +328,7 @@ class UniformInt(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, minval, maxval):
+    def __infer__(self, shape, minval, maxval, seed, seed2):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -331,10 +337,14 @@ class UniformInt(PrimitiveWithInfer):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
         Validator.check_tensor_dtype_valid("minval", minval["dtype"], [mstype.int32], self.name)
         Validator.check_tensor_dtype_valid("maxval", maxval["dtype"], [mstype.int32], self.name)
+        Validator.check_tensor_dtype_valid("seed", seed["dtype"], [mstype.uint32], self.name)
+        Validator.check_tensor_dtype_valid("seed2", seed2["dtype"], [mstype.uint32], self.name)
         minval_shape = minval['shape']
         maxval_shape = maxval['shape']
         Validator.check("dim of minval", len(minval_shape), '0(scalar)', 0, Rel.EQ, self.name)
         Validator.check("dim of maxval", len(maxval_shape), '0(scalar)', 0, Rel.EQ, self.name)
+        Validator.check("dim of seed", len(seed["shape"]), '1-D', 1, Rel.LE, self.name)
+        Validator.check("dim of seed2", len(seed2["shape"]), '1-D', 1, Rel.LE, self.name)
         out = {
             'shape': shape_v,
             'dtype': mstype.int32,
@@ -346,12 +356,10 @@ class UniformReal(StandardNormal):
     r"""
     Produces random floating-point values i, uniformly distributed to the interval [0, 1).
 
-    Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
-
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **seed** (uint32) - Random seed, must be non-negative.
+        - **seed2** (uint32) - Random seed2, must be non-negative.
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.

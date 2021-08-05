@@ -15,7 +15,9 @@
 
 import mindspore.context as context
 import mindspore.nn as nn
+from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.common import dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -26,10 +28,12 @@ class Net(nn.Cell):
         self.shape = shape
         self.seed = seed
         self.seed2 = seed2
-        self.stdnormal = P.StandardNormal(seed, seed2)
+        self.stdnormal = P.StandardNormal()
+        self.seed = Tensor(seed, mstype.uint32)
+        self.seed2 = Tensor(seed2, mstype.uint32)
 
     def construct(self):
-        return self.stdnormal(self.shape)
+        return self.stdnormal(self.shape, self.seed, self.seed2)
 
 
 def test_net():
