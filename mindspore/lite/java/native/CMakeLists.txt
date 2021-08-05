@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.10)
 project(Lite-java)
 
 set(BUILD_LITE "on")
+set(CMAKE_SKIP_RPATH TURE)
 
 if(PLATFORM_ARM64 OR PLATFORM_ARM32)
     set(PLATFORM_ARM "on")
@@ -88,6 +89,7 @@ set(JNI_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_config.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_tensor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_session.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
   )
 
 set(LITE_SO_NAME mindspore-lite)

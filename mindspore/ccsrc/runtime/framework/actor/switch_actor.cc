@@ -33,12 +33,12 @@ void SwitchActor::Init() {
     for (auto &data_arrow : output_branch_arrow) {
       MS_EXCEPTION_IF_NULL(data_arrow);
       auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-      output_data.emplace_back(std::move(data));
+      (void)output_data.emplace_back(std::move(data));
     }
   }
 }
 
-void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context) {
+void SwitchActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   const auto &sequential_num = context->sequential_num_;
   auto &input_datas = input_data_[sequential_num];
@@ -99,45 +99,14 @@ void SwitchActor::ParsePartialInput(const AnfNodePtr &node, const size_t branch_
     }
 
     auto func_graph = GetValueNode<FuncGraphPtr>(partial_inputs[kPartialFuncGraphPos]);
-    if (func_graph->output()->isa<ValueNode>()) {
-      AddInput(func_graph->output(), branch_id);
-      return;
-    } else if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial)) {
-      // If the funcgraph called by the partial returns a partial node, the switch actor should call the funcgraph
-      // of the sub partial. Similarly, the input node should also be the input of the sub partial.
-      is_mulit_call_ = true;
-      CNodePtr sub_partial = func_graph->output()->cast<CNodePtr>();
-      const auto &sub_partial_inputs = sub_partial->inputs();
-      if (sub_partial_inputs.size() <= kPartialFuncGraphPos) {
-        MS_LOG(EXCEPTION) << "Invalid Partial node:" << AnfAlgo::GetNodeDebugString(sub_partial);
-      }
-      const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(sub_partial_inputs[kPartialFuncGraphPos]);
-
-      if (sub_func_graph->output()->isa<ValueNode>()) {
-        AddInput(sub_func_graph->output(), branch_id);
-        return;
-      }
-
-      branch_func_graph_[branch_id] = sub_func_graph;
-      const auto &sub_parameters = func_graph->parameters();
-
-      // Record the input that comes with the sub partial node.
-      for (size_t i = kPartialInputStartPos; i < sub_partial_inputs.size(); ++i) {
-        const auto &real_partial_input = AnfAlgo::VisitKernelWithReturnType(sub_partial_inputs[i], 0).first;
-        const auto &iter = find(sub_parameters.begin(), sub_parameters.end(), real_partial_input);
-        if ((iter != sub_parameters.end()) &&
-            ((iter - sub_parameters.begin()) < SizeToInt(partial_inputs.size() - kPartialInputStartPos))) {
-          AddInput(partial_inputs[iter - sub_parameters.begin() + kPartialInputStartPos], branch_id);
-        }
-      }
-
-      return;
-    }
 
     branch_func_graph_[branch_id] = func_graph;
     for (size_t j = kPartialInputStartPos; j < partial_inputs.size(); ++j) {
       AddInput(partial_inputs[j], branch_id);
     }
+  } else if (IsValueNode<FuncGraph>(node)) {
+    const auto func_graph = GetValueNode<FuncGraphPtr>(node);
+    branch_func_graph_[branch_id] = func_graph;
   } else {
     AddInput(node, branch_id);
   }
@@ -158,11 +127,6 @@ void SwitchActor::ParseReturnInput(const ControlNodeParserPtr &parser) {
   const auto &call_num = parser->GetCallNumByFuncGraph(func_graph);
   InitVectorSize(call_num);
 
-  // If the return is a partial node or funcgraph, this subgraph will not be initialized and no input is required.
-  if (AnfAlgo::CheckPrimitiveType(func_graph->output(), prim::kPrimPartial) ||
-      (func_graph->output()->isa<ValueNode>() && IsValueNode<FuncGraph>(func_graph->output()))) {
-    return;
-  }
   AddCommonInput(func_graph->output());
 }
 
@@ -210,26 +174,7 @@ void SwitchActor::ParseSwitchLayerInput() {
     if (AnfAlgo::CheckPrimitiveType(branch_nodes[i], prim::kPrimPartial)) {
       ParsePartialInput(branch_nodes[i], i - kMakeTupleInputStartPos);
     } else if (branch_nodes[i]->isa<ValueNode>()) {
-      const auto &func_graph = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
-      const auto output = func_graph->output();
-
-      // The switch layer node has a second-order call connected to call. When the called funcgraph returns a partial
-      // node or funcgraph, the switch actor needs to call the funcgraph directly.
-      if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimPartial)) {
-        is_mulit_call_ = true;
-        branch_func_graph_[i - kMakeTupleInputStartPos] =
-          GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(kPartialFuncGraphPos));
-      } else if (output->isa<ValueNode>() && IsValueNode<FuncGraph>(output)) {
-        is_mulit_call_ = true;
-        const auto &sub_func_graph = GetValueNode<FuncGraphPtr>(output);
-        if (sub_func_graph->output()->isa<ValueNode>()) {
-          AddInput(sub_func_graph->output(), i - kMakeTupleInputStartPos);
-          continue;
-        }
-        branch_func_graph_[i - kMakeTupleInputStartPos] = GetValueNode<FuncGraphPtr>(output);
-      } else {
-        branch_func_graph_[i - kMakeTupleInputStartPos] = func_graph;
-      }
+      branch_func_graph_[i - 1] = GetValueNode<FuncGraphPtr>(branch_nodes[i]);
     }
   }
 }
@@ -256,16 +201,14 @@ void SwitchActor::AddInput(const KernelWithIndex node_with_index, const size_t b
   // The value node and weight node need to be placed in the device store. The switch actor has three inputs:
   // 1) The input of the switch is the value node.
   // 2) There is a weight node or value node in the return of the sub funcgraph.
-  // 3) When the switch actor is a second-order call, it does not distinguish between weight and parameter.
-  if (((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) || is_mulit_call_) && node->isa<Parameter>() &&
-       HasAbstractRef(node)) ||
+  if ((AnfAlgo::CheckPrimitiveType(node_, prim::kPrimReturn) && node->isa<Parameter>() && HasAbstractRef(node)) ||
       node->isa<ValueNode>()) {
     const auto iter = find(input_nodes_.begin(), input_nodes_.end(), node_with_index);
     if (iter != input_nodes_.end()) {
       branch_inputs_pos_[branch].push_back(iter - input_nodes_.begin());
       return;
     }
-    device_tensor_store_keys_.push_back({input_nodes_.size(), node.get()});
+    (void)device_tensor_store_keys_.emplace_back(input_nodes_.size(), node.get());
     branch_inputs_pos_[branch].push_back(input_nodes_.size());
     input_nodes_.push_back(node_with_index);
     return;
@@ -302,10 +245,16 @@ void SwitchActor::AddInput(const AnfNodePtr &node, const size_t branch) {
   } else if (IsCallNode(real_input.first)) {
     std::vector<AnfNodePtr> call_nodes;
     const auto call_output_num = FetchOutputSizebyCallNode(real_input.first, &call_nodes);
-    if (call_output_num <= 0) {
+    if (call_output_num == 0) {
       MS_LOG(EXCEPTION) << "Invalid output num for call input:" << AnfAlgo::GetNodeDebugString(real_input.first);
     }
     for (size_t i = 0; i < call_output_num; ++i) {
+      AddInput({real_input.first, i}, branch);
+    }
+  } else if (real_input.first->isa<ValueNode>() && real_input.first->cast<ValueNodePtr>()->value()->isa<ValueTuple>()) {
+    const auto &value = real_input.first->cast<ValueNodePtr>()->value();
+    const auto &tuple_value = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < tuple_value->value().size(); ++i) {
       AddInput({real_input.first, i}, branch);
     }
   } else {
@@ -319,7 +268,7 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
         input_branch_ids_[context->sequential_num_].empty()) {
       MS_LOG(ERROR) << "Invalid branch id for actor:" + GetAID().Name();
     }
-    size_t branch_id = input_branch_ids_[context->sequential_num_].top();
+    auto branch_id = input_branch_ids_[context->sequential_num_].top();
     input_branch_ids_[context->sequential_num_].pop();
     if (branch_id_to_index_.find(branch_id) == branch_id_to_index_.end()) {
       MS_LOG(ERROR) << "Invalid branch id for switch actor:" + GetAID().Name() +
@@ -329,9 +278,8 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
   }
 
   DeviceTensor *device_tensor = input_device_tensors_[0];
-  if (device_tensor == nullptr) {
-    MS_LOG(ERROR) << "Index of switch actor is empty:" + GetAID().Name();
-  }
+  MS_EXCEPTION_IF_NULL(device_tensor);
+
   auto inputs = node_->inputs();
   TypeId type_id = AnfAlgo::GetOutputInferDataType(inputs[kSwitchCondPos], 0);
   size_t size = abstract::TypeIdSize(type_id);
@@ -342,7 +290,10 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
   int64_t index = 0;
   char buf[kMaxSwitchCondSize] = {0};
   ShapeVector host_shape;
-  device_tensor->SyncDeviceToHost(host_shape, size, type_id, static_cast<void *>(buf));
+  if (!device_tensor->SyncDeviceToHost(host_shape, size, type_id, static_cast<void *>(buf))) {
+    MS_LOG(ERROR) << GetAID().Name() << " get index from device address failed, type id:" << std::to_string(type_id)
+                  << ", device type:" << std::to_string(static_cast<int>(device_context_->GetDeviceAddressType()));
+  }
 
   if (type_id == TypeId::kNumberTypeInt32) {
     index = static_cast<int64_t>((static_cast<int32_t *>(static_cast<void *>(buf)))[0]);
@@ -357,7 +308,7 @@ size_t SwitchActor::GetIndex(OpContext<DeviceTensor> *context) {
 
   // SwitchLayer node support negative index range [-size, -1].
   if (index < 0) {
-    index += branch_func_graph_.size();
+    index += SizeToInt(branch_func_graph_.size());
   }
   return static_cast<size_t>(index);
 }
@@ -420,8 +371,8 @@ void SwitchActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
 
   auto control_iter = input_controls_.find(context->sequential_num_);
   if (control_iter != input_controls_.end()) {
-    for_each(control_iter->second.begin(), control_iter->second.end(),
-             [](auto &input_control) { input_control.second--; });
+    (void)for_each(control_iter->second.begin(), control_iter->second.end(),
+                   [](auto &input_control) { input_control.second--; });
   }
 }
 
@@ -454,7 +405,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
         " total:" + std::to_string(branch_inputs_pos_[index].size()) + " actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    size_t from_index = branch_inputs_pos_[index][result_arrow->from_output_index_];
+    size_t from_index = branch_inputs_pos_[index][IntToSize(result_arrow->from_output_index_)];
 
     MS_LOG(DEBUG) << "Switch actor:" << GetAID() << " send result addr:" << input_device_tensors_[from_index];
     bool is_send = false;
@@ -462,7 +413,8 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
       for (size_t j = 0; j < AnfAlgo::GetOutputTensorNum(backend_node.first); ++j) {
         if (backend_node.first->kernel_info() != nullptr && AnfAlgo::OutputAddrExist(backend_node.first, j, false) &&
             AnfAlgo::GetMutableOutputAddr(backend_node.first, j, false).get() == input_device_tensors_[from_index]) {
-          Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, j,
+          auto output_index = j;
+          Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, output_index,
                 result_arrow->to_input_index_, context);
           is_send = true;
           MS_LOG(DEBUG) << "Switch actor:" << GetAID() << " send result addr:" << input_device_tensors_[from_index]
@@ -475,7 +427,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
       std::string error_info = "Failed to get backend node of switch actor output, actor:" + GetAID().Name() +
                                " branch:" + std::to_string(index) +
                                " index:" + std::to_string(result_arrow->from_output_index_) + " output pos" +
-                               std::to_string(branch_inputs_pos_[index][result_arrow->from_output_index_]) +
+                               std::to_string(branch_inputs_pos_[index][IntToSize(result_arrow->from_output_index_)]) +
                                " output index" + std::to_string(result_arrow->to_input_index_);
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
@@ -489,7 +441,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     auto &data = output_data[i];
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
-    data->data_ = input_device_tensors_[data_arrow->from_output_index_];
+    data->data_ = input_device_tensors_[IntToSize(data_arrow->from_output_index_)];
     Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
@@ -526,7 +478,7 @@ void SwitchActor::EraseInput(OpContext<DeviceTensor> *context) {
   }
 }
 
-void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *context) {
+void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_, context);
 }
 
@@ -542,7 +494,7 @@ void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {
     if (backend_weight == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for weight node:" << AnfAlgo::GetNodeDebugString(input_node);
     }
-    backend_parameters_[i].insert({backend_weight, 0});
+    (void)backend_parameters_[i].emplace(backend_weight, 0);
   }
 }
 }  // namespace runtime

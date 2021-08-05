@@ -314,7 +314,7 @@ void Executor::RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_r
     if (sync && long_run) {
       mindspore::ScopedLongRunning long_running;
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
-    } else if (sync) {
+    } else {
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
     }
   }
@@ -380,8 +380,8 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
   // maintain a copy of output vector
   task->outputs_ = *outputs;
-  // sync run graph without output tensor(int dataset graph)
-  if (!TensorInVector(outputs) && !graph->HasPostGraph()) {
+  // sync run graph without output tensor(int dataset graph) or the graph require gil.
+  if ((!TensorInVector(outputs) && !graph->HasPostGraph()) || graph->is_need_gil()) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;

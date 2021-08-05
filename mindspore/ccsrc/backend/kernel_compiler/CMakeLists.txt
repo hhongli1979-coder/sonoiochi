@@ -35,6 +35,7 @@ if(ENABLE_CPU)
         "cpu/fl/*.cc"
         "cpu/ps/*.cc"
         "cpu/quantum/*.cc"
+        "cpu/pyfunc/*.cc"
     )
 
     if(NOT ENABLE_MPI)
@@ -80,6 +81,9 @@ if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/ps/sparse_apply_lazy_adam_ps_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/fused_pull_weight_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/fused_push_weight_kernel.cc")
+    list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/get_model_kernel.cc")
+    list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/start_fl_job_kernel.cc")
+    list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/update_model_kernel.cc")
 endif()
 
 if(ENABLE_GPU)

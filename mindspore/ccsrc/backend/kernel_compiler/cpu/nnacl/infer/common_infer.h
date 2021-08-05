@@ -47,8 +47,11 @@ typedef enum FormatC {
   Format_NC4 = 12,
   Format_NC4HW4 = 13,
   Format_NUM_OF_FORMAT = 14,
+  Format_NCDHW = 15,
+  Format_NWC = 16,
+  Format_NCW = 17,
   Format_MIN = Format_NCHW,
-  Format_MAX = Format_NUM_OF_FORMAT
+  Format_MAX = Format_NCW
 } FormatC;
 
 typedef enum TypeIdC {
@@ -181,10 +184,10 @@ int CheckAugmentWithMinSize(const TensorC *const *inputs, size_t inputs_size, Te
                             const OpParameter *parameter, size_t inputs_size_obj, size_t outputs_size_obj);
 void SetDataTypeFormat(TensorC *dst, const TensorC *src);
 
-int SetShapeTensor(TensorC *dst, const TensorC *src);
-int SetShapeArray(TensorC *dst, const int *src, size_t src_size);
-int ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size);
-int ShapePush(int *shape, size_t *shape_size, int value);
+void SetShapeTensor(TensorC *dst, const TensorC *src);
+void SetShapeArray(TensorC *dst, const int *src, size_t src_size);
+void ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size);
+void ShapePush(int *shape, size_t *shape_size, int value);
 int ShapeInsert(int *shape, size_t *shape_size, int index, int value);
 int ShapeErase(int *shape, size_t *shape_size, int index);
 bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t shape1_size);
@@ -199,13 +202,6 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   const OpParameter *parameter);
 
-int VectorCInit(VectorC *vc, size_t per_malloc_size);
-int VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size);
-int VectorCPush(VectorC *vc, int value);
-int VectorCInsert(VectorC *vc, int index, int value);
-void VectorCErase(VectorC *vc, int index);
-bool VectorCEqual(const VectorC *vc1, const VectorC *vc2);
-void VectorCFree(VectorC *vc);
 bool InferFlag(const TensorC *const *inputs, size_t inputs_size);
 
 #ifdef __cplusplus

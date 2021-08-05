@@ -26,7 +26,7 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
     endif()
-else()
+elseif(NOT MSVC)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math -fno-rtti")
@@ -109,17 +109,6 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             )
 endif()
 
-if(MSLITE_GPU_BACKEND STREQUAL vulkan)
-    file(GLOB VULKAN_RUNTIME_SRC
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/vulkan/*.cc
-            )
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${VULKAN_RUNTIME_SRC}
-            )
-endif()
-
 if(MSLITE_GPU_BACKEND STREQUAL cuda)
     file(GLOB CUDA_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/*.cc
@@ -144,6 +133,7 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../tools/common/storage.cc
         )
 if(ENABLE_V0)
@@ -160,7 +150,7 @@ if(ENABLE_MINDRT)
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
-elseif(TARGET_HIMIX200)
+elseif(TARGET_HIMIX200 OR TARGET_OHOS_LITE)
     file(GLOB MINDRT_ACTOR ${CORE_DIR}/mindrt/src/actor/*.cc)
     set(LITE_SRC
         ${LITE_SRC}
@@ -206,7 +196,16 @@ endif()
 set_target_properties(mindspore-lite_static PROPERTIES OUTPUT_NAME "mindspore-lite")
 set_target_properties(mindspore-lite_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-private-field")
+if(NOT MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-private-field")
+endif()
+
+if(MSVC)
+    set_target_properties(mindspore-lite PROPERTIES PREFIX lib)
+    set_target_properties(mindspore-lite PROPERTIES IMPORT_PREFIX lib)
+    set_target_properties(mindspore-lite PROPERTIES IMPORT_SUFFIX .dll.lib)
+    set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
+endif()
 
 if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
@@ -228,28 +227,22 @@ endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
-    target_link_libraries(mindspore-lite cpu_kernel_mid cpu_kernel_random_standard_normal
-                          opencl_kernel_mid nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid cpu_kernel_random_standard_normal
-                          opencl_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
 elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
     add_subdirectory(runtime/kernel/cuda)
-    target_link_libraries(mindspore-lite cpu_kernel_mid cpu_kernel_random_standard_normal
-                          cuda_kernel_mid nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid cpu_kernel_random_standard_normal
-                          cuda_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
 else()
-    target_link_libraries(mindspore-lite cpu_kernel_mid cpu_kernel_random_standard_normal
-                          nnacl_mid cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid cpu_kernel_random_standard_normal
-                          nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 endif()
 if(SUPPORT_NPU)
     add_subdirectory(delegate/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
-if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX200)
+if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX200 AND NOT TARGET_OHOS_LITE)
     target_link_libraries(mindspore-lite log)
     target_link_libraries(mindspore-lite_static log)
 endif()
@@ -276,7 +269,9 @@ if(NOT APPLE AND PLATFORM_ARM)
     set(NDK_STRIP
         "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
     if(TARGET_HIMIX200)
-        set(NDK_STRIP "arm-himix200-linux-strip")
+        set(NDK_STRIP ${HIMIX_STRIP})
+    elseif(TARGET_OHOS_LITE)
+        set(NDK_STRIP "llvm-strip")
     endif()
 endif()
 

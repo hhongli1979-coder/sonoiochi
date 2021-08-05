@@ -77,13 +77,17 @@ while True:
 	val = int(data[2])
 	val = m.align(val,32)
 	if data[0] == "malloc":
-		map[data[1]] = m.malloc(val)
+		offset = m.malloc(val)
+		map[data[1]] = offset
+
 		accum += val
 		if max_alloc < accum:
 			max_alloc = accum
 	else:
-		m.free(map[data[1]])
-		accum -= val	
+		offset=map.get(data[1],None)
+		if not offset is None:
+			m.free(offset)
+			accum -= val	
 print (m.heap, max_alloc)
 file.close()	
 

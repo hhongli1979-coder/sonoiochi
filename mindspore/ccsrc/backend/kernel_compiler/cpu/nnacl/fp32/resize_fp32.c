@@ -125,7 +125,8 @@ int PrepareCropAndResizeBilinear(const int *input_shape, const float *boxes, con
   int new_width = output_shape[2];
   float actual_x;
   float actual_y;
-
+  NNACL_CHECK_ZERO_RETURN_ERR(new_height - 1);
+  NNACL_CHECK_ZERO_RETURN_ERR(new_width - 1);
   for (int b = 0; b < batch; b++) {
     const float *box = boxes + b * 4;
     float start_h = box[0];
@@ -404,6 +405,8 @@ int RewriteExtrapolationValue(const float *input_data, float *output_data, const
   int new_channel = output_shape[3];
   int input_h = input_shape[1];
   int input_w = input_shape[2];
+  NNACL_CHECK_ZERO_RETURN_ERR(new_height - 1);
+  NNACL_CHECK_ZERO_RETURN_ERR(new_width - 1);
 
   for (int b = 0; b < batch; b++) {
     float *output = output_data + b * new_height * new_width * new_channel;
@@ -507,8 +510,8 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
         } else {
           input_x = (int)(floorf(actual_x));
         }
-        int in_offset = offset(input_shape, batch, input_y, input_x, 0);
-        int out_offset = offset(output_shape, batch, y, x, 0);
+        int in_offset = Offset(input_shape, batch, input_y, input_x, 0);
+        int out_offset = Offset(output_shape, batch, y, x, 0);
         memcpy(output_data + out_offset, input_data + in_offset, c * sizeof(float));
       }
     }

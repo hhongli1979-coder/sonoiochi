@@ -131,6 +131,7 @@
 #include "ops/rsqrt.h"
 #include "ops/scale.h"
 #include "ops/scatter_nd.h"
+#include "ops/scatter_nd_update.h"
 #include "ops/select.h"
 #include "ops/sgd.h"
 #include "ops/shape.h"
@@ -183,6 +184,7 @@
 #include "ops/grad/group_conv2d_grad_input.h"
 #include "ops/grad/layer_norm_grad.h"
 #include "ops/grad/log_grad.h"
+#include "ops/grad/lstm_grad.h"
 #include "ops/grad/max_pool_grad.h"
 #include "ops/grad/maximum_grad.h"
 #include "ops/grad/minimum_grad.h"
@@ -344,6 +346,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(LpNormalization)
 FUNC_MSOP2SCHEMAOP_DECLARE(LRN)
 FUNC_MSOP2SCHEMAOP_DECLARE(LshProjection)
 FUNC_MSOP2SCHEMAOP_DECLARE(LSTM)
+FUNC_MSOP2SCHEMAOP_DECLARE(LSTMGrad)
 FUNC_MSOP2SCHEMAOP_DECLARE(L2NormalizeFusion)
 FUNC_MSOP2SCHEMAOP_DECLARE(MatMul)
 FUNC_MSOP2SCHEMAOP_DECLARE(Maximum)
@@ -460,6 +463,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(TensorArrayRead)
 FUNC_MSOP2SCHEMAOP_DECLARE(TensorArrayWrite)
 FUNC_MSOP2SCHEMAOP_DECLARE(Affine)
 FUNC_MSOP2SCHEMAOP_DECLARE(Attention)
+FUNC_MSOP2SCHEMAOP_DECLARE(ScatterNdUpdate)
 #endif
 }  // namespace mindspore::lite::ops
 #else

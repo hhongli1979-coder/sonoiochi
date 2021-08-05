@@ -44,7 +44,7 @@ def _initialize(impl_path):
 
 def _replace_range(args):
     for arg in args:
-        if not arg.__contains__('range'):
+        if not arg or not arg.__contains__('range'):
             continue
         shape_range = arg["range"]
         for range_item in shape_range:
@@ -107,7 +107,6 @@ def build_op(build_type, json_str, tune_mode=None):
                 op_module = __import__("impl.dynamic." + op_name, globals(), locals(), [op_name], 0)
                 op_module_name = "impl.dynamic." + op_name
             else:
-                # op_module = __import__("impl." + op_name, globals(), locals(), [op_name], 0)
                 op_module_name = "impl." + op_name
         # get function
         if build_type == op_build:

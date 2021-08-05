@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,21 +29,22 @@ void PadFusion::Init(const PaddingMode &padding_mode, const float constant_value
 }
 
 void PadFusion::set_padding_mode(const PaddingMode &padding_mode) {
-  int64_t swi;
-  swi = padding_mode;
-  this->AddAttr(kPaddingMode, MakeValue(swi));
+  int64_t swi = padding_mode;
+  (void)this->AddAttr(kPaddingMode, MakeValue(swi));
 }
 
 void PadFusion::set_constant_value(const float constant_value) {
-  this->AddAttr(kConstantValue, MakeValue(constant_value));
+  (void)this->AddAttr(kConstantValue, MakeValue(constant_value));
 }
 
 PaddingMode PadFusion::get_padding_mode() const {
   auto value_ptr = GetAttr(kPaddingMode);
+  MS_EXCEPTION_IF_NULL(value_ptr);
   return PaddingMode(GetValue<int64_t>(value_ptr));
 }
 float PadFusion::get_constant_value() const {
   auto value_ptr = GetAttr(kConstantValue);
+  MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<float>(value_ptr);
 }
 

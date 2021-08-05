@@ -713,8 +713,17 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
   if (!opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(primitive->name(), &reg)) {
     return input_abstract;
   }
-  if (AnfAlgo::HasDynamicShapeFlag(primitive) ||
-      DynamicShapeConstInputToAttr.find(primitive->name()) != DynamicShapeConstInputToAttr.end()) {
+  if (AnfAlgo::HasDynamicShapeFlag(primitive)) {
+    return input_abstract;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device == kGPUDevice) {
+    if (DynamicShapeConstInputToAttrGPU.find(primitive->name()) != DynamicShapeConstInputToAttrGPU.end()) {
+      return input_abstract;
+    }
+  } else if (DynamicShapeConstInputToAttr.find(primitive->name()) != DynamicShapeConstInputToAttr.end()) {
     return input_abstract;
   }
   auto convert_input_list = reg.GetConstInputAttrInfo();
@@ -997,7 +1006,7 @@ std::vector<int64_t> GetNodeOutputUsedNum(const session::KernelGraph &kernel_gra
       auto out_getitem_ptr = out_getitem.first->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(out_getitem_ptr);
       auto getitem_input2 = out_getitem_ptr->input(kInputNodeOutputIndexInTupleGetItem);
-      auto output_idx = GetValue<int64_t>(GetValueNode(getitem_input2));
+      auto output_idx = LongToSize(GetValue<int64_t>(GetValueNode(getitem_input2)));
       output_used_num[output_idx] = SizeToLong(manager->node_users()[out_getitem.first].size());
     }
   }

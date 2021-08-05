@@ -25,7 +25,7 @@ namespace mindspore {
 namespace dataset {
 namespace vision {
 // ResizeOperation
-ResizeOperation::ResizeOperation(std::vector<int32_t> size, InterpolationMode interpolation)
+ResizeOperation::ResizeOperation(const std::vector<int32_t> &size, InterpolationMode interpolation)
     : size_(size), interpolation_(interpolation) {}
 
 ResizeOperation::~ResizeOperation() = default;
@@ -62,6 +62,16 @@ Status ResizeOperation::to_json(nlohmann::json *out_json) {
   *out_json = args;
   return Status::OK();
 }
+
+Status ResizeOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("size") != op_params.end(), "Fail to find size");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("interpolation") != op_params.end(), "Fail to find interpolation");
+  std::vector<int32_t> size = op_params["size"];
+  InterpolationMode interpolation = static_cast<InterpolationMode>(op_params["interpolation"]);
+  *operation = std::make_shared<vision::ResizeOperation>(size, interpolation);
+  return Status::OK();
+}
+
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

@@ -19,6 +19,7 @@
 #include <vector>
 #include <algorithm>
 #include <utility>
+#include "nnacl/fp32/reduce_fp32.h"
 
 namespace mindspore {
 namespace kernel {
@@ -73,12 +74,24 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
       MS_LOG(EXCEPTION) << "Unsupported reduce operation:  " << kernel_name;
     }
   }
+
+  // special accelerate for axis = 1 and input has 2 dims
+  if constexpr (std::is_same<T, float>::value) {
+    if ((reduce_type_ == kReduceMean || reduce_type_ == kReduceSum) && axis_.size() == 1 && axis_[0] == 1 &&
+        input_shape_.size() == 2) {
+      simple_execute_ = true;
+    }
+  }
 }
 
 template <typename T>
 bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   size_t input_size = inputs[0]->size / sizeof(T);
+  if (input_size == 0) {
+    MS_LOG(EXCEPTION) << "Input data size is 0.";
+  }
+
   auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   if (axis_.empty() || input_shape_.empty() || input_shape_.size() == 1) {
@@ -114,12 +127,27 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, c
       axes[k] = it;
       ++k;
     }
+
+    size_t output_size = outputs[0]->size / sizeof(T);
+    if constexpr (std::is_same<T, float>::value) {
+      if (simple_execute_) {
+        auto task = [&](size_t start, size_t end) {
+          for (size_t i = start; i < end; ++i) {
+            ReduceSumDim2Axis1(stride, input_addr + i * stride, output_addr + i);
+            if (reduce_type_ == kReduceMean) {
+              output_addr[i] /= stride;
+            }
+          }
+        };
+        CPUKernelUtils::ParallelForAutoSearch(task, output_size, &parallel_search_info_);
+        return true;
+      }
+    }
     // Calculate transpose shape
     std::vector<size_t> transpose_shape(input_shape_.size());
     for (int i = 0; i < dimension; ++i) {
       transpose_shape[i] = input_shape_[axes[i]];
     }
-    size_t output_size = outputs[0]->size / sizeof(T);
     TransposeIterator base_iter(std::move(transpose_shape), std::move(axes), input_shape_);
     auto task = [this, &base_iter, input_addr, output_addr, stride](size_t start, size_t end) {
       auto iter = base_iter;

@@ -97,6 +97,7 @@ function Push_Files() {
     cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai.so $4/libhiai.so || exit 1
     cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_ir.so $4/libhiai_ir.so || exit 1
     cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_ir_build.so $4/libhiai_ir_build.so || exit 1
+    cp -a $1/mindspore-lite-$3-android-$2/runtime/third_party/hiai_ddk/lib/libhiai_hcl_model_runtime.so $4/libhiai_hcl_model_runtime.so
     cp -a $1/mindspore-lite-$3-android-$2/runtime/lib/libmindspore-lite.so $4/libmindspore-lite.so || exit 1
     cp -a $1/mindspore-lite-$3-android-$2/tools/benchmark/benchmark $4/benchmark || exit 1
 
@@ -145,18 +146,21 @@ function Run_Benchmark() {
       if [[ $6 == "arm64" && $7 == "CPU" && ! ${cfg_file_name} =~ "fp16" ]]; then
         benchmark_mode="calib+loop"
       fi
-      # adjust file name
-      infix=""
+      # adjust precision mode
       mode="fp32"
       if [[ ${cfg_file_name} =~ "fp16" ]]; then
         mode="fp16"
-      elif [[ ${cfg_file_name} =~ "bit" ]]; then
+      fi
+      # adjust file name
+      infix=""
+      if [[ ${cfg_file_name} =~ "bit" ]]; then
         infix="_${cfg_file##*_}"
         infix=${infix%.*}
       elif [[ ${cfg_file_name} =~ "_train" ]]; then
         infix="_train"
       elif [[ ${cfg_file_name} =~ "_weightquant" ]]; then
         infix="_weightquant"
+        benchmark_mode="calib"
       elif [[ ${cfg_file_name} =~ "_posttraining" ]]; then
         model_name=${model_name}"_posttraining"
       elif [[ ${cfg_file_name} =~ "_process_only" ]]; then
@@ -196,6 +200,9 @@ function Run_Benchmark() {
       enableFp16="false"
       if [[ ${mode} == "fp16" ]]; then
         enableFp16="true"
+      fi
+      if [[ ${extra_info} =~ "calib_only" ]]; then
+        benchmark_mode="calib"
       fi
       # start running benchmark
       echo "---------------------------------------------------------" >> "$4"

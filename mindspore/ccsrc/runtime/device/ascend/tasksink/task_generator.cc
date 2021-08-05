@@ -41,7 +41,7 @@ bool TaskGenerator::GenTasks(const std::vector<CNodePtr> &anf_node_list, std::ve
   MS_LOG(INFO) << "GenTasks end...";
 #ifdef ENABLE_DUMP_IR
   string task_info_name = "task_info_graph." + std::to_string(graph_id);
-  mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_name, task_debug_info_list_);
+  (void)mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_name, task_debug_info_list_);
 #endif
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -272,7 +272,6 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
 #ifdef ENABLE_DUMP_IR
 void TaskGenerator::DumpTaskInfo(const string &real_filename,
                                  const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
-  OrderedMap<AnfNodePtr, int32_t> para_map;
   ChangeFileMode(real_filename, S_IRWXU);
   SaveTaskDebugInfoToFile(real_filename, task_debug_info_list);
   // set file mode to read only by user
@@ -295,7 +294,6 @@ void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
   }
 #endif
 
-  OrderedMap<AnfNodePtr, int32_t> para_map;
   std::string path_string = real_path;
   ChangeFileMode(path_string, S_IRWXU);
   SaveTaskDebugInfoToFile(path_string, task_debug_info_list_);

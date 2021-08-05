@@ -32,6 +32,10 @@ using mindspore::schema::CoordinateTransformMode_HALF_PIXEL;
 using mindspore::schema::PrimitiveType_Resize;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kResizeSizeDouble = 2;
+}  // namespace
+
 int ResizeCPUKernel::Init() {
   auto ret = ResizeBaseCPUKernel::Init();
   if (ret != RET_OK) {
@@ -81,7 +85,7 @@ int ResizeCPUKernel::ReSize() {
 // Bicubic goes one step beyond bilinear by considering the closest 4x4 neighborhood of known pixels --- for a total of
 // 16 pixels. Since these are at various distances from the unknown pixel, closer pixels are given a higher weighting in
 // the calculation.
-void ResizeCPUKernel::CalTmpBufferLen(int *x_len, int *y_len, int *x_weight_len, int *y_weight_len) {
+void ResizeCPUKernel::CalTmpBufferLen(int *x_len, int *y_len, int *x_weight_len, int *y_weight_len) const {
   if (method_ == static_cast<int>(schema::ResizeMethod_LINEAR)) {
     *x_len = new_width_;
     *y_len = new_height_;
@@ -133,7 +137,7 @@ int ResizeCPUKernel::MallocTmpBuffer() {
 
   {
     line_buffer_ = reinterpret_cast<float *>(
-      malloc(sizeof(float) * x_len * in_tensors_.at(0)->Channel() * 2 * op_parameter_->thread_num_));
+      malloc(sizeof(float) * x_len * in_tensors_.at(0)->Channel() * kResizeSizeDouble * op_parameter_->thread_num_));
     CHECK_MALLOC_RES(line_buffer_, RET_NULL_PTR)
   }
   return RET_OK;

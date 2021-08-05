@@ -54,7 +54,7 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_uniform_augment_cpp, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
 from ..transforms.c_transforms import TensorOperation
 
 
@@ -66,11 +66,13 @@ class ImageTensorOperation(TensorOperation):
     def __call__(self, *input_tensor_list):
         for tensor in input_tensor_list:
             if not isinstance(tensor, (np.ndarray, Image.Image)):
-                raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(tensor)))
+                raise TypeError(
+                    "Input should be NumPy or PIL image, got {}.".format(type(tensor)))
         return super().__call__(*input_tensor_list)
 
     def parse(self):
-        raise NotImplementedError("ImageTensorOperation has to implement parse() method.")
+        raise NotImplementedError(
+            "ImageTensorOperation has to implement parse() method.")
 
 
 DE_C_BORDER_TYPE = {Border.CONSTANT: cde.BorderType.DE_BORDER_CONSTANT,
@@ -93,6 +95,7 @@ DE_C_SLICE_MODE = {SliceMode.PAD: cde.SliceMode.DE_SLICE_PAD,
 
 def parse_padding(padding):
     """ Parses and prepares the padding tuple"""
+
     if isinstance(padding, numbers.Number):
         padding = [padding] * 4
     if len(padding) == 2:
@@ -102,6 +105,37 @@ def parse_padding(padding):
     if isinstance(padding, list):
         padding = tuple(padding)
     return padding
+
+
+class AdjustGamma(ImageTensorOperation):
+    r"""
+    Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W, C] format.
+    .. math::
+        I_{\text{out}} = 255 \times \text{gain} \times \left(\frac{I_{\text{in}}}{255}\right)^{\gamma}
+
+    See `Gamma Correction`_ for more details.
+
+    .. _Gamma Correction: https://en.wikipedia.org/wiki/Gamma_correction
+
+    Args:
+        gamma (float): Non negative real number.
+            The output image pixel value is exponentially related to the input image pixel value.
+            gamma larger than 1 make the shadows darker,
+            while gamma smaller than 1 make dark regions lighter.
+        gain (float, optional): The constant multiplier (default=1).
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.AdjustGamma(gamma=10.0, gain=1.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_gamma
+    def __init__(self, gamma, gain=1):
+        self.gamma = gamma
+        self.gain = gain
+
+    def parse(self):
+        return cde.AdjustGammaOperation(self.gamma, self.gain)
 
 
 class AutoContrast(ImageTensorOperation):
@@ -310,7 +344,8 @@ class Decode(ImageTensorOperation):
             img (NumPy), Decoded image.
         """
         if not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
-            raise TypeError("Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+            raise TypeError(
+                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
         return super().__call__(img)
 
     def parse(self):
@@ -713,7 +748,8 @@ class RandomColorAdjust(ImageTensorOperation):
         brightness = self.expand_values(brightness)
         contrast = self.expand_values(contrast)
         saturation = self.expand_values(saturation)
-        hue = self.expand_values(hue, center=0, bound=(-0.5, 0.5), non_negative=False)
+        hue = self.expand_values(
+            hue, center=0, bound=(-0.5, 0.5), non_negative=False)
 
         self.brightness = brightness
         self.contrast = contrast
@@ -853,7 +889,8 @@ class RandomCropDecodeResize(ImageTensorOperation):
 
     def __call__(self, img):
         if not isinstance(img, np.ndarray):
-            raise TypeError("Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+            raise TypeError(
+                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
         if img.ndim != 1 or img.dtype.type is not np.uint8:
             raise TypeError("Input should be an encoded image with uint8 type in 1-D NumPy format, " +
                             "got format:{}, dtype:{}.".format(type(img), img.dtype.type))
@@ -1551,11 +1588,11 @@ class SlicePatches(ImageTensorOperation):
 
     Args:
         num_height (int, optional): The number of patches in vertical direction (default=1).
-        num_height (int, optional): The number of patches in horizontal direction (default=1).
+        num_width (int, optional): The number of patches in horizontal direction (default=1).
         slice_mode (Inter mode, optional): An mode represents pad or drop (default=SliceMode.PAD).
-            It can be any of [SliceMode.PAD, SliceMode.DROP].
+        It can be any of [SliceMode.PAD, SliceMode.DROP].
         fill_value (int, optional): The border width in number of pixels in
-            right and bottom direction if slice_mode is set to be SliceMode.PAD (default=0).
+        right and bottom direction if slice_mode is set to be SliceMode.PAD (default=0).
 
     Examples:
         >>> # default padding mode

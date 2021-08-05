@@ -41,7 +41,7 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   int Run() override { return conv_kernel_->Run(); }
 
   void set_in_tensor(lite::Tensor *in_tensor, int index) override {
-    MS_ASSERT(index < in_tensors_.size());
+    MS_ASSERT(index < static_cast<int>(in_tensors_.size()));
     this->in_tensors_[index] = in_tensor;
     if (conv_kernel_ != nullptr) {
       conv_kernel_->set_in_tensor(in_tensor, index);
@@ -49,7 +49,7 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   }
 
   void set_out_tensor(lite::Tensor *out_tensor, int index) override {
-    MS_ASSERT(index < out_tensors_.size());
+    MS_ASSERT(index < static_cast<int>(out_tensors_.size()));
     this->out_tensors_[index] = out_tensor;
     if (conv_kernel_ != nullptr) {
       conv_kernel_->set_out_tensor(out_tensor, index);
@@ -67,7 +67,7 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   // If inferShape process can't complete in Init part, initialization of weight and bis will be implemented in runtime
   // via Resize() API. However,data of const tensor(weight and bias) doesn't exist anymore in runtime stage.Thus,
   // copying data of const tensor is necessary. Otherwise, just pass origin raw pointer of data.
-  static float *CopyData(lite::Tensor *tensor);
+  static float *CopyData(const lite::Tensor *tensor);
   void FreeCopiedData() {
     if (origin_weight_ != nullptr && need_free_weight_) {
       free(origin_weight_);

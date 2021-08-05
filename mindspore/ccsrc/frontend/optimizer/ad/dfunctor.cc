@@ -31,13 +31,14 @@
 #include "utils/ms_context.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace ad {
 std::unordered_map<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
 std::unordered_map<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definition_;
 
-int lift_fv_before_grad = -1;
+bool lift_fv_before_grad = true;
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources)
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(false) {
@@ -76,7 +77,7 @@ void DFunctor::Clear() {
 
 void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
   MS_EXCEPTION_IF_NULL(fv);
-  if (lift_fv_before_grad == 1) {
+  if (lift_fv_before_grad) {
     MS_EXCEPTION_IF_NULL(fv->func_graph());
     MS_LOG(EXCEPTION) << "BackPropagateFv can not find adjoint in anfnode_to_adjoin_ fv:"
                       << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
@@ -350,12 +351,16 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     return;
   }
   auto cnode_output = output->cast<CNodePtr>();
-  const size_t forward_output_index = 1;
+  constexpr size_t input_size = 3;
+  if (cnode_output->size() < input_size) {
+    MS_LOG(EXCEPTION) << "The inputs size of node " << cnode_output->DebugString() << " is less than " << input_size;
+  }
+  constexpr size_t forward_output_index = 1;
   auto &cnode_input = cnode_output->input(forward_output_index);
   if (!cnode_input->isa<CNode>()) {
     return;
   }
-  const size_t bprop_graph_index = 2;
+  constexpr size_t bprop_graph_index = 2;
   auto &input_fg = cnode_output->input(bprop_graph_index);
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
@@ -417,7 +422,13 @@ bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
     return false;
   }
-  auto &users = primal_graph_->manager()->node_users()[node];
+  MS_EXCEPTION_IF_NULL(primal_graph_->manager());
+  auto &node_users = primal_graph_->manager()->node_users();
+  auto iter = node_users.find(node);
+  if (iter == node_users.end()) {
+    return false;
+  }
+  auto &users = iter->second;
   // Do not care about isolated morphisms
   if (users.empty()) {
     return false;
@@ -446,13 +457,16 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
   // Add grads wrt fv.
   const auto &free_variables_nodes = primal_graph_->free_variables_nodes();
   if (!is_top_ && free_variables_nodes.size() != 0) {
-    if (lift_fv_before_grad == 1) {
+    if (lift_fv_before_grad) {
       MS_LOG(EXCEPTION) << "direct fv size is: " << free_variables_nodes.size() << " in " << primal_graph_->ToString()
                         << ".";
     }
   }
 
   for (auto &fv : free_variables_nodes) {
+    if (IsPrimitiveCNode(fv, prim::kPrimJ)) {  // Ignore if FV is a J CNode.
+      continue;
+    }
     auto fv_adjoint = anfnode_to_adjoin_.find(fv);
     if (fv_adjoint == anfnode_to_adjoin_.end()) {
       MS_LOG(EXCEPTION) << "AttachFvDoutToTape fv adjoint does not exist " << fv->ToString() << ".";
@@ -475,7 +489,7 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
 }
 
 AnfNodePtr DFunctor::AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv) {
-  if (lift_fv_before_grad == 1) {
+  if (lift_fv_before_grad) {
     MS_LOG(EXCEPTION) << "Lift free variable case: AttachIndirectFvDoutToTape backprop indirect fv "
                       << grad_fv->ToString() << " " << primal_graph_->ToString() << ".";
   }
@@ -517,7 +531,7 @@ void DFunctor::MapMorphism() {
 
   // Set output for tape closure.
   AnfNodePtr grad_fv;
-  if (lift_fv_before_grad == 1) {
+  if (lift_fv_before_grad) {
     grad_fv = AttachFvDoutToTape(NewValueNode(newenv));
   } else {
     grad_fv = AttachIndirectFvDoutToTape(AttachFvDoutToTape(NewValueNode(newenv)));
@@ -832,7 +846,31 @@ CNodePtr GetJUser(const NodeUsersMap &node_user_map, const CNodePtr &cnode, int 
   auto &j_users = it->second;
   auto size = j_users.size();
   if (size != 1) {
-    MS_LOG(EXCEPTION) << "Wrong J CNode use size " << size << " {" << cnode->DebugString(2) << "/" << index << "}";
+    bool has_multiple_j_call_user = false;
+    CNodePtr j_call_user = nullptr;
+    for (auto &user : j_users) {
+      // If J CNode is used as a FV, the j_users.size may exceed 1 user. It is allowed.
+      if (user.second == 0) {
+        // Real J CNode call user.
+        if (j_call_user == nullptr) {  // First user.
+          j_call_user = user.first->cast<CNodePtr>();
+        } else {  // More than 1 call user. Not allowed.
+          has_multiple_j_call_user = true;
+        }
+      }
+    }
+    if (has_multiple_j_call_user) {  // Has multiple J CNode call user.
+      std::ostringstream user_info;
+      for (auto &user : j_users) {
+        user_info << "    user: " << user.first->DebugString() << ", index: " << user.second << "\n";
+      }
+      DumpIR("J_User_Ex_" + cnode->func_graph()->ToString() + ".ir", cnode->func_graph());
+      MS_LOG(EXCEPTION) << "Incorrect J CNode user size: " << size << ", of {" << cnode->DebugString(2) << "/" << index
+                        << "}\nUser Info:\n"
+                        << user_info.str();
+    } else {
+      return j_call_user;
+    }
   }
   return j_users.begin()->first->cast<CNodePtr>();
 }

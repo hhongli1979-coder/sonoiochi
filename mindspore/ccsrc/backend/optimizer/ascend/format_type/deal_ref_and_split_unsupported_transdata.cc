@@ -104,8 +104,7 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
   bool need_refresh_ref_addr = false;
   size_t final_index = output_index;
   AnfNodePtr input_node = AnfAlgo::GetInputNode(cnode, input_index);
-  session::KernelWithIndex origin_pair;
-  origin_pair = FindRefOriginNode(input_node);
+  session::KernelWithIndex origin_pair = FindRefOriginNode(input_node);
   MS_EXCEPTION_IF_NULL(origin_pair.first);
   if (!origin_pair.first->isa<Parameter>()) {
     MS_LOG(WARNING) << "ref op origin node is not parameter";
@@ -202,19 +201,20 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefForMultipleOutput(
   return make_tuple;
 }
 
-CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefSigleOutput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                                                 const std::shared_ptr<kernel::OpInfo> &op_info) const {
+CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefSingleOutput(
+  const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::shared_ptr<kernel::OpInfo> &op_info) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(op_info);
   auto ref_infos = op_info->ref_infos();
-  for (const auto &ref_info : ref_infos) {
-    if (ref_info.second > cnode->inputs().size()) {
-      MS_LOG(EXCEPTION) << "ref op has wrong inputs: op inputs num is " << cnode->inputs().size() << ", ref info is "
-                        << ref_info.second;
-    }
-    return AddAdditionalToRefOutput(func_graph, cnode, ref_info.first, ref_info.second, nullptr);
+  if (ref_infos.empty()) {
+    return nullptr;
   }
-  return nullptr;
+  auto ref_info = *(ref_infos.begin());
+  if (ref_info.second > cnode->inputs().size()) {
+    MS_LOG(EXCEPTION) << "ref op has wrong inputs: op inputs num is " << cnode->inputs().size() << ", ref info is "
+                      << ref_info.second;
+  }
+  return AddAdditionalToRefOutput(func_graph, cnode, ref_info.first, ref_info.second, nullptr);
 }
 
 const BaseRef DealRefAndSpiltUnSupportedTransdata::DefinePattern() const {
@@ -260,7 +260,7 @@ const AnfNodePtr DealRefAndSpiltUnSupportedTransdata::Process(const FuncGraphPtr
     auto type = cnode->Type();
     MS_EXCEPTION_IF_NULL(type);
     if (!type->isa<Tuple>()) {
-      return DealRefSigleOutput(graph, cnode, op_info);
+      return DealRefSingleOutput(graph, cnode, op_info);
     } else {
       return DealRefForMultipleOutput(graph, cnode, op_info);
     }

@@ -23,7 +23,7 @@
 #include "src/tensorlist.h"
 #include "src/common/log_util.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -32,7 +32,6 @@ using mindspore::schema::PrimitiveType_TensorArrayRead;
 using mindspore::schema::PrimitiveType_TensorArrayWrite;
 
 namespace mindspore::kernel {
-
 constexpr int kTensorArrayReadInSize = 3;
 constexpr int kTensorArrayWriteInSize = 4;
 constexpr int kHandleIndex = 0;

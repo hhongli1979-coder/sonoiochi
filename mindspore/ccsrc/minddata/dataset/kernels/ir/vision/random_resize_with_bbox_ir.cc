@@ -28,7 +28,7 @@ namespace dataset {
 namespace vision {
 #ifndef ENABLE_ANDROID
 // RandomResizeWithBBoxOperation
-RandomResizeWithBBoxOperation::RandomResizeWithBBoxOperation(std::vector<int32_t> size)
+RandomResizeWithBBoxOperation::RandomResizeWithBBoxOperation(const std::vector<int32_t> &size)
     : TensorOperation(true), size_(size) {}
 
 RandomResizeWithBBoxOperation::~RandomResizeWithBBoxOperation() = default;
@@ -61,6 +61,13 @@ std::shared_ptr<TensorOp> RandomResizeWithBBoxOperation::Build() {
 
 Status RandomResizeWithBBoxOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
+  return Status::OK();
+}
+
+Status RandomResizeWithBBoxOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("size") != op_params.end(), "Fail to find size");
+  std::vector<int32_t> size = op_params["size"];
+  *operation = std::make_shared<vision::RandomResizeWithBBoxOperation>(size);
   return Status::OK();
 }
 #endif

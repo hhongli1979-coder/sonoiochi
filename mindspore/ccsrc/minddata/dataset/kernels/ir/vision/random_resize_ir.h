@@ -37,7 +37,7 @@ constexpr char kRandomResizeOperation[] = "RandomResize";
 
 class RandomResizeOperation : public TensorOperation {
  public:
-  explicit RandomResizeOperation(std::vector<int32_t> size);
+  explicit RandomResizeOperation(const std::vector<int32_t> &size);
 
   ~RandomResizeOperation();
 
@@ -48,6 +48,8 @@ class RandomResizeOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<int32_t> size_;

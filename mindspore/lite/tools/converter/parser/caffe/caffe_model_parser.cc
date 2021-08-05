@@ -31,12 +31,14 @@
 #include "tools/converter/quant_param_holder.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/converter/parser/unify_format.h"
 
 using mindspore::lite::converter::FmkType_CAFFE;
 namespace mindspore::lite {
 namespace {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
+constexpr size_t kConvWeightShapeSize = 4;
 }  // namespace
 bool IsSkipedLayer(const caffe::LayerParameter &layer) {
   if (layer.type() == "Input" || layer.type() == "Dropout" || layer.type() == "Split") {
@@ -48,12 +50,12 @@ bool IsSkipedLayer(const caffe::LayerParameter &layer) {
 void FcSqueezeWeightBias(const caffe::LayerParameter &layer, int blob_index, std::vector<int32_t> *shape) {
   if (layer.type() == "InnerProduct") {
     if (blob_index == 0) {
-      if (shape->size() == 4 && shape->at(0) == 1 && shape->at(1) == 1) {
+      if (shape->size() == kConvWeightShapeSize && shape->at(0) == 1 && shape->at(1) == 1) {
         shape->erase(shape->begin());
         shape->erase(shape->begin());
       }
     } else if (blob_index == 1) {
-      if (shape->size() == 4 && shape->at(0) == 1 && shape->at(1) == 1 && shape->at(2) == 1) {
+      if (shape->size() == kConvWeightShapeSize && shape->at(0) == 1 && shape->at(1) == 1 && shape->at(2) == 1) {
         shape->erase(shape->begin());
         shape->erase(shape->begin());
         shape->erase(shape->begin());
@@ -103,6 +105,11 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(lite::converter::FmkType_CAFFE, false);
+  if (!unify_format->Run(res_graph_)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
+    return nullptr;
+  }
   if ((status = WeightFormatTransform(res_graph_)) != RET_OK) {
     MS_LOG(ERROR) << "WeightFormatTransform failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -132,8 +139,7 @@ STATUS CaffeModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {
       MS_LOG(ERROR) << "weight node must param value";
       return RET_OK;
     }
-    lite::STATUS status;
-    status = HardCodeCaffe(conv_cnode, tensor_info, graph);
+    auto status = HardCodeCaffe(conv_cnode, tensor_info, graph);
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
       return RET_ERROR;
@@ -182,7 +188,7 @@ STATUS CaffeModelParser::HardCodeCaffe(const CNodePtr &conv_node, const tensor::
       MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_dst_format]) << "To"
                     << EnumNameFormat(weight_dst_format) << " failed, node : " << conv_node->fullname_with_scope()
                     << "quant type:" << quant_type_;
-      return ERROR;
+      return RET_ERROR;
     }
     auto type_id = static_cast<TypeId>(weight_value->data_type());
     auto shape = weight_value->shape();
@@ -383,13 +389,14 @@ STATUS CaffeModelParser::ConvertGraphInputsOfShape() {
 }
 
 STATUS CaffeModelParser::ConvertGraphInputsOfDim() {
+  const int default_input_dim_size = 4;
   for (int i = 0; i < caffe_model_.input_size(); i++) {
     std::vector<int64_t> shape = ConverterContext::GetInstance()->GetGraphInputTensorShape(caffe_model_.input(i));
     if (ConverterContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape.empty()) {
       MS_LOG(WARNING) << "Can not find name in map. name is " << caffe_model_.input(i);
     }
     if (shape.empty()) {
-      if (caffe_model_.input_dim_size() > 4) {
+      if (caffe_model_.input_dim_size() > default_input_dim_size) {
         int step = caffe_model_.input_dim_size() / caffe_model_.input_size();
         for (int j = i * step; j < (i + 1) * step; j++) {
           shape.push_back(caffe_model_.input_dim(j));

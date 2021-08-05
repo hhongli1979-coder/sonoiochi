@@ -32,7 +32,7 @@ constexpr size_t dimension_one = 1;
 constexpr size_t size_two = 2;
 
 // Function to create RandomSharpness.
-RandomSharpnessOperation::RandomSharpnessOperation(std::vector<float> degrees)
+RandomSharpnessOperation::RandomSharpnessOperation(const std::vector<float> &degrees)
     : TensorOperation(true), degrees_(degrees) {}
 
 RandomSharpnessOperation::~RandomSharpnessOperation() = default;
@@ -64,6 +64,14 @@ Status RandomSharpnessOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["degrees"] = degrees_;
   return Status::OK();
 }
+
+Status RandomSharpnessOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("degrees") != op_params.end(), "Fail to find degrees");
+  std::vector<float> degrees = op_params["degrees"];
+  *operation = std::make_shared<vision::RandomSharpnessOperation>(degrees);
+  return Status::OK();
+}
+
 #endif
 }  // namespace vision
 }  // namespace dataset

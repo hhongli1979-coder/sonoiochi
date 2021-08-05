@@ -118,7 +118,7 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
         return RET_ERROR;
       }
     }
-    void *bias_origin_tmp = (op_parameter_->is_train_session_) ? in_tensors_.at(2)->data_c() : origin_bias_;
+    void *bias_origin_tmp = (op_parameter_->is_train_session_) ? in_tensors_.at(kBiasIndex)->data_c() : origin_bias_;
     memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     memset(reinterpret_cast<char *>(bias_data_) + bias_size, 0, size - bias_size);
   }
@@ -140,6 +140,8 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
 }
 
 int Convolution1x1FP16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
 #ifdef ENABLE_ARM64
   row_tile_ = C12NUM;
   col_tile_ = C16NUM;
@@ -301,6 +303,5 @@ int Convolution1x1FP16CPUKernel::Run() {
   pack_input_ = nullptr;
   return RET_OK;
 }
-
 
 }  // namespace mindspore::kernel

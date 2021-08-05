@@ -30,7 +30,6 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/string/*.cc
         )
-list(REMOVE_ITEM KERNEL_OP_SRC ${LITE_DIR}/src/runtime/kernel/arm/base/random_standard_normal.cc)
 
 if(NOT PLATFORM_ARM AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
@@ -43,8 +42,16 @@ file(GLOB KERNEL_OP_TRAIN_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
         )
 
+file(GLOB FP16_KERNEL_OP_SRC
+        ${LITE_DIR}/src/runtime/kernel/arm/fp16/*.cc
+        )
+
 if(SUPPORT_TRAIN)
     list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
+endif()
+
+if(ENABLE_FP16)
+    list(APPEND KERNEL_OP_SRC ${FP16_KERNEL_OP_SRC})
 endif()
 
 ### gpu kernel
@@ -59,15 +66,6 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             ${LITE_DIR}/src/runtime/kernel/opencl/opencl_subgraph.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/opencl_fusion.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
-            )
-endif()
-if(MSLITE_GPU_BACKEND STREQUAL vulkan)
-    file(GLOB GPU_KERNEL_OP_SRC
-            ${LITE_DIR}/src/runtime/kernel/vulkan/kernel/*.cc
-            )
-    set(KERNEL_OP_SRC
-            ${KERNEL_OP_SRC}
-            ${GPU_KERNEL_OP_SRC}
             )
 endif()
 
@@ -161,17 +159,6 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
             ${OPENCL_RUNTIME_SRC}
             )
 endif()
-if(MSLITE_GPU_BACKEND STREQUAL vulkan)
-    include_directories(${LITE_DIR}/build/_deps/vulkan-headers-src/include)
-    file(GLOB VULKAN_RUNTIME_SRC
-            ${LITE_DIR}/src/runtime/gpu/*.cc
-            ${LITE_DIR}/src/runtime/vulkan/*.cc
-            )
-    set(TEST_LITE_SRC
-            ${TEST_LITE_SRC}
-            ${VULKAN_RUNTIME_SRC}
-            )
-endif()
 
 if(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt/)
@@ -214,12 +201,18 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/converter/converter.cc
             ${LITE_DIR}/tools/converter/export_model.cc
             ${LITE_DIR}/tools/converter/dump_graph.cc
+            ${LITE_DIR}/tools/converter/optimizer_manager.cc
             ${LITE_DIR}/tools/converter/parser/parser_utils.cc
             ${LITE_DIR}/tools/optimizer/common/node_pass_extends.cc
             ${LITE_DIR}/tools/optimizer/common/pass_manager_extends.cc
             ${LITE_DIR}/tools/optimizer/common/gllo_utils.cc
             ${LITE_DIR}/tools/optimizer/common/format_utils.cc
             ${LITE_DIR}/tools/optimizer/common/multiple_pattern_process_pass.cc
+            ${LITE_DIR}/tools/optimizer/format/conv_weight_format.cc
+            ${LITE_DIR}/tools/optimizer/format/delete_redundant_transpose.cc
+            ${LITE_DIR}/tools/optimizer/format/to_format_base.cc
+            ${LITE_DIR}/tools/optimizer/format/to_nchw_format.cc
+            ${LITE_DIR}/tools/optimizer/format/to_nhwc_format.cc
             ${LITE_DIR}/tools/optimizer/fusion/affine_activation_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/affine_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_biasadd_fusion.cc
@@ -248,6 +241,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/tf_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/onnx_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/squeeze_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/transpose_fusion.cc
             ${LITE_DIR}/tools/optimizer/graph/add_tensor_array.cc
             ${LITE_DIR}/tools/optimizer/graph/conv1d_weight_expanding_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
@@ -259,7 +253,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/control_flow_pass.cc
-            ${LITE_DIR}/tools/optimizer/graph/unify_format_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/decrease_transpose_algo.cc
             ${LITE_DIR}/tools/optimizer/graph/node_infershape.cc
             ${LITE_DIR}/tools/optimizer/graph/transpose_strategy.cc
             ${LITE_DIR}/tools/optimizer/graph/reduce_same_act_pass.cc
@@ -283,6 +277,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/common/node_util.cc
             ${LITE_DIR}/tools/common/storage.cc
             ${LITE_DIR}/tools/converter/parser/inputs_adjust.cc
+            ${LITE_DIR}/tools/converter/parser/unify_format.cc
             ${LITE_DIR}/tools/converter/parser/unused_node_remove_pass.cc
             ${LITE_DIR}/tools/converter/parser/conv1d_inout_adjust.cc
             ${LITE_DIR}/tools/converter/parser/tf_bidirection_gru_cf_fusion.cc
@@ -325,8 +320,8 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
         ${TEST_DIR}/ut/src/lite_mindrt_test.cc
-#        ${TEST_DIR}/ut/src/registry/registry_test.cc
-#        ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
+        ${TEST_DIR}/ut/src/registry/registry_test.cc
+        ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         )
 
 if(MSLITE_ENABLE_CONVERTER)
@@ -401,7 +396,6 @@ target_link_libraries(lite-test
         nnacl_mid
         dl
         mindspore::gtest
-        cpu_kernel_random_standard_normal
         )
 
 if(PLATFORM_ARM AND ENABLE_FP16)
@@ -419,6 +413,7 @@ endif()
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
+    include_directories(${DDK_INCLUDE_PATH})
     target_link_libraries(lite-test npu_kernel_mid c++_shared)
 endif()
 if(MSLITE_ENABLE_CONVERTER)

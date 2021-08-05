@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/base/detection_post_process_base.h"
+#include <cfloat>
+#include <cmath>
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -22,13 +24,14 @@
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DetectionPostProcess;
 
 namespace mindspore::kernel {
 void PartialArgSort(const float *scores, int *indexes, int num_to_sort, int num_values) {
   std::partial_sort(indexes, indexes + num_to_sort, indexes + num_values, [&scores](const int i, const int j) {
-    if (scores[i] == scores[j]) {
+    if (std::abs(scores[i] - scores[j]) < FLT_EPSILON) {
       return i < j;
     }
     return scores[i] > scores[j];
@@ -137,7 +140,7 @@ void DetectionPostProcessBaseCPUKernel::FreeAllocatedBuffer() {
 int DetectionPostProcessBaseCPUKernel::ParamInit() {
   num_boxes_ = in_tensors_.at(0)->shape().at(1);
   num_classes_with_bg_ = in_tensors_.at(1)->shape().at(2);
-  params_->decoded_boxes_ = ms_context_->allocator->Malloc(num_boxes_ * 4 * sizeof(float));
+  params_->decoded_boxes_ = ms_context_->allocator->Malloc(num_boxes_ * DIMENSION_4D * sizeof(float));
   if (params_->decoded_boxes_ == nullptr) {
     MS_LOG(ERROR) << "malloc params->decoded_boxes_ failed.";
     FreeAllocatedBuffer();
@@ -215,6 +218,9 @@ int DetectionPostProcessBaseCPUKernel::Run() {
   auto output_classes = reinterpret_cast<float *>(out_tensors_.at(1)->data_c());
   auto output_scores = reinterpret_cast<float *>(out_tensors_.at(2)->data_c());
   auto output_num = reinterpret_cast<float *>(out_tensors_.at(3)->data_c());
+  if (output_boxes == nullptr || output_classes == nullptr || output_scores == nullptr || output_num == nullptr) {
+    return RET_NULL_PTR;
+  }
 
   if (ParamInit() != RET_OK) {
     MS_LOG(ERROR) << "ParamInit error";

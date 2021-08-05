@@ -28,7 +28,7 @@ namespace dataset {
 namespace vision {
 #ifndef ENABLE_ANDROID
 // RandomResizeOperation
-RandomResizeOperation::RandomResizeOperation(std::vector<int32_t> size) : TensorOperation(true), size_(size) {}
+RandomResizeOperation::RandomResizeOperation(const std::vector<int32_t> &size) : TensorOperation(true), size_(size) {}
 
 RandomResizeOperation::~RandomResizeOperation() = default;
 
@@ -62,6 +62,14 @@ Status RandomResizeOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
   return Status::OK();
 }
+
+Status RandomResizeOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("size") != op_params.end(), "Fail to find size");
+  std::vector<int32_t> size = op_params["size"];
+  *operation = std::make_shared<vision::RandomResizeOperation>(size);
+  return Status::OK();
+}
+
 #endif
 }  // namespace vision
 }  // namespace dataset

@@ -151,8 +151,13 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
     uint32_t last_index = 0;
     for (size_t i = 0; i < split_indices.size(); ++i) {
       uint32_t index = split_indices[i];
-      if ((index <= last_index && i != 0) || index >= communication_op_node_size) {
+      if (index <= last_index && i != 0) {
         MS_LOG(EXCEPTION) << "invalid " << op_name_ << " split index " << i << " " << index;
+      }
+      if (index >= communication_op_node_size) {
+        MS_LOG(WARNING) << op_name_ << "'s split index " << index << " is large than total gradient's number "
+                        << communication_op_node_size;
+        continue;
       }
       segment_index->push_back(index);
       last_index = index;
@@ -386,7 +391,7 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
       MS_EXCEPTION_IF_NULL(communication_op_node_item);
       tuple_getitem->set_abstract(communication_op_node_item->abstract());
       if (kernel_graph->IsInternalOutput(communication_op_node_item, 0)) {
-        kernel_graph->ReplaceInternalOutput(communication_op_node_item, new_communication_op, 0, offset);
+        kernel_graph->ReplaceInternalOutput(communication_op_node_item, new_communication_op, 0, LongToSize(offset));
       }
       if (!manager->Replace(communication_op_node_item, tuple_getitem)) {
         MS_LOG(EXCEPTION) << "manager replace node failed";

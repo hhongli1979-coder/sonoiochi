@@ -49,7 +49,7 @@ adb_cmd=$(cat <<-ENDM
         --expectedDataFile=${model_name}_output \
         --exportFile="" \
         --timeProfiling=true \
-        --layerCheckSum=true \
+        --layerCheckSum=false \
 	      --enableFp16=${enableFp16} \
         --inferenceFile="${inference}" \
         --numThreads=${threads} \
@@ -117,7 +117,7 @@ while getopts "fhi:t:pdve:m:Fol:wa" opt; do
            echo "in folder is {in_folder}"
            ;;
         v)
-           debug="valgrind --leak-check=full --track-origins=yes" # --vgdb=yes --vgdb-error=0"
+           debug="valgrind --leak-check=full --track-origins=yes --log-file=valgrind.txt" # --vgdb=yes --vgdb-error=0"
            echo "debug is valgrind"
            platform="pc"
             ;;

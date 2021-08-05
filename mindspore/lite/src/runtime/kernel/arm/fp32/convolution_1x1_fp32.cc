@@ -70,7 +70,15 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
 int Convolution1x1CPUKernel::InitConv1x1BiasWeight() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = filter_tensor->Channel();
+  if (input_channel < 0) {
+    MS_LOG(ERROR) << "get channel failed from filter_tensor";
+    return RET_ERROR;
+  }
   auto output_channel = filter_tensor->Batch();
+  if (output_channel < 0) {
+    MS_LOG(ERROR) << "get batch failed from filter_tensor";
+    return RET_ERROR;
+  }
 
   if (in_tensors_.size() == 3) {
     int size = UP_ROUND(output_channel, col_tile_) * sizeof(float);
@@ -162,7 +170,7 @@ int Convolution1x1CPUKernel::Init() {
   return RET_OK;
 }
 
-void Convolution1x1CPUKernel::PackMatmulInput(const float *src_ptr, float *dst_ptr, int row, int col) {
+void Convolution1x1CPUKernel::PackMatmulInput(const float *src_ptr, float *dst_ptr, int row, int col) const {
 #ifdef ENABLE_AVX
   RowMajor2Col6Major(src_ptr, dst_ptr, row, col);
 #elif defined(ENABLE_SSE)
@@ -254,15 +262,21 @@ int Convolution1x1CPUKernel::Run() {
     } else {
       input_ptr_ = tmp_in;
     }
-
+    int ret = 0;
     if (multi_thread_by_hw_) {
-      ParallelLaunch(this->ms_context_, Convolution1x1RunHw, this, thread_count_);
+      ret = ParallelLaunch(this->ms_context_, Convolution1x1RunHw, this, thread_count_);
     } else {
       PackMatmulInput(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
-      ParallelLaunch(this->ms_context_, Convolution1x1Run, this, thread_count_);
+      ret = ParallelLaunch(this->ms_context_, Convolution1x1Run, this, thread_count_);
+    }
+    if (ret != RET_OK) {
+      if (pack_input_ != nullptr) {
+        ctx_->allocator->Free(pack_input_);
+        pack_input_ = nullptr;
+      }
+      return ret;
     }
   }
-
   if (pack_input_ != nullptr) {
     ctx_->allocator->Free(pack_input_);
     pack_input_ = nullptr;
@@ -273,7 +287,15 @@ int Convolution1x1CPUKernel::Run() {
 void Convolution1x1CPUKernel::PackWeight() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = filter_tensor->Channel();
+  if (input_channel < 0) {
+    MS_LOG(ERROR) << "get channel failed from filter_tensor.";
+    return;
+  }
   auto output_channel = filter_tensor->Batch();
+  if (input_channel < 0) {
+    MS_LOG(ERROR) << "get channel failed from filter_tensor.";
+    return;
+  }
 
   int size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float);
   int down_size = input_channel * DOWN_DIV(output_channel, col_tile_) * col_tile_ * sizeof(float);

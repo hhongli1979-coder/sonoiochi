@@ -53,7 +53,7 @@ class TcpConnection {
   explicit TcpConnection(struct bufferevent *bev, const evutil_socket_t &fd, TcpServer *server)
       : buffer_event_(bev), fd_(fd), server_(server) {}
   TcpConnection(const TcpConnection &);
-  virtual ~TcpConnection() = default;
+  virtual ~TcpConnection();
 
   using Callback = std::function<void(const std::shared_ptr<CommMessage>)>;
 
@@ -86,7 +86,7 @@ class TcpServer {
   using OnTimerOnce = std::function<void(const TcpServer &)>;
   using OnTimer = std::function<void()>;
 
-  TcpServer(const std::string &address, std::uint16_t port, Configuration *config);
+  TcpServer(const std::string &address, std::uint16_t port, Configuration *const config);
   TcpServer(const TcpServer &server);
   virtual ~TcpServer();
 
@@ -142,7 +142,7 @@ class TcpServer {
   OnTimerOnce on_timer_once_callback_;
   OnTimer on_timer_callback_;
   // The Configuration file
-  Configuration *config_;
+  Configuration *const config_;
 };
 }  // namespace core
 }  // namespace ps

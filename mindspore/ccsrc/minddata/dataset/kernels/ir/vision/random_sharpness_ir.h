@@ -37,7 +37,7 @@ constexpr char kRandomSharpnessOperation[] = "RandomSharpness";
 
 class RandomSharpnessOperation : public TensorOperation {
  public:
-  explicit RandomSharpnessOperation(std::vector<float> degrees);
+  explicit RandomSharpnessOperation(const std::vector<float> &degrees);
 
   ~RandomSharpnessOperation();
 
@@ -48,6 +48,8 @@ class RandomSharpnessOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<float> degrees_;

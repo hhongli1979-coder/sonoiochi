@@ -18,7 +18,6 @@
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
-#include <algorithm>
 #include <utility>
 #include <functional>
 #include "include/context.h"
@@ -27,6 +26,7 @@
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
+#include "nnacl/nnacl_common.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -36,7 +36,6 @@
 
 namespace mindspore {
 namespace lite {
-
 int Benchmark::GenerateInputData() {
   for (auto tensor : ms_inputs_) {
     MS_ASSERT(tensor != nullptr);
@@ -163,7 +162,7 @@ void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
 
   if (flags_->device_ == "NPU") {
     DeviceContext npu_device_ctx{DT_NPU};
-    npu_device_ctx.device_info_.npu_device_info_.frequency_ = 3;
+    npu_device_ctx.device_info_.npu_device_info_.frequency_ = AiModelDescription_Frequency_HIGH;
     context->device_list_.push_back(npu_device_ctx);
   }
 
@@ -259,27 +258,27 @@ int Benchmark::CompareDataGetTotalBiasAndSize(const std::string &name, tensor::M
   switch (tensor->data_type()) {
     case TypeId::kNumberTypeFloat:
     case TypeId::kNumberTypeFloat32: {
-      bias = CompareData<float>(name, tensor->shape(), mutableData);
+      bias = CompareData<float, int>(name, tensor->shape(), mutableData);
       break;
     }
     case TypeId::kNumberTypeInt8: {
-      bias = CompareData<int8_t>(name, tensor->shape(), mutableData);
+      bias = CompareData<int8_t, int>(name, tensor->shape(), mutableData);
       break;
     }
     case TypeId::kNumberTypeUInt8: {
-      bias = CompareData<uint8_t>(name, tensor->shape(), mutableData);
+      bias = CompareData<uint8_t, int>(name, tensor->shape(), mutableData);
       break;
     }
     case TypeId::kNumberTypeInt32: {
-      bias = CompareData<int32_t>(name, tensor->shape(), mutableData);
+      bias = CompareData<int32_t, int>(name, tensor->shape(), mutableData);
       break;
     }
     case TypeId::kNumberTypeInt16: {
-      bias = CompareData<int16_t>(name, tensor->shape(), mutableData);
+      bias = CompareData<int16_t, int>(name, tensor->shape(), mutableData);
       break;
     }
     case TypeId::kNumberTypeBool: {
-      bias = CompareData<bool>(name, tensor->shape(), mutableData);
+      bias = CompareData<bool, int>(name, tensor->shape(), mutableData);
       break;
     }
     default:
@@ -451,6 +450,10 @@ int Benchmark::PrintInputData() {
   return RET_OK;
 }
 
+namespace {
+constexpr float kNumUsPerMs = 1000.;
+}
+
 int Benchmark::RunBenchmark() {
   auto start_prepare_time = GetTimeUs();
   // Load graph
@@ -507,8 +510,9 @@ int Benchmark::RunBenchmark() {
 
   ms_inputs_ = session_->GetInputs();
   auto end_prepare_time = GetTimeUs();
-  MS_LOG(INFO) << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
-  std::cout << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
+  MS_LOG(INFO) << "PrepareTime = " << static_cast<float>(end_prepare_time - start_prepare_time) / kNumUsPerMs << " ms";
+  std::cout << "PrepareTime = " << static_cast<float>(end_prepare_time - start_prepare_time) / kNumUsPerMs << " ms"
+            << std::endl;
 
   // Load input
   MS_LOG(INFO) << "start generate input data";
@@ -581,7 +585,7 @@ int Benchmark::InitTimeProfilingCallbackParameter() {
       MS_LOG(INFO) << "The num of after outputs is empty";
     }
 
-    float cost = static_cast<float>(opEnd - op_begin_) / 1000.0f;
+    float cost = static_cast<float>(opEnd - op_begin_) / kNumUsPerMs;
     if (flags_->device_ == "GPU") {
       auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
       cost = static_cast<float>(gpu_param.execute_time);
@@ -668,7 +672,10 @@ int Benchmark::InitPerfProfilingCallbackParameter() {
                          const CallBackParam &call_param) {
     struct PerfResult res;
     ioctl(perf_fd, PERF_EVENT_IOC_DISABLE, PERF_IOC_FLAG_GROUP);
-    read(perf_fd, &res, sizeof(struct PerfResult));
+    if (read(perf_fd, &res, sizeof(struct PerfResult)) == -1) {
+      MS_LOG(ERROR) << "Failed to read perf_fd";
+      return false;
+    }
 
     if (after_inputs.empty()) {
       MS_LOG(INFO) << "The num of after inputs is empty";
@@ -694,13 +701,13 @@ int Benchmark::InitPerfProfilingCallbackParameter() {
 
 namespace {
 template <typename T>
-std::string DataToString(void *data, size_t data_number) {
+std::string DataToString(void *data, size_t data_number, size_t print_len = 40) {
   if (data == nullptr) {
     return "Data of tensor is nullptr";
   }
   std::ostringstream oss;
   auto casted_data = static_cast<T *>(data);
-  for (size_t i = 0; i < 40 && i < data_number; i++) {
+  for (size_t i = 0; i < print_len && i < data_number; i++) {
     oss << " " << casted_data[i];
   }
   return oss.str();
@@ -796,9 +803,8 @@ int Benchmark::InitDumpTensorDataCallbackParameter() {
     auto dump_mode = dump_cfg_json_[dump::kSettings][dump::kMode].get<int>();
     auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
     auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
-
     if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name) != kernels.end()) {
-      if (input_output_mode == 0 || input_output_mode == 1) {
+      if (input_output_mode == DUMP_MODE_ALL || input_output_mode == DUMP_MODE_INPUT) {
         for (size_t i = 0; i < before_inputs.size(); i++) {
           auto ms_tensor = before_inputs.at(i);
           auto file_name = GenerateOutputFileName(ms_tensor, call_param.node_name, "input", i);
@@ -820,9 +826,8 @@ int Benchmark::InitDumpTensorDataCallbackParameter() {
     auto dump_mode = dump_cfg_json_[dump::kSettings][dump::kMode].get<int>();
     auto input_output_mode = dump_cfg_json_[dump::kSettings][dump::kInputOutput].get<int>();
     auto kernels = dump_cfg_json_[dump::kSettings][dump::kKernels].get<std::vector<std::string>>();
-
     if (dump_mode == 0 || std::find(kernels.begin(), kernels.end(), call_param.node_name) != kernels.end()) {
-      if (input_output_mode == 0 || input_output_mode == 2) {
+      if (input_output_mode == DUMP_MODE_ALL || input_output_mode == DUMP_MODE_OUTPUT) {
         for (size_t i = 0; i < after_outputs.size(); i++) {
           auto ms_tensor = after_outputs.at(i);
           auto file_name = GenerateOutputFileName(ms_tensor, call_param.node_name, "output", i);
@@ -840,6 +845,5 @@ int Benchmark::InitDumpTensorDataCallbackParameter() {
 }
 
 Benchmark::~Benchmark() { delete (session_); }
-
 }  // namespace lite
 }  // namespace mindspore

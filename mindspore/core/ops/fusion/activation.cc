@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,16 +23,15 @@
 
 namespace mindspore {
 namespace ops {
-void Activation::set_alpha(const float alpha) { this->AddAttr(kAlpha, MakeValue(alpha)); }
+void Activation::set_alpha(const float alpha) { (void)this->AddAttr(kAlpha, MakeValue(alpha)); }
 
-void Activation::set_min_val(const float min_val) { this->AddAttr(kMinVal, MakeValue(min_val)); }
+void Activation::set_min_val(const float min_val) { (void)this->AddAttr(kMinVal, MakeValue(min_val)); }
 
-void Activation::set_max_val(const float max_val) { this->AddAttr(kMaxVal, MakeValue(max_val)); }
+void Activation::set_max_val(const float max_val) { (void)this->AddAttr(kMaxVal, MakeValue(max_val)); }
 
 void Activation::set_activation_type(const ActivationType &activation_type) {
-  int64_t swi;
-  swi = activation_type;
-  this->AddAttr(kActivationType, MakeValue(swi));
+  int64_t swi = activation_type;
+  (void)this->AddAttr(kActivationType, MakeValue(swi));
 }
 
 float Activation::get_alpha() const {
@@ -54,12 +53,21 @@ ActivationType Activation::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
+
+void Activation::set_approximate(bool approximate) { (void)this->AddAttr(kApproximate, MakeValue(approximate)); }
+
+bool Activation::get_approximate() const {
+  auto value_ptr = this->GetAttr(kApproximate);
+  return value_ptr != nullptr && GetValue<bool>(value_ptr);
+}
+
 void Activation::Init(const float alpha, const float min_val, const float max_val,
-                      const ActivationType &activation_type) {
+                      const ActivationType &activation_type, bool approximate) {
   this->set_alpha(alpha);
   this->set_min_val(min_val);
   this->set_max_val(max_val);
   this->set_activation_type(activation_type);
+  this->set_approximate(approximate);
 }
 REGISTER_PRIMITIVE_C(kNameActivation, Activation);
 }  // namespace ops

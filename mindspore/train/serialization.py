@@ -27,7 +27,7 @@ from collections import defaultdict
 import numpy as np
 
 import mindspore.nn as nn
-import mindspore.context as context
+from mindspore import context
 from mindspore import log as logger
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.print_pb2 import Print
@@ -275,6 +275,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             data = param["data"].asnumpy().reshape(-1)
             data_list[key].append(data)
 
+    ckpt_file_name = os.path.realpath(ckpt_file_name)
     if async_save:
         thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list, enc_key, enc_mode), name="asyn_save_ckpt")
         thr.start()
@@ -328,8 +329,7 @@ def load(file_name, **kwargs):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor
-        >>> from mindspore.train import export, load
+        >>> from mindspore import Tensor, export, load
         >>>
         >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
@@ -344,10 +344,11 @@ def load(file_name, **kwargs):
     """
     if not isinstance(file_name, str):
         raise ValueError("The file name must be string.")
-    if not os.path.exists(file_name):
-        raise ValueError("The file does not exist.")
     if not file_name.endswith(".mindir"):
         raise ValueError("The MindIR should end with mindir, please input the correct file name.")
+    if not os.path.exists(file_name):
+        raise ValueError("The file does not exist.")
+    file_name = os.path.realpath(file_name)
 
     logger.info("Execute the process of loading mindir.")
     if 'dec_key' in kwargs.keys():
@@ -479,6 +480,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
 
     if ckpt_file_name[-5:] != ".ckpt":
         raise ValueError("Please input the correct checkpoint file name.")
+    ckpt_file_name = os.path.realpath(ckpt_file_name)
 
     if filter_prefix is not None:
         if not isinstance(filter_prefix, (str, list, tuple)):
@@ -597,6 +599,7 @@ def _save_graph(network, file_name):
     """
     logger.info("Execute the process of saving graph.")
 
+    file_name = os.path.realpath(file_name)
     graph_pb = network.get_func_graph_proto()
     if graph_pb:
         with open(file_name, "wb") as f:
@@ -725,10 +728,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
-    if not isinstance(file_name, str):
-        raise ValueError("Args file_name {} must be string, please check it".format(file_name))
-
     Validator.check_file_name_by_regular(file_name)
+    file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
         if file_format != 'MINDIR':
@@ -1190,9 +1191,8 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor
+        >>> from mindspore import Tensor, merge_sliced_parameter
         >>> from mindspore.common.parameter import Parameter
-        >>> from mindspore.train import merge_sliced_parameter
         >>>
         >>> sliced_parameters = [
         ...                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),

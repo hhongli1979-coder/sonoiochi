@@ -123,7 +123,9 @@ int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   dst->format_ = src->format();
   dst->shape_value_ = src->shape().empty() ? 0 : src->shape().front();
   dst->element_num_ = src->shape().empty() ? 0 : src->tensors().size();
-  if (dst->element_num_ * sizeof(TensorC) < 0 || dst->element_num_ * sizeof(TensorC) > MAX_MALLOC_SIZE) {
+
+  if ((dst->element_num_ != 0 && SIZE_MAX / dst->element_num_ < sizeof(TensorC)) ||
+      dst->element_num_ * sizeof(TensorC) > MAX_MALLOC_SIZE) {
     MS_LOG(ERROR) << "data size error.";
     return RET_ERROR;
   }
@@ -170,11 +172,11 @@ int TensorListC2TensorList(const TensorListC *src, TensorList *dst) {
   return RET_OK;
 }
 
-int GenerateMergeSwitchOutTensorC(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
+int GenerateMergeSwitchOutTensorC(const std::vector<lite::Tensor *> &inputs, int outputs_size,
                                   std::vector<TensorC *> *out_tensor_c) {
   MS_ASSERT(out_tensor_c != nullptr);
   int ret = RET_OK;
-  for (size_t i = 0; i < outputs.size(); i++) {
+  for (int i = 0; i < outputs_size; i++) {
     out_tensor_c->push_back(nullptr);
   }
   return ret;
@@ -197,7 +199,7 @@ int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lit
     out_tensor_c->push_back(reinterpret_cast<TensorC *const>(tensor_list_c));
   } else if (parameter->type_ == mindspore::schema::PrimitiveType_Merge ||
              parameter->type_ == mindspore::schema::PrimitiveType_Switch) {
-    ret = GenerateMergeSwitchOutTensorC(inputs, outputs, out_tensor_c);
+    ret = GenerateMergeSwitchOutTensorC(inputs, static_cast<int>(outputs.size()), out_tensor_c);
   } else {
     ret = OutputTensor2TensorC(outputs, out_tensor_c);
   }
@@ -279,6 +281,5 @@ std::vector<mindspore::MSTensor> LiteTensorsToMSTensors(const std::vector<lite::
 
   return tensors;
 }
-
 }  // namespace lite
 }  // namespace mindspore

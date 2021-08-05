@@ -213,9 +213,14 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_ker
         MS_LOG(ERROR) << "New LiteKernel for delegate subgraph failed.";
         return RET_NULL_PTR;
       }
-      kernel::KernelKey delegate_desc{
-        kernel::kDelegate, static_cast<TypeId>(kernel->inputs()[0].DataType()), schema::PrimitiveType_NONE, "", "",
-        delegate_};
+      auto delegate_type = kNumberTypeFloat32;
+      for (auto &input : kernel->inputs()) {
+        if (static_cast<TypeId>(input.DataType()) == kNumberTypeFloat16) {
+          delegate_type = kNumberTypeFloat16;
+          break;
+        }
+      }
+      kernel::KernelKey delegate_desc{kernel::kDelegate, delegate_type, schema::PrimitiveType_NONE, "", "", delegate_};
       lite_kernel->set_desc(delegate_desc);
       dst_kernels->push_back(lite_kernel);
     }
@@ -308,8 +313,11 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
       }
     }
   } else if (ret != RET_INFER_INVALID) {
-    free(parameter);
-    op_parameters_[node->output_indices_.at(0)] = nullptr;
+    for (auto &param : op_parameters_) {
+      free(param.second);
+      param.second = nullptr;
+      return RET_ERROR;
+    }
   }
   return ret;
 }
@@ -396,8 +404,8 @@ int Scheduler::InferSwitchShape(const lite::Model::Node *switch_node) {
     return RET_PARAM_INVALID;
   }
   std::deque<lite::Model::Node *> partial_cnode_to_infer{};
-  auto true_branch_output_index = switch_node->input_indices_.at(1);
-  auto false_branch_output_index = switch_node->input_indices_.at(2);
+  auto true_branch_output_index = switch_node->input_indices_.at(kSwitchTrueBranch);
+  auto false_branch_output_index = switch_node->input_indices_.at(kSwitchFalseBranch);
   for (auto &node : src_model_->all_nodes_) {
     if ((IsContain(node->output_indices_, true_branch_output_index) ||
          IsContain(node->output_indices_, false_branch_output_index)) &&
@@ -723,6 +731,18 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
   int ret = RET_NOT_SUPPORT;
   auto prim_type = GetPrimitiveType(node->primitive_);
   if (prim_type == schema::PrimitiveType_Custom) {
+    for (auto &&device : context_->device_list_) {
+      if (!device.provider_.empty() && !device.provider_device_.empty()) {
+        kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, prim_type, device.provider_device_,
+                               device.provider_};
+        ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, ms_context_, desc, nullptr,
+                                                       kernel, node->primitive_);
+        if (ret == RET_OK && *kernel != nullptr) {
+          return ret;
+        }
+      }
+    }
+
     kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, prim_type, "", ""};
     ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, ms_context_, desc, nullptr,
                                                    kernel, node->primitive_);
@@ -760,8 +780,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   TypeId data_type =
     (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) ? kNumberTypeFloat32 : GetFirstFp32Fp16OrInt8Type(in_tensors);
   kernel::LiteKernel *kernel = nullptr;
-  int status;
-  status = FindProviderKernel(in_tensors, out_tensors, node, data_type, &kernel);
+  int status = FindProviderKernel(in_tensors, out_tensors, node, data_type, &kernel);
   if (status == RET_OK && kernel != nullptr) {
     return kernel;
   }
@@ -874,9 +893,6 @@ kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKerne
       delete innerkernel;
       return nullptr;
     }
-#elif GPU_VULKAN
-    delete innerkernel;
-    return nullptr;
 #else
     delete innerkernel;
     return nullptr;
@@ -1050,6 +1066,10 @@ std::vector<kernel::LiteKernel *> Scheduler::ScheduleSubGraphToSubGraphKernels(c
     return ScheduleMainSubGraphToKernels();
   }
   auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index);
+  if (subgraph_kernel == nullptr) {
+    MS_LOG(ERROR) << "SchedulePartialToSubGraphKernel failed, subgraph_index: " << subgraph_index;
+    return {};
+  }
   subgraph_kernel->set_name("subgraph_" + std::to_string(subgraph_index));
   subgraph_index_subgraph_kernel_map_[subgraph_index] = subgraph_kernel;
   return {subgraph_kernel};
@@ -1225,35 +1245,10 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
   if (src_kernel.empty()) {
     return RET_OK;
   }
-  // topological sort
-  std::vector<kernel::LiteKernel *> sorted_kernels;
-  for (auto iter = src_kernel.begin(); iter != src_kernel.end();) {
-    if ((*iter)->in_kernels().empty()) {
-      sorted_kernels.emplace_back(*iter);
-      (*is_kernel_finish)[*iter] = true;
-      iter = src_kernel.erase(iter);
-    } else {
-      (*is_kernel_finish)[*iter] = false;
-      iter++;
-    }
-  }
-  while (!src_kernel.empty()) {
-    for (auto iter = src_kernel.begin(); iter != src_kernel.end();) {
-      auto kernel = *iter;
-      auto inputs = kernel->in_kernels();
-      if (std::all_of(inputs.begin(), inputs.end(),
-                      [&](const kernel::LiteKernel *kernel) { return (*is_kernel_finish)[kernel]; })) {
-        sorted_kernels.emplace_back(kernel);
-        (*is_kernel_finish)[*iter] = true;
-        iter = src_kernel.erase(iter);
-      } else {
-        iter++;
-      }
-    }
-  }
+
   // construct subgraph
-  for (size_t index = 0; index < sorted_kernels.size(); index++) {
-    auto cur_kernel = sorted_kernels[index];
+  for (size_t index = 0; index < src_kernel.size(); index++) {
+    auto cur_kernel = src_kernel[index];
     MS_ASSERT(cur_kernel != nullptr);
     // Not support APU now
     MS_ASSERT(GetKernelSubGraphType(cur_kernel, *context_) != kernel::kApuSubGraph);
@@ -1262,7 +1257,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
       dst_kernel->emplace_back(cur_kernel);
       continue;
     }
-    auto subgraph = FindAllSubGraphKernels(sorted_kernels, *context_, &index);
+    auto subgraph = FindAllSubGraphKernels(src_kernel, *context_, &index);
     if (subgraph == nullptr) {
       MS_LOG(ERROR) << "Create SubGraphKernel failed";
       return RET_ERROR;

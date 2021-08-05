@@ -30,13 +30,10 @@ std::optional<std::string> Common::GetRealPath(const std::string &input_path) {
   if (input_path.length() >= PATH_MAX) {
     MS_LOG(EXCEPTION) << "The length of path: " << input_path << " exceeds limit: " << PATH_MAX;
   }
-#if defined(SYSTEM_ENV_POSIX)
-  size_t path_split_pos = input_path.find_last_of('/');
-#elif defined(SYSTEM_ENV_WINDOWS)
-  size_t path_split_pos = input_path.find_last_of('\\');
-#else
-  MS_LOG(EXCEPTION) << "Unsupported platform.";
-#endif
+  auto path_split_pos = input_path.find_last_of('/');
+  if (path_split_pos == std::string::npos) {
+    path_split_pos = input_path.find_last_of('\\');
+  }
   // get real path
   char real_path[PATH_MAX] = {0};
   // input_path is dir + file_name
@@ -277,7 +274,8 @@ bool Common::SaveStringToFile(const std::string filename, const std::string stri
   ofs.open(real_path.value());
 
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return false;
   }
   ofs << string_info << std::endl;
@@ -296,14 +294,13 @@ bool Common::FileExists(const std::string &filepath) {
 
 struct GlogLogDirRegister {
   GlogLogDirRegister() {
-    const char *logtostderr = ::getenv("GLOG_logtostderr");
-    const char *log_dir = ::getenv("GLOG_log_dir");
+    const char *logtostderr = std::getenv("GLOG_logtostderr");
+    const char *log_dir = std::getenv("GLOG_log_dir");
     if (logtostderr != nullptr && log_dir != nullptr) {
       std::string logtostderr_str = std::string(logtostderr);
       std::string log_dir_str = std::string(log_dir);
 
       auto real_log_dir_str = Common::GetRealPath(log_dir_str);
-
       // While 'GLOG_logtostderr' = 0, logs output to files.
       // 'GLOG_log_dir' must be specified as the path of log files.
       if (logtostderr_str == "0" && real_log_dir_str.has_value()) {

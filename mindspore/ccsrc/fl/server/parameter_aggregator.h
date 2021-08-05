@@ -57,7 +57,8 @@ class ParameterAggregator {
         aggregation_done_(false),
         optimizing_done_(false),
         pulling_done_(true),
-        memory_register_(nullptr) {}
+        memory_register_(nullptr),
+        requires_aggr_(true) {}
   ~ParameterAggregator() = default;
 
   // Initialize ParameterAggregator with a cnode. This cnode is normally a optimizer kernel for now.
@@ -94,6 +95,9 @@ class ParameterAggregator {
   bool IsOptimizingDone() const;
   bool IsPullingDone() const;
 
+  // Return whether this parameter requires aggragation.
+  bool requires_aggr() const;
+
  private:
   // Initializing aggregation/optimizer kenerls based on the cnode. The reason of this is described in the file
   // kernel/kernel_factory.h.
@@ -105,18 +109,21 @@ class ParameterAggregator {
   // momentum, etc.
   template <typename K>
   bool AssignMemory(K server_kernel, const CNodePtr &cnode, const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                    std::shared_ptr<MemoryRegister> memory_register);
+                    const std::shared_ptr<MemoryRegister> &memory_register);
 
   // Generate kernel parameters for aggregation/optimizer kernels. All the parameters is registered and stored in
   // memory_register.
-  bool GenerateAggregationKernelParams(const std::shared_ptr<kernel::AggregationKernel> aggr_kernel,
-                                       const std::shared_ptr<MemoryRegister> memory_register);
-  bool GenerateOptimizerKernelParams(const std::shared_ptr<kernel::OptimizerKernel> optim_kernel,
-                                     const std::shared_ptr<MemoryRegister> memory_register);
+  bool GenerateAggregationKernelParams(const std::shared_ptr<kernel::AggregationKernel> &aggr_kernel,
+                                       const std::shared_ptr<MemoryRegister> &memory_register);
+  bool GenerateOptimizerKernelParams(const std::shared_ptr<kernel::OptimizerKernel> &optim_kernel,
+                                     const std::shared_ptr<MemoryRegister> &memory_register);
 
   // The selection of the aggregation algorithm depends on multiple factors. For example, server mode, user
   // configuration, etc.
   std::vector<std::string> SelectAggregationAlgorithm(const CNodePtr &cnode);
+
+  // Judge whether the parameter needs to be aggregated.
+  bool JudgeRequiresAggr(const CNodePtr &cnode);
 
   ServerMode server_mode_;
   size_t required_push_count_;
@@ -135,6 +142,9 @@ class ParameterAggregator {
   // Here stores multiple pairs of server kernels to parameters of their Launch function.
   std::vector<std::pair<std::shared_ptr<kernel::AggregationKernel>, KernelParams>> aggregation_kernel_parameters_;
   std::vector<std::pair<std::shared_ptr<kernel::OptimizerKernel>, KernelParams>> optimizer_kernel_parameters_;
+
+  // Whether this parameter needs to be aggregated.
+  bool requires_aggr_;
 };
 }  // namespace server
 }  // namespace fl

@@ -2,5 +2,8 @@ file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc"
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 
 add_library(audio-ir-kernels OBJECT
-        audio_ir.cc
+        allpass_biquad_ir.cc
+        band_biquad_ir.cc
+        bandpass_biquad_ir.cc
+        bandreject_biquad_ir.cc
         )

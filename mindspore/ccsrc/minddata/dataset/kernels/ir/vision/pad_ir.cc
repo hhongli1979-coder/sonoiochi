@@ -28,7 +28,8 @@ namespace dataset {
 namespace vision {
 #ifndef ENABLE_ANDROID
 // PadOperation
-PadOperation::PadOperation(std::vector<int32_t> padding, std::vector<uint8_t> fill_value, BorderType padding_mode)
+PadOperation::PadOperation(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_value,
+                           BorderType padding_mode)
     : padding_(padding), fill_value_(fill_value), padding_mode_(padding_mode) {}
 
 PadOperation::~PadOperation() = default;
@@ -94,6 +95,17 @@ Status PadOperation::to_json(nlohmann::json *out_json) {
   args["fill_value"] = fill_value_;
   args["padding_mode"] = padding_mode_;
   *out_json = args;
+  return Status::OK();
+}
+
+Status PadOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("padding") != op_params.end(), "Fail to find padding");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("fill_value") != op_params.end(), "Fail to find fill_value");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("padding_mode") != op_params.end(), "Fail to find padding_mode");
+  std::vector<int32_t> padding = op_params["padding"];
+  std::vector<uint8_t> fill_value = op_params["fill_value"];
+  BorderType padding_mode = static_cast<BorderType>(op_params["padding_mode"]);
+  *operation = std::make_shared<vision::PadOperation>(padding, fill_value, padding_mode);
   return Status::OK();
 }
 #endif
