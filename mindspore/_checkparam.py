@@ -951,3 +951,31 @@ def args_type_check(*type_args, **type_kwargs):
         return wrapper
 
     return type_check
+
+
+def args_type_unreset_check(*type_args, **type_kwargs):
+"""Check whether input type is unreset."""
+
+    def type_check(func):
+        sig = inspect.signature(func)
+        bound_types = sig.bind_partial(*type_args, **type_kwargs).arguments
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            unreset = ["device_id", "save_graphs_path", "variable_memory_max_size", "max_device_memory"]
+            nonlocal bound_types
+            bound_values = sig.bind(*args, **kwargs)
+            argument_dict = bound_values.arguments
+            if "kwargs" in bound_types:
+                bound_types = bound_types["kwargs"]
+            if "kwargs" in argument_dict:
+                argument_dict = argument_dict["kwargs"]
+            for name, value in argument_dict.items():
+                if name in unreset:
+                    raise TypeError("Don't support reset!")
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return type_check
+    
