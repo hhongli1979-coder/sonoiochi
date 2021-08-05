@@ -23,7 +23,7 @@
 using mindspore::schema::PrimitiveType_Transpose;
 namespace mindspore::lite::micro::nnacl {
 int TransposeFp32Coder::Resize() {
-  if (input_tensors_.size() == 2) {
+  if (input_tensors_.size() == DIMENSION_2D) {
     param_->num_axes_ = input_tensors_.at(1)->ElementsNum();
   }
   if (input_tensors_.at(kInputIndex)->shape().size() != static_cast<size_t>(param_->num_axes_)) {
@@ -67,8 +67,8 @@ int TransposeFp32Coder::Prepare(CoderContext *const context) {
 
 void TransposeFp32Coder::GetNHNCTransposeFunc() {
   auto out_shape = output_tensor_->shape();
-  if (input_tensor_->shape().size() == 4 && param_->perm_[0] == 0 && param_->perm_[1] == 2 && param_->perm_[2] == 3 &&
-      param_->perm_[3] == 1) {
+  if (input_tensor_->shape().size() == DIMENSION_4D && param_->perm_[0] == 0 && param_->perm_[1] == 2 &&
+      param_->perm_[2] == 3 && param_->perm_[3] == 1) {
     nhnc_param_[0] = out_shape[0];
     nhnc_param_[1] = out_shape[1] * out_shape[2];
     nhnc_param_[2] = out_shape[3];
@@ -76,8 +76,8 @@ void TransposeFp32Coder::GetNHNCTransposeFunc() {
       NHNCTransposeFunc_ = "PackNCHWToNHWCFp32";
     }
   }
-  if (input_tensor_->shape().size() == 4 && param_->perm_[0] == 0 && param_->perm_[1] == 3 && param_->perm_[2] == 1 &&
-      param_->perm_[3] == 2) {
+  if (input_tensor_->shape().size() == DIMENSION_4D && param_->perm_[0] == 0 && param_->perm_[1] == 3 &&
+      param_->perm_[2] == 1 && param_->perm_[3] == 2) {
     nhnc_param_[0] = out_shape[0];
     nhnc_param_[1] = out_shape[2] * out_shape[3];
     nhnc_param_[2] = out_shape[1];
