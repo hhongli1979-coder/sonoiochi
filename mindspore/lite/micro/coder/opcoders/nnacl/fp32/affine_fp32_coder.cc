@@ -21,7 +21,7 @@
 #include "coder/log.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/nnacl/fp32/matmul_fp32_coder.h"
-#include "wrapper/fp32/affine_fp32_wrapper.h"
+#include "mindspore/lite/micro/coder/wrapper/base/affine_wrapper.h"
 #include "src/runtime/kernel/arm/fp32/affine_fp32.h"
 #include "micro/coder/opcoders/op_coder_builder.h"
 
@@ -149,9 +149,9 @@ std::string AffineFP32Coder::GenSpliceCode() {
 int AffineFP32Coder::DoCode(CoderContext *context) {
   Collect(context,
           {
-            "wrapper/fp32/affine_fp32_wrapper.h",
+            "wrapper/base/affine_wrapper.h",
           },
-          {"affine_fp32_wrapper.c"});
+          {"affine_wrapper.c"});
   std::string splice_code = GenSpliceCode();
   matmul_coder_->DoCode(context);
   auto all_code_blocks = context->code_blocks();

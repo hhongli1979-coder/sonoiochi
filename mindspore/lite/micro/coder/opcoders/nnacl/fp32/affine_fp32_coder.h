@@ -21,9 +21,11 @@
 #include <memory>
 #include "coder/opcoders/op_coder.h"
 #include "nnacl/affine_parameter.h"
-#include "wrapper/fp32/affine_fp32_wrapper.h"
+#include "mindspore/lite/micro/coder/wrapper/base/affine_wrapper.h"
 
 namespace mindspore::lite::micro::nnacl {
+const Model::Node *CreateMatmulNode(const std::string &name);
+
 class AffineFP32Coder final : public OperatorCoder {
  public:
   AffineFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,

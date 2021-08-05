@@ -33,6 +33,7 @@
 #include "ops/fusion/full_connection.h"
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/gather.h"
+#include "ops/affine.h"
 #include "tools/converter/ops/ops_def.h"
 #include "src/tensor.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -829,7 +830,8 @@ STATUS PostTrainingQuantizer::QuantNode() {
       primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
       continue;
     } else if (op_type == ops::kNameConv2DFusion || op_type == ops::kNameConv2dTransposeFusion ||
-               op_type == ops::kNameFullConnection || op_type == ops::kNameLayerNormFusion) {
+               op_type == ops::kNameFullConnection || op_type == ops::kNameLayerNormFusion ||
+               op_type == ops::kNameAffine) {
       // do input quant
       auto &info = (*inputs_diverg_info)[op_name][0];
       auto input_scale = info->GetScale().second;

@@ -35,7 +35,7 @@
 #include "nnacl/fp32/exp_fp32.h"
 #include "nnacl/fp32/strided_slice_fp32.h"
 #include "wrapper/fp32/arithmetic_fp32_wrapper.h"
-#include "wrapper/fp32/affine_fp32_wrapper.h"
+#include "wrapper/base/affine_wrapper.h"
 
 namespace mindspore::lite::micro::nnacl {
 

@@ -41,6 +41,7 @@
 #include "ops/reshape.h"
 #include "ops/split.h"
 #include "ops/transpose.h"
+#include "ops/affine.h"
 #include "tools/converter/ops/ops_def.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
@@ -124,6 +125,7 @@ bool QuantStrategy::CanOpPostQuantized(const AnfNodePtr &node) {
     ops::kNameGather,        ops::kNameLayerNormFusion, ops::kNameMatMul,
     ops::kNameMaxPoolFusion, ops::kNameMulFusion,       ops::kNameReshape,
     ops::kNameSplit,         ops::kNameTranspose,       lite::kNameTupleGetItem,
+    ops::kNameAffine
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {

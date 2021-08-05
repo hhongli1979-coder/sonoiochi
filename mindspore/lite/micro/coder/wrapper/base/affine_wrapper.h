@@ -30,6 +30,7 @@ typedef struct SpliceWrapperParam {
 } SpliceWrapperParam;
 
 void FullSpliceRun(const float *in_data, float *out_data, const SpliceWrapperParam *param);
+void FullSpliceRunInt8(const int8_t *in_data, int8_t *out_data, const SpliceWrapperParam *param);
 
 #ifdef __cplusplus
 }

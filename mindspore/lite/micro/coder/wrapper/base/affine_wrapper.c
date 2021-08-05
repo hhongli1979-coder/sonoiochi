@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "wrapper/fp32/affine_fp32_wrapper.h"
+#include "affine_wrapper.h"
 
 void FullSpliceRun(const float *in_data, float *out_data, const SpliceWrapperParam *param) {
   for (int r = 0; r < param->dst_row; ++r) {
@@ -22,6 +22,17 @@ void FullSpliceRun(const float *in_data, float *out_data, const SpliceWrapperPar
       const float *tmp_src_data = in_data + r_off * param->src_col;
       float *tmp_dst_data = out_data + r * param->dst_col;
       memcpy(tmp_dst_data + off * param->src_col, tmp_src_data, param->src_col * sizeof(float));
+    }
+  }
+}
+
+void FullSpliceRunInt8(const int8_t *in_data, int8_t *out_data, const SpliceWrapperParam *param) {
+  for (int r = 0; r < param->dst_row; ++r) {
+    for (int off = 0; off < param->context_size; ++off) {
+      int r_off = r - param->src_to_dst_row_offset + param->context[off];
+      const int8_t *tmp_src_data = in_data + r_off * param->src_col;
+      int8_t *tmp_dst_data = out_data + r * param->dst_col;
+      memcpy(tmp_dst_data + off * param->src_col, tmp_src_data, param->src_col * sizeof(int8_t));
     }
   }
 }
