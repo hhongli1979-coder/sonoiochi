@@ -103,8 +103,8 @@ static bool isTraversable(const AnfNodePtr &node) {
   return false;
 }
 
-static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node,
-                              const SubstitutionPtr &substitution) {
+static AnfNodePtr DoTransformSubstitution(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                                          const SubstitutionPtr &substitution) {
   auto manager = optimizer->manager();
   bool is_match = substitution->predicate_(node);
   if (is_match) {
@@ -126,17 +126,36 @@ static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &n
   return nullptr;
 }
 
+AnfNodePtr SubstitutionList::DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                                         const SubstitutionPtr &substitution) const {
+  // If priority_substitution is defined, execute priority_substitution first.
+  if (priority_index_ >= 0) {
+    auto priority_substitution = list_[priority_index_];
+    if (substitution != priority_substitution) {
+      // If the node can match priority_substitution, return the transformed node.
+      auto res = DoTransformSubstitution(optimizer, node, priority_substitution);
+      if (res != nullptr) {
+        return res;
+      }
+    }
+  }
+  return DoTransformSubstitution(optimizer, node, substitution);
+}
+
 static void UpdateTransformingList(const OptimizerPtr &optimizer, const AnfNodePtr &node, std::deque<AnfNodePtr> *todo,
                                    bool change, size_t seen) {
+  if (change) {
+    (*todo).emplace_back(node);
+  }
   if (IsValueNode<FuncGraph>(node)) {
     (*todo).emplace_back(GetValueNode<FuncGraphPtr>(node)->output());
   }
-  if (node->isa<CNode>()) {
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(*todo));
-  }
 
   if (!change) {
+    if (node->isa<CNode>()) {
+      auto &inputs = node->cast<CNodePtr>()->inputs();
+      (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(*todo));
+    }
     return;
   }
   auto manager = optimizer->manager();
@@ -185,7 +204,6 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
         change = true;
         changes = true;
         node = res;
-        todo.emplace_back(res);
         break;
       }
     }

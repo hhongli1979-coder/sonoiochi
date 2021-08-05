@@ -167,10 +167,8 @@ class ResolveIRPassLib {
   ResolveIRPassLib();
   ~ResolveIRPassLib() = default;
 
-  SubstitutionPtr resolver_resolve_and_getattr_;
-  SubstitutionPtr resolver_resolve_;
   SubstitutionPtr resolver_getattr_;
-  SubstitutionPtr resolver_getattr_resolve_;
+  SubstitutionPtr resolver_resolve_;
 };
 
 class InferenceOptPrepareLib {
