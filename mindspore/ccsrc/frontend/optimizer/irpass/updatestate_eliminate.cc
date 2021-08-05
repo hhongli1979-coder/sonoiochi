@@ -32,9 +32,9 @@ namespace {
 // data = Load(input, attach)
 // data = Depend(input, attach)
 // monad = UpdateState(input, attach)
-constexpr size_t kFirstInputIndex = 0;
 constexpr size_t kInputIndex = 1;
 constexpr size_t kAttachIndex = 2;
+constexpr size_t kUpdateStateSize = 3;
 constexpr size_t kMakeTupleSize = 3;
 constexpr size_t kMinDependSize = 3;
 constexpr size_t kAssignSize = 4;
@@ -46,6 +46,26 @@ FuncGraphManagerPtr GetManager(const AnfNodePtr &node) {
     return nullptr;
   }
   return fg->manager();
+}
+
+// Return true if the node has no side-effect.
+bool IsPureCNode(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr) {
+    return false;
+  }
+  // Skip the following cases.
+  if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) || IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
+      IsPrimitiveCNode(cnode, prim::kPrimPartial) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+    return false;
+  }
+  // If the last input is a monad, means the node has side-effect.
+  if (cnode->size() > 1) {
+    if (HasAbstractMonad(cnode->inputs().back())) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Return true if the node(be_used_node) is only used by the given node.
@@ -85,37 +105,13 @@ bool OnlyUsedByTwoNode(const AnfNodePtr &be_used_node, const AnfNodePtr &first_n
          (first_user == second_node && second_user == first_node);
 }
 
-AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const AnfNodePtr &attach) {
-  auto cnode = dyn_cast<CNode>(attach);
-  if (cnode == nullptr) {
-    // Skip value node or parameter.
-    return nullptr;
-  }
-  if (cnode->size() > 1) {
-    // If the last input is a monad, means the attach node has side-effect and
-    // we should keep UpdateState; otherwise, we will remove the UpdateState.
-    if (HasAbstractMonad(cnode->inputs().back())) {
-      return nullptr;
-    }
-  }
-
-  // Remove UpdateState by replace it with its input monad.
-  return update_state->input(kInputIndex);
-}
-
 AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CNodePtr &depend) {
   auto input_monad = depend->inputs().back();
-  if (!HasAbstractMonad(input_monad)) {
-    // Skip if Depend attach input is not a monad.
-    return nullptr;
-  }
   auto update_monad = update_state->input(kInputIndex);
-  if (!HasAbstractMonad(update_monad)) {
-    // Skip if UpdateState input is not a monad.
-    MS_LOG(WARNING) << "Not a monad input: " << update_state->DebugString();
+  if (!HasAbstractMonad(input_monad) || !HasAbstractMonad(update_monad) || input_monad == update_monad) {
+    // Skip if monad inputs is the same.
     return nullptr;
   }
-  // Check monad inputs.
   const auto &input_monad_abs = *(input_monad->abstract());
   const auto &update_monad_abs = *(update_monad->abstract());
   bool same_monad = (input_monad_abs == update_monad_abs);
@@ -123,26 +119,61 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
     // Skip if they are different monad (one is IO, another is U).
     return nullptr;
   }
-  // Now we can eliminate the UpdateState and Depend nodes.
-  auto mgr = GetManager(update_state);
+  // Create a new UpdateState to replace the old one.
+  auto fg = depend->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto new_update_state = fg->NewCNode({update_state->input(0), input_monad, depend});
+  new_update_state->set_abstract(update_state->abstract());
+  new_update_state->set_scope(update_state->scope());
+  return new_update_state;
+}
+
+AnfNodePtr EliminateDependUsedByUpdatestate(const AnfNodePtr &node) {
+  auto depend = node->cast<CNodePtr>();
+  auto input_monad = depend->inputs().back();
+  if (!HasAbstractMonad(input_monad)) {
+    // Skip if Depend attach input is not a monad.
+    return nullptr;
+  }
+
+  // Search nodes that match {prim::kPrimUpdateState, u, {prim::kPrimDepend, input, u}}.
+  auto mgr = GetManager(depend);
   if (mgr == nullptr) {
     return nullptr;
   }
-  // Replace Depend with its input.
-  if (depend->size() == kMinDependSize) {
-    auto depend_input = depend->input(kInputIndex);
-    mgr->Replace(depend, depend_input);
-  } else {
-    auto inputs = depend->inputs();
-    inputs.pop_back();
-    auto fg = depend->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    auto new_depend = fg->NewCNode(inputs);
-    new_depend->set_abstract(depend->abstract());
-    mgr->Replace(depend, new_depend);
+  auto &node_users = mgr->node_users();
+  auto iter = node_users.find(depend);
+  if (iter == node_users.end()) {
+    return nullptr;
   }
-  // Replace UpdateState node with the input monad of Depend.
-  return input_monad;
+
+  for (const auto &node_index : iter->second) {
+    if (IsPrimitiveCNode(node_index.first, prim::kPrimUpdateState) && node_index.second == kAttachIndex) {
+      auto update_state = node_index.first->cast<CNodePtr>();
+      auto update_monad = update_state->input(kInputIndex);
+      if (!HasAbstractMonad(update_monad)) {
+        // Skip if UpdateState input is not a monad.
+        MS_LOG(WARNING) << "Not a monad input: " << update_state->DebugString();
+        continue;
+      }
+      // Check monad inputs.
+      if (input_monad != update_monad) {
+        continue;
+      }
+      // Replace Depend with its input.
+      if (depend->size() == kMinDependSize) {
+        return depend->input(kInputIndex);
+      }
+      auto inputs = depend->inputs();
+      inputs.pop_back();
+      auto fg = depend->func_graph();
+      MS_EXCEPTION_IF_NULL(fg);
+      auto new_depend = fg->NewCNode(inputs);
+      new_depend->set_abstract(depend->abstract());
+      return new_depend;
+    }
+  }
+  return nullptr;
 }
 
 // Eliminate useless make_tuple with 'Dead Node'.
@@ -611,18 +642,17 @@ AnfNodePtr EliminateUpdateStateBetweenAssignMakeTuple(const CNodePtr &update_sta
 // To:
 //   user(u)
 AnfNodePtr UpdatestateOnlyUsedNodeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  auto update_state_node = dyn_cast<CNode>(node);
-  if (update_state_node == nullptr || update_state_node->inputs().empty()) {
-    MS_LOG(WARNING) << "UpdatestateEliminater encounter invalid node: " << node->DebugString();
-    return nullptr;
-  }
-  auto &attach = update_state_node->input(kAttachIndex);
-  if (IsPrimitiveCNode(attach, prim::kPrimPartial) || IsPrimitiveCNode(attach, prim::kPrimLoad)) {
-    // Replace UpdateState with the input monad.
-    if (OnlyUsedByOneNode(attach, update_state_node)) {
-      return update_state_node->input(kInputIndex);
+  PatternNode<AnfNodePtr> u, attach;
+  auto OnlyUsedLambda = [&node, &u, &attach]() -> AnfNodePtr {
+    if (OnlyUsedByOneNode(attach.GetNode(node), node->cast<CNodePtr>())) {
+      return u.GetNode(node);
     }
-  }
+    return nullptr;
+  };
+
+  MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimUpdateState, u, attach), OnlyUsedLambda,
+                          (IsPrimitiveCNode(attach.GetNode(node), prim::kPrimPartial) ||
+                           IsPrimitiveCNode(attach.GetNode(node), prim::kPrimLoad)));
   return nullptr;
 }
 
@@ -635,28 +665,38 @@ AnfNodePtr UpdatestateOnlyUsedNodeEliminater::operator()(const OptimizerPtr &, c
 //   x = pure_node(args)
 //   user(u)
 AnfNodePtr UpdatestatePureNodeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  auto update_state_node = dyn_cast<CNode>(node);
-  if (update_state_node == nullptr || update_state_node->inputs().empty()) {
-    MS_LOG(WARNING) << "UpdatestateEliminater encounter invalid node: " << node->DebugString();
+  PatternNode<AnfNodePtr> u, attach;
+  auto PureNodeLambda = [&node, &u, &attach]() -> AnfNodePtr {
+    // Remove UpdateState by replace it with its input monad.
+    if (IsPureCNode(attach.GetNode(node))) {
+      return u.GetNode(node);
+    }
     return nullptr;
-  }
-  auto &attach = update_state_node->input(kAttachIndex);
-  if (IsPrimitiveCNode(attach, prim::kPrimTupleGetItem) || IsPrimitiveCNode(attach, prim::kPrimDepend) ||
-      IsPrimitiveCNode(attach, prim::kPrimPartial) || IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
-    return nullptr;
-  }
-  return EliminateUpdateStateForPureNode(update_state_node, attach);
+  };
+
+  MATCH_REPLACE_LAMBDA(node, PPrimitive(prim::kPrimUpdateState, u, attach), PureNodeLambda);
+  return nullptr;
+}
+
+// Eliminate UpdateStates which the second input is MakeTuple.
+AnfNodePtr UpdatestateMakeTupleEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  PatternNode<AnfNodePtr> u, attach;
+  auto MakeTupleLambda = [&node, &u, &attach]() -> AnfNodePtr {
+    auto update_state = node->cast<CNodePtr>();
+    auto make_tuple = attach.GetNode(node)->cast<CNodePtr>();
+    auto new_node = EliminateMakeTupleWithDeadNode(update_state, make_tuple);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+    return EliminateUpdateStateWithMakeTupleFunc(update_state, make_tuple);
+  };
+
+  MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimUpdateState, u, attach), MakeTupleLambda,
+                          IsPrimitiveCNode(attach.GetNode(node), prim::kPrimMakeTuple));
+  return nullptr;
 }
 
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
-// Convert:
-//    x1 = Depend(x, u)
-//    u1 = UpdateState(u, x1)
-//    out = x_user(x1)
-//    u2 = u_user(u1)
-// To:
-//    out = x_user(x)
-//    u2 = u_user(u)
 AnfNodePtr UpdatestateDependEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   auto update_state_node = dyn_cast<CNode>(node);
   if (update_state_node == nullptr || update_state_node->inputs().empty()) {
@@ -670,64 +710,73 @@ AnfNodePtr UpdatestateDependEliminater::operator()(const OptimizerPtr &, const A
   return nullptr;
 }
 
-// Eliminate UpdateStates between Assign nodes.
-// Eliminate UpdateStates between Assign and MakeTuple.
-AnfNodePtr UpdatestateAssignEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  auto update_state_node = dyn_cast<CNode>(node);
-  if (update_state_node == nullptr || update_state_node->inputs().empty()) {
-    MS_LOG(WARNING) << "UpdatestateEliminater encounter invalid node: " << node->DebugString();
-    return nullptr;
-  }
-  auto &attach = update_state_node->input(kAttachIndex);
-  if (IsPrimitiveCNode(attach, prim::kPrimAssign)) {
-    auto new_node = EliminateUpdateStateBetweenAssigns(update_state_node, attach);
-    if (new_node != nullptr) {
-      return new_node;
-    }
-    return EliminateUpdateStateBetweenMakeTupleAssign(update_state_node, attach);
-  }
-  return nullptr;
+// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
+AnfNodePtr DependUpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  return EliminateDependUsedByUpdatestate(node);
 }
 
-// Eliminate UpdateStates which the second input is MakeTuple.
-AnfNodePtr UpdatestateMakeTupleEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  PatternNode<AnfNodePtr> u, attach;
-  auto MakeTupleLambda = [&node, &u, &attach]() -> AnfNodePtr {
-    auto update_state_node = node->cast<CNodePtr>();
-    auto make_tuple = attach.GetNode(node)->cast<CNodePtr>();
-    auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, make_tuple);
-    if (new_node != nullptr) {
-      return new_node;
+// Eliminate UpdateStates between Assign nodes.
+// Eliminate UpdateStates between Assign and MakeTuple.
+// Eliminate UpdateStates between MakeTuple and Assign.
+bool UpdatestateBetweenAssignMakeTupleEliminater::operator()(const FuncGraphPtr &root, const OptimizerPtr &optimizer) {
+  auto is_match = [](const AnfNodePtr &node) {
+    if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode->size() != kUpdateStateSize) {
+        return false;
+      }
+      auto &attach = cnode->input(kAttachIndex);
+      return IsPrimitiveCNode(attach, prim::kPrimAssign) || IsPrimitiveCNode(attach, prim::kPrimMakeTuple);
     }
-    new_node = EliminateUpdateStateWithMakeTupleFunc(update_state_node, make_tuple);
-    if (new_node != nullptr) {
-      return new_node;
+    return false;
+  };
+  auto transform_node = [](const AnfNodePtr &node) -> AnfNodePtr {
+    auto update_state = node->cast<CNodePtr>();
+    auto attach = update_state->input(kAttachIndex);
+    if (IsPrimitiveCNode(attach, prim::kPrimAssign)) {
+      auto new_node = EliminateUpdateStateBetweenAssigns(update_state, attach);
+      if (new_node != nullptr) {
+        return new_node;
+      }
+      return EliminateUpdateStateBetweenMakeTupleAssign(update_state, attach);
     }
-    return EliminateUpdateStateBetweenAssignMakeTuple(update_state_node, make_tuple);
+    if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+      return EliminateUpdateStateBetweenAssignMakeTuple(update_state, attach);
+    }
+    return nullptr;
   };
 
-  MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimUpdateState, u, attach), MakeTupleLambda,
-                          IsPrimitiveCNode(attach.GetNode(node), prim::kPrimMakeTuple));
-  return nullptr;
+  OptimizeGraphCaller opt = OptimizeGraphCaller(is_match, transform_node);
+  return opt(root, optimizer->manager());
 }
 
 // Eliminate UpdateStates for consecutive Loads.
-AnfNodePtr UpdatestateLoadsEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  auto update_state_node = dyn_cast<CNode>(node);
-  if (update_state_node == nullptr || update_state_node->inputs().empty()) {
-    MS_LOG(WARNING) << "UpdatestateEliminater encounter invalid node: " << node->DebugString();
-    return nullptr;
-  }
-  auto &attach = update_state_node->input(kAttachIndex);
-  if (IsPrimitiveCNode(attach, prim::kPrimLoad) || IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+bool UpdatestateLoadsEliminater::operator()(const FuncGraphPtr &root, const OptimizerPtr &optimizer) {
+  auto is_match = [](const AnfNodePtr &node) {
+    if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode->size() != kUpdateStateSize) {
+        return false;
+      }
+      auto &attach = cnode->input(kAttachIndex);
+      return IsPrimitiveCNode(attach, prim::kPrimLoad) || IsPrimitiveCNode(attach, prim::kPrimMakeTuple);
+    }
+    return false;
+  };
+  auto transform_node = [](const AnfNodePtr &node) -> AnfNodePtr {
+    auto update_state_node = node->cast<CNodePtr>();
+    auto attach = update_state_node->input(kAttachIndex);
     std::vector<CNodePtr> update_states;
     std::vector<CNodePtr> loads;
     GetLoadsFromUpdateState(update_state_node, &update_states, &loads);
     if (update_states.size() > 1 && loads.size() > 1) {
       return EliminateUpdateStateForLoads(update_state_node, update_states, loads);
     }
-  }
-  return nullptr;
+    return nullptr;
+  };
+
+  OptimizeGraphCaller opt = OptimizeGraphCaller(is_match, transform_node);
+  return opt(root, optimizer->manager());
 }
 
 // Eliminate Monad parameter for switch call.
