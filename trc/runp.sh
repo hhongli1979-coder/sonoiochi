@@ -31,7 +31,7 @@ if [ -f "$model_name" ]; then
   echo "convert fwd file"
   LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
   ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
-  --fmk=MINDIR --trainModel=true --modelFile=${model_name} --outputFile=${model_name}
+  --fmk=MINDIR --modelFile=${model_name} --outputFile=${model_name}
   
   if [ "$?" != "0" ]; then
     echo "failed convert on ${model_name}"
@@ -42,10 +42,14 @@ fi
  echo "copy files"
  rm -f ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_train.ms
- cp ${models_path}/$1_fwd.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
+ if [ -f ${models_path}/$1_fwd.mindir.ms ]; then
+  cp ${models_path}/$1_fwd.mindir.ms ${base}/mindspore/lite/test/st/benchmark_train_test/$1_fwd.ms
+ fi 
  chmod -R u+w ${base}/mindspore/lite/examples/export_models/mindir
  cp ${models_path}/$1_train.mindir ${base}/mindspore/lite/examples/export_models/mindir/ || exit 1
- cp ${models_path}/$1_fwd.mindir ${base}/mindspore/lite/examples/export_models/mindir/ || exit 1
+ if [ -f ${models_path}/$1_fwd.mindir ]; then 
+  cp ${models_path}/$1_fwd.mindir ${base}/mindspore/lite/examples/export_models/mindir/ || exit 1
+ fi 
  chmod u-w ${base}/mindspore/lite/examples/export_models/mindir/*.mindir
  rm ${base}/mindspore/lite/examples/export_models/train_io/$1_input*.bin
  cp ${base}/trc/system_test/train_io/$1_input*.bin ${base}/mindspore/lite/examples/export_models/train_io
@@ -57,9 +61,3 @@ exit 1
 fi
 ${base}/trc/check_time.sh -e 1 -t 1 -m $@
 exit 0
-
-
-
-
-
-
