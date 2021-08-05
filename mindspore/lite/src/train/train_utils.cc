@@ -168,6 +168,9 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
       delete restore_tensor;
       return nullptr;
     }
+    if (tensor->allocator() != nullptr) {
+      tensor->allocator()->SetRefCount(tensor->data(), tensor->ref_count());
+    }
     MS_LOG(DEBUG) << "Convert tensor to fp16 " << tensor->tensor_name();
     Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
   } else {
@@ -178,6 +181,9 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
       MS_LOG(ERROR) << "malloc data failed";
       delete restore_tensor;
       return nullptr;
+    }
+    if (tensor->allocator() != nullptr) {
+      tensor->allocator()->SetRefCount(tensor->data(), tensor->ref_count());
     }
     auto new_tensor_data = tensor->data_c();
     MS_ASSERT(new_tensor_data != nullptr);
