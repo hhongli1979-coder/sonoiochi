@@ -52,7 +52,11 @@ AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
     auto children_context_map = children_context_map_iter->second;
     auto children_context_iter = children_context_map.find(args_spec_list);
     if (children_context_iter != children_context_map.end()) {
-      return children_context_iter->second.lock();
+      auto result = children_context_iter->second.lock();
+      if (result != nullptr) {
+        return result;
+      }
+      MS_LOG(ERROR) << "context is null.";
     }
   }
 
