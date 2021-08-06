@@ -1258,12 +1258,12 @@ bool AscendKernelRuntime::AllocAtomicAddrCleanDynamicRes(const mindspore::CNodeP
   // malloc workspace memory
   if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
     auto workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
-    for (const auto workspaec_index : workspace_indexs) {
+    for (const auto workspace_index : workspace_indexs) {
       if (clean_index >= clean_sizes.size()) {
         MS_LOG(EXCEPTION) << "Clean index[" << clean_index << "] is out of bounds for clean sizes["
                           << clean_sizes.size() << "]";
       }
-      const auto device_address = AnfAlgo::GetMutableWorkspaceAddr(pre_node, workspaec_index);
+      const auto device_address = AnfAlgo::GetMutableWorkspaceAddr(pre_node, workspace_index);
       if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, clean_sizes[clean_index], false)) {
         return false;
       }
@@ -1405,8 +1405,26 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   // Can not free the input addr of communication op when enable multi stream
-  if (AnfAlgo::IsCommunicationOp(kernel)) {
+  // No need to free AtomicAddrClean input addr
+  if (AnfAlgo::IsCommunicationOp(kernel) || AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
     return;
+  }
+  // Free the output of kernel, if output has no reference.
+  // Free output memory first to avoid freeing ref memory twice
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+  for (size_t i = 0; i < output_num; ++i) {
+    auto kernel_ref_count_ptr = mem_reuse_util_->GetRef(cnode, i);
+    if (kernel_ref_count_ptr == nullptr) {
+      continue;
+    }
+    if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
+      auto device_address = GetMutableOutputAddr(kernel, i, false);
+      if (device_address->ptr_ == nullptr) {
+        continue;
+      }
+      mem_manager_->FreeMemFromMemPool(device_address);
+      device_address->set_status(DeviceAddressStatus::kInDevice);
+    }
   }
   // Free the input of kernel by reference count.
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel);
@@ -1424,22 +1442,6 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
       // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
       // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
       device_address = GetPrevNodeMutableOutputAddr(kernel, i, !mem_reuse_util_->is_all_nop_node());
-      mem_manager_->FreeMemFromMemPool(device_address);
-      device_address->set_status(DeviceAddressStatus::kInDevice);
-    }
-  }
-  // Free the output of kernel, if output has no reference.
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
-  for (size_t i = 0; i < output_num; ++i) {
-    auto kernel_ref_count_ptr = mem_reuse_util_->GetRef(cnode, i);
-    if (kernel_ref_count_ptr == nullptr) {
-      continue;
-    }
-    if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
-      auto device_address = GetMutableOutputAddr(kernel, i, false);
-      if (device_address->ptr_ == nullptr) {
-        continue;
-      }
       mem_manager_->FreeMemFromMemPool(device_address);
       device_address->set_status(DeviceAddressStatus::kInDevice);
     }
