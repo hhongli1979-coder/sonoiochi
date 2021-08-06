@@ -767,6 +767,9 @@ mindspore::tensor::TensorPtr GetTensorInfo(const mindspore::AnfNodePtr &node) {
   }
   auto param = node->cast<mindspore::ParameterPtr>();
   MS_ASSERT(param != nullptr);
+  if (!param->has_default()) {
+    return nullptr;
+  }
   auto tensor_info = std::dynamic_pointer_cast<mindspore::tensor::Tensor>(param->default_param());
   return tensor_info;
 }
@@ -1005,5 +1008,23 @@ std::string FormatEnumToString(mindspore::Format format) {
     return "";
   }
   return names[format];
+}
+
+STATUS FetchShapeFromAbstract(const mindspore::abstract::AbstractBasePtr &abstract, ShapeVector *shape) {
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "abstract of cnode is invalid.";
+    return RET_ERROR;
+  }
+  if (!mindspore::utils::isa<mindspore::abstract::AbstractTensor>(abstract)) {
+    MS_LOG(ERROR) << "abstract of cnode is invalid.";
+    return RET_ERROR;
+  }
+  auto abstract_tensor = abstract->cast<mindspore::abstract::AbstractTensorPtr>();
+  if (!mindspore::utils::isa<mindspore::abstract::ShapePtr>(abstract_tensor->BuildShape())) {
+    MS_LOG(ERROR) << "shape of cnode's output is invalid.";
+    return RET_ERROR;
+  }
+  *shape = mindspore::utils::cast<mindspore::abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
+  return RET_OK;
 }
 }  // namespace nnie

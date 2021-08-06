@@ -387,7 +387,7 @@ STATUS GenerateInputData(const std::vector<std::vector<int>> &inputs_shape, int 
       auto input_shape = inputs_shape.at(idx);
       auto src_data = batch_inputs.at(idx).at(time);
       float *batch_input = new float[src_data.size()];
-      if (fmk == nnie::FmkType_CAFFE && input_shape.size() == nnie::kDim4 &&
+      if (fmk == nnie::FmkType_CAFFE && input_shape.size() == nnie::kInputSizeFour &&
           nnie::NCHW2NHWC<float>(src_data.data(), batch_input, input_shape) != RET_OK) {
         MS_LOG(ERROR) << "generate input data failed from txt file.";
         return RET_ERROR;

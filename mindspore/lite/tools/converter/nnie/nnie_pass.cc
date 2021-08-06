@@ -23,7 +23,6 @@
 #include <utility>
 #include "checker/op_checker.h"
 #include "checker/links_checker.h"
-#include "common/insert_transpose.h"
 #include "./nnie_segdata_generate.h"
 #include "./nnie_inplace_fusion_pass.h"
 #include "./mindir_to_wk_pass.h"
@@ -1287,9 +1286,8 @@ bool NnieDumpGraph::Run(const FuncGraphPtr &func_graph) {
 
 REG_PASS(NnieDumpGraph, NnieDumpGraph)
 REG_PASS(NniePass, NniePass)
-std::vector<std::string> assigned = {
-  "NnieDumpGraph",         "ConvWeightToKCHW", "ToNCHWFormat",     "DeleteRedundantTranspose",
-  "DecreaseTransposeAlgo", "NniePass",         "ConvWeightToKHWC", "ToNHWCFormat"};
-REG_SCHEDULED_PASS(POSITION_BEGIN, assigned)
+std::vector<std::string> schedule_pipe = {"NnieDumpGraph",         "ToNCHWFormat", "DeleteRedundantTranspose",
+                                          "DecreaseTransposeAlgo", "NniePass",     "ToNHWCFormat"};
+REG_SCHEDULED_PASS(POSITION_BEGIN, schedule_pipe)
 }  // namespace opt
 }  // namespace mindspore

@@ -25,8 +25,8 @@
 #include "parser/caffe_proposal_attributes.h"
 #include "common/utils.h"
 #include "common/data_transpose_utils.h"
-#include "common/insert_transpose.h"
 #include "parser/parser_utils.h"
+#include "parser/unify_format.h"
 #include "ir/func_graph.h"
 #include "framework.h"
 #include "ops_def.h"
@@ -38,7 +38,6 @@ extern void common_log_init();
 namespace lite {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
-constexpr int64_t kDim4 = 4;
 bool IsSkipedLayer(const caffe::LayerParameter &layer) {
   if (layer.type() == "Input" || layer.type() == "Dropout" || layer.type() == "Split") {
     return true;
@@ -114,92 +113,12 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
     MS_LOG(ERROR) << "AdjustForAnf failed.";
     return nullptr;
   }
-  auto insert_transpose = std::make_shared<InsertTranspose>();
-  if (!insert_transpose->Run(res_graph_)) {
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>();
+  if (!unify_format->Run(res_graph_)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
   }
-  status = WeightFormatTransform(res_graph_);
-  if (status != RET_OK) {
-    return nullptr;
-  }
   return res_graph_;
-}
-
-STATUS CaffeModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {
-  MS_ASSERT(graph != nullptr);
-  auto node_list = TopoSort(graph->get_return());
-  for (auto &node : node_list) {
-    if (!utils::isa<CNodePtr>(node)) {
-      continue;
-    }
-    auto conv_cnode = node->cast<CNodePtr>();
-    if (!nnie::CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
-        !nnie::CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
-      continue;
-    }
-    MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
-    auto weight_node = conv_cnode->input(kConvWeightIndex);
-    MS_ASSERT(weight_node != nullptr);
-    auto tensor_info = nnie::GetTensorInfo(weight_node);
-    if (tensor_info == nullptr) {
-      MS_LOG(ERROR) << "weight node must param value";
-      return RET_OK;
-    }
-    lite::STATUS status;
-    status = HardCodeCaffe(conv_cnode, tensor_info, graph);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
-}
-
-STATUS CaffeModelParser::HardCodeCaffe(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info,
-                                       const FuncGraphPtr &graph) {
-  MS_ASSERT(conv_cnode != nullptr);
-  MS_ASSERT(tensor_info != nullptr);
-  auto weight_node = conv_node->input(kConvWeightIndex);
-  mindspore::Format weight_src_format = mindspore::KCHW;
-  mindspore::Format weight_dst_format = mindspore::KHWC;
-  STATUS status = RET_OK;
-  if (utils::isa<CNodePtr>(weight_node)) {
-    auto status =
-      HandleWeightConst(graph, conv_node, weight_node->cast<CNodePtr>(), weight_src_format, weight_dst_format);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "handle weight-const failed.";
-      return RET_ERROR;
-    }
-  }
-  auto weight_value = nnie::GetTensorInfo(weight_node);
-  if (weight_value != nullptr) {
-    status = nnie::TransFilterFormat(weight_value, weight_src_format, weight_dst_format);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "TransFilter " << nnie::FormatEnumToString(weight_src_format) << "To"
-                    << nnie::FormatEnumToString(weight_dst_format)
-                    << " failed, node : " << conv_node->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto type_id = static_cast<TypeId>(weight_value->data_type());
-    auto shape = weight_value->shape();
-    std::vector<int64_t> shape_vector(shape.begin(), shape.end());
-    auto abstract = nnie::CreateTensorAbstract(shape_vector, type_id);
-    if (abstract == nullptr) {
-      MS_LOG(ERROR) << "Create tensor abstarct failed";
-      return RET_ERROR;
-    }
-    weight_node->set_abstract(abstract);
-  }
-  if (utils::isa<ParameterPtr>(weight_node)) {
-    auto status =
-      HandleWeightSharing(graph, KHWC, weight_node->cast<ParameterPtr>(), weight_src_format, weight_dst_format);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "handle weight-sharing failed.";
-      return RET_ERROR;
-    }
-  }
-  return lite::RET_OK;
 }
 
 STATUS CaffeModelParser::ConvertLayers() {
@@ -343,7 +262,7 @@ STATUS CaffeModelParser::ConvertInputLayers() {
       parameter->set_name("graph_input-" + std::to_string(i));
       nodes_.insert(std::pair(layer.top(0), parameter));
       // set heights and widths of input for proposal.
-      if (shape.size() == kDim4 && SetProposalHeightAndWidth(shape) != RET_OK) {
+      if (shape.size() == nnie::kInputSizeFour && SetProposalHeightAndWidth(shape) != RET_OK) {
         MS_LOG(ERROR) << "Set input height and width for proposal failed.";
         return RET_ERROR;
       }
@@ -381,7 +300,7 @@ STATUS CaffeModelParser::ConvertGraphInputs() {
       parameter->set_name(caffe_model_.input(i));
       nodes_.insert(std::pair(caffe_model_.input(i), parameter));
       // set heights and widths of input for proposal.
-      if (shape.size() == kDim4 && SetProposalHeightAndWidth(shape) != RET_OK) {
+      if (shape.size() == nnie::kInputSizeFour && SetProposalHeightAndWidth(shape) != RET_OK) {
         MS_LOG(ERROR) << "Set input height and width for proposal failed.";
         return RET_ERROR;
       }
@@ -408,7 +327,7 @@ STATUS CaffeModelParser::ConvertGraphInputs() {
       parameter->set_name(caffe_model_.input(i));
       nodes_.insert(std::pair(caffe_model_.input(i), parameter));
       // set heights and widths of input for proposal.
-      if (shape_vector.size() == kDim4 && SetProposalHeightAndWidth(shape_vector) != RET_OK) {
+      if (shape_vector.size() == nnie::kInputSizeFour && SetProposalHeightAndWidth(shape_vector) != RET_OK) {
         MS_LOG(ERROR) << "Set input height and width for proposal failed.";
         return RET_ERROR;
       }
