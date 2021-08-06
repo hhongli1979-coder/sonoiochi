@@ -18,7 +18,6 @@
 #include <cfloat>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -47,7 +46,15 @@ void ConvolutionBaseCPUKernel::FreeAlignedData(void **ptr) {
 }
 
 ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
-  if (bias_data_ != nullptr) {
+  if (addr_map.find(reinterpret_cast<uintptr_t>(packed_weight_)) != addr_map.end()) {
+    FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
+  } else if (packed_weight_ != nullptr) {
+    free(packed_weight_);
+    packed_weight_ = nullptr;
+  }
+  if (addr_map.find(reinterpret_cast<uintptr_t>(bias_data_)) != addr_map.end()) {
+    FreeAlignedData(reinterpret_cast<void **>(&bias_data_));
+  } else if (bias_data_ != nullptr) {
     free(bias_data_);
     bias_data_ = nullptr;
   }
