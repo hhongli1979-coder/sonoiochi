@@ -132,12 +132,15 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim, int *in_shape,
   }
 
   const TensorC *axes_tensor = inputs[3];
-  int axes[MAX_SHAPE_SIZE];
+  int axes[MAX_SHAPE_SIZE] = {0};
   int ret = GenerateAxes(axes_tensor, axes, begin_ndim, *ndim);
   if (ret != NNACL_OK) {
     return ret;
   }
 
+  if (*ndim > MAX_SHAPE_SIZE || *ndim < 0) {
+    return NNACL_ERR;
+  }
   for (int i = 0; i < *ndim; i++) {
     in_shape[i] = 0;
     begins[i] = 0;
@@ -148,6 +151,9 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim, int *in_shape,
   }
   for (int i = 0; i < *ndim; ++i) {
     int axes_it = 0;
+    if (begin_ndim > MAX_SHAPE_SIZE || begin_ndim < 0) {
+      return NNACL_ERR;
+    }
     for (int j = 0; j < begin_ndim; j++) {
       if (axes[j] == i) {
         axes_it = j;
@@ -236,7 +242,7 @@ void ApplyBeginMask(StridedSliceTransferBuffer *transfer_buffer) {
 }
 
 int ApplyEndMask(StridedSliceTransferBuffer *transfer_buffer, const int *in_shape, size_t in_shape_size) {
-  for (int i = 0; i < (size_t)(transfer_buffer->ndim_); i++) {
+  for (size_t i = 0; i < (size_t)(transfer_buffer->ndim_); i++) {
     if (transfer_buffer->ends_mask_[i]) {
       if (i >= in_shape_size) {
         return NNACL_ERR;

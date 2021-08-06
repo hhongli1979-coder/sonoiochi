@@ -17,11 +17,13 @@ Preprocess dataset.
 Images within one folder is an image, the image file named `"image.png"`, the mask file named `"mask.png"`.
 """
 import os
+
 import cv2
 import numpy as np
-from src.model_utils.config import config
 from PIL import Image
 from PIL import ImageSequence
+
+from src.model_utils.config import config
 
 
 def do_patch(img, shape, stride):
@@ -104,7 +106,7 @@ def preprocess_cell_nuclei_dataset(param_dict):
                                                   patched_msk_lst)):
                 patch_save_dir = os.path.join(
                     data_dir, "multiclass",
-                    f"{img_id}_{'x'.join([str(x) for x in _mask.shape])}"
+                    f"{img_id}_{'x'.join([str(x) for x in mask.shape])}"
                     f"_{config.patch_stride}_{i}")
                 os.makedirs(patch_save_dir, exist_ok=True)
                 os.makedirs(patch_save_dir, exist_ok=True)
