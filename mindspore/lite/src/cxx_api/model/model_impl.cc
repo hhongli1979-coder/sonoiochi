@@ -193,6 +193,11 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
   for (size_t i = 0; i < inputs.size(); i++) {
     auto input = input_tensors.at(i);
     auto user_input = inputs.at(i);
+    if (user_input == nullptr || input == nullptr) {
+      MS_LOG(ERROR) << "Tensor No." << i << " is nullptr.";
+      return kLiteInputTensorError;
+    }
+
     if (user_input.DataType() != static_cast<enum DataType>(input->data_type())) {
       ResetTensorData(old_data, input_tensors);
       MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has a different data type from input" << input->tensor_name()
@@ -426,6 +431,11 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   truncated_shape.resize(inputs.size());
   for (size_t i = 0; i < inputs.size(); i++) {
     auto input = inputs[i];
+    if (input == nullptr) {
+      MS_LOG(ERROR) << "Input tensor No." << i << " is null.";
+      return kLiteInputTensorError;
+    }
+
     if (input.impl_ == nullptr || input.impl_->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
       return kLiteInputTensorError;
