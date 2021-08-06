@@ -213,12 +213,14 @@ class _BatchNorm(Cell):
 
 @constexpr
 def _channel_check(channel, num_channel):
+    """check the input channel is equal to num_channel"""
     if channel != num_channel:
-        raise ValueError("the input channel is not equal with num_channel")
+        raise ValueError("the input channel is not equal to num_channel")
 
 
 @constexpr
 def _shape_check(in_shape):
+    """check input shape"""
     if len(in_shape) != 4:
         raise ValueError("The input must has 4 dims.")
 
@@ -452,6 +454,7 @@ class BatchNorm2d(_BatchNorm):
 
 @constexpr
 def _check_3d_shape(input_shape):
+    """check if the length of input shape is 5 for BatchNorm3d"""
     if len(input_shape) != 5:
         raise ValueError("For BatchNorm3d, input data must be 5-dimensional.")
 
@@ -1058,6 +1061,7 @@ class GroupNorm(Cell):
         TypeError: If `affine` is not a bool.
         ValueError: If `num_groups` or `num_channels` is less than 1.
         ValueError: If `num_channels` is not divided by `num_groups`.
+        ValueError: If the dimension of `x` is not 4.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

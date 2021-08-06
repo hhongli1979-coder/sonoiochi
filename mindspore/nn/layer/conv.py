@@ -923,6 +923,7 @@ class Conv2dTranspose(_Conv):
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
         ValueError: If `padding` is a tuple whose length is not equal to 4.
         ValueError: If `pad_mode` is not equal to 'pad' and `padding` is not equal to (0, 0, 0, 0).
+        ValueError: If `has_bias` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -1092,6 +1093,7 @@ class Conv1dTranspose(_Conv):
         ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `padding` is less than 0.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `has_bias` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -1152,7 +1154,7 @@ class Conv1dTranspose(_Conv):
             weight_init,
             bias_init,
             transposed=True)
-        self.padding = (0, 0, padding, padding)
+        self.paddings = (0, 0, padding, padding)
         self.in_channels = in_channels
         self.out_channels = out_channels
         self.shape = P.Shape()
@@ -1190,9 +1192,9 @@ class Conv1dTranspose(_Conv):
         n, _, h, w = self.shape(x)
 
         h_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, h, self.kernel_size[0],
-                                      self.stride[0], self.dilation[0], self.padding[0] + self.padding[1])
+                                      self.stride[0], self.dilation[0], self.paddings[0] + self.paddings[1])
         w_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, w, self.kernel_size[1],
-                                      self.stride[1], self.dilation[1], self.padding[2] + self.padding[3])
+                                      self.stride[1], self.dilation[1], self.paddings[2] + self.paddings[3])
         output = self.conv2d_transpose(x, self.weight, (n, self.out_channels, h_out, w_out))
         if self.has_bias:
             output = self.bias_add(output, self.bias)

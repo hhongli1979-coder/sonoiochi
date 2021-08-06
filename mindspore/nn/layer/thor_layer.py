@@ -15,6 +15,7 @@
 
 """layers for second order optimization"""
 import numpy as np
+from mindspore import log as logger
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer, Initializer
@@ -551,6 +552,11 @@ class EmbeddingThor(Cell):
     Outputs:
         Tensor of output shape :math:`(\text{batch_size}, \text{input_length}, \text{embedding_size})`.
 
+    Raises:
+        TypeError: If `vocab_size` or `embedding_size` is not an int.
+        TypeError: If `use_one_hot` is not a bool.
+        ValueError: If `padding_idx` is an int which not in range [0, `vocab_size`].
+
     Examples:
         >>> net = nn.EmbeddingThor(20000, 768,  True)
         >>> input_data = Tensor(np.ones([8, 128]), mindspore.int32)
@@ -633,7 +639,6 @@ class EmbeddingThor(Cell):
                 output_for_reshape = self.getG(output_for_reshape)
             else:
                 output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
-
 
         output = self.reshape(output_for_reshape, out_shape)
         return output
