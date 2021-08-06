@@ -40,8 +40,6 @@ using KernelGraph = mindspore::session::KernelGraph;
 
 class MemReuseUtil {
  public:
-  KernelRefCountPtrList total_refs_list_;
-  KernelRefCountPtrList total_wk_ref_list_;
   MemReuseUtil() : util_index_(kInitIndex), graph_(nullptr), is_all_nop_node_(false) {}
   ~MemReuseUtil() {
     if (graph_ != nullptr) {
@@ -88,13 +86,10 @@ class MemReuseUtil {
  private:
   KernelRefs kernel_output_refs_;
   KernelRefs kernel_workspace_refs_;
-<<<<<<< HEAD
-=======
   KernelRefCountPtrList total_refs_list_;
   KernelRefCountPtrList total_wk_ref_list_;
   // kernel_def_ptr_map_: key is the AnfNodePtr addr, value is the KernelDef
   KernelDefPtrMap kernel_def_ptr_map_;
->>>>>>> Dynamic memory pool for Ascend
   int util_index_;
   const KernelGraph *graph_;
   bool is_all_nop_node_;
