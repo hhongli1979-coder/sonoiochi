@@ -47,7 +47,7 @@ constexpr int kNumJobs = 4;
 int BNGradCPUKernelFp16::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  ws_size_ = 2 * channels;
+  ws_size_ = C2NUM * channels;
   set_workspace_size(ws_size_ * sizeof(float16_t));
   return RET_OK;
 }
