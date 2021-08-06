@@ -222,7 +222,7 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
           run_result="$6_$7_${mode}: ${model_name} pass"; echo ${run_result} >> $5
         else
-          run_result="$6_$7_${mode}: ${model_name} failed"; echo ${run_result} >> $5; return 1
+          run_result="$6_$7_${mode}: ${model_name} failed"; echo ${run_result} >> $5
         fi
       fi
       # run benchmark without clib data recurrently for guarding the repeated graph execution scene
