@@ -415,6 +415,8 @@ void GetEvalStackInfo(std::ostringstream &oss) {
   oss << "\nThe function call stack";
   if (ret) {
     oss << " (See file '" << file_name << "' for more details)";
+    MS_LOG(ERROR) << "The function call stack"
+                  << " (See file '" << file_name << "' for more details)";
   }
   oss << ":\n";
 
@@ -490,17 +492,30 @@ void ClearTraceStack() {
 }
 
 void GetTraceStackInfo(std::ostringstream &oss) {
-  TraceGraphEval();
-  std::ostringstream trace_info;
-  GetEvalStackInfo(trace_info);
-  if (trace_info.str().empty()) {
-    DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
-    if (debug_info != nullptr) {
-      oss << "\n\n# " << trace::GetDebugInfo(debug_info);
-    }
-  } else {
-    oss << trace_info.str();
+  // Because TraceGraphEval() and GetEvalStackInfo will throw MS_EXCEPTON and
+  // MS_EXCEPTON function will call GetTraceStackInfo. This is a recursive function.
+  // Avoid to reenter GetTraceStackInfo.
+  static std::atomic_bool running = false;
+  if (running) {
+    return;
   }
+  running = true;
+  try {
+    TraceGraphEval();
+    std::ostringstream trace_info;
+    GetEvalStackInfo(trace_info);
+    if (trace_info.str().empty()) {
+      DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
+      if (debug_info != nullptr) {
+        oss << "\n\n# " << trace::GetDebugInfo(debug_info);
+      }
+    } else {
+      oss << trace_info.str();
+    }
+  } catch (const std::exception &ex) {
+    MS_LOG(WARNING) << ex.what();
+  }
+  running = false;
 }
 
 // Register trace provider to LogWriter.

@@ -30,16 +30,12 @@ void AnalysisSchedule::HandleException(const std::exception &ex) {
   if (!StaticAnalysisException::Instance().HasException()) {
     StaticAnalysisException::Instance().SetException();
 
-    // If python Exception, record the eval stack.
+    // If python Exception, print the eval stack.
     if (dynamic_cast<const py::error_already_set *>(&ex) != nullptr) {
       try {
-        MS_LOG(DEBUG) << "Python exception happened, check the information as below.";
-        trace::GetTraceStackInfo(exceptionStream_);
-        if (!exceptionStream_.str().empty()) {
-          MS_LOG(ERROR) << "Exception happened, check the information as below.\n" << exceptionStream_.str();
-        }
-      } catch (const std::exception &e) {
-        // Ignored.
+        MS_LOG(EXCEPTION) << "Exception happened, check the information as below.";
+      } catch (const std::exception &ex) {
+        // Ignore ,just use LogWriter::operator^ to print eval stack.
       }
     }
   }
