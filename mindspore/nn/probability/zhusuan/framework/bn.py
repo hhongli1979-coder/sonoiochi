@@ -23,9 +23,12 @@ from mindspore.ops import operations as P
 
 class BayesianNet(nn.Cell):
     """
-        Each network in Zhusuan is a BayesianNet, which consists of a set of 'stochastic nodes'.
-        Since the current mindspore version does not support storage in __init__(), the nodes
-        must be set as input in related functions.
+    Each network in Zhusuan is a BayesianNet, which consists of a set of 'stochastic nodes'.
+    Since the current mindspore version does not support storage in __init__(), the nodes
+    must be set as input in related functions.
+
+    Supported Platforms:
+        ``GPU``
     """
 
     def __init__(self):
@@ -37,7 +40,27 @@ class BayesianNet(nn.Cell):
         self.support_non_tensor_inputs = True
 
     def bernoulli(self, name, probs, sample_shape, observed, nodes):
-        """ Bernoulli distribution wrapper """
+        """ 
+        Bernoulli distribution wrappered stochastic node.
+
+        Args:
+            name (str): The name of stochastic node. 
+            probs (Tensor): The probability of that the outcome is 1.
+            sample_shape (tuple): The shape of the sample. 
+            observed (Dict<str,Tensor>): The data sample, observation. When the keys of observation 
+                contains the name, the stochastic node will return the observation instead of sampling.
+            nodes (Dict<str, <Tensor, Tensor>>): The stochastic nodes in context. Each node consists 
+                of two tensors, where the first one is its sample value, and the second one is its likelihood.
+
+        Returns:
+            (Dict<str, <Tensor, Tensor>>, str[]): Nodes and keys.The current stochastic node will be added 
+                into the nodes.
+
+        Raises:
+            TypeError: If type(name) not equals to str
+        """
+        if not type(name)  == str:
+            raise TypeError("the name should be a string")
 
         if name in observed:
             node = observed[name]
@@ -48,7 +71,30 @@ class BayesianNet(nn.Cell):
         return nodes, nodes.keys()
 
     def normal(self, name, mean, sd, sample_shape, observed, nodes, reparameterize=True):
-        """ Normal distribution wrapper """
+        """ 
+        Normal distribution wrappered stochastic node.
+
+        Args:
+            name (str): The name of stochastic node. 
+            mean (Tensor): The mean of the Normal distribution.
+            sd (Tensor): The standard deviation of the Normal distribution.
+            sample_shape (tuple): The shape of the sample. 
+            observed (Dict<str,Tensor>): The data sample, observation. When the keys of observation 
+                contains the name, the stochastic node will return the observation instead of sampling.
+            nodes (Dict<str, <Tensor, Tensor>>): The stochastic nodes in context. Each node consists 
+                of two tensors, where the first one is its sample value, and the second one is its likelihood.
+            reparameterize (bool): Whether to use the reparameterization trick. Default: True
+
+        Returns:
+            (Dict<str, <Tensor, Tensor>>, str[]): Nodes and keys.The current stochastic node will be added 
+                into the nodes.
+
+        Raises:
+            TypeError: If type(name) not equals to str
+        """
+
+        if not type(name)  == str:
+            raise TypeError("the name should be a string")
 
         if name in observed:
             node = observed[name]
@@ -69,7 +115,12 @@ class BayesianNet(nn.Cell):
         """
         Currently the BayesianNet supports any number of variables, which are storaged
         in the `nodes` dict.
+
         Args:
-            observed: Dict type. The data sample, observation.
+            observed (Dict<str,Tensor>): The data sample and observations. The related stochastic nodes 
+                will replace the sampling process with the pre-determined observations.
+
+        Returns:
+            (Dict<str, <Tensor, Tensor>>, str[]): Stochastic nodes and keys constructed in the net flow.
         """
         raise NotImplementedError

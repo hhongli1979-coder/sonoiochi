@@ -15,4 +15,4 @@
 
 """ Evaluation related codes """
 
-from .is_loglikelihood import *
+from .is_loglikelihood import is_loglikelihood
