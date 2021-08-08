@@ -27,23 +27,38 @@ class TimeMonitor(Callback):
         data_size (int): How many steps are the intervals between print information each time.
             if the program get `batch_num` during training, `data_size` will be set to `batch_num`,
             otherwise `data_size` will be used. Default: None.
+        ignore_first (bool): If it set true, first step time will be removed when calculating time.
+            When the `dataset_sink_mode` scene, it is not inaccurate. Default: False.
 
     Raises:
         ValueError: If data_size is not positive int.
     """
 
-    def __init__(self, data_size=None):
+    def __init__(self, data_size=None, ignore_first=False):
         super(TimeMonitor, self).__init__()
         self.data_size = data_size
         self.epoch_time = time.time()
+        self.ignore_first = ignore_first
+        self.begin_time = 0
+        self.cost_time = 0
+
+    def begin(self, run_context):
+        self.begin_time = time.time()
+
+    def step_end(self, run_context):
+        if self.cost_time == 0:
+            self.cost_time = time.time() - self.begin_time
 
     def epoch_begin(self, run_context):
         self.epoch_time = time.time()
 
     def epoch_end(self, run_context):
-        epoch_seconds = (time.time() - self.epoch_time) * 1000
         step_size = self.data_size
         cb_params = run_context.original_args()
+        if self.ignore_first and cb_params.cur_epoch_num == 1:
+            epoch_seconds = (time.time() - self.epoch_time - self.cost_time) * 1000
+        else:
+            epoch_seconds = (time.time() - self.epoch_time) * 1000
         if hasattr(cb_params, "batch_num"):
             batch_num = cb_params.batch_num
             if isinstance(batch_num, int) and batch_num > 0:
@@ -51,6 +66,7 @@ class TimeMonitor(Callback):
 
         if not isinstance(step_size, int) or step_size < 1:
             raise ValueError("data_size must be positive int.")
-
+        if self.ignore_first and cb_params.cur_epoch_num == 1:
+            step_size -= 1
         step_seconds = epoch_seconds / step_size
         print("epoch time: {:5.3f} ms, per step time: {:5.3f} ms".format(epoch_seconds, step_seconds), flush=True)
