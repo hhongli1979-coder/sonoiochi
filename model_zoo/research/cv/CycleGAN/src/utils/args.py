@@ -12,15 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """get args."""
-
 import argparse
 import ast
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.communication.management import init, get_rank
-
 
 def get_args(phase):
     """Define the common options that are used in both training and test."""
@@ -31,10 +28,8 @@ def get_args(phase):
     parser.add_argument('--device_num', type=int, default=1, help='device num, default is 1.')
     parser.add_argument('--model', type=str, default='DepthResNet', choices=('DepthResNet', 'ResNet', 'UNet'), \
                         help='generator model')
-    parser.add_argument('--init_type', type=str, default='normal', choices=('normal', 'xavier'), \
-                        help='network initialization, default is normal.')
-    parser.add_argument('--init_gain', type=float, default=0.02, \
-                        help='scaling factor for normal, xavier and orthogonal, default is 0.02.')
+    parser.add_argument('--init_type', type=str, default='normal', choices=('normal', 'xavier'))
+    parser.add_argument('--init_gain', type=float, default=0.02)
     parser.add_argument('--image_size', type=int, default=256, help='input image_size, default is 256.')
     parser.add_argument('--batch_size', type=int, default=1, help='batch_size, default is 1.')
     parser.add_argument('--pool_size', type=int, default=50, \
@@ -46,7 +41,6 @@ def get_args(phase):
     parser.add_argument('--max_epoch', type=int, default=200, help='epoch size for training, default is 200.')
     parser.add_argument('--n_epochs', type=int, default=100, \
                         help='number of epochs with the initial learning rate, default is 100')
-
     # model parameters
     parser.add_argument('--in_planes', type=int, default=3, help='input channels, default is 3.')
     parser.add_argument('--ngf', type=int, default=64, help='generator model filter numbers, default is 64.')
@@ -70,10 +64,8 @@ def get_args(phase):
                         help='the type of GAN loss, default is lsgan.')
     parser.add_argument('--pad_mode', type=str, default='CONSTANT', choices=('CONSTANT', 'REFLECT', 'SYMMETRIC'), \
                         help='the type of Pad, default is CONSTANT.')
-
     # additional parameters
-    parser.add_argument('--dataroot', default='./data/horse2zebra/', \
-                        help='path of images (should have subfolders trainA, trainB, testA, testB, etc).')
+    parser.add_argument('--dataroot', default='./data/horse2zebra/')
     parser.add_argument('--outputs_dir', type=str, default='./outputs', \
                         help='models are saved here, default is ./outputs.')
     parser.add_argument('--load_ckpt', type=ast.literal_eval, default=False, \
@@ -86,8 +78,7 @@ def get_args(phase):
                         help='checkpoint file path of D_A.')
     parser.add_argument('--D_B_ckpt', type=str, default='./outputs/ckpt/D_B_200.ckpt', \
                         help='checkpoint file path of D_B.')
-    parser.add_argument('--save_checkpoint_epochs', type=int, default=10, \
-                        help='Save checkpoint epochs, default is 10.')
+    parser.add_argument('--save_checkpoint_epochs', type=int, default=10)
     parser.add_argument('--print_iter', type=int, default=100, help='log print iter, default is 100.')
     parser.add_argument('--need_profiler', type=ast.literal_eval, default=False, \
                         help='whether need profiler, default is False.')
@@ -97,12 +88,13 @@ def get_args(phase):
                         help='whether save imgs when epoch end')
     parser.add_argument('--use_random', type=ast.literal_eval, default=True, \
                         help='whether use random when training, default is True.')
-    parser.add_argument('--need_dropout', type=ast.literal_eval, default=False, \
-                        help='whether need dropout, default is True.')
-    parser.add_argument('--max_dataset_size', type=int, default=None, \
-                        help='max images pre epoch, default is None.')
+    parser.add_argument('--need_dropout', type=ast.literal_eval, default=False)
+    parser.add_argument('--max_dataset_size', type=int, default=None)
+    if phase == "export":
+        parser.add_argument('--file_name', type=str, default='cyclegan', help='output file name prefix.')
+        parser.add_argument('--file_format', type=str, choices=['AIR', 'ONNX', 'MINDIR'], default='AIR', \
+                            help='file format')
     args = parser.parse_args()
-
     if args.device_num > 1:
         context.set_context(mode=context.GRAPH_MODE, device_target=args.platform, save_graphs=args.save_graphs)
         context.reset_auto_parallel_context()
