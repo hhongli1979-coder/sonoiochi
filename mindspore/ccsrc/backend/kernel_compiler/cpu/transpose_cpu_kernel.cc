@@ -32,6 +32,9 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   auto tmp = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "perm");
   axes_ = {tmp.begin(), tmp.end()};
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  if (input_shape_.empty()) {
+    MS_LOG(EXCEPTION) << "Input shape size should not be 0";
+  }
   if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
     MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_TRANSPOSE_DIM_SIZE << "D, but got "
                       << axes_.size() << "D.";
@@ -45,9 +48,9 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   transpose_param_.num_axes_ = num_axes;
   transpose_param_.strides_[num_axes - 1] = 1;
   transpose_param_.out_strides_[num_axes - 1] = 1;
-  for (int i = num_axes - 2; i >= 0; i--) {
-    transpose_param_.strides_[i] = SizeToInt(input_shape_[i + 1]) * transpose_param_.strides_[i + 1];
-    transpose_param_.out_strides_[i] = SizeToInt(output_shape_[i + 1]) * transpose_param_.out_strides_[i + 1];
+  for (size_t i = input_shape_.size() - 1; i >= 1; i--) {
+    transpose_param_.strides_[i - 1] = SizeToInt(input_shape_[i]) * transpose_param_.strides_[i];
+    transpose_param_.out_strides_[i - 1] = SizeToInt(output_shape_[i]) * transpose_param_.out_strides_[i];
   }
   launch_map_[kNumberTypeInt8] = &TransposeCPUFwdKernel::LaunchKernel<int8_t>;
   launch_map_[kNumberTypeInt16] = &TransposeCPUFwdKernel::LaunchKernel<int16_t>;
@@ -148,8 +151,8 @@ void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, con
   }
   for (int task_id = 0; task_id < SizeToInt(thread_num); ++task_id) {
     auto task = [this, &TransposeDims, &input_addr, &output_addr, &output_shape, task_id, thread_num]() {
-      TransposeDims(input_addr, output_addr, output_shape, &transpose_param_, task_id, SizeToInt(thread_num));
-      return common::SUCCESS;
+      int ret = TransposeDims(input_addr, output_addr, output_shape, &transpose_param_, task_id, SizeToInt(thread_num));
+      return ret;
     };
     (void)tasks.emplace_back(task);
   }
