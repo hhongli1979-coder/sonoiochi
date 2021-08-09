@@ -16,13 +16,18 @@
 
 echo "=============================================================================================================="
 echo "Please run the script as: "
-echo "bash run.sh DATA_PATH RANK_SIZE"
-echo "For example: bash run.sh /path/dataset 8"
+echo "bash run.sh DATA_PATH EVAL_PATH CKPT_PATH RANK_SIZE"
+echo "For example: bash run.sh /path/dataset /path/evalset /path/ckpt 8"
 echo "It is better to use the absolute path."
 echo "=============================================================================================================="
 DATA_PATH=$1
 export DATA_PATH=${DATA_PATH}
-RANK_SIZE=$2
+EVAL_PATH=$2
+export EVAL_PATH=${EVAL_PATH}
+# shellcheck disable=SC2034
+CKPT_PATH=$3
+export CKPT_PATH=${CKPT_PATH}
+RANK_SIZE=$4
 
 EXEC_PATH=$(pwd)
 echo "$EXEC_PATH"
@@ -41,7 +46,7 @@ test_dist_2pcs()
 
 test_dist_${RANK_SIZE}pcs
 
-for((i=1;i<8;i++))
+for((i=1;i<RANK_SIZE;i++))
 do
     rm -rf device$i
     mkdir device$i
@@ -52,7 +57,7 @@ do
     export RANK_ID=$i
     echo "start training for device $i"
     env > env$i.log
-    python train.py > train.log$i 2>&1 &
+    python train.py --data_url "$DATA_PATH" --eval_url "$EVAL_PATH" --ckpt_url "$CKPT_PATH" > train.log$i 2>&1 &
     cd ../
 done
 rm -rf device0
@@ -64,12 +69,7 @@ export DEVICE_ID=0
 export RANK_ID=0
 echo "start training for device 0"
 env > env0.log
-python train.py > train.log0 2>&1
-if [ $? -eq 0 ];then
-    echo "training success"
-else
-    echo "training failed"
-    exit 2
-fi
-echo "finish"
+python train.py --data_url "$DATA_PATH" --eval_url "$EVAL_PATH" --ckpt_url "$CKPT_PATH" > train.log0 2>&1 &
+
+echo "training"
 cd ../
