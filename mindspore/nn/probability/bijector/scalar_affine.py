@@ -15,6 +15,7 @@
 """Scalar Affine Bijector"""
 from mindspore.ops import operations as P
 from ..distribution._utils.custom_ops import log_generic
+from ..distribution._utils.utils import check_not_zero
 from .bijector import Bijector
 
 
@@ -85,6 +86,7 @@ class ScalarAffine(Bijector):
 
         self._scale = self._add_parameter(scale, 'scale')
         self._shift = self._add_parameter(shift, 'shift')
+        check_not_zero(self._scale, "scale")
 
         self.abs = P.Abs()
         self.oneslike = P.OnesLike()

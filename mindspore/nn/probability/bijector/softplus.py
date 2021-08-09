@@ -17,6 +17,7 @@ import numpy as np
 from mindspore.ops import operations as P
 from mindspore.nn.layer.activation import LogSigmoid
 from ..distribution._utils.custom_ops import exp_generic, log_generic
+from ..distribution._utils.utils import check_not_zero
 from .bijector import Bijector
 
 
@@ -77,6 +78,7 @@ class Softplus(Bijector):
         param['param_dict'] = {'sharpness': sharpness}
         super(Softplus, self).__init__(name=name, dtype=None, param=param)
         self._sharpness = self._add_parameter(sharpness, 'sharpness')
+        check_not_zero(self._sharpness, "sharpness")
 
         self.exp = exp_generic
         self.log = log_generic
@@ -122,7 +124,7 @@ class Softplus(Bijector):
         ones = self.fill(self.dtypeop(x), self.shape(x), 1.0)
         too_small_or_too_large = self.logicalor(too_small, too_large)
         x = self.select(too_small_or_too_large, ones, x)
-        y = x + self.log(self.abs(self.expm1(-x)))
+        y = x + self.log(self.abs(self.expm1(-x))) # pylint: disable=invalid-unary-operand-type
         return self.select(too_small, too_small_value, self.select(too_large, too_large_value, y))
 
     @property

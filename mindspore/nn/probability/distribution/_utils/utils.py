@@ -114,6 +114,25 @@ def check_greater_zero(value, name):
     if not comp.all():
         raise ValueError(f'{name} should be greater than zero.')
 
+def check_not_zero(value, name):
+    """
+    Check if the given Tensor is not zero.
+
+    Args:
+        value (Tensor, Parameter): value to be checked.
+        name (str) : name of the value.
+
+    Raises:
+        ValueError: if the input value is zero.
+
+    """
+    if isinstance(value, Parameter):
+        if not isinstance(value.data, Tensor):
+            return
+        value = value.data
+    comp = np.equal(value.asnumpy(), np.zeros(value.shape))
+    if comp.any():
+        raise ValueError(f'{name} should be not equal to zero.')
 
 def check_greater(a, b, name_a, name_b):
     """
