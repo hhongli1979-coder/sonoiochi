@@ -233,6 +233,9 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, FuncGraphPtr *cons
   (*target_func_graph)->set_stub(func_graph->stub());
   (*target_func_graph)->set_switch_input(func_graph->switch_input());
   (*target_func_graph)->set_switch_layer_input(func_graph->switch_layer_input());
+  if (func_graph->has_flag(kFuncGraphFlagRecursiveLoopHeader)) {
+    (*target_func_graph)->set_flag(kFuncGraphFlagRecursiveLoopHeader, true);
+  }
 }
 
 void Cloner::CloneParameters(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
@@ -763,6 +766,9 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
     if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
       new_func_graph->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
     }
+  }
+  if (func_graph->has_flag(kFuncGraphFlagRecursiveLoopHeader)) {
+    new_func_graph->set_flag(kFuncGraphFlagRecursiveLoopHeader, true);
   }
 
   if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {

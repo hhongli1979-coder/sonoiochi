@@ -89,7 +89,7 @@ const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
 const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
-const char kFuncGraphFlagRecursive[] = "Recursive";
+const char kFuncGraphFlagRecursiveLoopHeader[] = "RecursiveLoopHeader";
 
 namespace abstract {
 class AbstractKeywordArg;
