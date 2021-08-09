@@ -9,7 +9,7 @@
     - [特性](#特性)
         - [混合精度](#混合精度)
 - [环境要求](#环境要求)
-  - [脚本说明](#脚本说明)
+- [脚本说明](#脚本说明)
   - [脚本和样例代码](#脚本和样例代码)
       - [脚本参数](#脚本参数)
   - [训练过程](#训练过程)
@@ -20,6 +20,10 @@
     - [用法](#用法-1)
     - [启动](#启动-1)
     - [结果](#结果-1)
+  - [推理过程](#推理过程)
+    - [导出MindIR](#导出mindir)
+    - [在Ascend310执行推理](#在ascend310执行推理)
+    - [结果](#结果)
 - [模型描述](#模型描述)
   - [性能](#性能)
       - [训练性能](#训练性能)
@@ -31,7 +35,7 @@
 
 # GENet_Res50概述
 
-GENet_Res50是一个基于GEBlock构建于ResNet50之上的卷积神经网络，可以将ImageNet图像分成1000个目标类，准确率达78.3%。
+GENet_Res50是一个基于GEBlock构建于ResNet50之上的卷积神经网络，可以将ImageNet图像分成1000个目标类，准确率达78.47%。
 
 [论文](https://arxiv.org/abs/1810.12348)
 
@@ -130,7 +134,7 @@ Imagenet 2017和Imagenet 2012 数据集一致
 
 ### 用法
 
-- 晟腾（Ascend）:
+- 昇腾（Ascend）:
 
 ```python
   八卡：bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][PRETRAINED_CKPT_PATH]\（可选)
@@ -182,7 +186,38 @@ epoch: 5 step: 5000, loss is 3.1978393
 推理结果保存在示例路径中，可以在`./eval/log`中找到如下结果：
 
 ```python
-result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102564}
+result: {'top_5_accuracy': 0.9412860576923077, 'top_1_accuracy': 0.7847355769230769}
+```
+
+## 推理过程
+
+### 导出MindIR
+
+```shell
+python export.py --pre_trained=[CKPT_PATH] --mlp=["True"|"False"] --extra=["True"|"False"] --file_format=[FILE_FORMAT]
+```
+
+参数pre_trained为必填项，
+`FILE_FORMAT` 必须在 ["AIR", "MINDIR"]中选择。
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`export.py`脚本导出。以下展示了使用minir模型执行推理的示例。
+目前仅支持batch_Size为1的推理。精度计算过程需要70G+的内存，否则进程将会因为超出内存被系统终止。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在acc.log中看到以下精度计算结果。
+
+```bash
+top1_accuracy:0.7846, top5_accuracy:0.94136
 ```
 
 # 模型描述
@@ -239,7 +274,7 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 | 损失函数 | SoftmaxCrossEntropy |
 | 输出 | ckpt file |
 | 损失 | 1.6 |
-| 准确率 |78.3%|
+| 准确率 |78.47%|
 | 总时长 | 19h |
 | 参数(M) | batch_size=256, epoch=150 |
 | 微调检查点 ||
@@ -256,7 +291,7 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 | 数据集 | ImageNet 2012 |
 | batch_size | 256（1卡） |
 | 输出 | 概率 |
-| 准确率 | θ-：ACC1[77.8%]   θ-：ACC1[78%]  θ+：ACC1[78.3%] |
+| 准确率 | θ-：ACC1[77.8%]   θ-：ACC1[78%]  θ+：ACC1[78.47%] |
 | 速度 |  |
 | 总时间 | 3分钟 |
 | 推理模型 ||

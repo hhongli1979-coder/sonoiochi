@@ -63,12 +63,12 @@ echo "start training for rank $RANK_ID, device $DEVICE_ID"
 env > env.log
 if [ $# == 4 ]
 then
-    python train.py --dataset_path=$PATH1 --mlp=$2 --extra=$3 &> log &
+    python train.py --data_url=$PATH1 --mlp=$2 --extra=$3 &> log &
 fi
 
 if [ $# == 5 ]
 then
-    python train.py --dataset_path=$PATH1 --mlp=$2 --extra=$3 --pre_trained=$PATH2 &> log &
+    python train.py --data_url=$PATH1 --mlp=$2 --extra=$3 --pre_trained=$PATH2 &> log &
 fi
 
 cd ..

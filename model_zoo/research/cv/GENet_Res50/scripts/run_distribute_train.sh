@@ -55,8 +55,8 @@ exit 1
 fi
 export SERVER_ID=0
 ulimit -u unlimited
-export DEVICE_NUM=2
-export RANK_SIZE=2
+export DEVICE_NUM=8
+export RANK_SIZE=8
 rank_start=$((DEVICE_NUM * SERVER_ID))
 first_device=0
 export RANK_TABLE_FILE=$PATH1
@@ -75,12 +75,12 @@ do
     env > env.log
     if [ $# == 4 ]
     then    
-        python train.py --dataset_path=$PATH2 --mlp=$3 --extra=$4 &> log &
+        python train.py --data_url=$PATH2 --mlp=$3 --extra=$4 &> log &
     fi
     
     if [ $# == 5 ]
     then
-        python train.py --dataset_path=$PATH2 --mlp=$3 --extra=$4 --pre_trained=$PATH3 &> log &
+        python train.py --data_url=$PATH2 --mlp=$3 --extra=$4 --pre_trained=$PATH3 &> log &
     fi
 
     cd ..

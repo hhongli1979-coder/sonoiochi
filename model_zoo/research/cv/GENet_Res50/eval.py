@@ -25,13 +25,15 @@ from src.dataset import create_dataset
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
-parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
+parser.add_argument('--data_url', type=str, default=None, help='Dataset path')
+parser.add_argument('--train_url', type=str, default=None, help='Dataset path')
 parser.add_argument('--device_target', type=str, default='Ascend', choices=("Ascend", "GPU", "CPU"),
                     help="Device target, support Ascend, GPU and CPU.")
 parser.add_argument('--extra', type=str, default="False",
                     help='whether to use Depth-wise conv to down sample')
 parser.add_argument('--mlp', type=str, default="True",
                     help='bottleneck . whether to use 1*1 conv')
+parser.add_argument('--is_modelarts', type=str, default="False", help='is train on modelarts')
 args_opt = parser.parse_args()
 
 if args_opt.extra.lower() == "false":
@@ -41,6 +43,9 @@ else:
         from src.config import config2 as config
     else:
         from src.config import config1 as config
+
+if args_opt.is_modelarts == "True":
+    import moxing as mox
 
 set_seed(1)
 
@@ -59,6 +64,17 @@ def trans_char_to_bool(str_):
 
 if __name__ == '__main__':
     target = args_opt.device_target
+    local_data_url = args_opt.data_url
+    local_pretrained_url = args_opt.checkpoint_path
+
+    if args_opt.is_modelarts == "True":
+        local_data_url = "/cache/data"
+        mox.file.copy_parallel(args_opt.data_url, local_data_url)
+        local_pretrained_path = "/cache/pretrained"
+        mox.file.make_dirs(local_pretrained_path)
+        filename = "pretrained.ckpt"
+        local_pretrained_url = os.path.join(local_pretrained_path, filename)
+        mox.file.copy(args_opt.checkpoint_path, local_pretrained_url)
 
     # init context
     context.set_context(mode=context.GRAPH_MODE,
@@ -70,7 +86,7 @@ if __name__ == '__main__':
         context.set_context(device_id=device_id)
 
     # create dataset
-    dataset = create_dataset(dataset_path=args_opt.dataset_path,
+    dataset = create_dataset(dataset_path=local_data_url,
                              do_train=False,
                              batch_size=config.batch_size,
                              target=target)
@@ -83,7 +99,7 @@ if __name__ == '__main__':
     net = Net(class_num=config.class_num, extra=extra, mlp=mlp)
 
     # load checkpoint
-    param_dict = load_checkpoint(args_opt.checkpoint_path)
+    param_dict = load_checkpoint(local_pretrained_url)
     load_param_into_net(net, param_dict)
     net.set_train(False)
 
