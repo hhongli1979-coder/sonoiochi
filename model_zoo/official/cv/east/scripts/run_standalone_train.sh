@@ -47,9 +47,9 @@ exit 1
 fi
 
 export DEVICE_NUM=1
-export DEVICE_ID=$4
+export DEVICE_ID=$3
 
-export RANK_ID=0
+export RANK_ID=$3
 export RANK_SIZE=1
 
 rm -rf ./train_standalone

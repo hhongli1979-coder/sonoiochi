@@ -61,7 +61,7 @@ parser.add_argument(
     '--per_batch_size',
     default=24,
     type=int,
-    help='Batch size for Training. Default: 8.')
+    help='Batch size for Training. Default: 24.')
 parser.add_argument(
     '--outputs_dir',
     default='outputs/',
