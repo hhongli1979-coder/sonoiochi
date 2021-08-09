@@ -117,8 +117,8 @@ class DbgServices():
             info_param (list[int]): Info parameters of check_node_list, mapped to info_name.
             node_name (str): Node name as key of check_node_list.
             check_node_list (dict): Dictionary of node names (str or '*' to check all nodes) as key,
-                                    mapping to rank_id (list of ints or '*' to check all devices),
-                                    root_graph_id (list of ints or '*' to check all graphs) and is_output (bool).
+                mapping to rank_id (list of ints or '*' to check all devices),
+                root_graph_id (list of ints or '*' to check all graphs) and is_output (bool).
 
         Returns:
             Transformed check_node_list.
@@ -152,10 +152,10 @@ class DbgServices():
             watchpoint_id (int): Watchpoint id
             watch_condition (int): A representation of the condition to be checked.
             check_node_list (dict): Dictionary of node names (str or '*' to check all nodes) as key,
-                                    mapping to rank_id (list of ints or '*' to check all devices),
-                                    root_graph_id (list of ints or '*' to check all graphs) and is_output (bool).
+                mapping to rank_id (list of ints or '*' to check all devices),
+                root_graph_id (list of ints or '*' to check all graphs) and is_output (bool).
             parameter_list (list): List of parameters in watchpoint. Parameters should be instances of Parameter class.
-                                   Each parameter describes the value to be checked in watchpoint.
+                Each parameter describes the value to be checked in watchpoint.
 
         Returns:
             Debug Service instance with added watchpoint.
