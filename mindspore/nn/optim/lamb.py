@@ -289,22 +289,25 @@ class Lamb(Optimizer):
         lr = self.get_lr()
         lamb_opt = _lamb_opt_ascend if self.device_ascend else _lamb_opt
         gradients = self.gradients_centralization(gradients)
+        lr = self.get_lr()
+        if self.use_parallel:
+            hyper_map = self.hyper_map
+        else:
+            hyper_map = self.hyper_map_reverse
         if self.is_group:
             if self.is_group_lr:
-                optim_result = self.hyper_map_reverse(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,
-                                                                self.global_step),
-                                                      lr, self.weight_decay, self.params, self.moments1, self.moments2,
-                                                      gradients, self.decay_flags, self.optim_filter)
+                optim_result = hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps, self.global_step),
+                                         lr, self.weight_decay, self.params, self.moments1, self.moments2, gradients,
+                                         self.decay_flags, self.optim_filter)
             else:
-                optim_result = self.hyper_map_reverse(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,
-                                                                self.global_step, lr),
-                                                      self.weight_decay, self.params, self.moments1, self.moments2,
-                                                      gradients, self.decay_flags, self.optim_filter)
+                optim_result = hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps, self.global_step, lr),
+                                         self.weight_decay, self.params, self.moments1, self.moments2, gradients,
+                                         self.decay_flags, self.optim_filter)
         else:
-            optim_result = self.hyper_map_reverse(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,
-                                                            self.global_step, lr, self.weight_decay),
-                                                  self.params, self.moments1, self.moments2, gradients,
-                                                  self.decay_flags, self.optim_filter)
+            optim_result = hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps, self.global_step, lr,
+                                               self.weight_decay),
+                                     self.params, self.moments1, self.moments2, gradients,
+                                     self.decay_flags, self.optim_filter)
 
         if self.use_parallel:
             optim_result = F.depend(optim_result, self.broadcast_params(optim_result))
