@@ -30,11 +30,12 @@ import mindspore.common.dtype as mstype
 from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell
+from mindspore.nn.parallel import TransformerParallelConfig
 from src.adam import AdamWeightDecayOp
 from src.dataset import create_dataset
-from src.pangu_alpha import PanguAlpha, PanguAlphaWithLoss, CrossEntropyLoss
+from src.pangu_alpha import PanGUForGeneration, PanGUConfig
 from src.pangu_alpha_wrapcell import PanguAlphaTrainOneStepWithLossScaleCell, PanguAlphaTrainPipelineWithLossScaleCell
-from src.pangu_alpha_config import PANGUALPHAConfig, set_parse
+from src.pangu_alpha_config import set_parse
 from src.utils import LearningRate, get_args, FP32StateAdamWeightDecay
 from src.utils import download_data
 
@@ -134,30 +135,26 @@ def run_train(args_opt):
     model_parallel_num = args_opt.op_level_model_parallel_num
     data_parallel_num = int(device_num / model_parallel_num)
     batch_size = args_opt.per_batch_size * data_parallel_num
-    config = PANGUALPHAConfig(
-        data_parallel_num=data_parallel_num,
-        model_parallel_num=model_parallel_num,
-        batch_size=batch_size,
-        seq_length=args_opt.seq_length,
-        vocab_size=args_opt.vocab_size,
-        embedding_size=args_opt.embedding_size,
-        num_layers=args_opt.num_layers,
-        num_heads=args_opt.num_heads,
-        expand_ratio=4,
-        dropout_rate=0.1,
-        compute_dtype=mstype.float16,
-        stage_num=args_opt.stage_num,
-        micro_size=args_opt.micro_size,
-        eod_reset=bool(args_opt.eod_reset),
-        load_ckpt_path=args_opt.load_ckpt_path,
-        param_init_type=mstype.float32 if args_opt.param_init_type == 'fp32' else mstype.float16,
-        word_emb_dp=bool(args_opt.word_emb_dp))
+    parallel_config = TransformerParallelConfig(dp=data_parallel_num,
+                                                mp=model_parallel_num,
+                                                pp=args_opt.stage_num,
+                                                micro_size=args_opt.micro_size,
+                                                recompute=True)
+    config = PanGUConfig(batch_size=batch_size,
+                         num_heads=args_opt.num_heads,
+                         hidden_size=args_opt.embedding_size,
+                         seq_length=args_opt.seq_length,
+                         vocab_size=args_opt.vocab_size,
+                         num_layers=args_opt.num_layers,
+                         ffn_hidden_size=args_opt.embedding_size*4,
+                         eod_token=bool(args_opt.eod_reset),
+                         load_ckpt_path=args_opt.load_ckpt_path,
+                         param_init_type=mstype.float32 if args_opt.param_init_type == 'fp32' else mstype.float16,
+                         parallel_config=parallel_config)
     print("===config is: ", config, flush=True)
 
     # Define network
-    pangu_alpha = PanguAlpha(config)
-    loss = CrossEntropyLoss(config)
-    pangu_alpha_with_loss = PanguAlphaWithLoss(config, pangu_alpha, loss)
+    pangu_alpha_with_loss = PanGUForGeneration(config)
     pangu_alpha_with_loss = _VirtualDatasetCell(pangu_alpha_with_loss)
 
     print("=====args_opt is: ", args_opt, flush=True)
@@ -168,7 +165,7 @@ def run_train(args_opt):
                       warmup_steps=args_opt.warmup_step,
                       decay_steps=200000)
 
-    params = pangu_alpha.trainable_params()
+    params = pangu_alpha_with_loss.trainable_params()
     group_params = set_weight_decay(params)
     if args_opt.optimizer == "lamb":
         optimizer = nn.Lamb(group_params, learning_rate=lr)
@@ -247,27 +244,26 @@ def run_train_pipeline(args_opt):
     data_parallel_num = int(stage_device_num / model_parallel_num)
     per_batch_size = args_opt.per_batch_size
     batch_size = per_batch_size * data_parallel_num * args_opt.micro_size
-    config = PANGUALPHAConfig(
-        data_parallel_num=data_parallel_num,
-        model_parallel_num=model_parallel_num,
-        batch_size=batch_size,
-        seq_length=args_opt.seq_length,
-        vocab_size=args_opt.vocab_size,
-        embedding_size=args_opt.embedding_size,
-        num_layers=args_opt.num_layers,
-        num_heads=args_opt.num_heads,
-        expand_ratio=4,
-        post_layernorm_residual=False,
-        dropout_rate=0.1,
-        compute_dtype=mstype.float16,
-        use_past=False,
-        stage_num=args_opt.stage_num,
-        micro_size=args_opt.micro_size,
-        word_emb_dp=bool(args_opt.word_emb_dp))
+
+    parallel_config = TransformerParallelConfig(dp=data_parallel_num,
+                                                mp=model_parallel_num,
+                                                pp=args_opt.stage_num,
+                                                micro_size=args_opt.micro_size,
+                                                recompute=True)
+    config = PanGUConfig(batch_size=batch_size,
+                         num_heads=args_opt.num_heads,
+                         hidden_size=args_opt.embedding_size,
+                         seq_length=args_opt.seq_length,
+                         vocab_size=args_opt.vocab_size,
+                         num_layers=args_opt.num_layers,
+                         ffn_hidden_size=args_opt.embedding_size*4,
+                         eod_token=bool(args_opt.eod_reset),
+                         load_ckpt_path=args_opt.load_ckpt_path,
+                         param_init_type=mstype.float32 if args_opt.param_init_type == 'fp32' else mstype.float16,
+                         parallel_config=parallel_config)
     print("===config is: ", config, flush=True)
-    pangu_alpha = PanguAlpha(config)
-    loss = CrossEntropyLoss(config)
-    pangu_alpha_with_loss = PipelineCell(PanguAlphaWithLoss(config, pangu_alpha, loss), config.micro_size)
+    pangu_alpha = PanGUForGeneration(config)
+    pangu_alpha_with_loss = PipelineCell(pangu_alpha, config.parallel_config.micro_size)
     pangu_alpha_with_loss = _VirtualDatasetCell(pangu_alpha_with_loss)
     print("=====args_opt is: ", args_opt, flush=True)
     lr = LearningRate(learning_rate=args_opt.start_lr, end_learning_rate=args_opt.end_lr,
@@ -289,7 +285,8 @@ def run_train_pipeline(args_opt):
     step_per_epoch = ds.get_dataset_size()
     callback_size = args_opt.sink_size
     actual_epoch_num = int(epoch_num * step_per_epoch / callback_size)
-    callback = [TimeMonitor(callback_size), LossCallBack(callback_size, rank_id, micro_size=config.micro_size)]
+    callback = [TimeMonitor(callback_size), LossCallBack(callback_size, rank_id,
+                                                         micro_size=config.parallel_config.micro_size)]
     loss_scale_value = math.pow(2, 32)
     update_cell = DynamicLossScaleUpdateCell(loss_scale_value=loss_scale_value, scale_factor=2, scale_window=1000)
     pangu_alpha_with_grads = PanguAlphaTrainPipelineWithLossScaleCell(

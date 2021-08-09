@@ -18,7 +18,7 @@ change and/or deletion.
 """
 
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer
+from mindspore.common.initializer import initializer, Tensor
 from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -41,7 +41,7 @@ class _Dropout(nn.Dropout):
             a tensor with dropped value.
         Examples:
             >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
-            >>> net = nn.transformer.Dropout(keep_prob=0.8)
+            >>> net = nn.parallel.transformer.Dropout(keep_prob=0.8)
             >>> net.set_train()
             Dropout<keep_prob=0.8>
             >>> output = net(x)
@@ -83,10 +83,14 @@ class _LayerNorm(Cell):
             Tensor of shape :math:`(batch, seq_length, hidden_size)`.
     """
 
-    def __init__(self, normalized_shape, eps=1e-5):
+    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32):
         super(_LayerNorm, self).__init__()
-        self.gamma = Parameter(initializer('ones', normalized_shape), name="gamma", parallel_optimizer=False)
-        self.beta = Parameter(initializer('zeros', normalized_shape), name="beta", parallel_optimizer=False)
+        if param_init_type not in [mstype.float32, mstype.float16]:
+            raise TypeError(f"param type should in [float32, float16], but found type {type(param_init_type)}")
+        self.gamma = Parameter(initializer('ones', normalized_shape, param_init_type), name="gamma",
+                               parallel_optimizer=False)
+        self.beta = Parameter(initializer('zeros', normalized_shape, param_init_type), name="beta",
+                              parallel_optimizer=False)
         self.mean = P.ReduceMean(keep_dims=True)
         self.square = P.Square()
         self.sqrt = P.Sqrt()
@@ -191,6 +195,8 @@ class _Linear(Dense):
                  bias_init='zeros',
                  has_bias=True,
                  activation=None,
+                 transpose_b=True,
+                 param_init_type=mstype.float32,
                  compute_dtype=mstype.float16):
         super(_Linear, self).__init__(in_channels=in_channels,
                                       out_channels=out_channels,
@@ -198,8 +204,27 @@ class _Linear(Dense):
                                       bias_init=bias_init,
                                       has_bias=has_bias,
                                       activation=activation)
+        if param_init_type not in [mstype.float32, mstype.float16]:
+            raise TypeError(f"param type should in [float32, float16], but found type {type(param_init_type)}")
         if activation and not isinstance(activation, str):
             raise ValueError("Activation can only be str, but found type {}".format(activation))
+        if isinstance(weight_init, Tensor):
+            if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
+                    weight_init.shape[1] != in_channels:
+                raise ValueError("Weight init shape error.")
+        if transpose_b:
+            weight_shape = [out_channels, in_channels]
+        else:
+            weight_shape = [in_channels, out_channels]
+        self.weight = Parameter(initializer(weight_init, weight_shape, param_init_type), name="weight")
+        self.matmul = P.MatMul(transpose_b=transpose_b)
+        self.bias = None
+        if self.has_bias:
+            if isinstance(bias_init, Tensor):
+                if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
+                    raise ValueError("Bias init shape error.")
+            self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
+            self.bias_add = P.BiasAdd()
         self.act_name = activation
         self.dtype = compute_dtype
         self.cast = P.Cast()

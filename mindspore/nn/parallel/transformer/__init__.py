@@ -21,4 +21,3 @@ from .layers import *
 
 __all__ = []
 __all__.extend(transformer.__all__)
-__all__.extend(layers.__all__)

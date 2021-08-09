@@ -200,7 +200,7 @@ class PanguAlphaTrainPipelineWithLossScaleCell(nn.Cell):
             self.loss_scale = Parameter(Tensor(scale_update_cell.get_loss_scale(), dtype=mstype.float32),
                                         name="loss_scale")
         self.clip = ClipByGlobalNorm(self.weights, self.config)
-        self.micro_size = config.micro_size
+        self.micro_size = config.parallel_config.micro_size
         self.opt_shard = _get_enable_parallel_optimizer()
 
     @C.add_flags(has_effect=True)
