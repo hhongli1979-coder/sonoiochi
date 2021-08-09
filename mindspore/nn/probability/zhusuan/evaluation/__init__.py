@@ -15,4 +15,8 @@
 
 """ Evaluation related codes """
 
+<<<<<<< HEAD
 from .is_loglikelihood import *
+=======
+from .is_loglikelihood import is_loglikelihood
+>>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5

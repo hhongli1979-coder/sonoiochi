@@ -1,4 +1,18 @@
-""" -*- encoding: utf-8 -*- """
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+""" RNN forecasting base model """
 from mindspore import nn
 from mindspore import numpy as mnp
 __all__ = ['RNNBase']
@@ -7,12 +21,10 @@ class RNNBase(nn.Cell):
     """RNN base model for forcasting and uncertainty prediction.
 
     Args:
-        kernel_type (str, optional): Type of recurrent net. Defaults to 'LSTM' and Currently only supports LSTM kernel.
+        kernel_type (str, optional): Type of recurrent net. Defaults to 'LSTM' and currently only supports LSTM kernel.
         input_size (int, optional): Size of rnn input features. Defaults to 128.
         hidden_sizes (list, optional): Number of hidden units per layer. Defaults to [128,64].
-        prediction_window_size (int, optional): Prediction window size. Defaults to 10.
-        activation (str,optional): The activation func to use for rnn kernel. Can be either ``'tanh'`` or ``'relu'``.
-        Default: ``'tanh'``
+        prediction_window_size (int, optional): Prediction window size. Defaults to 1.
         dropout_rate (float, optional): Defaults to 0.2.
         variance (bool, optional): Whether to add a variance item at the last layer to estimate uncertainty.
         Default to True.
@@ -37,10 +49,6 @@ class RNNBase(nn.Cell):
         self.variance = variance
         self.dropout = nn.Dropout(dropout_rate)
         self.prediction_window_size = prediction_window_size
-        # self.device = torch.device(
-        #     'cuda' if torch.cuda.is_available() else 'cpu')
-
-        #print(getattr(nn, kernel_type))
         self.rnn_input_layer = getattr(nn, kernel_type)(
             input_size, hidden_sizes[0], num_layers=1, batch_first=True)
         self.rnn_hidden_layers = nn.CellList([getattr(nn, kernel_type)(
@@ -58,7 +66,6 @@ class RNNBase(nn.Cell):
             state = self.init_hidden_state(in_size, self.hidden_sizes[i+1])
             output, state_hidden = self.rnn_hidden_layers[i](output, state)
             output = self.dropout(output)
-        #print(type(state_hidden), state_hidden[0].shape,state_hidden[0].shape,output.shape)
         pre_mean = self.pre_mean(state_hidden[0].squeeze(0))
         if self.variance:
             pre_var = self.get_var(state_hidden[0].squeeze(0))
@@ -67,16 +74,8 @@ class RNNBase(nn.Cell):
         return pre_mean.reshape(len(pre_mean), self.prediction_window_size)
 
     def init_hidden_state(self, in_size, out_size):
-        # hidden_state = Tensor(
-        #     np.ones([1, in_size, out_size]).astype(np.float32))
-        # cell_state = Tensor(np.ones([1, in_size, out_size]).astype(np.float32))
         hidden_state = mnp.ones([1, in_size, out_size]).astype(mnp.float32)
 
         cell_state = mnp.ones([1, in_size, out_size]).astype(mnp.float32)
         return hidden_state, cell_state
 
-
-# test_model = rnn_base('LSTM', 10, [128])
-# input = Tensor(np.ones([20, 5, 10]).astype(np.float32))
-# x = test_model(input)
-# print(x)

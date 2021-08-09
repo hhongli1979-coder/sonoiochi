@@ -1,9 +1,22 @@
-""" -*- encoding: utf-8 -*-
-The crmmd is the implentation of paper
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""The crmmd is the implentation of paper
 'Calibrated Reliable Regression using Maximum Mean Discrepancy'
 https://arxiv.org/abs/2006.10255 """
+from mindspore.common.dtype import Bool
 import numpy as np
-# from numpy import *
 from sklearn.metrics import mean_squared_error
 import scipy.stats as st
 from base_rnn import RNNBase
@@ -15,10 +28,10 @@ from mindspore import nn, context
 from mindspore import Tensor
 from mindspore.nn import TrainOneStepCell
 from mindspore import dtype as mstype
-from data import DatasetGenerator
+from utility import DatasetGenerator
 
+__all__ = ['CRMMD']
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU", device_id=0)
-# context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
 class CRMMD(BaseModel):
@@ -29,25 +42,26 @@ class CRMMD(BaseModel):
         input_size (int, optional): Size of rnn input features. Defaults to 128.
         hidden_sizes (list, optional): Number of hidden units per layer. Defaults to [128,64].
         prediction_window_size (int, optional): Prediction window size. Defaults to 1.
-        activation (str,optional): The activation func to use. Can be either ``'tanh'`` or ``'relu'``.
-        Default: ``'relu'``
         dropout_rate (float, optional): Defaults to 0.2.
         variance (bool, optional): Whether to add a variance item at the last layer to indicate uncertainty.
         Default to True
-        lr (float, optional): Learning rate. Defaults to 0.0002.
-        weight_decay (float, optional): Weight decay. Defaults to 1e-4.
-        grad_clip (int, optional): Gradient clipping. Defaults to 10.
+        lr (float, optional): Learning rate. Defaults to 0.001.
+        weight_decay (float, optional): Weight decay. Defaults to 1e-3.
         epochs_hnn (int, optional): Upper epoch limit for the first training phase (HNN). Defaults to 500.
         epochs_mmd (int, optional): Upper epoch limit for the second training phase (MMD). Defaults to 100.
         batch_size (int, optional): Batch size. Defaults to 1024.
-        window_size (int, optional): LSTM input sequence length. Defaults to 15.
-        model_path (str, optional): The path to save or load model. Defaults to './model'.
         seed (int, optional): Seed. Defaults to 1111.
+    
+    Raises:
+        ValueError: If `kernel_type` is not 'LSTM'.
+        TypeError: If `hidden_sizes` is not a list.
+        TypeError: If `variance` is a bool.
+        ValueError: If `dropout` is not in range [0.0, 1.0].
 
     Attributes:
         model: HNN model.
     """
-
+    """Initialize CRMMD."""
     def __init__(
             self,
             kernel_type='LSTM',
@@ -61,7 +75,6 @@ class CRMMD(BaseModel):
             epochs_hnn=500,
             epochs_mmd=100,
             batch_size=1024,
-            model_path='./model',
             seed=1111):
         super().__init__()
 
@@ -71,26 +84,34 @@ class CRMMD(BaseModel):
         self.variance = variance
         self.dropout_rate = dropout_rate
         self.prediction_window_size = prediction_window_size
-        # self.device = torch.device(
-        #     'cuda' if torch.cuda.is_available() else 'cpu')
         self.lr = lr
         self.weight_decay = weight_decay
         self.batch_size = batch_size
         self.epochs_hnn = epochs_hnn
         self.epochs_mmd = epochs_mmd
-        self.model_path = model_path
         self.seed = seed
         mindspore.set_seed(seed)
         self.rnn_model = RNNBase(kernel_type, input_size,
                                  hidden_sizes, prediction_window_size, dropout_rate, variance)
         self.model = None
 
+        if kernel_type not in ('LSTM'):
+            raise ValueError('The kernel type should be LSTM.')
+        if not isinstance(hidden_sizes,list):
+            raise TypeError('The hidden_sizes should be list type.')
+        if not isinstance(variance,bool):
+            raise TypeError('The hidden_sizes should be bool type.')
+        if dropout_rate < 0 or dropout_rate > 1:
+                raise ValueError("For LSTM, dropout must be a number in range \
+                    [0, 1], but got {}".format(dropout_rate))
+        
+
     def fit(self,
             train_data,
             train_label,
             val_data,
             val_label):
-        """Train the LSTM model.
+        """Train the CRMMD model.
 
         Args:
             train_data (numpy array): The 3-D input sequence (n_samples,window_size,n_features)
@@ -98,9 +119,8 @@ class CRMMD(BaseModel):
             val_data (numpy array): The 3-D input sequence (n_samples,window_size,n_features)
             val_label (numpy array): The 2-D input sequence (n_samples,prediction_window_size)
         Attributes:
-            model: a trained model to save to model_path/checkpoint.pt.
+            model: a trained model.
         """
-        # os.makedirs(self.model_path, exist_ok=True)
         dataset_generator = DatasetGenerator(train_data, train_label)
         train_dataset = ds.GeneratorDataset(dataset_generator, column_names=[
                                             'data', 'label'], shuffle=False)
@@ -117,7 +137,6 @@ class CRMMD(BaseModel):
         net_with_mmd_loss = WithMMDLossCell(self.rnn_model, net_mmd_loss)
         opt_hnn = nn.Adam(self.rnn_model.trainable_params(),
                           self.lr, weight_decay=self.weight_decay)
-        # opt_mmd = nn.Adam(self.rnn_model.get_var.trainable_params(),self.lr,weight_decay=self.weight_decay)
         opt_mmd = nn.Adam(self.rnn_model.trainable_params(),
                           self.lr, weight_decay=self.weight_decay)
         train_network_hnn = TrainOneStepCell(net_with_nll_loss, opt_hnn)
@@ -172,7 +191,6 @@ class CRMMD(BaseModel):
                 # forward pass: compute predicted outputs by passing inputs to the model
                 output, log_var = self.rnn_model(val_x)
                 # calculate the loss
-                # loss = mmd_loss()(val_y, output)
                 loss = MMDLoss()(val_y, output, log_var)
                 # record validation loss
                 valid_batch_losses.append(loss.asnumpy())
@@ -187,56 +205,6 @@ class CRMMD(BaseModel):
                 print(
                     f'epoch for MMD: {epoch:} -> train_loss: {train_loss:.5f}, valid_loss: {valid_loss:.5f}')
 
-    def evaluation_model_acc(self, scaler, test_data, test_label, confidence=95):
-        """Get predictive intervals and evaluation scores.
-
-        Args:
-            scaler: receive the scaler of data loader
-            test_data (numpy array): The 3-D input sequence (n_samples,window_size,n_features)
-            test_label (numpy array): The 2-D input sequence (n_samples,prediction_window_size)
-            t (optional, int):  the forecasting horizon, default to 1
-            confidence (optional, int): the confidence of predictive intervals.
-                Default to 95, output 95% predictive intervals.
-        Returns:
-            PIs (two numpy arrays): the lower bound and the upper bound arrays of the predictive intervals
-            for test data.
-            rmse (float): the rmse of predictions.
-            calibration error (float): the uncertainty evaluation score for test data.
-
-        """
-        test_data, test_label = Tensor(
-            test_data, mstype.float32), Tensor(test_label, mstype.float32)
-        self.rnn_model.set_train(False)
-        pre_mean, logvar = self.rnn_model(test_data)
-        pre_mean, logvar = pre_mean.asnumpy(), logvar.asnumpy()
-        test_data, test_label = test_data.asnumpy(), test_label.asnumpy()
-        pre_std = np.sqrt(np.exp(logvar))
-        # recover raw data
-        if scaler:
-            inversed = scaler.inverse_transform(np.concatenate(
-                (test_data.reshape(test_data.shape[0], -1), test_label), 1))
-            test_label = inversed[:, -test_label.shape[1]:]
-            inversed = scaler.inverse_transform(np.concatenate(
-                (test_data.reshape(test_data.shape[0], -1), pre_mean), 1))
-            pre_mean = inversed[:, -pre_mean.shape[1]:]
-            inversed = scaler.inverse_transform(np.concatenate(
-                (test_data.reshape(test_data.shape[0], -1), pre_std), 1))
-            pre_std = inversed[:, -pre_std.shape[1]:]
-        #print(pre_std.shape,pre_mean.shape)
-        rmse = np.sqrt(mean_squared_error(pre_mean, test_label))
-        # get confidence interval by normal distribution
-        conf = float(confidence)/100.
-        interval_low, interval_up = st.norm.interval(
-            conf, loc=pre_mean, scale=pre_std)
-        #print(interval_low.shape)
-        interval_low = interval_low.reshape(interval_low.shape[0], -1)
-        interval_up = interval_up.reshape(interval_up.shape[0], -1)
-        k_l = interval_low < test_label
-        k_u = interval_up > test_label
-        picp = np.mean(k_u * k_l)
-        cali_error = np.around(np.abs(picp-conf), decimals=3)
-        return interval_low, interval_up, rmse, cali_error
-
     def evaluation_model_calibration(self, scaler, test_data, test_label):
         """Get predictive intervals and evaluation scores.
 
@@ -244,17 +212,14 @@ class CRMMD(BaseModel):
             scaler: receive the scaler of data loader
             test_data (numpy array): The 3-D input sequence (n_samples,window_size,n_features)
             test_label (numpy array): The 2-D input sequence (n_samples,prediction_window_size)
-            t (optional, int):  the forecasting horizon, default to 1
         Returns:
-            calibration error (a tuple): the uncertainty evaluation score for test data, i.e. ECPE, EPIW.
+            calibration error and rmse (a tuple): the uncertainty evaluation score and rmse 
+            for test data, i.e. ECPE, EPIW.
         """
         test_data, test_label = Tensor(
             test_data, mstype.float32), Tensor(test_label, mstype.float32)
-        # self.rnn_model.set_train(False)
         pre_mean, logvar = self.rnn_model(test_data)
         pre_mean, logvar = pre_mean.asnumpy(), logvar.asnumpy()
-        # pre_std = np.sqrt(np.exp(logvar))
-        # pre_mean, logvar = pre_mean.reshape(len(pre_mean),1), logvar.reshape(len(logvar),1)
         for _ in range(99):
             pre_mean_temp, sigma_temp = self.rnn_model(test_data)
             pre_mean_temp, sigma_temp = pre_mean_temp.asnumpy(), sigma_temp.asnumpy()
@@ -262,13 +227,8 @@ class CRMMD(BaseModel):
                 len(pre_mean_temp), 1), sigma_temp.reshape(len(sigma_temp), 1)
             pre_mean = np.concatenate((pre_mean, pre_mean_temp), 1)
             logvar = np.concatenate((logvar, sigma_temp), 1)
-        # print(pre_mean.shape, logvar.shape, test_label.shape)
-        # pre_mean_std = np.std(pre_mean,1).reshape(len(pre_mean),1)
         pre_mean = np.mean(pre_mean, 1).reshape(len(pre_mean), 1)
         logvar = np.mean(logvar, 1).reshape(len(logvar), 1)
-        # print(pre_mean.shape, logvar.shape, test_label.shape)
-        #sigma = np.log(pre_mean_std) + sigma
-        #sigma = np.exp(sigma)
         pre_std = np.sqrt(np.exp(logvar))
         test_data, test_label = test_data.asnumpy(), test_label.asnumpy()
         if scaler:
@@ -282,6 +242,7 @@ class CRMMD(BaseModel):
                 (test_data.reshape(test_data.shape[0], -1), pre_std), 1))
             pre_std_reverse = inversed[:, -pre_std.shape[1]:]
 
+        rmse = np.sqrt(mean_squared_error(pre_mean_reverse, test_label))
         picps = []
         mpiws = []
         confs = []
@@ -299,12 +260,11 @@ class CRMMD(BaseModel):
             confs.append(conf)
             picps.append(picp)
             mpiws.append(mpiw)
-        # print(picps, mpiws)
         picp_mean_error = np.around(
             np.mean(np.abs(np.array(picps) - np.array(confs))), decimals=3)
         mpiw_mean_error = np.around(np.mean(np.abs(mpiws)), decimals=3)
 
-        return picp_mean_error, mpiw_mean_error
+        return picp_mean_error, mpiw_mean_error, rmse
 
     def forecast(self, scaler, test_data, confidence=95, is_uncertainty=True):
         """Get predictive intervals and evaluation scores.
