@@ -207,8 +207,6 @@ def run_train(args_opt):
     model = Model(pangu_alpha_with_grads)
 
     ckpt_name = 'pangu'
-    has_trained_epoch = 0
-    has_trained_step = 0
     if args_opt.pre_trained:
         from mindspore.train.serialization import load_distributed_checkpoint
         strategy = model.infer_train_layout(train_dataset=ds, sink_size=callback_size)
@@ -252,7 +250,6 @@ def run_train(args_opt):
                                    integrated_save=False,
                                    append_info=["epoch_num", "step_num"]
                                    )
-
 
         ckpoint_cb = ModelCheckpoint(prefix=ckpt_name + "_" + str(rank),
                                      directory=args_opt.save_checkpoint_path,
