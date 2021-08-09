@@ -1,0 +1,37 @@
+#!/bin/bash
+
+ulimit -u unlimited
+ROOT_PATH=`pwd`
+# 单机多卡和分布式
+if [ $# == 5 ]; then
+    SERVER_NUM=$2
+    RANK_SIZE=$1
+    export RANK_TABLE_FILE=$3
+
+    SERVER_ID=$4
+    device_each_server=$((SERVER_NUM / SERVER_NUM))
+    rank_start=$((${device_each_server} * SERVER_ID))
+
+    # 先启动后台任务，最后留一个前台任务查看日志输出
+    for((i=$(($device_each_server-1)); i>=0; i--))
+    do
+        rankid=$((rank_start + i))
+        export DEVICE_ID=${i}
+        export RANK_ID=${rankid}
+        rm ${ROOT_PATH}/device$rankid/ -rf
+        mkdir ${ROOT_PATH}/device$rankid
+        cd ${ROOT_PATH}/device$rankid || exit
+        echo "start training for rank $RANK_ID, device $DEVICE_ID"
+        env > env.log
+
+        if [ $i -eq 0 ]; then
+            python ${ROOT_PATH}/train.py --distribute=true --device_num=$device_each_server --data_url=$5 --run_type=train --param_init_type=fp32 --mode=2.6B | tee log
+        else
+            python ${ROOT_PATH}/train.py --distribute=true --device_num=$device_each_server --data_url=$5 --run_type=train --param_init_type=fp32 --mode=2.6B &> log &
+        fi
+
+        cd ..
+    done
+fi
+
+wait
