@@ -26,8 +26,8 @@ extern "C" {
 #endif
 
 int DoTransposeFp32(const float *in_data, float *out_data, const int *output_shape, const TransposeParameter *param);
-void TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape,
-                       const TransposeParameter *transpose_param, int task_id, int thread_num);
+int TransposeDimsFp32(const float *in_data, float *out_data, const int *output_shape,
+                      const TransposeParameter *transpose_param, int task_id, int thread_num);
 #ifdef __cplusplus
 }
 #endif

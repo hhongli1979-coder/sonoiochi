@@ -17,20 +17,20 @@
 #include "nnacl/base/transpose_base.h"
 #include "nnacl/errorcode.h"
 
-#define TRANSPOSE_TWO_DIMS(TYPE, NAME)                                                                      \
-  void TransposeDim2##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *out_strides, \
-                           const int *perm, const int *output_shape) {                                      \
-    const int stride0 = strides[perm[0]];                                                                   \
-    const int stride1 = strides[perm[1]];                                                                   \
-    const int output0 = output_shape[0];                                                                    \
-    const int output1 = output_shape[1];                                                                    \
-    for (int i = 0; i < output0; ++i) {                                                                     \
-      int out_stride0_i = i * output1;                                                                      \
-      int stride0_i = i * 1 * stride0;                                                                      \
-      for (int j = 0; j < output1; ++j) {                                                                   \
-        out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];                                     \
-      }                                                                                                     \
-    }                                                                                                       \
+#define TRANSPOSE_TWO_DIMS(TYPE, NAME)                                                               \
+  void TransposeDim2##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *perm, \
+                           const int *output_shape) {                                                \
+    const int stride0 = strides[perm[0]];                                                            \
+    const int stride1 = strides[perm[1]];                                                            \
+    const int output0 = output_shape[0];                                                             \
+    const int output1 = output_shape[1];                                                             \
+    for (int i = 0; i < output0; ++i) {                                                              \
+      int out_stride0_i = i * output1;                                                               \
+      int stride0_i = i * 1 * stride0;                                                               \
+      for (int j = 0; j < output1; ++j) {                                                            \
+        out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];                              \
+      }                                                                                              \
+    }                                                                                                \
   }
 
 #define TRANSPOSE_THREE_DIMS(TYPE, NAME)                                                                    \
@@ -196,42 +196,52 @@
     }                                                                                                   \
   }
 
-#define TRANSPOSE_DIMS(TYPE, NAME)                                                             \
-  void TransposeDims##NAME(const TYPE *in_data, TYPE *out_data, const int *output_shape,       \
-                           TransposeParameter *transpose_param, int task_id, int thread_num) { \
-    int *perm = transpose_param->perm_;                                                        \
-    int *strides = transpose_param->strides_;                                                  \
-    int *out_strides = transpose_param->out_strides_;                                          \
-    int num_axes = transpose_param->num_axes_;                                                 \
-    int data_size = (*out_strides) * output_shape[0];                                          \
-    int offset_size = UP_DIV(data_size, thread_num);                                           \
-    int task_offset = offset_size * task_id;                                                   \
-    int count = data_size - task_offset;                                                       \
-    if (count <= 0) {                                                                          \
-      return;                                                                                  \
-    }                                                                                          \
-    count = MSMIN(offset_size, count);                                                         \
-    for (int idx = task_offset; idx < task_offset + count; ++idx) {                            \
-      int pos = idx;                                                                           \
-      int output_idx = 0;                                                                      \
-      int input_idx = 0;                                                                       \
-      for (int i = 0; i < num_axes; ++i) {                                                     \
-        int position = pos / *(out_strides + i);                                               \
-        int out_stride = i < num_axes - 1 ? out_strides[i] : 1;                                \
-        output_idx += (position * out_stride);                                                 \
-        input_idx += (position * strides[perm[i]]);                                            \
-        pos -= position * (*(out_strides + i));                                                \
-      }                                                                                        \
-      out_data[output_idx] = in_data[input_idx];                                               \
-    }                                                                                          \
+#define TRANSPOSE_DIMS(TYPE, NAME)                                                                  \
+  int TransposeDims##NAME(const TYPE *in_data, TYPE *out_data, const int *output_shape,             \
+                          const TransposeParameter *transpose_param, int task_id, int thread_num) { \
+    if (thread_num < 1) {                                                                           \
+      return NNACL_PARAM_INVALID;                                                                   \
+    }                                                                                               \
+    NNACL_CHECK_NULL_RETURN_ERR(in_data);                                                           \
+    NNACL_CHECK_NULL_RETURN_ERR(out_data);                                                          \
+    NNACL_CHECK_NULL_RETURN_ERR(output_shape);                                                      \
+    NNACL_CHECK_NULL_RETURN_ERR(transpose_param);                                                   \
+    const int *perm = transpose_param->perm_;                                                       \
+    const int *strides = transpose_param->strides_;                                                 \
+    const int *out_strides = transpose_param->out_strides_;                                         \
+    int num_axes = transpose_param->num_axes_;                                                      \
+    int data_size = (*out_strides) * output_shape[0];                                               \
+    int offset_size = UP_DIV(data_size, thread_num);                                                \
+    int task_offset = offset_size * task_id;                                                        \
+    int count = data_size - task_offset;                                                            \
+    if (count <= 0) {                                                                               \
+      return NNACL_OK;                                                                              \
+    }                                                                                               \
+    count = MSMIN(offset_size, count);                                                              \
+    for (int idx = task_offset; idx < task_offset + count; ++idx) {                                 \
+      int pos = idx;                                                                                \
+      int output_idx = 0;                                                                           \
+      int input_idx = 0;                                                                            \
+      for (int i = 0; i < num_axes; ++i) {                                                          \
+        NNACL_CHECK_ZERO_RETURN_ERR(*(out_strides + i));                                            \
+        int position = pos / *(out_strides + i);                                                    \
+        int out_stride = i < num_axes - 1 ? out_strides[i] : 1;                                     \
+        output_idx += (position * out_stride);                                                      \
+        input_idx += (position * strides[perm[i]]);                                                 \
+        pos -= position * (*(out_strides + i));                                                     \
+      }                                                                                             \
+      out_data[output_idx] = in_data[input_idx];                                                    \
+    }                                                                                               \
+    return NNACL_OK;                                                                                \
   }
 
 #define DOTRANSPOSE(TYPE, NAME)                                                                               \
   int DoTranspose##NAME(const TYPE *in_data, TYPE *out_data, const int *output_shape,                         \
-                        TransposeParameter *transpose_param) {                                                \
-    if (in_data == NULL || out_data == NULL) {                                                                \
-      return NNACL_ERR;                                                                                       \
-    }                                                                                                         \
+                        const TransposeParameter *transpose_param) {                                          \
+    NNACL_CHECK_NULL_RETURN_ERR(in_data);                                                                     \
+    NNACL_CHECK_NULL_RETURN_ERR(out_data);                                                                    \
+    NNACL_CHECK_NULL_RETURN_ERR(output_shape);                                                                \
+    NNACL_CHECK_NULL_RETURN_ERR(transpose_param);                                                             \
     const int *perm = transpose_param->perm_;                                                                 \
     const int *strides = transpose_param->strides_;                                                           \
     const int *out_strides = transpose_param->out_strides_;                                                   \
@@ -254,7 +264,7 @@
       }                                                                                                       \
     }                                                                                                         \
     if (num_axes == 2) {                                                                                      \
-      TransposeDim2##NAME(in_data, out_data, strides, out_strides, perm, output_shape);                       \
+      TransposeDim2##NAME(in_data, out_data, strides, perm, output_shape);                                    \
     } else if (num_axes == 3) {                                                                               \
       TransposeDim3##NAME(in_data, out_data, strides, out_strides, perm, output_shape);                       \
     } else if (num_axes == 4) {                                                                               \
@@ -270,6 +280,8 @@
       }                                                                                                       \
       int *position = (int *)(malloc(num_axes * sizeof(int)));                                                \
       if (position == NULL) {                                                                                 \
+        free(size);                                                                                           \
+        size = NULL;                                                                                          \
         return NNACL_ERR;                                                                                     \
       }                                                                                                       \
       Transpose##NAME(in_data, out_data, strides, out_strides, perm, output_shape, num_axes, size, position); \
