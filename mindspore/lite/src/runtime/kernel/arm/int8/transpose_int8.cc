@@ -75,8 +75,8 @@ int TransposeInt8CPUKernel::DoTranspose(int task_id) {
   MS_ASSERT(in_shape_);
   MS_ASSERT(out_shape_);
   MS_ASSERT(transpose_param_);
-  TransposeDimsInt8(in_ptr_, out_ptr_, out_shape_, transpose_param_, task_id, op_parameter_->thread_num_);
-  return RET_OK;
+  int ret = TransposeDimsInt8(in_ptr_, out_ptr_, out_shape_, transpose_param_, task_id, op_parameter_->thread_num_);
+  return ret;
 }
 
 void TransposeInt8CPUKernel::GetNHNCTransposeFunc(const lite::Tensor *in_tensor, const lite::Tensor *out_tensor,

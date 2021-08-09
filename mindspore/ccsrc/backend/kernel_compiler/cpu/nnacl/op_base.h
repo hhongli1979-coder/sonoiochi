@@ -108,11 +108,19 @@
     }                                \
   } while (0);
 
+#define NNACL_CHECK_NULL_RETURN_ERR(val) \
+  do {                                   \
+    if ((val) == NULL) {                 \
+      return NNACL_NULL_PTR;             \
+    }                                    \
+  } while (0);
+
 #else
 #define CHECK_NULL_RETURN(ptr)
 #define CHECK_LESS_RETURN(size1, size2)
 #define NNACL_CHECK_ZERO_RETURN_ERR(val)
 #define NNACL_CHECK_ZERO_RETURN(val)
+#define NNACL_CHECK_NULL_RETURN_ERR(val)
 #endif
 
 typedef enum LiteDataType {
