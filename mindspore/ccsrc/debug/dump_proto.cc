@@ -37,7 +37,10 @@ class ProtoExporter {
   ProtoExporter() {}
   ~ProtoExporter() {}
 
+  irpb::ModelProto GetFuncGraphProto(const FuncGraphPtr &func_graph);
   std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph);
+  std::string GetFuncGraphProtoStringWithoutConstant(const FuncGraphPtr &func_graph);
+  std::string GetFuncGraphProtoConstantString(const FuncGraphPtr &func_graph);
 
  private:
   void InitModelInfo();
@@ -375,6 +378,17 @@ std::string ProtoExporter::GetOpNodeInputId(const FuncGraphPtr &, const AnfNodeP
   MS_LOG(EXCEPTION) << "Unknown node type. node is '" << node->ToString() << "'";
 }
 
+irpb::ModelProto ProtoExporter::GetFuncGraphProto(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return irpb::ModelProto();
+  }
+
+  InitModelInfo();
+  irpb::GraphProto *graph_proto = model_.mutable_graph();
+  ExportFuncGraph(func_graph, graph_proto);
+  return model_;
+}
+
 std::string ProtoExporter::GetFuncGraphProtoString(const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     return "";
@@ -384,6 +398,30 @@ std::string ProtoExporter::GetFuncGraphProtoString(const FuncGraphPtr &func_grap
   irpb::GraphProto *graph_proto = model_.mutable_graph();
   ExportFuncGraph(func_graph, graph_proto);
   return model_.SerializeAsString();
+}
+
+std::string ProtoExporter::GetFuncGraphProtoStringWithoutConstant(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return "";
+  }
+  ProtoExporter exporter;
+  irpb::ModelProto model = exporter.GetFuncGraphProto(func_graph);
+  irpb::GraphProto *graph_proto_ = model.mutable_graph();
+  graph_proto_->mutable_const_vals()->Clear();
+  return model.SerializeAsString();
+}
+
+std::string ProtoExporter::GetFuncGraphProtoConstantString(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return "";
+  }
+  ProtoExporter exporter;
+  irpb::ModelProto model = exporter.GetFuncGraphProto(func_graph);
+  irpb::GraphProto *graph_proto_ = model.mutable_graph();
+  graph_proto_->mutable_node()->Clear();
+  graph_proto_->mutable_parameters()->Clear();
+  graph_proto_->mutable_outputs()->Clear();
+  return model.SerializeAsString();
 }
 
 void ProtoExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, irpb::GraphProto *graph_proto) {
@@ -538,6 +576,16 @@ std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) {
   return exporter.GetFuncGraphProtoString(func_graph);
 }
 
+std::string GetFuncGraphProtoStringWithoutConstant(const FuncGraphPtr &func_graph) {
+  ProtoExporter exporter;
+  return exporter.GetFuncGraphProtoStringWithoutConstant(func_graph);
+}
+
+std::string GetFuncGraphProtoConstantString(const FuncGraphPtr &func_graph) {
+  ProtoExporter exporter;
+  return exporter.GetFuncGraphProtoConstantString(func_graph);
+}
+
 #ifdef ENABLE_DUMP_IR
 void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
   if (func_graph == nullptr) {
@@ -558,10 +606,29 @@ void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
     MS_LOG(ERROR) << "Open file '" << file_path << "' failed!";
     return;
   }
-  ofs << GetFuncGraphProtoString(func_graph);
+  ofs << GetFuncGraphProtoStringWithoutConstant(func_graph);
   ofs.close();
   // set file mode to read only by user
   ChangeFileMode(file_path, S_IRUSR);
+
+  std::string file_constant_path = pipeline::GetSaveGraphsPathName("ms_output_constant_" + suffix + ".pb");
+  auto realconstantpath = Common::GetRealPath(file_constant_path);
+  if (!realconstantpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_constant_path;
+    return;
+  }
+
+  ChangeFileMode(realconstantpath.value(), S_IWUSR);
+  // write to pb file
+  std::ofstream ofs2(file_constant_path);
+  if (!ofs2.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << file_constant_path << "' failed!";
+    return;
+  }
+  ofs << GetFuncGraphProtoConstantString(func_graph);
+  ofs2.close();
+  // set file mode to read only by user
+  ChangeFileMode(file_constant_path, S_IRUSR);
 }
 #else
 void DumpIRProto(const FuncGraphPtr &, const std::string &) {

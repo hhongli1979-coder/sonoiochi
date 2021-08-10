@@ -326,6 +326,30 @@ std::string DebuggerProtoExporter::GetFuncGraphProtoString(const FuncGraphPtr &f
   return model_.SerializeAsString();
 }
 
+std::string DebuggerProtoExporter::GetFuncGraphProtoStringWithoutConstant(const FuncGraphPtr &func_graph,
+                                                                          LocDebugDumpMode dump_location) {
+  if (func_graph == nullptr) {
+    return "";
+  }
+  debugger::ModelProto model = GetDebuggerFuncGraphProto(func_graph);
+  debugger::GraphProto *graph_proto_ = model.mutable_graph();
+  graph_proto_->mutable_const_vals()->Clear();
+  return model.SerializeAsString();
+}
+
+std::string DebuggerProtoExporter::GetFuncGraphProtoConstantString(const FuncGraphPtr &func_graph,
+                                                                   LocDebugDumpMode dump_location) {
+  if (func_graph == nullptr) {
+    return "";
+  }
+  debugger::ModelProto model = GetDebuggerFuncGraphProto(func_graph);
+  debugger::GraphProto *graph_proto_ = model.mutable_graph();
+  graph_proto_->mutable_node()->Clear();
+  graph_proto_->mutable_parameters()->Clear();
+  graph_proto_->mutable_outputs()->Clear();
+  return model.SerializeAsString();
+}
+
 debugger::ModelProto DebuggerProtoExporter::GetFuncGraphProto(const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     return ModelProto();
@@ -557,7 +581,6 @@ debugger::DataType GetDebuggerNumberDataType(const TypePtr &type) {
 void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &suffix, const std::string &target_dir,
                             LocDebugDumpMode dump_location) {
   DebuggerProtoExporter exporter;
-  std::string graph_proto = exporter.GetFuncGraphProtoString(func_graph, dump_location);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Func graph is nullptr";
     return;
@@ -576,10 +599,29 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
     MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!";
     return;
   }
-  ofs << graph_proto;
+  ofs << exporter.GetFuncGraphProtoStringWithoutConstant(func_graph, dump_location);
   ofs.close();
   // set file mode to read only by user
   ChangeFileMode(file_path, S_IRUSR);
+
+  std::string file_constant_path = target_dir + "/" + "ms_output_constant_" + suffix + ".pb";
+  auto realconstantpath = Common::GetRealPath(file_constant_path);
+  if (!realconstantpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_constant_path;
+    return;
+  }
+  ChangeFileMode(realconstantpath.value(), S_IWUSR);
+
+  // write to pb file
+  std::ofstream ofs2(realconstantpath.value());
+  if (!ofs2.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << realconstantpath.value() << "' failed!";
+    return;
+  }
+  ofs2 << exporter.GetFuncGraphProtoConstantString(func_graph, dump_location);
+  ofs2.close();
+  // set file mode to read only by user
+  ChangeFileMode(file_constant_path, S_IRUSR);
 }
 #else
 void DumpIRProtoWithSrcInfo(const FuncGraphPtr &, const std::string &, const std::string &, LocDebugDumpMode) {
