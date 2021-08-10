@@ -14,6 +14,7 @@
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
     - [评估过程](#评估过程)
+- [推理过程](#推理过程)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
@@ -240,7 +241,39 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 打开val.json查看推理的结果,如下所示：
 
 ```text
-{"Kitti": 24.222 "Sintel":0.323 "TUM":15.08 "ETH3D":0.158 "NYU":20.499 }
+{"Kitti": 24.222 "Sintel":0.323 "TUM":15.08 }
+```
+
+# 推理过程
+
+## 导出MindIR
+
+```shell
+python midas_export.py
+```
+
+参数在config.yaml文件中设置
+
+### 在Ascend310执行推理
+
+在执行推理前，mindir文件必须通过`midas_export.py`脚本导出。以下展示了使用mindir模型执行推理的示例。
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DATASET_NAME] [DEVICE_ID]
+```
+
+- `MODEL_PATH` mindir文件路径
+- `DATA_PATH` 推理数据集路径
+- `DATASET_NAME` 推理数据集名称，名称分别为Kitti，TUM，Sintel。 
+- `DEVICE_ID` 可选，默认值为0。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，你可以在result_val.json中看到以下精度计算结果。
+
+```text
+{"Kitti": 18.27 "Sintel":0.314 "TUM":13.27 }
 ```
 
 # 模型描述
@@ -263,7 +296,7 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 | 优化器           | Adam                        |
 | 损失函数       | 自定义损失函数          |
 | 速度               | 8pc: 423.4 ms/step        |
-| 训练性能   | "Kitti": 24.222 "Sintel":0.323    "TUM":15.08  "ETH3D":0.158 "NYU":20.499   |
+| 训练性能   | "Kitti": 24.222 "Sintel":0.323  "TUM":15.08    |
 
 # ModelZoo主页
 
