@@ -15,7 +15,8 @@
 # ============================================================================
 
 ulimit -u unlimited
-ROOT_PATH=`pwd`
+ROOT_PATH=$(cd "`dirname $0`" || exit; pwd)
+
 # 单机多卡和分布式
 if [ $# == 5 ]; then
     SERVER_NUM=$2
@@ -43,9 +44,10 @@ if [ $# == 5 ]; then
         else
             python ${ROOT_PATH}/train.py --distribute=true --device_num=$device_each_server --data_url=$5 --run_type=train --param_init_type=fp32 --mode=2.6B &> log &
         fi
-
-        cd ..
     done
+else
+    echo "Invalid input parameter, usage: main.sh device_count server_count RANK_TABLE_FILE server_id dataset" | tee log
+    exit 1
 fi
 
 wait

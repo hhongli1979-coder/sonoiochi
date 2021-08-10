@@ -246,10 +246,10 @@ def run_train(args_opt):
 
     if args_opt.save_checkpoint:
         ckpt_config = CheckpointConfig(save_checkpoint_steps=args_opt.keep_checkpoint_max,
-                                   keep_checkpoint_max=args_opt.keep_checkpoint_max,
-                                   integrated_save=False,
-                                   append_info=["epoch_num", "step_num"]
-                                   )
+                                       keep_checkpoint_max=args_opt.keep_checkpoint_max,
+                                       integrated_save=False,
+                                       append_info=["epoch_num", "step_num"]
+                                       )
 
         ckpoint_cb = ModelCheckpoint(prefix=ckpt_name + "_" + str(rank),
                                      directory=args_opt.save_checkpoint_path,

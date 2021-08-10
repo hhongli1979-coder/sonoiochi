@@ -47,12 +47,11 @@ function check_hccl_status()
             sleep $retry_interval
             continue
         else
-            echo 0
-            return
+            return 0
         fi
     }
     done
-    echo 1
+    return 1
 }
 
 function get_server_id()
@@ -68,7 +67,7 @@ function get_server_id()
 }
 
 ret=$(check_hccl_status)
-if [[ "${ret}" == "1" ]]; then
+if [[ $? -eq 1 ]]; then
     echo "wait hccl status timeout, train job failed." | tee -a hccl.log
     exit 1
 fi
