@@ -12,6 +12,8 @@ file(GLOB QUANTIZER
         ${CMAKE_CURRENT_SOURCE_DIR}/quant_cast.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/weight_quantizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_encode.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/fse_decoder.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/fse_bit_stream.cc
         )
 set_property(SOURCE ${QUANTIZER} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_library(quantizer_mid OBJECT ${QUANTIZER})

@@ -30,6 +30,7 @@
 #include "src/kernel_registry.h"
 #include "src/lite_model.h"
 #include "src/weight_decoder.h"
+#include "tools/converter/quantizer/fse_decoder.h"
 #ifdef ENABLE_MINDRT
 #include "src/mindrt_executor.h"
 #endif
@@ -47,6 +48,15 @@ namespace mindspore {
 namespace lite {
 namespace {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
+  if (src_tensor.data()->size() < dst_tensor->Size()) {
+    MS_LOG(ERROR) << " src_tensor.data()->size():" << src_tensor.data()->size()
+                  << " dst_tensor->Size():" << dst_tensor->Size();
+    dst_tensor->MallocData();
+    quant::FSEDecoder fse_decoder;
+    fse_decoder.Decompress((void *)src_tensor.data()->data(), src_tensor.data()->size(), (float *)dst_tensor->data(),
+                           dst_tensor->ElementsNum());
+    return RET_OK;
+  }
   MS_ASSERT(dst_tensor != nullptr);
   if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
     return IndexingDecompress(src_tensor, dst_tensor);
