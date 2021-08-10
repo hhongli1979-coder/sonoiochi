@@ -68,7 +68,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::Init() {
     return RET_ERROR;
   }
 
-  auto ret = InitConvWeightBias();
+  auto ret = InitConvWeightBias(kNumberTypeFloat);
   if (ret != 0) {
     MS_LOG(ERROR) << "Convolution depthwise fp32 InitConvWeightBias failed.";
     return RET_ERROR;
@@ -108,7 +108,7 @@ int ConvolutionDepthwiseSWCPUKernelX86::Run() {
     FreePackedInputOutput();
     return RET_ERROR;
   }
-  if (RepackWeight() != RET_OK) {
+  if (RepackWeight(kNumberTypeFloat) != RET_OK) {
     MS_LOG(ERROR) << "Repack weight failed.";
     return RET_ERROR;
   }

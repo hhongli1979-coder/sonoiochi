@@ -117,7 +117,7 @@ int ConvolutionBaseCPUKernel::Init() {
   return RET_OK;
 }
 
-int ConvolutionBaseCPUKernel::InitConvWeightBias() {
+int ConvolutionBaseCPUKernel::InitConvWeightBias(TypeId data_type) {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto shape = weight_tensor->shape();
   if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
@@ -130,7 +130,9 @@ int ConvolutionBaseCPUKernel::InitConvWeightBias() {
   }
 
   if (in_tensors_.size() == kInputSize2) {
-    memcpy(bias_data_, origin_bias_, in_tensors_.at(kBiasIndex)->Size());
+    auto type_size = sizeof(float);
+    type_size = data_type == kNumberTypeFloat16 ? (type_size / 2) : type_size;
+    memcpy(bias_data_, origin_bias_, in_tensors_.at(kBiasIndex)->ElementsNum() * type_size);
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
@@ -143,9 +145,9 @@ int ConvolutionBaseCPUKernel::InitConvWeightBias() {
   return lite::RET_OK;
 }
 
-int ConvolutionBaseCPUKernel::RepackWeight() {
+int ConvolutionBaseCPUKernel::RepackWeight(TypeId data_type) {
   origin_weight_ = origin_weight_ != nullptr ? origin_weight_ : in_tensors_.at(kWeightIndex)->data_c();
-  if (packed_weight_ == nullptr && InitConvWeightBias() != RET_OK) {
+  if (packed_weight_ == nullptr && InitConvWeightBias(data_type) != RET_OK) {
     MS_LOG(ERROR) << "Malloc data for bias and weight failed.";
     return lite::RET_ERROR;
   }
