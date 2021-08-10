@@ -1545,21 +1545,22 @@ void SessionBasic::AddParameterToGraphInputs(const std::vector<AnfNodePtr> &para
 }
 
 void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
-                                 const std::vector<tensor::TensorPtr> &input_tensors) const {
+                                 const std::vector<tensor::TensorPtr> &input_tensors, std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
-  std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
+  MS_EXCEPTION_IF_NULL(tensor_to_node);
+  // std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   KernelMapTensor node_to_tensor;
   auto anf_outputs = kernel_graph->outputs();
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
     MS_LOG(DEBUG) << "Update output[" << item->DebugString() << "]";
-    outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, &tensor_to_node, &node_to_tensor));
+    outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, tensor_to_node, &node_to_tensor));
   }
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  for (auto &item : tensor_to_node) {
+  for (auto &item : *tensor_to_node) {
     auto &tensor = item.first;
     auto &node = item.second.first;
     auto &output_index = item.second.second;
@@ -1573,18 +1574,6 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(address);
     tensor->SetNeedWait(false);
-    MS_LOG(DEBUG) << "Debug address: Output tensor obj " << tensor.get() << ", tensor id " << tensor->id()
-                  << ", device address " << tensor->device_address().get();
-    if (AnfAlgo::IsDynamicShape(node)) {
-      const auto &updated_shape = AnfAlgo::GetOutputInferShape(node, output_index);
-      ShapeVector int_shape;
-      (void)std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
-      (void)tensor->set_shape(int_shape);
-    }
-    if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-      tensor->data_sync(false);
-      tensor->set_sync_status(kNeedSyncHostToDevice);
-    }
   }
 }
 
@@ -2250,6 +2239,21 @@ void SessionBasic::EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask
     }
   }
   *input_tensors = new_input_tensors;
+}
+
+std::vector<tensor::TensorPtr> SessionBasic::EraseValueNodeTensorTemp(const std::vector<int64_t> &tensors_mask,
+                                                                      const std::vector<tensor::TensorPtr> &input_tensors) {
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  std::vector<tensor::TensorPtr> new_input_tensors;
+  for (size_t index = 0; index < tensors_mask.size(); ++index) {
+    if (tensors_mask[index] != kValueNodeTensorMask) {
+      new_input_tensors.emplace_back(input_tensors[index]);
+    }
+  }
+  return new_input_tensors;
 }
 
 void SessionBasic::UpdateAllGraphDynamicShapeAttr(const std::vector<KernelGraphPtr> &all_graphs) {

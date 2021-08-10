@@ -57,6 +57,20 @@ struct KernelWithIndexCmp {
   }
 };
 
+struct OpRunInfo {
+  std::string op_name;
+  PrimitivePtr primitive;
+  AbstractBasePtr abstract;
+  bool is_dynamic_shape = false;
+  bool is_auto_mixed_precision = false;
+  std::string next_op_name = "";
+#if defined(__APPLE__)
+  int next_input_index = 0;
+#else
+  size_t next_input_index = 0;
+#endif
+};
+
 class AnfRuntimeAlgorithm {
  public:
   static AnfNodePtr MakeMonadValueNode(const KernelGraphPtr &kg);

@@ -91,6 +91,7 @@ bool KernelBuildClient::AkgWait() {
 }
 
 void AscendKernelBuildClient::TbePre(const std::string &mode) {
+  //LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   auto res = SendRequest(kTbePre);
   if (res.find(kSuccess) == std::string::npos) {
     MS_LOG(EXCEPTION) << "PRE failed, res: " << res;
@@ -108,6 +109,7 @@ void AscendKernelBuildClient::TbePre(const std::string &mode) {
 }
 
 int AscendKernelBuildClient::TbeStart(const std::string &json, const std::string &mode) {
+  LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   if (!init_flag) {
     TbePre(mode);
     init_flag = true;
@@ -129,6 +131,7 @@ int AscendKernelBuildClient::TbeStart(const std::string &json, const std::string
 }
 
 std::string AscendKernelBuildClient::TbeSendJob(const std::string &json) {
+  LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   auto res = SendRequest(kTbeJob);
   if (res != kAck) {
     MS_LOG(ERROR) << "Send TBE job failed, res: " << res;
@@ -144,6 +147,7 @@ std::string AscendKernelBuildClient::TbeSendJob(const std::string &json) {
 }
 
 bool AscendKernelBuildClient::TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result) {
+  LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   // Start waiting..
   auto res = SendRequest(kTbeWait);
   if (res != kAck) {
@@ -160,6 +164,7 @@ bool AscendKernelBuildClient::TbeWait(int *task_id, std::string *task_result, st
 }
 
 void AscendKernelBuildClient::TbeReset() {
+  LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   // Start compiling..
   init_flag = false;
   auto res = SendRequest(kTbeReset);
@@ -169,6 +174,7 @@ void AscendKernelBuildClient::TbeReset() {
 }
 
 std::string AscendKernelBuildClient::SelectFormat(const std::string &json) {
+  LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   // Start compiling..
   auto res = SendRequest(kFormat);
   if (res != kAck) {
@@ -185,6 +191,7 @@ std::string AscendKernelBuildClient::SelectFormat(const std::string &json) {
 }
 
 bool AscendKernelBuildClient::CheckSupported(const std::string &json) {
+  LOCK_GUARD(KernelBuildLock::GetInstance().GetMutext());
   // Checking support..
   auto res = SendRequest(kSupport);
   if (res != kAck) {

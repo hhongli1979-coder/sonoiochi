@@ -22,6 +22,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 
 #include "common/duplex_pipe.h"
 #include "utils/log_adapter.h"
@@ -143,7 +144,7 @@ class KernelBuildClient {
 
 static std::string GetScriptFilePath(const std::string cmd_env, const std::string &cmd_script) {
   std::string cmd = cmd_env;
-  (void)cmd.append(1, ' ').append(cmd_script);
+  (void) cmd.append(1, ' ').append(cmd_script);
   FILE *fpipe = popen(cmd.c_str(), "r");
   if (fpipe == nullptr) {
     MS_LOG(EXCEPTION) << "popen failed, errno: " << errno;
@@ -187,14 +188,14 @@ class AscendKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =
-    "-c "
-    "\""
-    "import pkgutil;"
-    "path = pkgutil"
-    ".get_loader(\\\"mindspore._extends.remote.kernel_build_server_ascend\\\")"  // Server module name
-    ".get_filename();"
-    "print('[~]' + path)"
-    "\"";
+      "-c "
+      "\""
+      "import pkgutil;"
+      "path = pkgutil"
+      ".get_loader(\\\"mindspore._extends.remote.kernel_build_server_ascend\\\")"  // Server module name
+      ".get_filename();"
+      "print('[~]' + path)"
+      "\"";
 
   // Receive the response from server
   constexpr inline static auto kFailed = "-1";
@@ -250,14 +251,14 @@ class GpuKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =
-    "-c "
-    "\""
-    "import pkgutil;"
-    "path = pkgutil"
-    ".get_loader(\\\"mindspore._extends.remote.kernel_build_server_gpu\\\")"  // Server module name
-    ".get_filename();"
-    "print('[~]' + path)"
-    "\"";
+      "-c "
+      "\""
+      "import pkgutil;"
+      "path = pkgutil"
+      ".get_loader(\\\"mindspore._extends.remote.kernel_build_server_gpu\\\")"  // Server module name
+      ".get_filename();"
+      "print('[~]' + path)"
+      "\"";
 
   // Send building request to server
   constexpr inline static auto kAkgPid = "AKG/PID";
@@ -290,6 +291,50 @@ class GpuKernelBuildClient : public KernelBuildClient {
   GpuKernelBuildClient() { Open(); }
   ~GpuKernelBuildClient() override { Close(); }
 };
+
+class KernelBuildLock {
+ public:
+  static KernelBuildLock &GetInstance() {
+    static KernelBuildLock instance;
+    return instance;
+  }
+
+  std::mutex &GetMutext() { return mutex_; }
+
+ private:
+  KernelBuildLock() = default;
+  ~KernelBuildLock() = default;
+
+  std::mutex mutex_;
+};
+
+struct LocationInfo {
+  LocationInfo(const char *file, int line, const char *func) : file_(file), line_(line), func_(func) {}
+  ~LocationInfo() = default;
+
+  const char *file_;
+  int line_;
+  const char *func_;
+};
+
+class LockGuard {
+ public:
+  explicit LockGuard(const LocationInfo &location) : location_(location) {
+    MS_LOG(INFO) << "GetLock, " << location_.file_ << ":" << location_.line_ << " func:" << location_.func_;
+  }
+
+  ~LockGuard() {
+    MS_LOG(INFO) << "ReleaseLock, " << location_.file_ << ":" << location_.line_ << " func:" << location_.func_;
+  }
+
+ private:
+  LocationInfo location_;
+};
+
+#define LOCK_GUARD(mtx)                    \
+  std::lock_guard<std::mutex> lock((mtx)); \
+  LockGuard guard(LocationInfo(FILE_NAME, __LINE__, __FUNCTION__));      \
+
 }  // namespace kernel
 }  // namespace mindspore
 

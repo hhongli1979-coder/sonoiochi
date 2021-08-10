@@ -92,6 +92,26 @@ void KernelRuntime::AssignMemory(session::KernelGraph *graph) {
   UpdateRefNodeOutputMem(graph);
 }
 
+void KernelRuntime::RunOpMallocPre(const session::KernelGraph &graph) {
+  const auto &nodes = graph.execution_order();
+  for (const auto &node : nodes) {
+    auto output_num = AnfAlgo::GetOutputTensorNum(node);
+    for (size_t i = 0; i < output_num; ++i) {
+      if (AnfAlgo::OutputAddrExist(node, i)) {
+        continue;
+      }
+      std::string output_format = AnfAlgo::GetOutputFormat(node, i);
+      auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
+      auto tensor_size = AnfAlgo::GetOutputTensorMemSize(node, i);
+      // Create DeviceAddress without ptr.
+      // Get real device ptr after KernelBuild finish.
+      auto device_address = CreateDeviceAddress(nullptr, tensor_size, output_format, output_type);
+      device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
+      AnfAlgo::SetOutputAddr(device_address, i, node.get());
+    }
+  }
+}
+
 void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &input_tensors,
                                       session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -180,6 +200,11 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
       MS_EXCEPTION_IF_NULL(current_tensor);
       auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
       if (output_address != nullptr && output_address->DeviceType() == GetTargetDeviceAddressType()) {
+
+        if (output_address->ptr_ == nullptr) {
+          mem_manager_->MallocMemFromMemPool(output_address, index);
+        }
+
         AnfAlgo::SetOutputAddr(output_address, index, item.get());
         continue;
       }
@@ -213,6 +238,12 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel) {
 
   for (size_t i = 0; i < output_sizes.size(); ++i) {
     if (AnfAlgo::OutputAddrExist(kernel, i)) {
+      auto address = AnfAlgo::GetMutableOutputAddr(kernel, i);
+      MS_EXCEPTION_IF_NULL(address);
+      if (address->ptr() == nullptr) {
+        MS_EXCEPTION_IF_NULL(mem_manager_);
+        mem_manager_->MallocMemFromMemPool(address, address->size());
+      }
       continue;
     }
     if (AnfAlgo::GetCNodeName(kernel) == kApplyMomentumOpName) {
@@ -759,6 +790,12 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(value_node);
     if (NodeOutputDeviceAddressExist(value_node, 0)) {
       MS_LOG(DEBUG) << "value_node[" << value_node->DebugString() << "] address already exist";
+
+      auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
+      if (device_address->ptr_ == nullptr) {
+        mem_manager_->MallocMemFromMemPool(device_address, device_address->size_);
+      }
+
       continue;
     }
     auto &node_value = value_node->value();
