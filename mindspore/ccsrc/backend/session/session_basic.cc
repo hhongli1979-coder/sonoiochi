@@ -52,6 +52,7 @@
 #include "abstract/abstract_value.h"
 #endif
 #include "backend/session/session_factory.h"
+#include "backend/session/executor/launch_executor.h"
 
 namespace mindspore {
 namespace session {
@@ -2181,6 +2182,9 @@ void SessionBasic::RunGraphImpl(const GraphId &graph_id, const std::vector<tenso
 void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                      VectorRef *outputs) {
   MS_LOG(INFO) << "Start!";
+  executor::ExecutorManager::GetInstance().WaitAllTaskFinish();
+  MS_LOG(INFO) << "WaitAllTaskFinish";
+
   auto kernel_graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::map<AnfNodePtr, size_t> parameter_index;

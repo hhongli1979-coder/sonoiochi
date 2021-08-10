@@ -663,7 +663,7 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   // init runtime resource
   InitRuntimeResource();
   // build kernel
-  RunOpAdjustKernel(graph);
+  RunOpAdjustKernelOrigin(graph, nullptr);
   BuildKernel(graph);
   run_op_graphs_[graph_info] = graph;
 }
@@ -750,6 +750,45 @@ void AscendSession::RunOpImplAsync(size_t unique_build_id, const GraphInfo &grap
 
   RunOpMemoryClear(graph.get());
   MS_LOG(INFO) << "RunOpImplAsync end";
+}
+
+void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+                              std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                              const std::vector<int64_t> &tensors_mask) {
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  EraseValueNodeTensor(tensors_mask, input_tensors);
+
+  // wait for allreduce
+  for (auto &tensor : *input_tensors) {
+    if (tensor->NeedWaitDevice()) {
+      tensor->WaitDevice();
+    }
+  }
+  // Run op
+  auto graph = run_op_graphs_[graph_info];
+  MS_EXCEPTION_IF_NULL(graph);
+  // malloc mem
+  RunOpRemoveNopNode(graph);
+  RunOpMemoryAlloc(*input_tensors, graph.get());
+  RunOpGenKernelEvent(graph.get());
+  // Build dynamic kernel
+  if (op_run_info->is_dynamic_shape) {
+    BuildDynamicKernel(graph);
+  }
+  // load input data to device
+  LoadInputData(graph, *input_tensors);
+  // run op
+  Execute(graph, false);
+  // get output
+  std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
+  UpdateOutputs(graph, outputs, *input_tensors, &tensor_to_node);
+  // update output abstract of dynamic op to op_run_info
+  if (op_run_info->is_dynamic_shape) {
+    UpdateOutputAbstract(graph, op_run_info);
+  }
+  RunOpMemoryClear(graph.get());
 }
 
 void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
@@ -926,27 +965,27 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
   InitRuntimeResource();
-  kernel::BuildContext build_context;
+  // kernel::BuildContext build_context;
   // Compile all kernels parallel
-  BuildKernel(kernels, &build_context);
+  BuildKernel(kernels, nullptr);
   // Some new kernel may be added after KernelBuildPreprocess, so collect and build kernels again
   kernels.clear();
 
-  // wait for BuildKernel Finish
-  WaitForBuildTaskFinish(build_context);
-  build_context.ClearTaskIds();
-  // BuildKernel Finish
+//  // wait for BuildKernel Finish
+//  WaitForBuildTaskFinish(build_context);
+//  build_context.ClearTaskIds();
+//  // BuildKernel Finish
 
   for (const auto &graph_item : single_op_graphs) {
     device::ascend::KernelBuildPreprocess(graph_item.first.get());
     const auto &execution_order = graph_item.first->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
-  BuildKernel(kernels, &build_context);
+  BuildKernel(kernels, nullptr);
 
-  // Wait for BuildKernel Finish
-  WaitForBuildTaskFinish(build_context);
-  build_context.ClearTaskIds();
+//  // Wait for BuildKernel Finish
+//  WaitForBuildTaskFinish(build_context);
+//  build_context.ClearTaskIds();
 
   // Record single op graphs in run_op_graphs_ so that these graphs can be reused in BuildOpImpl
   for (const auto &graph_item : single_op_graphs) {
@@ -1050,6 +1089,17 @@ void AscendSession::AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_grap
   if (save_graphs) {
     DumpIR("after_adjust_kernel.ir", kernel_graph);
   }
+  MS_LOG(INFO) << "Finish!";
+}
+
+void AscendSession::RunOpAdjustKernelOrigin(const std::shared_ptr<KernelGraph> &kernel_graph,
+                                            kernel::BuildContext *build_context) const {
+  MS_LOG(INFO) << "Start!";
+  RunOpHideNopNode(kernel_graph);
+  // Insert CLearZero op
+  // prepare for next step from json get atomic info
+  BuildKernel(kernel_graph, nullptr);
+  device::ascend::KernelBuildPreprocess(kernel_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
 
