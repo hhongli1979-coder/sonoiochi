@@ -1574,6 +1574,7 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
     }
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(address);
+    tensor->SetMemoryBlock(address->GetMemoryBlock());
     tensor->SetNeedWait(false);
   }
 }

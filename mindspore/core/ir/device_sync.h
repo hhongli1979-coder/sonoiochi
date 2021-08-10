@@ -27,6 +27,26 @@
 using std::string;
 
 namespace mindspore {
+class MemoryBlock {
+ public:
+  explicit MemoryBlock(void *ptr, size_t size, bool from_mem_pool = false)
+    : ptr_(ptr), size_(size), from_mem_pool_(from_mem_pool) {}
+  // Release memory to memory pool.
+  virtual ~MemoryBlock() = default;
+
+  void *ptr() const { return ptr_; }
+  size_t size() const { return size_; }
+  bool from_mem_pool() const { return from_mem_pool_; }
+  void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
+  void set_ptr(void *ptr) { ptr_ = ptr; }
+
+ protected:
+  void *ptr_;
+  // TODO: remove
+  size_t size_;
+  bool from_mem_pool_;
+};
+
 // Interface for data synchornize between device and host.
 class DeviceSync {
  public:

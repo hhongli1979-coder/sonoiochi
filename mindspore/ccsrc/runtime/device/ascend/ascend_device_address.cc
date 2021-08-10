@@ -430,19 +430,28 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
   return sync_ok;
 }
 
-void AscendDeviceAddress::ClearDeviceMemory() {
-  if (ptr_ == nullptr) {
-    return;
-  }
+AscendMemoryBlock::~AscendMemoryBlock() {
   if (from_mem_pool_) {
-    if (communication_ptr_ != nullptr) {
-      AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr_);
-      communication_ptr_ = nullptr;
-    } else {
-      AscendMemoryPool::GetInstance().FreeTensorMem(ptr_);
-    }
-    ptr_ = nullptr;
+    AscendMemoryPool::GetInstance().FreeTensorMem(ptr_);
   }
+}
+
+void AscendDeviceAddress::ClearDeviceMemory() {
+  memory_block_ = nullptr;
+  communication_memory_block_ = nullptr;
+  ptr_ = nullptr;
+//  if (ptr_ == nullptr) {
+//    return;
+//  }
+//  if (from_mem_pool_) {
+//    if (communication_ptr_ != nullptr) {
+//      AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr_);
+//      communication_ptr_ = nullptr;
+//    } else {
+//      AscendMemoryPool::GetInstance().FreeTensorMem(ptr_);
+//    }
+//    ptr_ = nullptr;
+//  }
 }
 
 AscendDeviceAddress::~AscendDeviceAddress() {
@@ -482,10 +491,6 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
   }
 
   return ret;
-}
-
-AscendMemoryBlock::~AscendMemoryBlock() {
-  
 }
 
 #ifdef ENABLE_DEBUGGER

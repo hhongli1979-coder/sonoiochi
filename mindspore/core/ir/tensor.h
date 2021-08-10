@@ -341,6 +341,7 @@ class Tensor : public MetaTensor {
   }
 
   void SetDeviceEvent(const std::shared_ptr<DeviceEvent> &device_event) { device_event_ = device_event; }
+  void SetMemoryBlock(const std::shared_ptr<MemoryBlock> &memory_block) { memory_block_ = memory_block; }
 
   void WaitDevice() {
     if (device_event_ != nullptr) {
@@ -387,6 +388,7 @@ class Tensor : public MetaTensor {
   std::string padding_type_{""};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
+  std::shared_ptr<MemoryBlock> memory_block_{nullptr};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
