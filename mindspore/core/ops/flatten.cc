@@ -30,7 +30,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto prod = 1;
   int64_t size = x_shape.size();
   for (int64_t i = 1; i < size; i++) {
-    prod = prod * x_shape[i];
+    prod = prod * static_cast<int64_t>(x_shape[i]);
   }
   std::vector<int64_t> out_shape = {x_shape[0], prod};
   return std::make_shared<abstract::Shape>(out_shape);
