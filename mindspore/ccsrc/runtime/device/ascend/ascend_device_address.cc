@@ -484,6 +484,10 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
   return ret;
 }
 
+AscendMemoryBlock::~AscendMemoryBlock() {
+  
+}
+
 #ifdef ENABLE_DEBUGGER
 bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &,
                                         const ShapeVector &host_shape, TypeId host_type, size_t slot,

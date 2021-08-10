@@ -33,6 +33,13 @@ class Debugger;
 namespace device {
 class LaunchKernel;
 namespace ascend {
+
+class AscendMemoryBlock : public MemoryBlock {
+  public:
+   AscendMemoryBlock(void *ptr, size_t size) : MemoryBlock(ptr, size) {}
+   ~AscendMemoryBlock() override;
+};
+
 class AscendDeviceAddress : public DeviceAddress {
  public:
   explicit AscendDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}

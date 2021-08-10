@@ -61,6 +61,17 @@ static const std::map<DeviceAddressType, std::string> kDeviceTypeToName = {{Devi
                                                                            {DeviceAddressType::kCPU, "CPU"},
                                                                            {DeviceAddressType::kGPU, "GPU"}};
 
+class MemoryBlock {
+ public:
+  explicit MemoryBlock(void *ptr, size_t size) : ptr_(ptr), size_(size) {}
+  // Release memory to memory pool.
+  virtual ~MemoryBlock() = 0;
+
+ private:
+  void *ptr_;
+  size_t size_;
+};
+
 class DeviceAddress : public mindspore::DeviceSync {
  public:
   explicit DeviceAddress(void *ptr, size_t size) : ptr_(ptr), size_(size) {}
