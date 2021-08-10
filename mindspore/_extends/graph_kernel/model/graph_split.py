@@ -804,6 +804,16 @@ class GraphSplitGpu(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
+        def _gather(dom):
+            if dom.dom_op().prim != "Gather" or len(dom.ops) != 1:
+                return None
+            layout_ops = {"Gather"}
+            fused = []
+            for a, _ in dom.out_relations.items():
+                if (a.pattern <= PrimLib.BROADCAST or a.dom_op().prim in layout_ops) and dom.check_acyclic(a):
+                    return [a], False
+            return None
+
         def _fuse_loop():
             changed = True
             while changed:
@@ -814,6 +824,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                 changed = self.fuse(_reduce_width) or changed
                 changed = self.fuse(_broadcast_depth) or changed
                 changed = self.fuse(_broadcast_width) or changed
+                changed = self.fuse(_gather) or changed
                 if use_poly_reduce:
                     changed = self.fuse(_reduce_output) or changed
                     if enable_stitch_fusion:

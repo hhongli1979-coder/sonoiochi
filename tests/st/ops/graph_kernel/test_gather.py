@@ -27,7 +27,8 @@ class Net(nn.Cell):
         self.axis = axis
 
     def construct(self, x, ind):
-        return self.gather(x, ind, self.axis)
+        y = self.gather(x, ind, self.axis)
+        return self.gather(y, ind, self.axis)
 
 
 def get_output(x, ind, axis, enable_graph_kernel=False):
