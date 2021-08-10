@@ -16,19 +16,25 @@
 PanguAlpha train script
 """
 
+import datetime
+import glob
 import os
 import math
+import time
+
 from mindspore import context
 from mindspore.train.model import Model
 import mindspore.communication.management as D
 from mindspore.context import ParallelMode
 import mindspore.nn as nn
-from mindspore.train.callback import TimeMonitor
+from mindspore.train.callback import TimeMonitor, Callback
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 import mindspore.common.dtype as mstype
 from mindspore.parallel import set_algo_parameters
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell
+from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
+
 from src.adam import AdamWeightDecayOp
 from src.dataset import create_dataset
 from src.pangu_alpha import PanguAlpha, PanguAlphaWithLoss, CrossEntropyLoss
@@ -69,6 +75,9 @@ def run_train(args_opt):
     r"""
     The main training process.
     """
+    # Set hccl connect time
+    os.environ['HCCL_CONNECT_TIMEOUT'] = "6000"
+
     # Set execution mode
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, variable_memory_max_size="31GB")
     # Set parallel context
@@ -81,7 +90,7 @@ def run_train(args_opt):
         context.set_auto_parallel_context(
             parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, gradients_mean=False,
             full_batch=bool(args_opt.full_batch), strategy_ckpt_load_file=args_opt.strategy_load_ckpt_path,
-            enable_parallel_optimizer=bool(args_opt.optimizer_shard))
+            enable_parallel_optimizer=bool(args_opt.optimizer_shard), strategy_ckpt_save_file="strategy.ckpt")
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
     else:
@@ -144,6 +153,7 @@ def run_train(args_opt):
     pangu_alpha_with_grads = PanguAlphaTrainOneStepWithLossScaleCell(
         pangu_alpha_with_loss, optimizer=optimizer, scale_update_cell=update_cell, enable_global_norm=True,
         config=config)
+
     if args_opt.train_and_eval_mode:
         ds_eval = create_dataset(config.batch_size, data_path=eval_cache_url,
                                  data_start_index=0, eod_reset=config.eod_reset, full_batch=bool(args_opt.full_batch),
@@ -155,6 +165,35 @@ def run_train(args_opt):
         callback.append(EvalCallBack(model, ds_eval, ppl_metric))
     else:
         model = Model(pangu_alpha_with_grads)
+
+    ckpt_name = 'pangu'
+    has_trained_epoch = 0
+    has_trained_step = 0
+    if args_opt.pre_trained:
+        from mindspore.train.serialization import load_distributed_checkpoint
+        strategy = model.infer_train_layout(train_dataset=ds, sink_size=callback_size)
+        print("======start load_distributed checkpoint", flush=True)
+        # For 2.6B and 13B models, the number of ckpt files is 512.
+        if os.path.isdir(args_opt.pre_trained):
+            ckpt_pattern = os.path.join(args_opt.save_checkpoint_path,
+                                        ckpt_name + str(rank) + "*.ckpt")
+            ckpt_files = glob.glob(ckpt_pattern)
+            if not ckpt_files:
+                print(f"There is no ckpt file in {args_opt.load_ckpt_path}, "
+                               f"pre_trained is unsupported.")
+            else:
+                ckpt_files.sort(key=os.path.getmtime, reverse=True)
+                first_ckpt_file = ckpt_files[0]
+                ckpt_step = first_ckpt_file.split("-").split("_")[0]
+                ckpt_sink_size = first_ckpt_file.split("_").split("_")[-1]
+                ckpt_file_list = [os.path.join(args_opt.save_checkpoint_path, f"{ckpt_name}_{ckpt_rank}-{ckpt_step}_{ckpt_sink_size}.ckpt") for ckpt_rank in
+                                  range(device_num)]
+                print(f"Loading from path {ckpt_file_list[0]}", flush=True)
+                # Load checkpoint files
+                load_distributed_checkpoint(model.train_network, ckpt_file_list, strategy)
+        else:
+            print(f"please check {args_opt.pre_trained} value.")
+
     if args_opt.incremental_training:
         from mindspore.train.serialization import load_distributed_checkpoint
         strategy = model.infer_train_layout(train_dataset=ds, sink_size=args_opt.sink_size)
@@ -164,6 +203,20 @@ def run_train(args_opt):
                           range(0, 512)]
         print(f"Loading from path {ckpt_file_list[0]}", flush=True)
         load_distributed_checkpoint(model.train_network, ckpt_file_list, strategy)
+
+    if args_opt.save_checkpoint:
+        ckpt_config = CheckpointConfig(save_checkpoint_steps=args_opt.keep_checkpoint_max,
+                                   keep_checkpoint_max=args_opt.keep_checkpoint_max,
+                                   integrated_save=False,
+                                   append_info=["epoch_num", "step_num"]
+                                   )
+
+
+        ckpoint_cb = ModelCheckpoint(prefix=ckpt_name + "_" + str(rank),
+                                     directory=args_opt.save_checkpoint_path,
+                                     config=ckpt_config)
+        callback.append(ckpoint_cb)
+
     print("Dataset size: {}, actual_epoch_num: {}".format(ds.get_dataset_size(), actual_epoch_num), flush=True)
     model.train(actual_epoch_num, ds, callbacks=callback, sink_size=args_opt.sink_size, dataset_sink_mode=True)
 
@@ -171,6 +224,9 @@ def run_train_pipeline(args_opt):
     r"""
     The main training process in pipeline.
     """
+    # Set hccl connect time
+    os.environ['HCCL_CONNECT_TIMEOUT'] = "6000"
+
     context.set_context(save_graphs=False, mode=context.GRAPH_MODE, device_target=args_opt.device_target)
     context.set_context(variable_memory_max_size="31GB")
     if args_opt.distribute == "true":
