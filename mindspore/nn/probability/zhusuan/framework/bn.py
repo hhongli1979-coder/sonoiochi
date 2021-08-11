@@ -23,18 +23,12 @@ from mindspore.ops import operations as P
 
 class BayesianNet(nn.Cell):
     """
-<<<<<<< HEAD
-        Each network in Zhusuan is a BayesianNet, which consists of a set of 'stochastic nodes'.
-        Since the current mindspore version does not support storage in __init__(), the nodes
-        must be set as input in related functions.
-=======
     Each network in Zhusuan is a BayesianNet, which consists of a set of 'stochastic nodes'.
     Since the current mindspore version does not support storage in __init__(), the nodes
     must be set as input in related functions.
 
     Supported Platforms:
         ``GPU``
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
     """
 
     def __init__(self):
@@ -46,9 +40,6 @@ class BayesianNet(nn.Cell):
         self.support_non_tensor_inputs = True
 
     def bernoulli(self, name, probs, sample_shape, observed, nodes):
-<<<<<<< HEAD
-        """ Bernoulli distribution wrapper """
-=======
         """ 
         Bernoulli distribution wrappered stochastic node.
 
@@ -70,7 +61,6 @@ class BayesianNet(nn.Cell):
         """
         if not type(name)  == str:
             raise TypeError("the name should be a string")
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
 
         if name in observed:
             node = observed[name]
@@ -81,9 +71,6 @@ class BayesianNet(nn.Cell):
         return nodes, nodes.keys()
 
     def normal(self, name, mean, sd, sample_shape, observed, nodes, reparameterize=True):
-<<<<<<< HEAD
-        """ Normal distribution wrapper """
-=======
         """ 
         Normal distribution wrappered stochastic node.
 
@@ -108,7 +95,6 @@ class BayesianNet(nn.Cell):
 
         if not type(name)  == str:
             raise TypeError("the name should be a string")
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
 
         if name in observed:
             node = observed[name]
@@ -129,10 +115,6 @@ class BayesianNet(nn.Cell):
         """
         Currently the BayesianNet supports any number of variables, which are storaged
         in the `nodes` dict.
-<<<<<<< HEAD
-        Args:
-            observed: Dict type. The data sample, observation.
-=======
 
         Args:
             observed (Dict<str,Tensor>): The data sample and observations. The related stochastic nodes 
@@ -140,6 +122,5 @@ class BayesianNet(nn.Cell):
 
         Returns:
             (Dict<str, <Tensor, Tensor>>, str[]): Stochastic nodes and keys constructed in the net flow.
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
         """
         raise NotImplementedError

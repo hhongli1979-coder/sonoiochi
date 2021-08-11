@@ -59,8 +59,6 @@ class ELBO(nn.Cell):
         self.support_non_tensor_inputs = True
 
     def log_joint(self, nodes):
-<<<<<<< HEAD
-=======
         """
            compute the log joint likelihood of the samples in give stochastic nodes.
 
@@ -70,7 +68,6 @@ class ELBO(nn.Cell):
            Returns:
                (Tensor): the log joint likelihood.
         """
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
         log_joint_ = 0.
         for node in nodes.keys():
             _, logp = nodes[node]
@@ -80,7 +77,6 @@ class ELBO(nn.Cell):
 
     def construct(self, observed, reduce_mean=True):
         nodes_q, _ = self.variational(observed)
-<<<<<<< HEAD
 
         g_observed = {}
         for v_name in nodes_q.keys():
@@ -88,15 +84,6 @@ class ELBO(nn.Cell):
         for x_name in observed.keys():
             g_observed[x_name] = observed[x_name]
 
-=======
-
-        g_observed = {}
-        for v_name in nodes_q.keys():
-            g_observed[v_name] = nodes_q[v_name][0]
-        for x_name in observed.keys():
-            g_observed[x_name] = observed[x_name]
-
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
         nodes_p, _ = self.generator(g_observed)
 
         logpxz = self.log_joint(nodes_p)

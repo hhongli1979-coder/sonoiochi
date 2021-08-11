@@ -14,13 +14,7 @@
 # ============================================================================
 """ Zhusuan package: a probalistic programming library  """
 
-<<<<<<< HEAD
-from .framework import *
-from .variational import *
-from .evaluation import *
-=======
 from .framework import BayesianNet
 from .variational import ELBO
 from .evaluation import is_loglikelihood
->>>>>>> 7a159aea044a82ebc23544ceac6f29918f54a7d5
 from .toolkit import *
