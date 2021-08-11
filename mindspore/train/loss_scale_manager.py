@@ -127,7 +127,7 @@ class DynamicLossScaleManager(LossScaleManager):
                  scale_factor=2,
                  scale_window=2000):
         if init_loss_scale < 1.0:
-            raise ValueError("Loss scale value should be > 1")
+            raise ValueError("Loss scale value should be >= 1")
         self.loss_scale = init_loss_scale
         validator.check_positive_int(scale_window, "scale_window", self.__class__.__name__)
         self.scale_window = scale_window
