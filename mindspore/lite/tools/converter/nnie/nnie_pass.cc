@@ -1283,11 +1283,13 @@ bool NnieDumpGraph::Run(const FuncGraphPtr &func_graph) {
   }
   return true;
 }
+}  // namespace opt
 
-REG_PASS(NnieDumpGraph, NnieDumpGraph)
-REG_PASS(NniePass, NniePass)
+namespace lite {
+REG_PASS(NnieDumpGraph, opt::NnieDumpGraph)
+REG_PASS(NniePass, opt::NniePass)
 std::vector<std::string> schedule_pipe = {"NnieDumpGraph",         "ToNCHWFormat", "DeleteRedundantTranspose",
                                           "DecreaseTransposeAlgo", "NniePass",     "ToNHWCFormat"};
 REG_SCHEDULED_PASS(POSITION_BEGIN, schedule_pipe)
-}  // namespace opt
+}  // namespace lite
 }  // namespace mindspore
