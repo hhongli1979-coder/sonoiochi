@@ -77,6 +77,7 @@ using PrimitivePtr = std::shared_ptr<Primitive>;
 class PrimitiveHasher;
 class PrimitiveEqual;
 using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
+using PrimitiveWeakPtr = std::weak_ptr<Primitive>;
 
 class BaseRef;
 

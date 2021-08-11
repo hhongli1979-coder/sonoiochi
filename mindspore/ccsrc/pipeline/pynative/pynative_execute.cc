@@ -55,6 +55,7 @@
 #include "pipeline/jit/resource.h"
 #include "pipeline/pynative/base.h"
 #include "backend/session/session_factory.h"
+#include "backend/session/pynative_task_manager.h"
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -311,69 +312,6 @@ void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
   MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result " << op_exec_info->abstract->ToString();
 }
 
-void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<tensor::TensorPtr> &input_tensors,
-                          const std::vector<int64_t> &tensors_mask, std::string *graph_info_key) {
-  MS_EXCEPTION_IF_NULL(op_exec_info);
-  MS_EXCEPTION_IF_NULL(graph_info_key);
-  auto &graph_info = *graph_info_key;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  std::ostringstream buf;
-  buf << op_exec_info->op_name;
-  bool has_const_input = false;
-  for (size_t index = 0; index < input_tensors.size(); ++index) {
-    MS_EXCEPTION_IF_NULL(input_tensors[index]);
-    buf << input_tensors[index]->shape();
-    buf << input_tensors[index]->data_type();
-    buf << input_tensors[index]->padding_type();
-    // In the case of the same shape, but dtype and format are inconsistent
-    auto tensor_addr = input_tensors[index]->device_address();
-    if (tensor_addr != nullptr) {
-      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
-      MS_EXCEPTION_IF_NULL(p_address);
-      buf << p_address->type_id();
-      buf << p_address->format();
-    }
-    // For constant input
-    if (tensors_mask[index] == kValueNodeTensorMask) {
-      has_const_input = true;
-      auto dtype = input_tensors[index]->Dtype();
-      MS_EXCEPTION_IF_NULL(dtype);
-      if (dtype->type_id() == kNumberTypeInt64) {
-        buf << *reinterpret_cast<int *>(input_tensors[index]->data_c());
-      } else if (dtype->type_id() == kNumberTypeFloat32 || dtype->type_id() == kNumberTypeFloat16) {
-        buf << *reinterpret_cast<float *>(input_tensors[index]->data_c());
-      } else {
-        MS_LOG(EXCEPTION) << "The dtype of the constant input is not int64 or float32!";
-      }
-    }
-    buf << "_";
-  }
-  // The value of the attribute affects the operator selection
-  const auto &op_prim = op_exec_info->py_primitive;
-  MS_EXCEPTION_IF_NULL(op_prim);
-  const auto &attr_map = op_prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(),
-                      [&buf](const auto &element) { buf << element.second->ToString(); });
-
-  // Constant input affects output, operators like DropoutGenMask whose output is related to values of input when input
-  // shapes are the same but values are different
-  if (has_const_input) {
-    buf << "_";
-    auto abstr = op_exec_info->abstract;
-    MS_EXCEPTION_IF_NULL(abstr);
-    auto build_shape = abstr->BuildShape();
-    MS_EXCEPTION_IF_NULL(build_shape);
-    buf << build_shape->ToString();
-    auto build_type = abstr->BuildType();
-    MS_EXCEPTION_IF_NULL(build_type);
-    buf << build_type->type_id();
-  }
-  graph_info = buf.str();
-}
-
 py::list FilterTensorArgs(const py::args &args, bool has_sens = false) {
   size_t size = args.size();
   if (size == 0 && has_sens) {
@@ -393,7 +331,7 @@ py::list FilterTensorArgs(const py::args &args, bool has_sens = false) {
 }
 
 bool RunOpConvertConstInputToAttr(const py::object &input_object, size_t input_index, const PrimitivePtr &op_prim,
-                                  const std::unordered_set<size_t> &input_attrs) {
+                                  const std::unordered_set<size_t> &input_attrs, size_t *input_hash_value) {
   MS_EXCEPTION_IF_NULL(op_prim);
   const auto &input_names_value = op_prim->GetAttr(kAttrInputNames);
   if (input_names_value == nullptr) {
@@ -406,6 +344,14 @@ bool RunOpConvertConstInputToAttr(const py::object &input_object, size_t input_i
 
   if (input_attrs.find(input_index) != input_attrs.end()) {
     const auto &value = PyObjToValue(input_object);
+    *input_hash_value = hash_combine(*input_hash_value, value->hash());
+    if (value->isa<ValueTuple>() || value->isa<ValueList>()) {
+      const auto v_seque = value->cast<ValueSequeuePtr>();
+      for (const auto &t : v_seque->value()) {
+        *input_hash_value = hash_combine(*input_hash_value, t->hash());
+      }
+    }
+    MS_EXCEPTION_IF_NULL(value);
     auto input_name = input_names_vec[input_index];
     op_prim->AddAttr(input_name, value);
     return true;
@@ -501,7 +447,7 @@ void ConvertPyObjectToTensor(const py::object &input_object, const PrimitivePtr 
 }
 
 void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t> *tensors_mask,
-                          std::vector<tensor::TensorPtr> *input_tensors) {
+                          std::vector<tensor::TensorPtr> *input_tensors, size_t *input_hash_value) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(tensors_mask);
   MS_EXCEPTION_IF_NULL(input_tensors);
@@ -545,8 +491,8 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   }
   for (size_t index = 0; index < input_num; ++index) {
     // convert const input to attr
-    if (reg_exist &&
-        RunOpConvertConstInputToAttr(op_run_info->op_inputs[index], index, op_prim, reg.GetConstInputAttrInfo())) {
+    if (reg_exist && RunOpConvertConstInputToAttr(op_run_info->op_inputs[index], index, op_prim,
+                                                  reg.GetConstInputAttrInfo(), input_hash_value)) {
       continue;
     }
     // convert const and tuple input to tensor
@@ -811,6 +757,15 @@ py::object GetDstType(const TypeId &type_id) {
   MS_EXCEPTION_IF_NULL(value);
   return py::cast(value);
 }
+
+void GetInputArgsHashValue(const OpExecInfoPtr &op_exec_info, const abstract::AbstractBasePtrList &args_spec_list) {
+  size_t hash_value = op_exec_info->py_primitive->Hash();
+  for (const auto &t : args_spec_list) {
+    MS_EXCEPTION_IF_NULL(t);
+    hash_value = hash_combine(hash_value, t->hash());
+  }
+  op_exec_info->input_args_hash_value = hash_value;
+}
 }  // namespace
 
 py::object RealRunOp(const py::args &args) {
@@ -1066,7 +1021,8 @@ void ForwardExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
   auto prim = op_exec_info->py_primitive;
   MS_EXCEPTION_IF_NULL(prim);
 
-  AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
+  GetInputArgsHashValue(op_exec_info, args_spec_list);
+  AbsCacheKey key{op_exec_info->input_args_hash_value, prim->id(), prim};
   auto temp = prim_abs_list_.find(key);
   if (temp != prim_abs_list_.end()) {
     MS_LOG(DEBUG) << "Match prim input args " << op_name << mindspore::ToString(args_spec_list);
@@ -1120,7 +1076,7 @@ void ForwardExecutor::GetOpOutput(const OpExecInfoPtr &op_exec_info,
 
   // Add output abstract info into cache, the const value needs to infer evert step
   if (grad()->enable_op_cache() && !prim_cache_hit && !op_exec_info->is_dynamic_shape) {
-    AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
+    AbsCacheKey key{op_exec_info->input_args_hash_value, prim->id(), prim};
     auto &out = prim_abs_list_[key];
     out[args_spec_list].abs = op_exec_info->abstract;
     out[args_spec_list].attrs = prim->evaluate_added_attrs();
@@ -2008,33 +1964,23 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
 
   std::vector<tensor::TensorPtr> input_tensors;
   std::vector<int64_t> tensors_mask;
-  std::string graph_info;
-  ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
+  size_t input_hash_value = 0;
+  ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors, &input_hash_value);
   ConvertAttrToUnifyMindIR(op_exec_info);
-  // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_exec_info, input_tensors, tensors_mask, &graph_info);
 #if defined(__APPLE__)
-  session::OpRunInfo op_run_info = {op_exec_info->op_name,
-                                    op_exec_info->py_primitive,
-                                    op_exec_info->abstract,
-                                    op_exec_info->is_dynamic_shape,
-                                    op_exec_info->is_mixed_precision_cast,
-                                    op_exec_info->lazy_build,
-                                    op_exec_info->next_op_name,
-                                    static_cast<int>(op_exec_info->next_input_index)};
+  auto op_run_info = std::make_shared<session::OpRunInfo>(
+    op_exec_info->op_name, op_exec_info->py_primitive, op_exec_info->abstract, op_exec_info->is_dynamic_shape,
+    op_exec_info->is_mixed_precision_cast, op_exec_info->next_op_name, static_cast<int>(op_exec_info->next_input_index),
+    input_hash_value);
 #else
-  session::OpRunInfo op_run_info = {op_exec_info->op_name,
-                                    op_exec_info->py_primitive,
-                                    op_exec_info->abstract,
-                                    op_exec_info->is_dynamic_shape,
-                                    op_exec_info->is_mixed_precision_cast,
-                                    op_exec_info->lazy_build,
-                                    op_exec_info->next_op_name,
-                                    op_exec_info->next_input_index};
+  auto op_run_info =
+    std::make_shared<session::OpRunInfo>(op_exec_info->op_name, op_exec_info->py_primitive, op_exec_info->abstract,
+                                         op_exec_info->is_dynamic_shape, op_exec_info->is_mixed_precision_cast,
+                                         op_exec_info->next_op_name, op_exec_info->next_input_index, input_hash_value);
 #endif
   VectorRef outputs;
   if (!ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    kSession->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
+    kSession->RunOp(op_run_info, &input_tensors, &outputs, tensors_mask);
   } else {
     if (mind_rt_backend == nullptr) {
       const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -2043,13 +1989,12 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
     }
 
     mindspore::ScopedLongRunning long_running;
-    const compile::ActorInfo &actor_info =
-      mind_rt_backend->CompileGraph(op_run_info, graph_info, &tensors_mask, &input_tensors);
-    mind_rt_backend->RunGraph(actor_info, &op_run_info, &tensors_mask, &input_tensors, &outputs);
+    const compile::ActorInfo &actor_info = mind_rt_backend->CompileGraph(op_run_info, &tensors_mask, &input_tensors);
+    mind_rt_backend->RunGraph(actor_info, op_run_info, &tensors_mask, &input_tensors, &outputs);
   }
 
   if (op_exec_info->is_dynamic_shape) {
-    op_exec_info->abstract = op_run_info.abstract;
+    op_exec_info->abstract = op_run_info->abstract;
   }
   auto result = BaseRefToPyData(outputs);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);

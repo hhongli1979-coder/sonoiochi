@@ -37,7 +37,7 @@ using session::GraphOutputInfo;
 using session::InputTensorInfo;
 using session::KernelGraph;
 using session::KernelWithIndex;
-using session::OpRunInfo;
+using session::OpRunInfoPtr;
 using tensor::TensorPtr;
 
 namespace runtime {
@@ -104,7 +104,7 @@ class GraphCompiler {
   GraphId CompileGraph(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
 
   // Construct single op kernel graph and compile the kernel graph in PyNative mode.
-  GraphId CompileGraph(const session::OpRunInfo &op_run_info, const GraphInfo &graph_info,
+  GraphId CompileGraph(const session::OpRunInfoPtr &op_run_info, const session::OpGraphCacheKey &key,
                        const std::vector<int64_t> *tensors_mask, std::vector<TensorPtr> *const input_tensors,
                        bool *single_op_cache_hit, const DeviceContext *device_context);
 
@@ -112,7 +112,7 @@ class GraphCompiler {
   KernelGraphPtr Fetch(GraphId graph_id) const;
 
   // Get graph by graph info, if not exist return nullptr, used in PyNative mode.
-  KernelGraphPtr Fetch(const GraphInfo &graph_info) const;
+  KernelGraphPtr Fetch(const session::OpGraphCacheKey &key) const;
 
   // The following four methods used in PyNative back propagation to split complete kernel graph to single
   // op graph, and these methods will be removed to class MindRTBackend after deleting session module.
@@ -135,8 +135,7 @@ class GraphCompiler {
                                           InputTensorInfo *const input_tensor_info, size_t input_index);
 
   // Get OpRunInfo and GraphInfo for single op compile and run.
-  void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
-                                      OpRunInfo *const run_info, GraphInfo *const graph_info);
+  void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const OpRunInfoPtr &construct_info);
 
   // Calculate ref count of PyNative back propagation operators.
   void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;
@@ -169,7 +168,7 @@ class GraphCompiler {
   void Summary(const std::vector<KernelGraphPtr> &graphs) const;
 
   // Remove single op kernel graph cache and output nodes cache.
-  void EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id);
+  void EraseSingleOpCache(const session::OpGraphCacheKey &key, const GraphId &graph_id);
 
  private:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);
@@ -182,7 +181,7 @@ class GraphCompiler {
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
   // Single op kernel graph cache for PyNative mode.
-  std::unordered_map<GraphInfo, KernelGraphPtr> run_op_graphs_;
+  session::OpGraphCache run_op_graphs_;
   // Single op kernel graph output nodes cache for PyNative mode.
   std::unordered_map<GraphId, std::vector<KernelWithIndex>> run_op_graph_output_nodes_;
 

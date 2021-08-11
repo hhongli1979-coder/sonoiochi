@@ -157,7 +157,7 @@ void RunGraphTask::Run() {
 
 void RunOpTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
+  session_->RunOpImpl(op_run_info_, input_tensors_, &outputs_, tensors_mask_);
 }
 
 void RunOpsInGraphTask::Run() {
@@ -424,7 +424,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   RunTask(task, false);
 }
 
-void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
+void Executor::RunOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info,
                      std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                      const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(session);
@@ -443,16 +443,15 @@ void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const Gr
       // Release GIL before calling into (potentially long-running) C++ code
       if (Py_IsInitialized()) {
         py::gil_scoped_release release;
-        session->RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
+        session->RunOpImpl(op_run_info, input_tensors, outputs, tensors_mask);
       } else {
-        session->RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
+        session->RunOpImpl(op_run_info, input_tensors, outputs, tensors_mask);
       }
     }
   } else {
     auto task = std::make_shared<RunOpTask>();
     task->session_ = session;
     task->op_run_info_ = op_run_info;
-    task->graph_info_ = graph_info;
     task->input_tensors_ = input_tensors;
     task->tensors_mask_ = tensors_mask;
     for (auto &tensor : *input_tensors) {

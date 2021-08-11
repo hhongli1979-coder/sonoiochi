@@ -635,10 +635,10 @@ void AscendSession::RunOpHardwareOptimize(const std::shared_ptr<session::KernelG
   MS_LOG(INFO) << "HardwareOptimize Finish";
 }
 
-KernelGraphPtr AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+KernelGraphPtr AscendSession::BuildOpImpl(const OpRunInfoPtr &op_run_info, const OpGraphCacheKey &key,
                                           const std::vector<tensor::TensorPtr> &input_tensors,
                                           const std::vector<int64_t> &tensors_mask) {
-  auto it = run_op_graphs_.find(graph_info);
+  auto it = run_op_graphs_.find(key);
   if (it != run_op_graphs_.end()) {
     return it->second;
   }
@@ -652,7 +652,7 @@ KernelGraphPtr AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const Gr
   BuildKernel(graph);
   auto enable_op_graph_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_op_graph_cache) {
-    run_op_graphs_[graph_info] = graph;
+    run_op_graphs_[key] = graph;
   }
   return graph;
 }
@@ -757,22 +757,25 @@ void StoreCNodePrimitive(const KernelGraphPtr &graph) {
   }
 }
 
-KernelGraphPtr AscendSession::CreateKernelGraph(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+KernelGraphPtr AscendSession::CreateKernelGraph(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                                                 std::vector<tensor::TensorPtr> *input_tensors,
                                                 const std::vector<int64_t> &tensors_mask, bool cache_miss) {
   auto &task_manager = PynativeTaskManager::GetInstance();
   KernelGraphPtr graph = nullptr;
   if (cache_miss) {
-    graph = PreBuildOp(*op_run_info, *input_tensors, tensors_mask);
+    graph = PreBuildOp(op_run_info, *input_tensors, tensors_mask);
     MS_EXCEPTION_IF_NULL(graph);
     InitRuntimeResource();
-    run_op_graphs_[graph_info] = graph;
+    auto enable_op_graph_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
+    if (enable_op_graph_cache) {
+      run_op_graphs_[key] = graph;
+    }
   } else {
     if (!task_manager.QueueEmpty()) {
-      graph = PreBuildOp(*op_run_info, *input_tensors, tensors_mask);
+      graph = PreBuildOp(op_run_info, *input_tensors, tensors_mask);
       InitRuntimeResource();
     } else {
-      graph = run_op_graphs_[graph_info];
+      graph = run_op_graphs_[key];
     }
   }
   return graph;
@@ -785,21 +788,27 @@ bool AscendSession::DisableLazyBuild(const OpRunInfo &op_run_info) {
          op_run_info.is_dynamic_shape || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
 }
 
-void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
-                              std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                              const std::vector<int64_t> &tensors_mask) {
+void AscendSession::RunOpImpl(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                              VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {
+  MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
-  if (DisableLazyBuild(*op_run_info)) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  size_t hash_value = PynativeHashkey(op_run_info, op_run_info->abstract, *input_tensors, tensors_mask);
+  OpGraphCacheKey key{hash_value, op_run_info->abstract->BuildShape(), op_run_info->primitive->id(),
+                      op_run_info->primitive};
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode || op_run_info->is_dynamic_shape ||
+      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
     session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
-    RunOpImplOrigin(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
+    RunOpImplOrigin(key, op_run_info, input_tensors, outputs, tensors_mask);
     return;
   }
 
-  MS_EXCEPTION_IF_NULL(input_tensors);
-  bool cache_miss = run_op_graphs_.find(graph_info) == run_op_graphs_.end();
-  auto graph = CreateKernelGraph(graph_info, op_run_info, input_tensors, tensors_mask, cache_miss);
+  bool cache_miss = run_op_graphs_.find(key) == run_op_graphs_.end();
+  auto graph = CreateKernelGraph(key, op_run_info, input_tensors, tensors_mask, cache_miss);
   EraseValueNodeTensor(tensors_mask, input_tensors);
   MS_EXCEPTION_IF_NULL(graph);
+
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   PrepareForOutputTensor(graph, *input_tensors, &tensor_to_node, outputs);
 
@@ -808,7 +817,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
     // Cache match and there are no task in Queue. Just Launch immediately.
     LaunchFunc(graph, tensor_to_node, op_run_info->is_dynamic_shape, *input_tensors);
   } else {
-    auto run_op_context = std::make_shared<RunOpContext>(graph_info, op_run_info->is_dynamic_shape, graph, tensors_mask,
+    auto run_op_context = std::make_shared<RunOpContext>(key, op_run_info->is_dynamic_shape, graph, tensors_mask,
                                                          *input_tensors, tensor_to_node);
     task_manager.PushLaunchTask(std::make_shared<LaunchTask>(run_op_context));
 
@@ -828,13 +837,13 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   }
 }
 
-void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+void AscendSession::RunOpImplOrigin(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                                     std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                                     const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
-
+  const auto &graph = BuildOpImpl(op_run_info, key, *input_tensors, tensors_mask);
+  MS_EXCEPTION_IF_NULL(graph);
   EraseValueNodeTensor(tensors_mask, input_tensors);
 
   // wait for allreduce
@@ -843,7 +852,6 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
       tensor->WaitDevice();
     }
   }
-  // malloc mem
   RunOpRemoveNopNode(graph);
   RunOpMemoryAlloc(*input_tensors, graph.get());
   RunOpGenKernelEvent(graph.get());
@@ -866,7 +874,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   RunOpMemoryClear(graph.get());
 }
 
-KernelGraphPtr AscendSession::PreBuildOp(const OpRunInfo &op_run_info,
+KernelGraphPtr AscendSession::PreBuildOp(const OpRunInfoPtr &op_run_info,
                                          const std::vector<tensor::TensorPtr> &input_tensors,
                                          const std::vector<int64_t> &tensors_mask) {
   // Construct graph include one op
@@ -971,21 +979,24 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
   MS_EXCEPTION_IF_NULL(graph);
   std::map<KernelWithIndex, OutputTensorInfo> op_output_info;
   std::vector<CNodePtr> kernels;
-  std::unordered_map<KernelGraphPtr, GraphInfo> single_op_graphs;
+  std::unordered_map<KernelGraphPtr, OpGraphCacheKey> single_op_graphs;
   // Collect kernels need to be built in single op graphs
   for (const auto &kernel : graph->execution_order()) {
     // Generate fake input tensors, tensor masks and input kernel with index
     InputTensorInfo input_tensor_info;
     GetOpInputStubTensors(kernel, parameter_index, graph_inputs, op_output_info, &input_tensor_info);
     // Get OpRunInfo and GraphInfo
-    OpRunInfo op_run_info;
-    GetSingleOpRunInfo(kernel, &op_run_info);
-    if (op_run_info.is_dynamic_shape) {
-      MS_LOG(INFO) << "BuildOpsInGraph stop, op " << op_run_info.op_name << " is dynamic shape.";
+    OpRunInfoPtr op_run_info = std::make_shared<OpRunInfo>();
+    GetSingleOpRunInfo(kernel, op_run_info);
+    if (op_run_info->is_dynamic_shape) {
+      MS_LOG(INFO) << "BuildOpsInGraph stop, op " << op_run_info->op_name << " is dynamic shape.";
       break;
     }
-    const GraphInfo &graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
-    const auto &single_op_graph_iter = run_op_graphs_.find(graph_info);
+    size_t hash_value = PynativeHashkey(op_run_info, op_run_info->abstract, input_tensor_info.input_tensors,
+                                        input_tensor_info.input_tensors_mask);
+    OpGraphCacheKey key{hash_value, op_run_info->abstract->BuildShape(), op_run_info->primitive->id(),
+                        op_run_info->primitive};
+    const auto &single_op_graph_iter = run_op_graphs_.find(key);
     if (single_op_graph_iter != run_op_graphs_.end()) {
       // if graph of same single op exists, the output tensor of current op should be generated
       GenOpOutputStubTensor(single_op_graph_iter->second, kernel, cnode_refcount, &op_output_info);
@@ -997,8 +1008,12 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
     opt::HideNopNode(single_op_graph.get());
     // The graph info could have been changed in PreBuildOp
-    const GraphInfo &new_graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
-    single_op_graphs.emplace(single_op_graph, new_graph_info);
+    size_t new_hash_value = PynativeHashkey(op_run_info, op_run_info->abstract, input_tensor_info.input_tensors,
+                                            input_tensor_info.input_tensors_mask);
+    OpGraphCacheKey new_key{new_hash_value, op_run_info->abstract->BuildShape(), op_run_info->primitive->id(),
+                            op_run_info->primitive};
+
+    single_op_graphs.emplace(single_op_graph, new_key);
     const auto &execution_order = single_op_graph->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
   }
@@ -1020,7 +1035,7 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     if (enable_op_graph_cache) {
       run_op_graphs_[graph_item.second] = graph_item.first;
     }
-    MS_LOG(DEBUG) << "Pre build op finished, graph info: " << graph_item.second;
+    MS_LOG(DEBUG) << "Pre build op finished";
   }
   built_graph_id_.insert(graph_id);
 }

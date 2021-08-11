@@ -25,13 +25,14 @@
 #include <utility>
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/session_basic.h"
 
 namespace mindspore {
 namespace session {
 class RunOpContext {
  public:
-  RunOpContext(std::string graph_info, bool is_dynamic_shape, KernelGraphPtr graph, std::vector<int64_t> tensors_mask,
-               std::vector<tensor::TensorPtr> input_tensors,
+  RunOpContext(OpGraphCacheKey graph_info, bool is_dynamic_shape, KernelGraphPtr graph,
+               std::vector<int64_t> tensors_mask, std::vector<tensor::TensorPtr> input_tensors,
                std::map<tensor::TensorPtr, KernelWithIndex> tensor_to_node)
       : graph_info_(std::move(graph_info)),
         is_dynamic_shape_(is_dynamic_shape),
@@ -48,7 +49,7 @@ class RunOpContext {
   const std::map<tensor::TensorPtr, KernelWithIndex> &tensor_to_node() const { return tensor_to_node_; }
 
  private:
-  std::string graph_info_;
+  OpGraphCacheKey graph_info_;
   bool is_dynamic_shape_;
   KernelGraphPtr graph_;
   std::vector<int64_t> tensors_mask_;

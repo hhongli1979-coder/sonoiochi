@@ -1173,52 +1173,7 @@ void SessionBasic::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGrap
   }
 }
 
-GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
-                                             const std::vector<tensor::TensorPtr> &input_tensors) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto prim = AnfAlgo::GetCNodePrimitive(kernel);
-  MS_EXCEPTION_IF_NULL(prim);
-  const AbstractBasePtr &abstract = kernel->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
-  GraphInfo graph_info;
-  // get input tensor info
-  for (const auto &tensor : input_tensors) {
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_shape = tensor->shape();
-    (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
-                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
-    (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
-    if (tensor->device_address() != nullptr) {
-      const auto type_id = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id();
-      (void)graph_info.append(std::to_string(type_id) + "_");
-      const auto format = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format();
-      (void)graph_info.append(format + "_");
-    }
-    for (const auto &padding_type : tensor->padding_type()) {
-      (void)graph_info.append(std::to_string(padding_type) + "_");
-    }
-  }
-  // get attr info
-  const auto &attr_map = prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(), [&](const auto &element) {
-    if (element.second->ToString().empty()) {
-      return;
-    }
-    (void)graph_info.append(element.second->ToString() + "_");
-  });
-  auto build_shape = abstract->BuildShape();
-  MS_EXCEPTION_IF_NULL(build_shape);
-  (void)graph_info.append(build_shape->ToString() + "_");
-  for (size_t output_index = 0; output_index < output_num; output_index += 1) {
-    const auto output_type = AnfAlgo::GetOutputInferDataType(kernel, output_index);
-    (void)graph_info.append(std::to_string(output_type) + "_");
-  }
-  graph_info.append(std::to_string(prim->id()));
-  return graph_info;
-}
-
-void SessionBasic::GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info) {
+void SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const OpRunInfoPtr &run_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(run_info);
   auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
@@ -1658,7 +1613,7 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
 }
 
 void SessionBasic::UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                        OpRunInfo *op_run_info) const {
+                                        const OpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &kernels = kernel_graph->execution_order();
@@ -2134,16 +2089,16 @@ void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr
   graph->set_output(g_output);
 }
 
-std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInfo &op_run_info,
+std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInfoPtr &op_run_info,
                                                                   const std::vector<tensor::TensorPtr> &input_tensors,
                                                                   const std::vector<int64_t> &tensors_mask,
                                                                   bool is_ascend) {
   auto graph = std::make_shared<KernelGraph>();
   graph->set_graph_id(graph_sum_);
-  graph_sum_++;
+  ++graph_sum_;
   std::vector<AnfNodePtr> inputs;
   // set input[0]
-  PrimitivePtr op_prim = op_run_info.primitive;
+  PrimitivePtr op_prim = op_run_info->primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
   // Decoupling of frontend PrimitivePy and backend Primitive
   inputs.push_back(std::make_shared<ValueNode>(std::make_shared<Primitive>(*op_prim)));
@@ -2168,12 +2123,12 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   auto cnode = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
   // set abstract,which include inferred shapes and types
-  cnode->set_abstract(op_run_info.abstract);
+  cnode->set_abstract(op_run_info->abstract);
   // get output dynamic shape info
-  AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info.is_dynamic_shape), cnode);
-  if (op_run_info.is_auto_mixed_precision) {
-    AnfAlgo::SetNodeAttr(kAttrPynativeNextOpName, MakeValue(op_run_info.next_op_name), cnode);
-    AnfAlgo::SetNodeAttr(kAttrPynativeNextIndex, MakeValue(op_run_info.next_input_index), cnode);
+  AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info->is_dynamic_shape), cnode);
+  if (op_run_info->is_auto_mixed_precision) {
+    AnfAlgo::SetNodeAttr(kAttrPynativeNextOpName, MakeValue(op_run_info->next_op_name), cnode);
+    AnfAlgo::SetNodeAttr(kAttrPynativeNextIndex, MakeValue(op_run_info->next_input_index), cnode);
   }
   // set execution order
   std::vector<CNodePtr> exe_order = {cnode};
@@ -2238,11 +2193,10 @@ void SessionBasic::BuildGraph(GraphId graph_id) {
   executor_->BuildGraph(shared_from_this(), graph_id);
 }
 
-void SessionBasic::RunOp(OpRunInfo *op_run_info, const GraphInfo &graph_info,
-                         std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                         const std::vector<int64_t> &tensors_mask) {
+void SessionBasic::RunOp(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                         VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(executor_);
-  executor_->RunOp(shared_from_this(), op_run_info, graph_info, input_tensors, outputs, tensors_mask);
+  executor_->RunOp(shared_from_this(), op_run_info, input_tensors, outputs, tensors_mask);
 }
 
 void SessionBasic::RunOpsInGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -2306,14 +2260,12 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
     GetOpInputTensors(kernel, op_output_map, parameter_index, inputs, &input_tensor_info);
 
     // Get OpRunInfo and GraphInfo
-    OpRunInfo run_info;
-    GetSingleOpRunInfo(kernel, &run_info);
-    GraphInfo graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    OpRunInfoPtr op_run_info = std::make_shared<OpRunInfo>();
+    GetSingleOpRunInfo(kernel, op_run_info);
 
     // Build and run current single op
     VectorRef op_outputs;
-    RunOpImplOrigin(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
-                    input_tensor_info.input_tensors_mask);
+    RunOpImpl(op_run_info, &input_tensor_info.input_tensors, &op_outputs, input_tensor_info.input_tensors_mask);
     graph_output_info.graph_output_tensors.clear();
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);
@@ -2735,5 +2687,41 @@ uint32_t GetRankId() {
     MS_LOG(INFO) << "Failed to get rank id.";
   }
   return rank_id;
+}
+
+size_t PynativeHashkey(const session::OpRunInfoPtr &OpRunInfo, const AbstractBasePtr &abstract,
+                       const std::vector<tensor::TensorPtr> &input_tensors,
+                       const std::vector<int64_t> &input_tensors_mask) {
+  size_t hash_key = hash_combine(OpRunInfo->input_hash, OpRunInfo->primitive->hash());
+  for (size_t index = 0; index < input_tensors.size(); ++index) {
+    const auto &t = input_tensors.at(index);
+    MS_EXCEPTION_IF_NULL(t);
+    hash_key = hash_combine(hash_key, t->hash());
+    // The hash of tensor only considers 4 dimensions, which is not complete enough
+    for (size_t i = 4; i < t->shape().size(); ++i) {
+      hash_key = hash_combine(hash_key, (std::hash<int64_t>{}(t->shape()[i])));
+    }
+    hash_key = hash_combine(hash_key, std::hash<std::string>{}(t->padding_type()));
+    auto tensor_addr = t->device_address();
+    if (tensor_addr != nullptr) {
+      hash_key = hash_combine(
+        hash_key, std::hash<int>{}(std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr)->type_id()));
+      hash_key = hash_combine(
+        hash_key, std::hash<std::string>{}(std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr)->format()));
+    }
+    // For constant input
+    if (input_tensors_mask.at(index) == kValueNodeTensorMask) {
+      if (t->Dtype()->type_id() == kNumberTypeInt64) {
+        hash_key = hash_combine(hash_key, std::hash<int>{}(*reinterpret_cast<int *>(t->data_c())));
+      } else if (t->Dtype()->type_id() == kNumberTypeFloat32 || t->Dtype()->type_id() == kNumberTypeFloat16) {
+        hash_key = hash_combine(hash_key, std::hash<float>{}(*reinterpret_cast<float *>(t->data_c())));
+      } else {
+        MS_LOG(EXCEPTION) << "The dtype of the constant input is not int64 or float32!";
+      }
+    }
+  }
+  // Output dtype
+  hash_key = hash_combine(hash_key, std::hash<int>{}(abstract->BuildType()->type_id()));
+  return hash_key;
 }
 }  // namespace mindspore

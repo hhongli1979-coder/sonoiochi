@@ -61,17 +61,16 @@ class AscendSession : public SessionBasic {
   void ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) override;
   void BuildGraphImpl(GraphId) override;
 
-  KernelGraphPtr BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+  KernelGraphPtr BuildOpImpl(const OpRunInfoPtr &op_run_info, const OpGraphCacheKey &key,
                              const std::vector<tensor::TensorPtr> &input_tensors,
                              const std::vector<int64_t> &tensors_mask) override;
-
   void BindAddressToTensor(const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) const;
-  void RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+  void RunOpImplOrigin(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                        std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                        const std::vector<int64_t> &tensors_mask) override;
 
-  void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
-                 VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
+  void RunOpImpl(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+                 const std::vector<int64_t> &tensors_mask) override;
   void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                        const std::vector<tensor::TensorPtr> &graph_inputs,
                        const std::map<KernelWithIndex, size_t> &cnode_refcount) override;
@@ -142,7 +141,7 @@ class AscendSession : public SessionBasic {
   void AssignStaticMemory(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void UpdateRefOutputMap(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void CacheCNodeOutputInfo(const KernelGraph &graph) const;
-  KernelGraphPtr PreBuildOp(const OpRunInfo &op_run_info, const std::vector<tensor::TensorPtr> &input_tensors,
+  KernelGraphPtr PreBuildOp(const OpRunInfoPtr &op_run_info, const std::vector<tensor::TensorPtr> &input_tensors,
                             const std::vector<int64_t> &tensors_mask);
   void GetOpInputStubTensors(const CNodePtr &cnode, const std::map<AnfNodePtr, size_t> &parameter_index,
                              const std::vector<tensor::TensorPtr> &graph_inputs,
@@ -156,7 +155,7 @@ class AscendSession : public SessionBasic {
   void LaunchFunc(const KernelGraphPtr &graph,
                   const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node, bool is_dynamic_shape,
                   const std::vector<tensor::TensorPtr> &input_tensors);
-  KernelGraphPtr CreateKernelGraph(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+  KernelGraphPtr CreateKernelGraph(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                                    std::vector<tensor::TensorPtr> *input_tensors,
                                    const std::vector<int64_t> &tensors_mask, bool cache_miss);
   static bool DisableLazyBuild(const OpRunInfo &op_run_info);

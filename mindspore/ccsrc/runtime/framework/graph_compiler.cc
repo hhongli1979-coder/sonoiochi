@@ -431,12 +431,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   return graph->graph_id();
 }
 
-GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, const GraphInfo &graph_info,
+GraphId GraphCompiler::CompileGraph(const session::OpRunInfoPtr &op_run_info, const session::OpGraphCacheKey &key,
                                     const std::vector<int64_t> *tensors_mask,
                                     std::vector<TensorPtr> *const input_tensors, bool *single_op_cache_hit,
                                     const DeviceContext *device_context) {
   // Check if the graph cache exists.
-  auto iter = run_op_graphs_.find(graph_info);
+  auto iter = run_op_graphs_.find(key);
   if (iter != run_op_graphs_.end()) {
     const auto &graph = iter->second;
     MS_EXCEPTION_IF_NULL(graph);
@@ -461,7 +461,7 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, const
   CreateDeviceAddress(graph, device_context);
 
   graph->set_is_all_nop_node(opt::IsAllNopNode(graph.get()));
-  run_op_graphs_[graph_info] = graph;
+  run_op_graphs_[key] = graph;
 
   auto output_nodes = graph->outputs();
   auto &outputs_with_index = run_op_graph_output_nodes_[graph->graph_id()];
@@ -480,10 +480,10 @@ KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
   return session_->GetGraph(graph_id);
 }
 
-KernelGraphPtr GraphCompiler::Fetch(const GraphInfo &graph_info) const {
-  auto iter = run_op_graphs_.find(graph_info);
+KernelGraphPtr GraphCompiler::Fetch(const session::OpGraphCacheKey &key) const {
+  auto iter = run_op_graphs_.find(key);
   if (iter == run_op_graphs_.end()) {
-    MS_LOG(ERROR) << "Can't find graph for: " << graph_info;
+    MS_LOG(ERROR) << "Can't find graph";
     return nullptr;
   }
   return iter->second;
@@ -525,12 +525,9 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
                                            input_index);
 }
 
-void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
-                                                   OpRunInfo *const run_info, GraphInfo *const graph_info) {
+void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const OpRunInfoPtr &construct_info) {
   MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(graph_info);
-  session_->GetSingleOpRunInfo(kernel, run_info);
-  *graph_info = session_->GetSingleOpGraphInfo(kernel, input_tensors);
+  session_->GetSingleOpRunInfo(kernel, construct_info);
 }
 
 void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const {
@@ -587,9 +584,9 @@ void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
   }
 }
 
-void GraphCompiler::EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id) {
-  (void)run_op_graphs_.erase(graph_info);
-  (void)run_op_graph_output_nodes_.erase(graph_id);
+void GraphCompiler::EraseSingleOpCache(const session::OpGraphCacheKey &key, const GraphId &graph_id) {
+  run_op_graphs_.erase(key);
+  run_op_graph_output_nodes_.erase(graph_id);
 }
 }  // namespace runtime
 }  // namespace mindspore
