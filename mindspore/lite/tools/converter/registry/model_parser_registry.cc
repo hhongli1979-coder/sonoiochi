@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace lite {
+namespace registry {
 ModelParserRegistry *ModelParserRegistry::GetInstance() {
   static ModelParserRegistry instance;
   return &instance;
@@ -46,5 +47,6 @@ int ModelParserRegistry::RegParser(const FmkType fmk, ModelParserCreator creator
   instance->parsers_[fmk] = creator;
   return RET_OK;
 }
+}  // namespace registry
 }  // namespace lite
 }  // namespace mindspore

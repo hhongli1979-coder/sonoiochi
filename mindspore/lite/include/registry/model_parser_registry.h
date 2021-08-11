@@ -25,15 +25,16 @@
 #include "schema/inner/model_generated.h"
 
 using mindspore::lite::converter::FmkType;
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 namespace converter {
 /// \brief ConverterParameters defined read-only converter parameters used by users in ModelParser.
 struct MS_API ConverterParameters {
-  FmkType fmk_;
-  schema::QuantType quant_type_;
-  std::string model_file_;
-  std::string weight_file_;
-  std::map<std::string, std::string> attrs_;
+  FmkType fmk;
+  schema::QuantType quant_type;
+  std::string model_file;
+  std::string weight_file;
+  std::map<std::string, std::string> attrs;
 };
 }  // namespace converter
 
@@ -43,6 +44,7 @@ class MS_API ModelParser;
 /// \brief ModelParserCreator defined function pointer to get a ModelParser class.
 typedef ModelParser *(*ModelParserCreator)();
 
+namespace registry {
 /// \brief ModelParserRegistry defined registration and storage of ModelParser.
 class MS_API ModelParserRegistry {
  public:
@@ -92,7 +94,10 @@ class MS_API ModelRegistrar {
 ///
 /// \param[in] fmk Define identification of a certain framework.
 /// \param[in] parserCreator Define function pointer of creating ModelParser.
-#define REG_MODEL_PARSER(fmk, parserCreator) static ModelRegistrar g_##type##fmk##ModelParserReg(fmk, parserCreator);
-}  // namespace mindspore::lite
+#define REG_MODEL_PARSER(fmk, parserCreator) \
+  static mindspore::lite::registry::ModelRegistrar g_##type##fmk##ModelParserReg(fmk, parserCreator);
+}  // namespace registry
+}  // namespace lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_REGISTRY_MODEL_PARSER_REGISTRY_H
