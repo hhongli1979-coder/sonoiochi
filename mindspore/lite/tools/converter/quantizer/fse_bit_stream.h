@@ -26,17 +26,17 @@ class BitStream {
   BitStream(int32_t curr_chunkix, uint64_t curr_chunk, int8_t curr_bitc, uint64_t *chunks, int chunkc)
       : curr_chunkix(curr_chunkix), curr_chunk(curr_chunk), curr_bitc(curr_bitc), chunks(chunks), chunkc(chunkc){};
 
-  BitStream bs_create(int bitcapacity);
+  static BitStream bs_create(int bitcapacity);
 
-  void bs_free(BitStream *bs);
+  static void bs_free(BitStream *bs);
 
-  void bs_empty(BitStream *bs);
+  static void bs_empty(BitStream *bs);
 
   static int64_t bs_pop(BitStream *bs, uint8_t bitc);
 
-  void bs_push(BitStream *bs, int64_t x, uint8_t bitc);
+  static void bs_push(BitStream *bs, int64_t x, uint8_t bitc);
 
-  void bs_flush(BitStream *bs);
+  static void bs_flush(BitStream *bs);
 
   int32_t curr_chunkix{0};  // the index of the next chunk that we will write to
   uint64_t curr_chunk{0};

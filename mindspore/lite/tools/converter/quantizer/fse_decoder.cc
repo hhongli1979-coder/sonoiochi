@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "fse_decoder.h"
+#include <memory>
+#include "tools/converter/quantizer/fse_decoder.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include <memory>
+
 namespace mindspore::lite::quant {
 int FSEDecoder::FSECreateStatesForDecoding(uint16_t *_nfreqs, int nfreqsc, int tablelog, uint16_t *newx, uint8_t *bitc,
                                            uint16_t *symtable) {

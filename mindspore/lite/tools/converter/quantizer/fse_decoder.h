@@ -24,13 +24,16 @@
 namespace mindspore::lite::quant {
 class FSEDecoder {
  public:
+  FSEDecoder() = default;
+  ~FSEDecoder() = default;
+
   int Decompress(void *data, int data_sz_in_bytes, float *output, int out_sz);
 
  private:
   int FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreqs, int nfreqsc, const float *centroids,
-                             int tablelog);
+                int tablelog);
   int FSECreateStatesForDecoding(uint16_t *_nfreqs, int nfreqsc, int tablelog, uint16_t *newx, uint8_t *bitc,
-                                     uint16_t *symtable);
+                                 uint16_t *symtable);
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSE_DECODER_H

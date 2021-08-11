@@ -48,7 +48,7 @@ namespace mindspore {
 namespace lite {
 namespace {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
-  if (src_tensor.data()->size() < dst_tensor->Size()) {
+  if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_FSE) {
     MS_LOG(ERROR) << " src_tensor.data()->size():" << src_tensor.data()->size()
                   << " dst_tensor->Size():" << dst_tensor->Size();
     dst_tensor->MallocData();
