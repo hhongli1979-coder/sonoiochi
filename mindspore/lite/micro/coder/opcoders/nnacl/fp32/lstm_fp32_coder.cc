@@ -24,6 +24,15 @@
 using mindspore::schema::PrimitiveType_LSTM;
 
 namespace mindspore::lite::micro::nnacl {
+constexpr int kPackedInputIndex = 0;
+constexpr int kInputGateIndex = 1;
+constexpr int kPackedStateIndex = 2;
+constexpr int kStateGateIndex = 3;
+constexpr int kCellStateIndex = 4;
+constexpr int kHiddenStateIndex = 5;
+
+constexpr int kGateNum = 4;
+
 constexpr int kFifthIndex = 4;
 constexpr int kSixthIndex = 5;
 
@@ -119,30 +128,30 @@ int LstmFP32Coder::InitParam() {
 }
 
 int LstmFP32Coder::MallocRunBuffer(CoderContext *const context) {
-  buffer_[0] = reinterpret_cast<float *>(allocator_->Malloc(
+  buffer_[kPackedInputIndex] = reinterpret_cast<float *>(allocator_->Malloc(
     kNumberTypeFloat32, lstm_param_->input_row_align_ * lstm_param_->input_size_ * sizeof(float), kWorkspace));
-  MS_CHECK_PTR(buffer_[0]);
-  buffer_[1] = reinterpret_cast<float *>(allocator_->Malloc(
-    kNumberTypeFloat32, 4 * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float),
-    kWorkspace));
-  MS_CHECK_PTR(buffer_[1]);
+  MS_CHECK_PTR(buffer_[kPackedInputIndex]);
+  buffer_[kInputGateIndex] = reinterpret_cast<float *>(allocator_->Malloc(
+    kNumberTypeFloat32,
+    kGateNum * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
+  MS_CHECK_PTR(buffer_[kInputGateIndex]);
   if (!is_vec_) {
-    buffer_[2] = reinterpret_cast<float *>(allocator_->Malloc(
+    buffer_[kPackedStateIndex] = reinterpret_cast<float *>(allocator_->Malloc(
       kNumberTypeFloat32, lstm_param_->state_row_align_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
-    MS_CHECK_PTR(buffer_[2]);
+    MS_CHECK_PTR(buffer_[kPackedStateIndex]);
   }
-  buffer_[3] = reinterpret_cast<float *>(allocator_->Malloc(
-    kNumberTypeFloat32, 4 * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
-  MS_CHECK_PTR(buffer_[3]);
+  buffer_[kStateGateIndex] = reinterpret_cast<float *>(allocator_->Malloc(
+    kNumberTypeFloat32, kGateNum * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
+  MS_CHECK_PTR(buffer_[kStateGateIndex]);
   if (!(lstm_param_->zoneout_cell_ >= -FLT_EPSILON && lstm_param_->zoneout_cell_ <= FLT_EPSILON)) {
-    buffer_[4] = reinterpret_cast<float *>(allocator_->Malloc(
+    buffer_[kCellStateIndex] = reinterpret_cast<float *>(allocator_->Malloc(
       kNumberTypeFloat32, lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
-    MS_CHECK_PTR(buffer_[4]);
+    MS_CHECK_PTR(buffer_[kCellStateIndex]);
   }
   if (!(lstm_param_->zoneout_hidden_ >= -FLT_EPSILON && lstm_param_->zoneout_hidden_ <= FLT_EPSILON)) {
-    buffer_[5] = reinterpret_cast<float *>(allocator_->Malloc(
+    buffer_[kHiddenStateIndex] = reinterpret_cast<float *>(allocator_->Malloc(
       kNumberTypeFloat32, lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
-    MS_CHECK_PTR(buffer_[5]);
+    MS_CHECK_PTR(buffer_[kHiddenStateIndex]);
   }
   return RET_OK;
 }
