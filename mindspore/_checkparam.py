@@ -953,16 +953,17 @@ def args_type_check(*type_args, **type_kwargs):
     return type_check
 
 
-def args_type_unreset_check(*type_args, **type_kwargs):
-"""Check whether input type is unreset."""
+_set_record = {}
 
-    def type_check(func):
+
+def args_unreset_check(*type_args, **type_kwargs):
+    """Check the entered non repeatable setting properties."""
+
+    def unreset_check(func):
         sig = inspect.signature(func)
         bound_types = sig.bind_partial(*type_args, **type_kwargs).arguments
-
         @wraps(func)
         def wrapper(*args, **kwargs):
-            unreset = ["device_id", "save_graphs_path", "variable_memory_max_size", "max_device_memory"]
             nonlocal bound_types
             bound_values = sig.bind(*args, **kwargs)
             argument_dict = bound_values.arguments
@@ -971,11 +972,13 @@ def args_type_unreset_check(*type_args, **type_kwargs):
             if "kwargs" in argument_dict:
                 argument_dict = argument_dict["kwargs"]
             for name, value in argument_dict.items():
-                if name in unreset:
-                    raise TypeError("Don't support reset!")
+                if name in bound_types:
+                    if name in _set_record.keys() or value in _set_record.values():
+                        raise TypeError("Attributes that cannot be set repeatedly.", argument_dict)
+                _set_record[name] = value
             return func(*args, **kwargs)
 
         return wrapper
 
-    return type_check
+    return unreset_check
     
