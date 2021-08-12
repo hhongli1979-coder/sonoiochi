@@ -198,7 +198,7 @@ int LiteKernelUtil::SetInput(const LiteKernel &kernelMod, const std::vector<lite
 
 #ifdef ENABLE_CONTROL_TENSORLIST
 bool LiteKernelUtil::IsSwitchCall(kernel::LiteKernel *kernel) {
-  if (kernel->desc().delegate != nullptr) {
+  if (kernel->desc().arch == kernel::kDelegate) {
     return false;
   }
   auto *subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
