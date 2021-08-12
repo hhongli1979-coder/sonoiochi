@@ -36,7 +36,7 @@ def test_from_file():
     testRes = vector.lookup(testString)
     testRes_array = testRes.asnumpy()
     res_array = res.asnumpy()
-    assert np.array_equal(res_array, testRes_array) == True
+    assert np.array_equal(res_array, testRes_array)
 
 def test_from_file_myUnk():
     myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
@@ -50,7 +50,7 @@ def test_from_file_myUnk():
     testRes = vector.lookup(testString)
     testRes_array = testRes.asnumpy()
     res_array = res.asnumpy()
-    assert np.array_equal(res_array, testRes_array) == True
+    assert np.array_equal(res_array, testRes_array)
 
 def test_from_file_myMaxVectors():
     myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
@@ -65,7 +65,7 @@ def test_from_file_myMaxVectors():
     testRes = vector.lookup(testString)
     testRes_array = testRes.asnumpy()
     res_array = res.asnumpy()
-    assert np.array_equal(res_array, testRes_array) == True
+    assert np.array_equal(res_array, testRes_array)
 
 def test_lookup_lowercase():
     vector = text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=None, max_vectors=None)
@@ -78,8 +78,8 @@ def test_lookup_lowercase():
     testRes = vector.lookup(testString, lower_case_backup=True)
     testRes_array = testRes.asnumpy()
     res_array = res.asnumpy()
-    assert np.array_equal(res_array, testRes_array) == True
-      
+    assert np.array_equal(res_array, testRes_array)
+
 if __name__ == '__main__':
     test_from_file()
     test_from_file_myUnk()
