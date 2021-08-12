@@ -838,7 +838,6 @@ def check_schema(method):
         [schema_file], _ = parse_user_args(method, *args, **kwargs)
 
         if schema_file is not None:
-            type_check(schema_file, (str,), "schema_file")
             check_file(schema_file)
 
         return method(self, *args, **kwargs)
@@ -1326,6 +1325,34 @@ def check_to_device_send(method):
         if num_epochs is not None:
             type_check(num_epochs, (int,), "num_epochs")
             check_value(num_epochs, [-1, INT32_MAX], "num_epochs")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_flickr_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(Flickr8k, Flickr30k)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        annotation_file = param_dict.get('annotation_file')
+        check_dir(dataset_dir)
+        check_file(annotation_file)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 

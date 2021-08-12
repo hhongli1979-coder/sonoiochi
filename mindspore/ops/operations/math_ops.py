@@ -371,6 +371,8 @@ class _Reduce(PrimitiveWithInfer):
         input_shp = input_x['shape']
         args = {'input_x': input_x['dtype']}
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtype, self.name)
+        if not isinstance(axis, mstype.tensor_type) and axis_v is None:
+            raise ValueError(f"For {self.name}, axis must be const.")
         out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         if -1 in input_shp:
             if axis_v is None:
@@ -423,8 +425,6 @@ class _Reduce(PrimitiveWithInfer):
                 value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
                 value = np.array(value)
                 value = Tensor(value)
-        if (-1 in input_shp or axis_v is None) and context.get_context("device_target") == "Ascend":
-            self.init_prim_io_names(inputs=['x', 'axes'], outputs=['y'])
         return {'shape': out_shape,
                 'min_shape': output_min_shape,
                 'max_shape': output_max_shape,
@@ -1039,7 +1039,7 @@ class MatMul(PrimitiveWithCheck):
 
      .. math::
 
-        (Output)_{i j}=\\sum_{k=1}^{p} a_{i k} b_{k j}=a_{i 1} b_{1 j}+a_{i 2} b_{2 j}+\\cdots+a_{i p} b_{p j}, p\\in N
+        (Output)_{i j}=\sum_{k=1}^{p} a_{i k} b_{k j}=a_{i 1} b_{1 j}+a_{i 2} b_{2 j}+\cdots+a_{i p} b_{p j}, p\in N
 
     where the :math:`i,j` indicates the output of the i-th row and j-th column element.
 
@@ -3274,10 +3274,10 @@ class ApproximateEqual(_LogicBinaryOp):
 
     .. math::
 
-    out_i = \begin{cases}
-      & \text{ if } \left | x_{i} - y_{i} \right | < \text{tolerance},\ \ True\  \\
-      & \text{ if } \left | x_{i} - y_{i} \right | \ge  \text{tolerance},\ \ False\
-    \end{cases}
+        out_i = \begin{cases}
+        & \text{ if } \left | x_{i} - y_{i} \right | < \text{tolerance},\ \ True  \\
+        & \text{ if } \left | x_{i} - y_{i} \right | \ge \text{tolerance},\ \  False
+        \end{cases}
 
     where :math:`\text{tolerance}` indicates Acceptable maximum tolerance.
 
@@ -3785,10 +3785,10 @@ class IsNan(PrimitiveWithInfer):
 
     .. math::
 
-    out_i = \begin{cases}
-      & \text{ if } x_{i} = \text{Nan},\ \ True\  \\
-      & \text{ if } x_{i} \ne  \text{Nan},\ \ False\
-    \end{cases}
+        out_i = \begin{cases}
+          & \text{ if } x_{i} = \text{Nan},\ \ True \\
+          & \text{ if } x_{i} \ne  \text{Nan},\ \ False
+        \end{cases}
 
     where :math:`Nan` means not a number.
 
@@ -3831,10 +3831,10 @@ class IsInf(PrimitiveWithInfer):
 
     .. math::
 
-    out_i = \begin{cases}
-      & \text{ if } x_{i} = \text{Inf},\ \ True\  \\
-      & \text{ if } x_{i} \ne  \text{Inf},\ \ False\
-    \end{cases}
+        out_i = \begin{cases}
+        & \text{ if } x_{i} = \text{Inf},\ \ True \\
+        & \text{ if } x_{i} \ne \text{Inf},\ \ False
+        \end{cases}
 
     where :math:`Inf` means not a number.
 
@@ -3877,10 +3877,10 @@ class IsFinite(PrimitiveWithInfer):
 
     .. math::
 
-    out_i = \begin{cases}
-      & \text{ if } x_{i} = \text{Finite},\ \ True\  \\
-      & \text{ if } x_{i} \ne  \text{Finite},\ \ False\
-    \end{cases}
+        out_i = \begin{cases}
+          & \text{ if } x_{i} = \text{Finite},\ \ True\  \\
+          & \text{ if } x_{i} \ne \text{Finite},\ \ False
+        \end{cases}
 
     Inputs:
         - **x** (Tensor) - The input tensor.

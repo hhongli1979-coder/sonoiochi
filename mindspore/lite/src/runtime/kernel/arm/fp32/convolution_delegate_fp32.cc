@@ -73,6 +73,9 @@ int ConvolutionDelegateCPUKernel::GetWeightAndBias() {
 }
 
 int ConvolutionDelegateCPUKernel::GetWeightData() {
+  if (in_tensors_.at(kWeightIndex)->data_c() == nullptr) {
+    return RET_OK;
+  }
   if (InferShapeDone()) {
     origin_weight_ = reinterpret_cast<float *>(in_tensors_.at(kWeightIndex)->data_c());
     MS_ASSERT(origin_weight_ != nullptr);
@@ -107,6 +110,8 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
 }
 
 int ConvolutionDelegateCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = GetWeightAndBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get weight and bias failed.";
@@ -130,7 +135,10 @@ int ConvolutionDelegateCPUKernel::ReSize() {
     }
   }
   FreeCopiedData();
-  return conv_kernel_->ReSize();
+  auto ret = conv_kernel_->ReSize();
+  set_workspace_size(conv_kernel_->workspace_size());
+  return ret;
+
 }
 
 void ConvolutionDelegateCPUKernel::SetInputOutputShapeInfo() {
@@ -169,11 +177,11 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
         (conv_param->input_w_ * conv_param->input_h_ >= conv_param->thread_num_)) {
       kernel = new (std::nothrow) kernel::ConvolutionSWCPUKernel(
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
-        origin_weight_, origin_bias_);
+      origin_bias_);
     } else {
       kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
-        origin_weight_, origin_bias_);
+      origin_bias_);
     }
 #else
     kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(

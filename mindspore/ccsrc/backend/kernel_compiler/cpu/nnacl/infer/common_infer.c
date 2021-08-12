@@ -18,6 +18,7 @@
 #include <string.h>
 #include "nnacl/infer/infer_register.h"
 
+#ifdef ENABLE_CONTROL_TENSORLIST
 int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape) {
   // This function will create a new tensors_
   // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
@@ -35,7 +36,7 @@ int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector 
     return NNACL_NULL_PTR;
   }
   memset(tensor_list->tensors_, 0, tensor_list->element_num_ * sizeof(TensorC));
-  for (int i = 0; i < tensor_list->element_num_; ++i) {
+  for (size_t i = 0; i < tensor_list->element_num_; ++i) {
     tensor_list->tensors_[i].format_ = Format_NHWC;
     tensor_list->tensors_[i].data_type_ = dtype;
     ShapeSet(tensor_list->tensors_[i].shape_, &(tensor_list->tensors_[i].shape_size_), tensor_shape->shape_[i],
@@ -69,6 +70,7 @@ bool TensorListIsFullyDefined(const int *shape, size_t shape_size) {
   }
   return true;
 }
+#endif
 
 int CheckAugmentNull(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      const OpParameter *parameter) {
@@ -157,7 +159,7 @@ void SetShapeTensor(TensorC *dst, const TensorC *src) {
 }
 
 void SetShapeArray(TensorC *dst, const int *src, size_t src_size) {
-  for (size_t i = 0; i < src_size; i++) {
+  for (size_t i = 0; i < src_size && i < MAX_SHAPE_SIZE; i++) {
     dst->shape_[i] = src[i];
   }
   dst->shape_size_ = src_size;
@@ -286,13 +288,17 @@ int GetDimensionSize(const TensorC *tensor, const size_t index) {
 }
 
 void ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size) {
-  for (size_t i = 0; i < src_shape_size; i++) {
+  size_t i = 0;
+  for (; i < src_shape_size && i < MAX_SHAPE_SIZE; i++) {
     dst_shape[i] = src_shape[i];
   }
-  *dst_shape_size = src_shape_size;
+  *dst_shape_size = i;
 }
 
 void ShapePush(int *shape, size_t *shape_size, int value) {
+  if (*shape_size >= MAX_SHAPE_SIZE) {
+    return;
+  }
   shape[*shape_size] = value;
   *shape_size = *shape_size + 1;
 }
@@ -328,7 +334,7 @@ bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t
   if (shape0_size != shape1_size) {
     return false;
   }
-  for (int i = 0; i < shape0_size; i++) {
+  for (size_t i = 0; i < shape0_size; i++) {
     if (shape0[i] != shape1[i]) {
       return false;
     }
@@ -412,18 +418,22 @@ bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
     if (inputs[i] == NULL) {
       return false;
     }
+#ifdef ENABLE_CONTROL_TENSORLIST
     if (inputs[i]->data_type_ == kObjectTypeTensorType) {
       TensorListC *input_tensor_list = (TensorListC *)inputs[i];
       if (input_tensor_list->shape_value_ == -1) {
         return false;
       }
     } else {
+#endif
       for (size_t j = 0; j < inputs[i]->shape_size_; ++j) {
         if (inputs[i]->shape_[j] == -1) {
           return false;
         }
       }
+#ifdef ENABLE_CONTROL_TENSORLIST
     }
+#endif
   }
   return true;
 }

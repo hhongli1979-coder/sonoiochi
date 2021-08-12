@@ -27,14 +27,6 @@ DeconvolutionDepthwiseFp16CPUKernel::~DeconvolutionDepthwiseFp16CPUKernel() {
     delete sliding_;
     sliding_ = nullptr;
   }
-  if (packed_weight_ != nullptr) {
-    if (!op_parameter_->is_train_session_) {
-      free(packed_weight_);
-      packed_weight_ = nullptr;
-    } else {
-      packed_weight_ = nullptr;
-    }
-  }
 }
 
 int DeconvolutionDepthwiseFp16CPUKernel::InitSlideParam() {
@@ -73,12 +65,9 @@ int DeconvolutionDepthwiseFp16CPUKernel::InitPackedInputOutput() {
   return RET_OK;
 }
 
-int DeconvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
-  // init weight: o, h, w, i; o == group, i == 1
+int DeconvolutionDepthwiseFp16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int OC8 = UP_DIV(weight_tensor->Batch(), C8NUM);
-  auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
-  MS_ASSERT(origin_weight != nullptr);
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
 
   if (op_parameter_->is_train_session_) {
@@ -90,25 +79,23 @@ int DeconvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
       return RET_ERROR;
     }
   }
-  if (!op_parameter_->is_train_session_) {
-    PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
-                            weight_tensor->Batch());
-  }
 
-  bias_data_ = reinterpret_cast<float16_t *>(malloc(C8NUM * OC8 * sizeof(float16_t)));
+  bias_data_ = malloc(C8NUM * OC8 * sizeof(float16_t));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
   }
   memset(bias_data_, 0, C8NUM * OC8 * sizeof(float16_t));
-  if (in_tensors_.size() == kInputSize2) {
-    auto bias_tensor = in_tensors_.at(kBiasIndex);
-    auto ori_bias = reinterpret_cast<float16_t *>(bias_tensor->data_c());
-    memcpy(bias_data_, ori_bias, bias_tensor->Size());
-  }
-
   conv_param_->thread_num_ = MSMIN(thread_count_, OC8);
   return RET_OK;
+}
+
+void DeconvolutionDepthwiseFp16CPUKernel::PackWeight() {
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
+  MS_ASSERT(origin_weight != nullptr);
+  PackNCHWFp16ToNC8HW8Fp16(reinterpret_cast<float16_t *>(origin_weight), reinterpret_cast<float16_t *>(packed_weight_),
+                           1, weight_tensor->Height() * weight_tensor->Width(), weight_tensor->Batch());
 }
 
 int DeconvolutionDepthwiseFp16CPUKernel::Init() {
@@ -120,9 +107,9 @@ int DeconvolutionDepthwiseFp16CPUKernel::Init() {
     return RET_ERROR;
   }
 
-  auto ret = InitWeightBias();
+  auto ret = InitConvWeightBias();
   if (ret != 0) {
-    MS_LOG(ERROR) << "Deconvolution depthwise fp16 InitWeightBias failed.";
+    MS_LOG(ERROR) << "Deconvolution depthwise fp16 InitConvWeightBias failed.";
     return RET_ERROR;
   }
   if (!InferShapeDone()) {
@@ -145,8 +132,8 @@ int DeconvolutionDepthwiseFp16CPUKernel::ReSize() {
 }
 
 int DeconvolutionDepthwiseFp16CPUKernel::Execute(int task_id) {
-  DeconvDwC8Fp16(packed_output_, packed_input_, packed_weight_, reinterpret_cast<float16_t *>(bias_data_), conv_param_,
-                 sliding_, task_id);
+  DeconvDwC8Fp16(packed_output_, packed_input_, reinterpret_cast<float16_t *>(packed_weight_),
+                 reinterpret_cast<float16_t *>(bias_data_), conv_param_, sliding_, task_id);
   return RET_OK;
 }
 
@@ -171,6 +158,10 @@ int DeconvolutionDepthwiseFp16CPUKernel::Run() {
     FreePackedInputOutput();
     return RET_ERROR;
   }
+  if (RepackWeight() != RET_OK) {
+    MS_LOG(ERROR) << "Repack weight failed.";
+    return RET_ERROR;
+  }
 
   auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
   auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
@@ -179,14 +170,6 @@ int DeconvolutionDepthwiseFp16CPUKernel::Run() {
   if (input_ptr == nullptr || output_ptr == nullptr) {
     MS_LOG(ERROR) << "Deconvolution depthwise Fp16 get null tensor data!";
     return RET_ERROR;
-  }
-
-  if (op_parameter_->is_train_session_) {
-    auto weight_tensor = in_tensors_.at(kWeightIndex);
-    auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
-    packed_weight_ = reinterpret_cast<float16_t *>(workspace());
-    PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
-                            weight_tensor->Batch());
   }
 
   if (need_align_) {

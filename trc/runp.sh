@@ -51,7 +51,7 @@ fi
   cp ${models_path}/$1_fwd.mindir ${base}/mindspore/lite/examples/export_models/mindir/ || exit 1
  fi 
  chmod u-w ${base}/mindspore/lite/examples/export_models/mindir/*.mindir
- rm ${base}/mindspore/lite/examples/export_models/train_io/$1_input*.bin
+ rm -f ${base}/mindspore/lite/examples/export_models/train_io/$1_input*.bin
  cp ${base}/trc/system_test/train_io/$1_input*.bin ${base}/mindspore/lite/examples/export_models/train_io
  rm -f ${base}/mindspore/lite/examples/export_models/train_io/$1_output*.bin
  cp ${base}/trc/system_test/train_io/$1_output*.bin ${base}/mindspore/lite/examples/export_models/train_io
