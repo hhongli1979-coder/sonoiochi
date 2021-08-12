@@ -14,11 +14,6 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/text/vectorsop.h"
-#include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/include/dataset/iterator.h"
-#include "debug/common.h"
-
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
@@ -34,6 +29,12 @@
 #include <unordered_set>
 #include <unordered_map>
 #include <utility>
+#include <vector>
+
+#include "minddata/dataset/text/vectorsop.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/include/dataset/iterator.h"
+#include "debug/common.h"
 
 #ifdef ENABLE_PYTHON
 #include "pybind11/pybind11.h"
@@ -44,9 +45,9 @@ namespace mindspore {
 namespace dataset {
 
 class Vectors{
-  protected:
+   protected:
     std::shared_ptr<VectorsOp> vectorsop;
-  public:
+   public:
     Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
             int max_vectors = INT_MAX);
     mindspore::MSTensor Lookup(std::vector<std::string>&tokens, bool lower_case_backup = false);
@@ -55,5 +56,5 @@ class Vectors{
     std::shared_ptr<VectorsOp> GetOp() { return this->vectorsop; }
 };
 
-} // namespace dataset
-} // namespace mindspore
+}  // namespace dataset
+}  // namespace mindspore
