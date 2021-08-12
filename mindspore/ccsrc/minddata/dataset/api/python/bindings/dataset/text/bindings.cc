@@ -101,7 +101,7 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                                    int max_vectors = (max_v == -1) ? INT_MAX : max_v;
                                    return VectorsOp::BuildFromFilePy(file_path, max_vectors, " ");
                                  })
-                     .def_static("lookup", [](std::unordered_map<std::string, std::vector<double>> dict,
+                    .def_static("lookup", [](std::unordered_map<std::string, std::vector<double>> dict,
                                               std::vector<std::string> tokens, py::array_t<double> ar, int dim) {
                        std::vector<double> unknown_init;
                        if (ar.size() == 0) {
@@ -113,7 +113,6 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                          for (int i = 0; i < bf.shape[0]; ++i) unknown_init.push_back(ptr[i]);
                        }
                        return VectorsOp::LookupPy(dict, tokens, unknown_init);
-                    });
                 }));
 }  // namespace dataset
 }  // namespace mindspore
