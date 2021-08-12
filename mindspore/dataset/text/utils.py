@@ -19,13 +19,16 @@ use to_bytes and to_str to encode and decode strings into a specified format.
 from enum import IntEnum
 
 import numpy as np
+import mindspore
 import mindspore._c_dataengine as cde
+from mindspore import Tensor
+from numpy.core.defchararray import split
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors"
 ]
 
 
@@ -299,3 +302,39 @@ class SPieceTokenizerLoadType(IntEnum):
     """An enumeration for SPieceTokenizerLoadType, effective enumeration types are FILE, MODEL."""
     FILE = 0
     MODEL = 1
+
+
+class Vectors(cde.VectorsOp):
+    """
+    Vectors object that is used to lookup tokens.
+
+    It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
+    Args:
+    【？缺参数说明】
+    """
+
+    def __init__(self, file_path, unknown_init=None, max_vectors=None):
+        unknown_ = mindspore.Tensor([]) if unknown_init is None else unknown_init
+        self.unknown_init = unknown_() if hasattr(unknown_, '__call__') else unknown_
+        self.max_vectors = -1 if max_vectors is None else max_vectors
+        self.tensor_dict = super().make_vector(file_path, self.max_vectors)
+        self.dim = len(list(self.tensor_dict.values())[0])
+
+    def lookup(self, tokens, lower_case_backup=False):
+        if (not isinstance(tokens, list)) and (not isinstance(tokens, str)):
+            raise TypeError('tokens should be a str or a list(str)')
+        elif tokens is str:
+            tokens = tokens.split()
+        else:
+            for i in tokens:
+                if type(i) is not str:
+                    raise TypeError('tokens should be a str or a list(str)')
+
+        if lower_case_backup:
+            tokens = [token.lower() for token in tokens]
+        array = super().lookup(self.tensor_dict, tokens, self.unknown_init.asnumpy(), self.dim)
+        tensor = mindspore.Tensor(array).reshape(len(tokens), self.dim)
+        return tensor
+
+
+
