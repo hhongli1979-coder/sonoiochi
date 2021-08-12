@@ -170,7 +170,7 @@ std::shared_ptr<mindspore::MSTensor> VectorsOp::GetUnknownInit() {
 }
 
 #ifdef ENABLE_PYTHON
-StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_vectors, 
+StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_vectors,
                                         const std::string &delimiter_str) {
   const char delimiter = delimiter_str.at(0);
   std::cerr << "[INFO] You are reading in `" << file_path << "`" << std::endl;
@@ -206,7 +206,7 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
   }
   return result;
 }
-std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens, 
+std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens,
                                         std::vector<double> unknown_init) {
   std::vector<double> res;
   for (std::string token : tokens) {
