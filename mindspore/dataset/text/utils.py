@@ -334,8 +334,8 @@ class Vectors(cde.VectorsOp):
             tensor
      """
 
-        if not isinstance(tokens,str):
-            if not isinstance(tokens,list):
+        if not isinstance(tokens, str):
+            if not isinstance(tokens, list):
                raise TypeError('tokens should be a str or a list(str)')
         elif tokens is str:
             tokens = tokens.split()
