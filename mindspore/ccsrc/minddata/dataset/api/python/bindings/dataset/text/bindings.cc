@@ -20,6 +20,8 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/stl_bind.h"
 
+#include <typeinfo>
+
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/include/dataset/iterator.h"
