@@ -44,7 +44,8 @@ typedef std::unordered_map<std::string, std::vector<double>> StrMapVector;
 class VectorsOp {
  private:
   TensorPtr unknown_init_;
-  int rows_ = 0, dim_ = 0;
+  int rows_ = 0;
+  int dim_ = 0;
   StrMapVector stovec_;
  public:
   explicit VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init = nullptr);
