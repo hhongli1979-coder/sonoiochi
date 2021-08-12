@@ -99,6 +99,7 @@ def test_with_not_wrong_unknowninit():
     except TypeError as e:
         assert str(e) == "The count of `unknown_init`s element is different with word vector."
 
+<<<<<<< HEAD
 def test_fasttext_from_file():
     vector = text.FastText(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=None, max_vectors=None)
     testString = ['the', '.', 'that', 'of', 'am']
@@ -178,6 +179,8 @@ def test_fasttext_with_not_wrong_unknowninit():
     except TypeError as e:
         assert str(e) == "The count of `unknown_init`s element is different with word vector."
 
+=======
+>>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
 if __name__ == '__main__':
     test_from_file()
     test_from_file_myUnk()
@@ -186,6 +189,7 @@ if __name__ == '__main__':
     test_with_wrong_max_vectors()
     test_from_not_exist_file()
     test_with_not_wrong_unknowninit()
+<<<<<<< HEAD
     test_fasttext_from_file()
     test_fasttext_from_file_myUnk()
     test_fasttext_from_file_myMaxVectors()
@@ -193,3 +197,5 @@ if __name__ == '__main__':
     test_fasttext_with_wrong_max_vectors()
     test_fasttext_from_not_exist_file()
     test_fasttext_with_not_wrong_unknowninit()
+=======
+>>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
