@@ -66,7 +66,7 @@ int ConvolutionDepthwiseSWFp16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int OC8 = UP_DIV(weight_tensor->Batch(), C8NUM);
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
-  if ( op_parameter_->is_train_session_ ) {
+  if (op_parameter_->is_train_session_) {
     set_workspace_size(pack_weight_size * sizeof(float16_t));
   } else {
     if (packed_weight_ == nullptr) {

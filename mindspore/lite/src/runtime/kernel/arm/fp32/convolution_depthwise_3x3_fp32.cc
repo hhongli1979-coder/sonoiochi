@@ -104,7 +104,6 @@ int ConvolutionDepthwise3x3CPUKernel::Run() {
   return RET_OK;
 }
 
-
 void ConvolutionDepthwise3x3CPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();

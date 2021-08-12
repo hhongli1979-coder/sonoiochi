@@ -21,9 +21,7 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-Convolution1x1CPUKernel::~Convolution1x1CPUKernel() {
-  FreeTmpBuffer();
-}
+Convolution1x1CPUKernel::~Convolution1x1CPUKernel() { FreeTmpBuffer(); }
 
 void Convolution1x1CPUKernel::FreeTmpBuffer() {
   if (pre_trans_input_ && input_ptr_ != nullptr) {
@@ -268,7 +266,7 @@ int Convolution1x1CPUKernel::MallocWeightBiasData() {
   auto input_channel = filter_tensor->Channel();
   auto output_channel = filter_tensor->Batch();
   int size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float);
-  if ( op_parameter_->is_train_session_ ) {
+  if (op_parameter_->is_train_session_) {
     set_workspace_size(size);
   } else {
     packed_weight_ = malloc(size);

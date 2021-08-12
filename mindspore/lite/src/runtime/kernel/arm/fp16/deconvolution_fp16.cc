@@ -67,7 +67,7 @@ int DeConvolutionFp16CPUKernel::MallocWeightBiasData() {
   auto kernel_h = weight_tensor->Height();
   auto kernel_w = weight_tensor->Width();
   size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
-  if ( op_parameter_->is_train_session_ ) {
+  if (op_parameter_->is_train_session_) {
     set_workspace_size(weight_pack_size);
   } else {
     packed_weight_ = malloc(weight_pack_size);

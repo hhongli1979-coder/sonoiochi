@@ -24,17 +24,17 @@ void PrintMem() {
   std::string proc_file = "/proc/" + std::to_string(getpid()) + "/status";
   std::ifstream infile(proc_file);
   if (infile.good()) {
-  std::string line;
-  while (std::getline(infile, line)) {
-    if (line.find("VmHWM") != std::string::npos) {
-    std::cout << line << std::endl;
+    std::string line;
+    while (std::getline(infile, line)) {
+      if (line.find("VmHWM") != std::string::npos) {
+        std::cout << line << std::endl;
+      }
     }
+    infile.close();
+    struct mallinfo info = mallinfo();
+    std::cout << "Arena allocation: " << info.arena + info.hblkhd << std::endl;
+    // process pair (a,b)
   }
-  infile.close();
-  struct mallinfo info = mallinfo();
-  std::cout << "Arena allocation: " << info.arena + info.hblkhd << std::endl;
-  // process pair (a,b)
-}
 }
 
 int main(int argc, const char **argv) {

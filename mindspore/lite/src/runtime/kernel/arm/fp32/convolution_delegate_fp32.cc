@@ -138,7 +138,6 @@ int ConvolutionDelegateCPUKernel::ReSize() {
   auto ret = conv_kernel_->ReSize();
   set_workspace_size(conv_kernel_->workspace_size());
   return ret;
-
 }
 
 void ConvolutionDelegateCPUKernel::SetInputOutputShapeInfo() {
@@ -175,13 +174,13 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
     if (conv_param->pad_d_ == 0 && conv_param->pad_l_ == 0 && conv_param->pad_r_ == 0 && conv_param->pad_u_ == 0 &&
         conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 && conv_param->input_channel_ % 8 == 0 &&
         (conv_param->input_w_ * conv_param->input_h_ >= conv_param->thread_num_)) {
-      kernel = new (std::nothrow) kernel::ConvolutionSWCPUKernel(
-        op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
-      origin_bias_);
+      kernel = new (std::nothrow)
+        kernel::ConvolutionSWCPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                       static_cast<const lite::InnerContext *>(this->ms_context_), origin_bias_);
     } else {
-      kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(
-        op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
-      origin_bias_);
+      kernel = new (std::nothrow)
+        kernel::Convolution1x1CPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                        static_cast<const lite::InnerContext *>(this->ms_context_), origin_bias_);
     }
 #else
     kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(

@@ -71,7 +71,7 @@ int DeconvolutionDepthwiseFp16CPUKernel::MallocWeightBiasData() {
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
 
   if (op_parameter_->is_train_session_) {
-      set_workspace_size(pack_weight_size * sizeof(float16_t));
+    set_workspace_size(pack_weight_size * sizeof(float16_t));
   } else {
     packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
     if (packed_weight_ == nullptr) {

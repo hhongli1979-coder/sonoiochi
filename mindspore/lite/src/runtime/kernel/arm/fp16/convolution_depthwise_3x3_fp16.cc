@@ -40,7 +40,7 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::MallocWeightBiasData() {
   int channel = weight_tensor->Batch();
   int c8 = UP_ROUND(channel, C8NUM);
   int pack_weight_size = c8 * C12NUM;
-  if ( op_parameter_->is_train_session_ ) {
+  if (op_parameter_->is_train_session_) {
     set_workspace_size(pack_weight_size * sizeof(float16_t));
   } else {
     if (packed_weight_ == nullptr) {

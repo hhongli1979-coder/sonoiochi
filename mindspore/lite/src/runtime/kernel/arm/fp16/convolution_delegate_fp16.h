@@ -76,6 +76,7 @@ class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
       fp16_conv_kernel_->set_out_tensor(out_tensor, index);
     }
   }
+
  private:
   uint8_t need_free_ = 0b00;
   void *origin_weight_ = nullptr;
