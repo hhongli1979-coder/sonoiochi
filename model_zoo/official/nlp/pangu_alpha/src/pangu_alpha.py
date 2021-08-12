@@ -87,9 +87,9 @@ class EmbeddingLayer(nn.Cell):
         self.position_embedding = VocabEmbedding(vocab_size=config.seq_length,
                                                  embedding_size=config.hidden_size,
                                                  parallel_config=config.parallel_config)
-        self.add = P.Add().shard(((config.parallel_config.dp, 1, 1), (config.parallel_config.dp, 1, 1)))
+        self.add = P.Add().shard(((config.parallel_config.data_parallel, 1, 1), (config.parallel_config.data_parallel, 1, 1)))
         self.dropout = nn.Dropout(1 - config.dropout_rate)
-        self.dropout.dropout.shard(((config.parallel_config.dp, 1, 1),))
+        self.dropout.dropout.shard(((config.parallel_config.data_parallel, 1, 1),))
         self.is_first_iteration = True
         self.use_past = config.use_past
         self.batch_size = config.batch_size
@@ -208,9 +208,10 @@ class PanGuHead(Cell):
                  parallel_config=None):
         super(PanGuHead, self).__init__()
         if parallel_config.vocab_emb_dp:
-            self.matmul = P.MatMul(transpose_b=True).shard(((parallel_config.dp, 1), (1, 1)))
+            self.matmul = P.MatMul(transpose_b=True).shard(((parallel_config.data_parallel, 1), (1, 1)))
         else:
-            self.matmul = P.MatMul(transpose_b=True).shard(((parallel_config.dp, 1), (parallel_config.mp, 1)))
+            self.matmul = P.MatMul(transpose_b=True).shard(((parallel_config.data_parallel, 1), (
+            parallel_config.model_parallel, 1)))
         self.hidden_size = hidden_size
         self.dtype = compute_type
         self.cast = P.Cast()
@@ -225,13 +226,13 @@ class PanGuHead(Cell):
 class PanguAlpha_Model(Cell):
     def __init__(self, config):
         super(PanguAlpha_Model, self).__init__()
-        self.is_pipeline = config.parallel_config.pp > 1
+        self.is_pipeline = config.parallel_config.pipeline_stage > 1
         self.embedding = EmbeddingLayer(config)
         self.config = config
         self.layernorm = _LayerNorm((config.hidden_size,)).to_float(mstype.float32)
         self.layernorm.set_comm_fusion(config.parallel_config.gradient_aggregation_group)
-        self.layernorm.shard(((config.parallel_config.dp, 1, 1),))
-        self.layernorm.pipeline_stage = config.parallel_config.pp - 1
+        self.layernorm.shard(((config.parallel_config.data_parallel, 1, 1),))
+        self.layernorm.pipeline_stage = config.parallel_config.pipeline_stage - 1
         # Configure the shard configure of the Embedding layer
         self.embedding.set_comm_fusion(0)
         self.embedding.pipeline_stage = 0
@@ -253,7 +254,7 @@ class PanguAlpha_Model(Cell):
         self.top_query_embedding = VocabEmbedding(vocab_size=config.seq_length,
                                                   embedding_size=config.hidden_size,
                                                   parallel_config=config.parallel_config)
-        self.top_query_embedding.pipeline_stage = config.parallel_config.pp - 1
+        self.top_query_embedding.pipeline_stage = config.parallel_config.pipeline_stage - 1
         self.top_query_embedding.set_comm_fusion(config.parallel_config.gradient_aggregation_group)
 
         self.top_query_layer = QueryLayer(batch_size=config.batch_size,
@@ -270,7 +271,7 @@ class PanguAlpha_Model(Cell):
         if config.parallel_config.recompute:
             self.top_query_layer.recompute()
         self.top_query_layer.set_comm_fusion(config.parallel_config.gradient_aggregation_group)
-        self.top_query_layer.pipeline_stage = config.parallel_config.pp - 1
+        self.top_query_layer.pipeline_stage = config.parallel_config.pipeline_stage - 1
 
         self.dtype = mstype.float16
 
@@ -350,7 +351,7 @@ class PanguAlphaModel(nn.Cell):
         # Network head to get logits over vocabulary
         self.head = PanGuHead(hidden_size=config.hidden_size,
                               parallel_config=config.parallel_config)
-        self.head.pipeline_stage = config.parallel_config.pp - 1
+        self.head.pipeline_stage = config.parallel_config.pipeline_stage - 1
         self.backbone = PanguAlpha_Model(config)
         self.backbone.embedding.word_embedding.embedding_table.add_pipeline_stage(self.head.pipeline_stage)
 
@@ -378,17 +379,18 @@ class PanGUForGeneration(Cell):
         super(PanGUForGeneration, self).__init__(auto_prefix=False)
         self.batch_size = config.batch_size
         self.seq_length = config.seq_length
+        dp = config.parallel_config.data_parallel
         self.network = PanguAlphaModel(config=config)
         self.eod_token = config.eod_token
         self.loss = CrossEntropyLoss(parallel_config=config.parallel_config)
 
-        self.slice = P.StridedSlice().shard(((config.parallel_config.dp, 1),))
-        self.not_equal = P.NotEqual().shard(((config.parallel_config.dp, 1), ()))
+        self.slice = P.StridedSlice().shard(((dp, 1),))
+        self.not_equal = P.NotEqual().shard(((dp, 1), ()))
         self.batch_size = config.batch_size
         self.len = config.seq_length
-        self.expand = P.ExpandDims().shard(((config.parallel_config.dp, 1, 1),))
+        self.expand = P.ExpandDims().shard(((dp, 1, 1),))
         self.micro_batch_step = 1
-        if config.parallel_config.pp > 1:
+        if config.parallel_config.pipeline_stage > 1:
             self.micro_batch_step = config.parallel_config.micro_size
 
     def construct(self, input_ids, input_position=None, attention_mask=None):

@@ -22,7 +22,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn import Cell
 from mindspore.nn.loss.loss import _check_is_tensor
-from .transformer.transformer import default_parallel_config, ParallelConfig
+from .config import default_parallel_config, DPMPConfig
 
 __all__ = ["CrossEntropyLoss"]
 
@@ -50,26 +50,29 @@ class CrossEntropyLoss(Cell):
         >>> output = loss(logits, labels, input_mask)
         >>> print(output)
     """
+
     def __init__(self, parallel_config=default_parallel_config):
         super(CrossEntropyLoss, self).__init__()
-        if not isinstance(parallel_config, ParallelConfig):
+        if not isinstance(parallel_config, DPMPConfig):
             raise TypeError("Input args parallel_config must be the type ParallelConfig.")
-        self.sum = P.ReduceSum().shard(((parallel_config.dp, parallel_config.mp),))
-        self.onehot = P.OneHot().shard(((parallel_config.dp, parallel_config.mp), (), ()))
+        dp = parallel_config.data_parallel
+        mp = parallel_config.model_parallel
+        self.sum = P.ReduceSum().shard(((dp, mp),))
+        self.onehot = P.OneHot().shard(((dp, mp), (), ()))
         # on/off value for onehot, for smooth labeling, modify the off_value
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0.0, mstype.float32)
         self.max = P.ArgMaxWithValue(axis=-1, keep_dims=True).shard(
-            ((parallel_config.dp, parallel_config.mp),))
+            ((dp, mp),))
         self.eps_const = Tensor(1e-24, mstype.float32)
-        self.sub = P.Sub().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.dp, 1)))
-        self.exp = P.Exp().shard(((parallel_config.dp, parallel_config.mp),))
-        self.div = P.RealDiv().shard(((parallel_config.dp, parallel_config.mp), (parallel_config.dp, 1)))
-        self.log = P.Log().shard(((parallel_config.dp, parallel_config.mp),))
-        self.add = P.TensorAdd().shard(((parallel_config.dp, parallel_config.mp), ()))
+        self.sub = P.Sub().shard(((dp, mp), (dp, 1)))
+        self.exp = P.Exp().shard(((dp, mp),))
+        self.div = P.RealDiv().shard(((dp, mp), (dp, 1)))
+        self.log = P.Log().shard(((dp, mp),))
+        self.add = P.TensorAdd().shard(((dp, mp), ()))
         self.mul = P.Mul().shard(
-            ((parallel_config.dp, parallel_config.mp), (parallel_config.dp, parallel_config.mp)))
-        self.neg = P.Neg().shard(((parallel_config.dp, parallel_config.mp),))
+            ((dp, mp), (dp, mp)))
+        self.neg = P.Neg().shard(((dp, mp),))
         self.sum2 = P.ReduceSum().shard(((1,),))
 
         self.mul2 = P.Mul().shard(((1,), (1,)))

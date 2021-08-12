@@ -19,8 +19,10 @@ This is an experimental interface that is subject to change and/or deletion.
 from .transformer import *
 from .loss import *
 from .cell_warpper import *
+from .config import *
 
 __all__ = []
 __all__.extend(transformer.__all__)
 __all__.extend(cell_warpper.__all__)
 __all__.extend(loss.__all__)
+__all__.extend(config.__all__)

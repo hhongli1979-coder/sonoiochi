@@ -27,55 +27,14 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer import Dense
 
 
-class _Dropout(nn.Dropout):
-    r"""
-        A Dropout Implements with dropout supported.
-        Args:
-            keep_prob: the keep probability of the inputs. Default 0.5
-            dtype: the input type. Default mstype.float32
-
-        Inputs:
-            x: To be dropped tensor.
-
-        Returns:
-            a tensor with dropped value.
-        Examples:
-            >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
-            >>> net = nn.parallel.transformer.Dropout(keep_prob=0.8)
-            >>> net.set_train()
-            Dropout<keep_prob=0.8>
-            >>> output = net(x)
-            >>> print(output.shape)
-            (2, 2, 3)
-    """
-
-    def shard(self, strategy):
-        r"""
-        Set the shard for the dropout. the strategy size should be equal to the inputs.
-
-        Args:
-            strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
-
-        Note:
-            It is valid only in semi auto parallel or auto parallel mode.
-            In other parallel modes, strategies set here will be ignored.
-
-        Returns:
-            the Cell itself.
-        """
-        self.dropout.shard(strategy)
-
-        return self
-
-
 class _LayerNorm(Cell):
     r"""
         A self-defined layer norm operation using reduce sum and reduce mean
 
         Args:
             normalized_shape (tuple): The shape of the input tensor
-            dp (int): The data parallel way of the inputs, Default:1
             eps (float): The epsilon value of the denominator. Default 1e-5.
+            param_init_type: The param init type.
         Inputs:
             - **x** (Tensor) - Tensor of shape :math:`(batch, seq\_length, hidden\_size)`.
 
