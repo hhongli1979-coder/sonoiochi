@@ -27,6 +27,30 @@ from .._utils import get_broadcast_shape
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
 
+class TensorProd(PrimitiveWithInfer):
+    """
+    Adds two input tensors element-wise.
+    """
+    @prim_attr_register
+    def __init__(self, axis='', keep_dims=False):
+        validator.check_value_type('axis', axis, [int, str], self.name)
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
+        self.axis = axis
+        self.keep_dims = keep_dims
+        self.add_prim_attr('axis', self.axis)
+        self.add_prim_attr('keep_dims', self.keep_dims)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+    def infer_shape(self, x_shape):
+        x_shape.pop(self.axis)
+
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+
+        return x_dtype
+
+
 class Eigh(PrimitiveWithInfer):
     """
     Return the eigenvalues and eigenvectors of a complexHermitian or real symmetric matrix
@@ -109,15 +133,20 @@ class GatherBatch(PrimitiveWithInfer):
         ``GPU``
     """
     @prim_attr_register
-    def __init__(self, axis=0):
+    def __init__(self, axis=0, batch=1):
         self.axis = axis
+        self.batch = batch
         self.add_prim_attr("axis", self.axis)
+        self.add_prim_attr("batch", self.batch)
         self.init_prim_io_names(inputs=['params', 'indices'], outputs=['output'])
 
     def infer_shape(self, params_shape, indices_shape):
-        validator.check_equal_int(params_shape[0], indices_shape[0], "batchsize", self.name)
+        if self.axis < 0:
+            axis = len(params_shape) + self.axis - self.batch
+        else:
+            axis = self.axis
 
-        return params_shape[:self.axis+1] + indices_shape[1:] + params_shape[self.axis + 2:]
+        return params_shape[:axis + self.batch] + indices_shape[self.batch:] + params_shape[axis + 1 + self.batch:]
 
     def infer_dtype(self, params_dtype, indices_dtype):
 

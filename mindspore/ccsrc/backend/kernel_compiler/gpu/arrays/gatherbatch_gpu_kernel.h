@@ -63,10 +63,15 @@ class GatherBatchGpuFwdKernel : public GpuKernel {
     indices_shapes_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     output_shapes_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     axis_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
-    batchsize_ = input_shapes_[0];
-    input_shapes_ = std::vector<size_t>(input_shapes_.begin() + 1, input_shapes_.end());
-    indices_shapes_ = std::vector<size_t>(indices_shapes_.begin() + 1, indices_shapes_.end());
-    output_shapes_ = std::vector<size_t>(output_shapes_.begin() + 1, output_shapes_.end());
+    batch_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "batch"));
+    batchsize_ = 1;
+    for (int i = 0; i < batch_; i++){
+        batchsize_ *= input_shapes_[i];
+    }
+
+    input_shapes_ = std::vector<size_t>(input_shapes_.begin() + batch_, input_shapes_.end());
+    indices_shapes_ = std::vector<size_t>(indices_shapes_.begin() + batch_, indices_shapes_.end());
+    output_shapes_ = std::vector<size_t>(output_shapes_.begin() + batch_, output_shapes_.end());
 
     int dims = SizeToInt(input_shapes_.size());
     if (axis_ < -dims || axis_ >= dims) {
@@ -92,6 +97,7 @@ class GatherBatchGpuFwdKernel : public GpuKernel {
     output_shapes_.clear();
     std::fill(dims_, dims_ + 3, 0);
     axis_ = 0;
+    batch_ = 0;
     batchsize_ = 0;
     input_batch_num_ = 1;
     indice_batch_num_ = 1;
@@ -140,6 +146,7 @@ class GatherBatchGpuFwdKernel : public GpuKernel {
   std::vector<size_t> output_shapes_;
   size_t dims_[3] = {};
   int64_t axis_;
+  int64_t batch_;
   int input_batch_num_;
   int indice_batch_num_;
   int output_batch_num_;
