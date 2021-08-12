@@ -46,6 +46,10 @@ class TbeUtils {
 
   static void GenSocInfo(nlohmann::json *soc_info_json);
 
+  static void SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag);
+
+  static void GetCompileInfo(const std::string &json_name, std::string *compile_info, bool *get_flag);
+
   static KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &processor);
 
   static KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor);
