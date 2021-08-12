@@ -15,10 +15,10 @@
  * limitations under the License.
  */
 
+#include <typeinfo>
+
 #include "pybind11/pybind11.h"
 #include "pybind11/stl_bind.h"
-
-#include <typeinfo>
 
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/text/vocab.h"
@@ -109,7 +109,7 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                         unknown_init = temp;
                       } else {
                         py::buffer_info bf = ar.request();
-                        double *ptr = (double *)bf.ptr;
+                        double *ptr = bf.ptr;
                         for (int i = 0; i < bf.shape[0]; ++i) unknown_init.push_back(ptr[i]);
                       }
                       return VectorsOp::LookupPy(dict, tokens, unknown_init);
