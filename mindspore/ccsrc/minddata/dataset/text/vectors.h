@@ -40,7 +40,6 @@
 #include "pybind11/stl.h"
 #endif
 
-
 namespace mindspore {
 namespace dataset {
 
@@ -49,39 +48,11 @@ class Vectors{
     std::shared_ptr<VectorsOp> vectorsop;
   public:
     Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
-          int max_vectors = INT_MAX);
+            int max_vectors = INT_MAX);
     mindspore::MSTensor Lookup(std::vector<std::string>&tokens, bool lower_case_backup = false);
     mindspore::MSTensor Lookup(std::string &token, bool lower_case_backup = false);
     ~Vectors() = default;
     std::shared_ptr<VectorsOp> GetOp() { return this->vectorsop; }
-};
-
-class Glove: public Vectors{
-  public:
-    Glove(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
-        int max_vectors = INT_MAX);
-   	~Glove() = default;
-};	
-
-class CharNGram: public Vectors{
-  public:
-    CharNGram(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
-            int max_vectors = INT_MAX);
-    mindspore::MSTensor Lookup(std::vector<std::string>&tokens, bool lower_case_backup = false);
-    mindspore::MSTensor Lookup(std::string &token, bool lower_case_backup = false);
-    ~CharNGram() = default;
-
-    std::vector<double> add(std::vector<double> &a, std::shared_ptr<mindspore::MSTensor> b);
-    std::vector<double> mean(std::vector<double> &sum, int &num_vectors);
-    std::vector<double> transfrom(std::shared_ptr<mindspore::MSTensor> x);
-    bool compare(std::shared_ptr<mindspore::MSTensor> a, std::shared_ptr<mindspore::MSTensor> b);
-};
-
-class FastText: public Vectors{
-  public:
-    FastText(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
-           int max_vectors = INT_MAX);
-    ~FastText() = default;
 };
 
 } // namespace dataset

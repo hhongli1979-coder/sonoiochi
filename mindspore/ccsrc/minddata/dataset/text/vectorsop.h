@@ -57,8 +57,10 @@ class VectorsOp{
     std::shared_ptr<mindspore::MSTensor> GetUnknownInit();
     int getDim() { return dim_; }
 #ifdef ENABLE_PYTHON
-static StrMapVector BuildFromFilePy(const std::string &file_path, int max_vectors = INT_MAX, const std::string &delimiter_str = " ");
-static std::vector<double> LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens, std::vector<double> unknown_init);
+static StrMapVector BuildFromFilePy(const std::string &file_path, int max_vectors = INT_MAX,
+                                    const std::string &delimiter_str = " ");
+static std::vector<double> LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens,
+                                    std::vector<double> unknown_init);
 #endif
 
 };

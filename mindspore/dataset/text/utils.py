@@ -355,7 +355,9 @@ class Vectors(cde.VectorsOp):
 
     It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
     Args:
-    【？缺参数说明】
+         file_path(str): Word vector file path
+         unknown_init(callable,optional):Returns the zero vector by default for an unknown word vector, used when specified
+         max_vectors(int,optional):Maximum number of word vectors read
     """
 
     def __init__(self, file_path, unknown_init=None, max_vectors=None):

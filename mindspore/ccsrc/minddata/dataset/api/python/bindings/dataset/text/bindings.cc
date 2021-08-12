@@ -97,20 +97,20 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                     .def(py::init<>())
                     .def_static("make_vector", 
                                 [](const std::string &file_path, int max_v) {
-                                    int max_vectors = (max_v == -1)? INT_MAX : max_v;
-                                    return VectorsOp::BuildFromFilePy(file_path, max_vectors, " ");
+                                   int max_vectors = (max_v == -1)? INT_MAX : max_v;
+                                   return VectorsOp::BuildFromFilePy(file_path, max_vectors, " ");
                     })
                     .def_static("lookup",
                                 [](std::unordered_map<std::string, std::vector<double>> dict, 
                                    std::vector<std::string> tokens, py::array_t<double> ar, int dim) {
                                   std::vector<double> unknown_init;
                                   if (ar.size() == 0) {
-                                      std::vector<double> temp(dim, 0);
-                                      unknown_init = temp;
+                                    std::vector<double> temp(dim, 0);
+                                    unknown_init = temp;
                                   } else {
                                     py::buffer_info bf = ar.request();
                                     double* ptr = (double*)bf.ptr;
-                                    for (int i=0;i<bf.shape[0];++i) unknown_init.push_back(ptr[i]);
+                                    for (int i = 0; i < bf.shape[0];++i) unknown_init.push_back(ptr[i]);
                                   }
                                   return VectorsOp::LookupPy(dict, tokens, unknown_init);
                                 });
