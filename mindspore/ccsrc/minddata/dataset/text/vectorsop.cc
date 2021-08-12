@@ -32,78 +32,65 @@
 #include <unordered_map>
 #include <utility>
 
-namespace mindspore{
-namespace dataset{
+namespace mindspore {
+namespace dataset {
 
-VectorsOp::VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init){
+VectorsOp::VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init) {
   stovec_ = stovec;
   dim_ = dim;
   unknown_init_ = unknown_init;
 }
 
-std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vectors, const char &delimiter){
+std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vectors, const char &delimiter) {
   int header_lines_counts = 0, lines_counts = 0, vec_dim = -1;
   int word_counts = 0, real_lines_counts = 0;
   std::vector<std::string> str_vec;
   std::string line, word;
   std::ifstream file_in;
   file_in.open(file_path, std::ios::in);
-  while (std::getline(file_in, line))
-  {
+  while (std::getline(file_in, line)) {
     str_vec.clear();
     word_counts = 0;
-    if (vec_dim == -1)
-    {
+    if (vec_dim == -1) {
       std::istringstream ss(line);
-      while (std::getline(ss, word, delimiter))
-      {
+      while (std::getline(ss, word, delimiter)) {
         str_vec.push_back(word);
         word_counts++;
       }
       // The number of rows and dimensions can be obtained directly from the information header
-      if (str_vec.size() <= 2)
-      {
+      if (str_vec.size() <= 2) {
         header_lines_counts++;
         lines_counts = std::stoi(str_vec[0].c_str());
         vec_dim = (int64_t)std::stoi(str_vec[1].c_str());
         real_lines_counts = std::min(max_vectors, lines_counts);
         return std::make_tuple(real_lines_counts, header_lines_counts, vec_dim);
-      }
-      else if (str_vec.size() > 2)
-      {
+      } else if (str_vec.size() > 2) {
         vec_dim = word_counts - 1;
         lines_counts++;
       }
-    }
-    else
-    {
+    } else {
       lines_counts++;
     }
   }
-  if (lines_counts == 0)
-  {
+  if (lines_counts == 0) {
     std::string error_file_empty = "File `" + file_path + "` is empty.";
     throw error_file_empty;
   }
-  real_lines_counts = std::min(max_vectors, lines_counts); // determine the true rows
+  real_lines_counts = std::min(max_vectors, lines_counts);  // determine the true rows
   return std::make_tuple(real_lines_counts, header_lines_counts, vec_dim);
 }
 
-TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim){
+TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim) {
   TensorPtr res_tensor;
-  if (unknown_init != nullptr)
-  {
+  if (unknown_init != nullptr) {
     dsize_t unknown_init_dim = unknown_init->shape()[0];
-    if (unknown_init_dim != (dsize_t)dim)
-    {
+    if (unknown_init_dim != (dsize_t)dim) {
       std::string error_dim1 = "Error: The count of `unknown_init`'s element is different with word vector. ";
-      std::string error_dim = error_dim1 + "Word vector has "+ std::to_string(dim) + " elements.";
+      std::string error_dim = error_dim1 + "Word vector has " + std::to_string(dim) + " elements.";
       throw error_dim;
     }
     res_tensor = unknown_init;
-  }
-  else
-  {
+  } else {
     std::vector<double> vec_temp(dim, 0);
     Tensor::CreateFromVector(vec_temp, &(res_tensor));
   }
@@ -111,44 +98,38 @@ TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim){
 }
 
 Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::string &file_path,
-                                TensorPtr unknown_init, int max_vectors,
-                                std::string delimiter_str){
+                                TensorPtr unknown_init, int max_vectors, std::string delimiter_str){
   CHECK_FAIL_RETURN_UNEXPECTED(delimiter_str.size() == 1, "Only string delimiters of size 1 are supported.");
   const char delimiter = delimiter_str.at(0);
   std::cerr << "[INFO] You are reading in `" << file_path << "`" << std::endl;
   int real_lines_counts = -1, header_lines_counts = -1, vec_dim = -1;
   std::tie(real_lines_counts, header_lines_counts, vec_dim) = InferShape(file_path, max_vectors, delimiter);
   TensorPtr res_unknown_init = CheckDefualtTensor(unknown_init, vec_dim);
-  if (real_lines_counts < max_vectors)
-  {
+  if (real_lines_counts < max_vectors) {
     std::cerr << "[INFO] `max_vectors` will be modified to " << real_lines_counts << std::endl;
   }
   // fetch number
   std::fstream file_in;
   file_in.open(file_path, std::ios::in);
   int header = header_lines_counts;
-  while (header_lines_counts > 0)
-  { // ignore the info header
+  while (header_lines_counts > 0) {  // ignore the info header
     file_in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     header_lines_counts--;
   }
   std::string line_str, token, vec_temp;
   std::vector<double> vector_temp;
   StrMapVector stovec;
-  for (int line = header; line < (header + real_lines_counts); line++)
-  {
+  for (int line = header; line < (header + real_lines_counts); line++) {
     std::getline(file_in, line_str);
     std::istringstream ss(line_str);
     getline(ss, token, ' ');
     vector_temp.clear();
-    for (int dim = 0; dim < vec_dim; dim++)
-    {
+    for (int dim = 0; dim < vec_dim; dim++) {
       ss >> vec_temp;
       vector_temp.push_back(atof(vec_temp.c_str()));
     }
     auto token_index = stovec.find(token);
-    if (token_index == stovec.end())
-    {
+    if (token_index == stovec.end()) {
       stovec[token] = vector_temp;
     }
   }
@@ -156,32 +137,25 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   return Status::OK();
 }
 
-void RebuildTensor(const TensorPtr tensor_ptr, std::vector<double> *init, int dim){
+void RebuildTensor(const TensorPtr tensor_ptr, std::vector<double> *init, int dim) {
   std::vector<dsize_t> temp = {0};
   double o = 0;
-  for (int i = 0 ; i < dim ;i++,temp[0]++)
-  {
+  for (int i = 0 ; i < dim ;i++,temp[0]++) {
     tensor_ptr->GetItemAt(&o, temp);
     init->push_back(o);
   }
 }
 
-TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens){
+TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens) {
   std::vector<double> unknown_init_vec;
   RebuildTensor(this->unknown_init_, &unknown_init_vec, this->dim_);
   TensorPtr tensor_ptr;
   std::vector<double> vector_temp;
-  for (auto str_temp = tokens.begin();
-       str_temp != tokens.end();
-       str_temp++)
-  {
+  for (auto str_temp = tokens.begin(); str_temp != tokens.end(); str_temp++) {
     auto str_index = this->stovec_.find(*str_temp);
-    if (str_index == this->stovec_.end())
-    {
+    if (str_index == this->stovec_.end()) {
       vector_temp.insert(vector_temp.end(), unknown_init_vec.begin(), unknown_init_vec.end());
-    }
-    else
-    {
+    } else {
       vector_temp.insert(vector_temp.end(), this->stovec_[*str_temp].begin(), this->stovec_[*str_temp].end());
     }
   }
@@ -189,67 +163,58 @@ TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens){
   return tensor_ptr;
 }
 
-std::shared_ptr<mindspore::MSTensor> VectorsOp::GetUnknownInit(){
+std::shared_ptr<mindspore::MSTensor> VectorsOp::GetUnknownInit() {
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(this->unknown_init_));
   std::shared_ptr<mindspore::MSTensor> res = std::make_shared<mindspore::MSTensor>(t);
   return res;
 }
 
 #ifdef ENABLE_PYTHON
-StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, 
-                                        int max_vectors, const std::string &delimiter_str){
+StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_vectors, 
+                                        const std::string &delimiter_str) {
   const char delimiter = delimiter_str.at(0);
   std::cerr << "[INFO] You are reading in `" << file_path << "`" << std::endl;
   int real_lines_counts = -1, header_lines_counts = -1, vec_dim = -1;
   std::tie(real_lines_counts, header_lines_counts, vec_dim) = InferShape(file_path, max_vectors, delimiter);
-  if (real_lines_counts < max_vectors)
-  {
+  if (real_lines_counts < max_vectors) {
     std::cerr << "[INFO] `max_vectors` will be modified to " << real_lines_counts << std::endl;
   }
   // fetch number
   std::fstream file_in;
   file_in.open(file_path, std::ios::in);
   int header = header_lines_counts;
-  while (header_lines_counts > 0)
-  { // ignore the info header
+  while (header_lines_counts > 0) {  // ignore the info header
     file_in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     header_lines_counts--;
   }
   std::string line_str, token, vec_temp;
   std::vector<double> vector_temp;
   StrMapVector result;
-  for (int line = header; line < (header + real_lines_counts); line++)
-  {
+  for (int line = header; line < (header + real_lines_counts); line++) {
     std::getline(file_in, line_str);
     std::istringstream ss(line_str);
     getline(ss, token, ' ');
     vector_temp.clear();
-    for (int dim = 0; dim < vec_dim; dim++)
-    {
+    for (int dim = 0; dim < vec_dim; dim++) {
       ss >> vec_temp;
       vector_temp.push_back(atof(vec_temp.c_str()));
     }
     auto token_index = result.find(token);
-    if (token_index == result.end())
-    {
+    if (token_index == result.end()) {
       result[token] = vector_temp;
     }
   }
   return result;
 }
 std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens, 
-                                        std::vector<double> unknown_init){
+                                        std::vector<double> unknown_init) {
   std::vector<double> res;
-  for (std::string token : tokens)
-  {
+  for (std::string token : tokens) {
     auto temp_index = tensor_dict.find(token);
-    if (temp_index != tensor_dict.end())
-    {
+    if (temp_index != tensor_dict.end()) {
       std::vector<double> temp_vec = tensor_dict[token];
       res.insert(res.end(), temp_vec.begin(), temp_vec.end());
-    }
-    else
-    {
+    } else {
       res.insert(res.end(), unknown_init.begin(), unknown_init.end());
     }
   }
@@ -257,5 +222,5 @@ std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, std::vector<st
 }
 #endif
 
-} // namespace dataset
-} // namespace mindspore
+}  // namespace dataset
+}  // namespace mindspore
