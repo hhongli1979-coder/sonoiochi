@@ -115,4 +115,4 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
     return VectorsOp::LookupPy(dict, tokens, unknown_init);
                 }));
 }  // namespace dataset
-}  // namespace mindspore
+}  // namespace dataset
