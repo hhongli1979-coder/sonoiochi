@@ -14,34 +14,28 @@
  * limitations under the License.
  */
 
+#include<vector>
 #include "minddata/dataset/text/vectors.h"
 
-namespace mindspore
-{
+namespace mindspore{
 namespace dataset{
-Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_ms, int max_vectors){
+  Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_ms, int max_vectors) {
   TensorPtr unknown_init = nullptr;
-  if (unknown_ms != nullptr)
-  {
+  if (unknown_ms != nullptr) {
     Tensor::CreateFromMSTensor(*unknown_ms, &unknown_init);
-  }
-  try
-  {
+  } try {
     if (max_vectors <= 0)
       throw "Division by zero condition!";
     VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
   }
-  catch (const char *msg)
-  {
+  catch (const char *msg) {
     std::cerr << msg << std::endl;
     exit(1);
   }
 }
 mindspore::MSTensor Vectors::Lookup(std::vector<std::string> &tokens, bool lower_case_backup){
-  if (lower_case_backup)
-  {
-    for (auto iter = tokens.begin(); iter != tokens.end(); iter++)
-    {
+  if (lower_case_backup) {
+    for (auto iter = tokens.begin(); iter != tokens.end(); iter++) {
       transform(iter->begin(), iter->end(), iter->begin(), ::tolower);
     }
   }
@@ -54,5 +48,5 @@ mindspore::MSTensor Vectors::Lookup(std::string &token, bool lower_case_backup){
   return Vectors::Lookup(tokens, lower_case_backup);
 }
 
-} // namespace dataset
-} // namespace mindspore
+}  // namespace dataset
+}  // namespace mindspore
