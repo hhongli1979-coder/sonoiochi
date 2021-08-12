@@ -1362,10 +1362,8 @@ void KernelGraph::SetOptimizerFlag() {
         continue;
       }
       auto param = real_node->cast<ParameterPtr>();
-      if (AnfAlgo::IsParameterWeight(param)) {
-        has_optimizer_ = true;
-        (void)updated_parameters_.insert(param);
-      }
+      has_optimizer_ = true;
+      (void)updated_parameters_.insert(param);
     }
   }
 }
@@ -1381,8 +1379,7 @@ KernelGraph::~KernelGraph() {
         kernel_mod->ReleaseResource();
       }
     }
-    device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_, *inputs_, graph_value_nodes_,
-                                                                execution_order_);
+    device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "KernelGraph call destructor failed: " << e.what();
   } catch (...) {

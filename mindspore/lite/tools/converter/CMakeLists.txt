@@ -62,7 +62,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/conv_bn_fusion.cc
         ../optimizer/fusion/conv_tuplegetitem_fusion.cc
         ../optimizer/fusion/constant_folding_fusion.cc
-        ../optimizer/fusion/quant_dtype_cast_fusion.cc
         ../optimizer/fusion/norm_fusion.cc
         ../optimizer/fusion/batchmatmul_fusion.cc
         ../optimizer/fusion/sigmoid_mul_fusion.cc
@@ -145,7 +144,7 @@ set(LITE_SRC
         ${SRC_DIR}/registry/kernel_interface_registry.cc
         ${SRC_DIR}/registry/register_utils.cc
         ${SRC_DIR}/registry/register_kernel_impl.cc
-        ${SRC_DIR}/registry/kernel_interface.cc
+        ${SRC_DIR}/registry/register_kernel_interface.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc

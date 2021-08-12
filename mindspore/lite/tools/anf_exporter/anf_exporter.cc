@@ -38,6 +38,7 @@
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "src/ops/ops_utils.h"
+#include "src/weight_decoder.h"
 #include "tools/common/node_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
@@ -46,8 +47,6 @@ using mindspore::ops::PrimitiveC;
 
 namespace mindspore::lite {
 namespace {
-constexpr int kBitNum8 = 8;
-constexpr int kBitNum16 = 16;
 constexpr int kIndexOfValueInputOfGetTupleItem = 2;
 
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
@@ -533,8 +532,12 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
   auto &final_meta_graph = meta_graphT->subGraph.at(final_meta_graph_index);
   meta_graphT->outputIndex.assign(final_meta_graph->outputIndices.begin(), final_meta_graph->outputIndices.end());
 
-  for (auto &output_index : meta_graphT->outputIndex) {
-    auto &tensor = meta_graphT->allTensors.at(output_index);
+  // set output tensor names to the original names, the output_names is null in nnie converter.
+  auto output_names = ConverterContext::GetInstance()->GetGraphOutputTensorNames();
+  MS_ASSERT(output_names.size() == meta_graphT->outputIndex.size());
+  for (size_t idx = 0; idx < output_names.size(); idx++) {
+    auto &tensor = meta_graphT->allTensors.at(meta_graphT->outputIndex.at(idx));
+    tensor->name = output_names.at(idx);
     ConverterContext::GetInstance()->UpdateGraphOutputDType(meta_graphT->outputIndex.size(), tensor->dataType);
   }
 
