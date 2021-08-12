@@ -1398,7 +1398,7 @@ bool AscendKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelM
   return AllocKernelWorkspaceDynamicRes(kernel_mod, kernel, kernel_workspaces, mock);
 }
 
-void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel) {
+void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel, const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
@@ -1444,6 +1444,13 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
       device_address = GetPrevNodeMutableOutputAddr(kernel, i, !mem_reuse_util_->is_all_nop_node());
       mem_manager_->FreeMemFromMemPool(device_address);
       device_address->set_status(DeviceAddressStatus::kInDevice);
+      const auto &output_pair = GetPrevNodeOutput(kernel, i);
+      if (graph->IsInRefOutputMap(output_pair)) {
+        const auto &ref_origin_pair = graph->GetRefCorrespondOutput(output_pair);
+        device_address = GetMutableOutputAddr(ref_origin_pair.first, ref_origin_pair.second);
+        device_address->set_status(DeviceAddressStatus::kInDevice);
+        device_address->set_ptr(nullptr);
+      }
     }
   }
   // Free the workspace of kernel.
@@ -1494,7 +1501,10 @@ bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph,
       return false;
     }
     KernelLaunchProfiling(kernels[i]->fullname_with_scope());
-    FreeKernelDynamicRes(kernel);
+    FreeKernelDynamicRes(kernel, graph);
+    if (!UpdateMemorySwapTask(kernel, false, profiling)) {
+      return false;
+    }
   }
   if (!SyncStream()) {
     MS_LOG(ERROR) << "SyncStream failed";
@@ -1524,7 +1534,7 @@ bool AscendKernelRuntime::LaunchKernelDynamicMock(const session::KernelGraph *gr
     if (!ret) {
       return false;
     }
-    FreeKernelDynamicRes(kernel);
+    FreeKernelDynamicRes(kernel, graph);
     if (!UpdateMemorySwapTask(kernel, true, false)) {
       return false;
     }

@@ -77,8 +77,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   TypeId type_id() const { return type_id_; }
   bool from_mem_pool() const { return from_mem_pool_; }
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
-  virtual void set_status(DeviceAddressStatus status) {}
-  virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
+  virtual void set_status(DeviceAddressStatus status) { status_ = status; }
+  virtual DeviceAddressStatus status() const { return status_; }
   virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
   virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
@@ -124,6 +124,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::DataDumper;
   friend class mindspore::device::Bucket;
+
+ private:
+  DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
 };
 
 using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;

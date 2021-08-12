@@ -1470,6 +1470,7 @@ void KernelRuntime::ClearKernelOutputAddress(const session::KernelGraph *graph) 
   MS_EXCEPTION_IF_NULL(graph);
   auto &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
     if (IsGraphOutput(graph, kernel)) {
       continue;
     }
@@ -1479,6 +1480,12 @@ void KernelRuntime::ClearKernelOutputAddress(const session::KernelGraph *graph) 
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       if (!AnfAlgo::OutputAddrExist(kernel, i)) {
         continue;
+      }
+      if (mem_reuse_util_ != nullptr) {
+        const auto &kernel_ref_count = mem_reuse_util_->GetRef(kernel, SizeToInt(i));
+        if (kernel_ref_count->ref_count_ == memreuse::kMaxRefCount) {
+          continue;
+        }
       }
       auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
       MS_EXCEPTION_IF_NULL(device_address);

@@ -118,7 +118,7 @@ class AscendKernelRuntime : public KernelRuntime {
                              AddressPtrList *kernel_outputs, const session::KernelGraph *graph, bool mock);
   bool UpdateRefOutputDynamicRes(const session::KernelGraph *graph, const mindspore::kernel::KernelMod &kernel_mod,
                                  const AnfNodePtr &kernel, AddressPtrList *kernel_outputs);
-  void FreeKernelDynamicRes(const AnfNodePtr &kernel);
+  void FreeKernelDynamicRes(const AnfNodePtr &kernel, const session::KernelGraph *graph);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};

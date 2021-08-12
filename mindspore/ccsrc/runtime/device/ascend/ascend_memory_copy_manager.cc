@@ -198,7 +198,7 @@ bool AscendMemCopyManager::AllocHostPinnedMem(size_t size, void **addr) const {
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtMallocHost, ret[" << ret << "]";
   }
-  return false;
+  return true;
 }
 
 void AscendMemCopyManager::FreeHostPinnedMem(void *addr) const {

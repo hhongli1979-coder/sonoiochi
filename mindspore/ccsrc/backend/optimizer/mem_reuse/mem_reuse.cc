@@ -300,6 +300,9 @@ void MemReuseUtil::SetKernelDefMap() {
 void MemReuseUtil::SetReuseRefCount() {
   auto kernels = graph_->execution_order();
   for (auto &kernel : kernels) {
+    if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+      continue;
+    }
     auto key = kernel.get();
     auto kernel_def = kernel_def_ptr_map_[key];
     MS_EXCEPTION_IF_NULL(kernel_def);
