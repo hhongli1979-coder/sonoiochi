@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/text/vectorsop.h"
-#include "debug/common.h"
-
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -31,6 +28,11 @@
 #include <unordered_set>
 #include <unordered_map>
 #include <utility>
+#include <tuple>
+#include <limits>
+
+#include "minddata/dataset/text/vectorsop.h"
+#include "debug/common.h"
 
 namespace mindspore {
 namespace dataset {
