@@ -72,14 +72,19 @@ bool IsPrimitiveProper(const CNodePtr &conv_cnode, const CNodePtr &pad_cnode) {
   if (conv_pad_mode != PadMode::VALID) {
     return false;
   }
-
-  auto pad_param = pad_cnode->input(kInputIndexTwo)->cast<ParameterPtr>();
-  MS_ASSERT(pad_param);
-  auto pad_tensor = std::dynamic_pointer_cast<tensor::Tensor>(pad_param->default_param());
-  auto pad_data = static_cast<int32_t *>(pad_tensor->data_c());
-  if (pad_data[kTop] != pad_data[kBottom] || pad_data[kTop] != pad_data[kLeft] || pad_data[kLeft] != pad_data[kRight]) {
+  auto pad_list_node = conv_primitive->GetAttr(ops::kPadList);
+  MS_ASSERT(conv_pad_list);
+  std::vector<int64_t> pad_list = GetValue<std::vector<int64_t>>(pad_list_node);
+  if (pad_list[kTop] != 0 || pad_list[kBottom] != 0 || pad_list[kLeft] != 0 || pad_list[kRight] != 0) {
     return false;
   }
+  // auto pad_param = pad_cnode->input(kInputIndexTwo)->cast<ParameterPtr>();
+  // MS_ASSERT(pad_param);
+  // auto pad_tensor = std::dynamic_pointer_cast<tensor::Tensor>(pad_param->default_param());
+  // auto pad_data = static_cast<int32_t *>(pad_tensor->data_c());
+  // if (pad_data[kTop] != pad_data[kBottom] || pad_data[kTop] != pad_data[kLeft] || pad_data[kLeft] != pad_data[kRight]) {
+  //   return false;
+  // }
   return true;
 }
 }  // namespace
