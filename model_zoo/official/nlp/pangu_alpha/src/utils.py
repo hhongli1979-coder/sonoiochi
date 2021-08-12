@@ -16,6 +16,7 @@
 network config setting, gradient clip function and dynamic learning rate function
 """
 import argparse
+import ast
 import os
 import time
 import numpy as np
@@ -444,6 +445,33 @@ def get_args(inference=False):
                         type=int,
                         default=0,
                         help="Enable incremental training. Default 0.")
+    # -----------------new add arguments --------------------------------------
+    parser.add_argument("--pre_trained",
+                        type=str,
+                        default=None,
+                        help="Pretrained checkpoint path.")
+    parser.add_argument("--save_checkpoint_path",
+                        type=str,
+                        default=None,
+                        help="Save checkpoint path.")
+    parser.add_argument("--keep_checkpoint_max",
+                        type=int,
+                        default=1,
+                        help="Max checkpoint save number.")
+    parser.add_argument("--save_checkpoint_steps",
+                        type=int,
+                        default=2000,
+                        help="Save checkpoint step number.")
+    parser.add_argument("--save_checkpoint",
+                        type=ast.literal_eval,
+                        default=False,
+                        help="Whether save checkpoint in local disk.")
+    parser.add_argument("--ckpt_name_prefix",
+                        type=str,
+                        default="pangu",
+                        help="Saving checkpoint name prefix.")
+
+
     add_training_params(parser)
     if inference:
         add_inference_params(parser)
