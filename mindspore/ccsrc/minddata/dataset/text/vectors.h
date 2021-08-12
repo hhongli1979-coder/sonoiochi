@@ -41,7 +41,6 @@
 #include "pybind11/stl.h"
 #endif
 
-<<<<<<< HEAD
 namespace mindspore {
 namespace dataset {
 ///

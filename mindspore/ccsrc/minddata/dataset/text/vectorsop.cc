@@ -40,7 +40,7 @@ VectorsOp::VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init) {
   unknown_init_ = unknown_init;
 }
 
-std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vectors, const char &delimiter) {
+std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vectors, const char &delimiter){
   int header_lines_counts = 0, lines_counts = 0, vec_dim = -1;
   int real_lines_counts;
   std::vector<std::string> str_vec;
@@ -82,7 +82,7 @@ std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vecto
   return std::make_tuple(real_lines_counts, header_lines_counts, vec_dim);
 }
 
-TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim) {
+TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim){
   TensorPtr res_tensor;
   if (unknown_init != nullptr) {
     dsize_t unknown_init_dim = unknown_init->shape()[0];
@@ -147,17 +147,20 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   std::string line_str, token, vec_temp;
   std::vector<double> vector_temp;
   StrMapVector stovec;
-  for (int line = header; line < (header + real_lines_counts); line++) {
+  for (int line = header; line < (header + real_lines_counts); line++)
+  {
     std::getline(file_in, line_str);
     std::istringstream ss(line_str);
     getline(ss, token, ' ');
     vector_temp.clear();
-    for (int dim = 0; dim < vec_dim; dim++) {
+    for (int dim = 0; dim < vec_dim; dim++)
+    {
       ss >> vec_temp;
       vector_temp.push_back(atof(vec_temp.c_str()));
     }
     auto token_index = stovec.find(token);
-    if (token_index == stovec.end()) {
+    if (token_index == stovec.end())
+    {
       stovec[token] = vector_temp;
     }
   }
@@ -165,7 +168,7 @@ Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::
   return Status::OK();
 }
 
-void RebuildTensor(const TensorPtr tensor_ptr, std::vector<double> *init, int dim) {
+void RebuildTensor(const TensorPtr tensor_ptr, std::vector<double> *init, int dim){
   std::vector<dsize_t> temp = {0};
   double o = 0;
   for (int i = 0; i < dim; i++, temp[0]++) {
@@ -174,23 +177,26 @@ void RebuildTensor(const TensorPtr tensor_ptr, std::vector<double> *init, int di
   }
 }
 
-TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens) {
+TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens){
   std::vector<double> unknown_init_vec;
   RebuildTensor(this->unknown_init_, &unknown_init_vec, this->dim_);
   TensorPtr tensor_ptr;
   std::vector<double> vector_temp;
   for (auto str_temp = tokens.begin(); str_temp != tokens.end(); str_temp++) {
     auto str_index = this->stovec_.find(*str_temp);
-    if (str_index == this->stovec_.end()) {
+    if (str_index == this->stovec_.end())
+    {
       vector_temp.insert(vector_temp.end(), unknown_init_vec.begin(), unknown_init_vec.end());
-    } else {
+    }
+    else
+    {
       vector_temp.insert(vector_temp.end(), this->stovec_[*str_temp].begin(), this->stovec_[*str_temp].end());
   }
   Tensor::CreateFromVector(vector_temp, TensorShape{(dsize_t)tokens.size(), (dsize_t)this->dim_}, &tensor_ptr);
   return tensor_ptr;
 }
 
-std::shared_ptr<mindspore::MSTensor> VectorsOp::GetUnknownInit() {
+std::shared_ptr<mindspore::MSTensor> VectorsOp::GetUnknownInit(){
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(this->unknown_init_));
   std::shared_ptr<mindspore::MSTensor> res = std::make_shared<mindspore::MSTensor>(t);
   return res;
@@ -224,17 +230,20 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
   std::string line_str, token, vec_temp;
   std::vector<double> vector_temp;
   StrMapVector result;
-  for (int line = header; line < (header + real_lines_counts); line++) {
+  for (int line = header; line < (header + real_lines_counts); line++)
+  {
     std::getline(file_in, line_str);
     std::istringstream ss(line_str);
     getline(ss, token, ' ');
     vector_temp.clear();
-    for (int dim = 0; dim < vec_dim; dim++) {
+    for (int dim = 0; dim < vec_dim; dim++)
+    {
       ss >> vec_temp;
       vector_temp.push_back(atof(vec_temp.c_str()));
     }
     auto token_index = result.find(token);
-    if (token_index == result.end()) {
+    if (token_index == result.end())
+    {
       result[token] = vector_temp;
     }
   }
@@ -244,12 +253,16 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
 std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, const std::vector<std::string> &tokens,
                                         std::vector<double> unknown_init) {
   std::vector<double> res;
-  for (std::string token : tokens) {
+  for (std::string token : tokens)
+  {
     auto temp_index = tensor_dict.find(token);
-    if (temp_index != tensor_dict.end()) {
+    if (temp_index != tensor_dict.end())
+    {
       std::vector<double> temp_vec = tensor_dict[token];
       res.insert(res.end(), temp_vec.begin(), temp_vec.end());
-    } else {
+    }
+    else
+    {
       res.insert(res.end(), unknown_init.begin(), unknown_init.end());
     }
   }
