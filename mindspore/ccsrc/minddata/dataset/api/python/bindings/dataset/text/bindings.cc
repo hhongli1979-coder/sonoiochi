@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,10 @@
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/text/vocab.h"
-#include "minddata/dataset/text/sentence_piece_vocab.h"
 #include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/text/sentence_piece_vocab.h"
+#include "minddata/dataset/text/vectors.h"
+#include "minddata/dataset/text/vocab.h"
 
 namespace mindspore {
 namespace dataset {
@@ -86,6 +87,31 @@ PYBIND_REGISTER(SentencePieceModel, 0, ([](const py::module *m) {
                     .value("DE_SENTENCE_PIECE_CHAR", SentencePieceModel::kChar)
                     .value("DE_SENTENCE_PIECE_WORD", SentencePieceModel::kWord)
                     .export_values();
+                }));
+
+PYBIND_REGISTER(Vectors, 0, ([](const py::module *m) {
+                  (void)py::class_<Vectors, std::shared_ptr<Vectors>>(*m, "Vectors")
+                    .def(py::init<>())
+                    .def_static("make_vector",
+                                [](const std::string &file_path, int32_t max_v) {
+                                  int max_vectors = (max_v == -1) ? INT_MAX : max_v;
+                                  std::unordered_map<std::string, std::vector<double>> result;
+                                  THROW_IF_ERROR(Vectors::BuildFromFilePy(file_path, &result, max_vectors, " "));
+                                  return result;
+                                })
+                    .def_static("lookup", [](std::unordered_map<std::string, std::vector<double>> dict,
+                                             std::vector<std::string> tokens, py::array_t<double> ar, int32_t dim) {
+                      std::vector<double> unknown_init;
+                      if (ar.size() == 0) {
+                        std::vector<double> temp(dim, 0);
+                        unknown_init = temp;
+                      } else {
+                        py::buffer_info bf = ar.request();
+                        double *ptr = reinterpret_cast<double *>(bf.ptr);
+                        for (int i = 0; i < bf.shape[0]; ++i) unknown_init.push_back(ptr[i]);
+                      }
+                      return Vectors::LookupPy(dict, tokens, unknown_init);
+                    });
                 }));
 
 }  // namespace dataset

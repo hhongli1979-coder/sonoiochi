@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,16 +16,19 @@ The module text.utils provides some general methods for NLP text processing.
 For example, you can use Vocab to build a dictionary,
 use to_bytes and to_str to encode and decode strings into a specified format.
 """
+
 from enum import IntEnum
 
 import numpy as np
-import mindspore._c_dataengine as cde
 
+import mindspore
+import mindspore._c_dataengine as cde
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
-    check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
+    check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model, \
+    check_from_file_vectors, check_lookup_vectors
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors"
 ]
 
 
@@ -344,3 +347,92 @@ class SPieceTokenizerLoadType(IntEnum):
     """
     FILE = 0
     MODEL = 1
+
+
+class Vectors(cde.Vectors):
+    """
+    Vectors object that is used to lookup tokens.
+
+    It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
+    Args:
+        file_path(str): Word vector file path.
+        unknown_init(callable, optional):By default, initialize out-of-vocabulary word vectors to zero.
+            vectors; can be any function that takes in a Tensor and returns a Tensor of the same size (default=None).
+        max_vectors(int, optional):This can be used to limit the number of pre-trained vectors loaded.
+            Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
+            situations where the entire set doesn’t fit in memory, or is not needed for another reason,
+            passing max_vectors can limit the size of the loaded set (default=None).
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.dataset.text as text
+        >>> from mindspore import Tensor
+        >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1, -1]))
+        >>> myMaxVectors = 1
+        >>> file = open('words.txt','w')
+        >>> file.write('the 0.418 0.24968 -0.41242 0.1217 0.34527 -0.04445718411')
+        56
+        >>> file.close()
+        >>> vector = text.Vectors('words.txt', unknown_init=myUnk, max_vectors=myMaxVectors)
+    """
+
+    @check_from_file_vectors
+    def __init__(self, file_path, unknown_init=None, max_vectors=None):
+        if unknown_init is None:
+            unknown_ = mindspore.Tensor([])
+            flag = 0
+        else:
+            unknown_ = unknown_init
+            flag = 1
+
+        self.unknown_init = unknown_() if hasattr(unknown_, '__call__') else unknown_
+        self.max_vectors = -1 if max_vectors is None else max_vectors
+        self.tensor_dict = super().make_vector(file_path, self.max_vectors)
+        self.dim = len(list(self.tensor_dict.values())[0])
+        if flag == 1 and self.unknown_init.asnumpy().shape[0] != self.dim:
+            raise TypeError("The count of `unknown_init`s element is different with word vector.")
+
+
+    @check_lookup_vectors
+    def lookup(self, tokens, lower_case_backup=False):
+        """
+        Find the tensor corresponding to the token.
+
+        Args:
+            tokens(str or list of str): Words or lists of words.
+            lower_case_backup(bool, optional): Whether to find the lowercase form of the word (default=False).
+
+        Returns:
+            tensor, the embedding vectors of tokens.
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore.dataset.text as text
+            >>> from mindspore import Tensor
+            >>> myUnk = Tensor(np.array([-1, -1, -1, -1, -1, -1]))
+            >>> myMaxVectors = 1
+            >>> file = open('words.txt','w')
+            >>> file.write('the 0.418 0.24968 -0.41242 0.1217 0.34527 -0.04445718411')
+            56
+            >>> file.close()
+            >>> vector = text.Vectors('words.txt', unknown_init=myUnk, max_vectors=myMaxVectors)
+            >>> testRes1 = vector.lookup(["The"],True)
+            >>> print(testRes1)
+            [ 0.418       0.24968    -0.41242     0.1217      0.34527    -0.04445718]
+            >>> testRes2 = vector.lookup(["The"],False)
+            >>> print(testRes2)
+            [-1. -1. -1. -1. -1. -1.]
+            >>> testRes3 = vector.lookup(["Notexist"])
+            >>> print(testRes3)
+            [-1. -1. -1. -1. -1. -1.]
+        """
+
+        if isinstance(tokens, str):
+            tokens = [tokens]
+        if lower_case_backup:
+            tokens = [token.lower() for token in tokens]
+        array = super().lookup(self.tensor_dict, tokens, self.unknown_init.asnumpy(), self.dim)
+        if len(tokens) == 1:
+            return mindspore.Tensor(array)
+        array_np = np.array(array)
+        return mindspore.Tensor(array_np.reshape((len(tokens), self.dim)))

@@ -15,15 +15,17 @@
 """
 validators for text ops
 """
-
+import os
 from functools import wraps
+
+from mindspore import Tensor
 import mindspore.common.dtype as mstype
 
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_uint32, \
-    INT32_MAX, check_value, check_positive, check_pos_int32
+    INT32_MAX, check_value, check_positive, check_pos_int32, check_filename
 
 
 def check_unique_list_of_words(words, arg_name):
@@ -529,6 +531,45 @@ def check_sentence_piece_tokenizer(method):
         type_check(mode, (str, cde.SentencePieceVocab), "mode is not an instance of str or cde.SentencePieceVocab.")
         type_check(out_type, (SPieceTokenizerOutType,), "out_type is not an instance of SPieceTokenizerOutType")
 
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_from_file_vectors(method):
+    """A wrapper that wraps a parameter checker to the original function (from_file)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [file_path, unknown_init, max_vectors], _ = parse_user_args(method, *args, **kwargs)
+
+        if unknown_init is not None:
+            if not hasattr(unknown_init, '__call__'):
+                type_check(unknown_init, (Tensor,), "unknown_init")
+        type_check(file_path, (str,), "file_path")
+        check_filename(file_path)
+        if not os.path.exists(file_path):
+            raise FileNotFoundError("Sorry, the file does not exist.")
+        if max_vectors is not None:
+            type_check(max_vectors, (int,), "max_vectors")
+            check_positive(max_vectors, "max_vectors")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_lookup_vectors(method):
+    """A wrapper that wraps a parameter checker to the original function."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [tokens, lower_case_backup], _ = parse_user_args(method, *args, **kwargs)
+        if not isinstance(tokens, list):
+            type_check(tokens, (str,), "tokens")
+            tokens = [tokens]
+        type_check_list(tokens, (str,), "tokens")
+        type_check(lower_case_backup, (bool,), "lower_case_backup")
         return method(self, *args, **kwargs)
 
     return new_method
