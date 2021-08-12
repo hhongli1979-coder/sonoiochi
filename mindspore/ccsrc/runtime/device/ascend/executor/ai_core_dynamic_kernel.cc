@@ -22,6 +22,8 @@
 #include "register/op_tiling.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
+#include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "runtime/device/ascend/executor/tiling/op_tiling_adapter.h"
@@ -71,20 +73,17 @@ void AiCoreDynamicKernel::ParseCompileJson() {
   if (!AnfAlgo::IsDynamicShape(cnode)) {
     return;
   }
-  if (!AnfAlgo::HasNodeAttr(kAttrCompileInfo, cnode)) {
-    MS_LOG(EXCEPTION) << "Get compile_info failed";
+  nlohmann::json kernel_json;
+  kernel::TbeKernelJsonCreator creator(kernel::SINGLE_BUILD);
+  (void)creator.GenTbeSingleKernelJson(cnode, &kernel_json);
+  auto json_name = kernel_json["op_info"]["kernel_name"];
+  bool get_flag = true;
+  TbeUtils::GetCompileInfo(json_name, &op_compile_info_, &get_flag);
+  if (!get_flag) {
+    MS_LOG(EXCEPTION) << "Get compile_info failed. The compile result of [" << AnfAlgo::GetCNodeName(cnode)
+                      << "]maybe not in the json file(dir:./kernel_meta/) or the file had been deleted";
   }
-  auto compile_info_attr = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrCompileInfo);
-  MS_LOG(INFO) << "Get compile_info:" << compile_info_attr;
-  op_compile_info_.str = compile_info_attr;
-  op_compile_info_.key = "";
-
-  if (AnfAlgo::HasNodeAttr(kAttrFusionType, cnode)) {
-    auto fusion_type = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrFusionType);
-    MS_LOG(INFO) << "Get fusion_type:" << fusion_type;
-    (*compile_info_json_)["_pattern"] = fusion_type;
-    op_compile_info_.key = std::hash<std::string>{}(fusion_type);
-  }
+  MS_LOG(INFO) << "Get compile info for [" << json_name << "], infos: " << op_compile_info_;
 }
 
 void AiCoreDynamicKernel::Initialize() {
@@ -135,7 +134,7 @@ void AiCoreDynamicKernel::ComputeTiling() {
   optiling::utils::OpRunInfo op_run_info_v2(-1, true, 0);
   tiling::OpTilingCalculateAdapter converter;
   ge::ComputeGraphPtr ge_graph = std::make_shared<ge::ComputeGraph>("default");
-  auto ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map_);
+  auto ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map_, op_compile_info_);
   (void)optiling::OpParaCalculateV2(*ge_node, op_run_info_v2);
 
   block_dim_ = op_run_info_v2.GetBlockDim();

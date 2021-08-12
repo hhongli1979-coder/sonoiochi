@@ -221,10 +221,6 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   op_info_json[kJAttrs] = attrs_json;
   auto soc_version = TbeKernelJsonCreator::GetSocVersion();
   op_info_json[kJSocVersion] = soc_version;
-  if (op_info_json[kJIsDynamicShape]) {
-    static int32_t dynamic_index = 0;
-    op_info_json[kJDynamicIndex] = dynamic_index++;
-  }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto tune_mode = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
@@ -248,6 +244,10 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   op_info_json["graph_id"] = AnfAlgo::GetGraphId(anf_node.get());
   op_info_json[kJKernelName] = json_name_;
   op_info_json[kGenModel] = kSingle;
+  if (op_info_json[kJIsDynamicShape]) {
+    static int32_t dynamic_index = 0;
+    op_info_json[kJDynamicIndex] = dynamic_index++;
+  }
 
   // create attr_desc
   nlohmann::json attr_desc;

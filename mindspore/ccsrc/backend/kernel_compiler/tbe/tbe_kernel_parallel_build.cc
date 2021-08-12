@@ -32,6 +32,7 @@
 
 namespace mindspore {
 namespace kernel {
+const int KIndent = 4;
 using mindspore::kernel::tbe::TbeUtils;
 bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
   auto build_manger = std::make_shared<ParallelBuildManager>();
@@ -61,7 +62,7 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     TbeKernelJsonCreator creator(SINGLE_BUILD);
     if (!creator.GenTbeSingleKernelJson(anf_node, &kernel_json)) {
       MS_LOG(ERROR) << "GenTbeSingleKernelJson failed";
-      TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump());
+      TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump(KIndent));
       return false;
     }
     // get size
@@ -81,7 +82,7 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     }
     (void)processed_kernel.insert(json_name);
     // op build
-    TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump());
+    TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump(KIndent));
     auto task_id = ParallelBuildManager::StartCompileOp(kernel_json);
     build_manger->SaveTaskInfo(task_id, anf_node, json_name, input_size_list, output_size_list);
   }
@@ -177,7 +178,11 @@ std::pair<int32_t, KernelModPtr> ParallelBuildManager::TaskFinishProcess(int32_t
   MS_EXCEPTION_IF_NULL(kernel_mod);
   if (set_kernel_mod) {
     AnfAlgo::SetKernelMod(kernel_mod, task_iter->second.node.get());
-    AnfAlgo::SetNodeAttr(kAttrCompileInfo, MakeValue(build_ret), task_iter->second.node);
+    bool save_flag = true;
+    TbeUtils::SaveCompileInfo(json_name, build_ret, &save_flag);
+    if (!save_flag) {
+      MS_LOG(EXCEPTION) << "Save json file failed, compile_info:" << build_ret;
+    }
     MS_LOG(INFO) << "Set Node Attr compile_info:" << build_ret;
   }
   auto ret = std::make_pair(task_iter->second.scope_id, kernel_mod);

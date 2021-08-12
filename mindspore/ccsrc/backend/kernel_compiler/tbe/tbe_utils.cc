@@ -32,6 +32,7 @@
 #include "ir/dtype/type.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
+#include "utils/json_operation_utils.h"
 #include "securec/include/securec.h"
 
 namespace mindspore {
@@ -40,6 +41,7 @@ namespace tbe {
 constexpr auto kCceKernelMeta = "./kernel_meta/";
 constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
+constexpr auto kBuildRes = "build_result";
 
 uintptr_t KernelManager::kernel_stub_gen_ = 0;
 std::unordered_map<string, KernelMetaPtr> KernelManager::info_table_ = {};
@@ -243,6 +245,62 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
   (void)closedir(dir);
 
   return true;
+}
+
+void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {
+  MS_LOG(INFO) << "Save compile info to json file start. [" << json_name << "], value: " << build_res;
+  std::string path = kCceKernelMeta + json_name + kJsonSuffix;
+  if (path.size() > PATH_MAX) {
+    MS_LOG(WARNING) << "File path: " << path << "is too long.";
+    *save_flag = false;
+    return;
+  }
+  nlohmann::json save_new_json;
+  std::ifstream file(path.c_str());
+  std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  if (!ParseJson(ori_file, &save_new_json)) {
+    MS_LOG(EXCEPTION) << "Parse compile info error.";
+  }
+  file.close();
+  file.clear();
+  if (build_res.empty()) {
+    save_new_json[kBuildRes] = build_res;
+  } else {
+    save_new_json[kBuildRes] = nlohmann::json::parse(build_res);
+  }
+  std::ofstream file_write;
+  file_write.open(path);
+  if (!file_write.is_open()) {
+    MS_LOG(WARNING) << "Create info file failed. [" << path << "]";
+    *save_flag = false;
+    return;
+  }
+  const int indent = 4;
+  auto info = save_new_json.dump(indent);
+  file_write << info << std::endl;
+  file_write.close();
+  file_write.clear();
+  MS_LOG(INFO) << "Save compile info to json file success";
+}
+
+void TbeUtils::GetCompileInfo(const std::string &json_name, std::string *compile_info, bool *get_flag) {
+  MS_LOG(INFO) << "Get compile info from json file start. [" << json_name << "]";
+  std::string path = kCceKernelMeta + json_name + kJsonSuffix;
+  if (path.size() > PATH_MAX) {
+    MS_LOG(WARNING) << "File path: " << path << "is too long.";
+    *get_flag = false;
+    return;
+  }
+  nlohmann::json read_new_json;
+  std::ifstream file(path.c_str());
+  std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  if (!ParseJson(ori_file, &read_new_json)) {
+    MS_LOG(EXCEPTION) << "Parse compile info error.";
+  }
+  *compile_info = read_new_json[kBuildRes].dump();
+  file.close();
+  file.clear();
+  MS_LOG(INFO) << "Get compile info from json file success";
 }
 
 KernelPackPtr KernelMeta::GetKernelPack(const std::string &kernel_name, const std::string &processor) {
