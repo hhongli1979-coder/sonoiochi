@@ -41,7 +41,6 @@ namespace py = pybind11;
 #endif
 typedef std::unordered_map<std::string, std::vector<double>> StrMapVector;
 
-<<<<<<< HEAD
 class VectorsOp {
  public:
   explicit VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init = nullptr);
