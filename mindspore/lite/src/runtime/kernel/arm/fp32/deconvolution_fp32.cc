@@ -55,13 +55,17 @@ int DeConvolutionCPUKernel::MallocWeightBiasData() {
   auto kernel_h_ = weight_tensor->Height();
   auto kernel_w_ = weight_tensor->Width();
   int output_aligned_size = UP_ROUND(output_channel, C8NUM);
-  size_t weight_pack_size = input_channel * kernel_w_ * kernel_h_ * output_aligned_size * sizeof(float);
-  packed_weight_ = MallocAlignedData(C32NUM, weight_pack_size);
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "deconv malloc packed_weight_ error!";
-    return RET_ERROR;
+  size_t pack_weight_size = input_channel * kernel_w_ * kernel_h_ * output_aligned_size * sizeof(float);
+  if (op_parameter_->is_train_session_) {
+    set_workspace_size(pack_weight_size);
+  } else {
+    packed_weight_ = MallocAlignedData(C32NUM, pack_weight_size);
+    if (packed_weight_ == nullptr) {
+      MS_LOG(ERROR) << "deconv malloc packed_weight_ error!";
+      return RET_ERROR;
+    }
+    memset(packed_weight_, 0, pack_weight_size);
   }
-  memset(packed_weight_, 0, weight_pack_size);
 
   bias_data_ = MallocAlignedData(C32NUM, output_aligned_size * sizeof(float));
   if (bias_data_ == nullptr) {

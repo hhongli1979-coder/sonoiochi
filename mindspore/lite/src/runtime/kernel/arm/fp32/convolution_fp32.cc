@@ -139,7 +139,7 @@ void ConvolutionCPUKernel::PackWeight() {
     MS_LOG(ERROR) << "get height and width from filter_tensor failed.";
     return;
   }
-  void *origin_weight = IsTrainable() ? filter_tensor->data_c() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? filter_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
 #ifdef ENABLE_AVX
   RowMajor2Col16Major(reinterpret_cast<float *>(origin_weight), reinterpret_cast<float *>(packed_weight_), out_channel,
@@ -162,12 +162,16 @@ int ConvolutionCPUKernel::MallocWeightBiasData() {
   size_t oc_block_num = UP_ROUND(out_channel, OC_BLOCK);
   size_t kernel_plane = filter_tensor->Height() * filter_tensor->Width();
   size_t pack_weight_size = oc_block_num * in_channel * kernel_plane;
-  packed_weight_ = malloc(pack_weight_size * sizeof(float));
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "malloc packed weight failed.";
-    return RET_ERROR;
+  if (op_parameter_->is_train_session_) {
+    set_workspace_size(pack_weight_size * sizeof(float));
+  } else {
+    packed_weight_ = malloc(pack_weight_size * sizeof(float));
+    if (packed_weight_ == nullptr) {
+      MS_LOG(ERROR) << "malloc packed weight failed.";
+      return RET_ERROR;
+    }
+    memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   }
-  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
 
   bias_data_ = malloc(oc_block_num * sizeof(float));
   if (bias_data_ == nullptr) {
@@ -178,11 +182,4 @@ int ConvolutionCPUKernel::MallocWeightBiasData() {
   return RET_OK;
 }
 
-int ConvolutionCPUKernel::Eval() {
-  InnerKernel::Eval();
-  if (IsTrainable()) {
-    PackWeight();
-  }
-  return RET_OK;
-}
 }  // namespace mindspore::kernel

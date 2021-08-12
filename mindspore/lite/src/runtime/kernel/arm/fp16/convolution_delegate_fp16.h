@@ -45,6 +45,7 @@ class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
   int ReSize() override;
   int Run() override {
     fp16_conv_kernel_->set_name(name_);
+    fp16_conv_kernel_->set_workspace(workspace());
     return fp16_conv_kernel_->Run();
   }
   int Eval() override {
