@@ -48,17 +48,19 @@ namespace mindspore {
 namespace lite {
 namespace {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
+  MS_ASSERT(dst_tensor != nullptr);
   if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_FSE) {
     MS_LOG(ERROR) << " src_tensor.data()->size():" << src_tensor.data()->size()
                   << " dst_tensor->Size():" << dst_tensor->Size();
-    dst_tensor->MallocData();
+    if (dst_tensor->MallocData() != RET_OK) {
+      MS_LOG(ERROR) << "Malloc data failed.";
+      return RET_ERROR;
+    }
     quant::FSEDecoder fse_decoder;
-    fse_decoder.Decompress((void *)src_tensor.data()->data(), src_tensor.data()->size(), (float *)dst_tensor->data(),
+    fse_decoder.DeCompress((void *)src_tensor.data()->data(), src_tensor.data()->size(), (float *)dst_tensor->data(),
                            dst_tensor->ElementsNum());
     return RET_OK;
-  }
-  MS_ASSERT(dst_tensor != nullptr);
-  if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
+  } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
     return IndexingDecompress(src_tensor, dst_tensor);
   } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_SPARSE) {
     return SparseDecompress(src_tensor, dst_tensor);
@@ -142,7 +144,7 @@ int LiteSession::ConvertTensorsData(const lite::Model *model, size_t tensor_inde
         dst_tensor->set_data(const_cast<unsigned char *>(src_tensor->data()->data()));
         dst_tensor->set_own_data(false);
       } else if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Decompress tensor data failed: " << ret;
+        MS_LOG(ERROR) << "DeCompress tensor data failed: " << ret;
         return ret;
       }
     }

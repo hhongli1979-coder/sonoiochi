@@ -22,8 +22,8 @@ namespace mindspore::lite::quant {
 // the error is currently measured per channel.
 // it could be measured per layer but it would be less good.
 // the `preferred` dim should point to the output channels dimension.
-float FixBitWeightQuantizer::measure_quantization_error(float *weights, const int shape[4], int dims, int preferred_dim,
-                                                        float dx) {
+float FixBitWeightQuantizer::MeasureQuantizationError(float *weights, const int *shape, int dims, int preferred_dim,
+                                                        float scale) {
   int numel = 1;
   for (int i = 0; i < dims; i++) {
     numel *= shape[i];
@@ -43,7 +43,7 @@ float FixBitWeightQuantizer::measure_quantization_error(float *weights, const in
     bucket_volume *= shape[i];
   }
   for (int i = 0; i < numel; i++) {
-    float dequant = dx * (floorf(weights[i] / dx + 0.5));
+    float dequant = scale * (floorf(weights[i] / scale + 0.5));
     dequant_datas[i] = dequant;
     average_raw += weights[i];
     average_dequant += dequant;
@@ -60,13 +60,13 @@ float FixBitWeightQuantizer::measure_quantization_error(float *weights, const in
   }
   variance_dequant = std::sqrt(variance_dequant / numel);
   variance_raw = std::sqrt(variance_raw / numel);
-  varCorr = variance_raw / variance_dequant;
-  meanCorr = average_raw - average_dequant * varCorr;
+  var_corr = variance_raw / variance_dequant;
+  mean_corr = average_raw - average_dequant * var_corr;
 
   for (int i = 0; i < numel; i++) {
     int bucket = (i / bucket_volume) % bucketc;
     norms2[bucket] += weights[i] * weights[i];
-    float dequant = varCorr * (dx * (floorf(weights[i] / dx + 0.5))) + meanCorr;
+    float dequant = var_corr * (scale * (floorf(weights[i] / scale + 0.5))) + mean_corr;
     float d = weights[i] - dequant;
     dnorms2[bucket] += d * d;
   }
@@ -84,7 +84,7 @@ float FixBitWeightQuantizer::measure_quantization_error(float *weights, const in
   return t / (c + 1e-7);
 }
 
-MinMax FixBitWeightQuantizer::getminmax(const float *arr, int arrc) {
+MinMax FixBitWeightQuantizer::GetMinMax(const float *arr, int arrc) {
   MinMax min_max = {INFINITY, -INFINITY};
   for (int i = 0; i < arrc; i++)
     if (arr[i] > min_max.max)
@@ -94,45 +94,45 @@ MinMax FixBitWeightQuantizer::getminmax(const float *arr, int arrc) {
   return min_max;
 }
 
-BinaryErorrSearchResult FixBitWeightQuantizer::binary_search_for_quantization_step(float *weights, int shape[4],
+BinarySearchResult FixBitWeightQuantizer::BinarySearchForQuantizationScale(float *weights, int *shape,
                                                                                    int dims, int preferred_dim,
                                                                                    int maxiters, float target_err,
                                                                                    float rel_tol) {
   int numel = 1;
   for (int i = 0; i < dims; i++) numel *= shape[i];
-  MinMax mm = getminmax(weights, numel);
+  MinMax mm = GetMinMax(weights, numel);
   if (mm.max < mm.min + 1.0e-5) {
     return {0, static_cast<float>(std::fabs(mm.max) + (float)1.0e-5)};
   }
   // start a binary search
-  float curr_dx = (mm.max - mm.min) * target_err;
-  float right_hs_dx = curr_dx * 2.0;
-  while (measure_quantization_error(weights, shape, dims, preferred_dim, right_hs_dx) < target_err) {
+  float curr_scale = (mm.max - mm.min) * target_err;
+  float right_hs_dx = curr_scale * 2.0;
+  while (MeasureQuantizationError(weights, shape, dims, preferred_dim, right_hs_dx) < target_err) {
     right_hs_dx *= 2.0;
   }
-  float left_hs_dx = curr_dx / 2.0;
-  while (measure_quantization_error(weights, shape, dims, preferred_dim, left_hs_dx) > target_err) {
+  float left_hs_dx = curr_scale / 2.0;
+  while (MeasureQuantizationError(weights, shape, dims, preferred_dim, left_hs_dx) > target_err) {
     left_hs_dx /= 2.0;
   }
   int iterc = 0;
-  BinaryErorrSearchResult res = {0, curr_dx};
+  BinarySearchResult res = {0, curr_scale};
   while (true) {
-    float curr_err = measure_quantization_error(weights, shape, dims, preferred_dim, res.dx);
+    float curr_err = MeasureQuantizationError(weights, shape, dims, preferred_dim, res.scale);
     if (std::fabs(curr_err - target_err) / target_err < rel_tol) return res;
     if (iterc > maxiters) {
       res.status = 1;
       return res;
     }
     if (curr_err > target_err)
-      right_hs_dx = res.dx;
+      right_hs_dx = res.scale;
     else
-      left_hs_dx = res.dx;
-    res.dx = (left_hs_dx + right_hs_dx) / 2.0;
+      left_hs_dx = res.scale;
+    res.scale = (left_hs_dx + right_hs_dx) / 2.0;
     iterc += 1;
   }
 }
 
-int FixBitWeightQuantizer::Quant(float *weights, std::vector<int64_t> shape, int preferred_dim,
+int FixBitWeightQuantizer::DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim,
                                  std::vector<schema::QuantParamT> *quant_params, std::vector<int16_t> *quant_datas) {
   int weightc = 1;
   int dims = shape.size();
@@ -142,14 +142,14 @@ int FixBitWeightQuantizer::Quant(float *weights, std::vector<int64_t> shape, int
     ishape[i] = shape[i];
   }
 
-  BinaryErorrSearchResult br = binary_search_for_quantization_step(
-    weights, ishape, dims, preferred_dim, max_search_iters, target_relative_err, target_search_tolerance);
+  BinarySearchResult br = BinarySearchForQuantizationScale(weights, ishape, dims, preferred_dim, max_search_iters,
+                                                                target_relative_err, target_search_tolerance);
   if (br.status != 0) {
     MS_LOG(ERROR) << "reached_max_iters";
     return RET_ERROR;
   }
   schema::QuantParamT quant_param;
-  int qr = quantize_by_dx(weights, weightc, br.dx, &quant_param, quant_datas);
+  int qr = QuantizeByScale(weights, weightc, br.scale, &quant_param, quant_datas);
   if (qr != 0) {
     MS_LOG(ERROR) << "quant failed.";
     return RET_ERROR;
@@ -160,15 +160,15 @@ int FixBitWeightQuantizer::Quant(float *weights, std::vector<int64_t> shape, int
   return RET_OK;
 }
 
-int FixBitWeightQuantizer::quantize_by_dx(const float *weights, int weightsc, float dx,
+int FixBitWeightQuantizer::QuantizeByScale(const float *weights, int weightsc, float scale,
                                           schema::QuantParamT *quant_params, std::vector<int16_t> *quant_datas) {
   for (int i = 0; i < weightsc; i++) {
-    auto q = static_cast<int>(floorf(weights[i] / dx + 0.5));
+    auto q = static_cast<int>(floorf(weights[i] / scale + 0.5));
     quant_datas->at(i) = q;
   }
-  quant_params->meanCorr = meanCorr;
-  quant_params->varCorr = varCorr;
-  quant_params->scale = dx;
+  quant_params->meanCorr = mean_corr;
+  quant_params->varCorr = var_corr;
+  quant_params->scale = scale;
   quant_params->zeroPoint = 0;
   quant_params->numBits = 0;
   quant_params->inited = true;

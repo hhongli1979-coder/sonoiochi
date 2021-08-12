@@ -26,8 +26,8 @@
 namespace mindspore::lite::quant {
 typedef struct {
   int status;
-  float dx;
-} BinaryErorrSearchResult;
+  float scale;
+} BinarySearchResult;
 
 typedef struct {
   float min;
@@ -43,25 +43,26 @@ class FixBitWeightQuantizer {
         max_search_iters(max_search_iters){};
   ~FixBitWeightQuantizer() = default;
 
-  int Quant(float *weights, std::vector<int64_t> shape, int preferred_dim,
-            std::vector<schema::QuantParamT> *quant_params, std::vector<int16_t> *quant_datas);
+  int DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim,
+                     std::vector<schema::QuantParamT> *quant_params, std::vector<int16_t> *quant_datas);
+
  private:
   // the error is currently measured per channel.
   // it could be measured per layer but it would be less good.
   // the `preferred` dim should point to the output channels dimension.
-  float measure_quantization_error(float *weights, const int shape[4], int dims, int preferred_dim, float dx);
+  float MeasureQuantizationError(float *weights, const int *shape, int dims, int preferred_dim, float scale);
 
-  MinMax getminmax(const float *arr, int arrc);
+  MinMax GetMinMax(const float *arr, int arrc);
 
-  int quantize_by_dx(const float *weights, int weightsc, float dx, schema::QuantParamT *quant_params,
-                     std::vector<int16_t> *quant_datas);
+  int QuantizeByScale(const float *weights, int weightsc, float scale, schema::QuantParamT *quant_params,
+                      std::vector<int16_t> *quant_datas);
 
-  BinaryErorrSearchResult binary_search_for_quantization_step(float *weights, int shape[4], int dims, int preferred_dim,
-                                                              int maxiters, float target_err, float rel_tol);
+  BinarySearchResult BinarySearchForQuantizationScale(float *weights, int *shape, int dims, int preferred_dim,
+                                                           int maxiters, float target_err, float rel_tol);
 
  private:
-  float varCorr{0};
-  float meanCorr{0};
+  float var_corr{1};
+  float mean_corr{0};
   float target_relative_err;
   float target_search_tolerance;
   int max_search_iters;

@@ -20,15 +20,15 @@
 #include "src/common/log_adapter.h"
 
 namespace mindspore::lite::quant {
-int FSEDecoder::FSECreateStatesForDecoding(uint16_t *_nfreqs, int nfreqsc, int tablelog, uint16_t *newx, uint8_t *bitc,
-                                           uint16_t *symtable) {
-  int tablesize = 1 << tablelog;
+int FSEDecoder::FSECreateStatesForDecoding(uint16_t *symbol_freqs, int symbol_freqs_count, int table_log, uint16_t *new_state, uint8_t *bit_count,
+                                           uint16_t *symbol_table) {
+  int tablesize = 1 << table_log;
   int tablemask = tablesize - 1;
   int step = ((tablesize >> 1) + (tablesize >> 3) + 3);
   int pos = 0;
-  for (int sym = 0; sym < nfreqsc; sym++) {
-    for (int i = 0; i < _nfreqs[sym]; i++) {
-      symtable[pos] = sym;
+  for (int sym = 0; sym < symbol_freqs_count; sym++) {
+    for (int i = 0; i < symbol_freqs[sym]; i++) {
+      symbol_table[pos] = sym;
       pos = (pos + step) & tablemask;
       while (pos > tablemask) pos = (pos + step) & tablemask;
     }
@@ -37,17 +37,17 @@ int FSEDecoder::FSECreateStatesForDecoding(uint16_t *_nfreqs, int nfreqsc, int t
     return RET_ERROR;
   }
   // defensive copy to not mutate nfreqs:
-  uint16_t *nfreqs = (uint16_t *)malloc(nfreqsc * sizeof(uint16_t));
-  for (int i = 0; i < nfreqsc; i++) {
-    nfreqs[i] = _nfreqs[i];
+  uint16_t *nfreqs = (uint16_t *)malloc(symbol_freqs_count * sizeof(uint16_t));
+  for (int i = 0; i < symbol_freqs_count; i++) {
+    nfreqs[i] = symbol_freqs[i];
   }
   for (int i = 0; i < tablesize; i++) {
-    uint16_t sym = symtable[i];
+    uint16_t sym = symbol_table[i];
     uint16_t x = nfreqs[sym];
     nfreqs[sym] += 1;
 
-    bitc[i] = tablelog - (__builtin_clz(x) ^ 31);
-    newx[i] = (x << bitc[i]) - tablesize;
+    bit_count[i] = table_log - (__builtin_clz(x) ^ 31);
+    new_state[i] = (x << bit_count[i]) - tablesize;
   }
   free(nfreqs);
   return RET_OK;
@@ -65,15 +65,15 @@ int FSEDecoder::FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreq
   auto status = FSECreateStatesForDecoding(nfreqs, nfreqsc, tablelog, newx, bitc, symtable);
   int remaining_buffc;
   if (status == 0) {
-    uint16_t state = BitStream::bs_pop(bs, tablelog);
-    while ((bs->curr_chunkix >= 0) || (bitc[state] == 0) || (bs->curr_bitc > 0)) {
+    uint16_t state = BitStream::Pop(bs, tablelog);
+    while ((bs->curr_chunk_index >= 0) || (bitc[state] == 0) || (bs->curr_bit_count > 0)) {
       if (buffc == 0) {
         remaining_buffc = buffc;
         status = 0;
         return status;
       }
       buff[--buffc] = centroids[symtable[state]];
-      state = newx[state] + BitStream::bs_pop(bs, bitc[state]);
+      state = newx[state] + BitStream::Pop(bs, bitc[state]);
     }
   }
   remaining_buffc = buffc;
@@ -99,7 +99,7 @@ int FSEDecoder::FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreq
 // NOTE:
 // `out_sz` must be exactly equal to the decoded tensor size
 // Otherwise expect error `out_buffer_too_large` or `out_buffer_too_small`
-int FSEDecoder::Decompress(void *data, int data_sz_in_bytes, float *output, int out_sz) {
+int FSEDecoder::DeCompress(void *data, int data_sz_in_bytes, float *output, int out_sz) {
   // deserialize from `data`:
   BitStream bs;
 
@@ -110,8 +110,8 @@ int FSEDecoder::Decompress(void *data, int data_sz_in_bytes, float *output, int 
   i += 2;
   int tablelog = *((uint16_t *)&data8[i]);
   i += 2;
-  bs.chunkc = *((uint32_t *)&data8[i]);
-  bs.curr_chunkix = bs.chunkc - 2;
+  bs.chunk_count = *((uint32_t *)&data8[i]);
+  bs.curr_chunk_index = bs.chunk_count - 2;
   i += 4;
   uint16_t *nfreqs = (uint16_t *)&data8[i];
   i += nfreqsc * sizeof(uint16_t);
@@ -120,10 +120,10 @@ int FSEDecoder::Decompress(void *data, int data_sz_in_bytes, float *output, int 
   i += nfreqsc * sizeof(float);
   i = ((i + 7) >> 3) << 3;
   bs.chunks = (uint64_t *)&data8[i];
-  i += (bs.curr_chunkix + 1) * sizeof(uint64_t);
+  i += (bs.curr_chunk_index + 1) * sizeof(uint64_t);
   bs.curr_chunk = *((uint64_t *)&data8[i]);
   i += 8;
-  bs.curr_bitc = *((uint8_t *)&data8[i]);
+  bs.curr_bit_count = *((uint8_t *)&data8[i]);
 
   auto res = FSEDecode(&bs, output, out_sz, nfreqs, nfreqsc, centroids, tablelog);
   if (res != RET_OK) {

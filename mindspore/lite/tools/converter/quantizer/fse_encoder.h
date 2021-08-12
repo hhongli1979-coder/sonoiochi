@@ -29,29 +29,24 @@ typedef struct {
   float centroids[MAX_SYMS];  // the mean of all the numbers that got quantized into it
   uint16_t freqs[MAX_SYMS];   // holds the number of times each symbol appears in `*syms`
   int sz;                     // the number of entries in `syms`
-} Quants;
+} FSEQuant;
 
 class FSEEncoder {
  public:
   FSEEncoder() = default;
   ~FSEEncoder() = default;
-  int compress(schema::TensorT *tensor_input, void *out, int *out_sz_in_bytes);
+  int Compress(schema::TensorT *tensor_input, void *out, int *out_sz_in_bytes);
 
  private:
-  int fse_create_states_for_encoding(uint16_t *nfreqs, int nfreqsc, int tablelog, uint32_t *dbitc, int16_t *dstate,
-                                     uint16_t *codingtable, uint16_t *symtable);
-  uint16_t fse_encode_symbol_get_new_state(BitStream *bs, uint16_t sym, uint16_t state, uint32_t *dbitc,
-                                           int16_t *dstate, uint16_t *codingtable);
+  int FSECreateStatesForEncoding(uint16_t *nfreqs, int nfreqsc, int tablelog, uint32_t *dbitc, int16_t *dstate,
+                                 uint16_t *codingtable, uint16_t *symtable);
 
-  // Encoding is therefore just a repeat of this process :
-  // - get Symbol to encode
-  // - look at current state value
-  // - determine nbBits, flush them
-  // - determine sub-Range Id
-  // - look for Symbol position of same Id : you get your next state
-  int fse_encode(BitStream *bs, uint16_t *data, int datac, uint16_t *nfreqs, int nfreqsc, int tablelog);
+  uint16_t FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uint16_t state, uint32_t *dbitc, int16_t *dstate,
+                                      uint16_t *codingtable);
 
-  void normalize_freqs(Quants *q, int *table_log);
+  int FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nfreqs, int nfreqsc, int tablelog);
+
+  void NormalizeFrequency(FSEQuant *q, int *table_log);
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSE_ENCODER_H

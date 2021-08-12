@@ -27,13 +27,13 @@ class FSEDecoder {
   FSEDecoder() = default;
   ~FSEDecoder() = default;
 
-  int Decompress(void *data, int data_sz_in_bytes, float *output, int out_sz);
+  int DeCompress(void *data, int data_sz_in_bytes, float *output, int out_sz);
 
  private:
   int FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreqs, int nfreqsc, const float *centroids,
                 int tablelog);
-  int FSECreateStatesForDecoding(uint16_t *_nfreqs, int nfreqsc, int tablelog, uint16_t *newx, uint8_t *bitc,
-                                 uint16_t *symtable);
+  int FSECreateStatesForDecoding(uint16_t *symbol_freqs, int symbol_freqs_count, int table_log, uint16_t *new_state, uint8_t *bit_count,
+                                 uint16_t *symbol_table);
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSE_DECODER_H

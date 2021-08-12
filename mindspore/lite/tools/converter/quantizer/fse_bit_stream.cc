@@ -18,77 +18,83 @@
 #include <memory>
 
 namespace mindspore::lite::quant {
-
-BitStream BitStream::bs_create(int bitcapacity) {
-  int chunkc = (bitcapacity >> 6);
-  BitStream bs = {-1, 0, 0, (uint64_t *)malloc(chunkc * sizeof(uint64_t)), chunkc};
-  for (int i = 0; i < chunkc; ++i) bs.chunks[i] = 0;
+BitStream BitStream::Create(int bit_capacity) {
+  int chunk_count = (bit_capacity >> 6);
+  BitStream bs = {-1, 0, 0, (uint64_t *)malloc(chunk_count * sizeof(uint64_t)), chunk_count};
+  for (int i = 0; i < chunk_count; ++i) {
+    bs.chunks[i] = 0;
+  }
   return bs;
 }
 
-void BitStream::bs_free(BitStream *bs) {
-  bs->curr_chunkix = -1;
-  bs->curr_chunk = 0;
-  bs->curr_bitc = 0;
-  free(bs->chunks);
-  bs->chunks = nullptr;
-  bs->chunkc = 0;
+void BitStream::Free(BitStream *bit_stream) {
+  bit_stream->curr_chunk_index = -1;
+  bit_stream->curr_chunk = 0;
+  bit_stream->curr_bit_count = 0;
+  bit_stream->chunk_count = 0;
+  if (bit_stream->chunks != nullptr) {
+    free(bit_stream->chunks);
+    bit_stream->chunks = nullptr;
+  }
 }
 
-void BitStream::bs_empty(BitStream *bs) {
-  bs->curr_chunkix = -1;
-  bs->curr_chunk = 0;
-  bs->curr_bitc = 0;
-  for (int i = 0; i < bs->chunkc; i++) bs->chunks[i] = 0;
+void BitStream::Empty(BitStream *bit_stream) {
+  bit_stream->curr_chunk_index = -1;
+  bit_stream->curr_chunk = 0;
+  bit_stream->curr_bit_count = 0;
+  for (int i = 0; i < bit_stream->chunk_count; i++) {
+    bit_stream->chunks[i] = 0;
+  }
 }
 
-int64_t BitStream::bs_pop(BitStream *bs, uint8_t bitc) {
-  int64_t right = bs->curr_chunk >> (64 - bs->curr_bitc);
-  int64_t res = right & ((1 << bitc) - 1);
-  bs->curr_bitc -= bitc;
-  if (bs->curr_bitc > 0) {
+int64_t BitStream::Pop(BitStream *bit_stream, uint8_t bit_count) {
+  int64_t right = bit_stream->curr_chunk >> (64 - bit_stream->curr_bit_count);
+  int64_t res = right & ((1 << bit_count) - 1);
+  bit_stream->curr_bit_count -= bit_count;
+  if (bit_stream->curr_bit_count > 0) {
     // most likely branch
     return res;
   }
-  if (bs->curr_bitc == 0) {
+  if (bit_stream->curr_bit_count == 0) {
     // not so often...
-    if (bs->curr_chunkix > -1) {
+    if (bit_stream->curr_chunk_index > -1) {
       // rare...
-      bs->curr_bitc = 64;
-      bs->curr_chunk = bs->chunks[bs->curr_chunkix--];
+      bit_stream->curr_bit_count = 64;
+      bit_stream->curr_chunk = bit_stream->chunks[bit_stream->curr_chunk_index--];
     }
     return res;
   }
   // sad path :(
-  bs->curr_bitc += bitc;
-  bs->curr_chunk = bs->chunks[bs->curr_chunkix--];
-  right |= (bs->curr_chunk & ((1 << (bitc - bs->curr_bitc)) - 1)) << bs->curr_bitc;
-  bs->curr_bitc = 64 - (bitc - bs->curr_bitc);
+  bit_stream->curr_bit_count += bit_count;
+  bit_stream->curr_chunk = bit_stream->chunks[bit_stream->curr_chunk_index--];
+  right |= (bit_stream->curr_chunk & ((1 << (bit_count - bit_stream->curr_bit_count)) - 1))
+           << bit_stream->curr_bit_count;
+  bit_stream->curr_bit_count = 64 - (bit_count - bit_stream->curr_bit_count);
   return right;
 }
 
-void BitStream::bs_push(BitStream *bs, int64_t x, uint8_t bitc) {
-  bs->curr_bitc += bitc;
-  if (bs->curr_bitc <= 64) {
+void BitStream::Push(BitStream *bit_stream, int64_t state, uint8_t bit_count) {
+  bit_stream->curr_bit_count += bit_count;
+  if (bit_stream->curr_bit_count <= 64) {
     // happy path, no split
-    bs->curr_chunk = (bs->curr_chunk << bitc) | (x & ((1 << bitc) - 1));
-    if (bs->curr_bitc == 64) {
+    bit_stream->curr_chunk = (bit_stream->curr_chunk << bit_count) | (state & ((1 << bit_count) - 1));
+    if (bit_stream->curr_bit_count == 64) {
       // flush (rare)
-      bs->chunks[++bs->curr_chunkix] = bs->curr_chunk;
-      bs->curr_chunk = 0;
-      bs->curr_bitc = 0;
+      bit_stream->chunks[++bit_stream->curr_chunk_index] = bit_stream->curr_chunk;
+      bit_stream->curr_chunk = 0;
+      bit_stream->curr_bit_count = 0;
     }
   } else {
     // split, rare
-    int leftbits = bs->curr_bitc - 64;
-    int rightbits = bitc - leftbits;
-    bs->curr_chunk = (bs->curr_chunk << rightbits) | ((x >> leftbits) & ((1 << rightbits) - 1));
+    int leftbits = bit_stream->curr_bit_count - 64;
+    int rightbits = bit_count - leftbits;
+    bit_stream->curr_chunk = (bit_stream->curr_chunk << rightbits) | ((state >> leftbits) & ((1 << rightbits) - 1));
     // flush left
-    bs->chunks[++bs->curr_chunkix] = bs->curr_chunk;
-    bs->curr_chunk = x & ((1 << leftbits) - 1);
-    bs->curr_bitc = leftbits;
+    bit_stream->chunks[++bit_stream->curr_chunk_index] = bit_stream->curr_chunk;
+    bit_stream->curr_chunk = state & ((1 << leftbits) - 1);
+    bit_stream->curr_bit_count = leftbits;
   }
 }
 
-void BitStream::bs_flush(BitStream *bs) { bs->curr_chunk <<= 64 - bs->curr_bitc; }
+void BitStream::Flush(BitStream *bit_stream) { bit_stream->curr_chunk <<= 64 - bit_stream->curr_bit_count; }
 }  // namespace mindspore::lite::quant

@@ -23,26 +23,30 @@ class BitStream {
  public:
   BitStream() = default;
 
-  BitStream(int32_t curr_chunkix, uint64_t curr_chunk, int8_t curr_bitc, uint64_t *chunks, int chunkc)
-      : curr_chunkix(curr_chunkix), curr_chunk(curr_chunk), curr_bitc(curr_bitc), chunks(chunks), chunkc(chunkc){};
+  BitStream(int32_t curr_chunk_index, uint64_t curr_chunk, int8_t curr_bit_count, uint64_t *chunks, int chunk_count)
+      : curr_chunk_index(curr_chunk_index),
+        curr_chunk(curr_chunk),
+        curr_bit_count(curr_bit_count),
+        chunks(chunks),
+        chunk_count(chunk_count){};
 
-  static BitStream bs_create(int bitcapacity);
+  static BitStream Create(int bit_capacity);
 
-  static void bs_free(BitStream *bs);
+  static void Free(BitStream *bit_stream);
 
-  static void bs_empty(BitStream *bs);
+  static void Empty(BitStream *bit_stream);
 
-  static int64_t bs_pop(BitStream *bs, uint8_t bitc);
+  static int64_t Pop(BitStream *bit_stream, uint8_t bit_count);
 
-  static void bs_push(BitStream *bs, int64_t x, uint8_t bitc);
+  static void Push(BitStream *bit_stream, int64_t state, uint8_t bit_count);
 
-  static void bs_flush(BitStream *bs);
+  static void Flush(BitStream *bit_stream);
 
-  int32_t curr_chunkix{0};  // the index of the next chunk that we will write to
+  int32_t curr_chunk_index{0};  // the index of the next chunk that we will write to
   uint64_t curr_chunk{0};
-  int8_t curr_bitc{0};        // the number of bits that are currently written in the register.
+  int8_t curr_bit_count{0};   // the number of bits that are currently written in the register.
   uint64_t *chunks{nullptr};  // the actual memory
-  int chunkc{0};              // the number of chunks
+  int chunk_count{0};         // the number of chunks
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSEBITSTREAM_H
