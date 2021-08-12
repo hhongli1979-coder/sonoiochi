@@ -333,6 +333,7 @@ class Vectors(cde.VectorsOp):
         Returns:
             tensor
      """
+
         if not isinstance(tokens,list):
             if not isinstance(tokens,str):
                raise TypeError('tokens should be a str or a list(str)')
