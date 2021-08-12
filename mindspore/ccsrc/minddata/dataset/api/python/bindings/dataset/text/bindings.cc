@@ -119,4 +119,4 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                     });
                 }));
 }  // namespace dataset
-}  // namespace mindspore
+}  // namespace dataset
