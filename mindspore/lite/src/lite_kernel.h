@@ -47,7 +47,6 @@ struct KernelKey {
   int type = 0;
   std::string kernel_arch;
   std::string provider{kBuiltin};
-  std::shared_ptr<Delegate> delegate = nullptr;
 
   bool operator<(const KernelKey &dst) const {
     if (provider != dst.provider) {

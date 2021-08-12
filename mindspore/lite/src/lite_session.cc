@@ -417,7 +417,7 @@ void LiteSession::IsolateOutputTensor() {
         }
       }
 
-      if (subgraph->desc().delegate != nullptr) {
+      if (subgraph->desc().arch == kernel::kDelegate) {
         continue;
       }
       /* node input and output */
@@ -576,7 +576,7 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
   // find in_kernels and out_kernels for subgraphs
   for (auto kernel : this->kernels_) {
     kernel->FindInoutKernels(this->kernels_);
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       all_kernels.push_back(kernel);
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
@@ -595,7 +595,7 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
 
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       continue;
     }
     if (IsIsolatedSubGraph(kernel)) {
@@ -844,7 +844,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
       return RET_ERROR;
     }
     auto ret = RET_OK;
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       ret = kernel->ReSize();
     } else {
       if (kernel->subgraph_type() == kernel::kGpuSubGraph) {

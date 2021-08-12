@@ -119,7 +119,7 @@ void LiteOpActor::IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *ac
 
     int ref_count = 0;
     /* set op input for calculate */
-    if (kernel_->desc().delegate != nullptr) {
+    if (kernel_->desc().arch == kernel::kDelegate) {
       ref_count++;
     } else {
       for (auto in_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel_)->in_nodes()) {
@@ -194,7 +194,7 @@ int LiteOpActor::CompileArrowThroughOutputKernels() {
 
 #ifdef ENABLE_CONTROL_TENSORLIST
 int LiteOpActor::CompileArrowThroughPartialCall() {
-  if (kernel_->desc().delegate != nullptr) {
+  if (kernel_->desc().arch == kernel::kDelegate) {
     MS_LOG(INFO) << "kernel is delegate subgraph kernel.";
     return RET_OK;
   }

@@ -70,7 +70,7 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
   }
   for (auto kernel : dst_kernels) {
     // delegate graph kernel
-    if (kernel->desc().delegate != nullptr) {
+    if (kernel->desc().arch == kernel::kDelegate) {
       continue;
     }
     if (kernel->subgraph_type() == kernel::kNotSubGraph) {
@@ -240,7 +240,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_ker
           break;
         }
       }
-      kernel::KernelKey delegate_desc{kernel::kDelegate, delegate_type, schema::PrimitiveType_NONE, "", "", delegate_};
+      kernel::KernelKey delegate_desc{kernel::kDelegate, delegate_type, schema::PrimitiveType_NONE, "", ""};
       lite_kernel->set_desc(delegate_desc);
       dst_kernels->push_back(lite_kernel);
     }
@@ -1200,7 +1200,7 @@ kernel::LiteKernel *FindAllSubGraphKernels(const std::vector<kernel::LiteKernel 
     auto cur_kernel = sorted_kernels[*cur_index];
     MS_ASSERT(GetKernelSubGraphType(cur_kernel, context) != kernel::kApuSubGraph);
     // already a subgraph or a delegate
-    if (cur_kernel->subgraph_type() != kernel::kNotSubGraph || cur_kernel->desc().delegate != nullptr) {
+    if (cur_kernel->subgraph_type() != kernel::kNotSubGraph || cur_kernel->desc().arch == kernel::kDelegate) {
       --(*cur_index);
       break;
     }
@@ -1228,7 +1228,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     // Not support APU now
     MS_ASSERT(GetKernelSubGraphType(cur_kernel, *context_) != kernel::kApuSubGraph);
     // already a subgraph or a delegate
-    if (cur_kernel->subgraph_type() != kernel::kNotSubGraph || cur_kernel->desc().delegate != nullptr) {
+    if (cur_kernel->subgraph_type() != kernel::kNotSubGraph || cur_kernel->desc().arch == kernel::kDelegate) {
       dst_kernel->emplace_back(cur_kernel);
       continue;
     }
@@ -1240,8 +1240,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     dst_kernel->emplace_back(subgraph);
   }
   for (auto *subgraph : *dst_kernel) {
-    auto subgraph_delegate = subgraph->desc().delegate;
-    if (subgraph_delegate == nullptr) {
+    if (subgraph->desc().arch != kernel::kDelegate) {
       auto ret = subgraph->Init();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Init SubGraph failed: " << ret;
