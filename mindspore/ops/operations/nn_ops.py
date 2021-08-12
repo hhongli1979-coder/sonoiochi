@@ -356,7 +356,7 @@ class Softplus(Primitive):
         TypeError: If dtype of `input_x` does not belong to any of [float16, float32, float64].
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``GPU``  ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
