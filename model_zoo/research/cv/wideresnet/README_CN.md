@@ -86,20 +86,18 @@ WideResNet的总体网络架构如下：[链接](https://arxiv.org/abs/1605.0714
 # 分布式训练
 用法：
 cd scripts
-bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH] [MODELART]
+bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选） [MODELART]
 
 # 单机训练
 用法：
 cd scripts
-bash run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH] [MODELART]
+bash run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选） [MODELART]
 
 # 运行评估示例
 用法：
 cd scripts
 bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [MODELART]
 ```
-
-若没有[PRETRAINED_CKPT_PATH]，使用 “” 作为参数运行脚本。
 
 # 脚本说明
 
@@ -161,16 +159,14 @@ bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [MODELART]
 # 分布式训练
 用法：
 cd scripts
-bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH] [MODELART]
+bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选） [MODELART]
 
 # 单机训练
 用法：
 cd scripts
-bash run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH] [MODELART]
+bash run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH]（可选） [MODELART]
 
 ```
-
-若没有[PRETRAINED_CKPT_PATH]，使用 “” 作为参数运行脚本。
 
 分布式训练需要提前创建JSON格式的HCCL配置文件。
 
@@ -276,3 +272,9 @@ dataset.py中设置了“create_dataset”函数内的种子，同时还使用�
 # ModelZoo主页
 
 请浏览官网[主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo)。
+
+# FAQ
+
+优先参考[ModelZoo FAQ](https://gitee.com/mindspore/mindspore/tree/master/model_zoo#FAQ)来查找一些常见的公共问题。
+
+- **Q: 使用PYNATIVE_MODE发生内存溢出怎么办？** **A**：内存溢出通常是因为PYNATIVE_MODE需要更多的内存， 将batch size设置为16降低内存消耗，可进行网络训练。
