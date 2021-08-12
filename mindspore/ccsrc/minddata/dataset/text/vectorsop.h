@@ -42,23 +42,24 @@ namespace py = pybind11;
 typedef std::unordered_map<std::string, std::vector<double>> StrMapVector;
 
 class VectorsOp{
-   private:
+   private: 
     TensorPtr unknown_init_;
     int rows_ = 0, dim_ = 0;
     StrMapVector stovec_;
-   public:
+   public: 
     explicit VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init = nullptr);
     VectorsOp() = default;
     ~VectorsOp() = default;
     TensorPtr Lookup(const std::vector<std::string> tokens);
     static Status BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::string &file_path,
-                                TensorPtr unknown_init = nullptr,int max_vectors = INT_MAX,std::string delimiter_str = " ");
+                                TensorPtr unknown_init = nullptr,int max_vectors = INT_MAX,
+                                std::string delimiter_str = " ");
     std::shared_ptr<mindspore::MSTensor> GetUnknownInit();
     int getDim() { return dim_; }
 #ifdef ENABLE_PYTHON
 static StrMapVector BuildFromFilePy(const std::string &file_path, int max_vectors = INT_MAX,
                                     const std::string &delimiter_str = " ");
-static std::vector<double> LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens,
+static std::vector<double> LookupPy(StrMapVector tensor_dict, const std::vector<std::string> &tokens,
                                     std::vector<double> unknown_init);
 #endif
 };
