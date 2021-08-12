@@ -466,6 +466,11 @@ def get_args(inference=False):
                         type=ast.literal_eval,
                         default=False,
                         help="Whether save checkpoint in local disk.")
+    parser.add_argument("--ckpt_name_prefix",
+                        type=str,
+                        default="pangu",
+                        help="Saving checkpoint name prefix.")
+
 
     add_training_params(parser)
     if inference:

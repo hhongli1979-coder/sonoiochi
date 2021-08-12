@@ -191,7 +191,6 @@ def run_train(args_opt):
         LossCallBack(callback_size, rank, 0, 0)
     ]
 
-    ckpt_name = 'pangu'
     if args_opt.save_checkpoint:
         ckpt_config = CheckpointConfig(save_checkpoint_steps=args_opt.keep_checkpoint_max,
                                        keep_checkpoint_max=args_opt.keep_checkpoint_max,
@@ -199,7 +198,7 @@ def run_train(args_opt):
                                        append_info=["epoch_num", "step_num"]
                                        )
 
-        ckpoint_cb = ModelCheckpoint(prefix=ckpt_name + str(rank),
+        ckpoint_cb = ModelCheckpoint(prefix=args_opt.ckpt_name_prefix + str(rank),
                                      directory=args_opt.save_checkpoint_path,
                                      config=ckpt_config)
 
@@ -212,33 +211,7 @@ def run_train(args_opt):
     model = Model(pangu_alpha_with_grads)
 
     if args_opt.pre_trained:
-        from mindspore.train.serialization import load_distributed_checkpoint
-        strategy = model.infer_train_layout(train_dataset=ds, sink_size=callback_size)
-        print("======start load_distributed checkpoint", flush=True)
-        # For 2.6B and 13B models, the number of ckpt files is 512.
-        if os.path.isdir(args_opt.pre_trained):
-            ckpt_pattern = os.path.join(args_opt.save_checkpoint_path,
-                                        ckpt_name + str(rank) + "*.ckpt")
-            ckpt_files = glob.glob(ckpt_pattern)
-            if not ckpt_files:
-                print(f"There is no ckpt file in {args_opt.load_ckpt_path}, "
-                               f"pre_trained is unsupported.")
-            else:
-                ckpt_files.sort(key=os.path.getmtime, reverse=True)
-                first_ckpt_file = ckpt_files[0]
-                prefix_first_ckpt_file = first_ckpt_file.split("-")
-                if len(prefix_first_ckpt_file) < 2:
-                    print(f"Invalid ckpt file {first_ckpt_file}.")
-                else:
-                    ckpt_step = prefix_first_ckpt_file[-1].split("_")[0]
-                    ckpt_sink_size = prefix_first_ckpt_file[-1].split("_")[-1]
-                    ckpt_file_list = [os.path.join(args_opt.save_checkpoint_path, f"{ckpt_name}{ckpt_rank}-{ckpt_step}_{ckpt_sink_size}.ckpt") for ckpt_rank in
-                                      range(device_num)]
-                    print(f"Loading from path {ckpt_file_list[0]}", flush=True)
-                    # Load checkpoint files
-                    load_distributed_checkpoint(model.train_network, ckpt_file_list, strategy)
-        else:
-            print(f"please check {args_opt.pre_trained} value.")
+        load_checkpoint(args_opt, callback_size,  ds, model, rank)
 
     if args_opt.incremental_training:
         from mindspore.train.serialization import load_distributed_checkpoint
@@ -253,6 +226,40 @@ def run_train(args_opt):
         load_distributed_checkpoint(model.train_network, ckpt_file_list, strategy)
     print("Dataset size: {}, actual_epoch_num: {}".format(ds.get_dataset_size(), actual_epoch_num), flush=True)
     model.train(actual_epoch_num, ds, callbacks=callback, sink_size=callback_size, dataset_sink_mode=True)
+
+
+def load_checkpoint(args_param, sink_size, dataset, model, rank_id):
+        from mindspore.train.serialization import load_distributed_checkpoint
+        strategy = model.infer_train_layout(train_dataset=dataset, sink_size=sink_size)
+        print("======start load_distributed checkpoint", flush=True)
+        # For 2.6B and 13B models, the number of ckpt files is 512.
+        ckpt_name = args_param.ckpt_name_prefix
+        if os.path.isdir(args_param.pre_trained):
+            ckpt_pattern = os.path.join(args_param.save_checkpoint_path,
+                                        ckpt_name + str(rank_id) + "*.ckpt")
+            ckpt_files = glob.glob(ckpt_pattern)
+            if not ckpt_files:
+                print(f"There is no ckpt file in {args_param.load_ckpt_path}, "
+                      f"pre_trained is unsupported.")
+            else:
+                ckpt_files.sort(key=os.path.getmtime, reverse=True)
+                first_ckpt_file = ckpt_files[0]
+                prefix_first_ckpt_file = first_ckpt_file.split("-")
+                if len(prefix_first_ckpt_file) < 2:
+                    print(f"Invalid ckpt file {first_ckpt_file}.")
+                else:
+                    ckpt_step = prefix_first_ckpt_file[-1].split("_")[0]
+                    ckpt_sink_size = prefix_first_ckpt_file[-1].split("_")[-1]
+                    ckpt_file_list = [os.path.join(args_param.save_checkpoint_path,
+                                                   f"{ckpt_name}{ckpt_rank}-{ckpt_step}_{ckpt_sink_size}.ckpt") for
+                                      ckpt_rank in
+                                      range(D.get_group_size())]
+                    print(f"Loading from path {ckpt_file_list[0]}", flush=True)
+                    # Load checkpoint files
+                    load_distributed_checkpoint(model.train_network, ckpt_file_list, strategy)
+        else:
+            print(f"please check {args_param.pre_trained} value.")
+
 
 def run_train_pipeline(args_opt):
     r"""
