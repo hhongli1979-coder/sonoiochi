@@ -333,7 +333,7 @@ class Vectors(cde.VectorsOp):
         Returns:
             tensor
      """
-        if (not isinstance(tokens, list) and (not isinstance(tokens, str)):
+        if type(tokens) is not list and type(tokens) is not str:
             raise TypeError('tokens should be a str or a list(str)')
         elif tokens is str:
             tokens = tokens.split()
@@ -347,6 +347,3 @@ class Vectors(cde.VectorsOp):
         array = super().lookup(self.tensor_dict, tokens, self.unknown_init.asnumpy(), self.dim)
         tensor = mindspore.Tensor(array).reshape(len(tokens), self.dim)
         return tensor
-
-
-
