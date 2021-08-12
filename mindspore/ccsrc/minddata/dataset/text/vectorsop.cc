@@ -185,7 +185,6 @@ TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens) {
       vector_temp.insert(vector_temp.end(), unknown_init_vec.begin(), unknown_init_vec.end());
     } else {
       vector_temp.insert(vector_temp.end(), this->stovec_[*str_temp].begin(), this->stovec_[*str_temp].end());
-    }
   }
   Tensor::CreateFromVector(vector_temp, TensorShape{(dsize_t)tokens.size(), (dsize_t)this->dim_}, &tensor_ptr);
   return tensor_ptr;
