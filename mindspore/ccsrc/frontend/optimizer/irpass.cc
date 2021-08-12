@@ -75,6 +75,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   tuple_list_get_item_eliminator_ =
     MakeSubstitution(std::make_shared<TupleListGetitemEliminator>(), "tuple_list_get_item_eliminator",
                      {prim::kPrimTupleGetItem, prim::kPrimListGetItem});
+  make_slice_get_slice_eliminator_ =
+    MakeSubstitution(std::make_shared<MakeSliceSliceGetItemEliminator>(), "make_slice_get_slice_eliminator",
+                     {prim::kPrimSliceGetItem});
   tuple_list_get_item_const_eliminator_ =
     MakeSubstitution(std::make_shared<TupleListGetitemConstEliminator>(), "tuple_list_get_item_const_eliminator",
                      {prim::kPrimTupleGetItem, prim::kPrimListGetItem});

@@ -42,6 +42,7 @@
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
+#include "frontend/operator/ops_front_infer_function.h"
 
 namespace mindspore {
 namespace abstract {
@@ -861,7 +862,12 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
   MS_EXCEPTION_IF_NULL(args_spec_list[1]);
   MS_LOG(DEBUG) << "Args[0]: " << args_spec_list[0]->ToString();
   MS_LOG(DEBUG) << "Args[1]: " << args_spec_list[1]->ToString();
-  auto data_v = args_spec_list[0]->BuildValue();
+  auto data_abs = args_spec_list[0];
+  if (data_abs->isa<AbstractSlice>()) {
+    auto eval_result = InferImplSliceGetItem(nullptr, prim::kPrimSliceGetItem, args_spec_list);
+    return std::make_shared<EvalResult>(eval_result, nullptr);
+  }
+  auto data_v = data_abs->BuildValue();
   MS_EXCEPTION_IF_NULL(data_v);
   if (!data_v->isa<parse::NameSpace>()) {
     MS_LOG(EXCEPTION) << "Data is not NameSpace : " << data_v->ToString();
