@@ -45,13 +45,13 @@ namespace mindspore {
 namespace dataset {
 
 class Vectors{
-   protected:
+   protected: 
     std::shared_ptr<VectorsOp> vectorsop;
-   public:
+   public: 
     Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
             int max_vectors = INT_MAX);
-    mindspore::MSTensor Lookup(std::vector<std::string>&tokens, bool lower_case_backup = false);
-    mindspore::MSTensor Lookup(std::string &token, bool lower_case_backup = false);
+    mindspore::MSTensor Lookup(const std::vector<std::string>&tokens, bool lower_case_backup = false);
+    mindspore::MSTensor Lookup(const std::string &token, bool lower_case_backup = false);
     ~Vectors() = default;
     std::shared_ptr<VectorsOp> GetOp() { return this->vectorsop; }
 };
