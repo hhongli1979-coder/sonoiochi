@@ -42,11 +42,6 @@ namespace py = pybind11;
 typedef std::unordered_map<std::string, std::vector<double>> StrMapVector;
 
 class VectorsOp {
- private:
-  TensorPtr unknown_init_;
-  int rows_ = 0;
-  int dim_ = 0;
-  StrMapVector stovec_;
  public:
   explicit VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init = nullptr);
   VectorsOp() = default;
@@ -63,6 +58,11 @@ class VectorsOp {
   static std::vector<double> LookupPy(StrMapVector tensor_dict, const std::vector<std::string> &tokens,
                                       std::vector<double> unknown_init);
 #endif
+ private:
+  TensorPtr unknown_init_;
+  int rows_ = 0;
+  int dim_ = 0;
+  StrMapVector stovec_;
 };
 
 }  // namespace dataset
