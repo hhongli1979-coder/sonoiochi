@@ -27,6 +27,11 @@
 #include <tuple>
 #include <unordered_set>
 #include <utility>
+#include <tuple>
+#include <limits>
+
+#include "minddata/dataset/text/vectorsop.h"
+#include "debug/common.h"
 
 #include "debug/common.h"
 #include "minddata/dataset/text/vectorsop.h"
