@@ -113,7 +113,7 @@ TensorPtr CheckDefualtTensor(TensorPtr unknown_init, int dim){
 Status VectorsOp::BuildFromFile(std::shared_ptr<VectorsOp> *vectors, const std::string &file_path,
                                 TensorPtr unknown_init, int max_vectors,
                                 std::string delimiter_str){
-  CHECK_FAIL_RETURN_UNEXPECTED(delimiter_str.size() == 1, "Only string delimeters of size 1 are supported.");
+  CHECK_FAIL_RETURN_UNEXPECTED(delimiter_str.size() == 1, "Only string delimiters of size 1 are supported.");
   const char delimiter = delimiter_str.at(0);
   std::cerr << "[INFO] You are reading in `" << file_path << "`" << std::endl;
   int real_lines_counts = -1, header_lines_counts = -1, vec_dim = -1;
