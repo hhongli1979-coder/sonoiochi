@@ -323,6 +323,16 @@ class Vectors(cde.VectorsOp):
         self.dim = len(list(self.tensor_dict.values())[0])
 
     def lookup(self, tokens, lower_case_backup=False):
+     """
+        Find the tensor corresponding to the token
+
+        Args:
+            tokens(str or list of str): Words or lists of words
+            lower_case_backup(bool, optional): Whether to find the lowercase form of the word
+            
+        Returns:
+            tensor
+        """
         if (not isinstance(tokens, list)) and (not isinstance(tokens, str)):
             raise TypeError('tokens should be a str or a list(str)')
         elif tokens is str:
