@@ -44,13 +44,14 @@ VectorsOp::VectorsOp(StrMapVector stovec, int dim, TensorPtr unknown_init) {
 std::tuple<int, int, int> InferShape(const std::string &file_path, int max_vectors, const char &delimiter) {
   int header_lines_counts = 0, lines_counts = 0, vec_dim = -1;
   int real_lines_counts;
+  int word_counts;
   std::vector<std::string> str_vec;
   std::string line, word;
   std::ifstream file_in;
   file_in.open(file_path, std::ios::in);
   while (std::getline(file_in, line)) {
     str_vec.clear();
-    int word_counts = 0;
+    word_counts = 0;
     if (vec_dim == -1) {
       std::istringstream ss(line);
       while (std::getline(ss, word, delimiter)) {
