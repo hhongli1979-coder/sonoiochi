@@ -27,6 +27,30 @@ from .._utils import get_broadcast_shape
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
 
+class TensorProd(PrimitiveWithInfer):
+    """
+    Adds two input tensors element-wise.
+    """
+    @prim_attr_register
+    def __init__(self, axis='', keep_dims=False):
+        validator.check_value_type('axis', axis, [int, str], self.name)
+        validator.check_value_type('keep_dims', axis, [bool], self.name)
+        self.axis = axis
+        self.keep_dims = keep_dims
+        self.add_prim_attr('axis', self.axis)
+        self.add_prim_attr('keep_dims', self.keep_dims)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+    def infer_shape(self, x_shape):
+        x_shape.pop(self.axis)
+
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+
+        return x_dtype
+
+
 class Eigh(PrimitiveWithInfer):
     """
     Return the eigenvalues and eigenvectors of a complexHermitian or real symmetric matrix
