@@ -18,8 +18,8 @@
 
 #include "minddata/dataset/text/vectors.h"
 
-namespace mindspore{
-namespace dataset{
+namespace mindspore     {
+namespace dataset     {
   Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_ms, int max_vectors) {
   TensorPtr unknown_init = nullptr;
   if (unknown_ms != nullptr) {
@@ -34,7 +34,7 @@ namespace dataset{
     exit(1);
   }
 }
-mindspore::MSTensor Vectors::Lookup(std::vector<std::string> &tokens, bool lower_case_backup){
+mindspore::MSTensor Vectors::Lookup(std::vector<std::string> &tokens, bool lower_case_backup)     {
   if (lower_case_backup) {
     for (auto iter = tokens.begin(); iter != tokens.end(); iter++) {
       transform(iter->begin(), iter->end(), iter->begin(), ::tolower);
@@ -44,7 +44,7 @@ mindspore::MSTensor Vectors::Lookup(std::vector<std::string> &tokens, bool lower
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor));
   return t;
 }
-mindspore::MSTensor Vectors::Lookup(std::string &token, bool lower_case_backup){
+mindspore::MSTensor Vectors::Lookup(std::string &token, bool lower_case_backup)     {
   std::vector<std::string> tokens = {token};
   return Vectors::Lookup(tokens, lower_case_backup);
 }
