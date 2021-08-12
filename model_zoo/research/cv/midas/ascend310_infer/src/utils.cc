@@ -1,3 +1,18 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ * 
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 #include "inc/utils.h"
 
 #include <fstream>
@@ -8,19 +23,18 @@ using mindspore::MSTensor;
 using mindspore::DataType;
 
 
-std::vector<std::string> GetAlldir(std::string dir_name,std::string_view data_name) {
+std::vector<std::string> GetAlldir(cosnt std::string& dir_name, const std::string_view& data_name) {   
     std::vector<std::string> res;
-    if(data_name == "TUM"){
+    if (data_name == "TUM") {
         std::string txt_name = dir_name + "/associate.txt";
         std::ifstream infile;
         infile.open(txt_name.data());
         std::string s;
-        while (getline(infile, s)){
+        while (getline(infile, s)) {
             std::stringstream input(s);
             std::string result;
             input >> result;
             res.emplace_back(dir_name + "/" + result);
-
         }
         return res;
     }
@@ -32,24 +46,22 @@ std::vector<std::string> GetAlldir(std::string dir_name,std::string_view data_na
     return {};
     }
 
-    if(data_name == "Kitti"){
+    if (data_name == "Kitti") {
         while ((filename = readdir(dir)) != nullptr) {
             std::string d_name = std::string(filename->d_name);
             // get rid of "." and ".."
             if (d_name == "." || d_name == ".." || filename->d_type != DT_DIR)
             continue;
-            res.emplace_back( d_name + "/image");
-	    std::cout<<"image_file name is "<< d_name <<std::endl;
+            res.emplace_back(d_name + "/image");
+	        std::cout << "image_file name is " << d_name << std::endl;
         }
-
-    }
-    else if (data_name == "Sintel"){
+    }else if (data_name == "Sintel") {
         while ((filename = readdir(dir)) != nullptr) {
             std::string d_name = std::string(filename->d_name);
-	    // get rid of "." and ".."
-	    if (d_name == "." || d_name == ".." || filename->d_type != DT_DIR)
-            continue;
-            res.emplace_back(d_name );
+	        // get rid of "." and ".."
+	        if (d_name == "." || d_name == ".." || filename->d_type != DT_DIR)
+                continue;
+            res.emplace_back(d_name);
         }
     }
 
@@ -57,23 +69,20 @@ std::vector<std::string> GetAlldir(std::string dir_name,std::string_view data_na
     return res;
 }
 
-int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outputs,const std::string & dataset_name ,const std::string& seq) {
-    std::string homePath ;
-    if (dataset_name == "/Kitti"){
-
+int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outputs,
+                const std::string & dataset_name, const std::string& seq) {
+    std::string homePath;
+    if (dataset_name == "/Kitti") {
         int pos = seq.find('/');
-        std::string seq1(seq,0,pos);
-	homePath = "./result_Files"+ dataset_name + "/" + seq1;
-	std::cout<<"1"<<std::endl;
-    }
-    else 
+        std::string seq1(seq, 0, pos);
+	    homePath = "./result_Files"+ dataset_name + "/" + seq1;
+	    std::cout << "1" << std::endl;
+    }else
         homePath = "./result_Files"+ dataset_name + "/" + seq;
     std::string path1 = "mkdir " + homePath;
-    //auto status = mkdir(path1.c_str(),0777);
+    // auto status = mkdir(path1.c_str(),0777);
     system(path1.c_str());
-    //if(!status) std::cout<<"create dir fail"<<std::endl;
-    //else std::cout<<"create dir sucess"<<std::endl; 
-    std::cout<<"homePath is "<<homePath<<std::endl;
+    std::cout << "homePath is " << homePath << std::endl;
     for (size_t i = 0; i < outputs.size(); ++i) {
         size_t outputSize;
         std::shared_ptr<const void> netOutput = outputs[i].Data();
@@ -82,7 +91,7 @@ int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outpu
         std::string fileName(imageFile, pos + 1);
         fileName.replace(fileName.rfind('.'), fileName.size() - fileName.rfind('.'), '_' + std::to_string(i) + ".bin");
         std::string outFileName = homePath + "/" + fileName;
-	std::cout<<"output file is "<<outFileName<<std::endl;
+	    std::cout << "output file is " << outFileName << std::endl;
         FILE *outputFile = fopen(outFileName.c_str(), "wb");
         fwrite(netOutput.get(), outputSize, sizeof(char), outputFile);
         fclose(outputFile);

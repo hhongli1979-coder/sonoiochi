@@ -241,16 +241,15 @@ sh run_eval.sh [DEVICE_ID] [DATA_NAME]
 打开val.json查看推理的结果,如下所示：
 
 ```text
-{"Kitti": 24.222 "Sintel":0.323 "TUM":15.08 "ETH3D":0.158 "NYU":20.499 }
+{"Kitti": 24.222 "Sintel":0.323 "TUM":15.08 }
 ```
-
 
 # 推理过程
 
 ## 导出MindIR
 
 ```shell
-python midas_export.py 
+python midas_export.py
 ```
 
 参数在config.yaml文件中设置
@@ -258,7 +257,6 @@ python midas_export.py
 ### 在Ascend310执行推理
 
 在执行推理前，mindir文件必须通过`midas_export.py`脚本导出。以下展示了使用mindir模型执行推理的示例。
-
 
 ```shell
 # Ascend310 inference
@@ -293,7 +291,7 @@ bash run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DEVICE_ID]
 | 优化器           | Adam                        |
 | 损失函数       | 自定义损失函数          |
 | 速度               | 8pc: 423.4 ms/step        |
-| 训练性能   | "Kitti": 24.222 "Sintel":0.323    "TUM":15.08  "ETH3D":0.158 "NYU":20.499   |
+| 训练性能   | "Kitti": 24.222 "Sintel":0.323  "TUM":15.08    |
 
 # ModelZoo主页
 
