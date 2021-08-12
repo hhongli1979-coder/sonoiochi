@@ -78,6 +78,7 @@ class Vectors {
   /// \return  Status
   Status GetStatus() { return this->vector_status; }
 };
+<<<<<<< HEAD
 class FastText: public Vectors{
  public:
   /// \brief Build fasttext vectors from reading a Pre-train word vectors, max_vectors shuold be more than 0
@@ -88,6 +89,8 @@ class FastText: public Vectors{
            int max_vectors = INT_MAX);
   ~FastText() = default;
 };
+=======
+>>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
 
 }  // namespace dataset
 }  // namespace mindspore

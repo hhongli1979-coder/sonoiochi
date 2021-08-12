@@ -3783,6 +3783,7 @@ TEST_F(MindDataTestPipeline, TestVectorsFail3) {
   Status s = vectors->GetStatus();
   EXPECT_NE(s,Status::OK());
 }
+<<<<<<< HEAD
 
 TEST_F(MindDataTestPipeline, TestFastTextSuccess1) {
   // Test with only one parameter
@@ -4013,3 +4014,5 @@ TEST_F(MindDataTestPipeline, TestFastTextFail3) {
   Status s = vectors->GetStatus();
   EXPECT_NE(s,Status::OK());
 }
+=======
+>>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)

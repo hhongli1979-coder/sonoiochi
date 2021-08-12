@@ -27,11 +27,14 @@
 #include <tuple>
 #include <unordered_set>
 #include <utility>
+<<<<<<< HEAD
 #include <tuple>
 #include <limits>
 
 #include "minddata/dataset/text/vectorsop.h"
 #include "debug/common.h"
+=======
+>>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
 
 #include "debug/common.h"
 #include "minddata/dataset/text/vectorsop.h"
@@ -190,6 +193,10 @@ TensorPtr VectorsOp::Lookup(const std::vector<std::string> tokens) {
       vector_temp.insert(vector_temp.end(), unknown_init_vec.begin(), unknown_init_vec.end());
     } else {
       vector_temp.insert(vector_temp.end(), this->stovec_[*str_temp].begin(), this->stovec_[*str_temp].end());
+<<<<<<< HEAD
+=======
+    }
+>>>>>>> 2e2b3b55dd ([fix] [assistant] [I3ZSQM] add new data operator Vectors)
   }
   Tensor::CreateFromVector(vector_temp, TensorShape{(dsize_t)tokens.size(), (dsize_t)this->dim_}, &tensor_ptr);
   return tensor_ptr;
