@@ -18,13 +18,14 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/stl_bind.h"
 
+#include <typeinfo>
+
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/text/vocab.h"
 #include "minddata/dataset/text/sentence_piece_vocab.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/text/vectorsop.h"
 #include "minddata/dataset/include/dataset/iterator.h"
-#include <typeinfo> 
 
 namespace mindspore {
 namespace dataset {
@@ -95,13 +96,13 @@ PYBIND_REGISTER(SentencePieceModel, 0, ([](const py::module *m) {
 PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                   (void)py::class_<VectorsOp, std::shared_ptr<VectorsOp>>(*m, "VectorsOp")
                     .def(py::init<>())
-                    .def_static("make_vector", 
+                    .def_static("make_vector",
                                 [](const std::string &file_path, int max_v) {
                                    int max_vectors = (max_v == -1)? INT_MAX : max_v;
                                    return VectorsOp::BuildFromFilePy(file_path, max_vectors, " ");
                     })
                     .def_static("lookup",
-                                [](std::unordered_map<std::string, std::vector<double>> dict, 
+                                [](std::unordered_map<std::string, std::vector<double>> dict,
                                    std::vector<std::string> tokens, py::array_t<double> ar, int dim) {
                                   std::vector<double> unknown_init;
                                   if (ar.size() == 0) {
@@ -110,7 +111,7 @@ PYBIND_REGISTER(VectorsOp, 0, ([](const py::module *m) {
                                   } else {
                                     py::buffer_info bf = ar.request();
                                     double* ptr = (double*)bf.ptr;
-                                    for (int i = 0; i < bf.shape[0];++i) unknown_init.push_back(ptr[i]);
+                                    for (int i = 0; i < bf.shape[0]; ++i) unknown_init.push_back(ptr[i]);
                                   }
                                   return VectorsOp::LookupPy(dict, tokens, unknown_init);
                                 });
