@@ -348,22 +348,40 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::v
   return graph_info;
 }
 
+bool CheckAllTensorInTuple(const py::args &args) {
+  for (size_t i = 0; i < args.size(); ++i) {
+    if (!(py::isinstance<py::tuple>(args[i]) && CheckAllTensorInTuple(py::cast<py::tuple>(args[i]))) &&
+        !py::isinstance<tensor::Tensor>(args[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
 py::list FilterTensorArgs(const py::args &args, bool has_sens = false) {
   size_t size = args.size();
   if (size == 0 && has_sens) {
     MS_LOG(EXCEPTION) << "The size of args is 0, when the flag of sens is set to True";
   }
-  py::list only_tensors;
+  py::list forward_args;
   size_t forward_args_size = has_sens ? size - 1 : size;
   for (size_t i = 0; i < forward_args_size; ++i) {
-    if (py::isinstance<tensor::Tensor>(args[i])) {
-      only_tensors.append(args[i]);
+    if ((MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_TUPLE_TENSOR) &&
+         py::isinstance<py::tuple>(args[i]) && CheckAllTensorInTuple(py::cast<py::tuple>(args[i]))) ||
+        py::isinstance<tensor::Tensor>(args[i])) {
+      forward_args.append(args[i]);
     }
   }
   if (has_sens) {
-    only_tensors.append(args[forward_args_size]);
+    if (!(MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_TUPLE_TENSOR) &&
+          py::isinstance<py::tuple>(args[forward_args_size]) &&
+          CheckAllTensorInTuple(py::cast<py::tuple>(args[forward_args_size]))) &&
+        !py::isinstance<tensor::Tensor>(args[forward_args_size])) {
+      MS_LOG(EXCEPTION) << "When the flag of sense is set to True, the last input should be tensor or tuple of tensors";
+    }
+    forward_args.append(args[forward_args_size]);
   }
-  return only_tensors;
+  return forward_args;
 }
 
 bool RunOpConvertConstInputToAttr(const py::object &input_object, size_t input_index, const PrimitivePtr &op_prim,
@@ -2617,7 +2635,7 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   }
   // High order
   if (top_cell()->vm_compiled()) {
-    MakeNestedCnode(cell, cell_id, forward_args, resource, *ret);
+    MakeNestedCnode(cell, cell_id, converted_args, resource, *ret);
   } else if (GetHighOrderStackSize() >= 2) {
     SwitchTopcell();
   }
@@ -2679,7 +2697,7 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const std::string &ce
   // Replace inputs param
   for (size_t i = 0; i < forward_args.size(); ++i) {
     const auto &id = GetId(forward_args[i]);
-    if (params_inputs_set.count(id)) {
+    if (params_inputs_set.count(id) && first_graph_info->params.count(id)) {
       // Can find in second graph
       const auto &input_param_second = second_graph_info->params.at(id);
       manager->Replace(first_graph_info->params.at(id), input_param_second);

@@ -76,7 +76,9 @@ static AbstractBasePtr AdaptAbs(const AbstractBasePtr &t) {
 
   if (t->isa<AbstractList>()) {
     auto abs_list = dyn_cast<AbstractList>(t);
-    return std::make_shared<AbstractTuple>(abs_list->elements());
+    auto ret = std::make_shared<AbstractTuple>(abs_list->elements());
+    ret->SetGenerateFromAbstractList(true);
+    return ret;
   }
 
   if (t->isa<AbstractSparseTensor>()) {

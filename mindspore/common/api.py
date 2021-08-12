@@ -104,6 +104,13 @@ def _exec_init_graph(obj, init_phase):
         inst_executor.run_init_graph(param_dict, init_phase)
 
 
+def _check_all_tensor(sequence):
+    for element in sequence:
+        if not isinstance(element, Tensor) and not (isinstance(element, tuple) and _check_all_tensor(element)):
+            return False
+    return True
+
+
 class _MindSporeFunction:
     """
     Represents a function compiled by mind expression.
@@ -218,6 +225,8 @@ class _MindSporeFunction:
             if isinstance(i, Tensor):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
+                new_inputs.append(i)
+            elif context.get_context("grad_for_tuple_tensor") and isinstance(i, tuple) and _check_all_tensor(i):
                 new_inputs.append(i)
         output = self._executor(tuple(new_inputs), phase)
         if context.get_context("mode") == context.PYNATIVE_MODE:

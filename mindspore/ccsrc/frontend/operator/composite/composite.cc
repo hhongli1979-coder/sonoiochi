@@ -460,7 +460,10 @@ FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &
     if (sequeue->size() > 1 && (*sequeue)[1] != nullptr &&
         ((*sequeue)[1]->isa<abstract::AbstractUndetermined>() ||
          (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && (*sequeue)[1]->BuildType() != nullptr &&
-          (*sequeue)[1]->BuildType()->isa<Number>()))) {
+          (*sequeue)[1]->BuildType()->isa<Number>()) ||
+         (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_TUPLE_TENSOR) &&
+          (*sequeue)[1]->isa<abstract::AbstractTuple>() &&
+          (*sequeue)[1]->cast<abstract::AbstractTuplePtr>()->ContainsAllTensor()))) {
       ret->set_output(ret->NewCNode({NewValueNode(op), ptrTup, NewValueNode(SizeToLong(1))}));
     } else {
       ret->set_output(NewValueNode(std::make_shared<ValueTuple>(std::vector<ValuePtr>{})));
@@ -474,7 +477,10 @@ FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &
       MS_EXCEPTION_IF_NULL((*sequeue)[i]);
       if ((*sequeue)[i]->isa<abstract::AbstractUndetermined>() ||
           (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && (*sequeue)[i]->BuildType() != nullptr &&
-           (*sequeue)[i]->BuildType()->isa<Number>())) {
+           (*sequeue)[i]->BuildType()->isa<Number>()) ||
+          (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_TUPLE_TENSOR) &&
+           (*sequeue)[i]->isa<abstract::AbstractTuple>() &&
+           (*sequeue)[i]->cast<abstract::AbstractTuplePtr>()->ContainsAllTensor())) {
         elems.push_back(ret->NewCNodeInOrder({NewValueNode(op), ptrTup, NewValueNode(SizeToLong(i))}));
       }
     } else {

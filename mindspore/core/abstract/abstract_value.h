@@ -392,11 +392,18 @@ class MS_CORE_API AbstractTuple : public AbstractSequeue {
 
   std::string ToString() const override { return type_name() + "(" + AbstractSequeue::ToString() + ")"; }
 
+  bool ContainsAllTensor() const;
+
   bool operator==(const AbstractTuple &other) const;
   bool operator==(const AbstractBase &other) const override;
 
+  void SetGenerateFromAbstractList(bool from_list) { generate_from_abstract_list_ = from_list; }
+
+  bool GenerateFromAbstractList() { return generate_from_abstract_list_; }
+
  protected:
   ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
+  bool generate_from_abstract_list_;
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 

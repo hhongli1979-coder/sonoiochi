@@ -516,7 +516,9 @@ def _check_target_specific_cfgs(device, arg_key):
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, check_bprop=bool, max_device_memory=str, print_file_path=str,
                  enable_sparse=bool, max_call_depth=int, env_config_path=str, graph_kernel_flags=str,
-                 save_compile_cache=bool, load_compile_cache=bool, grad_for_scalar=bool, pynative_synchronize=bool)
+                 save_compile_cache=bool, load_compile_cache=bool, grad_for_scalar=bool, grad_for_tuple_tensor=bool,
+                 pynative_synchronize=bool)
+
 def set_context(**kwargs):
     """
     Set context for running environment.
