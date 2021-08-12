@@ -41,14 +41,18 @@ int ConvolutionWinogradFP16CPUKernel::MallocWeightBiasData() {
   int oc_block_num = UP_DIV(out_channel, col_tile_);
   // init weight
   auto trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * col_tile_ * sizeof(float16_t);
-  if (packed_weight_ == nullptr) {
-    packed_weight_ = malloc(trans_matrix_data_size);
+  if (op_parameter_->is_train_session_) {
+    set_workspace_size(trans_matrix_data_size);
+  } else {
     if (packed_weight_ == nullptr) {
-      MS_LOG(ERROR) << "malloc packed_weight_ failed.";
-      return RET_ERROR;
+      packed_weight_ = malloc(trans_matrix_data_size);
+      if (packed_weight_ == nullptr) {
+        MS_LOG(ERROR) << "malloc packed_weight_ failed.";
+        return RET_ERROR;
+      }
     }
+    memset(packed_weight_, 0, trans_matrix_data_size);
   }
-  memset(packed_weight_, 0, trans_matrix_data_size);
 
   float matrix_a[64];
   float matrix_at[64];
@@ -78,7 +82,7 @@ int ConvolutionWinogradFP16CPUKernel::MallocWeightBiasData() {
 
 void ConvolutionWinogradFP16CPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *weight_origin = IsTrainable() ? weight_tensor->data_c() : origin_weight_;
+  void *weight_origin = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(weight_origin != nullptr);
   WinogradFilterTransformFp16(reinterpret_cast<float16_t *>(weight_origin), matrix_g_, matrix_gt_, col_tile_);
 }
@@ -237,10 +241,4 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
   return ret;
 }
 
-int ConvolutionWinogradFP16CPUKernel::Eval() {
-  if (IsTrainable()) {
-    is_repack_ = true;
-  }
-  return InnerKernel::Eval();
-}
 }  // namespace mindspore::kernel
