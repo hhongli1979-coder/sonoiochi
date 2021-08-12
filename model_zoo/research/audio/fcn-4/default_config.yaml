@@ -6,7 +6,7 @@ checkpoint_url: ""
 data_path: "/cache/data"
 output_path: "/cache/train"
 load_path: "/cache/checkpoint_path"
-device_target: Ascend
+device_target: "Ascend"
 enable_profiling: False
 
 # ==============================================================================
@@ -32,10 +32,10 @@ loss_scale: 1024.0
 mixed_precision: False
 train_filename: 'train.mindrecord0'
 val_filename: 'val.mindrecord0'
-data_dir: "/cache/data"
+data_dir: ""
 keep_checkpoint_max: 10
 save_step: 2000
-checkpoint_path: "/cache/data/musicTagger"
+checkpoint_path: "./"
 prefix: 'MusicTagger'
 model_name: 'MusicTagger-10_543.ckpt'
 
