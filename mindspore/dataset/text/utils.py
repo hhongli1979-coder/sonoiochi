@@ -334,15 +334,15 @@ class Vectors(cde.VectorsOp):
             tensor
      """
 
-        if not isinstance(tokens, str):
-            if not isinstance(tokens, list):
-               raise TypeError('tokens should be a str or a list(str)')
-        elif tokens is str:
-            tokens = tokens.split()
-        else:
-            for i in tokens:
-                if type(i) is not str:
-                    raise TypeError('tokens should be a str or a list(str)')
+        if not isinstance(tokens, list):
+            if not isinstance(tokens, str):
+                raise TypeError('tokens should be a str or a list(str)')
+            elif tokens is str:
+                tokens = tokens.split()
+            else:
+                for i in tokens:
+                    if type(i) is not str:
+                        raise TypeError('tokens should be a str or a list(str)')
 
         if lower_case_backup:
             tokens = [token.lower() for token in tokens]
