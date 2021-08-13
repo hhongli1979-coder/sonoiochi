@@ -125,9 +125,9 @@ def test_time_masking_invalid_input():
                        "Argument iid_masks with value True is not of type [<class 'bool'>], but got <class 'str'>.")
 
     test_invalid_input("invalid mask_start", False, 2, 100, RuntimeError,
-                       "MaskAlongAxis: mask_start should be smaller than the length of chosen dim.")
+                       "MaskAlongAxis: mask_start should be less than the length of chosen dimension.")
     test_invalid_input("invalid mask_width", False, 200, 2, RuntimeError,
-                       "TimeMasking: input time_mask_param should be smaller than the length of time dim.")
+                       "TimeMasking: time_mask_param should be less than the length of time dimension.")
 
 
 if __name__ == "__main__":
