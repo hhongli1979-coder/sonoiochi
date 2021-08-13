@@ -23,30 +23,34 @@ class BitStream {
  public:
   BitStream() = default;
 
-  BitStream(int32_t curr_chunk_index, uint64_t curr_chunk, int8_t curr_bit_count, uint64_t *chunks, int chunk_count)
-      : curr_chunk_index(curr_chunk_index),
-        curr_chunk(curr_chunk),
-        curr_bit_count(curr_bit_count),
-        chunks(chunks),
-        chunk_count(chunk_count){};
+  ~BitStream() = default;
 
-  static BitStream Create(int bit_capacity);
+ public:
+  int Create(int bit_capacity);
+  void Free();
+  void Empty();
+  int64_t Pop(uint8_t bit_count);
+  void Push(int64_t state, uint8_t bit_count);
+  void Flush();
 
-  static void Free(BitStream *bit_stream);
+  int32_t GetCurrChunkIndex() { return this->curr_chunk_index_; }
+  uint64_t GetCurrChunk() { return this->curr_chunk_; }
+  int8_t GetCurrBitCount() { return this->curr_bit_count_; }
+  uint64_t *GetChunks() { return this->chunks_; }
+  int GetChunkCount() { return this->chunk_count_; }
 
-  static void Empty(BitStream *bit_stream);
+  void SetCurrChunkIndex(int32_t curr_chunk_index) { this->curr_chunk_index_ = curr_chunk_index; }
+  void SetCurrChunk(uint64_t curr_chunk) { this->curr_chunk_ = curr_chunk; }
+  void SetCurrBitCount(int8_t curr_bit_count) { this->curr_bit_count_ = curr_bit_count; }
+  void SetChunks(uint64_t *chunks) { this->chunks_ = chunks; }
+  void SetChunkCount(int chunk_count) { this->chunk_count_ = chunk_count; }
 
-  static int64_t Pop(BitStream *bit_stream, uint8_t bit_count);
-
-  static void Push(BitStream *bit_stream, int64_t state, uint8_t bit_count);
-
-  static void Flush(BitStream *bit_stream);
-
-  int32_t curr_chunk_index{0};  // the index of the next chunk that we will write to
-  uint64_t curr_chunk{0};
-  int8_t curr_bit_count{0};   // the number of bits that are currently written in the register.
-  uint64_t *chunks{nullptr};  // the actual memory
-  int chunk_count{0};         // the number of chunks
+ private:
+  int32_t curr_chunk_index_{-1};  // the index of the next chunk that we will write to
+  uint64_t curr_chunk_{0};
+  int8_t curr_bit_count_{0};   // the number of bits that are currently written in the register.
+  uint64_t *chunks_{nullptr};  // the actual memory
+  int chunk_count_{0};         // the number of chunks
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSEBITSTREAM_H

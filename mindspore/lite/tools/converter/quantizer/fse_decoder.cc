@@ -67,13 +67,13 @@ int FSEDecoder::FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreq
   for (int i = 0; i < table_size; i++) symbol_table[i] = 0;
   ret = FSECreateStatesForDecoding(nfreqs, nfreqsc, table_log, states_table, bitc, symbol_table);
   if (ret == RET_OK) {
-    uint16_t state = BitStream::Pop(bs, table_log);
-    while ((bs->curr_chunk_index >= 0) || (bitc[state] == 0) || (bs->curr_bit_count > 0)) {
+    uint16_t state = bs->Pop(table_log);
+    while ((bs->GetCurrChunkIndex() >= 0) || (bitc[state] == 0) || (bs->GetCurrBitCount() > 0)) {
       if (buffc == 0) {
         return RET_OK;
       }
       buff[--buffc] = centroids[symbol_table[state]];
-      state = states_table[state] + BitStream::Pop(bs, bitc[state]);
+      state = states_table[state] + bs->Pop(bitc[state]);
     }
   }
   if (ret != RET_OK) {
@@ -126,8 +126,8 @@ int FSEDecoder::DeCompress(const schema::Tensor &src_tensor, Tensor *dst_tensor)
                   << " index:" << i << " total size:" << total_size;
     return RET_ERROR;
   }
-  bs.chunk_count = *((uint32_t *)&data8[i]);
-  bs.curr_chunk_index = bs.chunk_count - 2;
+  bs.SetChunkCount(*((uint32_t *)&data8[i]));
+  bs.SetCurrChunkIndex(bs.GetChunkCount() - 2);
   i += 4;
   if (i > total_size) {
     MS_LOG(ERROR) << "index over total size"
@@ -150,21 +150,21 @@ int FSEDecoder::DeCompress(const schema::Tensor &src_tensor, Tensor *dst_tensor)
                   << " index:" << i << " total size:" << total_size;
     return RET_ERROR;
   }
-  bs.chunks = (uint64_t *)&data8[i];
-  i += (bs.curr_chunk_index + 1) * sizeof(uint64_t);
+  bs.SetChunks((uint64_t *)&data8[i]);
+  i += (bs.GetCurrChunkIndex() + 1) * sizeof(uint64_t);
   if (i > total_size) {
     MS_LOG(ERROR) << "index over total size"
                   << " index:" << i << " total size:" << total_size;
     return RET_ERROR;
   }
-  bs.curr_chunk = *((uint64_t *)&data8[i]);
+  bs.SetCurrChunk(*((uint64_t *)&data8[i]));
   i += 8;
   if (i > total_size) {
     MS_LOG(ERROR) << "index over total size"
                   << " index:" << i << " total size:" << total_size;
     return RET_ERROR;
   }
-  bs.curr_bit_count = *((uint8_t *)&data8[i]);
+  bs.SetCurrBitCount(*((uint8_t *)&data8[i]));
 
   auto res = FSEDecode(&bs, output, out_sz, nfreqs, nfreqsc, centroids, tablelog);
   if (res != RET_OK) {

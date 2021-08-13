@@ -27,7 +27,7 @@ namespace mindspore::lite::quant {
 int fse_count_bits(int32_t x) { return __builtin_clz(x) ^ 31; }
 
 int FSEEncoder::FSECreateStatesForEncoding(uint16_t *nfreqs, int nfreqsc, int tablelog, uint32_t *dbitc,
-                                               int16_t *dstate, uint16_t *codingtable, uint16_t *symtable) {
+                                           int16_t *dstate, uint16_t *codingtable, uint16_t *symtable) {
   int tablesize = 1 << tablelog;
   int tablemask = tablesize - 1;
   int step = ((tablesize >> 1) + (tablesize >> 3) + 3);
@@ -125,14 +125,15 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input, void *out, int *out_sz_i
   FSEQuant quants;
   ConvertTensor2Quant(tensor_input, &quants);
   NormalizeFrequency(&quants, &table_log);
-  BitStream bs = BitStream::Create(16 * quants.symsc);
+  BitStream bs;
+  bs.Create(16 * quants.symsc);
   int fe = FSEEncode(&bs, quants.syms, quants.symsc, quants.freqs, quants.sz, table_log);
   if (fe != 0) {
     MS_LOG(ERROR) << "FSE Encode failed.";
     //    free(quants.syms);
     //    return CompressionStatus::internal_err;
   }
-  BitStream::Flush(&bs);
+  bs.Flush();
   // Serializing to out:
   auto *out8 = (uint8_t *)out;
   int i = 0;
@@ -140,7 +141,7 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input, void *out, int *out_sz_i
   i += 2;
   *((uint16_t *)&out8[i]) = (uint16_t)table_log;
   i += 2;
-  int chunksc = bs.curr_chunk_index + 2;
+  int chunksc = bs.GetCurrChunkIndex() + 2;
   *((uint32_t *)&out8[i]) = (uint32_t)chunksc;
   i += 4;
   for (int j = 0; j < quants.sz; j++) {
@@ -159,26 +160,26 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input, void *out, int *out_sz_i
     *((uint16_t *)&out8[i]) = (uint16_t)0;
     i += 4;
   }
-  for (int j = 0; j < bs.curr_chunk_index + 1; j++) {
-    *((uint64_t *)&out8[i]) = (uint64_t)bs.chunks[j];
+  for (int j = 0; j < bs.GetCurrChunkIndex() + 1; j++) {
+    *((uint64_t *)&out8[i]) = (uint64_t)bs.GetChunks()[j];
     i += 8;
   }
-  *((uint64_t *)&out8[i]) = (uint64_t)bs.curr_chunk;
+  *((uint64_t *)&out8[i]) = (uint64_t)bs.GetCurrChunk();
   i += 8;
-  *((uint8_t *)&out8[i]) = (uint8_t)bs.curr_bit_count;
+  *((uint8_t *)&out8[i]) = (uint8_t)bs.GetCurrBitCount();
   i += 1;
   *out_sz_in_bytes = i;
-  BitStream::Free(&bs);
+  bs.Free();
   free(quants.syms);
   return RET_OK;
 }
 
 uint16_t FSEEncoder::FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uint16_t state, uint32_t *dbitc,
-                                                     int16_t *dstate, uint16_t *codingtable) {
+                                                int16_t *dstate, uint16_t *codingtable) {
   // It is to determine the number of bits to flush.
   // This is basically one of 2 values, n or n+1, depending on state crossing a threshold.
   uint8_t bitsout = (state + dbitc[sym]) >> 16;
-  BitStream::Push(bs, state, bitsout);
+  bs->Push(state, bitsout);
   // subrangeID = state >> nbBitsOut
   return codingtable[(state >> bitsout) + dstate[sym]];
 }
@@ -255,11 +256,11 @@ int FSEEncoder::FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nf
     // The results of the 1st symbol encoding is not flushed to the bitstream,
     // It is just to get a valid 1 st state.
     state = FSEEncodeSymbolGetNewState(bs, data[0], state, dbitc, dstate, codingtable);
-    BitStream::Empty(bs);
+    bs->Empty();
     for (int i = 0; i < datac; i++) {
       state = FSEEncodeSymbolGetNewState(bs, data[i], state, dbitc, dstate, codingtable);
     }
-    BitStream::Push(bs, state - tablesize, tablelog);
+    bs->Push(state - tablesize, tablelog);
   }
   free(dbitc);
   free(dstate);
