@@ -22,11 +22,18 @@
 
 namespace mindspore {
 namespace opt {
-class ConvPadFusion : public PatternProcessPass {
+class ConvPadFusion : public MultiplePatternProcessPass {
  public:
   explicit ConvPadFusion(bool multigraph = true) : PatternProcessPass("conv_pad_fusion", multigraph) {}
   ~ConvPadFusion() override = default;
-  const BaseRef DefinePattern() const override;
+  std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
+  VectorRef DefinePadConvPattern() const;
+  VectorRef DefinePadTransposeConvPattern() const;
+
+  // VectorRef DefineActivationscalePattern() const;
+  // VectorRef DefineTransTransPattern() const;
+  // VectorRef DefineBiasAddPattern() const;
+
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };
 }  // namespace opt

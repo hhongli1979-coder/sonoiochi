@@ -17,6 +17,7 @@
 #include "tools/optimizer/fusion/conv_pad_fusion.h"
 #include <memory>
 #include <vector>
+#include <unordered_map>
 #include "tools/common/tensor_util.h"
 #include "ops/fusion/pad_fusion.h"
 #include "ops/fusion/conv2d_fusion.h"
@@ -56,7 +57,7 @@ void ReplaceParamsAndNodes(const FuncGraphPtr &func_graph, const CNodePtr &conv_
 }
 
 bool IsPrimitiveProper(const CNodePtr &conv_cnode, const CNodePtr &pad_cnode) {
-  if (!utils::isa<Parameter>(pad_cnode->input(2))) {
+  if (!utils::isa<Parameter>(pad_cnode->input(kInputIndexTwo))) {
     return false;
   }
   auto pad_primitive = GetValueNode<std::shared_ptr<ops::PadFusion>>(pad_cnode->input(0));
@@ -89,12 +90,30 @@ bool IsPrimitiveProper(const CNodePtr &conv_cnode, const CNodePtr &pad_cnode) {
 }
 }  // namespace
 
-const BaseRef ConvPadFusion::DefinePattern() const {
+const VectorRef ConvPadFusion::DefinePadConvPattern() const {
   auto pad_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPadFusion>);
   auto conv_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimConv2DFusion>);
   auto weight_var = std::make_shared<CondVar>(IsParamNode);
   auto bias_var = std::make_shared<SeqVar>();
   return VectorRef({conv_var, pad_var, weight_var, bias_var});
+}
+
+VectorRef ConvPadFusion::DefinePadTransposeConvPattern() const {
+  auto transpose_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
+  auto conv_var = std::make_shared<CondVar>(IsConvNode);
+  auto transpose_param = std::make_shared<CondVar>(IsParamNode);
+  VectorRef transpose_conv_ref = VectorRef({transpose_var, conv_var, transpose_param});
+  auto pad_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPadFusion>);
+  auto pad_params_var = std::make_shared<CondVar>(IsParamNode);
+  VectorRef pad_ref = VectorRef({pad_var, transpose_conv_ref, pad_params_var});
+  return pad_ref;
+}
+
+std::unordered_map<std::string, VectorRef> TransposeFusion::DefinePatterns() const {
+  std::unordered_map<std::string, VectorRef> patterns;
+  patterns["PadConvPatternName"] = DefinePadConvPattern();
+  patterns["PadTransposeConvPatternName"] = DefinePadTransposeConvPattern();
+  return patterns;
 }
 
 const AnfNodePtr ConvPadFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
