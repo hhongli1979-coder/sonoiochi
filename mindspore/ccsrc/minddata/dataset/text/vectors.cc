@@ -24,7 +24,7 @@ Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTens
   TensorPtr unknown_init = nullptr;
   if (unknown_ms != nullptr) {
     Tensor::CreateFromMSTensor(*unknown_ms, &unknown_init);
-  } 
+  }
   try {
     if (max_vectors <= 0) throw "Division by zero condition!";
     VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
