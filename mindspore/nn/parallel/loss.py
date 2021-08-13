@@ -22,7 +22,8 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn import Cell
 from mindspore.nn.loss.loss import _check_is_tensor
-from .config import default_parallel_config, DPMPConfig
+from mindspore.nn.parallel.transformer.transformer import _check_input_dtype, _check_input_shape
+from .config import default_dpmp_config, DPMPConfig
 
 __all__ = ["CrossEntropyLoss"]
 
@@ -31,7 +32,7 @@ class CrossEntropyLoss(Cell):
     """
     Calculate the cross entropy loss.
     Args:
-        parallel_config(ParallelConfig): the configure of the parallel. Default:'default_transformer_config'
+        parallel_config(DPMPConfig): the configure of the parallel. Default:'default_dpmp_config'
     Inputs:
         - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32. the output logits of
                                 the backbone.
@@ -48,13 +49,14 @@ class CrossEntropyLoss(Cell):
         >>> input_mask = Tensor(np.ones(1).astype(np.float32))
         >>> labels = Tensor(labels_np)
         >>> output = loss(logits, labels, input_mask)
-        >>> print(output)
+        >>> print(output.shape)
+        (1,)
     """
 
-    def __init__(self, parallel_config=default_parallel_config):
+    def __init__(self, parallel_config=default_dpmp_config):
         super(CrossEntropyLoss, self).__init__()
         if not isinstance(parallel_config, DPMPConfig):
-            raise TypeError("Input args parallel_config must be the type ParallelConfig.")
+            raise TypeError("Input args parallel_config must be the type DPMPConfig.")
         dp = parallel_config.data_parallel
         mp = parallel_config.model_parallel
         self.sum = P.ReduceSum().shard(((dp, mp),))
@@ -83,9 +85,7 @@ class CrossEntropyLoss(Cell):
         r"""
         Compute loss using logits, label and input mask
         """
-        _check_is_tensor('logits', logits, self.cls_name)
-        _check_is_tensor('label', label, self.cls_name)
-        _check_is_tensor('input_mask', input_mask, self.cls_name)
+        self._check_input(logits, label, input_mask)
 
         # [bs*seq_length, vocab_size]
         logits = F.cast(logits, mstype.float32)
@@ -116,3 +116,15 @@ class CrossEntropyLoss(Cell):
             P.Cast()(F.tuple_to_array((1e-5,)), mstype.float32))
         loss = self.div2(numerator, denominator)
         return loss
+
+    def _check_input(self, logits, label, input_mask):
+        _check_is_tensor('logits', logits, self.cls_name)
+        _check_is_tensor('label', label, self.cls_name)
+        _check_is_tensor('input_mask', input_mask, self.cls_name)
+        _check_input_dtype(F.dtype(logits), "logits", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(label), "label", [mstype.int32], self.cls_name)
+        _check_input_dtype(F.dtype(input_mask), "input_mask", [mstype.float32], self.cls_name)
+        _check_input_shape(F.shape(logits), "logits", self.cls_name, 2)
+        _check_input_shape(F.shape(label), "label", self.cls_name, 1)
+        _check_input_shape(F.shape(input_mask), "input_mask", self.cls_name, 1)
+        return True

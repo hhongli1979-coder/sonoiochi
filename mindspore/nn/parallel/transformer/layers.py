@@ -19,7 +19,6 @@ change and/or deletion.
 
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, Tensor
-from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore._extends import cell_attr_register

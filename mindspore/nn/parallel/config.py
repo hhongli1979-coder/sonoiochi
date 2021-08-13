@@ -1,12 +1,13 @@
 from mindspore._checkparam import Validator
 from mindspore import context
+import mindspore.communication.management as D
 from mindspore.context import ParallelMode
 from mindspore.parallel._utils import _get_parallel_mode
 
 __all__ = [
     "DPMPConfig",
     "EmbeddingDPMPConfig",
-    "TransformerParallelConfig"
+    "TransformerDPMPConfig"
 ]
 
 
@@ -161,9 +162,9 @@ class EmbeddingDPMPConfig(_Config):
         return self._dp_mp_config
 
 
-class TransformerParallelConfig(_Config):
+class TransformerDPMPConfig(_Config):
     r"""
-        TransformerParallelConfig for the setting the global data parallel, model parallel and fusion group.
+        TransformerDPMPConfig for the setting the global data parallel, model parallel and fusion group.
         The parallel configure setting.
 
         Note:
@@ -188,7 +189,7 @@ class TransformerParallelConfig(_Config):
             ``Ascend`` ``GPU``
 
         Examples:
-            >>> config=TransformerParallelConfig(data_parallel=1, model_parallel=1)
+            >>> config=TransformerDPMPConfig(data_parallel=1, model_parallel=1)
     """
 
     def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_size=1, recompute=False,
@@ -211,6 +212,14 @@ class TransformerParallelConfig(_Config):
     def recompute(self, value):
         Validator.check_bool(value, "recompute")
         self._recompute = value
+
+    @property
+    def vocab_emb_dp(self):
+        return self._embed_dp_mp_config.vocab_emb_dp
+
+    @vocab_emb_dp.setter
+    def vocab_emb_dp(self, value):
+        self._embed_dp_mp_config.vocab_emb_dp = value
 
     @property
     def gradient_aggregation_group(self):
@@ -273,7 +282,7 @@ class TransformerParallelConfig(_Config):
                 ``Ascend`` ``GPU``
 
             Examples:
-                >>> config=TransformerParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
+                >>> config=TransformerDPMPConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
                 >>> parallel_config = config.embedding_dp_mp_config
         """
         return self._embed_dp_mp_config
@@ -288,36 +297,46 @@ class TransformerParallelConfig(_Config):
                 ``Ascend`` ``GPU``
 
             Examples:
-                >>> config=TransformerParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
+                >>> config=TransformerDPMPConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
                 >>> parallel_config = config.dp_mp_config
         """
         return self._embed_dp_mp_config.dp_mp_config
 
 
 # In case the user doesn't pass a config as args.
-default_transformer_config = TransformerParallelConfig()
+default_transformer_config = TransformerDPMPConfig()
 default_embedding_parallel_config = EmbeddingDPMPConfig()
-default_parallel_config = DPMPConfig()
+default_dpmp_config = DPMPConfig()
 
 
 def _check_config(config):
     """
        Check if micro_size >= pipeline_stage
     """
-    is_auto_parallel = _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
-    if not is_auto_parallel:
-        return
-
-    pipeline_stage = context.get_auto_parallel_context("pipeline_stages")
-    optimizer_shard = context.get_auto_parallel_context("optimizer_shard")
-
     # the config pipeline_stage is same with context.pipeline_stage
+    pipeline_stage = context.get_auto_parallel_context("pipeline_stages")
     if hasattr(config, 'pipeline_stage') and pipeline_stage != config.pipeline_stage:
         raise ValueError(
             f"The pipeline stage {pipeline_stage} in auto_parallel_context is not equal to the pipeline_stage "
             f"{config.pipeline_stage}"
             f" in the config.")
 
+    # make sure the following is in auto parallel mode
+    is_auto_parallel = _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+    if not is_auto_parallel:
+        return
+
+    device_num = D.get_group_size()
+    optimizer_shard = context.get_auto_parallel_context("enable_parallel_optimizer")
+
+    # dp * pp * pipeline_stage <= device_num
+    if config.data_parallel * config.model_parallel * pipeline_stage > device_num:
+        raise ValueError("The product of the data parallel {config.data_parallel},"
+                         "model parallel {config.model_parallel}"
+                         "pipeline stages {pipeline_stage}"
+                         "should be less than device_num {device_num}")
+
+    # the config optimizer_shard is same with context.optimizer_shard
     if hasattr(config, "optimizer_shard") and optimizer_shard != config.optimizer_shard:
         raise ValueError(f"The optimizer shard {optimizer_shard} in auto_parallel_context is not equal to the"
                          f"optimizer_shard {config.optimizer_shard} in the config")

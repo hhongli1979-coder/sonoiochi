@@ -96,11 +96,11 @@ class _GlobalNorm(nn.Cell):
         self.hyper_map = C.HyperMap()
         self.parallel_mode = _get_parallel_mode()
         self.standalone_flag = self.parallel_mode is ParallelMode.STAND_ALONE
-        self.is_pipeline = (config.pp > 1)
+        self.is_pipeline = (config.pipeline_stage > 1)
 
         if self.is_pipeline:
-            group_size = config.mp
-            group_list, group_name = _get_model_parallel_group(config.mp)
+            group_size = config.model_parallel
+            group_list, group_name = _get_model_parallel_group(config.model_parallel)
             create_group(group_name, group_list)
             self.allreduce = P.AllReduce(group=group_name)
             pipeline_group_list, pipeline_group_name = _get_pipeline_group()
@@ -129,7 +129,7 @@ class _GlobalNorm(nn.Cell):
                 elif "embedding_table" not in x.name:
                     self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
                 else:
-                    if not config.word_emb_dp and "position_embedding.embedding_table" not in x.name \
+                    if not config.vocab_emb_dp and "position_embedding.embedding_table" not in x.name \
                             and "top_query_embedding_table" not in x.name:
                         self.allreduce_group_size = self.allreduce_group_size + (config.dp * 1.0,)
                     else:
