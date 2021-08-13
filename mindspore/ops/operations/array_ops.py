@@ -2559,11 +2559,11 @@ class Stack(PrimitiveWithInfer):
             for item in tuple_value:
                 npy_item = item.asnumpy()
                 # ToDo: Can be remove if the input Tensor can be converted to 1 Dims not 0 Dims
-                # if type(npy_item) is np.ndarray:
-                #     input_array.append(item.asnumpy())
-                # else:
-                #     input_array.append(np.array(npy_item,))
-                input_array.append(item.asnumpy())
+                if type(npy_item) is np.ndarray:
+                    input_array.append(item.asnumpy())
+                else:
+                    input_array.append(np.array(npy_item,))
+                #input_array.append(item.asnumpy())
             infered_value = Tensor(np.stack(input_array,axis=self.axis))
         out = {'shape': all_shape,
                'dtype': x_type[0],

@@ -146,7 +146,7 @@ class TupleListGetitemEliminator : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsVNode})(node);
-    AnfVisitor::Match(prim::kPrimListGetItem, {IsVNode})(node);
+    AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsVNode})(node);
 
     if (is_match_) {
       return tuple_->input(id_);

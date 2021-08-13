@@ -586,7 +586,7 @@ def get_stride_info_from_integer(data_shape, number):
         step_strides.append(1)
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides)
 
-
+@constexpr
 def get_slice_stride(index_slice, dim_size):
     """Get slice stride info"""
     step = 1 if index_slice.step is None else index_slice.step
@@ -607,7 +607,8 @@ def get_stride_info_from_tuple(data_shape, tuple_index):
     tuple_index_len = len(tuple_index)
     data_dim = len(data_shape)
     shrink_axis, index_count, ellipsis_count = 0, 0, 0
-    for index, dim_size in zip(tuple_index, data_shape):
+    for index in tuple_index:
+        dim_size = data_shape[index_count]
         if isinstance(index, slice):
             start, stop, step = get_slice_stride(index, dim_size)
             begin_strides.append(start)

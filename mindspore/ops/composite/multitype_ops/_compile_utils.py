@@ -233,8 +233,8 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
     Check if the tuple index len is longer than the data's dims and transform ellipsis in the indices
     to several slice.
     """
-    data_shape = F.shape(data)
-    data_rank = len(data_shape)
+    data_shape = F.dyn_shape(data)
+    data_rank = data_shape.ndim
     indexes_types = hyper_map(F.typeof, tuple_index)
     slice_positions, ellipsis_positions, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
@@ -285,10 +285,45 @@ def tensor_index_by_slice(data, slice_index):
     """Tensor getitem by a slice."""
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
-    data_shape = F.shape(data)
-    begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(data_shape, slice_index)
-    return F.strided_slice(data, begin_strides, end_strides, step_strides)
+    data_shape = F.dyn_shape(data)
+    data_dims = data.ndim
+    start, stop, step = slice_index.start, slice_index.stop, slice_index.step
+    begin_strides, end_strides, step_strides = [],[],[]
 
+    if not isinstance(start,Tensor) and not isinstance(stop,Tensor) and not isinstance(step,Tensor):
+        begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(data_shape, slice_index)
+        return F.strided_slice(data, begin_strides, end_strides, step_strides)
+
+    if start is None:
+        start = 0
+    if stop is None:
+        stop = data_shape[0]
+    if step is None:
+        step = 1
+
+    if F.issubclass_(F.typeof(stop),mstype.number):
+        begin_strides.append(const_utils.scalar_to_tensor(start))
+    else:
+        begin_strides.append(start)
+
+    if F.issubclass_(F.typeof(stop),mstype.number):
+        end_strides.append(const_utils.scalar_to_tensor(stop))
+    else:
+        end_strides.append(stop)
+
+    if F.issubclass_(F.typeof(step),mstype.number):
+        step_strides.append(const_utils.scalar_to_tensor(step))
+    else:
+        step_strides.append(step)
+
+    for index in range(1, data_dims):
+        begin_strides.append(const_utils.scalar_to_tensor(0))
+        end_strides.append(data_shape[index])
+        step_strides.append(const_utils.scalar_to_tensor(1))
+    begin_tensor = P.Concat(begin_strides)
+    end_tensor = P.Concat(end_strides)
+    step_tensor = P.Concat(step_strides)
+    return F.strided_slice(data, begin_tensor, end_tensor, step_tensor)
 
 def tensor_index_by_number(data, number_index):
     """Tensor getitem by a Number which may be integer/float/bool value"""
@@ -315,14 +350,14 @@ def _tensor_index_by_integer(data, int_index):
     if data.ndim < 1 or data.ndim > 8:
         const_utils.raise_value_error("Expect Tensor to have dimension between 1 and 8.")
 
-    data_shape = F.shape(data)
+    data_shape = F.dyn_shape(data)
     transformed_number = const_utils.check_range(int_index, data_shape[0])
     begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_integer(data_shape, transformed_number)
     shrink_axis_mask = 1
     return P.StridedSlice(0, 0, 0, 0, shrink_axis_mask)(data, begin_strides, end_strides, step_strides)
 
 
-def tensor_index_by_tensor(data, tensor_index):
+def  tensor_index_by_tensor(data, tensor_index):
     """Tensor getitem by a single tensor"""
     min_data_dim, max_data_dim = 0, 7
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
@@ -339,7 +374,7 @@ def tensor_index_by_list(data, list_index):
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
 
-    data_shape = F.shape(data)
+    data_shape = F.dyn_shape(data)
     indexes_types = hyper_map(F.typeof, list_index)
     if const_utils.judge_indexes_types(indexes_types, mstype.int_type + (mstype.bool_,)):
         tensor_index = const_utils.sequence_to_index(list_index, data_shape[0])
@@ -371,6 +406,52 @@ def tensor_index_by_tuple(data, tuple_index):
         return _tensor_getitem_by_tuple_slice(data, tuple_index)
     return _tensor_getitem_by_tuple(data, tuple_index, op_name)
 
+def _tensor_getitem_by_all_tuple_slice(data, tuple_index):
+    data_shape = F.dyn_shape(data)
+    data_dims = data.ndim
+    begin_strides, step_strides, stop_strides = [], [], []
+    index_count = 0
+    for i in range(data_dims):
+        dim_size= data_shape[i]
+
+        begin, stop, step = tuple_index[i].start, tuple_index[i].stop, tuple_index[i].step
+        if not F.issubclass_(F.typeof(begin),mstype.tensor) and not F.issubclass_(F.typeof(stop), mstype.tensor) \
+            and not F.issubclass_(F.typeof(step), mstype.tensor):
+            begin, stop, step = const_utils.get_slice_stride(tuple_index[i],dim_size)
+
+        if F.issubclass_(F.typeof(begin),mstype.type_none):
+            begin = 0
+        if F.issubclass_(F.typeof(stop),mstype.type_none):
+            stop = data_shape[i]
+        if F.issubclass_(F.typeof(step),mstype.type_none):
+            step = 1
+
+        if F.issubclass_(F.typeof(begin),mstype.number):
+            begin_strides.append(const_utils.scalar_to_tensor(begin))
+            index_count += 1
+        else:
+            begin_strides.append(begin)
+            index_count += 1
+
+        if F.issubclass_(F.typeof(stop),mstype.number):
+            stop_strides.append(const_utils.scalar_to_tensor(stop))
+        else:
+            stop_strides.append(stop)
+
+        if F.issubclass_(F.typeof(step),mstype.number):
+            step_strides.append(const_utils.scalar_to_tensor(step))
+        else:
+            step_strides.append(step)
+
+    for index in range(index_count, data_dims):
+        begin_strides.append(const_utils.scalar_to_tensor(0))
+        stop_strides.append(data_shape[index])
+        step_strides.append(const_utils.scalar_to_tensor(1))
+    begin = P.Stack()(begin_strides)
+    end = P.Stack()(stop_strides)
+    step = P.Stack()(step_strides)
+    return P.StridedSlice(0,0,0,0)(data,begin,end,step)
+
 
 def _tensor_getitem_by_tuple_of_tensor(data, tuple_index, op_name):
     """Tensor getitem by a tuple of tensor."""
@@ -399,7 +480,7 @@ def _tensor_getitem_by_tuple_of_tensor(data, tuple_index, op_name):
 
 def _tensor_getitem_by_tuple_slice(data, tuple_index):
     """Tensor getitem by a tuple of slice"""
-    data_shape = F.shape(data)
+    data_shape = F.dyn_shape(data)
     begin_strides, end_strides, step_strides, shrink_axis_mask = const_utils.get_stride_info_from_tuple(
         data_shape, tuple_index)
     return P.StridedSlice(0, 0, 0, 0, shrink_axis_mask)(data, begin_strides, end_strides, step_strides)

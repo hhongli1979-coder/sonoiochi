@@ -41,6 +41,7 @@ select = P.Select()
 size = P.Size()
 ones_like = P.OnesLike()
 shape = P.Shape()
+dyn_shape = P.DynamicShape()
 rank = P.Rank()
 reshape = P.Reshape()
 
