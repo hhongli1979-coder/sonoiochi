@@ -128,46 +128,46 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input, void *out, int *out_sz_i
   BitStream bs;
   bs.Create(16 * quants.symsc);
   int fe = FSEEncode(&bs, quants.syms, quants.symsc, quants.freqs, quants.sz, table_log);
-  if (fe != 0) {
+  if (fe != RET_OK) {
     MS_LOG(ERROR) << "FSE Encode failed.";
-    //    free(quants.syms);
-    //    return CompressionStatus::internal_err;
+    return RET_ERROR;
   }
   bs.Flush();
   // Serializing to out:
   auto *out8 = (uint8_t *)out;
   int i = 0;
   *((uint16_t *)&out8[i]) = (uint16_t)quants.sz;
-  i += 2;
+  i += sizeof(uint16_t);
   *((uint16_t *)&out8[i]) = (uint16_t)table_log;
-  i += 2;
+  i += sizeof(uint16_t);
   int chunksc = bs.GetCurrChunkIndex() + 2;
   *((uint32_t *)&out8[i]) = (uint32_t)chunksc;
-  i += 4;
+  i += sizeof(uint32_t);
   for (int j = 0; j < quants.sz; j++) {
     *((uint16_t *)&out8[i]) = (uint16_t)quants.freqs[j];
-    i += 2;
+    i += sizeof(uint16_t);
   }
   while (i % 8 != 0) {
     *((uint16_t *)&out8[i]) = (uint16_t)0;
-    i += 2;
+    i += sizeof(uint16_t);
   }
   for (int j = 0; j < quants.sz; j++) {
     *((float *)&out8[i]) = (float)quants.centroids[j];
-    i += 4;
+    i += sizeof(float);
   }
   while (i % 8 != 0) {
     *((uint16_t *)&out8[i]) = (uint16_t)0;
-    i += 4;
+    // TODO: attention origin is i += 4.
+    i += sizeof(uint16_t);
   }
   for (int j = 0; j < bs.GetCurrChunkIndex() + 1; j++) {
     *((uint64_t *)&out8[i]) = (uint64_t)bs.GetChunks()[j];
-    i += 8;
+    i += sizeof(uint64_t);
   }
   *((uint64_t *)&out8[i]) = (uint64_t)bs.GetCurrChunk();
-  i += 8;
+  i += sizeof(uint64_t);
   *((uint8_t *)&out8[i]) = (uint8_t)bs.GetCurrBitCount();
-  i += 1;
+  i += sizeof(uint8_t);
   *out_sz_in_bytes = i;
   bs.Free();
   free(quants.syms);
