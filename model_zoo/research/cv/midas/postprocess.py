@@ -91,22 +91,22 @@ def eval_Kitti(data_path, result_path):
     print(f"Kitti bad pixel: {loss_sum / len(image_path):.3f}")
     return loss_sum / len(image_path)
 
-def eval_TUM(datapath, result_path):
+def eval_TUM(data_path, result_path):
     """
     eval TUM dataset
     """
     metric = BadPixelMetric(1.25, 10, 'TUM')
     loss_sum = 0
-    file_path = os.path.join(datapath, 'rgbd_dataset_freiburg2_desk_with_person', 'associate.txt')
+    file_path = os.path.join(data_path, 'rgbd_dataset_freiburg2_desk_with_person', 'associate.txt')
     num = 0
     all_path = file_path.split('/')
     for line in open(file_path):
         num += 1
         print(f"processing: {num}")
         data = line.split('\n')[0].split(' ')
-        image_path = os.path.join(datapath, all_path[-2], data[0])  # (480,640,3)
+        image_path = os.path.join(data_path, all_path[-2], data[0])  # (480,640,3)
         print("image_path is ", image_path)
-        depth_path = os.path.join(datapath, all_path[-2], data[1])  # (480,640,3)
+        depth_path = os.path.join(data_path, all_path[-2], data[1])  # (480,640,3)
         prediction = get_eval_result(image_path, result_path, "TUM")
         depth = cv2.imread(depth_path)[:, :, 0] / 5000
         depth = np.expand_dims(depth, 0)
@@ -136,7 +136,7 @@ def eval_Sintel(data_path, result_path):
         print(prediction)
         all_path = file_name.split('/')
         depth_path_name = all_path[-1].split('.')[0]
-        depth = depth_read_sintel(os.path.join(data_path, 'depth',all_path[-2], depth_path_name + '.dpt'))
+        depth = depth_read_sintel(os.path.join(data_path, 'depth', all_path[-2], depth_path_name + '.dpt'))
         print("depth_path ", os.path.join(data_path, 'depth', all_path[-2], depth_path_name + '.dpt'))
         print("depth", depth.shape)
         #depth = np.expand_dims(depth, 0)
@@ -177,7 +177,7 @@ def run_eval(config):
         data_path = config.dataset_path + '/TUM/'
         result_path = config.dataset_path + '/TUM/TUM/'
         results[config.dataset_name] = eval_TUM(data_path=data_path, result_path=result_path)
-    else :
+    else:
         print("dataset error ")
     print(results)
     json.dump(results, open('./result_val.json', 'w'))

@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
     for (const auto &dir : dirs) {
         std::vector<std::string> images;
         if (FLAGS_dataset_name == "TUM") images = GetAlldir(data_set, "TUM");
-        else 
+        else
         images = GetAllFiles(data_set + dir);
         for (const auto& image_file : images) {
             struct timeval start;
