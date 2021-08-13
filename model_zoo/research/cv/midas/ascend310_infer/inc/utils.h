@@ -32,5 +32,5 @@ std::string RealPath(std::string_view path);
 mindspore::MSTensor ReadFileToTensor(const std::string &file);
 int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outputs,
                 const std::string & dataset_name, const std::string& seq);
-std::vector<std::string> GetAlldir(std::string dir_name,std::string_view data_name);
+std::vector<std::string> GetAlldir(const std::string& dir_name, const std::string_view& data_name);
 #endif

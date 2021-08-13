@@ -81,12 +81,13 @@ int main(int argc, char** argv) {
     std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
     // define preprocessor
     ds::Execute preprocessor({decode, resize, normalize1, normalize, hwc2chw});
-    
     std::vector<int> seqs = {0, 1, 2};
 
-    for (const auto &seq : seqs)  {
+    for (const auto &seq : seqs) {
         std::vector<std::string> dirs;
-	    auto data_set = FLAGS_image_path;
+        std::map<double, double> costTime_map;
+        std::string datasets_name;
+        auto data_set = FLAGS_image_path;
         if (seq == 0) {
             dirs = GetAlldir(data_set + "/Kitti_raw_data/", "Kitti");
         } else if (seq == 1) {
@@ -94,14 +95,14 @@ int main(int argc, char** argv) {
         } else if (seq == 2) {
             dirs.emplace_back("TUM");
         }
-        for (const auto &dir : dirs){
+        for (const auto &dir : dirs) {
             std::vector<std::string> images;
             if (seq == 2) images = GetAlldir(data_set + "/TUM/rgbd_dataset_freiburg2_desk_with_person", "TUM");
             else if (seq == 1) images = GetAllFiles(data_set + "/Sintel/final_left/"+ dir);
             else if (seq == 0) images = GetAllFiles(data_set + "/Kitti_raw_data/" + dir);
 
-	        // std::vector<std::string> images = GetAllFiles(seq);
-	        std::map<double, double> costTime_map;
+            // std::vector<std::string> images = GetAllFiles(seq);
+            
             for (const auto& image_file : images) {
                 struct timeval start;
                 struct timeval end;
@@ -133,30 +134,29 @@ int main(int argc, char** argv) {
                 startTime_ms = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
                 endTime_ms = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
                 costTime_map.insert(std::pair<double, double>(startTime_ms, endTime_ms));
-                std::string datasets_name;
                 if (seq == 0)datasets_name = "/Kitti";
-                else if(seq == 1)datasets_name = "/Sintel";
-                else if(seq == 2) datasets_name = "/TUM";
+                else if (seq == 1)datasets_name = "/Sintel";
+                else if (seq == 2) datasets_name = "/TUM";
                 WriteResult(image_file, outputs, datasets_name, dir);
             }
-            double average = 0.0;
-            int inferCount = 0;
-            for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
-                double diff = 0.0;
-                diff = iter->second - iter->first;
-                average += diff;
-                inferCount++;
-            }
-            average = average / inferCount;
-            std::stringstream timeCost;
-            timeCost << "NN inference cost average time: " << average << " ms of infer_count " << inferCount << std::endl;
-            std::cout << "NN inference cost average time: " << average << "ms of infer_count " << inferCount << std::endl;
-            std::string fileName = "./time_Result" + std::string("/test_perform_static.txt");
-            std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
-            fileStream << timeCost.str();
-            fileStream.close();
-            costTime_map.clear();
-	    }
+        }
+        double average = 0.0;
+        int inferCount = 0;
+        for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
+            double diff = 0.0;
+            diff = iter->second - iter->first;
+            average += diff;
+            inferCount++;
+        }
+        average = average / inferCount;
+        std::stringstream timeCost;
+        timeCost << "NN inference cost average time: " << average << " ms of infer_count " << inferCount << std::endl;
+        std::cout << "NN inference cost average time: " << average << "ms of infer_count " << inferCount << std::endl;
+        std::string fileName = "./time_Result" + datasets_name + std::string("/test_perform_static.txt");
+        std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
+        fileStream << timeCost.str();
+        fileStream.close();
+        costTime_map.clear();
     }
     return 0;
 }
