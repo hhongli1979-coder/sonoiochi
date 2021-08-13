@@ -19,7 +19,7 @@
 
 #include <cstdint>
 #include "tools/converter/quantizer/fse_bit_stream.h"
-#include "tools/converter/quantizer/fse_bit_stream.h"
+#include "src/tensor.h"
 
 namespace mindspore::lite::quant {
 class FSEDecoder {
@@ -27,12 +27,12 @@ class FSEDecoder {
   FSEDecoder() = default;
   ~FSEDecoder() = default;
 
-  int DeCompress(void *data, int data_sz_in_bytes, float *output, int out_sz);
+  static int DeCompress(const schema::Tensor &src_tensor, Tensor *dst_tensor);
 
  private:
-  int FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreqs, int nfreqsc, const float *centroids,
-                int tablelog);
-  int FSECreateStatesForDecoding(uint16_t *symbol_freqs, int symbol_freqs_count, int table_log, uint16_t *new_state, uint8_t *bit_count,
+  static int FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreqs, int nfreqsc, const float *centroids,
+                int table_log);
+  static int FSECreateStatesForDecoding(uint16_t *symbol_freqs, int symbol_freqs_count, int table_log, uint16_t *new_state, uint8_t *bit_count,
                                  uint16_t *symbol_table);
 };
 }  // namespace mindspore::lite::quant

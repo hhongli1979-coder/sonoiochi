@@ -50,16 +50,7 @@ namespace {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
   MS_ASSERT(dst_tensor != nullptr);
   if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_FSE) {
-    MS_LOG(ERROR) << " src_tensor.data()->size():" << src_tensor.data()->size()
-                  << " dst_tensor->Size():" << dst_tensor->Size();
-    if (dst_tensor->MallocData() != RET_OK) {
-      MS_LOG(ERROR) << "Malloc data failed.";
-      return RET_ERROR;
-    }
-    quant::FSEDecoder fse_decoder;
-    fse_decoder.DeCompress((void *)src_tensor.data()->data(), src_tensor.data()->size(), (float *)dst_tensor->data(),
-                           dst_tensor->ElementsNum());
-    return RET_OK;
+    return quant::FSEDecoder::DeCompress(src_tensor, dst_tensor);
   } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
     return IndexingDecompress(src_tensor, dst_tensor);
   } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_SPARSE) {

@@ -128,12 +128,9 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
         int out_sz = tensor_input->data.size() * 2;
         std::vector<uint8_t> out(tensor_input->data.size() * 2);
         if (dst_node->primitive->value.type == PrimitiveType_GRU) {
-          // TODO 传入Tensor
-          quant::FSEEncoder fse_encoder;
-          fse_encoder.Compress(tensor_input, out.data(), &out_sz);
+          quant::FSEEncoder::Compress(tensor_input, out.data(), &out_sz);
         } else {
-          quant::FSEEncoder fse_encoder;
-          fse_encoder.Compress(tensor_input, out.data(), &out_sz);
+          quant::FSEEncoder::Compress(tensor_input, out.data(), &out_sz);
         }
         MS_LOG(ERROR) << tensor_input->name << ":" << schema::EnumNamePrimitiveType(dst_node->primitive->value.type)
                       << " origin size:" << tensor_input->data.size() << " compressed size:" << out_sz

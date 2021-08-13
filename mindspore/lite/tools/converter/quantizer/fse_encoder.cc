@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
+#include "tools/converter/quantizer/fse_encoder.h"
 #include <cstdint>
 #include <memory>
 #include <cmath>
-#include "tools/converter/quantizer/fse_encoder.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 
@@ -42,7 +42,7 @@ int FSEEncoder::FSECreateStatesForEncoding(uint16_t *nfreqs, int nfreqsc, int ta
   }
   if (pos != 0) return 1;
 
-  uint16_t *cfreqs = (uint16_t *)malloc((nfreqsc + 2) * sizeof(uint16_t));
+  auto *cfreqs = (uint16_t *)malloc((nfreqsc + 2) * sizeof(uint16_t));
   cfreqs[0] = 0;
   for (int i = 1; i < nfreqsc + 1; i++) {
     cfreqs[i] = cfreqs[i - 1] + nfreqs[i - 1];
@@ -93,7 +93,7 @@ int ConvertTensor2Quant(schema::TensorT *tensor_input, FSEQuant *quants) {
     uncompressed_freqs[q] += 1;
   }
 
-  uint16_t *uncompressed_freqs_to_compressed_sym = (uint16_t *)malloc(uncompressed_freqsc * sizeof(uint16_t));
+  auto *uncompressed_freqs_to_compressed_sym = (uint16_t *)malloc(uncompressed_freqsc * sizeof(uint16_t));
   int sym = 0;
   for (int i = 0; i < uncompressed_freqsc; i++) {
     if (uncompressed_freqs[i]) {
@@ -134,7 +134,7 @@ int FSEEncoder::Compress(schema::TensorT *tensor_input, void *out, int *out_sz_i
   }
   BitStream::Flush(&bs);
   // Serializing to out:
-  uint8_t *out8 = (uint8_t *)out;
+  auto *out8 = (uint8_t *)out;
   int i = 0;
   *((uint16_t *)&out8[i]) = (uint16_t)quants.sz;
   i += 2;
@@ -238,16 +238,16 @@ int FSEEncoder::FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nf
   int tablesize = 1 << tablelog;
   // symbolTT.deltaNbBits stores a value which, when added with state,
   // makes the result of >> 16 produces either n or n+1, as required.
-  uint32_t *dbitc = (uint32_t *)malloc(nfreqsc * sizeof(uint32_t));
+  auto *dbitc = (uint32_t *)malloc(nfreqsc * sizeof(uint32_t));
   for (int i = 0; i < nfreqsc; i++) dbitc[i] = 0;
   // symbolTT.deltaFindState provides the offset to find the correct segment into the table.
-  int16_t *dstate = (int16_t *)malloc(nfreqsc * sizeof(int16_t));
+  auto *dstate = (int16_t *)malloc(nfreqsc * sizeof(int16_t));
   for (int i = 0; i < nfreqsc; i++) dstate[i] = 0;
   // nextStateTable with symbol
-  uint16_t *codingtable = (uint16_t *)malloc(tablesize * sizeof(uint16_t));
+  auto *codingtable = (uint16_t *)malloc(tablesize * sizeof(uint16_t));
   for (int i = 0; i < tablesize; i++) codingtable[i] = 0;
   // position with symbol
-  uint16_t *symtable = (uint16_t *)malloc(tablesize * sizeof(uint16_t));
+  auto *symtable = (uint16_t *)malloc(tablesize * sizeof(uint16_t));
   for (int i = 0; i < tablesize; i++) symtable[i] = 0;
   int res = FSECreateStatesForEncoding(nfreqs, nfreqsc, tablelog, dbitc, dstate, codingtable, symtable);
   if (res == 0) {
