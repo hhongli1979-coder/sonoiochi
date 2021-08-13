@@ -21,8 +21,6 @@ from enum import IntEnum
 import numpy as np
 import mindspore
 import mindspore._c_dataengine as cde
-from mindspore import Tensor
-from numpy.core.defchararray import split
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
@@ -356,7 +354,7 @@ class Vectors(cde.VectorsOp):
     It contains a map that maps each token(str)/tokens(list(str)) to a tensor(Tensor).
     Args:
          file_path(str): Word vector file path
-         unknown_init(callable,optional):Returns the zero vector by default for an unknown word vector, used when specified
+         unknown_init(callable,optional):Returns the zero vector by default for an unknown word vector
          max_vectors(int,optional):Maximum number of word vectors read
     """
 
@@ -374,19 +372,19 @@ class Vectors(cde.VectorsOp):
             Args:
                 tokens(str or list of str): Words or lists of words
                 lower_case_backup(bool, optional): Whether to find the lowercase form of the word
-            
+ 
             Returns:
                 tensor
         """
-        
+  
         if not isinstance(tokens, list):
             if not isinstance(tokens, str):
                 raise TypeError('tokens should be a str or a list(str)')
-            elif tokens is str:
+            if tokens is str:
                 tokens = tokens.split()
             else:
                 for i in tokens:
-                    if type(i) is not str:
+                    if not isinstance(i, str):
                         raise TypeError('tokens should be a str or a list(str)')
 
         if lower_case_backup:
