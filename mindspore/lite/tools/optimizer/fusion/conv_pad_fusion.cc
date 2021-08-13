@@ -102,10 +102,10 @@ VectorRef ConvPadFusion::DefinePadTransposeConvPattern() const {
   auto transpose_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   auto conv_var = std::make_shared<CondVar>(IsConvNode);
   auto transpose_param = std::make_shared<CondVar>(IsParamNode);
-  VectorRef transpose_conv_ref = VectorRef({transpose_var, conv_var, transpose_param});
+  VectorRef transpose_conv_ref = VectorRef({conv_var, transpose_var, transpose_param});
   auto pad_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPadFusion>);
   auto pad_params_var = std::make_shared<CondVar>(IsParamNode);
-  VectorRef pad_ref = VectorRef({pad_var, transpose_conv_ref, pad_params_var});
+  VectorRef pad_ref = VectorRef({transpose_conv_ref, pad_var, pad_params_var});
   return pad_ref;
 }
 
@@ -116,11 +116,20 @@ std::unordered_map<std::string, VectorRef> TransposeFusion::DefinePatterns() con
   return patterns;
 }
 
-const AnfNodePtr ConvPadFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                        const EquivPtr &) const {
+const AnfNodePtr ConvPadFusion::PadTransposeConvFusion() {
+
+}
+
+const AnfNodePtr ConvPadFusion::Process(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                         const AnfNodePtr &node, const EquivPtr &equiv) const {
   if (CheckIfFuncGraphIsNull(func_graph) != lite::RET_OK || CheckIfAnfNodeIsNull(node) != lite::RET_OK) {
     return nullptr;
   }
+
+  if (pattern_name == "PadTransposeConvPatternName") {
+    return PadTransposeConvFusion(func_graph, node);
+  }
+
   auto conv_cnode = node->cast<CNodePtr>();
   MS_ASSERT(conv_cnode != nullptr);
   if (conv_cnode->inputs().size() != kConvWithBiasLen && conv_cnode->inputs().size() != kConvNoBiasLen) {

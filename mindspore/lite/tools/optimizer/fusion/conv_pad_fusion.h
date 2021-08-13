@@ -34,7 +34,8 @@ class ConvPadFusion : public MultiplePatternProcessPass {
   // VectorRef DefineTransTransPattern() const;
   // VectorRef DefineBiasAddPattern() const;
 
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                           const AnfNodePtr &, const EquivPtr &) const override;
 };
 }  // namespace opt
 }  // namespace mindspore
