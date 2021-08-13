@@ -35,12 +35,13 @@ namespace dataset     {
   }
 }
 mindspore::MSTensor Vectors::Lookup(const std::vector<std::string> &tokens, bool lower_case_backup)     {
+  std::vector<std::string> temp_tokens = tokens;
   if (lower_case_backup) {
-    for (auto iter = tokens.begin(); iter != tokens.end(); iter++) {
+    for (auto iter = temp_tokens.begin(); iter != temp_tokens.end(); iter++) {
       transform(iter->begin(), iter->end(), iter->begin(), ::tolower);
     }
   }
-  TensorPtr tensor = this->vectorsop->Lookup(tokens);
+  TensorPtr tensor = this->vectorsop->Lookup(temp_tokens);
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor));
   return t;
 }
