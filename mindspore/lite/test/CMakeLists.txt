@@ -1,3 +1,12 @@
+add_compile_definitions(ENABLE_MINDRT)
+add_compile_definitions(ENABLE_STRING_KERNEL)
+add_compile_definitions(ENABLE_CONTROL_TENSORLIST)
+add_compile_definitions(ENABLE_AUTO_PARALLEL)
+add_compile_definitions(ENABLE_WEIGHT_DECODE)
+add_compile_definitions(ENABLE_CUSTOM_KERNEL_REGISTRY)
+add_compile_definitions(ENABLE_RUNTIME_PASS)
+add_compile_definitions(ENABLE_DELEGATE_USE)
+
 set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(TEST_DIR ${TOP_DIR}/mindspore/lite/test)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
@@ -125,6 +134,7 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/src/common/dynamic_library_loader.cc
         ${LITE_DIR}/src/common/string_util.cc
+        ${LITE_DIR}/src/common/lite_utils.cc
         ${LITE_DIR}/src/common/quant_utils.cc
         ${LITE_DIR}/src/delegate/delegate.cc
         ${LITE_DIR}/src/errorcode.cc

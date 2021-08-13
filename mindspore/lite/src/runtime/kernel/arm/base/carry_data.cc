@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/base/carry_data.h"
 #include "include/errorcode.h"
-#include "src/tensorlist.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NOT_SUPPORT;

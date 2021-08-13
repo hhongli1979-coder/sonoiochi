@@ -16,7 +16,9 @@
 #include "src/runtime/kernel/arm/base/select.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;

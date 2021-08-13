@@ -17,7 +17,9 @@
 #include "src/runtime/kernel/arm/base/call.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 #include "src/common/utils.h"
 
 using mindspore::lite::KernelRegistrar;

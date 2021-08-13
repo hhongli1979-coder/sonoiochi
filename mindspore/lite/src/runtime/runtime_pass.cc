@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#ifdef ENABLE_RUNTIME_PASS
 #include "src/runtime/runtime_pass.h"
 #include "nnacl/conv_parameter.h"
 
@@ -127,4 +126,3 @@ void Nc4hw4Pass(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *
   return;
 }
 }  // namespace mindspore::lite
-#endif

@@ -56,7 +56,7 @@ function Run_x86_codegen() {
         if [ $? = 0 ]; then
             run_result='x86_codegen'${suffix}': '${model_name}' pass'; echo ${run_result} >> $5
         else
-            run_result='x86_codegen'${suffix}': '${model_name}' failed'; echo ${run_result} >> $5; return 1
+            run_result='x86_codegen'${suffix}': '${model_name}' failed'; echo ${run_result} >> $5;# return 1
         fi
     done < $3
 
@@ -160,7 +160,7 @@ function Run_arm_codegen() {
         if [ $? = 0 ]; then
             run_result=$7'_codegen: '${model_name}' pass'; echo ${run_result} >> $5
         else
-            run_result=$7'_codegen: '${model_name}' failed'; echo ${run_result} >> $5; return 1
+            run_result=$7'_codegen: '${model_name}' failed'; echo ${run_result} >> $5; #return 1
         fi
     done < $3
 

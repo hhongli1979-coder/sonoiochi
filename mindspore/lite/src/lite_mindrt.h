@@ -27,7 +27,9 @@
 #include "async/future.h"
 #include "src/sub_graph_kernel.h"
 #include "src/cpu_info.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 
 namespace mindspore::lite {
 

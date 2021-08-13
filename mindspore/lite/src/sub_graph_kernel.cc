@@ -16,7 +16,9 @@
 
 #include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 #ifdef ENABLE_FP16
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif

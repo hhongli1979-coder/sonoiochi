@@ -50,7 +50,7 @@ function Run_cropper() {
         if [ $? = 0 ]; then
             run_result='cropper_lib: '${line}' pass'; echo ${run_result} >> "${run_cropper_result}"
         else
-            run_result='cropper_lib: '${line}' failed'; echo ${run_result} >> "${run_cropper_result}"; return 1
+            run_result='cropper_lib: '${line}' failed'; echo ${run_result} >> "${run_cropper_result}";# return 1
         fi
         
        "${ANDROID_NDK}"/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ -Wl,--whole-archive ./libmindspore-lite-${model_name}.a \
@@ -68,7 +68,7 @@ function Run_cropper() {
         if [ $? = 0 ]; then
             run_result='link_lib_to_so: '${line}' pass'; echo ${run_result} >> "${run_cropper_result}"
         else
-            run_result='link_lib_to_so: '${line}' failed'; echo ${run_result} >> "${run_cropper_result}"; return 1
+            run_result='link_lib_to_so: '${line}' failed'; echo ${run_result} >> "${run_cropper_result}"; #return 1
         fi
         adb -s ${device_id} push "${cropper_test_path}"/libmindspore-lite.so /data/local/tmp/cropper_test > adb_push_log.txt
 
@@ -80,7 +80,7 @@ function Run_cropper() {
         if [ $? = 0 ]; then
             run_result='run_benchmark: '${model_name}' pass'; echo ${run_result} >> "${run_cropper_result}"
         else
-            run_result='run_benchmark: '${model_name}' failed'; echo ${run_result} >> "${run_cropper_result}"; return 1
+            run_result='run_benchmark: '${model_name}' failed'; echo ${run_result} >> "${run_cropper_result}"; #return 1
         fi
     done < ${cropper_config}
 }

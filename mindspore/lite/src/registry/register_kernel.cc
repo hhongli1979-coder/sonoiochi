@@ -47,8 +47,8 @@ CreateKernel RegisterKernel::GetCreator(const schema::Primitive *primitive, Kern
 #ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
   return lite::RegistryKernelImpl::GetInstance()->GetProviderCreator(primitive, desc);
 #else
-  MS_LOG(ERROR) << unsuppor_custom_kernel_register_log;
-  return lite::RET_NOT_SUPPORT;
+  MS_LOG(ERROR) << unsupport_custom_kernel_register_log;
+  return nullptr;
 #endif
 }
 }  // namespace registry
