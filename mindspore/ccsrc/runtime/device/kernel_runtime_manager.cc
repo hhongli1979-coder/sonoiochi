@@ -37,7 +37,7 @@ void KernelRuntimeManager::ClearRuntimeResource() {
   runtime_map_.clear();
 }
 
-void KernelRuntimeManager::ClearGraphResource(uint32_t graph_id) {
+void KernelRuntimeManager::ClearGraphResource(uint32_t graph_id, const std::vector<CNodePtr> &execution_order) {
   std::lock_guard<std::mutex> guard(lock_);
   for (auto &iter : runtime_map_) {
     MS_LOG(INFO) << "Clear device " << iter.first << " graph " << graph_id << " runtime resource";
@@ -45,6 +45,7 @@ void KernelRuntimeManager::ClearGraphResource(uint32_t graph_id) {
       MS_LOG(ERROR) << "Kernel runtime is nullptr";
       continue;
     }
+    iter.second->ClearKernelAddressCache(graph_id, execution_order);
     iter.second->ClearGraphRuntimeResource(graph_id);
   }
 }
