@@ -372,11 +372,11 @@ class Vectors(cde.VectorsOp):
             Args:
                 tokens(str or list of str): Words or lists of words
                 lower_case_backup(bool, optional): Whether to find the lowercase form of the word
- 
+
             Returns:
                 tensor
         """
-  
+
         if not isinstance(tokens, list):
             if not isinstance(tokens, str):
                 raise TypeError('tokens should be a str or a list(str)')
