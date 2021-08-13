@@ -111,9 +111,8 @@ class OptimizeIRPassLib {
   SubstitutionPtr updatestate_only_used_node_eliminater_;
   SubstitutionPtr updatestate_pure_node_eliminater_;
   SubstitutionPtr updatestate_depend_eliminater_;
-  SubstitutionPtr updatestate_assign_eliminater_;
+  SubstitutionPtr depend_updatestate_eliminater_;
   SubstitutionPtr updatestate_maketuple_eliminater_;
-  SubstitutionPtr updatestate_loads_eliminater_;
   SubstitutionPtr switch_call_monad_eliminater_;
   SubstitutionPtr stopgrad_eliminater_;
   SubstitutionPtr load_eliminater_;

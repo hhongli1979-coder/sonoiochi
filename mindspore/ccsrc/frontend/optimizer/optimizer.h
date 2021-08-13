@@ -87,6 +87,40 @@ class OptPass {
   OptimizeGraphFunc pass_func_;
   bool is_renormalize_{false};
 };
+
+using MatchFuncType = std::function<bool(const AnfNodePtr &node)>;
+using TransformFuncType = std::function<AnfNodePtr(const AnfNodePtr &node)>;
+
+class OptimizeGraphCaller {
+ public:
+  OptimizeGraphCaller(const MatchFuncType &match_func, const TransformFuncType &transform_func)
+      : match_func_(match_func), transform_func_(transform_func) {}
+  ~OptimizeGraphCaller() = default;
+
+  bool operator()(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
+    auto filter = [this](const AnfNodePtr &node) { return !this->match_func_(node); };
+    std::vector<AnfNodePtr> todo = DeepScopedGraphSearchWithFilter(graph->get_return(), AlwaysInclude, filter);
+
+    bool change = false;
+    auto &all_nodes = manager->all_nodes();
+    for (auto &node : todo) {
+      if (node == nullptr || !all_nodes.contains(node)) {
+        continue;
+      }
+      auto new_node = this->transform_func_(node);
+      if (new_node != nullptr) {
+        manager->Replace(node, new_node);
+        change = true;
+      }
+    }
+    return change;
+  }
+
+ private:
+  MatchFuncType match_func_;
+  TransformFuncType transform_func_;
+};
+
 using OptPassGroupMap = std::vector<std::pair<std::string, OptPassConfig>>;
 
 class Optimizer : public std::enable_shared_from_this<Optimizer> {

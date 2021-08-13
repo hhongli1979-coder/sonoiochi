@@ -240,11 +240,9 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     // Safe inlining
     irpass.inline_,
     irpass.updatestate_depend_eliminater_,
-    irpass.updatestate_assign_eliminater_,
+    irpass.depend_updatestate_eliminater_,
     irpass.updatestate_maketuple_eliminater_,
     irpass.updatestate_only_used_node_eliminater_,
-    irpass.updatestate_loads_eliminater_,
-    irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
@@ -279,11 +277,9 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     // Safe inlining
     irpass.inline_,
     irpass.updatestate_depend_eliminater_,
-    irpass.updatestate_assign_eliminater_,
+    irpass.depend_updatestate_eliminater_,
     irpass.updatestate_maketuple_eliminater_,
     irpass.updatestate_only_used_node_eliminater_,
-    irpass.updatestate_loads_eliminater_,
-    irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.sparse_tensor_eliminate_,
@@ -332,10 +328,17 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig after_resolve_pass =
     opt::OptPassConfig({irpass.get_make_ref_eliminate_, irpass.replace_old_param_});
+  opt::OptPassConfig updatestate_between_eliminate =
+    opt::OptPassConfig(opt::irpass::UpdatestateBetweenAssignMakeTupleEliminater());
+  opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
+  opt::OptPassConfig updatestate_pure_node_eliminate = opt::OptPassConfig({irpass.updatestate_pure_node_eliminater_});
 
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"a_1", a_1},
                          {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
+                         {"updatestate_between_eliminate", updatestate_between_eliminate},
+                         {"updatestate_loads_eliminate", updatestate_loads_eliminate},
+                         {"updatestate_pure_node_eliminate", updatestate_pure_node_eliminate},
                          {"a_2", a_2},
                          {"accelerated_algorithm", accelerated_algorithm},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
@@ -357,10 +360,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
 OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
-  constexpr auto opt_a1_index = 0;
-  constexpr auto parameter_eliminate = 1;
-  constexpr auto opt_a2_index = 2;
-  OptPassGroupMap a1_a2({opt_a[opt_a1_index], opt_a[parameter_eliminate], opt_a[opt_a2_index]});
+  constexpr auto a1_a2_len = 6;
+  OptPassGroupMap a1_a2(opt_a.begin(), opt_a.begin() + a1_a2_len);
   return a1_a2;
 }
 
@@ -369,18 +370,23 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
     // Safe inlining,
     irpass.inline_,
     irpass.updatestate_depend_eliminater_,
-    irpass.updatestate_assign_eliminater_,
+    irpass.depend_updatestate_eliminater_,
     irpass.updatestate_maketuple_eliminater_,
     irpass.updatestate_only_used_node_eliminater_,
-    irpass.updatestate_loads_eliminater_,
-    irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
     irpass.switch_call_monad_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
   });
+  opt::OptPassConfig updatestate_between_eliminate =
+    opt::OptPassConfig(opt::irpass::UpdatestateBetweenAssignMakeTupleEliminater());
+  opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
+  opt::OptPassConfig updatestate_pure_node_eliminate = opt::OptPassConfig({irpass.updatestate_pure_node_eliminater_});
 
   OptPassGroupMap map_a({{"c_1", c_1},
+                         {"updatestate_between_eliminate", updatestate_between_eliminate},
+                         {"updatestate_loads_eliminate", updatestate_loads_eliminate},
+                         {"updatestate_pure_node_eliminate", updatestate_pure_node_eliminate},
                          {"cse", opt::OptPassConfig(opt::CSEPass(false))},
                          {"renormalize", opt::OptPassConfig::Renormalize()}});
 
@@ -411,11 +417,9 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.reset_defer_inline_,
                                                irpass.inline_,
                                                irpass.updatestate_depend_eliminater_,
-                                               irpass.updatestate_assign_eliminater_,
+                                               irpass.depend_updatestate_eliminater_,
                                                irpass.updatestate_maketuple_eliminater_,
                                                irpass.updatestate_only_used_node_eliminater_,
-                                               irpass.updatestate_loads_eliminater_,
-                                               irpass.updatestate_pure_node_eliminater_,
                                                irpass.load_eliminater_,
                                                irpass.stopgrad_eliminater_,
                                                irpass.special_op_eliminate_,
@@ -438,9 +442,17 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.get_ref_param_eliminate_,
     irpass.row_tensor_eliminate_,
   });
+  opt::OptPassConfig updatestate_between_eliminate =
+    opt::OptPassConfig(opt::irpass::UpdatestateBetweenAssignMakeTupleEliminater());
+  opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
+  opt::OptPassConfig updatestate_pure_node_eliminate = opt::OptPassConfig({irpass.updatestate_pure_node_eliminater_});
+
   OptPassGroupMap map({
     {"b_1", b_1},
     {"b_2", b_2},
+    {"updatestate_between_eliminate", updatestate_between_eliminate},
+    {"updatestate_loads_eliminate", updatestate_loads_eliminate},
+    {"updatestate_pure_node_eliminate", updatestate_pure_node_eliminate},
     {"renormalize", opt::OptPassConfig::Renormalize()},
     {"cse", opt::OptPassConfig(opt::CSEPass(false))},
   });
@@ -687,32 +699,29 @@ bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph) {
   opt::SubstitutionPtr updatestate_depend_eliminater =
     opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestateDependEliminater>(), "updatestate_depend_eliminater",
                           prim::kPrimUpdateState);
-  opt::SubstitutionPtr updatestate_assign_eliminater =
-    opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestateAssignEliminater>(), "updatestate_assign_eliminater",
-                          prim::kPrimUpdateState);
   opt::SubstitutionPtr updatestate_maketuple_eliminater =
     opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestateMakeTupleEliminater>(),
                           "updatestate_maketuple_eliminater", prim::kPrimUpdateState);
   opt::SubstitutionPtr updatestate_only_used_node_eliminater =
     opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestateOnlyUsedNodeEliminater>(),
                           "updatestate_only_used_node_eliminater", prim::kPrimUpdateState);
-  opt::SubstitutionPtr updatestate_loads_eliminater =
-    opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestateLoadsEliminater>(), "updatestate_loads_eliminater",
-                          prim::kPrimUpdateState);
   opt::SubstitutionPtr updatestate_pure_node_eliminater =
     opt::MakeSubstitution(std::make_shared<opt::irpass::UpdatestatePureNodeEliminater>(),
                           "updatestate_pure_node_eliminater", prim::kPrimUpdateState);
+  opt::OptPassConfig updatestate_between_eliminater =
+    opt::OptPassConfig(opt::irpass::UpdatestateBetweenAssignMakeTupleEliminater());
+  opt::OptPassConfig updatestate_loads_eliminater = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
 
   opt::OptPassConfig updatestate_eliminater = opt::OptPassConfig({
     updatestate_depend_eliminater,
-    updatestate_assign_eliminater,
     updatestate_maketuple_eliminater,
     updatestate_only_used_node_eliminater,
-    updatestate_loads_eliminater,
     updatestate_pure_node_eliminater,
   });
   opt::OptPassGroupMap elim_map({
     {"updatestate_eliminater", updatestate_eliminater},
+    {"updatestate_between_eliminater", updatestate_between_eliminater},
+    {"updatestate_loads_eliminater", updatestate_loads_eliminater},
     {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
   });
 

@@ -33,29 +33,36 @@ class UpdatestatePureNodeEliminater : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
-// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
-class UpdatestateDependEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
-};
-
-// Eliminate UpdateStates between Assign nodes.
-// Eliminate UpdateStates between Assign and MakeTuple.
-class UpdatestateAssignEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
-};
-
 // Eliminate UpdateStates which the second input is MakeTuple.
 class UpdatestateMakeTupleEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
-// Eliminate UpdateStates for consecutive Loads.
-class UpdatestateLoadsEliminater : public AnfVisitor {
+// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
+class UpdatestateDependEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
+// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
+class DependUpdatestateEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
+// Eliminate UpdateStates between Assign nodes.
+// Eliminate UpdateStates between Assign and MakeTuple.
+// Eliminate UpdateStates between MakeTuple and Assign.
+class UpdatestateBetweenAssignMakeTupleEliminater {
+ public:
+  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &optimizer);
+};
+
+// Eliminate UpdateStates for consecutive Loads.
+class UpdatestateLoadsEliminater {
+ public:
+  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &optimizer);
 };
 
 // SwitchCallMonadParameterEliminater eliminates Monad parameter in switch call.
