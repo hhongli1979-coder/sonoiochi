@@ -30,9 +30,6 @@
 #include "include/dataset/vision.h"
 #include "include/dataset/transforms.h"
 #include "include/dataset/execute.h"
-// #include "include/minddata/dataset/include/execute.h"
-// #include "include/minddata/dataset/include/vision.h"
-
 
 namespace ms = mindspore;
 namespace ds = mindspore::dataset;
@@ -45,6 +42,7 @@ using mindspore::dataset::vision::SwapRedBlue;
 using mindspore::dataset::vision::Decode;
 DEFINE_string(midas_file, "", "mindir path");
 DEFINE_string(image_path, "", "dataset path");
+DEFINE_string(dataset_name, "", "dataset name");
 DEFINE_int32(device_id, 0, "device id");
 
 int main(int argc, char** argv) {
@@ -71,7 +69,6 @@ int main(int argc, char** argv) {
         std::cout << "Invalid model, inputs is empty." << std::endl;
         return 1;
     }
-
     // Decode the input to YUV420 format
     std::shared_ptr<TensorTransform> decode(new Decode());
     // Resize the image to the given size
@@ -81,82 +78,74 @@ int main(int argc, char** argv) {
     std::shared_ptr<TensorTransform> hwc2chw(new HWC2CHW());
     // define preprocessor
     ds::Execute preprocessor({decode, resize, normalize1, normalize, hwc2chw});
-    std::vector<int> seqs = {0, 1, 2};
-
-    for (const auto &seq : seqs) {
-        std::vector<std::string> dirs;
-        std::map<double, double> costTime_map;
-        std::string datasets_name;
-        auto data_set = FLAGS_image_path;
-        if (seq == 0) {
-            dirs = GetAlldir(data_set + "/Kitti_raw_data/", "Kitti");
-        } else if (seq == 1) {
-            dirs = GetAlldir(data_set + "/Sintel/final_left/", "Sintel");
-        } else if (seq == 2) {
-            dirs.emplace_back("TUM");
-        }
-        for (const auto &dir : dirs) {
-            std::vector<std::string> images;
-            if (seq == 2) images = GetAlldir(data_set + "/TUM/rgbd_dataset_freiburg2_desk_with_person", "TUM");
-            else if (seq == 1) images = GetAllFiles(data_set + "/Sintel/final_left/"+ dir);
-            else if (seq == 0) images = GetAllFiles(data_set + "/Kitti_raw_data/" + dir);
-
-            // std::vector<std::string> images = GetAllFiles(seq);
-            
-            for (const auto& image_file : images) {
-                struct timeval start;
-                struct timeval end;
-                double startTime_ms;
-                double endTime_ms;
-                // prepare input
-                std::vector<ms::MSTensor> outputs;
-                std::vector<ms::MSTensor> inputs;
-                std::cout << "Start predict input files:" << image_file << std::endl;
-                // read image file and preprocess
-                auto image = ReadFileToTensor(image_file);
-                ret = preprocessor(image, &image);
-                std::cout << "image shape is " << image.Shape()[1] << " " << image.Shape()[2] << std::endl;
-                if (ret != ms::kSuccess) {
-                    std::cout << "Image preprocess failed." << std::endl;
-                    return 1;
-                }
-
-                inputs.emplace_back(model_inputs[0].Name(), model_inputs[0].DataType(), model_inputs[0].Shape(),
-                    image.Data().get(), image.DataSize());
-                gettimeofday(&start, NULL);
-                ret = midas.Predict(inputs, &outputs);
-                std::cout << "output shape is " << outputs[0].Shape()[1] << " " << outputs[0].Shape()[2] << std::endl;
-                gettimeofday(&end, NULL);
-                if (ret != ms::kSuccess) {
-                    std::cout << "Predict model failed." << std::endl;
-                    return 1;
-                }
-                startTime_ms = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
-                endTime_ms = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
-                costTime_map.insert(std::pair<double, double>(startTime_ms, endTime_ms));
-                if (seq == 0)datasets_name = "/Kitti";
-                else if (seq == 1)datasets_name = "/Sintel";
-                else if (seq == 2) datasets_name = "/TUM";
-                WriteResult(image_file, outputs, datasets_name, dir);
-            }
-        }
-        double average = 0.0;
-        int inferCount = 0;
-        for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
-            double diff = 0.0;
-            diff = iter->second - iter->first;
-            average += diff;
-            inferCount++;
-        }
-        average = average / inferCount;
-        std::stringstream timeCost;
-        timeCost << "NN inference cost average time: " << average << " ms of infer_count " << inferCount << std::endl;
-        std::cout << "NN inference cost average time: " << average << "ms of infer_count " << inferCount << std::endl;
-        std::string fileName = "./time_Result" + datasets_name + std::string("/test_perform_static.txt");
-        std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
-        fileStream << timeCost.str();
-        fileStream.close();
-        costTime_map.clear();
+    auto data_set = FLAGS_image_path;
+    std::map<double, double> costTime_map;
+    std::vector<std::string> dirs;
+    if (FLAGS_dataset_name == "TUM") {
+        data_set = FLAGS_image_path + "/TUM/rgbd_dataset_freiburg2_desk_with_person";
+        dirs.emplace_back("TUM");
+    } else if (FLAGS_dataset_name == "Kitti"){
+        data_set = FLAGS_image_path + "/Kitti_raw_data/";
+        dirs = GetAlldir(data_set, FLAGS_dataset_name);
+    } else if (FLAGS_dataset_name == "Sintel") {
+        data_set = FLAGS_image_path + "/Sintel/final_left/";
+        dirs = GetAlldir(data_set, FLAGS_dataset_name);
+    } else {
+        std::cout << "dataset error" << std::endl;
+        return -1;
     }
+    for (const auto &dir : dirs) {
+        std::vector<std::string> images;
+        if (FLAGS_dataset_name == "TUM") images = GetAlldir(data_set, "TUM");
+        else images = GetAllFiles(data_set + dir);
+        for (const auto& image_file : images) {
+            struct timeval start;
+            struct timeval end;
+            double startTime_ms;
+            double endTime_ms;
+            // prepare input
+            std::vector<ms::MSTensor> outputs;
+            std::vector<ms::MSTensor> inputs;
+            std::cout << "Start predict input files:" << image_file << std::endl;
+            // read image file and preprocess
+            auto image = ReadFileToTensor(image_file);
+            ret = preprocessor(image, &image);
+            if (ret != ms::kSuccess) {
+                std::cout << "Image preprocess failed." << std::endl;
+                return 1;
+            }
+            inputs.emplace_back(model_inputs[0].Name(), model_inputs[0].DataType(), model_inputs[0].Shape(),
+                image.Data().get(), image.DataSize());
+            gettimeofday(&start, NULL);
+            ret = midas.Predict(inputs, &outputs);
+            gettimeofday(&end, NULL);
+            if (ret != ms::kSuccess) {
+                std::cout << "Predict model failed." << std::endl;
+                return 1;
+            }
+            startTime_ms = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
+            endTime_ms = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
+            costTime_map.insert(std::pair<double, double>(startTime_ms, endTime_ms));
+            WriteResult(image_file, outputs, FLAGS_dataset_name, dir);
+        }
+    }
+    double average = 0.0;
+    int inferCount = 0;
+    for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
+        double diff = 0.0;
+        diff = iter->second - iter->first;
+        average += diff;
+        inferCount++;
+    }
+    average = average / inferCount;
+    std::stringstream timeCost;
+    timeCost << "NN inference cost average time: " << average << " ms of infer_count " << inferCount << std::endl;
+    std::cout << "NN inference cost average time: " << average << "ms of infer_count " << inferCount << std::endl;
+    std::string fileName = "./time_Result" + ALGS_dataset_name + std::string("/test_perform_static.txt");
+    std::ofstream fileStream(fileName.c_str(), std::ios::trunc);
+    fileStream << timeCost.str();
+    fileStream.close();
+    costTime_map.clear();
+    
     return 0;
 }

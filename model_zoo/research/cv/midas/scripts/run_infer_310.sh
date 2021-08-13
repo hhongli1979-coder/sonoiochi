@@ -14,8 +14,8 @@
 # limitations under the License.
 # ============================================================================
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then 
-    echo "Usage: sh run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DEVICE_ID]
+if [[ $# -lt 3 || $# -gt 4 ]]; then 
+    echo "Usage: sh run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DATASET_NAME][DEVICE_ID]
     DEVICE_ID is optional, it can be set by environment variable device_id, otherwise the value is zero"
 exit 1
 fi
@@ -31,13 +31,21 @@ get_real_path(){
 model=$(get_real_path $1)
 data_path=$(get_real_path $2)
 
+if [ $3 == 'Sintel' ] || [ $3 == 'TUM' ] || [ $3 == 'Kitti' ]; then
+  dataset_name=$3
+else
+  echo "DATASET_NAME can choose from ['Sintel', 'TUM', 'Kitti']"
+  exit 1
+fi
+
 device_id=0
-if [ $# == 3 ]; then
-    device_id=$3
+if [ $# == 4 ]; then
+    device_id=$4
 fi
 
 echo $model
 echo $data_path
+echo $dataset_name
 echo $device_id
 
 export ASCEND_HOME=/usr/local/Ascend/
@@ -84,7 +92,7 @@ function infer()
     mkdir Sintel
     mkdir TUM
     cd ..
-    ../ascend_310_infer/main --midas_file=$model --image_path=$data_path --device_id=$device_id &> infer.log
+    ../ascend_310_infer/main --midas_file=$model --image_path=$data_path --dataset_name=$dataset_name --device_id=$device_id &> infer.log
 
     if [ $? -ne 0 ]; then
         echo "execute inference failed"
@@ -94,7 +102,7 @@ function infer()
 
 function cal_acc()
 {
-    python ./postprocess.py --dataset_path=$data_path --result_path=./result_Files &> acc.log
+    python ./postprocess.py --dataset_path=$data_path --result_path=./result_Files --dataset_name=$dataset_name &> acc.log
     if [ $? -ne 0 ]; then
         echo "calculate accuracy failed"
         exit 1

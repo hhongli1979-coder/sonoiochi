@@ -23,7 +23,7 @@ using mindspore::MSTensor;
 using mindspore::DataType;
 
 
-std::vector<std::string> GetAlldir(const std::string& dir_name, const std::string_view& data_name) { 
+std::vector<std::string> GetAlldir(const std::string& dir_name, const std::string_view& data_name) {
     std::vector<std::string> res;
     if (data_name == "TUM") {
         std::string txt_name = dir_name + "/associate.txt";
@@ -38,8 +38,6 @@ std::vector<std::string> GetAlldir(const std::string& dir_name, const std::strin
         }
         return res;
     }
-
-
     struct dirent *filename;
     DIR *dir = OpenDir(dir_name);
     if (dir == nullptr) {
@@ -81,7 +79,6 @@ int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outpu
         homePath = "./result_Files"+ dataset_name + "/" + seq;
     }
     std::string path1 = "mkdir " + homePath;
-    // auto status = mkdir(path1.c_str(),0777);
     system(path1.c_str());
     std::cout << "homePath is " << homePath << std::endl;
     for (size_t i = 0; i < outputs.size(); ++i) {
