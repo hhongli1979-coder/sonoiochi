@@ -67,7 +67,10 @@ std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph *graph) {
 }  // namespace
 constexpr size_t kMinInputSize = 2;
 
-KernelRuntime::~KernelRuntime() {}
+KernelRuntime::~KernelRuntime() {
+  auto &profiler_inst = device::PynativeProfiler::GetInstance();
+  profiler_inst.SingleOpDeviceProfilingData();
+}
 
 bool KernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) { return true; }
 

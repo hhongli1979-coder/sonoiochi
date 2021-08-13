@@ -19,8 +19,10 @@
 #include <exception>
 #include <set>
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/device/pynative_profiling.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
+#include "utils/profile.h"
 #include "pybind_api/ir/tensor_py.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -151,12 +153,21 @@ void RunGraphTask::Run() {
 
 void RunOpTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
+  auto start = GetTime();
   session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
+  auto end = GetTime();
+  auto &profiler_inst = device::PynativeProfiler::GetInstance();
+  profiler_inst.SetForwardRunOpImplTime(std::make_pair(start, end));
 }
 
 void RunOpsInGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
+  auto start = GetTime();
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
+  auto end = GetTime();
+  auto &profiler_inst = device::PynativeProfiler::GetInstance();
+  profiler_inst.SetBackwardRunOpsImplTime(std::make_pair(start, end));
+  profiler_inst.SingleOpBackwardProfilingData();
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }

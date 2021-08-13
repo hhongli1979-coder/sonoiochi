@@ -22,28 +22,66 @@
 #include <string>
 #include "utils/profile.h"
 #include "utils/utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
-void PynativeProfiler::SingleOpProfilingData() {
-  static std::ofstream of("pynative_forward_profiling_data.csv");
-  of.setf(std::ios::fixed, std::ios::floatfield);
-  if (real_run_op_index_ == 1) {
-    of << "RealRunOpIndex" << ',' << "RealRunOpName" << ',' << "OpName" << ',' << "RealRunOpStartTime(s)" << ','
-       << "OpDeviceStartTime(s)" << ',' << "OpDeviceEndTime(s)" << ',' << "RealRunOpEndTime(s)" << std::endl;
-  }
-  if (op_name_launch_start_time_end_time_vec_.empty()) {
-    of << real_run_op_index_ << ',' << real_run_op_name_ << ',' << "nopnode" << ','
-       << real_run_op_start_time_end_time_.first << ',' << "nopnode" << ',' << "nopnode" << ','
-       << real_run_op_start_time_end_time_.second << std::endl;
+PynativeProfiler::PynativeProfiler() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  enable_profiler_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+}
+
+void PynativeProfiler::SingleOpForwardHostProfilingData() {
+  if (!enable_profiler_flag) {
     return;
   }
-  for (const auto &i : op_name_launch_start_time_end_time_vec_) {
-    of << real_run_op_index_ << ',' << real_run_op_name_ << ',' << i.first << ','
-       << real_run_op_start_time_end_time_.first << ',' << i.second.first << ',' << i.second.second << ','
-       << real_run_op_start_time_end_time_.second << std::endl;
+  static std::ofstream of_host("pynative_forward_host_profiling_data.csv");
+  of_host.setf(std::ios::fixed, std::ios::floatfield);
+  if (real_run_op_index_ == 1) {
+    of_host << "RealRunOpIndex" << ',' << "RealRunOpName" << ',' << "RealRunOpStartTime(s)" << ','
+            << "ForwardConstructGraphStartTime(s)" << ',' << "ForwardConstructGraphEndTime(s)" << ','
+            << "ForwardInferStartTime(s)" << ',' << "ForwardInferEndTime(s)" << ',' << "ForwardRunOpImplStartTime(s)"
+            << ',' << "ForwardRunOpImplEndTime(s)" << ',' << "RealRunOpEndTime(s)" << std::endl;
   }
-  op_name_launch_start_time_end_time_vec_.clear();
+  of_host << real_run_op_index_ << ',' << real_run_op_name_ << ',' << real_run_op_time_.first << ','
+          << forward_construct_graph_time_.first << ',' << forward_construct_graph_time_.second << ','
+          << forward_infer_time_.first << ',' << forward_infer_time_.second << ',' << forward_run_op_impl_time_.first
+          << ',' << forward_run_op_impl_time_.second << ',' << real_run_op_time_.second << std::endl;
+}
+
+void PynativeProfiler::SingleOpBackwardProfilingData() {
+  if (!enable_profiler_flag || backward_run_op_impl_time_vec_.empty()) {
+    return;
+  }
+  static std::ofstream of_host("pynative_backward_host_profiling_data.csv");
+  real_run_op_index_ = 0;
+  of_host.setf(std::ios::fixed, std::ios::floatfield);
+  of_host << "BackwardIndex" << ',' << "RunOpsInGraphImplStartTime(s)" << ',' << "BuildOpsInGraphImplStartTime(s)"
+          << ',' << "BuildOpsInGraphImplEndTime(s)" << ',' << "BackwardRunOpImplStartTime(s)" << ','
+          << "BackwardRunOpImplEndTime(s)" << ',' << "RunOpsInGraphImplEndTime(s)" << std::endl;
+  for (size_t i = 1; i <= backward_run_op_impl_time_vec_.size(); ++i) {
+    of_host << i << ',' << backward_run_ops_impl_time_.first << ',' << backward_build_ops_time_.first << ','
+            << backward_build_ops_time_.second << ',' << backward_run_op_impl_time_vec_[i - 1].first << ','
+            << backward_run_op_impl_time_vec_[i - 1].second << ',' << backward_run_ops_impl_time_.second << std::endl;
+  }
+  backward_run_op_impl_time_vec_.clear();
+}
+
+void PynativeProfiler::SingleOpDeviceProfilingData() {
+  if (!enable_profiler_flag || op_name_launch_time_vec_.empty()) {
+    return;
+  }
+  static std::ofstream of_device("pynative_device_profiling_data.csv");
+  of_device.setf(std::ios::fixed, std::ios::floatfield);
+  of_device << "DeviceIndex" << ',' << "op_name" << ',' << "LaunchStartTime(s)" << ',' << "LaunchEndTime(s)"
+            << std::endl;
+  for (size_t i = 1; i <= op_name_launch_time_vec_.size(); ++i) {
+    of_device << i << ',' << op_name_launch_time_vec_[i - 1].first << ','
+              << op_name_launch_time_vec_[i - 1].second.first << ',' << op_name_launch_time_vec_[i - 1].second.second
+              << std::endl;
+  }
+  op_name_launch_time_vec_.clear();
 }
 }  // namespace device
 }  // namespace mindspore
