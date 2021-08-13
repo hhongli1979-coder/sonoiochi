@@ -208,7 +208,7 @@ StrMapVector VectorsOp::BuildFromFilePy(const std::string &file_path, int max_ve
   }
   return result;
 }
-std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, std::vector<std::string> &tokens,
+std::vector<double> VectorsOp::LookupPy(StrMapVector tensor_dict, const std::vector<std::string> &tokens,
                                         std::vector<double> unknown_init) {
   std::vector<double> res;
   for (std::string token : tokens) {
