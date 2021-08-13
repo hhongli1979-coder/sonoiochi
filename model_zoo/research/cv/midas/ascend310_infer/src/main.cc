@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
     if (FLAGS_dataset_name == "TUM") {
         data_set = FLAGS_image_path + "/TUM/rgbd_dataset_freiburg2_desk_with_person";
         dirs.emplace_back("TUM");
-    } else if (FLAGS_dataset_name == "Kitti"){
+    } else if (FLAGS_dataset_name == "Kitti") {
         data_set = FLAGS_image_path + "/Kitti_raw_data/";
         dirs = GetAlldir(data_set, FLAGS_dataset_name);
     } else if (FLAGS_dataset_name == "Sintel") {
@@ -97,7 +97,8 @@ int main(int argc, char** argv) {
     for (const auto &dir : dirs) {
         std::vector<std::string> images;
         if (FLAGS_dataset_name == "TUM") images = GetAlldir(data_set, "TUM");
-        else images = GetAllFiles(data_set + dir);
+        else 
+        images = GetAllFiles(data_set + dir);
         for (const auto& image_file : images) {
             struct timeval start;
             struct timeval end;
@@ -146,6 +147,5 @@ int main(int argc, char** argv) {
     fileStream << timeCost.str();
     fileStream.close();
     costTime_map.clear();
-    
     return 0;
 }

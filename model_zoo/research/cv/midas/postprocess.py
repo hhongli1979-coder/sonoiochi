@@ -1,19 +1,34 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""preprocess"""
 import os
 import glob
-import cv2
 import json
+import argparse
+import cv2
 from PIL import Image
 import numpy as np
-import argparse
-import mindspore.ops as ops
-from mindspore import Tensor
-from mindspore import dtype as mstype
 from src.util import depth_read_kitti, depth_read_sintel, BadPixelMetric
 
 
 
 
-def get_eval_result(img_path, result_path,data_name):
+def get_eval_result(img_path, result_path, data_name):
+    """
+    eval result bin format to numpy format
+    """
     all_path = img_path.split('/')
     tempfilename = all_path[-1]
     filename, _ = os.path.splitext(tempfilename)
@@ -21,7 +36,7 @@ def get_eval_result(img_path, result_path,data_name):
     if data_name == "Kitti":
         seq = all_path[-3]
         id_feature_result_file = os.path.join(result_path, seq, filename + "_0.bin")
-        print("result_file path is ",id_feature_result_file)
+        print("result_file path is ", id_feature_result_file)
         #id_feature = np.fromfile(id_feature_result_file, dtype=np.float32).reshape(1, 1, 375, 1242)
 
     elif data_name == "Sintel":
@@ -43,20 +58,23 @@ def get_eval_result(img_path, result_path,data_name):
     return id_feature
 
 
-def eval_Kitti(data_path,result_path,mask_path=None):
+def eval_Kitti(data_path, result_path):
+    """
+    eval Kitti dataset
+    """
     image_path = glob.glob(os.path.join(data_path, '*', 'image', '*.png'))
-    print("image_path is ",image_path)
+    print("image_path is ", image_path)
     loss_sum = 0
     metric = BadPixelMetric(1.25, 80, 'KITTI')
     for ind, file_name in enumerate(image_path):
         print(f"processing: {ind + 1} / {len(image_path)}")
-        prediction = get_eval_result(file_name, result_path, "Kitti") 
+        prediction = get_eval_result(file_name, result_path, "Kitti")
         #prediction = prediction / 255
         print(prediction)
         all_path = file_name.split('/')
         depth_path_name = all_path[-1].split('.')[0]
         depth = depth_read_kitti(os.path.join(data_path, all_path[-3], 'depth', depth_path_name + '.png'))  # (436,1024)
-        print("depth_path ",os.path.join(data_path, all_path[-3], 'depth', depth_path_name + '.png'))
+        print("depth_path ", os.path.join(data_path, all_path[-3], 'depth', depth_path_name + '.png'))
         print("depth", depth)
         depth = np.expand_dims(depth, 0)
         mask = (depth > 0) & (depth < 80)
@@ -64,7 +82,7 @@ def eval_Kitti(data_path,result_path,mask_path=None):
         print("prediction shape ", prediction.shape)
         #prediction = np.resize(prediction, mask.shape)
         prediction = np.squeeze(prediction)
-        prediction = cv2.resize(prediction,(mask.shape[2],mask.shape[1]))
+        prediction = cv2.resize(prediction, (mask.shape[2], mask.shape[1]))
 
         loss = metric(prediction, depth, mask)
         print('loss is ', loss)
@@ -74,6 +92,9 @@ def eval_Kitti(data_path,result_path,mask_path=None):
     return loss_sum / len(image_path)
 
 def eval_TUM(datapath, result_path):
+    """
+    eval TUM dataset
+    """
     metric = BadPixelMetric(1.25, 10, 'TUM')
     loss_sum = 0
     file_path = os.path.join(datapath, 'rgbd_dataset_freiburg2_desk_with_person', 'associate.txt')
@@ -84,7 +105,7 @@ def eval_TUM(datapath, result_path):
         print(f"processing: {num}")
         data = line.split('\n')[0].split(' ')
         image_path = os.path.join(datapath, all_path[-2], data[0])  # (480,640,3)
-        print("image_path is ",image_path)
+        print("image_path is ", image_path)
         depth_path = os.path.join(datapath, all_path[-2], data[1])  # (480,640,3)
         prediction = get_eval_result(image_path, result_path, "TUM")
         depth = cv2.imread(depth_path)[:, :, 0] / 5000
@@ -94,15 +115,17 @@ def eval_TUM(datapath, result_path):
         print("prediction shape ", prediction.shape)
         #prediction = np.resize(prediction, mask.shape)
         prediction = np.squeeze(prediction)
-        prediction = cv2.resize(prediction,(mask.shape[2],mask.shape[1]))
+        prediction = cv2.resize(prediction, (mask.shape[2], mask.shape[1]))
         loss = metric(prediction, depth, mask)
         print('loss is ', loss)
         loss_sum += loss
     print(f"TUM bad pixel: {loss_sum / num:.3f}")
     return loss_sum / num
 
-def eval_Sintel(data_path,result_path,mask_path=None):
-
+def eval_Sintel(data_path, result_path):
+    """
+    eval Sintel dataset
+    """
     image_path = glob.glob(os.path.join(data_path, 'final_left', '*', '*.png'))
     loss_sum = 0
     metric = BadPixelMetric(1.25, 72, 'sintel')
@@ -113,12 +136,12 @@ def eval_Sintel(data_path,result_path,mask_path=None):
         print(prediction)
         all_path = file_name.split('/')
         depth_path_name = all_path[-1].split('.')[0]
-        depth = depth_read_sintel(os.path.join(data_path, 'depth',all_path[-2],  depth_path_name + '.dpt'))  # (436,1024)
-        print("depth_path ",os.path.join(data_path, 'depth', all_path[-2], depth_path_name + '.dpt'))
+        depth = depth_read_sintel(os.path.join(data_path, 'depth',all_path[-2], depth_path_name + '.dpt'))
+        print("depth_path ", os.path.join(data_path, 'depth', all_path[-2], depth_path_name + '.dpt'))
         print("depth", depth.shape)
         #depth = np.expand_dims(depth, 0)
-        
-        mask1 = np.array(Image.open(os.path.join(data_path,'occlusions', all_path[-2], all_path[-1]))).astype(int)
+
+        mask1 = np.array(Image.open(os.path.join(data_path, 'occlusions', all_path[-2], all_path[-1]))).astype(int)
         mask1 = mask1 / 255
 
         mask = (mask1 == 1)&(depth > 0) & (depth < 80)
@@ -127,7 +150,7 @@ def eval_Sintel(data_path,result_path,mask_path=None):
         print("prediction shape ", prediction.shape)
         #prediction = np.resize(prediction, mask.shape)
         prediction = np.squeeze(prediction)
-        prediction = cv2.resize(prediction,(mask.shape[2],mask.shape[1]))
+        prediction = cv2.resize(prediction, (mask.shape[2], mask.shape[1]))
 
         loss = metric(prediction, depth, mask)
         print('loss is ', loss)
@@ -137,22 +160,25 @@ def eval_Sintel(data_path,result_path,mask_path=None):
     return loss_sum / len(image_path)
 
 
-def run_eval(args):
-    results ={}
-    if args.dataset_name == 'Kitti': 
-        data_path = args.dataset_path + '/Kitti_raw_data/'
-        result_path = args.result_path + '/Kitti/'
-        results[args.dataset_name] = eval_Kitti(data_path=data_path, result_path= result_path)
-    elif args.dataset_name == 'Sintel':
-        data_path = args.dataset_path + '/Sintel/'
-        result_path = args.dataset_path + '/Sintel/'
-        results[args.dataset_name] = eval_Sintel(data_path=data_path, result_path= result_path)
-    elif args.dataset_name == 'TUM':
-        data_path = args.dataset_path + '/TUM/'
-        result_path = args.dataset_path + '/TUM/TUM/'
-        results[args.dataset_name] = eval_TUM(data_path=data_path, result_path= result_path)
-    
-    
+def run_eval(config):
+    """
+    run eval
+    """
+    results = {}
+    if config.dataset_name == 'Kitti':
+        data_path = config.dataset_path + '/Kitti_raw_data/'
+        result_path = config.result_path + '/Kitti/'
+        results[config.dataset_name] = eval_Kitti(data_path=data_path, result_path=result_path)
+    elif config.dataset_name == 'Sintel':
+        data_path = config.dataset_path + '/Sintel/'
+        result_path = config.dataset_path + '/Sintel/'
+        results[config.dataset_name] = eval_Sintel(data_path=data_path, result_path=result_path)
+    elif config.dataset_name == 'TUM':
+        data_path = config.dataset_path + '/TUM/'
+        result_path = config.dataset_path + '/TUM/TUM/'
+        results[config.dataset_name] = eval_TUM(data_path=data_path, result_path=result_path)
+    else :
+        print("dataset error ")
     print(results)
     json.dump(results, open('./result_val.json', 'w'))
 
