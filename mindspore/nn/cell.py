@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -337,13 +337,9 @@ class Cell(Cell_):
 
     def run_construct(self, cast_inputs, kwargs):
         if self.enable_hook:
-            _pynative_exec.enter_construct(self)
-            output = self._hook_construct(*cast_inputs, **kwargs)
-            _pynative_exec.leave_construct(self)
+            output = self._hook_construct(*cast_inputs)
         else:
-            _pynative_exec.enter_construct(self)
             output = self.construct(*cast_inputs, **kwargs)
-            _pynative_exec.leave_construct(self)
         return output
 
     def _check_construct_args(self, *inputs, **kwargs):
@@ -1210,7 +1206,7 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def _hook_construct(self, *inputs, **kwargs):
+    def _hook_construct(self, *inputs):
         """Hook construct method to replace original construct method when hook function enabled."""
         inputs = self._backward_hook(*inputs)
         inputs = self.construct(inputs)
@@ -1287,7 +1283,7 @@ class Cell(Cell_):
                 self._scope = prefix
             elif not self._scope.startswith(prefix):
                 self._scope = prefix + self._scope
-        elif not self._scope is None and self._scope.startswith(prefix):
+        elif self._scope is not None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
     def recompute(self, mode=True, output_recompute=False):
