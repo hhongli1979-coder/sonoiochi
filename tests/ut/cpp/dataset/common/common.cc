@@ -18,6 +18,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <thread>
 #include "minddata/dataset/core/client.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/pybind_support.h"

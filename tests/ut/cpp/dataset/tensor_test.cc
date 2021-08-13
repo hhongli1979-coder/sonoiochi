@@ -15,6 +15,9 @@
  */
 #include <memory>
 #include <string>
+#include <chrono>
+#include <cstdlib>
+#include <omp.h>
 #include "minddata/dataset/core/client.h"
 #include "common/common.h"
 #include "gtest/gtest.h"
@@ -457,6 +460,58 @@ TEST_F(MindDataTestTensorDE, TensorPartialInsert) {
   // should fail if the concatenated vector is too large
   s = t1->InsertTensor({5}, t2, true);
   EXPECT_FALSE(s.IsOk());
+}
+
+
+TEST_F(MindDataTestTensorDE, MyTest) {
+  TensorPtr t;
+  Status rc;
+  const unsigned int MAXN = 1<<31;
+  const int BLOCK_SIZE = 1<<4;
+  int64_t* payload = new int64_t[MAXN];
+  std::cout<<"data start"<<std::endl;
+  int numThreadsMax = omp_get_max_threads();
+  std::cout<<"numThreadsMax: "<<numThreadsMax<<std::endl;
+  int tasks_num = MAXN / BLOCK_SIZE;
+  
+  #pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax)
+    for (unsigned int i=0;i<tasks_num;i++){
+      for (int j=i*BLOCK_SIZE;j<i*BLOCK_SIZE + BLOCK_SIZE; j++)
+        payload[j] = rand() % 100;
+    }
+  int times = 2;
+  std::cout<<"data down"<<std::endl;
+  std::chrono::steady_clock::time_point begin;
+  std::chrono::steady_clock::time_point end;
+  for (unsigned int i=0;i<times;i++)
+  {
+    begin = std::chrono::steady_clock::now();
+    rc = Tensor::CreateFromMemory(TensorShape({1,MAXN}), DataType(DataType::DE_INT64), (unsigned char *)payload, &t);
+    ASSERT_TRUE(rc.IsOk());
+    ASSERT_EQ(t->shape(), TensorShape({1, MAXN}));
+    ASSERT_EQ(t->type(), DataType::DE_INT64);
+    end = std::chrono::steady_clock::now();
+    std::cout << "[shape1]: Time difference = " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count() << "[ms]" << std::endl;
+  }
+  // end = std::chrono::steady_clock::now();
+  // std::cout << "Time difference = " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count() << "[ms]" << std::endl;
+
+  for (unsigned int i=0;i<times;i++)
+  {
+    begin = std::chrono::steady_clock::now();
+    rc = Tensor::CreateFromMemory(TensorShape({1024,MAXN/1024}), DataType(DataType::DE_INT64), (unsigned char *)payload, &t);
+    ASSERT_TRUE(rc.IsOk());
+    ASSERT_EQ(t->shape(), TensorShape({1024,MAXN/1024}));
+    ASSERT_EQ(t->type(), DataType::DE_INT64);
+    end = std::chrono::steady_clock::now();
+    std::cout << "[shape2]: Time difference = " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count() << "[ms]" << std::endl;
+  }
+  
+
+  delete payload;
+  // ASSERT_EQ(t->SizeInBytes(), 0);
+  // ASSERT_EQ(t->GetBuffer(), nullptr);
+  // ASSERT_TRUE(!t->HasData());
 }
 
 TEST_F(MindDataTestTensorDE, TensorEmpty) {

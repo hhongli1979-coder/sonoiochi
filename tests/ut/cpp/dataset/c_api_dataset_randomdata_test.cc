@@ -35,7 +35,9 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic1) {
   std::shared_ptr<Dataset> ds = RandomData(50, schema);
   EXPECT_NE(ds, nullptr);
 
-  ds = ds->SetNumWorkers(4);
+  unsigned int processor_count = std::thread::hardware_concurrency();
+  processor_count = processor_count <= 4 ? processor_count:4;
+  ds = ds->SetNumWorkers(processor_count);
   EXPECT_NE(ds, nullptr);
 
   // Create a Repeat operation on ds
