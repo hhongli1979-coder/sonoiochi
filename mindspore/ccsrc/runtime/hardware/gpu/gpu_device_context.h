@@ -31,7 +31,7 @@ class GPUDeviceContext : public DeviceContext {
  public:
   explicit GPUDeviceContext(const DeviceContextKey &device_context_key)
       : DeviceContext(device_context_key), mem_manager_(nullptr), initialized_(false) {}
-  ~GPUDeviceContext() override = default;
+  ~GPUDeviceContext() override;
 
   // Set device id and initialize device resource, such as stream, cudnn and cublas handle.
   void Initialize() override;

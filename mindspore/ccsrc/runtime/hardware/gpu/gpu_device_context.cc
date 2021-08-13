@@ -25,6 +25,8 @@
 #include "runtime/device/gpu/distribution/collective_init.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
+#include "runtime/device/gpu/cuda_driver.h"
+#include "runtime/device/gpu/gpu_pynative_profiling.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/gpu/gpu_common.h"
 #include "runtime/hardware/gpu/optimizer.h"
@@ -388,7 +390,19 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   bool ret = true;
   if (!profiler_inst->GetEnableFlag()) {
     std::lock_guard<std::mutex> locker(launch_mutex_);
-    ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+    auto profiling_flag = 1;  // ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+    if (execution_mode == kPynativeMode && profiling_flag) {
+      auto gpu_pynative_profiler = GpuPynativeProfiler::GetInstance();
+      MS_EXCEPTION_IF_NULL(gpu_pynative_profiler);
+      gpu_pynative_profiler->LaunchKernelWithPreEvent(streams_.front());
+      ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+      gpu_pynative_profiler->LaunchKernelWithPostEvent(kernel, streams_.front());
+    } else {
+      ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+    }
   } else {
     std::lock_guard<std::mutex> locker(launch_mutex_);
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
@@ -406,6 +420,13 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
     gpu_kernel->PostExecute();
   }
   return ret;
+}
+
+GPUDeviceContext::~GPUDeviceContext() {
+  auto gpu_pynative_profiler = GpuPynativeProfiler::GetInstance();
+  if (gpu_pynative_profiler != nullptr) {
+    gpu_pynative_profiler->LaunchKernelWithAllKernelProfilingAnalysis();
+  }
 }
 
 bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,

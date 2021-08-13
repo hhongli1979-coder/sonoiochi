@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
+#include "runtime/device/ascend/ascend_driver.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -37,6 +38,7 @@
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
+#include "runtime/device/ascend/ascend_pynative_profiling.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
@@ -106,6 +108,10 @@ std::vector<rtExceptionInfo> AscendKernelRuntime::task_fail_infoes_ = {};
 const session::KernelGraph *current_graph_ = nullptr;
 std::map<std::string, uint32_t> AscendKernelRuntime::overflow_tasks_;
 AscendKernelRuntime::~AscendKernelRuntime() {
+  auto ascend_pynative_profiler = AscendPynativeProfiler::GetInstance();
+  if (ascend_pynative_profiler != nullptr) {
+    ascend_pynative_profiler->LaunchKernelWithAllKernelProfilingAnalysis();
+  }
   graph_model_map_.clear();
   current_graph_ = nullptr;
 }
@@ -631,7 +637,17 @@ bool AscendKernelRuntime::Run(session::KernelGraph *const graph, bool is_task_si
     MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
 #endif
   } else {
-    ret = LaunchKernel(graph);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+    auto profiling_flag = 1;  // ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+    if (execution_mode == kPynativeMode && profiling_flag) {
+      auto ascend_pynative_profiler = AscendPynativeProfiler::GetInstance();
+      MS_EXCEPTION_IF_NULL(ascend_pynative_profiler);
+      ret = ascend_pynative_profiler->LaunchKernelWithProfiling(graph, stream_);
+    } else {
+      ret = LaunchKernel(graph);
+    }
   }
 
   return ret;
