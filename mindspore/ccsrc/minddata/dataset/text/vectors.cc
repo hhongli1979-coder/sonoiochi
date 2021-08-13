@@ -18,23 +18,22 @@
 
 #include "minddata/dataset/text/vectors.h"
 
-namespace mindspore     {
-namespace dataset     {
-  Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_ms, int max_vectors) {
+namespace mindspore {
+namespace dataset {
+Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_ms, int max_vectors) {
   TensorPtr unknown_init = nullptr;
   if (unknown_ms != nullptr) {
     Tensor::CreateFromMSTensor(*unknown_ms, &unknown_init);
-  } try {
-    if (max_vectors <= 0)
-      throw "Division by zero condition!";
+  } 
+  try {
+    if (max_vectors <= 0) throw "Division by zero condition!";
     VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
-  }
-  catch (const char *msg) {
+  } catch (const char *msg) {
     std::cerr << msg << std::endl;
     exit(1);
   }
 }
-mindspore::MSTensor Vectors::Lookup(const std::vector<std::string> &tokens, bool lower_case_backup)     {
+mindspore::MSTensor Vectors::Lookup(const std::vector<std::string> &tokens, bool lower_case_backup) {
   std::vector<std::string> temp_tokens = tokens;
   if (lower_case_backup) {
     for (auto iter = temp_tokens.begin(); iter != temp_tokens.end(); iter++) {
@@ -45,7 +44,7 @@ mindspore::MSTensor Vectors::Lookup(const std::vector<std::string> &tokens, bool
   auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor));
   return t;
 }
-mindspore::MSTensor Vectors::Lookup(const std::string &token, bool lower_case_backup)     {
+mindspore::MSTensor Vectors::Lookup(const std::string &token, bool lower_case_backup) {
   std::vector<std::string> tokens = {token};
   return Vectors::Lookup(tokens, lower_case_backup);
 }
