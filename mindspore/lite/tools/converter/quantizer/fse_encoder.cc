@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 #include <cmath>
+#include "mindspore/core/ir/dtype/type_id.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 
@@ -120,55 +121,30 @@ int ConvertTensor2Quant(schema::TensorT *tensor_input, FSEQuant *quants) {
   return 0;
 }
 
-int FSEEncoder::Compress(schema::TensorT *tensor_input, void *out, int *out_sz_in_bytes) {
+int FSEEncoder::Compress(schema::TensorT *tensor_input) {
   int table_log = 0;
   FSEQuant quants;
   ConvertTensor2Quant(tensor_input, &quants);
   NormalizeFrequency(&quants, &table_log);
   BitStream bs;
-  bs.Create(16 * quants.symsc);
-  int fe = FSEEncode(&bs, quants.syms, quants.symsc, quants.freqs, quants.sz, table_log);
-  if (fe != RET_OK) {
+  int ret;
+  ret = bs.Create(16 * quants.symsc);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "BitStream Create failed.";
+    return ret;
+  }
+  ret = FSEEncode(&bs, quants.syms, quants.symsc, quants.freqs, quants.sz, table_log);
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "FSE Encode failed.";
     return RET_ERROR;
   }
   bs.Flush();
   // Serializing to out:
-  auto *out8 = (uint8_t *)out;
-  int i = 0;
-  *((uint16_t *)&out8[i]) = (uint16_t)quants.sz;
-  i += sizeof(uint16_t);
-  *((uint16_t *)&out8[i]) = (uint16_t)table_log;
-  i += sizeof(uint16_t);
-  int chunksc = bs.GetCurrChunkIndex() + 2;
-  *((uint32_t *)&out8[i]) = (uint32_t)chunksc;
-  i += sizeof(uint32_t);
-  for (int j = 0; j < quants.sz; j++) {
-    *((uint16_t *)&out8[i]) = (uint16_t)quants.freqs[j];
-    i += sizeof(uint16_t);
+  ret = SerializingToOut(tensor_input, &bs, quants, table_log);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Serializing To Out failed.";
+    return ret;
   }
-  while (i % 8 != 0) {
-    *((uint16_t *)&out8[i]) = (uint16_t)0;
-    i += sizeof(uint16_t);
-  }
-  for (int j = 0; j < quants.sz; j++) {
-    *((float *)&out8[i]) = (float)quants.centroids[j];
-    i += sizeof(float);
-  }
-  while (i % 8 != 0) {
-    *((uint16_t *)&out8[i]) = (uint16_t)0;
-    // TODO: attention origin is i += 4.
-    i += sizeof(uint16_t);
-  }
-  for (int j = 0; j < bs.GetCurrChunkIndex() + 1; j++) {
-    *((uint64_t *)&out8[i]) = (uint64_t)bs.GetChunks()[j];
-    i += sizeof(uint64_t);
-  }
-  *((uint64_t *)&out8[i]) = (uint64_t)bs.GetCurrChunk();
-  i += sizeof(uint64_t);
-  *((uint8_t *)&out8[i]) = (uint8_t)bs.GetCurrBitCount();
-  i += sizeof(uint8_t);
-  *out_sz_in_bytes = i;
   bs.Free();
   free(quants.syms);
   return RET_OK;
@@ -267,6 +243,62 @@ int FSEEncoder::FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nf
   free(codingtable);
   free(symtable);
   return res;
+}
+
+int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &quants, int table_log) {
+  auto max_size = tensor_input->data.size() * 2;
+  auto *out8 = static_cast<uint8_t *>(malloc(max_size));
+  if (out8 == nullptr) {
+    MS_LOG(ERROR) << "malloc memory failed.";
+    return RET_ERROR;
+  }
+  int offset = 0;
+  *((uint16_t *)&out8[offset]) = (uint16_t)quants.sz;
+  offset += sizeof(uint16_t);
+  *((uint16_t *)&out8[offset]) = (uint16_t)table_log;
+  offset += sizeof(uint16_t);
+  int chunksc = bs->GetCurrChunkIndex() + 2;
+  *((uint32_t *)&out8[offset]) = (uint32_t)chunksc;
+  offset += sizeof(uint32_t);
+  for (int j = 0; j < quants.sz; j++) {
+    *((uint16_t *)&out8[offset]) = (uint16_t)quants.freqs[j];
+    offset += sizeof(uint16_t);
+  }
+  while (offset % 8 != 0) {
+    *((uint16_t *)&out8[offset]) = (uint16_t)0;
+    offset += sizeof(uint16_t);
+  }
+  for (int j = 0; j < quants.sz; j++) {
+    *((float *)&out8[offset]) = (float)quants.centroids[j];
+    offset += sizeof(float);
+  }
+  while (offset % 8 != 0) {
+    *((uint16_t *)&out8[offset]) = (uint16_t)0;
+    offset += sizeof(uint16_t);
+  }
+  for (int j = 0; j < bs->GetCurrChunkIndex() + 1; j++) {
+    *((uint64_t *)&out8[offset]) = (uint64_t)bs->GetChunks()[j];
+    offset += sizeof(uint64_t);
+  }
+  *((uint64_t *)&out8[offset]) = (uint64_t)bs->GetCurrChunk();
+  offset += sizeof(uint64_t);
+  *((uint8_t *)&out8[offset]) = (uint8_t)bs->GetCurrBitCount();
+  offset += sizeof(uint8_t);
+  //  *out_sz_in_bytes = offset;
+  if ((int)offset < (int)tensor_input->data.size()) {
+    tensor_input->data.resize(offset);
+    if (memcpy_s(tensor_input->data.data(), offset, out8, offset) != EOK) {
+      MS_LOG(ERROR) << "memcpy failed.";
+    }
+  }
+  MS_LOG(ERROR) << tensor_input->name << ":"
+                << " origin size:" << tensor_input->data.size() << " compressed size:" << offset
+                << " ratio:" << 1.0 * tensor_input->data.size() / offset;
+  tensor_input->quantParams.clear();
+  tensor_input->weightQunatCompressType = schema::WeightQunatCompressType_FSE;
+  tensor_input->dataType = TypeId::kNumberTypeFloat32;
+  free(out8);
+  return RET_OK;
 }
 
 }  // namespace mindspore::lite::quant

@@ -35,18 +35,20 @@ class FSEEncoder {
  public:
   FSEEncoder() = default;
   ~FSEEncoder() = default;
-  static int Compress(schema::TensorT *tensor_input, void *out, int *out_sz_in_bytes);
+  int Compress(schema::TensorT *tensor_input);
 
  private:
-  static int FSECreateStatesForEncoding(uint16_t *nfreqs, int nfreqsc, int tablelog, uint32_t *dbitc, int16_t *dstate,
-                                 uint16_t *codingtable, uint16_t *symtable);
+  int FSECreateStatesForEncoding(uint16_t *nfreqs, int nfreqsc, int tablelog, uint32_t *dbitc, int16_t *dstate,
+                          uint16_t *codingtable, uint16_t *symtable);
 
-  static uint16_t FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uint16_t state, uint32_t *dbitc, int16_t *dstate,
-                                      uint16_t *codingtable);
+  uint16_t FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uint16_t state, uint32_t *dbitc, int16_t *dstate,
+                               uint16_t *codingtable);
 
-  static int FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nfreqs, int nfreqsc, int tablelog);
+  int FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nfreqs, int nfreqsc, int tablelog);
 
-  static void NormalizeFrequency(FSEQuant *q, int *table_log);
+  void NormalizeFrequency(FSEQuant *q, int *table_log);
+
+  int SerializingToOut(schema::TensorT *tensor_input, BitStream* bs, const FSEQuant &quants,int table_log);
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSE_ENCODER_H

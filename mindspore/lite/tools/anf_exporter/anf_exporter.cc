@@ -125,22 +125,11 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
         for (auto dim : tensor_input->dims) {
           weightc *= dim;
         }
-        int out_sz = tensor_input->data.size() * 2;
-        std::vector<uint8_t> out(tensor_input->data.size() * 2);
+        quant::FSEEncoder fse_encoder;
         if (dst_node->primitive->value.type == PrimitiveType_GRU) {
-          quant::FSEEncoder::Compress(tensor_input, out.data(), &out_sz);
+          fse_encoder.Compress(tensor_input);
         } else {
-          quant::FSEEncoder::Compress(tensor_input, out.data(), &out_sz);
-        }
-        MS_LOG(ERROR) << tensor_input->name << ":" << schema::EnumNamePrimitiveType(dst_node->primitive->value.type)
-                      << " origin size:" << tensor_input->data.size() << " compressed size:" << out_sz
-                      << " ratio:" << 1.0 * tensor_input->data.size() / out_sz;
-        tensor_input->quantParams.clear();
-        tensor_input->weightQunatCompressType = schema::WeightQunatCompressType_FSE;
-        tensor_input->dataType = TypeId::kNumberTypeFloat32;
-        if ((int)out_sz < (int)tensor_input->data.size()) {
-          out.resize(out_sz);
-          tensor_input->data = out;
+          fse_encoder.Compress(tensor_input);
         }
       } else if (bit_num <= BIT_NUM_8) {
         repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
