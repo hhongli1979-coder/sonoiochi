@@ -279,10 +279,17 @@ class _ConfusionMatrix:
                              output. Default: True.
         metric_name (str): The names of indicators are in the following range. Of course, you can also set the industry
                            common aliases for these indicators.
+<<<<<<< HEAD
         calculation_method (bool): If true, the measurement for each sample will be calculated first. If not, the
                                    confusion matrix for each image (the output of function '_get_confusion_matrix')
                                    will be returned. In this way, users should achieve the confusion matrixes for all
                                    images during an epochand then use '_compute_confusion_matrix_metric' to calculate
+=======
+        calculation_method (bool): If true, the measurement for each sample is calculated first. If it is false, the
+                                   confusion  matrix for each image (the output of function '_get_confusion_matrix')
+                                   will be returned. In this way, users should achieve the confusion matrix for all
+                                   images during an epoch and then use '_compute_confusion_matrix_metric' to calculate
+>>>>>>> code check
                                    the metric. Default: False.
         decrease (Union[DecreaseMetric, str]): ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel",
                                                 "sum_channel"]
