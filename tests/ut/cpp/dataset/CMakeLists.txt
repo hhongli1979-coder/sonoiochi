@@ -1,4 +1,4 @@
-iinclude(GoogleTest)
+include(GoogleTest)
 
 SET(DE_UT_SRCS
         affine_op_test.cc
