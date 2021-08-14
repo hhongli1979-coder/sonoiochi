@@ -1,4 +1,4 @@
-include(GoogleTest)
+iinclude(GoogleTest)
 
 SET(DE_UT_SRCS
         affine_op_test.cc
@@ -37,7 +37,6 @@ SET(DE_UT_SRCS
         c_api_pull_based_test.cc
         c_api_repeat_test.cc
         c_api_samplers_test.cc
-        c_api_text_fasttext_test.cc
         c_api_text_sentence_piece_vocab_test.cc
         c_api_text_vectors_test.cc
         c_api_text_vocab_test.cc
