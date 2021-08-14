@@ -8,6 +8,7 @@ add_library(text OBJECT
         sentence_piece_vocab.cc
         vectorsop.cc
         vectors.cc
+        fasttext.cc
         )
 
 add_dependencies(text text-kernels)
