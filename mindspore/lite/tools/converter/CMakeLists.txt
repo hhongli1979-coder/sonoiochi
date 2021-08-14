@@ -132,6 +132,7 @@ add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
+add_subdirectory(sparsifier)
 add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(${CORE_DIR} mindspore_core)
@@ -169,7 +170,7 @@ set(LITE_SRC
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
-        )
+        sparsifier/post_training_sparsifier.h sparsifier/post_training_sparsifier.cc sparsifier/sparsify_utils.h sparsifier/sparsify_utils.cc)
 
 file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/caffe/caffe.proto
@@ -210,6 +211,7 @@ target_link_libraries(converter_lite PRIVATE
         graph_pass_mid
         fusion_mid
         quantizer_mid
+        sparsifier_mid
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
