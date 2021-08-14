@@ -173,10 +173,11 @@ class Logistic(Distribution):
         return self.select(too_small, too_small_value, self.select(too_large, too_large_value, y))
 
     def extend_repr(self):
+        """Display instance object as string."""
         if self.is_scalar_batch:
-            s = f'location = {self._loc}, scale = {self._scale}'
+            s = 'location = {}, scale = {}'.format(self._loc, self._scale)
         else:
-            s = f'batch_shape = {self._broadcast_shape}'
+            s = 'batch_shape = {}'.format(self._broadcast_shape)
         return s
 
     @property

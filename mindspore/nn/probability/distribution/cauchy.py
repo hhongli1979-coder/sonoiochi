@@ -173,10 +173,11 @@ class Cauchy(Distribution):
 
 
     def extend_repr(self):
+        """Display instance object as string."""
         if self.is_scalar_batch:
-            str_info = f'location = {self._loc}, scale = {self._scale}'
+            str_info = 'location = {}, scale = {}'.format(self._loc, self._scale)
         else:
-            str_info = f'batch_shape = {self._broadcast_shape}'
+            str_info = 'batch_shape = {}'.format(self._broadcast_shape)
         return str_info
 
     @property

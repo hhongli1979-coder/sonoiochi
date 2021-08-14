@@ -155,10 +155,11 @@ class Poisson(Distribution):
         return self._rate
 
     def extend_repr(self):
+        """Display instance object as string."""
         if self.is_scalar_batch:
-            s = f'rate = {self.rate}'
+            s = 'rate = {}'.format(self.rate)
         else:
-            s = f'batch_shape = {self._broadcast_shape}'
+            s = 'batch_shape = {}'.format(self._broadcast_shape)
         return s
 
     def _get_dist_type(self):

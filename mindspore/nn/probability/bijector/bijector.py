@@ -147,6 +147,7 @@ class Bijector(Cell):
         return (shape_tensor + dist_shape_tensor).shape
 
     def shape_mapping(self, shape):
+        """Map shape."""
         return self._shape_mapping(shape)
 
     def _add_parameter(self, value, name):
