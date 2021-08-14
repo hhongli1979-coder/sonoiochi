@@ -20,6 +20,7 @@
 #include "include/errorcode.h"
 #include "src/proposal.h"
 #include "include/api/format.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::kernel::KernelInterface;
 using mindspore::lite::RET_ERROR;
@@ -37,19 +38,19 @@ std::shared_ptr<KernelInterface> ProposalInferCreater() {
 
   return infer;
 }
-int ProposalInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                             const mindspore::schema::Primitive *primitive) {
+Status ProposalInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+                                const mindspore::schema::Primitive *primitive) {
   if (inputs->size() != 2) {
     LOGE("Inputs size less 2");
-    return RET_ERROR;
+    return kLiteError;
   }
   if (outputs->size() == 0) {
     LOGE("Outputs size 0");
-    return RET_ERROR;
+    return kLiteError;
   }
   if (primitive->value_type() != mindspore::schema::PrimitiveType_Custom) {
     LOGE("Primitive type is not PrimitiveType_Custom");
-    return RET_ERROR;
+    return kLiteError;
   }
 
   size_t id = 0;
@@ -64,7 +65,7 @@ int ProposalInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vect
     (*outputs)[id].SetFormat(Format::NCHW);
     id++;
   }
-  return RET_OK;
+  return kSuccess;
 }
 }  // namespace proposal
 }  // namespace mindspore

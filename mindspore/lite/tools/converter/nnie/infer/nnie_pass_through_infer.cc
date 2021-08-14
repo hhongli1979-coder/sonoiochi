@@ -22,6 +22,7 @@
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "securec.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -36,16 +37,17 @@ std::shared_ptr<KernelInterface> NniePassThroughInferCreater() {
   }
   return std::shared_ptr<KernelInterface>(nnie_pass_through_infer);
 }
-int NniePassThroughInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                                    const schema::Primitive *primitive) {
+Status NniePassThroughInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
+                                       std::vector<mindspore::MSTensor> *outputs, const schema::Primitive *primitive) {
   auto status = nnie::CheckCustomInputOutput(*inputs, *outputs, primitive);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Check custom input output failed.";
+    return kLiteError;
   }
   auto param = primitive->value_as_Custom();
   if (param->type()->str() != "PassThrough") {
     MS_LOG(ERROR) << "current custom node isn't pass_through op";
-    return RET_ERROR;
+    return kLiteError;
   }
 
   bool has_num_output = false;
@@ -60,7 +62,7 @@ int NniePassThroughInterface::Infer(std::vector<mindspore::MSTensor> *inputs, st
       if (memcpy_s(&num_output, sizeof(uint32_t), num_output_attr->data()->data(), num_output_attr->data()->size()) !=
           EOK) {
         MS_LOG(ERROR) << "memcpy_s failed.";
-        return false;
+        return kLiteError;
       }
       has_num_output = true;
     }
@@ -69,7 +71,7 @@ int NniePassThroughInterface::Infer(std::vector<mindspore::MSTensor> *inputs, st
       if (memcpy_s(&block_height, sizeof(uint32_t), block_height_attr->data()->data(),
                    block_height_attr->data()->size()) != EOK) {
         MS_LOG(ERROR) << "memcpy_s failed.";
-        return false;
+        return kLiteError;
       }
       has_block_height = true;
     }
@@ -78,14 +80,14 @@ int NniePassThroughInterface::Infer(std::vector<mindspore::MSTensor> *inputs, st
       if (memcpy_s(&block_width, sizeof(uint32_t), block_width_attr->data()->data(),
                    block_width_attr->data()->size()) != EOK) {
         MS_LOG(ERROR) << "memcpy_s failed.";
-        return false;
+        return kLiteError;
       }
       has_block_width = true;
     }
   }
   if (!has_num_output || !has_block_height || !has_block_width) {
     MS_LOG(ERROR) << "Custom op should have num_output, block_height and block_width attr.";
-    return RET_ERROR;
+    return kLiteError;
   }
 
   const auto &input = (*inputs)[0];
@@ -96,7 +98,7 @@ int NniePassThroughInterface::Infer(std::vector<mindspore::MSTensor> *inputs, st
   output_shape[2] = input.Shape().at(2) / block_height;
   output_shape[3] = input.Shape().at(3) / block_width;
   output.SetShape(output_shape);
-  return RET_OK;
+  return kSuccess;
 }
 REGISTER_CUSTOM_KERNEL_INTERFACE(NNIE, PassThrough, NniePassThroughInferCreater)
 

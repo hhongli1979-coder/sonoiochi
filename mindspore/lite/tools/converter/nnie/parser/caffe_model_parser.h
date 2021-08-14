@@ -28,7 +28,7 @@
 
 using STATUS = int;
 namespace mindspore::lite {
-class CaffeModelParser : public ModelParser {
+class CaffeModelParser : public converter::ModelParser {
  public:
   CaffeModelParser();
 

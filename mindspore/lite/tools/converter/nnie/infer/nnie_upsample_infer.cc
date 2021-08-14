@@ -24,6 +24,7 @@
 #include "common/nnie_infer_util.h"
 #include "include/errorcode.h"
 #include "securec.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -38,16 +39,17 @@ std::shared_ptr<KernelInterface> NnieUpsampleInferCreater() {
   }
   return std::shared_ptr<KernelInterface>(nnie_upsample_infer);
 }
-int NnieUpsampleInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                                 const schema::Primitive *primitive) {
+Status NnieUpsampleInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+                                    const schema::Primitive *primitive) {
   auto status = nnie::CheckCustomInputOutput(*inputs, *outputs, primitive);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Check custom input output failed.";
+    return kLiteError;
   }
   auto param = primitive->value_as_Custom();
   if (param->type()->str() != "Upsample") {
     MS_LOG(ERROR) << "current custom node isn't upsample op";
-    return RET_ERROR;
+    return kLiteError;
   }
 
   const auto &input_0 = (*inputs)[0];
@@ -63,37 +65,37 @@ int NnieUpsampleInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::
           custom_attrs.count("scale_w") + custom_attrs.count("pad_out_h") + custom_attrs.count("pad_out_w") <
         6) {
       MS_LOG(ERROR) << "Custom op should have upsample_h, upsample_w, scale_h, scale-w, pad_out_h and pad_out_w attr.";
-      return RET_ERROR;
+      return kLiteError;
     }
     int scale_h, scale_w;
     bool pad_out_h, pad_out_w;
     if (memcpy_s(&upsample_h, sizeof(int32_t), custom_attrs["upsample_h"]->data(),
                  custom_attrs["upsample_h"]->size()) != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed.";
-      return false;
+      return kLiteError;
     }
     if (memcpy_s(&upsample_w, sizeof(int32_t), custom_attrs["upsample_w"]->data(),
                  custom_attrs["upsample_w"]->size()) != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed.";
-      return false;
+      return kLiteError;
     }
     if (memcpy_s(&scale_h, sizeof(int32_t), custom_attrs["scale_h"]->data(), custom_attrs["scale_h"]->size()) != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed.";
-      return false;
+      return kLiteError;
     }
     if (memcpy_s(&scale_w, sizeof(int32_t), custom_attrs["scale_w"]->data(), custom_attrs["scale_w"]->size()) != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed.";
-      return false;
+      return kLiteError;
     }
     if (memcpy_s(&pad_out_h, sizeof(bool), custom_attrs["pad_out_h"]->data(), custom_attrs["pad_out_h"]->size()) !=
         EOK) {
       MS_LOG(ERROR) << "memcpy_s failed.";
-      return false;
+      return kLiteError;
     }
     if (memcpy_s(&pad_out_w, sizeof(bool), custom_attrs["pad_out_w"]->data(), custom_attrs["pad_out_w"]->size()) !=
         EOK) {
       MS_LOG(ERROR) << "memcpy_s failed.";
-      return false;
+      return kLiteError;
     }
 
     if (upsample_h <= 0 || upsample_w <= 0) {
@@ -109,7 +111,7 @@ int NnieUpsampleInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::
         if (memcpy_s(&upsample_scale, sizeof(int32_t), upsample_scale_attr->data()->data(),
                      upsample_scale_attr->data()->size()) != EOK) {
           MS_LOG(ERROR) << "memcpy_s failed.";
-          return false;
+          return kLiteError;
         }
         has_upsample_scale = true;
         break;
@@ -117,7 +119,7 @@ int NnieUpsampleInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::
     }
     if (!has_upsample_scale) {
       MS_LOG(ERROR) << "Custom op should have upsample_scale attr.";
-      return RET_ERROR;
+      return kLiteError;
     }
     upsample_h = input_0.Shape().at(2) * upsample_scale;
     upsample_w = input_0.Shape().at(3) * upsample_scale;
@@ -129,7 +131,7 @@ int NnieUpsampleInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::
   output_shape[2] = upsample_h;
   output_shape[3] = upsample_w;
   output.SetShape(output_shape);
-  return RET_OK;
+  return kSuccess;
 }
 REGISTER_CUSTOM_KERNEL_INTERFACE(NNIE, Upsample, NnieUpsampleInferCreater)
 

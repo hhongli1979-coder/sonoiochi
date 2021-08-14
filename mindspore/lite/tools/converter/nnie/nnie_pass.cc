@@ -27,7 +27,6 @@
 #include "./nnie_inplace_fusion_pass.h"
 #include "./mindir_to_wk_pass.h"
 #include "deparser/caffe_node_deparser.h"
-#include "./dump_graph.h"
 #include "./pass_registry.h"
 #include "./ops_def.h"
 #include "ops/custom.h"
@@ -1271,25 +1270,11 @@ bool NniePass::Run(const FuncGraphPtr &func_graph) {
   }
   return true;
 }
-
-bool NnieDumpGraph::Run(const FuncGraphPtr &func_graph) {
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "func_graph is nullptr";
-    return false;
-  }
-  if (mindspore::lite::DumpGraph(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "export ms model failed.";
-    return false;
-  }
-  return true;
-}
 }  // namespace opt
 
-namespace lite {
-REG_PASS(NnieDumpGraph, opt::NnieDumpGraph)
+using mindspore::registry::POSITION_BEGIN;
 REG_PASS(NniePass, opt::NniePass)
-std::vector<std::string> schedule_pipe = {"NnieDumpGraph",         "ToNCHWFormat", "DeleteRedundantTranspose",
-                                          "DecreaseTransposeAlgo", "NniePass",     "ToNHWCFormat"};
+std::vector<std::string> schedule_pipe = {
+  "DumpGraph", "ToNCHWFormat", "DeleteRedundantTranspose", "DecreaseTransposeAlgo", "NniePass", "ToNHWCFormat"};
 REG_SCHEDULED_PASS(POSITION_BEGIN, schedule_pipe)
-}  // namespace lite
 }  // namespace mindspore

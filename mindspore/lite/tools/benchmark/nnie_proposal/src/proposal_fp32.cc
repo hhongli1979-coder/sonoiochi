@@ -190,6 +190,9 @@ std::shared_ptr<mindspore::kernel::Kernel> ProposalCreateKernel(const std::vecto
 
 namespace mindspore {
 namespace kernel {
-REGISTER_CUSTOM_KERNEL(CPU, NNIE, kNumberTypeFloat32, Proposal, proposal::ProposalCreateKernel)
+namespace {
+const auto kFloat32 = DataType::kNumberTypeFloat32;
+}
+REGISTER_CUSTOM_KERNEL(CPU, NNIE, kFloat32, Proposal, proposal::ProposalCreateKernel)
 }  // namespace kernel
 }  // namespace mindspore

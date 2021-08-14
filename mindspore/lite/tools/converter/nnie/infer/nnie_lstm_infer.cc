@@ -21,6 +21,7 @@
 #include "utils/log_adapter.h"
 #include "common/nnie_infer_util.h"
 #include "include/errorcode.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -35,16 +36,17 @@ std::shared_ptr<KernelInterface> NnieLSTMInferCreater() {
   }
   return std::shared_ptr<KernelInterface>(nnie_lstm_infer);
 }
-int NnieLSTMInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                             const schema::Primitive *primitive) {
+Status NnieLSTMInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+                                const schema::Primitive *primitive) {
   auto status = nnie::CheckCustomInputOutput(*inputs, *outputs, primitive);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Check custom input output failed.";
+    return kLiteError;
   }
   auto param = primitive->value_as_Custom();
   if (param->type()->str() != "LSTM") {
     MS_LOG(ERROR) << "current custom node isn't LSTM op";
-    return RET_ERROR;
+    return kLiteError;
   }
   const auto &input = (*inputs)[0];
   const auto &hidden_weight = (*inputs)[2];
@@ -53,7 +55,7 @@ int NnieLSTMInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vect
   output_shape[0] = 1;  // bidirectional ? 2 : 1
   output_shape[2] = hidden_weight.Shape().at(0) / 4;
   output.SetShape(output_shape);
-  return RET_OK;
+  return kSuccess;
 }
 REGISTER_CUSTOM_KERNEL_INTERFACE(NNIE, LSTM, NnieLSTMInferCreater)
 

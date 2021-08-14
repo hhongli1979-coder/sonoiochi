@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_NNIE_PROPOSAL_PROPOSAL_INFER_H_
 #define MINDSPORE_LITE_TOOLS_BENCHMARK_NNIE_PROPOSAL_PROPOSAL_INFER_H_
 #include <vector>
-#include "include/registry/kernel_interface.h"
+#include "include/kernel_interface.h"
 
 namespace mindspore {
 namespace proposal {
@@ -27,8 +27,8 @@ class ProposalInterface : public mindspore::kernel::KernelInterface {
 
   ~ProposalInterface() = default;
 
-  int Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-            const mindspore::schema::Primitive *primitive) override;
+  Status Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+               const mindspore::schema::Primitive *primitive) override;
 };
 }  // namespace proposal
 }  // namespace mindspore

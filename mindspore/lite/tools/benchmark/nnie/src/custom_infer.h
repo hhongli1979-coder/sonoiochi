@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_NNACL_CUSTOM_PARAMETER_H_
 #include <vector>
 #include <memory>
-#include "include/registry/kernel_interface.h"
+#include "include/kernel_interface.h"
 
 namespace mindspore {
 namespace nnie {
@@ -27,8 +27,8 @@ class CustomInterface : public mindspore::kernel::KernelInterface {
 
   ~CustomInterface() = default;
 
-  int Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-            const mindspore::schema::Primitive *primitive) override;
+  Status Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+               const mindspore::schema::Primitive *primitive) override;
 };
 }  // namespace nnie
 }  // namespace mindspore

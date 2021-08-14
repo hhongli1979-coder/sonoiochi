@@ -22,6 +22,7 @@
 #include "include/errorcode.h"
 #include "securec.h"
 #include "utils/log_adapter.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -36,16 +37,17 @@ std::shared_ptr<KernelInterface> NniePSROIPoolingInferCreater() {
   }
   return std::shared_ptr<KernelInterface>(nnie_psroi_pooling_infer);
 }
-int NniePSROIPoolingInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
-                                     std::vector<mindspore::MSTensor> *outputs, const schema::Primitive *primitive) {
+Status NniePSROIPoolingInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
+                                        std::vector<mindspore::MSTensor> *outputs, const schema::Primitive *primitive) {
   auto status = nnie::CheckCustomInputOutput(*inputs, *outputs, primitive);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Check custom input output failed.";
+    return kLiteError;
   }
   auto param = primitive->value_as_Custom();
   if (param->type()->str() != "PSROIPooling") {
     MS_LOG(ERROR) << "current custom node isn't psroi_pooling op";
-    return RET_ERROR;
+    return kLiteError;
   }
 
   bool has_output_dim = false;
@@ -58,7 +60,7 @@ int NniePSROIPoolingInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
       if (memcpy_s(&output_dim, sizeof(int32_t), output_dim_attr->data()->data(), output_dim_attr->data()->size()) !=
           EOK) {
         MS_LOG(ERROR) << "memcpy_s failed.";
-        return false;
+        return kLiteError;
       }
       has_output_dim = true;
     }
@@ -67,14 +69,14 @@ int NniePSROIPoolingInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
       if (memcpy_s(&group_size, sizeof(int32_t), group_size_attr->data()->data(), group_size_attr->data()->size()) !=
           EOK) {
         MS_LOG(ERROR) << "memcpy_s failed.";
-        return false;
+        return kLiteError;
       }
       has_group_size = true;
     }
   }
   if (!has_output_dim || !has_group_size) {
     MS_LOG(ERROR) << "Custom op should have output_dim and group_size attr.";
-    return RET_ERROR;
+    return kLiteError;
   }
 
   int pooled_h = group_size;
@@ -88,7 +90,7 @@ int NniePSROIPoolingInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
   output_shape[2] = pooled_h;
   output_shape[3] = pooled_w;
   output.SetShape(output_shape);
-  return RET_OK;
+  return kSuccess;
 }
 REGISTER_CUSTOM_KERNEL_INTERFACE(NNIE, PSROIPooling, NniePSROIPoolingInferCreater)
 

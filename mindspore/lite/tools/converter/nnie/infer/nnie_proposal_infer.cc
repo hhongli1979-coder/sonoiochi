@@ -21,6 +21,7 @@
 #include "utils/log_adapter.h"
 #include "common/nnie_infer_util.h"
 #include "include/errorcode.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -35,21 +36,22 @@ std::shared_ptr<KernelInterface> NnieProposalInferCreater() {
   }
   return std::shared_ptr<KernelInterface>(nnie_proposal_infer);
 }
-int NnieProposalInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                                 const schema::Primitive *primitive) {
+Status NnieProposalInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+                                    const schema::Primitive *primitive) {
   auto status = nnie::CheckCustomInputOutput(*inputs, *outputs, primitive);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Check custom input output failed.";
+    return kLiteError;
   }
   auto param = primitive->value_as_Custom();
   if (param->type()->str() != "Proposal") {
     MS_LOG(ERROR) << "current custom node isn't proposal op";
-    return RET_ERROR;
+    return kLiteError;
   }
   const auto &input = (*inputs)[0];
   auto &output = (*outputs)[0];
   output.SetShape(std::vector<int64_t>({input.Shape()[0], 5}));
-  return RET_OK;
+  return kSuccess;
 }
 REGISTER_CUSTOM_KERNEL_INTERFACE(NNIE, Proposal, NnieProposalInferCreater)
 

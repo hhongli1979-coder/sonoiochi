@@ -28,9 +28,10 @@
 #include "parser/parser_utils.h"
 #include "parser/unify_format.h"
 #include "ir/func_graph.h"
-#include "framework.h"
+#include "parser_context.h"
 #include "ops_def.h"
 
+using mindspore::converter::kFmkTypeCaffe;
 namespace mindspore {
 extern "C" {
 extern void common_log_init();
@@ -80,8 +81,8 @@ CaffeModelParser::~CaffeModelParser() = default;
 
 FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag) {
   mindspore::common_log_init();
-  auto model_file = flag.model_file_;
-  auto weight_file = flag.weight_file_;
+  auto model_file = flag.model_file;
+  auto weight_file = flag.weight_file;
   STATUS status = InitOriginModel(model_file, weight_file);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "init origin model failed.";
@@ -106,7 +107,7 @@ FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &flag)
     return nullptr;
   }
   res_graph_->set_attr("graph_name", MakeValue("main_graph"));
-  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_CAFFE)));
+  res_graph_->set_attr("fmk", MakeValue(static_cast<int>(kFmkTypeCaffe)));
   std::set<FuncGraphPtr> all_func_graphs = {};
   GetAllFuncGraph(res_graph_, &all_func_graphs);
   if (PostAdjust(all_func_graphs) != RET_OK) {
@@ -545,8 +546,6 @@ std::string CaffeModelParser::GetOriginLayerName(const std::string &layer_name) 
   }
   return layer.name();
 }
-namespace converter {
-REG_MODEL_PARSER(FmkType_CAFFE, LiteModelParserCreator<CaffeModelParser>)
-}  // namespace converter
+REG_MODEL_PARSER(kFmkTypeCaffe, converter::LiteModelParserCreator<CaffeModelParser>)
 }  // namespace lite
 }  // namespace mindspore

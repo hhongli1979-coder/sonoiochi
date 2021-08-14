@@ -18,7 +18,7 @@
 #define NNIE_INFER_NNIE_NORMALIZE_INFER_H_
 
 #include <vector>
-#include "include/registry/kernel_interface.h"
+#include "include/kernel_interface.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,8 +28,8 @@ class NnieNormalizeInterface : public KernelInterface {
 
   ~NnieNormalizeInterface() = default;
 
-  int Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-            const schema::Primitive *primitive) override;
+  Status Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+               const schema::Primitive *primitive) override;
 };
 }  // namespace kernel
 }  // namespace mindspore
