@@ -506,12 +506,7 @@ TEST_F(MindDataTestTensorDE, MyTest) {
     end = std::chrono::steady_clock::now();
     std::cout << "[shape2]: Time difference = " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count() << "[ms]" << std::endl;
   }
-  
-
   delete payload;
-  // ASSERT_EQ(t->SizeInBytes(), 0);
-  // ASSERT_EQ(t->GetBuffer(), nullptr);
-  // ASSERT_TRUE(!t->HasData());
 }
 
 TEST_F(MindDataTestTensorDE, TensorEmpty) {
