@@ -59,7 +59,7 @@ bool SingleTbeJsonCreator::GenJson(const AnfNodePtr &anf_node, nlohmann::json *k
 bool SingleTbeJsonCreator::GenOpListJson(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(op_list_json);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   nlohmann::json compute_json;
   if (!GenComputeJson(anf_node, &compute_json)) {
     MS_LOG(ERROR) << "Anf Node [" << AnfAlgo::GetCNodeName(anf_node) << "] generate compute json failed";
@@ -75,7 +75,7 @@ void SingleTbeJsonCreator::GenDataJson(const AnfNodePtr &anf_node, const nlohman
                                        std::vector<nlohmann::json> *op_list_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(op_list_json);
-  MS_LOG(DEBUG) << "Start";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   auto op_name = AnfAlgo::GetCNodeName(anf_node);
   auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, anf_node);
   auto inputs_ptr = op_info_ptr->inputs_ptr();
@@ -104,7 +104,7 @@ void SingleTbeJsonCreator::GenDataJson(const AnfNodePtr &anf_node, const nlohman
 bool SingleTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   auto op_name = AnfAlgo::GetCNodeName(anf_node);
   auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, anf_node);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
@@ -194,7 +194,7 @@ bool SingleTbeJsonCreator::AssignInputsJson(const AnfNodePtr &anf_node, const st
                                             std::vector<nlohmann::json> *inputs_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(inputs_json);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   size_t inputs_desc_index = 0;
   for (size_t i = 0; i < inputs_tensor_num.size(); i++) {
     auto input_ptr = inputs_ptr[i];
@@ -240,7 +240,7 @@ bool SingleTbeJsonCreator::AssignInputsJson(const AnfNodePtr &anf_node, const st
 bool SingleTbeJsonCreator::GenOutputsJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   auto op_name = AnfAlgo::GetCNodeName(anf_node);
   auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, anf_node);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
@@ -282,7 +282,7 @@ bool SingleTbeJsonCreator::AssignOutputsJson(const AnfNodePtr &anf_node,
                                              const std::vector<OpIOInfoPtr> &outputs_ptr,
                                              std::vector<nlohmann::json> *outputs_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   size_t outputs_desc_index = 0;
   for (size_t i = 0; i < outputs_tensor_num.size(); i++) {
     auto output_ptr = outputs_ptr[i];
@@ -317,7 +317,7 @@ bool SingleTbeJsonCreator::AssignOutputsJson(const AnfNodePtr &anf_node,
 void SingleTbeJsonCreator::GenOtherJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
-  MS_LOG(DEBUG) << "Start.";
+  MS_LOG(DEBUG) << "Start for " << anf_node->fullname_with_scope();
   (*compute_json)[kJOriName] = {anf_node->fullname_with_scope()};
   (*compute_json)[kJBuildType] = kAccuratelyBuild;
   (*compute_json)[kJMissSupportInfo] = "";

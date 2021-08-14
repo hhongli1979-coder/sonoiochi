@@ -60,7 +60,7 @@ bool FusionBuildTbeJsonCreator::GenJson(const FusionScopeInfo &fusion_scope_info
 bool FusionBuildTbeJsonCreator::GenOpListJson(const FusionScopeInfo &fusion_scope_info,
                                               std::vector<nlohmann::json> *fusion_json) {
   MS_EXCEPTION_IF_NULL(fusion_json);
-  MS_LOG(DEBUG) << "Start";
+  MS_LOG(DEBUG) << "Start for " << fusion_scope_info.full_name;
   if (!CheckInput(fusion_scope_info)) {
     return false;
   }
@@ -91,7 +91,7 @@ bool FusionBuildTbeJsonCreator::GenOpListJson(const FusionScopeInfo &fusion_scop
 }
 
 bool FusionBuildTbeJsonCreator::CheckInput(const FusionScopeInfo &fusion_scope_info) {
-  MS_LOG(DEBUG) << "Start";
+  MS_LOG(DEBUG) << "Start for " << fusion_scope_info.full_name;
   auto input_nodes = fusion_scope_info.input_nodes;
   auto compute_nodes = fusion_scope_info.compute_nodes;
   size_t input_size = 0;
