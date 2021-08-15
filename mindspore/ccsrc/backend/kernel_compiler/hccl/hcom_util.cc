@@ -28,6 +28,14 @@ bool IsPyNativeMode() {
   MS_EXCEPTION_IF_NULL(ms_context);
   return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
 }
+
+inline ::HcclDataType GetHcclType(TypeId type_id) {
+  auto iter = kConstOpHcomDataTypeMap.find(type_id);
+  if (iter == kConstOpHcomDataTypeMap.end()) {
+    MS_LOG(EXCEPTION) << "HcomDataType can't support Current Ascend Data Type : " << type_id;
+  }
+  return iter->second;
+}
 }  // namespace
 
 bool HcomUtil::GetKernelInputShape(const AnfNodePtr &anf_node, vector<vector<size_t>> *hccl_kernel_intput_shape_list) {
@@ -54,7 +62,8 @@ bool HcomUtil::GetKernelOutputShape(const AnfNodePtr &anf_node, vector<vector<si
   return true;
 }
 
-bool HcomUtil::GetHcomDataType(const AnfNodePtr &anf_node, vector<HcclDataType> *data_type_list) {
+bool HcomUtil::GetHcomDataType(const AnfNodePtr &anf_node, vector<HcclDataType> *data_type_list,
+                               HcclDataType *data_type) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(data_type_list);
   size_t tensor_num = AnfAlgo::GetInputTensorNum(anf_node);
@@ -69,18 +78,25 @@ bool HcomUtil::GetHcomDataType(const AnfNodePtr &anf_node, vector<HcclDataType> 
     } else {
       type_ptr = AnfAlgo::GetInputDeviceDataType(anf_node, i);
     }
-    auto iter = kConstOpHcomDataTypeMap.find(type_ptr);
-    if (iter == kConstOpHcomDataTypeMap.end()) {
-      MS_LOG(EXCEPTION) << "HcomDataType can't support Current Ascend Data Type : " << type_ptr;
+    data_type_list->emplace_back(GetHcclType(type_ptr));
+  }
+  if (op_name != kAllToAllVOpName || !data_type_list->empty()) {
+    auto type_base = *(std::begin(*data_type_list));
+    if (std::any_of(data_type_list->begin(), data_type_list->end(),
+                    [&type_base](HcclDataType type) { return type != type_base; })) {
+      MS_LOG(ERROR) << "hccl have different data type";
+      return false;
     }
-    data_type_list->emplace_back(iter->second);
+    if (data_type != nullptr) {
+      (*data_type) = type_base;
+    }
+    return true;
   }
-  auto type_base = *(std::begin(*data_type_list));
-  if (std::any_of(data_type_list->begin(), data_type_list->end(),
-                  [&type_base](HcclDataType type) { return type != type_base; })) {
-    MS_LOG(ERROR) << "hccl have different data type";
-    return false;
-  }
+  // all to all op and without input
+  MS_EXCEPTION_IF_NULL(data_type);
+  auto recv_type = AnfAlgo::GetNodeAttr<TypePtr>(anf_node, kAttrRecvType);
+  MS_EXCEPTION_IF_NULL(recv_type);
+  (*data_type) = GetHcclType(recv_type->type_id());
   return true;
 }
 
