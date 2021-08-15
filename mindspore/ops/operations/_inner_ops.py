@@ -395,7 +395,7 @@ class Send(PrimitiveWithInfer):
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Examples:
-        >>> import mindspore.ops.operations as ops
+        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -452,7 +452,7 @@ class Receive(PrimitiveWithInfer):
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Examples:
-        >>> import mindspore.ops.operations as ops
+        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -490,6 +490,36 @@ class Receive(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype=None):
         return self.dtype
+
+
+class NeighborExchange(Primitive):
+    """
+    NeighborExchange is a collective operation.
+
+    NeighborExchange sends data from the local rank to ranks in the send_rank_ids,
+    as while receive data from recv_rank_ids.
+
+    Args:
+        send_rank_ids (list(int)): Ranks which the data is sent to.
+        recv_rank_ids (list(int)): Ranks which the data is received from.
+        recv_shapes (tuple(list(int))): Data shape which received from recv_rank_ids.
+        send_shapes (tuple(list(int))): Data shape which send to the send_rank_ids.
+        recv_type (type): Data type which received from recv_rank_ids
+        group (str):
+    """
+
+    @prim_attr_register
+    def __init__(self, send_rank_ids, recv_rank_ids, recv_shapes, send_shapes, recv_type,
+                 group=GlobalComm.WORLD_COMM_GROUP):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.send_rank_ids = send_rank_ids
+        self.recv_rank_ids = recv_rank_ids
+        self.recv_shapes = recv_shapes
+        self.send_shapes = send_shapes
+        self.recv_type = recv_type
+
+    def __call__(self, tensor):
+        raise NotImplementedError
 
 
 class MatrixSetDiag(PrimitiveWithInfer):
@@ -723,10 +753,10 @@ class SequenceMask(PrimitiveWithCheck):
         >>> sequence_mask = ops.SequenceMask()
         >>> output = sequence_mask(x, 3)
         >>> print(output)
-        [[[True, False, False],
-          [True, True, True]],
-         [[True, True, False],
-          [False, False, False]]]
+        [[[True False False]
+          [True True True]]
+         [[True True False]
+          [False False False]]]
     """
 
     @prim_attr_register
@@ -927,6 +957,7 @@ class StackInit(PrimitiveWithInfer):
         [[1 3]
          [2 0]]
     """
+
     @prim_attr_register
     def __init__(self, index=1):
         """StackInit"""
@@ -952,6 +983,7 @@ class StackPush(PrimitiveWithInfer):
     Examples:
         Please refer to the usage of `StackInit`.
     """
+
     @prim_attr_register
     def __init__(self, index=1):
         """StackPush"""
@@ -980,6 +1012,7 @@ class StackPop(PrimitiveWithInfer):
     Examples:
         Please refer to the usage of `StackInit`.
     """
+
     @prim_attr_register
     def __init__(self, index=1, shape=(1,), dtype=mstype.float32):
         """StackPop"""
@@ -1019,6 +1052,7 @@ class StackDestroy(PrimitiveWithInfer):
     Examples:
         Please refer to the usage of `StackInit`.
     """
+
     @prim_attr_register
     def __init__(self, index=1):
         """StackDestroy"""

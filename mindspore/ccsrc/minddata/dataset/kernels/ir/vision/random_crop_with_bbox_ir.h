@@ -37,8 +37,8 @@ constexpr char kRandomCropWithBBoxOperation[] = "RandomCropWithBBox";
 
 class RandomCropWithBBoxOperation : public TensorOperation {
  public:
-  RandomCropWithBBoxOperation(std::vector<int32_t> size, std::vector<int32_t> padding, bool pad_if_needed,
-                              std::vector<uint8_t> fill_value, BorderType padding_mode);
+  RandomCropWithBBoxOperation(const std::vector<int32_t> &size, const std::vector<int32_t> &padding, bool pad_if_needed,
+                              const std::vector<uint8_t> &fill_value, BorderType padding_mode);
 
   ~RandomCropWithBBoxOperation();
 
@@ -49,6 +49,8 @@ class RandomCropWithBBoxOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<int32_t> size_;

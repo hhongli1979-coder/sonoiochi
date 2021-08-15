@@ -37,7 +37,7 @@ constexpr char kAutoContrastOperation[] = "AutoContrast";
 
 class AutoContrastOperation : public TensorOperation {
  public:
-  explicit AutoContrastOperation(float cutoff, std::vector<uint32_t> ignore);
+  explicit AutoContrastOperation(float cutoff, const std::vector<uint32_t> &ignore);
 
   ~AutoContrastOperation();
 
@@ -48,6 +48,8 @@ class AutoContrastOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   float cutoff_;

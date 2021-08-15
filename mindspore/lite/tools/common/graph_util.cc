@@ -26,9 +26,38 @@
 #include "tools/common/node_util.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
+#include "tools/converter/ops/ops_def.h"
 
 namespace mindspore {
 namespace lite {
+namespace {
+enum QuantBitNum { QuantBitNum_INT8 = 8, QuantBitNum_INT16 = 16 };
+const int kZeroPointGap = 128;
+}  // namespace
+int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &outputs) {
+  if (graph == nullptr || outputs.empty()) {
+    MS_LOG(DEBUG) << "Input graph is nullptr or outputs is empty";
+    return RET_INPUT_PARAM_INVALID;
+  }
+  if (outputs.size() == 1) {
+    graph->set_output(outputs.front(), false);
+    return RET_OK;
+  }
+  auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
+  if (make_tuple_prim_ptr == nullptr) {
+    MS_LOG(DEBUG) << "new MakeTuple failed";
+    return lite::RET_NULL_PTR;
+  }
+  auto make_tuple_cnode = graph->NewCNode(make_tuple_prim_ptr, outputs);
+  if (make_tuple_prim_ptr == nullptr) {
+    MS_LOG(DEBUG) << "new cnode failed";
+    return lite::RET_NULL_PTR;
+  }
+  make_tuple_cnode->set_fullname_with_scope("return tuple");
+  graph->set_output(make_tuple_cnode, false);
+  return RET_OK;
+}
+
 OpDefCopyer GetSimpleOpCopyer() {
   return [](CNodeT *inCNode) -> std::unique_ptr<CNodeT> {
     std::unique_ptr<CNodeT> newCNode = std::make_unique<CNodeT>();
@@ -410,7 +439,7 @@ int DoBitPack(const int &bit_num, schema::TensorT *tensor_input) {
       MS_LOG(ERROR) << "memcpy_s failed. " << status;
       return RET_ERROR;
     }
-  } else if (bit_num > 8 && bit_num < 16) {
+  } else if (bit_num > QuantBitNum_INT8 && bit_num < QuantBitNum_INT16) {
     auto shape_size =
       std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
     std::vector<int16_t> origin_data(shape_size);
@@ -498,15 +527,15 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
       MS_ASSERT(prim != nullptr);
       if (prim->src_t == TypeId::kNumberTypeUInt8) {
         if (preTensor->dataType == TypeId::kNumberTypeUInt8) {
-          toAddTensor->quantParams.front()->zeroPoint -= 128;
+          toAddTensor->quantParams.front()->zeroPoint -= kZeroPointGap;
         } else {
-          preTensor->quantParams.front()->zeroPoint += 128;
+          preTensor->quantParams.front()->zeroPoint += kZeroPointGap;
         }
       } else if (prim->dst_t == TypeId::kNumberTypeUInt8) {
         if (preTensor->dataType == TypeId::kNumberTypeInt8) {
-          toAddTensor->quantParams.front()->zeroPoint += 128;
+          toAddTensor->quantParams.front()->zeroPoint += kZeroPointGap;
         } else {
-          preTensor->quantParams.front()->zeroPoint -= 128;
+          preTensor->quantParams.front()->zeroPoint -= kZeroPointGap;
         }
       }
       preTensor->dataType = prim->src_t;
@@ -576,15 +605,15 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
       MS_ASSERT(prim != nullptr);
       if (prim->dst_t == TypeId::kNumberTypeUInt8) {
         if (postTensor->dataType == TypeId::kNumberTypeUInt8) {
-          postTensor->quantParams.front()->zeroPoint -= 128;
+          postTensor->quantParams.front()->zeroPoint -= kZeroPointGap;
         } else {
-          toAddTensor->quantParams.front()->zeroPoint += 128;
+          toAddTensor->quantParams.front()->zeroPoint += kZeroPointGap;
         }
       } else if (prim->src_t == TypeId::kNumberTypeUInt8) {
         if (postTensor->dataType == TypeId::kNumberTypeUInt8) {
-          toAddTensor->quantParams.front()->zeroPoint -= 128;
+          toAddTensor->quantParams.front()->zeroPoint -= kZeroPointGap;
         } else {
-          postTensor->quantParams.front()->zeroPoint += 128;
+          postTensor->quantParams.front()->zeroPoint += kZeroPointGap;
         }
       }
       postTensor->dataType = prim->src_t;
@@ -693,16 +722,21 @@ std::vector<int> GetTransposePerm(MetaGraphT *graph, const std::unique_ptr<CNode
   }
   return perm;
 }
+
+namespace {
+constexpr size_t kBitNumPerByte = 8;
+}
+
 std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
-  size_t size_in_byte = ceil(bool_vec.size() / 8.0);
+  size_t size_in_byte = ceil(bool_vec.size() / kBitNumPerByte);
   std::string str(size_in_byte, '\0');
   auto iter = str.begin();
-  size_t shift = 8;
+  size_t shift = kBitNumPerByte;
   for (bool bit : bool_vec) {
     *iter |= bit << (shift - 1);
     if (--shift == 0) {
       iter++;
-      shift = 8;
+      shift = kBitNumPerByte;
     }
   }
   return str;
@@ -761,6 +795,5 @@ STATUS UpdateFuncGraphInputsAndOutputsDtype(const FuncGraphPtr &func_graph) {
   }
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore

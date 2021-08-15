@@ -23,10 +23,8 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
-CenterCropOperation::CenterCropOperation(std::vector<int32_t> size) : size_(size) {}
+CenterCropOperation::CenterCropOperation(const std::vector<int32_t> &size) : size_(size) {}
 
 CenterCropOperation::~CenterCropOperation() = default;
 
@@ -42,7 +40,8 @@ std::shared_ptr<TensorOp> CenterCropOperation::Build() {
   int32_t crop_width = size_[0];
 
   // User has specified crop_width.
-  if (size_.size() == 2) {
+  constexpr size_t size_two = 2;
+  if (size_.size() == size_two) {
     crop_width = size_[1];
   }
 
@@ -52,6 +51,13 @@ std::shared_ptr<TensorOp> CenterCropOperation::Build() {
 
 Status CenterCropOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
+  return Status::OK();
+}
+
+Status CenterCropOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("size") != op_params.end(), "Failed to find size");
+  std::vector<int32_t> size = op_params["size"];
+  *operation = std::make_shared<CenterCropOperation>(size);
   return Status::OK();
 }
 

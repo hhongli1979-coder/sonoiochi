@@ -28,7 +28,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ResizeGrad;
 
 namespace mindspore::kernel {
-
 float16_t ScalingFp16(size_t in_size, size_t out_size, bool align_corners) {
   return (align_corners && out_size > 1) ? (in_size - 1) / static_cast<float16_t>(out_size - 1)
                                          : in_size / static_cast<float16_t>(out_size);
@@ -47,7 +46,6 @@ int ResizeGradCPUKernelFp16::ReSize() {
   param->out_width_ = static_cast<size_t>(out_tensors_.at(0)->Width());
   param->height_scale_ = ScalingFp16(param->out_height_, param->in_height_, align_corners);
   param->width_scale_ = ScalingFp16(param->out_width_, param->in_width_, align_corners);
-
   return RET_OK;
 }
 
@@ -68,7 +66,6 @@ int ResizeGradCPUKernelFp16::Execute(int task_id) {
   }
   auto batch_size = in_tensors_.at(0)->Batch();
   auto channel = in_tensors_.at(0)->Channel();
-
   if (param->method == static_cast<int>(schema::ResizeMethod_NEAREST)) {
     ResizeNearestNeighborFp16Grad(in_addr, out_addr, batch_size, channel, in_tensors_.at(0)->format(), param);
   } else {
@@ -91,7 +88,7 @@ int ResizeGradCPUKernelFp16::Run() {
   auto out_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
   size_t elem_number = out_tensors_.at(0)->ElementsNum();
   std::fill(out_addr, out_addr + elem_number, 0.f);
-  int error_code = ParallelLaunch(this->context_, ResizeFp16GradRun, this, 1);
+  int error_code = ParallelLaunch(this->ms_context_, ResizeFp16GradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ResizeGradCPUKernelFp16 function error error_code[" << error_code << "]";
     return RET_ERROR;

@@ -117,10 +117,8 @@ int ScaleCPUKernel::CalculateParameter() {
 }
 
 int ScaleCPUKernel::Init() {
-  if (in_tensors_.size() < 2 || in_tensors_.size() > 3) {
-    MS_LOG(ERROR) << "inputs to Scale operator should be 2 or 3, but " << in_tensors_.size() << " is given.";
-    return RET_ERROR;
-  }
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = InitScaleOffset();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale fp32 InitScaleOffset failed.";
@@ -182,16 +180,18 @@ int ScaleCPUKernel::Run() {
   if (!scale_param_->const_scale_) {
     auto scale_tensor = in_tensors_.at(1);
     scale_ = reinterpret_cast<float *>(scale_tensor->data_c());
+    MS_ASSERT(scale_ != nullptr);
   }
   if (!scale_param_->const_offset_) {
     MS_ASSERT(in_tensors_.size() == 3);
     auto offset_tensor = in_tensors_.at(2);
     offset_ = reinterpret_cast<float *>(offset_tensor->data_c());
+    MS_ASSERT(offset_ != nullptr);
   }
   auto out_tensor = out_tensors_.front();
   output_ptr_ = reinterpret_cast<float *>(out_tensor->MutableData());
 
-  auto ret = ParallelLaunch(this->context_, ScaleRun, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, ScaleRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
     return RET_ERROR;

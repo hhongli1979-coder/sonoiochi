@@ -37,7 +37,7 @@ constexpr char kResizeOperation[] = "Resize";
 
 class ResizeOperation : public TensorOperation {
  public:
-  explicit ResizeOperation(std::vector<int32_t> size, InterpolationMode interpolation);
+  explicit ResizeOperation(const std::vector<int32_t> &size, InterpolationMode interpolation);
 
   ~ResizeOperation();
 
@@ -48,6 +48,8 @@ class ResizeOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<int32_t> size_;

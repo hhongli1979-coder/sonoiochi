@@ -24,13 +24,14 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
+using mindspore::abstract::Shape;
 namespace mindspore {
 namespace ops {
 namespace {
 // check functions
 void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
-    if ((shape[i] < 0) && (shape[i] != abstract::Shape::SHP_ANY)) {
+    if ((shape[i] < 0) && (shape[i] != Shape::SHP_ANY)) {
       MS_EXCEPTION(ValueError) << op << " shape element [" << i << "] must be positive integer or SHP_ANY, but got "
                                << shape[i];
     }
@@ -72,42 +73,86 @@ std::vector<int64_t> CheckAttrIntOrTuple(const std::string &op, const ValuePtr &
 void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pad_list, const int64_t x_h,
                        const int64_t x_w, const std::vector<int64_t> &kernel, const std::vector<int64_t> &stride,
                        const std::vector<int64_t> &dilation, const int64_t &pad_mode,
-                       const std::vector<int64_t> &padding) {
+                       const std::vector<int64_t> &padding, const bool is_min_shape = false) {
   if (pad_mode == PadMode::VALID) {
-    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0])));
-    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1])));
+    int64_t out_h = -1;
+    int64_t out_w = -1;
+    if (x_h != Shape::SHP_ANY) {
+      out_h = static_cast<int64_t>(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0]));
+      if (is_min_shape && out_h < 1) {
+        out_h = 1L;
+      }
+    }
+    if (x_w != Shape::SHP_ANY) {
+      out_w = static_cast<int64_t>(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1]));
+      if (is_min_shape && out_w < 1) {
+        out_w = 1L;
+      }
+    }
+    output_hw->push_back(out_h);
+    output_hw->push_back(out_w);
     (void)pad_list->insert(pad_list->begin(), 4, 0);
   } else if (pad_mode == PadMode::SAME) {
-    output_hw->push_back(static_cast<int64_t>(std::ceil((x_h * 1.0) / stride[0])));
-    output_hw->push_back(static_cast<int64_t>(std::ceil((x_w * 1.0) / stride[1])));
-    int64_t pad_needed_h = (output_hw->at(0) - 1) * stride[0] + dilation[0] * (kernel[0] - 1) + 1 - x_h;
-    pad_needed_h = std::max((int64_t)0, pad_needed_h);
-    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_h / 2)));
-    pad_list->push_back(pad_needed_h - pad_list->at(0));
-    int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
-    pad_needed_w = std::max((int64_t)0, pad_needed_w);
-    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
-    pad_list->push_back(pad_needed_w - pad_list->at(2));
+    if (x_h == Shape::SHP_ANY) {
+      output_hw->push_back(Shape::SHP_ANY);
+      pad_list->push_back(Shape::SHP_ANY);
+      pad_list->push_back(Shape::SHP_ANY);
+    } else {
+      output_hw->push_back(static_cast<int64_t>(std::ceil((x_h * 1.0) / stride[0])));
+      int64_t pad_needed_h = (output_hw->at(0) - 1) * stride[0] + dilation[0] * (kernel[0] - 1) + 1 - x_h;
+      pad_needed_h = std::max((int64_t)0, pad_needed_h);
+      pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_h / 2)));
+      pad_list->push_back(pad_needed_h - pad_list->at(0));
+    }
+
+    if (x_w == Shape::SHP_ANY) {
+      output_hw->push_back(Shape::SHP_ANY);
+      pad_list->push_back(Shape::SHP_ANY);
+      pad_list->push_back(Shape::SHP_ANY);
+    } else {
+      output_hw->push_back(static_cast<int64_t>(std::ceil((x_w * 1.0) / stride[1])));
+      int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
+      pad_needed_w = std::max((int64_t)0, pad_needed_w);
+      pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
+      pad_list->push_back(pad_needed_w - pad_list->at(2));
+    }
   } else if (pad_mode == PadMode::PAD) {
     (void)pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
-    output_hw->push_back(static_cast<int64_t>(std::floor(
-      1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) /
-            stride[0])));
-    output_hw->push_back(static_cast<int64_t>(std::floor(
-      1 + ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) /
-            stride[1])));
+    int64_t out_h = -1;
+    int64_t out_w = -1;
+    if (x_h != Shape::SHP_ANY) {
+      out_h = static_cast<int64_t>(std::floor(
+        1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) /
+              stride[0]));
+      if (is_min_shape && out_h < 1) {
+        out_h = 1L;
+      }
+    }
+    if (x_w != Shape::SHP_ANY) {
+      out_w = static_cast<int64_t>(std::floor(
+        1 + ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) /
+              stride[1]));
+      if (is_min_shape && out_w < 1) {
+        out_w = 1L;
+      }
+    }
+    output_hw->push_back(out_h);
+    output_hw->push_back(out_w);
   }
 }
 
 abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto w_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto x_shape = x_shape_map[kShape];
   auto w_shape = w_shape_map[kShape];
-  CheckAndConvertUtils::CheckInteger("x shape size", x_shape.size(), kEqual, 4, primitive->name());
-  CheckAndConvertUtils::CheckInteger("w shape size", w_shape.size(), kEqual, 4, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, 4, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("w shape size", SizeToLong(w_shape.size()), kEqual, 4, primitive->name());
   auto x_min_shape = x_shape_map[kMinShape];
   auto x_max_shape = x_shape_map[kMaxShape];
   auto w_min_shape = w_shape_map[kMinShape];
@@ -131,20 +176,20 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
     w_axis = 2;
   }
   int64_t group = CheckAttrPositiveInt64(prim_name, primitive->GetAttr("group"), "group");
-  if ((x_shape[c_axis] != abstract::Shape::SHP_ANY) && (w_shape[c_axis] != abstract::Shape::SHP_ANY) &&
+  if ((x_shape[c_axis] != Shape::SHP_ANY) && (w_shape[c_axis] != Shape::SHP_ANY) &&
       ((x_shape[c_axis] / group) != w_shape[c_axis])) {
     MS_LOG(EXCEPTION) << "x_shape[C_in] / group must equal to w_shape[C_in] = " << w_shape[c_axis] << ", but got "
                       << (x_shape[c_axis] / group);
   }
   int64_t out_channel = CheckAttrPositiveInt64(prim_name, primitive->GetAttr("out_channel"), "out_channel");
-  if ((w_shape[n_axis] != abstract::Shape::SHP_ANY) && (w_shape[n_axis] != out_channel)) {
+  if ((w_shape[n_axis] != Shape::SHP_ANY) && (w_shape[n_axis] != out_channel)) {
     MS_LOG(EXCEPTION) << "w_shape[" << n_axis << "] = " << w_shape[n_axis] << " must equal to = " << out_channel;
   }
   std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(prim_name, primitive->GetAttr("kernel_size"), 0, 2);
-  if ((w_shape[h_axis] != abstract::Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
+  if ((w_shape[h_axis] != Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
     MS_LOG(EXCEPTION) << "weight height = " << w_shape[h_axis] << ", must equal to = " << kernel_size[0];
   }
-  if ((w_shape[w_axis] != abstract::Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
+  if ((w_shape[w_axis] != Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
     MS_LOG(EXCEPTION) << "weight width = " << w_shape[w_axis] << ", must equal to = " << kernel_size[1];
   }
   std::vector<int64_t> stride = CheckAttrIntOrTuple(prim_name, primitive->GetAttr("stride"), 2, 2);
@@ -160,18 +205,8 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   std::vector<int64_t> pad_list_max;
   Conv2DPadFunction(&output_hw, &pad_list, x_shape[h_axis], x_shape[w_axis], kernel_size, stride, dilation, pad_mode,
                     padding);
-  if (x_shape[h_axis] == abstract::Shape::SHP_ANY) {
-    output_hw[0] = abstract::Shape::SHP_ANY;
-    pad_list[0] = abstract::Shape::SHP_ANY;
-    pad_list[1] = abstract::Shape::SHP_ANY;
-  }
-  if (x_shape[w_axis] == abstract::Shape::SHP_ANY) {
-    output_hw[1] = abstract::Shape::SHP_ANY;
-    pad_list[2] = abstract::Shape::SHP_ANY;
-    pad_list[3] = abstract::Shape::SHP_ANY;
-  }
   Conv2DPadFunction(&output_hw_min, &pad_list_min, x_min_shape[h_axis], x_min_shape[w_axis], kernel_size, stride,
-                    dilation, pad_mode, padding);
+                    dilation, pad_mode, padding, true);
   Conv2DPadFunction(&output_hw_max, &pad_list_max, x_max_shape[h_axis], x_max_shape[w_axis], kernel_size, stride,
                     dilation, pad_mode, padding);
   std::vector<ValuePtr> pad_list_val = {MakeValue(pad_list[0]), MakeValue(pad_list[1]), MakeValue(pad_list[2]),
@@ -219,20 +254,20 @@ void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, 
 }
 
 void Conv2D::set_out_channel(int64_t out_channel) {
-  AddAttr(kOutChannel,
-          MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
+  (void)AddAttr(kOutChannel,
+                MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
 }
 
 void Conv2D::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  AddAttr(kKernelSize, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, name())));
+  (void)AddAttr(kKernelSize, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, name())));
 }
 
 void Conv2D::set_stride(const std::vector<int64_t> &stride) {
-  AddAttr(kStride, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, name())));
+  (void)AddAttr(kStride, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, name())));
 }
 
 void Conv2D::set_dilation(const std::vector<int64_t> &dilation) {
-  AddAttr(kDilation, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, name())));
+  (void)AddAttr(kDilation, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, name())));
 }
 
 void Conv2D::set_pad_mode(const PadMode &pad_mode) {
@@ -245,25 +280,25 @@ void Conv2D::set_pad_mode(const PadMode &pad_mode) {
     CheckAndConvertUtils::Check(kPad, pad, kEqual, "zeros_list", {0, 0, 0, 0}, name());
   }
   int64_t swi = pad_mode;
-  AddAttr(kPadMode, MakeValue(swi));
+  (void)AddAttr(kPadMode, MakeValue(swi));
 }
 
 void Conv2D::set_pad(const std::vector<int64_t> &pad) {
   (void)CheckAndConvertUtils::CheckInteger("pad_size", pad.size(), kEqual, 4, name());
-  AddAttr(kPad, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
+  (void)AddAttr(kPad, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
 }
 
 void Conv2D::set_mode(int64_t mode) {
-  AddAttr(kMode, MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
+  (void)AddAttr(kMode, MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
 }
 
 void Conv2D::set_group(int64_t group) {
-  AddAttr(kGroup, MakeValue(CheckAndConvertUtils::CheckInteger(kGroup, group, kGreaterThan, 0, name())));
+  (void)AddAttr(kGroup, MakeValue(CheckAndConvertUtils::CheckInteger(kGroup, group, kGreaterThan, 0, name())));
 }
 
 void Conv2D::set_format(const Format &format) {
   int64_t f = format;
-  AddAttr(kFormat, MakeValue(f));
+  (void)AddAttr(kFormat, MakeValue(f));
 }
 
 int64_t Conv2D::get_out_channel() const {
@@ -313,11 +348,12 @@ Format Conv2D::get_format() const {
 
 AbstractBasePtr Conv2dInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
-  CheckAndConvertUtils::CheckInteger("Conv2d infer", input_args.size(), kGreaterEqual, 2, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("Conv2d infer", SizeToLong(input_args.size()), kGreaterEqual, 2,
+                                           primitive->name());
   const std::set<TypePtr> valid_types = {kInt8, kInt32, kInt64, kFloat16, kFloat32};
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
-  (void)types.emplace("w", input_args[1]->BuildType());
+  types.emplace("x", input_args[0]->BuildType());
+  types.emplace("w", input_args[1]->BuildType());
   CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
   return abstract::MakeAbstract(Conv2dInferShape(primitive, input_args), Conv2dInferType(primitive, input_args));
 }

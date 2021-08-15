@@ -15,6 +15,7 @@
 
 import argparse
 import subprocess
+import os
 
 parser = argparse.ArgumentParser(description="Run test_mobile_lenet.py case")
 parser.add_argument("--device_target", type=str, default="CPU")
@@ -28,9 +29,6 @@ parser.add_argument("--start_fl_job_threshold", type=int, default=1)
 parser.add_argument("--start_fl_job_time_window", type=int, default=3000)
 parser.add_argument("--update_model_ratio", type=float, default=1.0)
 parser.add_argument("--update_model_time_window", type=int, default=3000)
-parser.add_argument("--share_secrets_ratio", type=float, default=1.0)
-parser.add_argument("--get_model_ratio", type=float, default=1.0)
-parser.add_argument("--reconstruct_secrets_threshhold", type=int, default=0)
 parser.add_argument("--fl_name", type=str, default="Lenet")
 parser.add_argument("--fl_iteration_num", type=int, default=25)
 parser.add_argument("--client_epoch_num", type=int, default=20)
@@ -38,11 +36,15 @@ parser.add_argument("--client_batch_size", type=int, default=32)
 parser.add_argument("--client_learning_rate", type=float, default=0.1)
 parser.add_argument("--local_server_num", type=int, default=-1)
 parser.add_argument("--config_file_path", type=str, default="")
-parser.add_argument("--encrypt_type", type=str, default="NotEncrypt")
+parser.add_argument("--encrypt_type", type=str, default="NOT_ENCRYPT")
 # parameters for encrypt_type='DP_ENCRYPT'
 parser.add_argument("--dp_eps", type=float, default=50.0)
 parser.add_argument("--dp_delta", type=float, default=0.01)  # 1/worker_num
 parser.add_argument("--dp_norm_clip", type=float, default=1.0)
+# parameters for encrypt_type='PW_ENCRYPT'
+parser.add_argument("--share_secrets_ratio", type=float, default=1.0)
+parser.add_argument("--cipher_time_window", type=int, default=300000)
+parser.add_argument("--reconstruct_secrets_threshold", type=int, default=3)
 
 if __name__ == "__main__":
     args, _ = parser.parse_known_args()
@@ -58,8 +60,8 @@ if __name__ == "__main__":
     update_model_ratio = args.update_model_ratio
     update_model_time_window = args.update_model_time_window
     share_secrets_ratio = args.share_secrets_ratio
-    get_model_ratio = args.get_model_ratio
-    reconstruct_secrets_threshhold = args.reconstruct_secrets_threshhold
+    cipher_time_window = args.cipher_time_window
+    reconstruct_secrets_threshold = args.reconstruct_secrets_threshold
     fl_name = args.fl_name
     fl_iteration_num = args.fl_iteration_num
     client_epoch_num = args.client_epoch_num
@@ -78,6 +80,7 @@ if __name__ == "__main__":
     assert local_server_num <= server_num, "The local server number should not be bigger than total server number."
 
     for i in range(local_server_num):
+        os.environ['MS_NODE_ID'] = str(i)
         cmd_server = "execute_path=$(pwd) && self_path=$(dirname \"${script_self}\") && "
         cmd_server += "rm -rf ${execute_path}/server_" + str(i) + "/ &&"
         cmd_server += "mkdir ${execute_path}/server_" + str(i) + "/ &&"
@@ -96,8 +99,8 @@ if __name__ == "__main__":
         cmd_server += " --update_model_ratio=" + str(update_model_ratio)
         cmd_server += " --update_model_time_window=" + str(update_model_time_window)
         cmd_server += " --share_secrets_ratio=" + str(share_secrets_ratio)
-        cmd_server += " --get_model_ratio=" + str(get_model_ratio)
-        cmd_server += " --reconstruct_secrets_threshhold=" + str(reconstruct_secrets_threshhold)
+        cmd_server += " --cipher_time_window=" + str(cipher_time_window)
+        cmd_server += " --reconstruct_secrets_threshold=" + str(reconstruct_secrets_threshold)
         cmd_server += " --fl_name=" + fl_name
         cmd_server += " --fl_iteration_num=" + str(fl_iteration_num)
         cmd_server += " --config_file_path=" + str(config_file_path)

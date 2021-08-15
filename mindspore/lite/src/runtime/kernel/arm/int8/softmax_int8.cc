@@ -64,7 +64,7 @@ int SoftmaxInt8CPUKernel::Init() {
   quant_param_->output_activation_max_ = std::numeric_limits<int8_t>::max();
 
   const double input_real_multiplier =
-    MSMIN(quant_param_->in_quant_args_.scale_ * (1 << (unsigned int)(31 - 5)), (1ll << 31) - 1.0);
+    MSMIN(quant_param_->in_quant_args_.scale_ * (1 << (unsigned int)(31 - 5)), (1LL << 31) - 1.0);
   int right_shift = 0;
   QuantizeMultiplierSmallerThanOne(input_real_multiplier, &quant_param_->output_multiplier_, &right_shift);
   quant_param_->shift_left_ = right_shift < 0 ? -right_shift : 0;
@@ -120,21 +120,21 @@ int SoftmaxRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int SoftmaxInt8CPUKernel::Run() {
-  exp_data_ = reinterpret_cast<int *>(context_->allocator->Malloc(softmax_param_->element_size_ * sizeof(int)));
+  exp_data_ = reinterpret_cast<int *>(ms_context_->allocator->Malloc(softmax_param_->element_size_ * sizeof(int)));
   int inner_size = 1;
   for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
     inner_size *= softmax_param_->input_shape_[i];
   }
-  sum_data_ = reinterpret_cast<int *>(context_->allocator->Malloc(inner_size * sizeof(int)));
+  sum_data_ = reinterpret_cast<int *>(ms_context_->allocator->Malloc(inner_size * sizeof(int)));
   if (exp_data_ == nullptr || sum_data_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
-    context_->allocator->Free(exp_data_);
-    context_->allocator->Free(sum_data_);
+    ms_context_->allocator->Free(exp_data_);
+    ms_context_->allocator->Free(sum_data_);
     return RET_ERROR;
   }
-  auto ret = ParallelLaunch(this->context_, SoftmaxRun, this, thread_count_);
-  context_->allocator->Free(exp_data_);
-  context_->allocator->Free(sum_data_);
+  auto ret = ParallelLaunch(this->ms_context_, SoftmaxRun, this, thread_count_);
+  ms_context_->allocator->Free(exp_data_);
+  ms_context_->allocator->Free(sum_data_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Softmax function error error_code[" << ret << "]";
   }

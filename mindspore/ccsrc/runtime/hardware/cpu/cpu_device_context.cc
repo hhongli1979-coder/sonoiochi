@@ -37,23 +37,32 @@ namespace device {
 namespace cpu {
 using mindspore::kernel::KernelBuildInfo;
 
-bool CPUDeviceContext::Initialize() {
+void CPUDeviceContext::Initialize() {
   if (initialized_) {
-    return true;
+    return;
   }
 
   mem_manager_ = std::make_shared<CPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
+#ifndef ENABLE_SECURITY
   // Dump json config file if dump is enabled.
   auto rank_id = GetRankID();
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
+#endif
 
   initialized_ = true;
-  return true;
+}
+
+void CPUDeviceContext::Destroy() {
+  // Release memory.
+  if (mem_manager_ != nullptr) {
+    mem_manager_->FreeDeviceMemory();
+    mem_manager_ = nullptr;
+  }
 }
 
 bool CPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
@@ -73,11 +82,14 @@ void CPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(address->ptr_);
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (!address->from_mem_pool()) {
+    return;
+  }
   mem_manager_->FreeMemFromMemPool(address->ptr_);
   address->ptr_ = nullptr;
 }
 
-DeviceAddressPtr CPUDeviceContext::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+DeviceAddressPtr CPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
   return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id);
 }
@@ -125,14 +137,14 @@ void SetControlOpInfo(const CNodePtr &kernel_node) {
   std::vector<TypeId> inputs_type;
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
-    inputs_format.emplace_back(kOpFormat_DEFAULT);
+    (void)inputs_format.emplace_back(kOpFormat_DEFAULT);
     inputs_type.push_back(AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
   }
   std::vector<std::string> outputs_format;
   std::vector<TypeId> outputs_type;
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
-    outputs_format.emplace_back(kOpFormat_DEFAULT);
+    (void)outputs_format.emplace_back(kOpFormat_DEFAULT);
     outputs_type.push_back(AnfAlgo::GetOutputInferDataType(kernel_node, output_index));
   }
 
@@ -203,6 +215,16 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
                                     bool) const {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto cpu_kernel_mod = dynamic_cast<kernel::CPUKernel *>(kernel_mod);
+  MS_EXCEPTION_IF_NULL(cpu_kernel_mod);
+
+  // Some CPU kernels can't initialize kernel and launch kernel in different thread, so reinitialize the kernels before
+  // launch.
+  if (kOpNotSupportMultiThreadExecList.find(AnfAlgo::GetCNodeName(kernel)) != kOpNotSupportMultiThreadExecList.end()) {
+    cpu_kernel_mod->InitKernel(kernel);
+  }
 
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
@@ -210,8 +232,6 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
     return LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
 
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
   return DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
 }
 
@@ -227,7 +247,7 @@ bool CPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
-  uint32_t pid = getpid();
+  uint32_t pid = IntToUint(getpid());
   profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), pid);
   bool ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
   profiler_inst->OpDataProducerEnd();
@@ -235,7 +255,7 @@ bool CPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   return ret;
 }
 
-bool CPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+bool CPUDeviceContext::DoLaunchKernel(KernelMod *const kernel_mod, const std::vector<AddressPtr> &inputs,
                                       const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel_mod);

@@ -22,10 +22,12 @@
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "utils/check_convert_utils.h"
+#include "tools/optimizer/common/format_utils.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
+constexpr int kNumWeightIndex = 2;
 constexpr size_t kTensorListMinSize = 3 * sizeof(int32_t);
 static const std::unordered_map<int, int> TypeToTypeMap = {
   {kNumberTypeInt, kNumberTypeInt32}, {kNumberTypeUInt, kNumberTypeUInt32}, {kNumberTypeFloat, kNumberTypeFloat32}};
@@ -76,11 +78,11 @@ STATUS GetShapeVectorFromStringTensor(const tensor::TensorPtr &tensor_info, Shap
 int GetFormatByFmk(int32_t fmk_type) {
   switch (fmk_type) {
     case converter::FmkType_ONNX:
-    case lite::converter::FmkType_CAFFE:
-    case lite::converter::FmkType_MS:
+    case converter::FmkType_CAFFE:
+    case converter::FmkType_MS:
       return mindspore::NCHW;
-    case lite::converter::FmkType_TF:
-    case lite::converter::FmkType_TFLITE:
+    case converter::FmkType_TF:
+    case converter::FmkType_TFLITE:
       return mindspore::NHWC;
     default:
       return -1;
@@ -284,17 +286,20 @@ int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::F
     return RET_ERROR;
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (prim->GetAttr(ops::kFormat) != nullptr) {
+  if (prim->GetAttr(ops::kFormat) != nullptr && !opt::CheckPrimitiveType(cnode, prim::kPrimResize)) {
     auto value = prim->GetAttr(ops::kFormat);
     if (value->isa<mindspore::Int64Imm>()) {
       data_info->format_ = GetValue<int64_t>(value);
     }
   }
+  if (!param_node->has_default()) {
+    data_info->format_ = NHWC;
+  }
   // attr weightFormat is only used by conv-like ops' second input
   if ((opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
        opt::CheckPrimitiveType(cnode, opt::kPrimConv2DBackpropInputFusion) ||
        opt::CheckPrimitiveType(cnode, prim::kPrimConv2dTransposeFusion)) &&
-      (index == 2 && prim->GetAttr(ops::kFormat) != nullptr)) {
+      (index == kNumWeightIndex && prim->GetAttr(ops::kFormat) != nullptr)) {
     data_info->format_ = mindspore::KHWC;
   }
 
@@ -322,7 +327,7 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
   MS_ASSERT(prim != nullptr);
   if (value->isa<tensor::Tensor>()) {
     ret = FetchFromTensorValue(value_node, prim, fmk_type, train_flag, data_info);
-    if (index == 2 && prim->GetAttr(ops::kFormat) != nullptr) {
+    if (index == kNumWeightIndex && prim->GetAttr(ops::kFormat) != nullptr) {
       data_info->format_ = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
     }
   } else if (value->isa<mindspore::Int32Imm>() || value->isa<mindspore::Int64Imm>()) {
@@ -347,6 +352,34 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
   return ret;
 }
 
+int SetFormatForCnode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
+                      DataInfo *data_info) {
+  data_info->format_ = mindspore::NHWC;
+  auto input_node_prim = GetValueNode<PrimitivePtr>((cnode->input(index)->cast<CNodePtr>()->input(0)));
+  if (input_node_prim->GetAttr(ops::kFormat) != nullptr) {
+    auto value = input_node_prim->GetAttr(ops::kFormat);
+    if (value->isa<mindspore::Int64Imm>()) {
+      data_info->format_ = GetValue<int64_t>(value);
+    }
+  }
+  if (opt::CheckPrimitiveType(cnode->input(index), prim::kPrimTranspose)) {
+    std::vector<int> perm;
+    if (opt::GetTransposePerm(cnode->input(index)->cast<CNodePtr>(), &perm) != RET_OK) {
+      return RET_ERROR;
+    }
+    if (perm.size() < 4) {
+      return RET_OK;
+    }
+    if (perm[0] == 0 && perm[1] == 3 && perm[2] == 1 && perm[3] == 2 &&
+        (data_info->format_ == NHWC || data_info->format_ == KHWC)) {
+      data_info->format_ = NCHW;
+    } else if (perm[0] == 0 && perm[1] == 2 && perm[2] == 3 && perm[3] == 1 && data_info->format_ == NCHW) {
+      data_info->format_ = NHWC;
+    }
+  }
+  return RET_OK;
+}
+
 int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
                        DataInfo *data_info) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
@@ -368,7 +401,11 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
   }
   auto shape_vector = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
   std::vector<int32_t> dims(shape_vector.begin(), shape_vector.end());
-  data_info->format_ = mindspore::NHWC;
+  auto ret = SetFormatForCnode(cnode, index, fmk_type, train_flag, data_info);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "set format for cnode failed";
+    return RET_ERROR;
+  }
   data_info->data_type_ = type_ptr->type_id();
   data_info->shape_ = dims;
   data_info->node_type_ = NodeType_CNode;
@@ -411,7 +448,7 @@ void RemoveIfDepend(const CNodePtr &cnode) {
     }
     if (value_node->value() != nullptr && opt::CheckPrimitiveType(depend_node, prim::kPrimDepend)) {
       has_depend = true;
-      bool mask_out = (depend_node->inputs().size() == 3);
+      bool mask_out = (depend_node->inputs().size() == opt::kInputSizeThree);
       for (size_t j = 1; j < depend_node->inputs().size(); ++j) {
         AnfNodePtr depend_input_node = depend_node->input(j);
         if (depend_input_node->isa<CNode>()) {

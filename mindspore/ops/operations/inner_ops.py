@@ -89,9 +89,10 @@ class Randperm(PrimitiveWithInfer):
         TypeError: If `n` has negative elements.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
+        >>> # The result of every execution is different because this operator will generate n random samples.
         >>> randperm = ops.Randperm(max_length=30, pad=-1)
         >>> n = Tensor([20], dtype=mindspore.int32)
         >>> output = randperm(n)
@@ -383,6 +384,7 @@ class MakeRefKey(Primitive):
     def __call__(self):
         pass
 
+
 class FusedWeightScaleApplyMomentum(PrimitiveWithInfer):
     """
     Optimizer that implements the Momentum algorithm with weight decay and loss scale.
@@ -500,8 +502,7 @@ class AdamWeightDecay(PrimitiveWithInfer):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as ops
+        >>> from mindspore import Tensor, Parameter, ops
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()

@@ -57,7 +57,7 @@ Dataset used: COCO2017
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
 
@@ -71,8 +71,8 @@ To run the python scripts in the repository, you need to prepare the environment
     - opencv-python 4.3.0.36
     - pycocotools 2.0
 - For more information, please check the resources below：
-    - [MindSpore tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -105,7 +105,7 @@ Before you start your training process, you need to obtain mindspore imagenet pr
     To train the model, run the shell script `scripts/train_standalone.sh` with the format below:
 
     ```shell
-    sh scripts/train_standalone.sh [CKPT_SAVE_DIR] [DEVICE_ID] [BATCH_SIZE]
+    bash scripts/train_standalone.sh [CKPT_SAVE_DIR] [DEVICE_ID] [BATCH_SIZE]
     ```
 
     To validate the model, change the settings in `default_config.yaml` to the path of the model you want to validate or setting that on the terminal. For example:
@@ -119,7 +119,7 @@ Before you start your training process, you need to obtain mindspore imagenet pr
     Then, run the shell script `scripts/eval.sh` with the format below:
 
     ```shell
-    sh scripts/eval.sh [TEST_MODEL_FILE] [COCO_BBOX_FILE] [DEVICE_ID]
+    bash scripts/eval.sh [TEST_MODEL_FILE] [COCO_BBOX_FILE] [DEVICE_ID]
     ```
 
 - running on ModelArts
@@ -279,13 +279,13 @@ TEST:
 Run `scripts/train_standalone.sh` to train the model standalone. The usage of the script is:
 
 ```shell
-sh scripts/train_standalone.sh [CKPT_SAVE_DIR] [DEVICE_ID] [BATCH_SIZE]
+bash scripts/train_standalone.sh [CKPT_SAVE_DIR] [DEVICE_ID] [BATCH_SIZE]
 ```
 
 For example, you can run the shell command below to launch the training procedure.
 
 ```shell
-sh scripts/train_standalone.sh results/standalone/ 0 128
+bash scripts/train_standalone.sh results/standalone/ 0 128
 ```
 
 The script will run training in the background, you can view the results through the file `train_log[X].txt` as follows:
@@ -313,13 +313,13 @@ The model checkpoint will be saved into `[CKPT_SAVE_DIR]`.
 Run `scripts/train_distributed.sh` to train the model distributed. The usage of the script is:
 
 ```shell
-sh scripts/train_distributed.sh [MINDSPORE_HCCL_CONFIG_PATH] [CKPT_SAVE_DIR] [RANK_SIZE]
+bash scripts/train_distributed.sh [MINDSPORE_HCCL_CONFIG_PATH] [CKPT_SAVE_DIR] [RANK_SIZE]
 ```
 
 For example, you can run the shell command below to launch the distributed training procedure.
 
 ```shell
-sh scripts/train_distributed.sh /home/rank_table.json results/distributed/ 4
+bash scripts/train_distributed.sh /home/rank_table.json results/distributed/ 4
 ```
 
 The above shell script will run distribute training in the background. You can view the results through the file `train_parallel[X]/log.txt` as follows:
@@ -347,13 +347,13 @@ The model checkpoint will be saved into `[CKPT_SAVE_DIR]`.
 run `scripts/eval.sh` to evaluate the model with one Ascend processor. The usage of the script is:
 
 ```shell
-sh scripts/eval.sh [TEST_MODEL_FILE] [COCO_BBOX_FILE] [DEVICE_ID]
+bash scripts/eval.sh [TEST_MODEL_FILE] [COCO_BBOX_FILE] [DEVICE_ID]
 ```
 
 For example, you can run the shell command below to launch the validation procedure.
 
 ```shell
-sh scripts/eval.sh results/distributed/sim-140_1170.ckpt
+bash scripts/eval.sh results/distributed/sim-140_1170.ckpt
 ```
 
 The above shell command will run validation procedure in the background. You can view the results through the file `eval_log[X].txt`. The result will be achieved as follows:

@@ -18,80 +18,83 @@
 #include "include/errorcode.h"
 #include "src/common/version_manager.h"
 #include "src/common/log_adapter.h"
-
-using mindspore::kernel::CreateKernel;
-using mindspore::kernel::KernelDesc;
+using mindspore::lite::registry::CreateKernel;
+using mindspore::lite::registry::KernelDesc;
+using mindspore::schema::PrimitiveType_MAX;
+using mindspore::schema::PrimitiveType_MIN;
 
 namespace mindspore::lite {
 namespace {
-static const int kKernelMaxNum = (kNumberTypeEnd - kNumberTypeBegin - 1) * (PrimitiveType_MAX - PrimitiveType_MIN);
+static const auto kKernelMaxNum =
+  (static_cast<int>(DataType::kNumberTypeEnd) - static_cast<int>(DataType::kNumberTypeBegin) - 1) *
+  (PrimitiveType_MAX - PrimitiveType_MIN);
+static const auto kDataTypeLen =
+  static_cast<int>(DataType::kNumberTypeEnd) - static_cast<int>(DataType::kNumberTypeBegin) - 1;
+static const auto kOpTypeLen = PrimitiveType_MAX - PrimitiveType_MIN;
 }  // namespace
 
-int RegistryKernelImpl::GetFuncIndex(const kernel::KernelDesc &desc) {
-  if (desc.data_type >= kNumberTypeEnd) {
+int RegistryKernelImpl::GetFuncIndex(const KernelDesc &desc) {
+  if (desc.data_type >= DataType::kNumberTypeEnd) {
     return -1;
   }
-  int data_type_index = static_cast<int>(desc.data_type) - kNumberTypeBegin - 1;
+  int data_type_index = static_cast<int>(desc.data_type) - static_cast<int>(DataType::kNumberTypeBegin) - 1;
   if (data_type_index < 0) {
     return -1;
   }
-  return data_type_index * op_type_length_ + desc.type;
+  return data_type_index * kOpTypeLen + desc.type;
 }
 
-int RegistryKernelImpl::RegCustomKernel(const std::string &arch, const std::string &provider, TypeId data_type,
+int RegistryKernelImpl::RegCustomKernel(const std::string &arch, const std::string &provider, DataType data_type,
                                         const std::string &type, CreateKernel creator) {
-  if (data_type >= kNumberTypeEnd) {
-    MS_LOG(ERROR) << "invalid data_type: " << data_type << "!provider: " << provider;
+  if (data_type >= DataType::kNumberTypeEnd) {
+    MS_LOG(ERROR) << "invalid data_type: " << static_cast<int>(data_type) << "!provider: " << provider;
     return RET_ERROR;
   }
   std::unique_lock<std::mutex> lock(lock_);
   if (custom_kernel_creators_[provider][arch][type] == nullptr) {
     custom_kernel_creators_[provider][arch][type] =
-      reinterpret_cast<CreateKernel *>(malloc(data_type_length_ * sizeof(CreateKernel)));
+      reinterpret_cast<CreateKernel *>(calloc(kDataTypeLen, sizeof(CreateKernel)));
     if (custom_kernel_creators_[provider][arch][type] == nullptr) {
       MS_LOG(ERROR) << "malloc custom kernel creator fail!provider: " << provider << ", arch: " << arch;
       return RET_ERROR;
     }
-    memset(reinterpret_cast<void *>(custom_kernel_creators_[provider][arch][type]), 0,
-           data_type_length_ * sizeof(CreateKernel));
   }
 
-  int data_type_index = data_type - kNumberTypeBegin - 1;
-  if (data_type_index < 0 || data_type_index >= data_type_length_) {
-    MS_LOG(ERROR) << "invalid data_type: " << data_type << "!provider: " << provider;
+  int data_type_index = static_cast<int>(data_type) - static_cast<int>(DataType::kNumberTypeBegin) - 1;
+  if (data_type_index < 0 || data_type_index >= kDataTypeLen) {
+    MS_LOG(ERROR) << "invalid data_type: " << static_cast<int>(data_type) << "!provider: " << provider;
     return RET_ERROR;
   }
   custom_kernel_creators_[provider][arch][type][data_type_index] = creator;
   return RET_OK;
 }
 
-int RegistryKernelImpl::RegKernel(const std::string &arch, const std::string &provider, TypeId data_type, int type,
-                                  kernel::CreateKernel creator) {
+int RegistryKernelImpl::RegKernel(const std::string &arch, const std::string &provider, DataType data_type, int type,
+                                  registry::CreateKernel creator) {
   std::unique_lock<std::mutex> lock(lock_);
   auto iter = kernel_creators_.find(provider);
   if (iter == kernel_creators_.end()) {
-    kernel_creators_[provider][arch] = reinterpret_cast<CreateKernel *>(malloc(kKernelMaxNum * sizeof(CreateKernel)));
+    kernel_creators_[provider][arch] = reinterpret_cast<CreateKernel *>(calloc(kKernelMaxNum, sizeof(CreateKernel)));
     if (kernel_creators_[provider][arch] == nullptr) {
       MS_LOG(ERROR) << "malloc kernel creator buffer fail! provider: " << provider << ",arch:" << arch;
       return RET_ERROR;
     }
-    memset(reinterpret_cast<void *>(kernel_creators_[provider][arch]), 0, kKernelMaxNum * sizeof(CreateKernel));
   } else {
     auto iter_arch = iter->second.find(arch);
     if (iter_arch == iter->second.end()) {
-      iter->second[arch] = reinterpret_cast<CreateKernel *>(malloc(kKernelMaxNum * sizeof(CreateKernel)));
+      iter->second[arch] = reinterpret_cast<CreateKernel *>(calloc(kKernelMaxNum, sizeof(CreateKernel)));
       if (iter->second[arch] == nullptr) {
         MS_LOG(ERROR) << "malloc kernel creator buffer fail! provider: " << provider << ",arch:" << arch;
         return RET_ERROR;
       }
-      memset(reinterpret_cast<void *>(iter->second[arch]), 0, kKernelMaxNum * sizeof(CreateKernel));
     }
   }
 
   KernelDesc desc = {data_type, type, arch, provider};
   int index = GetFuncIndex(desc);
   if (index >= kKernelMaxNum || index < 0) {
-    MS_LOG(ERROR) << "invalid kernel key, arch " << arch << ", data_type" << data_type << ",op type " << type;
+    MS_LOG(ERROR) << "invalid kernel key, arch " << arch << ", data_type" << static_cast<int>(data_type) << ",op type "
+                  << type;
     return RET_ERROR;
   }
 
@@ -99,31 +102,43 @@ int RegistryKernelImpl::RegKernel(const std::string &arch, const std::string &pr
   return RET_OK;
 }
 
-kernel::CreateKernel RegistryKernelImpl::GetProviderCreator(const schema::Primitive *primitive,
-                                                            kernel::KernelDesc *desc) {
-  kernel::CreateKernel creator = nullptr;
-  std::unique_lock<std::mutex> lock(lock_);
-  if (desc->type == schema::PrimitiveType_Custom) {
-    int data_type_index = static_cast<int>(desc->data_type) - kNumberTypeBegin - 1;
-    if (data_type_index < 0) {
-      return nullptr;
-    }
-    auto param = primitive->value_as_Custom();
-    MS_ASSERT(param != nullptr);
-    auto custom_type = param->type()->str();
-    for (auto &&providers : custom_kernel_creators_) {
-      auto archs = providers.second;
-      auto archs_iter = std::find_if(archs.begin(), archs.end(), [custom_type, data_type_index](auto &&item) {
-        return item.second[custom_type] != nullptr && item.second[custom_type][data_type_index] != nullptr;
-      });
-      if (archs_iter != archs.end()) {
-        desc->arch = archs_iter->first;
-        return archs_iter->second[custom_type][data_type_index];
-      }
-    }
-
+registry::CreateKernel RegistryKernelImpl::GetCustomKernelCreator(const schema::Primitive *primitive,
+                                                                  KernelDesc *desc) {
+  int data_type_index = static_cast<int>(desc->data_type) - static_cast<int>(DataType::kNumberTypeBegin) - 1;
+  if (data_type_index < 0) {
     return nullptr;
   }
+  auto param = primitive->value_as_Custom();
+  MS_ASSERT(param != nullptr);
+  auto custom_type = param->type()->str();
+  if (!desc->provider.empty() && !desc->arch.empty()) {
+    auto creator_buf = custom_kernel_creators_[desc->provider][desc->arch][custom_type];
+    if (creator_buf != nullptr && creator_buf[data_type_index] != nullptr) {
+      return creator_buf[data_type_index];
+    }
+    return nullptr;
+  }
+  for (auto &&providers : custom_kernel_creators_) {
+    auto archs = providers.second;
+    auto archs_iter = std::find_if(archs.begin(), archs.end(), [custom_type, data_type_index](auto &&item) {
+      return item.second[custom_type] != nullptr && item.second[custom_type][data_type_index] != nullptr;
+    });
+    if (archs_iter != archs.end()) {
+      desc->arch = archs_iter->first;
+      return archs_iter->second[custom_type][data_type_index];
+    }
+  }
+
+  return nullptr;
+}
+
+registry::CreateKernel RegistryKernelImpl::GetProviderCreator(const schema::Primitive *primitive, KernelDesc *desc) {
+  registry::CreateKernel creator = nullptr;
+  std::unique_lock<std::mutex> lock(lock_);
+  if (desc->type == schema::PrimitiveType_Custom) {
+    return GetCustomKernelCreator(primitive, desc);
+  }
+
   auto index = GetFuncIndex(*desc);
   if (index >= kKernelMaxNum || index < 0) {
     return nullptr;

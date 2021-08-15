@@ -21,6 +21,7 @@
         - [How to use](#how-to-use)
             - [Inference](#inference)
                 - [Running on Ascend 310](#running-on-ascend-310)
+                - [Post Training Quantization](#post-training-quantization)
             - [Continue Training on the Pretrained Model](#continue-training-on-the-pretrained-model)
             - [Transfer training](#transfer-training)
     - [Description of Random Situation](#description-of-random-situation)
@@ -98,12 +99,12 @@ If set `split`=1.0, you should split train dataset and val dataset by directorie
 
 We support script to convert COCO and a Cell_Nuclei dataset used in used in [Unet++ original paper](https://arxiv.org/abs/1912.05074) to mulyi-class dataset format.
 
-1. Select `*yaml` in `unet`.
+1. Select `*.yaml` file under `unet` and modify the parameters as needed.
 
 2. run script to convert to mulyi-class dataset format:
 
 ```shell
-python preprocess_dataset.py -d /data/save_data_path
+python preprocess_dataset.py --config_path path/unet/*.yaml  --data_path /data/save_data_path
 ```
 
 ## [Environment Requirements](#contents)
@@ -113,8 +114,8 @@ python preprocess_dataset.py -d /data/save_data_path
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -471,7 +472,7 @@ The above python command will run in the background. You can view the results th
 ### Inference
 
 If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you
-can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following
+can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html). Following
 the steps below, this is a simple example:
 
 #### Running on Ascend 310
@@ -481,7 +482,7 @@ Export MindIR on local
 Before exporting, you need to modify the parameter in the configuration — checkpoint_file_path and batch_ Size . checkpoint_ file_ Path is the CKPT file path, batch_ Size is set to 1.
 
 ```shell
-python export.py --config_path=[CONFIG_PATH]
+python export.py --config_path=[CONFIG_PATH] --checkpoint_file_path=[model_ckpt_path] --file_name=[air_model_name] --file_format=AIR
 ```
 
 The checkpoint_file_path parameter is required,
@@ -524,6 +525,40 @@ Inference result is saved in current path, you can find result in acc.log file.
 
 ```text
 Cross valid dice coeff is: 0.9054352151297033
+```
+
+##### [Post Training Quantization](#contents)
+
+Relative executing script files reside in the directory "ascend310_quant_infer". Please implement following steps sequentially to complete post quantization.
+Current quantization project bases on ISBI dataset.
+
+1. Generate data of .bin format required for AIR model inference at Ascend310 platform.
+
+```shell
+python export_bin.py --config_path [YMAL CONFIG PATH] --data_path [DATA DIR] --result_path [RESULT PATH]
+```
+
+2. Export quantized AIR model.
+
+Post quantization of model requires special toolkits for exporting quantized AIR model. Please refer to [official website](https://www.hiascend.com/software/cann/community).
+
+```shell
+python post_quant.py --config_path [YMAL CONFIG PATH] --data_path [DATASET PATH] --checkpoint_file_path [CKPT_PATH]
+```
+
+The quantized AIR file will be stored as "./results/unet_quant.air".
+
+3. Implement inference at Ascend310 platform.
+
+```shell
+# Ascend310 quant inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH]
+```
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+Cross valid dice coeff is: 0.9139793866877975
 ```
 
 #### Continue Training on the Pretrained Model

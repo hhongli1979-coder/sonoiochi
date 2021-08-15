@@ -51,7 +51,7 @@
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "load_mindir/load_model.h"
-#include "pipeline/jit/prim_bprop_optimizer.h"
+#include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/crypto.h"
 
@@ -136,32 +136,14 @@ bool CheckArgValid(const py::handle &arg) {
          (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
 }
 
-void CheckArgsValid(const py::tuple &args) {
-  for (size_t i = 0; i < args.size(); i++) {
-    if (!CheckArgValid(args[i])) {
-      MS_EXCEPTION(TypeError)
-        << "The inputs types of the outermost network support bool, int, float, tensor, "
-           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
-           "and tuple or list containing only these types, and dict whose values are these types, but got "
-        << i << "th arg is " << py::str(args[i]);
-    }
-  }
-}
-
 std::string GetCompileExceptionInfo() {
   std::ostringstream oss;
-  trace::TraceGraphEval();
-  trace::GetEvalStackInfo(oss);
-  if (oss.str().empty()) {
-    DebugInfoPtr debug_info = TraceManager::GetParseOrResolveDebugInfo();
-    if (debug_info != nullptr) {
-      oss << "\n\n# " << trace::GetDebugInfo(debug_info);
-    }
-  }
+  trace::GetTraceStackInfo(oss);
   return oss.str();
 }
 
 void SetGpuLoopSink(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
   auto func_graph = resource->func_graph();
   if (func_graph != nullptr && func_graph->manager() != nullptr) {
     auto manager = func_graph->manager();
@@ -224,7 +206,8 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   ChangeFileMode(realpath.value(), S_IRWXU);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
-    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!";
+    MS_LOG(EXCEPTION) << "Open cache file '" << realpath.value() << "' failed!"
+                      << " Errno:" << errno << " ErrInfo:" << strerror(errno);
   }
   FuncGraphPtr fg = resource->func_graph();
   mind_ir::ModelProto fg_model = GetBinaryProto(fg, true);
@@ -235,6 +218,18 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
 }  // namespace
+
+void CheckArgsValid(const py::tuple &args) {
+  for (size_t i = 0; i < args.size(); i++) {
+    if (!CheckArgValid(args[i])) {
+      MS_EXCEPTION(TypeError)
+        << "The inputs types of the outermost network support bool, int, float, tensor, "
+           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
+           "and tuple or list containing only these types, and dict whose values are these types, but got "
+        << i << "th arg is " << py::str(args[i]);
+    }
+  }
+}
 
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults) {
   MS_LOG(DEBUG) << "GenerateKey args size:" << defaults.size();
@@ -449,9 +444,6 @@ void ExecutorPy::DelNetRes(const std::string &id) {
 
 void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ClearAll();
-#endif
   executor_ = nullptr;
 }
 
@@ -462,13 +454,17 @@ ExecutorPy::~ExecutorPy() {
 
 void ExecutorPy::GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
                                std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table) {
+  MS_EXCEPTION_IF_NULL(root_node);
+  MS_EXCEPTION_IF_NULL(fake_quant_table);
   std::string weight_name;
   auto x = root_node->input(1);
   MS_EXCEPTION_IF_NULL(x);
   if (IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
     weight_name = weight_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>()->name();
   } else {
-    weight_name = weight_node->cast<ParameterPtr>()->name();
+    auto para = weight_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(para);
+    weight_name = para->name();
   }
   // find the fakequant from input
   int64_t count = 0;
@@ -511,9 +507,12 @@ void ExecutorPy::GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weig
   if (IsPrimitiveCNode(fakequant_min_node, prim::kPrimLoad)) {
     fakequant_min_node_name = fakequant_min_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>()->name();
   } else {
-    fakequant_min_node_name = fakequant_min_node->cast<ParameterPtr>()->name();
+    auto param = fakequant_min_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+    fakequant_min_node_name = param->name();
   }
   auto quant_op_value = cnode->input(0)->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(quant_op_value);
   if (!quant_op_value->isa<PrimitivePy>()) {
     return;
   }
@@ -612,6 +611,7 @@ bool IsPhaseTrain(const std::string &phase_s) {
 }
 
 std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::string &phase_s, bool use_vm) {
+  MS_EXCEPTION_IF_NULL(resource);
   bool is_air = IsPhaseExportAir(phase_s);
 
   std::string backend = MsContext::GetInstance()->backend_policy();
@@ -708,6 +708,7 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   SaveCompiledGraph(phase_s);
 
   opt::python_pass::PyPassManager::GetInstance()->ClearPipelineRes();
+  abstract::AnalysisContext::ClearContext();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
   resource->Clean();
@@ -846,7 +847,7 @@ void Pipeline::Run(const std::string &phase_s) {
             if (i == actions_.size()) {
               dump_params.dump_mode = static_cast<int>(kWholeStack);
             }
-            mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph_clone, dump_params, ".ir");
+            (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph_clone, dump_params, ".ir");
           } else {
             MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
           }
@@ -1132,6 +1133,9 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   app_init->set_abstract(abstract_none);
   // Before the graph compiling, need reset the iter num.
   ConfigManager::GetInstance().ResetIterNum();
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ResetRecorder();
+#endif
 
   compile::SetMindRTEnable();
   auto backend = compile::CreateBackend();
@@ -1233,7 +1237,15 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
                         const std::string &dec_mode) {
-  return mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+  auto func_graph =
+    mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    DumpIR("load.ir", func_graph);
+  }
+  return func_graph;
 }
 
 void ReleaseGeTsd() {
@@ -1293,15 +1305,22 @@ void ClearResAtexit() {
     MS_LOG(INFO) << "Start finalizing worker.";
     const std::string &server_mode = ps::PSContext::instance()->server_mode();
     if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid)) {
-      ps::worker::FLWorker::GetInstance().Finalize();
+      fl::worker::FLWorker::GetInstance().Finalize();
     } else {
       ps::Worker::GetInstance().Finalize();
     }
   }
 #endif
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ResetRecorder();
+#endif
+  session::ExecutorManager::Instance().Clear();
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  runtime::GraphScheduler::GetInstance().Clear();
+  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   ad::g_k_prims.clear();
   ad::ClearKPynativeCellStaticRes();
-  PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
+  ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
 
   abstract::ClearPrimEvaluatorMap();
   pipeline::GetMethodMap().clear();
@@ -1316,16 +1335,10 @@ void ClearResAtexit() {
 #else
   ConfigManager::GetInstance().ResetIterNum();
 #endif
-  session::ExecutorManager::Instance().Clear();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
-
-  // Clear the resource of mindRT.
-  runtime::GraphScheduler::GetInstance().Clear();
-  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
-
   ReleaseGeTsd();
   parse::python_adapter::ResetPythonScope();
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
+  abstract::AnalysisContext::ClearContext();
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
@@ -1338,7 +1351,7 @@ void ClearResAtexit() {
   trace::ClearTraceStack();
 }
 
-py::bytes PyEncrypt(char *plain_data, const size_t plain_len, char *key, const size_t key_len, std::string enc_mode) {
+py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {
   size_t encrypt_len;
   auto encrypt_data = mindspore::Encrypt(&encrypt_len, reinterpret_cast<Byte *>(plain_data), plain_len,
                                          reinterpret_cast<Byte *>(key), key_len, enc_mode);
@@ -1349,7 +1362,7 @@ py::bytes PyEncrypt(char *plain_data, const size_t plain_len, char *key, const s
   return py_encrypt_data;
 }
 
-py::bytes PyDecrypt(std::string encrypt_data_path, char *key, const size_t key_len, std::string dec_mode) {
+py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len, const std::string &dec_mode) {
   size_t decrypt_len;
   auto decrypt_data =
     mindspore::Decrypt(&decrypt_len, encrypt_data_path, reinterpret_cast<Byte *>(key), key_len, dec_mode);

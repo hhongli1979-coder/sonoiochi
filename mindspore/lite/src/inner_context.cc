@@ -26,10 +26,15 @@
 #endif
 
 namespace mindspore::lite {
+namespace {
+constexpr int kDefaultParallelNum = 2;
+}  // namespace
+
 InnerContext::InnerContext(const Context *context) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
   this->enable_parallel_ = context->enable_parallel_;
+  this->affinity_core_list_ = context->affinity_core_list_;
   SetContextDevice(context);
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
   CpuInfo cpu_info;
@@ -66,17 +71,22 @@ int InnerContext::Init() {
     return RET_NOT_SUPPORT;
   }
   if (this->thread_pool_ == nullptr && this->IsCpuEnabled()) {
-    int actor_parallel_thread = this->enable_parallel_ ? 2 : 1;
-    thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, kThreadSpin);
-    if (thread_pool_ == nullptr) {
-      MS_LOG(ERROR) << "Create ThreadPool failed";
-      return RET_NULL_PTR;
-    }
+    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
+
     if (this->affinity_core_list_.empty()) {
-      thread_pool_->SetCpuAffinity(
-        static_cast<BindMode>(this->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_));
+      auto bind_mode = static_cast<BindMode>(this->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_);
+      thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
+      if (thread_pool_ == nullptr) {
+        MS_LOG(ERROR) << "Create ThreadPool failed";
+        return RET_NULL_PTR;
+      }
     } else {
-      thread_pool_->SetCpuAffinity(this->affinity_core_list_);
+      thread_pool_ =
+        ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, this->affinity_core_list_);
+      if (thread_pool_ == nullptr) {
+        MS_LOG(ERROR) << "Create ThreadPool failed";
+        return RET_NULL_PTR;
+      }
     }
   }
   if (this->allocator == nullptr) {
@@ -110,7 +120,6 @@ int InnerContext::Init() {
 
 InnerContext::~InnerContext() {
   if (this->thread_pool_ != nullptr) {
-    thread_pool_->SetCpuAffinity(static_cast<BindMode>(NO_BIND));
     delete thread_pool_;
     this->thread_pool_ = nullptr;
   }
@@ -121,7 +130,7 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "Device list is empty.";
     return RET_NOT_SUPPORT;
   }
-  if (this->device_list_.size() > 2) {
+  if (this->device_list_.size() > kMaxDeviceNums) {
     MS_LOG(ERROR) << "Not support device list more than 2.";
     return RET_NOT_SUPPORT;
   }

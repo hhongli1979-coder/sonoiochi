@@ -37,7 +37,11 @@ int AddNLaunch(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 }  // namespace
 
-int AddNCPUKernel::Init() { return RET_OK; }
+int AddNCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  return RET_OK;
+}
 
 int AddNCPUKernel::ReSize() { return RET_OK; }
 
@@ -58,6 +62,9 @@ int AddNCPUKernel::Run() {
   auto input0_data = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
   auto input1_data = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
   auto output_data = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  MS_ASSERT(input0_data != nullptr);
+  MS_ASSERT(input1_data != nullptr);
+  MS_ASSERT(output_data != nullptr);
   if (static_cast<int>(elements_num_) < op_parameter_->thread_num_) {
     if (in_tensors_[0]->shape() == in_tensors_[1]->shape()) {
       ElementAdd(input0_data, input1_data, output_data, elements_num_);
@@ -88,7 +95,7 @@ int AddNCPUKernel::Run() {
   in1_addr_ = input0_data;
   in2_addr_ = input1_data;
   out_addr_ = output_data;
-  auto ret = ParallelLaunch(this->context_, AddNLaunch, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, AddNLaunch, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "addn launch fail!ret: " << ret;
     return RET_ERROR;
@@ -96,7 +103,7 @@ int AddNCPUKernel::Run() {
   for (size_t i = 2; i < in_tensors_.size(); ++i) {
     in1_addr_ = reinterpret_cast<float *>(in_tensors_[i]->MutableData());
     in2_addr_ = output_data;
-    ret = ParallelLaunch(this->context_, AddNLaunch, this, op_parameter_->thread_num_);
+    ret = ParallelLaunch(this->ms_context_, AddNLaunch, this, op_parameter_->thread_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "addn launch fail!ret: " << ret << ", input index: " << i;
       return RET_ERROR;

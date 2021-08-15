@@ -77,7 +77,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // enable debugger
   // send graph and wait for command
   // do nothing if graph is set already
-  void PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum = 1);
+  void PreExecute(const KernelGraphPtr &graph_ptr);
 
   // analyze tensors and wait for command
   // don't need a graph_ptr because it is saved during pre_execute
@@ -132,8 +132,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   int32_t step_num() const;
 
-  void SetStreamTaskToOpnameMap(const std::map<std::pair<uint32_t, uint32_t>, std::string> &mapping);
-
   // check if any feature that uses the debugger backend is enabled
   bool DebuggerBackendEnabled() const;
 
@@ -163,7 +161,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void SetGraphPtr(const KernelGraphPtr &graph_ptr) { graph_ptr_ = graph_ptr; }
 
-  std::list<KernelGraphPtr> GetGraphPtrList() const { return graph_ptr_list_; }
+  const KernelGraphPtr GetGraphPtr() const { return graph_ptr_; }
+
+  const std::list<KernelGraphPtr> GetGraphPtrList() const { return graph_ptr_list_; }
 
   bool TensorExistsInCurrent(const std::string &tensor_name);
 
@@ -178,8 +178,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // instantiate class members
   // read env variable for grpc client
   void EnableDebugger();
-
-  void SetOpOverflowBinPath(uint32_t graph_id);
 
   // check if debugger enabled
   bool CheckDebuggerEnabled() const;
@@ -196,6 +194,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   // serialize graph and get proto
   GraphProto GetGraphProto(const KernelGraphPtr &graph_ptr) const;
+
+  // send heartbeat message to UI once per 30 second by default
+  void SendHeartbeat(int32_t period);
 
   // send graph and enter command wait loop
   void SendGraphAndSuspend(const GraphProto &graph_proto);
@@ -234,9 +235,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // send watchpoints that hit
   void SendWatchpoints(const std::list<WatchpointHit> &points);
 
-  // Find if any operation overflow happened and return their names
-  std::vector<std::string> CheckOpOverflow();
-
   // Check if the port is valid
   bool CheckPort(const std::string &port) const;
 
@@ -249,6 +247,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   std::unique_ptr<GrpcClient> grpc_client_;
   std::unique_ptr<DebugServices> debug_services_;
+  std::unique_ptr<std::thread> heartbeat_thread_;
   KernelGraphPtr graph_ptr_;
   uint32_t device_id_;
   std::string device_target_;
@@ -262,10 +261,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   bool is_dataset_graph_;
   bool partial_memory_;
   std::mutex access_lock_;
-  std::map<std::pair<uint32_t, uint32_t>, std::string> stream_task_to_opname_;
-  std::map<uint32_t, std::vector<std::string>> overflow_ops_;
-  double last_overflow_bin_;
-  std::map<uint32_t, std::string> overflow_bin_path_;
   // flag to keep track of the very first suspension of debugger
   bool initial_suspend_;
 
@@ -304,7 +299,5 @@ ProtoVector<TensorProto> GetTensors(const EventReply &reply);
 bool GetMiVersionMatched(const EventReply &reply);
 // get the full name of a tensor, which is the name used in TensorLoader
 std::string GetTensorFullName(const TensorProto &tensor);
-
-uint64_t BytestoUInt64(const std::vector<char> &buffer);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_

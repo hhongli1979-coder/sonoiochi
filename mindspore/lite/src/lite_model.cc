@@ -37,7 +37,10 @@ int LiteModel::ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *ds
     return RET_ERROR;
   }
   auto primitive = node->primitive_;
-  MS_ASSERT(primitive != nullptr);
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr.";
+    return RET_ERROR;
+  }
   auto prim = reinterpret_cast<const schema::v0::Primitive *>(primitive);
   int primitive_type = prim->value_type();
   auto creator = CompatRegistry::GetInstance()->GetTransferAttrFunc(SCHEMA_VERSION::SCHEMA_V0, primitive_type);
@@ -278,10 +281,6 @@ bool LiteModel::ModelVerify() const {
       MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
       return false;
     }
-    if (tensor->format() != schema::Format_NHWC) {
-      MS_LOG(ERROR) << "Graph input tensor should be NHWC";
-      return false;
-    }
   }
 
   if (std::any_of(this->output_indices_.begin(), this->output_indices_.end(),
@@ -431,7 +430,7 @@ Model *Model::Import(const char *filename) {
   if (buf == nullptr) {
     return nullptr;
   }
-  return ImportFromBuffer(buf, size, false);
+  return ImportFromBuffer(buf, size, true);
 }
 
 int Model::Export(Model *model, char *buffer, size_t *len) {
@@ -477,7 +476,10 @@ int Model::Export(Model *model, const char *filename) {
   ofs.seekp(0, std::ios::beg);
   ofs.write(liteModel->buf, liteModel->buf_size_);
   ofs.close();
+#ifdef SUPPORT_MSVC
+  return RET_OK;
+#else
   return chmod(filename, S_IRUSR);
+#endif
 }
-
 }  // namespace mindspore::lite

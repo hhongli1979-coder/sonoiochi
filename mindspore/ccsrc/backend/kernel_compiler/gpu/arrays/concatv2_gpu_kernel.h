@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,11 +43,20 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    if (input_num_ == 0) {
+      return true;
+    }
+
     T *output = GetDeviceAddress<T>(outputs, 0);
     T **inputs_device = GetDeviceAddress<T *>(workspace, 0);
     int *len_axis_device = GetDeviceAddress<int>(workspace, 1);
+    int current_dim = 0;
     for (size_t i = 0; i < inputs.size(); i++) {
-      inputs_host_[i] = GetDeviceAddress<T>(inputs, i);
+      T *input = GetPossiblyNullDeviceAddress<T>(inputs, i);
+      if (input != nullptr) {
+        inputs_host_[current_dim] = input;
+        current_dim++;
+      }
     }
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                cudaMemcpyAsync(inputs_device, inputs_host_.get(), sizeof(T *) * input_num_,
@@ -66,10 +75,15 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
     if (!CheckParam(kernel_node)) {
       return false;
     }
+    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    int dims = SizeToInt(input_shape.size());
     axis_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
+    if (axis_ < -dims || axis_ >= dims) {
+      MS_LOG(ERROR) << "axis must be in the range [-rank, rank)";
+      return false;
+    }
     if (axis_ < 0) {
-      auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-      axis_ += SizeToInt(input_shape.size());
+      axis_ += dims;
     }
     auto origin_data_format = AnfAlgo::GetOriginDataFormat(kernel_node);
     auto input_format = AnfAlgo::GetInputFormat(kernel_node, 0);
@@ -78,14 +92,21 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
     input_num_ = SizeToInt(AnfAlgo::GetInputTensorNum(kernel_node));
     inputs_host_ = std::make_unique<T *[]>(input_num_);
     len_axis_ = std::make_unique<int[]>(input_num_);
+    int current_dim = 0;
     for (int i = 0; i < input_num_; i++) {
       size_t input_size = 1;
       auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
       for (size_t j = 0; j < input_shape.size(); j++) {
         input_size *= input_shape[j];
       }
-      input_size_list_.push_back(input_size * sizeof(T));
-      len_axis_[i] = SizeToInt(input_shape[axis_]);
+
+      if (input_size == 0) {
+        input_num_--;
+      } else {
+        input_size_list_.push_back(input_size * sizeof(T));
+        len_axis_[current_dim] = SizeToInt(input_shape[axis_]);
+        current_dim++;
+      }
     }
     workspace_size_list_.push_back(sizeof(T *) * input_num_);
     workspace_size_list_.push_back(sizeof(int) * input_num_);

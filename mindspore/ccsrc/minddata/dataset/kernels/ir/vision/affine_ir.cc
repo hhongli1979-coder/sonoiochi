@@ -23,9 +23,7 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 AffineOperation::AffineOperation(float_t degrees, const std::vector<float> &translation, float scale,
                                  const std::vector<float> &shear, InterpolationMode interpolation,
                                  const std::vector<uint8_t> &fill_value)
@@ -42,7 +40,8 @@ std::string AffineOperation::Name() const { return kAffineOperation; }
 
 Status AffineOperation::ValidateParams() {
   // Translate
-  if (translation_.size() != 2) {
+  constexpr size_t kExpectedTranslationSize = 2;
+  if (translation_.size() != kExpectedTranslationSize) {
     std::string err_msg =
       "Affine: translate expecting size 2, got: translation.size() = " + std::to_string(translation_.size());
     MS_LOG(ERROR) << err_msg;
@@ -52,7 +51,8 @@ Status AffineOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateScalar("Affine", "translate", translation_[1], {-1, 1}, false, false));
 
   // Shear
-  if (shear_.size() != 2) {
+  constexpr size_t kExpectedShearSize = 2;
+  if (shear_.size() != kExpectedShearSize) {
     std::string err_msg = "Affine: shear_ranges expecting size 2, got: shear.size() = " + std::to_string(shear_.size());
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
@@ -78,6 +78,23 @@ Status AffineOperation::to_json(nlohmann::json *out_json) {
   args["resample"] = interpolation_;
   args["fill_value"] = fill_value_;
   *out_json = args;
+  return Status::OK();
+}
+
+Status AffineOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("degrees") != op_params.end(), "Failed to find degrees");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("translate") != op_params.end(), "Failed to find translate");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("scale") != op_params.end(), "Failed to find scale");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("shear") != op_params.end(), "Failed to find shear");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("resample") != op_params.end(), "Failed to find resample");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("fill_value") != op_params.end(), "Failed to find fill_value");
+  float_t degrees = op_params["degrees"];
+  std::vector<float> translation = op_params["translate"];
+  float scale = op_params["scale"];
+  std::vector<float> shear = op_params["shear"];
+  InterpolationMode interpolation = static_cast<InterpolationMode>(op_params["resample"]);
+  std::vector<uint8_t> fill_value = op_params["fill_value"];
+  *operation = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear, interpolation, fill_value);
   return Status::OK();
 }
 

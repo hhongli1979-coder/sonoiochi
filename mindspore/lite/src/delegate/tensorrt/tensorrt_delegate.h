@@ -18,20 +18,22 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "include/delegate.h"
+#include <memory>
+#include "include/api/delegate.h"
 #include "src/delegate/tensorrt/tensorrt_subgraph.h"
-#include "include/kernel.h"
+#include "include/api/kernel.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
+#include "include/api/context.h"
 
 namespace mindspore::lite {
 typedef TensorRTOp *(*TensorRTGetOp)(const schema::Primitive *primitive,
-                                     const std::vector<tensor::MSTensor *> &in_tensors,
-                                     const std::vector<tensor::MSTensor *> &out_tensors, const std::string &name);
+                                     const std::vector<mindspore::MSTensor> &in_tensors,
+                                     const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name);
 
 class TensorRTDelegate : public Delegate {
  public:
-  TensorRTDelegate() = default;
+  explicit TensorRTDelegate(mindspore::Context *context) : context_(context) {}
 
   ~TensorRTDelegate() override = default;
 
@@ -46,6 +48,10 @@ class TensorRTDelegate : public Delegate {
                                         KernelIter end);
 
   std::map<schema::PrimitiveType, TensorRTGetOp> op_func_lists_;
+
+  mindspore::Context *context_;
+
+  std::shared_ptr<GPUDeviceInfo> device_info_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_DELEGATE_

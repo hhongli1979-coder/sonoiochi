@@ -27,6 +27,8 @@ using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 int TransposeCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -51,6 +53,10 @@ int TransposeCPUKernel::ReSize() {
     MS_ASSERT(in_tensors_.size() == 2);
     auto perm_tensor = in_tensors_.at(1);
     perm_data = reinterpret_cast<int *>(perm_tensor->data_c());
+  }
+  if (param_->num_axes_ > MAX_TRANSPOSE_DIM_SIZE) {
+    MS_LOG(ERROR) << "num_axes_ is large than MAX_TRANSPOSE_DIM_SIZE.";
+    return RET_ERROR;
   }
   for (int i = 0; i < param_->num_axes_; ++i) {
     param_->perm_[i] = perm_data[i];
@@ -109,7 +115,7 @@ int TransposeCPUKernel::TransposeDimGreaterThan6(int task_id) {
   return RET_OK;
 }
 
-void TransposeCPUKernel::GetNHNCTransposeFunc(lite::Tensor *in_tensor, lite::Tensor *out_tensor) {
+void TransposeCPUKernel::GetNHNCTransposeFunc(const lite::Tensor *in_tensor, const lite::Tensor *out_tensor) {
   if (in_tensor->shape().size() != 4) {
     return;
   }
@@ -167,12 +173,12 @@ int TransposeCPUKernel::Run() {
   }
   GetNHNCTransposeFunc(in_tensor, out_tensor);
   if (NHNCTransposeFunc_ != nullptr) {
-    return ParallelLaunch(this->context_, TransposeImpl, this, op_parameter_->thread_num_);
+    return ParallelLaunch(this->ms_context_, TransposeImpl, this, op_parameter_->thread_num_);
   }
   if (out_tensor->shape().size() <= DIMENSION_6D) {
     return TransposeDim2to6();
   } else {
-    return ParallelLaunch(this->context_, TransposeImpl, this, op_parameter_->thread_num_);
+    return ParallelLaunch(this->ms_context_, TransposeImpl, this, op_parameter_->thread_num_);
   }
 }
 

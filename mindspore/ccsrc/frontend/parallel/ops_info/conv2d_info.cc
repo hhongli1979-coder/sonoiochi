@@ -17,6 +17,7 @@
 #include "frontend/parallel/ops_info/conv2d_info.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "pipeline/jit/resource.h"
 
 namespace mindspore {
@@ -123,55 +125,115 @@ Status Conv2DInfo::GetAttrsBase() {
 
 Status Conv2DInfo::GetAttrs() { return GetAttrsBase(); }
 
+Status Conv2DInfo::CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) {
+  if (outputs_shape_[0][2] % h_strategy != 0) {
+    MS_LOG(ERROR) << name_
+                  << ": Do not support to split h dimension when out_shape of h dimension is not divisible by strategy "
+                     "of h dimension";
+    return FAILED;
+  }
+
+  if (outputs_shape_[0][3] % w_strategy != 0) {
+    MS_LOG(ERROR) << name_
+                  << ": Do not support to split w dimension when out_shape of w dimension is not divisible by strategy "
+                     "of w dimension";
+    return FAILED;
+  }
+
+  return SUCCESS;
+}
+
+Status Conv2DInfo::CheckHWStrategySameMode(int64_t h_strategy, int64_t w_strategy) {
+  int64_t h_slice_shape = inputs_shape_[0][2] / h_strategy;
+  int64_t w_slice_shape = inputs_shape_[0][3] / w_strategy;
+
+  // H dimension
+  if (kernel_size_[0] > stride_[2] && h_strategy > 1) {
+    MS_LOG(ERROR) << name_ << ": The 'same' mode do not support to split H when kernel_size > stride";
+    return FAILED;
+  }
+
+  if (h_strategy > 1 && (kernel_size_[0] <= stride_[2] && h_slice_shape % stride_[2] != 0)) {
+    MS_LOG(ERROR) << name_
+                  << ": The 'same' mode do not support to split H when kernel_size <= stride but slice shape "
+                     "is not divisible by stride ";
+    return FAILED;
+  }
+
+  // W dimension
+  if (w_strategy > 1 && (kernel_size_[1] <= stride_[3] && w_slice_shape % stride_[3] != 0)) {
+    MS_LOG(ERROR) << name_
+                  << ": The 'same' mode do not support to split W when kernel_size <= stride but slice shape "
+                     "is not divisible by stride ";
+    return FAILED;
+  }
+
+  if (w_strategy > 1 && (kernel_size_[1] > stride_[3])) {
+    if (inputs_shape_[0][3] % stride_[3] != 0) {
+      MS_LOG(ERROR) << name_
+                    << ": The 'same' mode do not support to split W when kernel_size > stride but w shape is not "
+                       "divisible by stride";
+      return FAILED;
+    }
+
+    if (w_slice_shape < ((kernel_size_[1] - stride_[3] + 1) / 2)) {
+      MS_LOG(ERROR) << name_
+                    << ": The 'same' mode do not support to split W when kernel_size > stride but w slice shape is "
+                       "smaller than (k - s + 1) / 2";
+      return FAILED;
+    }
+
+    if (kernel_size_[1] - stride_[3] == 1) {
+      MS_LOG(ERROR) << name_ << ": The 'same' mode do not support to split W when kernel_size > stride but k - s == 1";
+      return FAILED;
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status Conv2DInfo::CheckHWStrategyValidMode(int64_t h_strategy, int64_t w_strategy) {
+  int64_t h_slice_shape = inputs_shape_[0][2] / h_strategy;
+  int64_t w_slice_shape = inputs_shape_[0][3] / w_strategy;
+
+  if ((kernel_size_[0] > stride_[2] && h_strategy > 1) || (kernel_size_[1] > stride_[3] && w_strategy > 1)) {
+    MS_LOG(ERROR) << name_ << ": The 'valid' mode do not support to split H or W when kernel_size > stride";
+    return FAILED;
+  }
+
+  if (kernel_size_[0] <= stride_[2] && h_slice_shape % stride_[2] != 0) {
+    MS_LOG(ERROR) << name_
+                  << ": The 'valid' mode do not support to split H when kernel_size <= stride but slice shape is "
+                     "not divisible by stride ";
+    return FAILED;
+  }
+
+  if (kernel_size_[1] <= stride_[3] && w_slice_shape % stride_[3] != 0) {
+    MS_LOG(ERROR) << name_
+                  << ": The 'valid' mode do not support to split W when kernel_size <= stride but slice shape is "
+                     "not divisible by stride ";
+    return FAILED;
+  }
+
+  return SUCCESS;
+}
+
 Status Conv2DInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) {
+  if (CheckHWStrategyBase(h_strategy, w_strategy) != SUCCESS) {
+    return FAILED;
+  }
+
   if (pad_mode_ == 0) {  // 'pad' mode
     MS_LOG(ERROR) << name_ << ": The 'pad' mode do not support to split H or W";
     return FAILED;
   }
 
   if (pad_mode_ == 1) {  // 'same' mode
-    if ((kernel_size_[0] > stride_[2] || kernel_size_[1] > stride_[3]) && h_strategy > 1) {
-      MS_LOG(ERROR) << name_ << ": The 'same' mode do not support to split H when kernel_size > stride";
-      return FAILED;
-    }
-
-    if (kernel_size_[0] <= stride_[2] || kernel_size_[1] <= stride_[3]) {
-      int64_t h_slice_shape = inputs_shape_[0][2] / h_strategy;
-      int64_t w_slice_shape = inputs_shape_[0][3] / w_strategy;
-      if (h_slice_shape % stride_[2] != 0 || w_slice_shape % stride_[3] != 0) {
-        MS_LOG(ERROR) << name_
-                      << ": The 'same' mode do not support to split H or W when kernel_size <= stride but slice shape "
-                         "is not divisible by stride ";
-        return FAILED;
-      }
-    }
+    return CheckHWStrategySameMode(h_strategy, w_strategy);
   }
 
   if (pad_mode_ == 2) {  // 'valid' mode
-    if ((kernel_size_[0] > stride_[2] && h_strategy > 1) || (kernel_size_[1] > stride_[3] && w_strategy > 1)) {
-      MS_LOG(ERROR) << name_ << ": The 'valid' mode do not support to split H or W when kernel_size > stride";
-      return FAILED;
-    }
-
-    if (kernel_size_[0] <= stride_[2]) {
-      int64_t h_slice_shape = inputs_shape_[0][2] / h_strategy;
-      if (h_slice_shape % stride_[2] != 0) {
-        MS_LOG(ERROR) << name_
-                      << ": The 'valid' mode do not support to split H when kernel_size <= stride but slice shape is "
-                         "not divisible by stride ";
-        return FAILED;
-      }
-    }
-
-    if (kernel_size_[1] <= stride_[3]) {
-      int64_t w_slice_shape = inputs_shape_[0][3] / w_strategy;
-      if (w_slice_shape % stride_[3] != 0) {
-        MS_LOG(ERROR) << name_
-                      << ": The 'valid' mode do not support to split W when kernel_size <= stride but slice shape is "
-                         "not divisible by stride ";
-        return FAILED;
-      }
-    }
+    return CheckHWStrategyValidMode(h_strategy, w_strategy);
   }
 
   return SUCCESS;
@@ -207,9 +269,10 @@ Status Conv2DInfo::CheckStrategyBase(const StrategyPtr &strategy) {
 
   if (weight_strategy[0] > 1) {
     out_channel_shard_ = true;
-    new_out_channel_ = out_channel_ / weight_strategy[1];
+    new_out_channel_ = out_channel_ / weight_strategy[0];
   } else {
     out_channel_shard_ = false;
+    new_out_channel_ = out_channel_;
   }
 
   return SUCCESS;
@@ -262,11 +325,15 @@ Status Conv2DInfo::InferDevMatrixShape() {
 }
 
 Status Conv2DInfo::InferRankBias() {
+  // the Conv2D operator:
   // the origin dev_matrix is [n, i, h, w, o]
   // if repeated calculation and repeated num in the left of dev matrix, the dev_matrix is [repeated_num, n, i, h, w, o]
   // if repeated calculation and repeated num in the right of dev matrix, the dev_matrix is [n, i, h, w, o,
-  // repeated_num] the rank_bias_ is the position of the current rank in the w dimension of the dev_matrix(have not
-  // split h dimension)
+  // repeated_num]
+  //
+  // the Conv2DBackpropInput's origin dev_matrix is [n, o, h, w, i], w dimension's relative position is the same as
+  // Conv2D, the rank_bias_ is the position of the current rank in the w dimension of the dev_matrix(have not split h
+  // dimension)
   if (!need_exchange_overlap_) {
     MS_LOG(INFO) << name_ << ": No need to infer rank bias";
     return SUCCESS;
@@ -308,16 +375,26 @@ Status Conv2DInfo::InferRankBias() {
   if (it == group_devices.begin()) {
     left_rank_bias_ = -1;
     right_rank_bias_ = rank_bias_ + 1;
+
+    left_rank_id_ = -1;
+    right_rank_id_ = *(it + 1);
   } else if (it == group_devices.end() - 1) {
     left_rank_bias_ = rank_bias_ - 1;
     right_rank_bias_ = -1;
+
+    left_rank_id_ = *(it - 1);
+    right_rank_id_ = -1;
   } else {
     left_rank_bias_ = rank_bias_ - 1;
     right_rank_bias_ = rank_bias_ + 1;
+
+    left_rank_id_ = *(it - 1);
+    right_rank_id_ = *(it + 1);
   }
   MS_LOG(INFO) << name_ << ": The current rank is " << rank << ", the device list of w dimension is " << group_devices
                << ", the rank bias is " << rank_bias_ << ", the left rank bias is " << left_rank_bias_
-               << ", the right rank bias is " << right_rank_bias_;
+               << ", the right rank bias is " << right_rank_bias_ << ", the left rank id is " << left_rank_id_
+               << ", the right rank id is " << right_rank_id_;
   return SUCCESS;
 }
 
@@ -424,44 +501,68 @@ Status Conv2DInfo::InferForwardCommunication() {
   return SUCCESS;
 }
 
-void Conv2DInfo::InferNewOperatorAttrs() {
-  // send/recv flag and new_pad_list
+void Conv2DInfo::InferNewPadList() {
   new_pad_list_ = pad_list_;
+  if (rank_bias_ == 0) {                                  // the first rank
+    new_pad_list_[3] = 0;                                 // no need the right pad
+  } else if (rank_bias_ == w_dimension_shard_num_ - 1) {  // the last rank
+    new_pad_list_[2] = 0;                                 // no need the left pad
+  } else {                                                // the middle rank
+    new_pad_list_[2] = 0;                                 // no need the left pad
+    new_pad_list_[3] = 0;                                 // no need the right pad
+  }
+  MS_LOG(INFO) << name_ << ": the new pad list is " << new_pad_list_;
+}
+
+void Conv2DInfo::InferSendRecvFlag() {
   if (rank_bias_ == 0) {  // the first rank
     left_need_send_ = false;
     left_need_recv_ = false;
     right_need_send_ = (right_rank_overlap_left_size_ > 0);
-    right_need_recv_ = (overlap_right_size_ > 0);
-    new_pad_list_[3] = 0;                                 // no need the right pad
+    right_need_recv_ = (overlap_right_size_ > 0);         // no need the right pad
   } else if (rank_bias_ == w_dimension_shard_num_ - 1) {  // the last rank
     left_need_send_ = (left_rank_overlap_right_size_ > 0);
     left_need_recv_ = (overlap_left_size_ > 0);
     right_need_send_ = false;
     right_need_recv_ = false;
-    new_pad_list_[2] = 0;  // no need the left pad
-  } else {                 // the middle rank
+  } else {  // the middle rank
     left_need_send_ = (left_rank_overlap_right_size_ > 0);
     left_need_recv_ = (overlap_left_size_ > 0);
     right_need_send_ = (right_rank_overlap_left_size_ > 0);
     right_need_recv_ = (overlap_right_size_ > 0);
-    new_pad_list_[2] = 0;  // no need the left pad
-    new_pad_list_[3] = 0;  // no need the right pad
   }
   MS_LOG(INFO) << name_ << ": The left need send is " << left_need_send_ << ", the left need recv is "
                << left_need_recv_ << ", the right need send is " << right_need_send_ << ", the right need recv is "
-               << right_need_recv_ << ", the new pad list is " << new_pad_list_;
+               << right_need_recv_;
 
-  // the exchange rank ids
-  if (left_need_send_ || left_need_recv_) {
-    exchange_rank_ids_.push_back(left_rank_bias_);
+  if (left_need_send_) {
+    if (left_rank_overlap_right_size_ > input_slice_shape_[3]) {
+      MS_LOG(EXCEPTION) << name_ << ": Do not support left overlap size(" << left_rank_overlap_right_size_
+                        << ") larger than slice shape in w dimension(" << input_slice_shape_[3] << ")";
+    }
+    send_rank_ids_.push_back(left_rank_id_);
   }
 
-  if (right_need_send_ || right_need_recv_) {
-    exchange_rank_ids_.push_back(right_rank_bias_);
+  if (right_need_send_) {
+    if (right_rank_overlap_left_size_ > input_slice_shape_[3]) {
+      MS_LOG(EXCEPTION) << name_ << ": Do not support left overlap size(" << right_rank_overlap_left_size_
+                        << ") larger than slice shape in w dimension(" << input_slice_shape_[3] << ")";
+    }
+    send_rank_ids_.push_back(right_rank_id_);
   }
-  MS_LOG(INFO) << name_ << ": The exchange rank ids is " << exchange_rank_ids_;
 
-  // the recv reshapes
+  if (left_need_recv_) {
+    recv_rank_ids_.push_back(left_rank_id_);
+  }
+
+  if (right_need_recv_) {
+    recv_rank_ids_.push_back(right_rank_id_);
+  }
+
+  MS_LOG(INFO) << name_ << ": The send rank ids is " << send_rank_ids_ << ", the recv rank ids is " << recv_rank_ids_;
+}
+
+void Conv2DInfo::InferOverlapShapes() {
   if (left_need_recv_) {
     Shape left_recv_shape = input_slice_shape_;
     left_recv_shape[3] = overlap_left_size_;
@@ -473,9 +574,22 @@ void Conv2DInfo::InferNewOperatorAttrs() {
     right_recv_shape[3] = overlap_right_size_;
     recv_shapes_.push_back(right_recv_shape);
   }
-  MS_LOG(INFO) << name_ << ": the recv shapes is " << recv_shapes_;
 
-  // the begin, end and strides of StridedSlice
+  if (left_need_send_) {
+    Shape left_send_shape = input_slice_shape_;
+    left_send_shape[3] = left_rank_overlap_right_size_;
+    send_shapes_.push_back(left_send_shape);
+  }
+
+  if (right_need_send_) {
+    Shape right_send_shape = input_slice_shape_;
+    right_send_shape[3] = right_rank_overlap_left_size_;
+    send_shapes_.push_back(right_send_shape);
+  }
+  MS_LOG(INFO) << name_ << ": the recv shapes is " << recv_shapes_ << ", the send shapes is " << send_shapes_;
+}
+
+void Conv2DInfo::InferStridedSliceAttrs() {
   if (left_need_send_) {
     left_strided_slice_begin_ = {0, 0, 0, 0};
     left_strided_slice_end_ = input_slice_shape_;
@@ -493,6 +607,171 @@ void Conv2DInfo::InferNewOperatorAttrs() {
     MS_LOG(INFO) << name_ << ": The right strided slice begin is " << right_strided_slice_begin_ << ", end is "
                  << right_strided_slice_end_;
   }
+}
+
+void Conv2DInfo::InferNewOperatorAttrs() {
+  InferNewPadList();
+
+  InferSendRecvFlag();
+
+  InferOverlapShapes();
+
+  InferStridedSliceAttrs();
+}
+
+OperatorAttrs Conv2DInfo::CreateNeighborExchangeAttrs(const CNodePtr &cnode) {
+  auto type = cnode->Type();
+  MS_EXCEPTION_IF_NULL(type);
+  auto tensor_type = type->cast<mindspore::TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto dtype = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(dtype);
+  Attr send_ranks = {SEND_RNAK_IDS, MakeValue(send_rank_ids_)};
+  Attr recv_ranks = {RECV_RNAK_IDS, MakeValue(recv_rank_ids_)};
+  Attr send_shapes = {SEND_SHAPES, MakeValue(send_shapes_)};
+  Attr recv_shapes = {RECV_SHAPES, MakeValue(recv_shapes_)};
+  Attr recv_type = {RECV_TYPE, dtype};
+  OperatorAttrs attrs = {send_ranks, recv_ranks, recv_shapes, send_shapes, recv_type};
+  return attrs;
+}
+
+OperatorAttrs Conv2DInfo::CreateConv2DAttrs() {
+  Attr out_channel = {OUT_CHANNEL, MakeValue(new_out_channel_)};
+  Attr kernel_size = {KERNEL_SIZE, MakeValue(kernel_size_)};
+  Attr mode = {MODE, MakeValue(mode_)};
+  Attr pad_mode = {PAD_MODE, MakeValue("pad")};
+  Attr pad = {PAD, MakeValue(new_pad_list_)};
+  Attr stride = {STRIDE, MakeValue(stride_)};
+  Attr dilation = {DILATION, MakeValue(dilation_)};
+  Attr group = {GROUP, MakeValue(group_)};
+  Attr data_format = {DATA_FORMAT, MakeValue(format_)};
+
+  OperatorAttrs attrs;
+  if (name_.find(CONV2D_INFO) != std::string::npos) {
+    attrs = {out_channel, kernel_size, mode, pad_mode, pad, stride, dilation, group, data_format};
+  } else {  // Conv2DTranspose
+    attrs = {out_channel, kernel_size, pad_mode, pad, pad, mode, stride, dilation, group, data_format};
+  }
+
+  return attrs;
+}
+
+std::string Conv2DInfo::ReplaceNodeName() {
+  if (name_.find(CONV2D_INFO) != std::string::npos) {
+    return CONV2D;
+  }
+
+  if (name_.find(CONV2D_BACK_PROP_INPUT_INFO) != std::string::npos) {
+    return CONV2D_BACK_PROP_INPUT;
+  }
+
+  if (name_.find(CONV2D_TRANSPOSE_INFO) != std::string::npos) {
+    return CONV2D_TRANSPOSE;
+  }
+
+  MS_LOG(EXCEPTION) << "Invalid name: " << name_;
+}
+
+AnfNodePtr Conv2DInfo::GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode) {
+  auto conv2d_attrs = CreateConv2DAttrs();
+  auto node_name = ReplaceNodeName();
+
+  // conv2d
+  if (name_.find(CONV2D_INFO) != std::string::npos) {
+    if (cnode->size() < 3) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of cnode is invalid: " << cnode->size();
+    }
+    return gen_g_.PushBack({gen_g_.NewOpInst(node_name, conv2d_attrs), new_input, cnode->input(2)});
+  }
+
+  // conv2dtranspose
+  if (cnode->size() < 4) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of cnode is invalid: " << cnode->size();
+  }
+  return gen_g_.PushBack({gen_g_.NewOpInst(node_name, conv2d_attrs), new_input, cnode->input(2), cnode->input(3)});
+}
+
+Status Conv2DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
+  auto graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+
+  if (gen_g_.Init(cnode) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "GenerateGraph Init failed";
+  }
+
+  if (!left_need_send_ && !right_need_send_) {
+    MS_LOG(EXCEPTION) << name_ << ": Now do not support left no need to send and right no need to send";
+  }
+
+  if (!left_need_recv_ && !right_need_recv_) {
+    MS_LOG(EXCEPTION) << name_ << ": Now do not support left no need to recv and right no need to recv";
+  }
+
+  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes;
+  std::vector<AnfNodePtr> make_tuple_a_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  if (left_need_send_) {
+    auto slice_left_begin = CreateTuple(left_strided_slice_begin_);
+    auto slice_left_end = CreateTuple(left_strided_slice_end_);
+    auto slice_left_strided = CreateTuple(left_strided_slice_strides_);
+    auto slice_left = gen_g_.PushBack({gen_g_.NewOpInst(STRIDED_SLICE), gen_g_.virtual_input_node(), slice_left_begin,
+                                       slice_left_end, slice_left_strided});
+    make_tuple_a_inputs.push_back(slice_left);
+    input_nodes.push_back(std::make_pair(slice_left, 1));
+  }
+  if (right_need_send_) {
+    auto slice_right_begin = CreateTuple(right_strided_slice_begin_);
+    auto slice_right_end = CreateTuple(right_strided_slice_end_);
+    auto slice_right_strided = CreateTuple(right_strided_slice_strides_);
+    auto slice_right = gen_g_.PushBack({gen_g_.NewOpInst(STRIDED_SLICE), gen_g_.virtual_input_node(), slice_right_begin,
+                                        slice_right_end, slice_right_strided});
+    make_tuple_a_inputs.push_back(slice_right);
+    input_nodes.push_back(std::make_pair(slice_right, 1));
+  }
+
+  auto make_tuple_a = graph->NewCNode(make_tuple_a_inputs);
+  auto alltoall_attrs = CreateNeighborExchangeAttrs(cnode);
+  auto alltoall_v = gen_g_.PushBack({gen_g_.NewOpInst(NEIGHBOREXCHANGE, alltoall_attrs), make_tuple_a});
+
+  AnfNodePtr conv2d;
+  Attr concat_axis = {AXIS, MakeValue(-1)};
+  OperatorAttrs concat_attrs = {concat_axis};
+
+  if (left_need_recv_) {
+    std::vector<AnfNodePtr> tuple_getitem_l_inputs = {NewValueNode(prim::kPrimTupleGetItem), alltoall_v,
+                                                      CreatInt64Imm(0)};
+    auto tuple_getitem_l = graph->NewCNode(tuple_getitem_l_inputs);
+    std::vector<AnfNodePtr> make_tuple_l_inputs = {NewValueNode(prim::kPrimMakeTuple), tuple_getitem_l,
+                                                   cnode->input(1)};
+    auto make_tuple_l = graph->NewCNode(make_tuple_l_inputs);
+    auto concat_l = gen_g_.PushBack({gen_g_.NewOpInst(CONCAT, concat_attrs), make_tuple_l});
+
+    if (right_need_recv_) {
+      std::vector<AnfNodePtr> tuple_getitem_r_inputs = {NewValueNode(prim::kPrimTupleGetItem), alltoall_v,
+                                                        CreatInt64Imm(1)};
+      auto tuple_getitem_r = graph->NewCNode(tuple_getitem_r_inputs);
+      std::vector<AnfNodePtr> make_tuple_r_inputs = {NewValueNode(prim::kPrimMakeTuple), concat_l, tuple_getitem_r};
+      auto make_tuple_r = graph->NewCNode(make_tuple_r_inputs);
+      auto concat_r = gen_g_.PushBack({gen_g_.NewOpInst(CONCAT, concat_attrs), make_tuple_r});
+      conv2d = GenerateConv2DNode(concat_r, cnode);
+    } else {
+      conv2d = GenerateConv2DNode(concat_l, cnode);
+    }
+  } else {  // left no need recv, and right need recv
+    std::vector<AnfNodePtr> tuple_getitem_r_inputs_1 = {NewValueNode(prim::kPrimTupleGetItem), alltoall_v,
+                                                        CreatInt64Imm(0)};
+    auto tuple_getitem_r_1 = graph->NewCNode(tuple_getitem_r_inputs_1);
+    std::vector<AnfNodePtr> make_tuple_r_inputs_1 = {NewValueNode(prim::kPrimMakeTuple), gen_g_.virtual_input_node(),
+                                                     tuple_getitem_r_1};
+    auto make_tuple_r_1 = graph->NewCNode(make_tuple_r_inputs_1);
+    input_nodes.push_back(std::make_pair(make_tuple_r_1, 1));
+
+    auto concat_r_1 = gen_g_.PushBack({gen_g_.NewOpInst(CONCAT, concat_attrs), make_tuple_r_1});
+    conv2d = GenerateConv2DNode(concat_r_1, cnode);
+  }
+
+  replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+    std::make_pair(input_nodes, conv2d));
+  return SUCCESS;
 }
 
 ReplaceGraphPtr Conv2DInfo::replace_graph(const CNodePtr &cnode) {
@@ -515,6 +794,11 @@ ReplaceGraphPtr Conv2DInfo::replace_graph(const CNodePtr &cnode) {
 
   InferNewOperatorAttrs();
 
+  if (ComputeReplaceGraph(cnode) != SUCCESS) {
+    return nullptr;
+  } else {
+    return replace_graph_;
+  }
   return nullptr;
 }
 
@@ -598,6 +882,7 @@ Status Conv2DBackpropInputInfo::GetAttrs() {
 }
 
 Status Conv2DBackpropInputInfo::CheckStrategy(const StrategyPtr &strategy) {
+  need_exchange_overlap_ = false;
   if (CheckStrategyBase(strategy) != SUCCESS) {
     return FAILED;
   }
@@ -617,10 +902,35 @@ Status Conv2DBackpropInputInfo::CheckStrategy(const StrategyPtr &strategy) {
     }
   }
 
+  // kernel size larger than stride and the w dimension is split, need to exchange overlap
+  if ((kernel_size_[1] > stride_[3]) && (input_strategy[3] > 1)) {
+    need_exchange_overlap_ = true;
+  }
   return SUCCESS;
 }
 
-Status Conv2DBackpropInputInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) { return SUCCESS; }
+Status Conv2DBackpropInputInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) {
+  if (CheckHWStrategyBase(h_strategy, w_strategy) != SUCCESS) {
+    return FAILED;
+  }
+
+  if (pad_mode_ != 1) {  // only support same mode
+    MS_LOG(ERROR) << name_ << ": Do not support the pad mode " << pad_mode_ << " when split H or W dimension";
+    return FAILED;
+  }
+
+  if (h_strategy > 1) {
+    MS_LOG(ERROR) << name_ << ": Do not support to split h dimension";
+    return FAILED;
+  }
+
+  if (w_strategy > 1 && inputs_shape_[0][3] * stride_[3] != outputs_shape_[0][3]) {
+    MS_LOG(ERROR) << name_ << ": Do not support to split w dimension when in_shape * stride != out_shape";
+    return FAILED;
+  }
+
+  return SUCCESS;
+}
 
 Status Conv2DBackpropInputInfo::InferDevMatrixShape() {
   // the strategy is ((n, o, h, w), (o, i, 1, 1))
@@ -654,6 +964,8 @@ Status Conv2DBackpropInputInfo::InferDevMatrixShape() {
     out_slice_shape_[i] = out_slice_shape_[i] / out_strategy[i];
   }
 
+  w_dimension_shard_num_ = stra[0][3];
+  input_slice_shape_ = GetSliceShape(inputs_shape_[0], stra[0]);
   MS_LOG(INFO) << name_ << ": The output slice shape is " << out_slice_shape_;
   return SUCCESS;
 }
@@ -735,6 +1047,136 @@ void Conv2DBackpropInputInfo::UpdateOutShape(const CNodePtr &cnode) {
   AnfNodePtr val = NewValueNode(out_shape);
   (void)manager->Replace(cnode->input(3), val);
   MS_LOG(INFO) << name_ << ": Update the output shape " << out_slice_shape_;
+}
+
+int64_t Conv2DBackpropInputInfo::ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) {
+  // 1. the first rank: 0
+  // 2. the last rank:
+  //    size of origin data required by current rank: a = ceil((o/n + k - o + w*s - s - x)/s)
+  //    data size of the current rank: b = w/n
+  //    return a - b = ceil((o/n + k - o + w*s - s - x)/s) - w/n
+  // 3. the middle rank:
+  //    r*w/n - ceil((r*o/n - k + x + 1)/s)
+  if (rank_bias == 0) {  // the first rank
+    return 0;
+  }
+
+  int64_t w_output_shape = outputs_shape_[0][3];
+  int64_t w_input_shape = inputs_shape_[0][3];
+  int64_t w_kernel_size = kernel_size_[1];
+  int64_t w_stride = stride_[3];
+  int64_t left_pad = pad_list_[2];
+  if (rank_bias == w_dimension_shard_num_ - 1) {  // the last rank
+    return DoubleToLong(std::ceil(LongToDouble(w_output_shape / w_dimension_shard_num_ + w_kernel_size -
+                                               w_output_shape + w_input_shape * w_stride - w_stride - left_pad) /
+                                  LongToDouble(w_stride))) -
+           w_input_shape / w_dimension_shard_num_;
+  }
+
+  // the middle rank
+  return rank_bias * w_input_shape / w_dimension_shard_num_ -
+         DoubleToLong(
+           std::ceil(LongToDouble(rank_bias * w_output_shape / w_dimension_shard_num_ - w_kernel_size + left_pad + 1) /
+                     LongToDouble(w_stride)));
+}
+
+int64_t Conv2DBackpropInputInfo::ComputeOverlapRightSizeByRankBias(int64_t rank_bias) {
+  // 1. the first rank: ceil((o/n + x)/s) - w/n
+  // 2. the last rank: 0
+  // 3. the middle rank: ceil((r*o/n + o/n + x)/s) - r*w/n - w/n
+  int64_t w_output_shape = outputs_shape_[0][3];
+  int64_t w_input_shape = inputs_shape_[0][3];
+  int64_t w_stride = stride_[3];
+  int64_t left_pad = pad_list_[2];
+
+  if (rank_bias == 0) {  // the first rank
+    return DoubleToLong(
+             std::ceil(LongToDouble(w_output_shape / w_dimension_shard_num_ + left_pad) / LongToDouble(w_stride))) -
+           w_input_shape / w_dimension_shard_num_;
+  }
+
+  if (rank_bias == w_dimension_shard_num_ - 1) {  // the last rank
+    return 0;
+  }
+
+  // the middle rank
+  return DoubleToLong(std::ceil(LongToDouble(rank_bias * w_output_shape / w_dimension_shard_num_ +
+                                             w_output_shape / w_dimension_shard_num_ + left_pad) /
+                                LongToDouble(w_stride))) -
+         (rank_bias + 1) * w_input_shape / w_dimension_shard_num_;
+}
+
+void Conv2DBackpropInputInfo::InferNewPadList() {
+  // 1. compute the size of origin data required by current rank:
+  //    1) the first rank: ceil((o/n + x) / s)
+  //    2) the last rank: ceil((o/n + k - o + ws - s - x) / s)
+  //    3) the middle rank: ceil((r*o/n + o/n + x) / s) - ceil((r*o/n - k + x + 1) / s)
+  //
+  // 2. compute the real left pad
+  //    1) the first rank: k - x - 1
+  //    2) the last rank:
+  //       if (o/n + k - o + ws - s - x) is divisible by s, real_left_pad = s - 1.
+  //       otherwise, real_left_pad = (o/n + k - o + ws - s - x) % s - 1
+  //    3) the middle rank:
+  //       if (r*on - k + x + 1) is divisible by s, real_left_pad = 0.
+  //       otherwise, real_left_pad = s - (r*on - k + x + 1) % s
+  int64_t w_output_shape = outputs_shape_[0][3];
+  int64_t w_input_shape = inputs_shape_[0][3];
+  int64_t w_kernel_size = kernel_size_[1];
+  int64_t w_stride = stride_[3];
+  int64_t left_pad = pad_list_[2];
+  int64_t current_rank_required_size = 0;
+  int64_t real_left_pad = 0;
+
+  if (rank_bias_ == 0) {  // the first rank
+    current_rank_required_size = DoubleToLong(
+      std::ceil(LongToDouble(w_output_shape / w_dimension_shard_num_ + left_pad) / LongToDouble(w_stride)));
+
+    real_left_pad = w_kernel_size - left_pad - 1;
+
+  } else if (rank_bias_ == w_dimension_shard_num_ - 1) {  // the last rank
+    current_rank_required_size =
+      DoubleToLong(std::ceil(LongToDouble(w_output_shape / w_dimension_shard_num_ + w_kernel_size - w_output_shape +
+                                          w_input_shape * w_stride - w_stride - left_pad) /
+                             LongToDouble(w_stride)));
+
+    int64_t tmp = w_output_shape / w_dimension_shard_num_ + w_kernel_size - w_output_shape + w_input_shape * w_stride -
+                  w_stride - left_pad;
+    if (tmp % w_stride == 0) {
+      real_left_pad = w_stride - 1;
+    } else {
+      real_left_pad = tmp % w_stride - 1;
+    }
+  } else {  // the middle rank
+    current_rank_required_size =
+      DoubleToLong(std::ceil(LongToDouble(rank_bias_ * w_output_shape / w_dimension_shard_num_ +
+                                          w_output_shape / w_dimension_shard_num_ + left_pad) /
+                             LongToDouble(w_stride))) -
+      DoubleToLong(
+        std::ceil(LongToDouble(rank_bias_ * w_output_shape / w_dimension_shard_num_ - w_kernel_size + left_pad + 1) /
+                  LongToDouble(w_stride)));
+
+    int64_t tmp = rank_bias_ * w_output_shape / w_dimension_shard_num_ - w_kernel_size + left_pad + 1;
+    if (tmp % w_stride == 0) {
+      real_left_pad = 0;
+    } else {
+      real_left_pad = w_stride - tmp % w_stride;
+    }
+  }
+
+  // 3. compute the pad_add: (current_rank_required_size - 1) * s + k - o/n
+  int64_t pad_all =
+    (current_rank_required_size - 1) * w_stride + w_kernel_size - w_output_shape / w_dimension_shard_num_;
+
+  // 4. compute new left pad: k - real_left_pad - 1
+  new_pad_list_ = pad_list_;
+  new_pad_list_[2] = w_kernel_size - real_left_pad - 1;
+
+  // 5. compute new right pad: pad_all - new_left_pad
+  new_pad_list_[3] = pad_all - new_pad_list_[2];
+
+  MS_LOG(INFO) << name_ << ": the new pad list is " << new_pad_list_ << ", the required size of current rank is "
+               << current_rank_required_size << ", new pad all is " << pad_all;
 }
 }  // namespace parallel
 }  // namespace mindspore

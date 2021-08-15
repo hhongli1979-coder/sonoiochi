@@ -27,6 +27,8 @@ using mindspore::schema::PrimitiveType_Gather;
 
 namespace mindspore::kernel {
 int GatherCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   axis_ = *(reinterpret_cast<int *>(in_tensors_.at(2)->data_c()));
   if (!InferShapeDone()) {
     return RET_OK;
@@ -63,7 +65,7 @@ int GatherCPUKernel::DoGather(int task_id) {
   int8_t *int8_in = reinterpret_cast<int8_t *>(input_tensor->data_c());
   int8_t *int8_out = reinterpret_cast<int8_t *>(out_tensor->data_c());
 
-  int data_size = lite::DataTypeSize(input_tensor->data_type());
+  int data_size = static_cast<int>(lite::DataTypeSize(input_tensor->data_type()));
   int8_in += thread_stride * limit * inner_size * data_size;
   int8_out += thread_stride * indices_element_size * inner_size * data_size;
 
@@ -91,12 +93,12 @@ int GatherCPUKernel::Run() {
     return ret;
   }
 
-  ret = ParallelLaunch(this->context_, GatherRun, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, GatherRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Gather function error error_code[" << ret << "]";
   }
   if (!isIndicesInt32) {
-    context_->allocator->Free(indices_data_);
+    ms_context_->allocator->Free(indices_data_);
     indices_data_ = nullptr;
   }
   return ret;
@@ -108,7 +110,7 @@ int GatherCPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num, lit
       MS_LOG(ERROR) << "Input indices_num is invalid, indices_num: " << indices_num;
       return RET_ERROR;
     }
-    indices_data_ = reinterpret_cast<int32_t *>(context_->allocator->Malloc(sizeof(int32_t) * indices_num));
+    indices_data_ = reinterpret_cast<int32_t *>(ms_context_->allocator->Malloc(sizeof(int32_t) * indices_num));
     if (indices_data_ == nullptr) {
       MS_LOG(ERROR) << "Memory allocation failed";
       return RET_ERROR;
@@ -119,7 +121,7 @@ int GatherCPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num, lit
       }
     } else {
       for (int i = 0; i < indices_num; i++) {
-        indices_data_[i] = reinterpret_cast<float *>(indices_tensor->MutableData())[i];
+        indices_data_[i] = static_cast<int>(reinterpret_cast<float *>(indices_tensor->MutableData())[i]);
       }
     }
   } else {

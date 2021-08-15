@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,11 @@
 #include <map>
 #include <thread>
 #include <functional>
+#include "utils/visible.h"
 #include "utils/overload.h"
 #include "./securec.h"
 #ifdef USE_GLOG
+#define GLOG_NO_ABBREVIATED_SEVERITIES
 #define google mindspore_private
 #include "glog/logging.h"
 #undef google
@@ -43,7 +45,7 @@ static constexpr size_t GetRelPathPos() noexcept {
 }
 
 namespace mindspore {
-extern std::map<void **, std::thread *> acl_handle_map __attribute__((visibility("default")));
+MS_CORE_API extern std::map<void **, std::thread *> acl_handle_map;
 #define FILE_NAME                                                                             \
   (sizeof(__FILE__) > GetRelPathPos() ? static_cast<const char *>(__FILE__) + GetRelPathPos() \
                                       : static_cast<const char *>(__FILE__))
@@ -68,7 +70,7 @@ enum ExceptionType {
   NameError
 };
 
-struct LocationInfo {
+struct MS_CORE_API LocationInfo {
   LocationInfo(const char *file, int line, const char *func) : file_(file), line_(line), func_(func) {}
   ~LocationInfo() = default;
 
@@ -77,7 +79,7 @@ struct LocationInfo {
   const char *func_;
 };
 
-class LogStream {
+class MS_CORE_API LogStream {
  public:
   LogStream() { sstream_ = std::make_shared<std::stringstream>(); }
   ~LogStream() = default;
@@ -145,27 +147,15 @@ enum SubModuleId : int {
 #define SUBMODULE_ID mindspore::SubModuleId::SM_ME
 #endif
 
-#if defined(_WIN32) || defined(_WIN64)
-extern const std::string GetSubModuleName(SubModuleId module_id) __attribute__((dllexport));
-#else
-extern const std::string GetSubModuleName(SubModuleId module_id) __attribute__((visibility("default")));
-#endif
+MS_EXPORT const std::string GetSubModuleName(SubModuleId module_id);
 
 const char *EnumStrForMsLogLevel(MsLogLevel level);
 
-#if defined(_WIN32) || defined(_WIN64)
-extern std::string GetTimeString() __attribute__((dllexport));
-#else
-extern std::string GetTimeString() __attribute__((visibility("default")));
-#endif
+MS_EXPORT std::string GetTimeString();
 
-#if defined(_WIN32) || defined(_WIN64)
-extern int g_ms_submodule_log_levels[] __attribute__((dllexport));
-#else
-extern int g_ms_submodule_log_levels[] __attribute__((visibility("default")));
-#endif
+MS_EXPORT extern int g_ms_submodule_log_levels[];
 
-class LogWriter {
+class MS_CORE_API LogWriter {
  public:
   using ExceptionHandler = std::function<void(ExceptionType, const std::string &msg)>;
   using TraceProvider = std::function<void(std::ostringstream &oss)>;
@@ -175,11 +165,12 @@ class LogWriter {
       : location_(location), log_level_(log_level), submodule_(submodule), exception_type_(excp_type) {}
   ~LogWriter() = default;
 
-  void operator<(const LogStream &stream) const noexcept __attribute__((visibility("default")));
-  void operator^(const LogStream &stream) const __attribute__((noreturn, visibility("default")));
+  void operator<(const LogStream &stream) const noexcept;
+  [[noreturn]] void operator^(const LogStream &stream) const;
 
   static void set_exception_handler(ExceptionHandler exception_handler) { exception_handler_ = exception_handler; }
   static void set_trace_provider(TraceProvider trace_provider) { trace_provider_ = trace_provider; }
+  static TraceProvider trace_provider() { return trace_provider_; }
 
  private:
   void OutputLog(const std::ostringstream &msg) const;
@@ -223,11 +214,34 @@ class LogWriter {
     }                                                                \
   } while (0)
 
+#define MS_EXCEPTION_IF_ZERO(name, value)                   \
+  do {                                                      \
+    if (value == 0) {                                       \
+      MS_LOG(EXCEPTION) << ": The " << name << " is zero."; \
+    }                                                       \
+  } while (0)
+
 #define MS_ERROR_IF_NULL(ptr)                                    \
   do {                                                           \
     if ((ptr) == nullptr) {                                      \
       MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
       return false;                                              \
+    }                                                            \
+  } while (0)
+
+#define MS_ERROR_IF_NULL_W_RET_VAL(ptr, val)                     \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return val;                                                \
+    }                                                            \
+  } while (0)
+
+#define MS_ERROR_IF_NULL_WO_RET_VAL(ptr)                         \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return;                                                    \
     }                                                            \
   } while (0)
 

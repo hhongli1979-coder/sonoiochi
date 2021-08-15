@@ -17,8 +17,8 @@
 #include "nnacl/fp32/one_hot_fp32.h"
 #include "nnacl/errorcode.h"
 
-int OneHot(const int *indices, float *output, const OneHotParameter *one_hot_param, const int tid,
-           const int thread_num) {
+int OneHotToFp32(const int *indices, float on_value, float off_value, float *output,
+                 const OneHotParameter *one_hot_param, const int tid, const int thread_num) {
   if (indices == NULL || one_hot_param == NULL || output == NULL) {
     return NNACL_NULL_PTR;
   }
@@ -29,8 +29,6 @@ int OneHot(const int *indices, float *output, const OneHotParameter *one_hot_par
   int outer_size = one_hot_param->outer_size_;
   int inner_size = one_hot_param->inner_size_;
   int depth = one_hot_param->depth_;
-  float on_value = one_hot_param->on_value_;
-  float off_value = one_hot_param->off_value_;
   int i, j, k;
   for (i = tid; i < outer_size; i += thread_num) {
     float *output_ptr = output + i * depth * inner_size;

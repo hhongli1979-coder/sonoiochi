@@ -30,6 +30,8 @@ using mindspore::schema::PrimitiveType_MaxPoolFusion;
 
 namespace mindspore::kernel {
 int PoolingCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = PoolingBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PoolingBase Init failed.";
@@ -61,14 +63,15 @@ int PoolingCPUKernel::RunImpl(int task_id) {
     minf = 0.f;
     maxf = 6.f;
   }
+  int ret = 0;
   if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
-    MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    ret = MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
   } else {
-    auto ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "AcgPooling run failed.";
-      return ret;
-    }
+    ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "AcgPooling run failed.";
+    return ret;
   }
   return RET_OK;
 }
@@ -84,7 +87,7 @@ int PoolingImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int PoolingCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_, PoolingImpl, this, thread_count_);
+  int error_code = ParallelLaunch(this->ms_context_, PoolingImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;

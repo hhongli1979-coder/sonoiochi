@@ -34,7 +34,7 @@ int TileCPUKernel::Init() {
   return ReSize();
 }
 
-void TileCPUKernel::ComputeStrides(const int *shape, int *strides, int ndim) {
+void TileCPUKernel::ComputeStrides(const int *shape, int *strides, int ndim) const {
   int stride = 1;
   for (int i = ndim - 1; i >= 0; i--) {
     strides[i] = stride;
@@ -48,7 +48,7 @@ int TileCPUKernel::ReSize() {
   if (in_tensors_.size() == kDoubleInputsSize) {
     if (in_tensors_[1]->ElementsNum() > static_cast<int>(in_tensors_[0]->shape().size())) {
       MS_LOG(ERROR) << "tile's input1 data_num cannot be larger than input0's shape_size.";
-      return false;
+      return RET_ERROR;
     }
     if (in_tensors_[1]->data_type() != kNumberTypeInt && in_tensors_[1]->data_type() != kNumberTypeInt32) {
       MS_LOG(ERROR) << "in_tensors_[1]->data_type():" << in_tensors_[1]->data_type()
@@ -128,7 +128,7 @@ int TileCPUKernel::SimpleTileImpl(int task_id) {
 }
 
 int TileCPUKernel::RunSimpleTile() {
-  auto ret = ParallelLaunch(this->context_, SimpleTile, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, SimpleTile, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunSimpleTile error code[" << ret << "]";
     return ret;

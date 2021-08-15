@@ -32,9 +32,12 @@
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
-#include "include/kernel.h"
+#include "include/api/kernel.h"
+#include "src/cxx_api/tensor/tensor_impl.h"
 #include "src/inner_kernel.h"
-#include "include/delegate.h"
+#ifdef ENABLE_DELEGATE_USE
+#include "include/api/delegate.h"
+#endif
 
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
@@ -46,8 +49,9 @@ struct KernelKey {
   int type = 0;
   std::string kernel_arch;
   std::string provider{kBuiltin};
+#ifdef ENABLE_DELEGATE_USE
   std::shared_ptr<Delegate> delegate = nullptr;
-
+#endif
   bool operator<(const KernelKey &dst) const {
     if (provider != dst.provider) {
       return provider < dst.provider;
@@ -105,9 +109,6 @@ class LiteKernel {
       }
       for (auto &in_tensor : this->in_tensors()) {
         MS_ASSERT(in_tensor != nullptr);
-        if (in_tensor->root_tensor() == in_tensor) {
-          continue;
-        }
         in_tensor->DecRefCount();
       }
     }
@@ -231,19 +232,24 @@ class LiteKernel {
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<InnerKernel>(kernel_)->set_in_tensors(in_tensors);
     } else {
-      std::vector<mindspore::tensor::MSTensor *> ms_tensors(in_tensors.begin(), in_tensors.end());
-      kernel_->set_inputs(ms_tensors);
+      std::vector<MSTensor> tensors_in;
+      std::transform(in_tensors.begin(), in_tensors.end(), std::back_inserter(tensors_in), [](lite::Tensor *tensor) {
+        auto impl = std::make_shared<mindspore::MSTensor::Impl>(tensor);
+        return mindspore::MSTensor(impl);
+      });
+      kernel_->set_inputs(tensors_in);
     }
   }
 
-  void set_in_tensor(lite::Tensor *in_tensor, int index) {
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
     MS_ASSERT(kernel_ != nullptr);
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<InnerKernel>(kernel_)->set_in_tensor(in_tensor, index);
     } else {
       MS_ASSERT(index < kernel_->inputs().size());
-      mindspore::tensor::MSTensor *ms_tensors(in_tensor);
-      kernel_->set_input(ms_tensors, index);
+      auto impl = std::make_shared<mindspore::MSTensor::Impl>(in_tensor);
+      auto tensor_in = mindspore::MSTensor(impl);
+      kernel_->set_input(tensor_in, index);
     }
   }
 
@@ -252,19 +258,24 @@ class LiteKernel {
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<InnerKernel>(kernel_)->set_out_tensors(out_tensors);
     } else {
-      std::vector<mindspore::tensor::MSTensor *> ms_tensors(out_tensors.begin(), out_tensors.end());
-      kernel_->set_outputs(ms_tensors);
+      std::vector<MSTensor> tensors_out;
+      std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(tensors_out), [](lite::Tensor *tensor) {
+        auto impl = std::make_shared<mindspore::MSTensor::Impl>(tensor);
+        return mindspore::MSTensor(impl);
+      });
+      kernel_->set_outputs(tensors_out);
     }
   }
 
-  virtual void set_out_tensor(lite::Tensor *out_tensor, int index) {
+  virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) {
     MS_ASSERT(kernel_ != nullptr);
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<InnerKernel>(kernel_)->set_out_tensor(out_tensor, index);
     } else {
       MS_ASSERT(index < kernel_->outputs().size());
-      mindspore::tensor::MSTensor *ms_tensors(out_tensor);
-      kernel_->set_output(ms_tensors, index);
+      auto impl = std::make_shared<mindspore::MSTensor::Impl>(out_tensor);
+      auto tensor_out = mindspore::MSTensor(impl);
+      kernel_->set_output(tensor_out, index);
     }
   }
 
@@ -275,8 +286,9 @@ class LiteKernel {
     } else {
       auto &ms_tensors = kernel_->inputs();
       mutable_in_tensors_.resize(ms_tensors.size());
-      (void)std::transform(ms_tensors.begin(), ms_tensors.end(), mutable_in_tensors_.begin(),
-                           [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
+      (void)std::transform(
+        ms_tensors.begin(), ms_tensors.end(), mutable_in_tensors_.begin(),
+        [](const mindspore::MSTensor &tensor) { return static_cast<lite::Tensor *>(tensor.impl()->lite_tensor()); });
 
       return mutable_in_tensors_;
     }
@@ -289,8 +301,9 @@ class LiteKernel {
     } else {
       auto &ms_tensors = kernel_->outputs();
       mutable_out_tensors_.resize(ms_tensors.size());
-      (void)std::transform(ms_tensors.begin(), ms_tensors.end(), mutable_out_tensors_.begin(),
-                           [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
+      (void)std::transform(
+        ms_tensors.begin(), ms_tensors.end(), mutable_out_tensors_.begin(),
+        [](const mindspore::MSTensor &tensor) { return static_cast<lite::Tensor *>(tensor.impl()->lite_tensor()); });
       return mutable_out_tensors_;
     }
   }
@@ -317,7 +330,7 @@ class LiteKernel {
 
   virtual bool IsReady(const std::vector<lite::Tensor *> &in_tensor);
 
-  virtual void InitOutTensorInitRefCount();
+  virtual void InitOutTensorInitRefCount(const std::vector<LiteKernel *> *mask_kernels = nullptr);
 
   KernelKey desc() const { return desc_; }
 
@@ -325,10 +338,9 @@ class LiteKernel {
 
   SubGraphType subgraph_type() const { return this->subgraph_type_; }
 
-  const lite::InnerContext *Context() const {
-    MS_ASSERT(kernel_ != nullptr);
-    return static_cast<const lite::InnerContext *>(kernel_->context());
-  }
+  void set_context(const lite::InnerContext *context) { context_ = context; }
+
+  const lite::InnerContext *Context() const { return context_; }
 
   virtual std::string ToString() const;
 
@@ -344,6 +356,7 @@ class LiteKernel {
   mutable std::vector<lite::Tensor *> mutable_out_tensors_;
   bool is_model_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
+  const lite::InnerContext *context_ = nullptr;
 };
 
 typedef InnerKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,
@@ -368,4 +381,4 @@ kernel::InnerKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs
 }
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_LITE_KERNEL_H_

@@ -19,6 +19,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/export_model.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/optimizer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
@@ -26,6 +27,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/protobuf_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/func_graph_subgraph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/storage.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/primitive_t_value.cc
@@ -36,6 +38,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unused_node_remove_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindspore_importer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
@@ -45,6 +48,10 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/common/gllo_utils.cc
         ../optimizer/common/format_utils.cc
         ../optimizer/common/multiple_pattern_process_pass.cc
+        ../optimizer/format/delete_redundant_transpose.cc
+        ../optimizer/format/to_format_base.cc
+        ../optimizer/format/to_nchw_format.cc
+        ../optimizer/format/to_nhwc_format.cc
         ../optimizer/fusion/affine_activation_fusion.cc
         ../optimizer/fusion/affine_fusion.cc
         ../optimizer/fusion/conv_biasadd_fusion.cc
@@ -55,7 +62,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/conv_bn_fusion.cc
         ../optimizer/fusion/conv_tuplegetitem_fusion.cc
         ../optimizer/fusion/constant_folding_fusion.cc
-        ../optimizer/fusion/quant_dtype_cast_fusion.cc
         ../optimizer/fusion/norm_fusion.cc
         ../optimizer/fusion/batchmatmul_fusion.cc
         ../optimizer/fusion/sigmoid_mul_fusion.cc
@@ -73,6 +79,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tf_gelu_fusion.cc
         ../optimizer/fusion/onnx_gelu_fusion.cc
         ../optimizer/fusion/squeeze_fusion.cc
+        ../optimizer/fusion/transpose_fusion.cc
         ../optimizer/fisson/eliminate_concat_split.cc
         ../optimizer/fisson/fisson_util.cc
         ../optimizer/fisson/iter_node_outputs.cc
@@ -100,11 +107,12 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/mindir_adjust_pass.cc
         ../optimizer/graph/control_flow_pass.cc
         ../optimizer/graph/primitive_adjust_pass.cc
-        ../optimizer/graph/unify_format_pass.cc
+        ../optimizer/graph/decrease_transpose_algo.cc
         ../optimizer/graph/node_infershape.cc
         ../optimizer/graph/transpose_strategy.cc
         ../optimizer/graph/reduce_same_act_pass.cc
         ../optimizer/graph/split_one_pass.cc
+        ../optimizer/graph/find_const_subgraph_pass.cc
         )
 
 add_subdirectory(../anf_exporter anf_exporter)
@@ -118,19 +126,21 @@ add_subdirectory(registry)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
+set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
 set(LITE_SRC
+        ${API_SRC}
+        ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
         ${SRC_DIR}/runtime/inner_allocator.cc
         ${SRC_DIR}/runtime/infer_manager.cc
+        ${SRC_DIR}/runtime/runtime_pass.cc
         ${SRC_DIR}/inner_context.cc
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
-        ${SRC_DIR}/registry/kernel_interface_registry.cc
-        ${SRC_DIR}/registry/kernel_interface.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
@@ -150,14 +160,14 @@ set(LITE_SRC
         )
 
 file(GLOB PROTO_FILE ""
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf/proto/*.proto
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto)
+        ${TOP_DIR}/third_party/proto/caffe/caffe.proto
+        ${TOP_DIR}/third_party/proto/tensorflow/*.proto
+        ${TOP_DIR}/third_party/proto/onnx/onnx.proto)
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 add_library(proto_mid OBJECT ${PROTO_SRCS})
 set(TFLITE_FBS_FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/schema.fbs
+        ${TOP_DIR}/third_party/proto/tensorflow/lite/schema.fbs
         )
 ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/ tflite_fbs_src
         ${CMAKE_BINARY_DIR}/schema "inner")
@@ -180,7 +190,6 @@ target_link_libraries(converter_lite PRIVATE
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
-        mslite_converter_plugin
         tflite_parser_mid
         tf_parser_mid
         caffe_parser_mid
@@ -194,11 +203,15 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::json
         mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+        mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers
-        pthread
         )
+
+if(NOT MSVC)
+    target_link_libraries(converter_lite PRIVATE pthread)
+endif()
 
 if(NOT WIN32)
     target_link_libraries(converter_lite PRIVATE dl)

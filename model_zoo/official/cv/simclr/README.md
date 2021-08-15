@@ -52,8 +52,8 @@ Dataset used: [CIFAR-10](<http://www.cs.toronto.edu/~kriz/cifar.html>)
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -61,11 +61,11 @@ After installing MindSpore via the official website, you can start training and 
 
 ```python
 # enter script dir, train SimCLR
-sh run_standalone_train_ascend.sh [cifar10] [TRAIN_DATASET_PATH] [DEVICE_ID]
+bash run_standalone_train_ascend.sh [cifar10] [TRAIN_DATASET_PATH] [DEVICE_ID]
 or
-sh run_distribution_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
+bash run_distribution_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
 # enter script dir, evaluate SimCLR
-sh run_standalone_eval_ascend.sh [cifar10] [DEVICE_ID] [SIMCLR_MODEL_PATH] [TRAIN_DATASET_PATH] [EVAL_DATASET_PATH]
+bash run_standalone_eval_ascend.sh [cifar10] [DEVICE_ID] [SIMCLR_MODEL_PATH] [TRAIN_DATASET_PATH] [EVAL_DATASET_PATH]
 ```
 
 ## [Script Description](#contents)
@@ -151,7 +151,7 @@ Major parameters in linear_eval.py as follows:
 - running on Ascend
 
   ```bash
-  sh run_distribution_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
+  bash run_distribution_ascend.sh [DEVICENUM] [RANK_TABLE_FILE] [cifar10] [TRAIN_DATASET_PATH]
   ```
 
   After training, the loss value will be achieved as follows:
@@ -175,14 +175,17 @@ Major parameters in linear_eval.py as follows:
   ```
 
   The model checkpoint will be saved in the outputs directory.
+
 ### [Evaluation Process](#contents)
+
 #### Evaluation
+
 Before running the command below, please check the checkpoint path used for evaluation.
 
 - running on Ascend
 
   ```bash
-  sh run_standalone_eval_ascend.sh [cifar10] [DEVICE_ID] [SIMCLR_MODEL_PATH] [TRAIN_DATASET_PATH] [EVAL_DATASET_PATH]
+  bash run_standalone_eval_ascend.sh [cifar10] [DEVICE_ID] [SIMCLR_MODEL_PATH] [TRAIN_DATASET_PATH] [EVAL_DATASET_PATH]
   ```
 
   You can view the results through the file "eval_log". The accuracy of the test dataset will be as follows:
@@ -191,6 +194,34 @@ Before running the command below, please check the checkpoint path used for eval
   # grep "Average accuracy: " eval_log
   'Accuracy': 0.84505
   ```
+
+## [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_simclr_encoder [SIMCLR_CKPT_PATH] --ckpt_linear_classifier [CLASSIFIER_CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The parameters ckpt_simclr_encoder and ckpt_linear_classifier are required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py. Input files must be in bin format.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [SIMCLR_CLASSIFIER_MINDIR_PATH] [DATA_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+`DATA_PATH` is the path to the cifar10 evaluation dataset
+`NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'
+`DEVICE_ID` is optional, default value is 0.
+
+#### result
+
+Inference result is saved in current path, you can find result in acc.log file.
 
 ## [Model Description](#contents)
 

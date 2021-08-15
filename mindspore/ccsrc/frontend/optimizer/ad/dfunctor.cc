@@ -31,6 +31,7 @@
 #include "utils/ms_context.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace ad {
@@ -75,8 +76,10 @@ void DFunctor::Clear() {
 }
 
 void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
+  MS_EXCEPTION_IF_NULL(fv);
   if (lift_fv_before_grad) {
-    MS_LOG(EXCEPTION) << "BackPropagateFv can not find adjoint in anfnode_to_adjoin_ fv "
+    MS_EXCEPTION_IF_NULL(fv->func_graph());
+    MS_LOG(EXCEPTION) << "BackPropagateFv can not find adjoint in anfnode_to_adjoin_ fv:"
                       << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
   }
   auto fv_adjoint = anfnode_to_adjoin_.find(fv);
@@ -348,12 +351,16 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     return;
   }
   auto cnode_output = output->cast<CNodePtr>();
-  const size_t forward_output_index = 1;
+  constexpr size_t input_size = 3;
+  if (cnode_output->size() < input_size) {
+    MS_LOG(EXCEPTION) << "The inputs size of node " << cnode_output->DebugString() << " is less than " << input_size;
+  }
+  constexpr size_t forward_output_index = 1;
   auto &cnode_input = cnode_output->input(forward_output_index);
   if (!cnode_input->isa<CNode>()) {
     return;
   }
-  const size_t bprop_graph_index = 2;
+  constexpr size_t bprop_graph_index = 2;
   auto &input_fg = cnode_output->input(bprop_graph_index);
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
@@ -415,7 +422,13 @@ bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
     return false;
   }
-  auto &users = primal_graph_->manager()->node_users()[node];
+  MS_EXCEPTION_IF_NULL(primal_graph_->manager());
+  auto &node_users = primal_graph_->manager()->node_users();
+  auto iter = node_users.find(node);
+  if (iter == node_users.end()) {
+    return false;
+  }
+  auto &users = iter->second;
   // Do not care about isolated morphisms
   if (users.empty()) {
     return false;
@@ -451,6 +464,9 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
   }
 
   for (auto &fv : free_variables_nodes) {
+    if (IsPrimitiveCNode(fv, prim::kPrimJ)) {  // Ignore if FV is a J CNode.
+      continue;
+    }
     auto fv_adjoint = anfnode_to_adjoin_.find(fv);
     if (fv_adjoint == anfnode_to_adjoin_.end()) {
       MS_LOG(EXCEPTION) << "AttachFvDoutToTape fv adjoint does not exist " << fv->ToString() << ".";
@@ -830,7 +846,31 @@ CNodePtr GetJUser(const NodeUsersMap &node_user_map, const CNodePtr &cnode, int 
   auto &j_users = it->second;
   auto size = j_users.size();
   if (size != 1) {
-    MS_LOG(EXCEPTION) << "Wrong J CNode use size " << size << " {" << cnode->DebugString(2) << "/" << index << "}";
+    bool has_multiple_j_call_user = false;
+    CNodePtr j_call_user = nullptr;
+    for (auto &user : j_users) {
+      // If J CNode is used as a FV, the j_users.size may exceed 1 user. It is allowed.
+      if (user.second == 0) {
+        // Real J CNode call user.
+        if (j_call_user == nullptr) {  // First user.
+          j_call_user = user.first->cast<CNodePtr>();
+        } else {  // More than 1 call user. Not allowed.
+          has_multiple_j_call_user = true;
+        }
+      }
+    }
+    if (has_multiple_j_call_user) {  // Has multiple J CNode call user.
+      std::ostringstream user_info;
+      for (auto &user : j_users) {
+        user_info << "    user: " << user.first->DebugString() << ", index: " << user.second << "\n";
+      }
+      DumpIR("J_User_Ex_" + cnode->func_graph()->ToString() + ".ir", cnode->func_graph());
+      MS_LOG(EXCEPTION) << "Incorrect J CNode user size: " << size << ", of {" << cnode->DebugString(2) << "/" << index
+                        << "}\nUser Info:\n"
+                        << user_info.str();
+    } else {
+      return j_call_user;
+    }
   }
   return j_users.begin()->first->cast<CNodePtr>();
 }
@@ -869,9 +909,9 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
   return primal_user;
 }
 
-static std::vector<std::pair<CNodePtr, CNodePtr>> FindPrimalJPair(const FuncGraphManagerPtr &manager,
-                                                                  const FuncGraphPtr &primal_graph) {
-  std::vector<std::pair<CNodePtr, CNodePtr>> primal_j_pair;
+static std::unordered_map<CNodePtr, std::vector<CNodePtr>> FindPrimalJPair(const FuncGraphManagerPtr &manager,
+                                                                           const FuncGraphPtr &primal_graph) {
+  std::vector<CNodePtr> j_users;
   std::map<FuncGraphPtr, std::vector<CNodePtr>> primal_map;
   const auto &node_user_map = manager->node_users();
   // Search primal graph user cnodes.
@@ -890,20 +930,22 @@ static std::vector<std::pair<CNodePtr, CNodePtr>> FindPrimalJPair(const FuncGrap
       primal_map[fg] = {cnode};
     } else if (IsPrimitive(cnode->inputs().at(0), prim::kPrimJ)) {
       // To find J user.
-      auto j_user = GetJUser(node_user_map, cnode, index);
-      (void)primal_j_pair.emplace_back(std::pair<CNodePtr, CNodePtr>(nullptr, j_user));
+      j_users.emplace_back(GetJUser(node_user_map, cnode, index));
     }
   }
 
-  for (auto &[primal_user, j_user] : primal_j_pair) {
+  std::unordered_map<CNodePtr, std::vector<CNodePtr>> primal_user_to_j_users;
+  for (const auto &j_user : j_users) {
+    MS_EXCEPTION_IF_NULL(j_user);
     auto primal = GetPrimalUser(j_user, primal_map);
-    if (primal != nullptr) {
-      MS_LOG(DEBUG) << "Primal_J pair is found, where primal is: " << primal->DebugString()
-                    << " and J user is: " << j_user->DebugString();
-      primal_user = primal;
+    if (primal == nullptr) {
+      continue;
     }
+    MS_LOG(DEBUG) << "Primal_J pair is found, where primal is: " << primal->DebugString()
+                  << " and J user is: " << j_user->DebugString();
+    primal_user_to_j_users[primal].emplace_back(j_user);
   }
-  return primal_j_pair;
+  return primal_user_to_j_users;
 }
 
 static void RemovePrimalUpdateStates(const FuncGraphManagerPtr &manager, const CNodePtr &primal_call) {
@@ -967,26 +1009,32 @@ void DFunctor::EliminatePrimalGraph() {
   // Find primal user and paired J user cnodes.
   auto manager = primal_graph_->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto prim_j_pair = FindPrimalJPair(manager, primal_graph_);
-  for (auto &[primal_user, j_user] : prim_j_pair) {
-    if (primal_user == nullptr || j_user == nullptr) {
-      // Skip if one of them not found.
-      return;
+  auto primal_user_to_j_users = FindPrimalJPair(manager, primal_graph_);
+  for (const auto &iter : primal_user_to_j_users) {
+    auto primal_user = iter.first;
+    auto &j_users = iter.second;
+    MS_EXCEPTION_IF_NULL(primal_user);
+    if (j_users.size() == 1) {
+      // If both inputs are same except monads, we copy primal monad args to k graph
+      // so that they can be combined in CSE (common subexpression elimination) pass.
+      // Only do this when the size of j_users is 1 in order to keep the execution order.
+      const bool has_monad = CopyMonadArguments(primal_user, j_users[0]);
+      // Remove the UpdateState nodes after primal_user if need.
+      if (has_monad) {
+        RemovePrimalUpdateStates(manager, primal_user);
+      }
+    } else {
+      MS_LOG(INFO) << "There are multiple j users with the same primal user " << primal_user->DebugString();
     }
 
     // Replace primal graph with k graph.
     auto k_vnode = NewValueNode(k_graph_);
     primal_user->set_input(0, k_vnode);
-    primal_user->set_abstract(j_user->abstract());
-
-    // If both inputs are same except monads, we copy primal monad args to k graph
-    // so that they can be combined in CSE (common subexpression elimination) pass.
-    const bool has_monad = CopyMonadArguments(primal_user, j_user);
-    // Remove the UpdateState nodes after primal_user if need.
-    if (has_monad) {
-      RemovePrimalUpdateStates(manager, primal_user);
+    if (j_users.empty()) {
+      MS_LOG(EXCEPTION) << "The J nodes for primal graph " << primal_graph_->ToString()
+                        << " should be used by at least one other node.";
     }
-
+    primal_user->set_abstract(j_users[0]->abstract());
     // Insert tuple_getitem after primal user cnode.
     auto construct_wrapper = primal_user->func_graph();
     auto tuple_getitem = NewValueNode(prim::kPrimTupleGetItem);

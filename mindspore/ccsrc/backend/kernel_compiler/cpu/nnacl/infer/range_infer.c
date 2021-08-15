@@ -40,7 +40,9 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
-
+  if (GetElementNum(inputs[0]) < 1 || GetElementNum(inputs[1]) < 1 || GetElementNum(inputs[2]) < 1) {
+    return NNACL_ERR;
+  }
   int shape_size = 0;
   if (inputs_size == 3) {
     if ((inputs[0]->data_ == NULL) || (inputs[1]->data_ == NULL) || (inputs[2]->data_ == NULL)) {
@@ -52,6 +54,9 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
         int start = *(int *)(inputs[0]->data_);
         int limit = *(int *)(inputs[1]->data_);
         int delta = *(int *)(inputs[2]->data_);
+        if (delta == 0) {
+          return NNACL_ERR;
+        }
         shape_size = imax((int)(ceil((float)(limit - start) / delta)), 0);
       } break;
       case kNumberTypeFloat32:
@@ -59,6 +64,9 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
         float start = *(float *)(inputs[0]->data_);
         float limit = *(float *)(inputs[1]->data_);
         float delta = *(float *)(inputs[2]->data_);
+        if (delta == 0) {
+          return NNACL_ERR;
+        }
         shape_size = imax((int)(ceil((float)(limit - start) / delta)), 0);
       } break;
       default: {

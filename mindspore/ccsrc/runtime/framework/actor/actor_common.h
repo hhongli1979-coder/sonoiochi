@@ -66,7 +66,7 @@ enum class GraphExecutionStrategy {
     return;                                                                          \
   }
 
-void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num);
+void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num, size_t *max_thread_num);
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
@@ -89,7 +89,7 @@ bool IsGatherActor(const AnfNodePtr &front_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor);
 
 // Copy data from src_device_tensor to dst_device_tensor.
-bool Copy(DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
+bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
 }  // namespace runtime
 }  // namespace mindspore
 

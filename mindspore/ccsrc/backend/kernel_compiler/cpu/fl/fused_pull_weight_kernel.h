@@ -30,7 +30,7 @@
 
 namespace mindspore {
 namespace kernel {
-// The duration between two downloading requests when return code is ResponseCode_SucNotReady.
+// The duration between two PullWeights requests when return code is ResponseCode_SucNotReady.
 constexpr int kRetryDurationOfPullWeights = 200;
 template <typename T>
 class FusedPullWeightKernel : public CPUKernel {
@@ -47,13 +47,16 @@ class FusedPullWeightKernel : public CPUKernel {
       return false;
     }
 
-    std::shared_ptr<ps::FBBuilder> fbb = std::make_shared<ps::FBBuilder>();
+    std::shared_ptr<fl::FBBuilder> fbb = std::make_shared<fl::FBBuilder>();
     MS_EXCEPTION_IF_NULL(fbb);
 
     total_iteration_++;
+    uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     // The worker has to train kWorkerTrainStepNum standalone iterations before it communicates with server.
-    if (total_iteration_ % ps::worker::FLWorker::GetInstance().worker_step_num_per_iteration() !=
-        ps::kTrainBeginStepNum) {
+    MS_LOG(INFO) << "Try to pull weights. Local step number: " << total_iteration_
+                 << ", step number needs to run per iteration: " << step_num_per_iteration;
+    if (step_num_per_iteration != fl::kOneStepPerIteration &&
+        total_iteration_ % step_num_per_iteration != fl::kTrainBeginStepNum) {
       return true;
     }
 
@@ -63,6 +66,7 @@ class FusedPullWeightKernel : public CPUKernel {
       fl_iteration_ = 1;
     }
 
+    MS_LOG(INFO) << "Launching pulling weight for federated learning iteration " << fl_iteration_;
     if (!BuildPullWeightReq(fbb)) {
       MS_LOG(EXCEPTION) << "Building request for FusedPullWeight failed.";
       return false;
@@ -72,11 +76,12 @@ class FusedPullWeightKernel : public CPUKernel {
     const schema::ResponsePullWeight *pull_weight_rsp = nullptr;
     int retcode = schema::ResponseCode_SucNotReady;
     while (retcode == schema::ResponseCode_SucNotReady) {
-      if (!ps::worker::FLWorker::GetInstance().SendToServer(
+      if (!fl::worker::FLWorker::GetInstance().SendToServer(
             0, fbb->GetBufferPointer(), fbb->GetSize(), ps::core::TcpUserCommand::kPullWeight, &pull_weight_rsp_msg)) {
-        MS_LOG(WARNING) << "Sending request for FusedPullWeight to server 0 failed. This iteration is dropped.";
-        ps::worker::FLWorker::GetInstance().SetIterationRunning();
-        return true;
+        MS_LOG(WARNING) << "Sending request for FusedPullWeight to server 0 failed. Retry later.";
+        retcode = schema::ResponseCode_SucNotReady;
+        std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
+        continue;
       }
       MS_EXCEPTION_IF_NULL(pull_weight_rsp_msg);
 
@@ -115,8 +120,8 @@ class FusedPullWeightKernel : public CPUKernel {
         return false;
       }
     }
-    MS_LOG(INFO) << "Pull weights for " << weight_full_names_ << " succeed. Iteration: " << fl_iteration_;
-    ps::worker::FLWorker::GetInstance().SetIterationRunning();
+    MS_LOG(INFO) << "Pull weights for " << weight_full_names_ << " success. Iteration: " << fl_iteration_;
+    fl::worker::FLWorker::GetInstance().SetIterationRunning();
     return true;
   }
 
@@ -154,7 +159,7 @@ class FusedPullWeightKernel : public CPUKernel {
   void InitSizeLists() { return; }
 
  private:
-  bool BuildPullWeightReq(std::shared_ptr<ps::FBBuilder> fbb) {
+  bool BuildPullWeightReq(std::shared_ptr<fl::FBBuilder> fbb) {
     MS_EXCEPTION_IF_NULL(fbb);
     std::vector<flatbuffers::Offset<flatbuffers::String>> fbs_weight_names;
     for (const std::string &weight_name : weight_full_names_) {

@@ -39,8 +39,8 @@ class MulInt8CPUKernel : public InnerKernel {
   void CheckSameShapeSize(std::vector<int> in_tensor0_shape, std::vector<int> in_tensor1_shape);
   void CheckIfFastImpl();
   int Run() override;
-  int DoExecute(int task_id);
-  int FastDoExecute(int task_id);
+  void DoExecute(int task_id);
+  void FastDoExecute(int task_id);
 
  private:
   const lite::InnerContext *ctx_ = nullptr;
@@ -57,7 +57,7 @@ class MulInt8CPUKernel : public InnerKernel {
 };
 
 int MulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
-int FastHWBroadcatMulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
+int FastHWBroadcastMulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_MUL_INT8_H_

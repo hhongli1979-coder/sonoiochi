@@ -151,6 +151,9 @@ int DeConvWinogradFp16CPUKernel::InitParameter() {
   for (int i = 0; i < deconv_param_->compute_size_; i++) {
     DeConvComputeUnit &unit = deconv_param_->compute_units_[i];
     if (unit.use_winograd_) {
+      if (unit.winograd_.kh_ >= DECONV_WINOGRAD_BUFFER_COUNT) {
+        return RET_ERROR;
+      }
       if (deconv_param_->a_buffer_[unit.winograd_.kh_].buf_init_ == false) {
         deconv_param_->a_buffer_[unit.winograd_.kh_].buf_init_ = true;
 
@@ -237,7 +240,13 @@ int DeConvWgPostFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_sca
 
 int DeConvWinogradFp16CPUKernel::InitComputeParam() {
   auto weight_tensor = in_tensors_.at(1);
-
+  auto shape = weight_tensor->shape();
+  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+    MS_LOG(WARNING) << "The shape of weight tensor is invalid.";
+    valid_weight_shape_ = false;
+    return RET_OK;
+  }
+  valid_weight_shape_ = true;
   conv_param_->input_channel_ = weight_tensor->Batch();
   conv_param_->output_channel_ = weight_tensor->Channel();
   conv_param_->kernel_w_ = weight_tensor->Width();
@@ -318,7 +327,11 @@ int DeConvWinogradFp16CPUKernel::InitDataParam() {
   /* unit data : weight & winograd data */
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
-  MS_ASSERT(origin_weight != nullptr);
+  if (origin_weight == nullptr) {
+    MS_LOG(WARNING) << "The weight data is nullptr, will init data parameter in runtime.";
+    is_repack_ = true;
+    return RET_OK;
+  }
   for (int i = 0; i < deconv_param_->compute_size_; i++) {
     DeConvComputeUnit *unit = &deconv_param_->compute_units_[i];
     auto ret = PackDeConvWgDataFp16(origin_weight, unit, conv_param_, deconv_param_);
@@ -349,6 +362,19 @@ int DeConvWinogradFp16CPUKernel::ReSize() {
     MS_LOG(ERROR) << "ConvolutionBaseCPUKernel init failed!";
     return ret;
   }
+  if (!valid_weight_shape_) {
+    if (InitComputeParam() != RET_OK) {
+      MS_LOG(ERROR) << "InitComputeParam error!";
+      return RET_ERROR;
+    } else if (!valid_weight_shape_) {
+      return RET_OK;
+    }
+    if (InitDataParam() != RET_OK) {
+      MS_LOG(ERROR) << "InitDataParam error!";
+      return RET_ERROR;
+    }
+  }
+
   ret = InitParameter();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InitParameter failed!";
@@ -358,6 +384,8 @@ int DeConvWinogradFp16CPUKernel::ReSize() {
 }
 
 int DeConvWinogradFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   deconv_param_ = new (std::nothrow) DeConvParam();
   if (deconv_param_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
@@ -368,16 +396,14 @@ int DeConvWinogradFp16CPUKernel::Init() {
     wg.dest_buffer_ = nullptr;
     wg.middle_buffer_ = nullptr;
   }
-  int error_code = InitComputeParam();
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "InitComputeParam error! ret: " << error_code;
-    return error_code;
-  }
 
-  error_code = InitDataParam();
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "InitWeightBias error! ret: " << error_code;
-    return error_code;
+  if (InitComputeParam() != RET_OK) {
+    MS_LOG(ERROR) << "InitDataParam error!";
+    return RET_ERROR;
+  }
+  if (valid_weight_shape_ && InitDataParam() != RET_OK) {
+    MS_LOG(ERROR) << "InitDataParam error!";
+    return RET_ERROR;
   }
 
   if (!InferShapeDone()) {
@@ -397,18 +423,33 @@ int DeConvWinogradFp16CPUKernel::Run() {
     return RET_ERROR;
   }
 
+  if (!valid_weight_shape_) {
+    if (InitComputeParam() != RET_OK) {
+      MS_LOG(ERROR) << "InitDataParam error!";
+      return RET_ERROR;
+    }
+    if (!valid_weight_shape_ || InitParameter() != RET_OK) {
+      MS_LOG(ERROR) << "InitDataParam error!";
+      return RET_ERROR;
+    }
+  }
+  if (IsRepack() && InitDataParam() != RET_OK) {
+    MS_LOG(ERROR) << "InitDataParam error!";
+    return RET_ERROR;
+  }
+
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     nhwc_input_ = input_ptr + batch_index * deconv_param_->input_plane_ * conv_param_->input_channel_;
     nhwc_output_ = output_ptr + batch_index * deconv_param_->output_plane_ * conv_param_->output_channel_;
 
     ::memset(nc4hw4_output_, 0, deconv_param_->output_plane_ * deconv_param_->oc_div4_ * C4NUM * sizeof(float16_t));
-    auto ret = ParallelLaunch(this->context_, DeConvWgFp16Run, this, deconv_param_->thread_num_);
+    auto ret = ParallelLaunch(this->ms_context_, DeConvWgFp16Run, this, deconv_param_->thread_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "DeConvWgFp16Run failed!";
       return ret;
     }
     // post bias activate and nhwc
-    ret = ParallelLaunch(this->context_, DeConvWgPostFp16Run, this, thread_num_hw_);
+    ret = ParallelLaunch(this->ms_context_, DeConvWgPostFp16Run, this, thread_num_hw_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "DeConvWgPostFp16Run failed!";
       return ret;

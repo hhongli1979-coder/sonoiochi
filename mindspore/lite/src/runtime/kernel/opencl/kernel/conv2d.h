@@ -53,7 +53,7 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
   int CheckSpecs() override;
   int Prepare() override;
   int InitWeights() override;
-  void SetConstArgs() override;
+  int SetConstArgs() override;
   void SetGlobalLocal() override;
   int Run() override;
 
@@ -73,13 +73,13 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
   float alpha_{0.0f};
 
   // for opencl fusion
-  bool use_winograd_ = false;
+  bool use_winograd_{false};
 
  protected:
   void InitAttrs();
   virtual int BuildKernel();
-  virtual void InitFilter();
-  void InitBias();
+  virtual int InitFilter();
+  int InitBias();
   bool use_fp16_{false};
   size_t sizeof_FLT_{4};
   ConvParameter *param_{nullptr};

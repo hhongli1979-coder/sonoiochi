@@ -13,11 +13,17 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -ffunction-sections -fdata-sections -ffast-math")
     endif()
 endif()
-if("${X86_64_SIMD}" STREQUAL "avx")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
-endif()
-if("${X86_64_SIMD}" STREQUAL "sse")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1")
+
+if(NOT MSVC)
+    if("${X86_64_SIMD}" STREQUAL "avx")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
+    endif()
+    if("${X86_64_SIMD}" STREQUAL "avx512")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
+    endif()
+    if("${X86_64_SIMD}" STREQUAL "sse")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1")
+    endif()
 endif()
 
 ########################### files ###########################
@@ -30,6 +36,24 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/fp32_grad/*.c
 )
 
+if(MSLITE_STRING_KERNEL)
+    file(GLOB KERNEL_SRC_INFER_STRING
+            ${NNACL_DIR}/infer/string/*.c
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_SRC_INFER_STRING}
+            )
+endif()
+if(MSLITE_CONTROL_TENSORLIST)
+    file(GLOB KERNEL_SRC_INFER_CONTROL_TENSORLIST
+            ${NNACL_DIR}/infer/control/*.c
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_SRC_INFER_CONTROL_TENSORLIST}
+            )
+endif()
 if(PLATFORM_ARM64)
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/assembly/arm64/*.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
@@ -46,6 +70,13 @@ if("${X86_64_SIMD}" STREQUAL "sse")
 endif()
 
 if("${X86_64_SIMD}" STREQUAL "avx")
+    file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
+            ${NNACL_DIR}/intrinsics/avx/*.c
+            ${NNACL_DIR}/assembly/avx/*.S)
+    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+endif()
+
+if("${X86_64_SIMD}" STREQUAL "avx512")
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
             ${NNACL_DIR}/intrinsics/avx/*.c
             ${NNACL_DIR}/assembly/avx/*.S)
@@ -72,6 +103,8 @@ if(ENABLE_CPU)
     elseif("${X86_64_SIMD}" STREQUAL "sse")
         target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE)
     elseif("${X86_64_SIMD}" STREQUAL "avx")
+        target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX)
+    elseif("${X86_64_SIMD}" STREQUAL "avx512")
         target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX ENABLE_AVX512)
         target_compile_options(nnacl_mid PRIVATE -mavx512f)
     endif()

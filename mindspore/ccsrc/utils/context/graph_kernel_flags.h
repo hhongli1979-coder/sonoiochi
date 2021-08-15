@@ -80,6 +80,13 @@ class GraphKernelFlags {
   bool enable_parallel_fusion;
 
   /**
+   * Enable low precision in data transferring between graph kernel and computing in graph kernel
+   * in graph kernel.
+   * Experimental feature, enabled by the enable_low_precision flag
+   */
+  bool enable_low_precision;
+
+  /**
    * Optimization level, value from 0 to 3.
    * 0: Disable GraphKernel
    * 1: Enable GraphKernel with basic features only.
@@ -91,14 +98,16 @@ class GraphKernelFlags {
   unsigned int opt_level;  // defaults 0 or 2
 
   /**
-   * auto_tune, unsupported now.
+   * Online tuning level, value from 0 to 3.
+   * 0: Disable online tuning
+   * 1-3: The higher level, the larger tuning space, and the more time it takes.
    */
-  unsigned int auto_tune{0};
+  unsigned int online_tuning{0};
 
   /**
-   * cluster_limit, unsupported now.
+   * AKG's operator repository file path.
    */
-  unsigned int cluster_limit{0};
+  std::string repository_path;
 
   /**
    * Additional expanding operators (case sensitive).
@@ -137,6 +146,18 @@ class GraphKernelFlags {
    * The behavior is undefined when this list overlaps with "enable_cluster_ops".
    */
   std::vector<std::string> disable_cluster_ops;
+
+  /**
+   * Arithmetic simplify expressions to be enabled (case sensitive).
+   * The default list will be overwritten by this list.
+   * Note that "disable_simplify_exprs" will be ignored if this flag is set.
+   */
+  std::vector<std::string> enable_simplify_exprs_only;
+
+  /**
+   * Arithmetic simplify expressions to be disabled (case sensitive).
+   */
+  std::vector<std::string> disable_simplify_exprs;
 
   /**
    * Passes to be enabled.

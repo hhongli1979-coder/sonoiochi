@@ -92,7 +92,7 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
     return false;
   }
   DIR *open_dir = opendir(dir_in.c_str());
-  if (NULL == open_dir) {
+  if (open_dir == NULL) {
     MS_LOG(EXCEPTION) << "open dir " << dir_in.c_str() << " failed";
   }
   dirent *p = nullptr;
@@ -122,8 +122,8 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
 
 int endsWith(string s, string sub) { return s.rfind(sub) == (s.length() - sub.length()) ? 1 : 0; }
 
-bool ParseModelProto(mind_ir::ModelProto *model, std::string path, const unsigned char *dec_key, const size_t key_len,
-                     const std::string &dec_mode) {
+bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path, const unsigned char *dec_key,
+                     const size_t key_len, const std::string &dec_mode) {
   if (dec_key != nullptr) {
     size_t plain_len;
     auto plain_data = Decrypt(&plain_len, path, dec_key, key_len, dec_mode);
@@ -131,7 +131,7 @@ bool ParseModelProto(mind_ir::ModelProto *model, std::string path, const unsigne
       MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
       return false;
     }
-    if (!model->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), plain_len)) {
+    if (!model->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), static_cast<int32_t>(plain_len))) {
       MS_LOG(ERROR) << "Load MindIR file failed, please check the correctness of the file, dec_key or dec_mode.";
       return false;
     }
@@ -145,8 +145,8 @@ bool ParseModelProto(mind_ir::ModelProto *model, std::string path, const unsigne
   return true;
 }
 
-bool ParseGraphProto(mind_ir::GraphProto *graph, std::string path, const unsigned char *dec_key, const size_t key_len,
-                     const std::string &dec_mode) {
+bool ParseGraphProto(mind_ir::GraphProto *graph, const std::string &path, const unsigned char *dec_key,
+                     const size_t key_len, const std::string &dec_mode) {
   if (dec_key != nullptr) {
     size_t plain_len;
     auto plain_data = Decrypt(&plain_len, path, dec_key, key_len, dec_mode);
@@ -154,7 +154,7 @@ bool ParseGraphProto(mind_ir::GraphProto *graph, std::string path, const unsigne
       MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
       return false;
     }
-    if (!graph->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), plain_len)) {
+    if (!graph->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), static_cast<int32_t>(plain_len))) {
       MS_LOG(ERROR) << "Load variable file failed, please check the correctness of the mindir's variable file, "
                        "dec_key or dec_mode";
       return false;
@@ -171,27 +171,25 @@ bool ParseGraphProto(mind_ir::GraphProto *graph, std::string path, const unsigne
 
 std::vector<std::shared_ptr<FuncGraph>> LoadMindIRs(std::vector<std::string> file_names, bool is_lite,
                                                     const unsigned char *dec_key, const size_t key_len,
-                                                    const std::string &dec_mode) {
+                                                    const std::string &dec_mode, bool inc_load) {
   std::vector<std::shared_ptr<FuncGraph>> funcgraph_vec;
   MS_LOG(DEBUG) << "Load multiple MindIR files.";
-  for (size_t i = 0; i < file_names.size(); ++i) {
-    std::string file_name = file_names[i];
+  for (const auto &file_name : file_names) {
     MS_LOG(DEBUG) << "Load " << file_name;
-    funcgraph_vec.push_back(LoadMindIR(file_name, is_lite, dec_key, key_len, dec_mode));
+    funcgraph_vec.push_back(LoadMindIR(file_name, is_lite, dec_key, key_len, dec_mode, inc_load));
   }
   return funcgraph_vec;
 }
 
 std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite, const unsigned char *dec_key,
-                                      const size_t key_len, const std::string &dec_mode) {
+                                      const size_t key_len, const std::string &dec_mode, bool inc_load) {
   if (file_name.length() > PATH_MAX) {
     MS_LOG(ERROR) << "The length of the file name exceeds the limit.";
     return nullptr;
   }
-  const char *file_path = reinterpret_cast<const char *>(file_name.c_str());
+  const char *file_path = file_name.c_str();
   char abs_path_buff[PATH_MAX];
   char abs_path[PATH_MAX];
-
   vector<string> files;
 
 #ifdef _WIN32
@@ -208,14 +206,18 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   }
   // Load parameter into graph
   if (endsWith(abs_path_buff, "_graph.mindir") && origin_model.graph().parameter_size() == 0) {
-    int path_len = strlen(abs_path_buff) - strlen("graph.mindir");
+    if (strlen(abs_path_buff) < strlen("graph.mindir")) {
+      MS_LOG(ERROR) << "The abs_path_buff length is less than 'graph.mindir'.";
+      return nullptr;
+    }
+    int path_len = SizeToInt(strlen(abs_path_buff) - strlen("graph.mindir"));
     int ret = memcpy_s(abs_path, sizeof(abs_path), abs_path_buff, path_len);
     if (ret != 0) {
       MS_LOG(ERROR) << "Load MindIR occur memcpy_s error.";
       return nullptr;
     }
     abs_path[path_len] = '\0';
-    snprintf(abs_path + path_len, sizeof(abs_path), "variables");
+    snprintf(abs_path + path_len, sizeof(abs_path) - path_len, "variables");
     std::ifstream ifs(abs_path);
     if (ifs.good()) {
       MS_LOG(DEBUG) << "MindIR file has variables path, load parameter into graph.";
@@ -226,9 +228,9 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
       return nullptr;
     }
 
-    int file_size = files.size();
+    size_t file_size = files.size();
     mind_ir::GraphProto *mod_graph = origin_model.mutable_graph();
-    for (auto file_index = 0; file_index < file_size; file_index++) {
+    for (size_t file_index = 0; file_index < file_size; file_index++) {
       mind_ir::GraphProto param_graph;
       if (!ParseGraphProto(&param_graph, files[file_index], dec_key, key_len, dec_mode)) {
         return nullptr;
@@ -253,6 +255,9 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   MSANFModelParser model_parser;
   if (is_lite) {
     model_parser.SetLite();
+  }
+  if (inc_load) {
+    model_parser.SetIncLoad();
   }
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(origin_model);
   return dstgraph_ptr;

@@ -78,8 +78,8 @@ int SoftmaxFp16CPUKernel::DoSoftmaxLastAxis(int task_id) {
   int end = MSMIN(begin + unit, out_plane_size_);
   int channel = softmax_param_->input_shape_[softmax_param_->axis_];
   int offset = begin * channel;
-  auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(kInputIndex)->MutableData());
-  auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(kOutputIndex)->MutableData());
+  auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(kInputIndex)->data_c());
+  auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(kOutputIndex)->data_c());
   SoftmaxLastAxisFp16(input_ptr + offset, output_ptr + offset, end - begin, channel);
   return RET_OK;
 }
@@ -95,21 +95,21 @@ int SoftmaxLastAxisFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_
 
 int SoftmaxFp16CPUKernel::Run() {
   if (in_plane_size_ == 1) {
-    auto ret = ParallelLaunch(this->context_, SoftmaxLastAxisFp16Run, this, op_parameter_->thread_num_);
+    auto ret = ParallelLaunch(this->ms_context_, SoftmaxLastAxisFp16Run, this, op_parameter_->thread_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SoftmaxFp16CPUKernel ParallelLaunch failed, ret: " << ret;
     }
     return ret;
   } else {
     auto input_tensor = in_tensors_.at(0);
-    MS_ASSERT(input_tensor);
+    MS_ASSERT(input_tensor != nullptr);
     auto output_tensor = out_tensors_.at(0);
-    MS_ASSERT(output_tensor);
+    MS_ASSERT(output_tensor != nullptr);
     input_fp16_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
-    MS_ASSERT(input_fp16_);
+    MS_ASSERT(input_fp16_ != nullptr);
     output_fp16_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
-    MS_ASSERT(output_fp16_);
-    MS_ASSERT(sum_data_);
+    MS_ASSERT(output_fp16_ != nullptr);
+    MS_ASSERT(sum_data_ != nullptr);
     SoftmaxFp16(input_fp16_, output_fp16_, sum_data_, softmax_param_);
   }
   return RET_OK;

@@ -3,28 +3,28 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [图卷积网络描述](#图卷积网络描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-    - [用法](#用法)
-    - [启动](#启动)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-    - [培训、评估、测试过程](#培训评估测试过程)
-        - [用法](#用法-1)
-        - [启动](#启动-1)
-        - [结果](#结果)
+    - [图卷积网络描述](#图卷积网络描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+        - [用法](#用法)
+        - [启动](#启动)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+        - [培训、评估、测试过程](#培训评估测试过程)
+            - [用法](#用法-1)
+            - [启动](#启动-1)
+            - [结果](#结果)
     - [推理过程](#推理过程)
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
-        - [结果](#结果)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+        - [result](#result)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -52,8 +52,8 @@ GCN包含两个图卷积层。每一层以节点特征和邻接矩阵为输入�
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -83,23 +83,23 @@ GCN包含两个图卷积层。每一层以节点特征和邻接矩阵为输入�
 ```buildoutcfg
 cd ./scripts
 # SRC_PATH为下载的数据集文件路径，DATASET_NAME为Cora或Citeseer
-sh run_process_data.sh [SRC_PATH] [DATASET_NAME]
+bash run_process_data.sh [SRC_PATH] [DATASET_NAME]
 ```
 
 ### 启动
 
 ```text
 # 为Cora生成MindRecord格式的数据集
-sh run_process_data.sh ./data cora
+bash run_process_data.sh ./data cora
 # 为Citeseer生成MindRecord格式的数据集
-sh run_process_data.sh ./data citeseer
+bash run_process_data.sh ./data citeseer
 ```
 
 - Running on local with Ascend
 
 ```bash
 # 在 cora 或 citeseer 数据集上训练, DATASET_NAME 设置为 cora 或 citeseer
-sh run_train.sh [DATASET_NAME]
+bash run_train.sh [DATASET_NAME]
 ```
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -192,13 +192,13 @@ sh run_train.sh [DATASET_NAME]
 
 ```text
 # 使用Cora或Citeseer数据集进行训练，DATASET_NAME为Cora或Citeseer
-sh run_train.sh [DATASET_NAME]
+bash run_train.sh [DATASET_NAME]
 ```
 
 #### 启动
 
 ```bash
-sh run_train.sh cora
+bash run_train.sh cora
 ```
 
 #### 结果
@@ -261,8 +261,8 @@ Test set results: accuracy= 0.81300
 | 参数                 | GCN                                                            |
 | -------------------------- | -------------------------------------------------------------- |
 | 资源                   | Ascend 910；系统 Euler2.8                                                     |
-| 上传日期              | 2020-06-09                                    |
-| MindSpore版本          | 0.5.0-beta                                                     |
+| 上传日期              | 2021-07-05                                    |
+| MindSpore版本          | 1.3.0                                                     |
 | 数据集                    | Cora/Citeseer                                                  |
 | 训练参数        | epoch=200                                                      |
 | 优化器                 | Adam                                                           |

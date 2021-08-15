@@ -20,6 +20,7 @@
 #include <set>
 #include <utility>
 #include <vector>
+#include <algorithm>
 
 #include "utils/context/graph_kernel_flags.h"
 #include "backend/kernel_compiler/akg/akg_kernel_json_generator.h"
@@ -34,6 +35,7 @@
 #include "pybind_api/ir/primitive_py.h"
 #include "runtime/device/kernel_info.h"
 #include "vm/segment_runner.h"
+#include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 
 namespace mindspore {
 namespace opt {
@@ -45,45 +47,51 @@ constexpr size_t kLambWeightInputIdx = 4;
 std::vector<PrimitivePtr> GetExpandOps() {
   std::vector<PrimitivePtr> expand_ops = {
     prim::kPrimAddN,
-    prim::kPrimSquare,
-    prim::kPrimGeLUGrad,
     prim::kPrimAssignAdd,
-    prim::kPrimLayerNorm,
-    prim::kPrimLayerNormGrad,
+    prim::kPrimErfc,
     prim::kPrimExpandDims,
-    prim::kPrimBiasAddGrad,
     prim::kPrimGeLU,
-    prim::kPrimSoftmax,
-    prim::kPrimLogSoftmax,
-    prim::kPrimLogSoftmaxGrad,
+    prim::kPrimGeLUGrad,
+    prim::kPrimSquare,
     prim::kPrimTile,
-    prim::kPrimMatMul,
-    prim::kPrimBatchMatMul,
 #if ENABLE_D
-    prim::kPrimSqrtGrad,
-    prim::kPrimClipByNormNoDivSum,
     prim::kLambApplyOptimizerAssign,
     prim::kLambApplyWeightAssign,
+    prim::kPrimClipByNormNoDivSum,
+    prim::kPrimSqrtGrad,
     prim::kSoftmaxGradExt,
-    prim::kSquareSumV1,
     prim::kFusedMulAdd,
 #elif ENABLE_GPU
+    prim::kPrimBatchMatMul,
     prim::kPrimBiasAdd,
-    prim::kPrimFusedAdam,
-    prim::kPrimFusedAdamWeightDecay,
-    prim::kPrimReduceMean,
-    prim::kPrimMaximumGrad,
-    prim::kPrimMinimumGrad,
+    prim::kPrimBiasAddGrad,
     prim::kPrimDropout,
     prim::kPrimDropoutGrad,
+    prim::kPrimFusedAdam,
+    prim::kPrimFusedAdamWeightDecay,
+    prim::kPrimMaximumGrad,
+    prim::kPrimMinimumGrad,
+    prim::kPrimLayerNorm,
+    prim::kPrimLayerNormGrad,
+    prim::kPrimLogSoftmax,
+    prim::kPrimLogSoftmaxGrad,
+    prim::kPrimMatMul,
+    prim::kPrimReduceMean,
     prim::kPrimRelu,
     prim::kPrimReluGrad,
     prim::kPrimSigmoid,
     prim::kPrimSigmoidGrad,
     prim::kPrimSigmoidCrossEntropyWithLogits,
     prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
+    prim::kPrimSlice,
+    prim::kPrimSoftmax,
     prim::kPrimSoftmaxCrossEntropyWithLogits,
+    prim::kPrimSquaredDifference,
     prim::kPrimSqueeze,
+    prim::kPrimEqualCount,
+    prim::kPrimSquareSumAll,
+    prim::kPrimIdentityMath,
+    prim::kPrimOnesLike,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
@@ -92,14 +100,14 @@ std::vector<PrimitivePtr> GetExpandOps() {
 }
 }  // namespace
 
-bool DefaultExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
+bool PyExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
   DumpOption dump_option;
   dump_option.extract_opinfo_from_anfnode = true;
   kernel::AkgKernelJsonGenerator json_generator(dump_option);
   return json_generator.CollectJson(node, kernel_json);
 }
 
-FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+FuncGraphPtr PyExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   nlohmann::json kernel_json;
   if (!ExpandJsonInfo(node, &kernel_json)) {
     MS_LOG(ERROR) << "Expand json info to: " << node->DebugString(2) << " failed, ori_json:\n" << kernel_json.dump();
@@ -124,30 +132,36 @@ FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   return JsonDescToAnf(kernel_desc_str);
 }
 
-void DefaultExpander::EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
-  const auto &ori_parameter = func_graph->parameters();
-  auto todos = TopoSort(func_graph->get_return());
-  std::set<AnfNodePtr> used_param;
-  for (auto node : todos) {
-    if (node->isa<Parameter>()) {
-      used_param.insert(node);
-    }
+FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+  auto expander_ptr = expanders::OpExpanderFactory::Instance().GetExpander(AnfAlgo::GetCNodeName(node));
+  if (expander_ptr == nullptr) {
+    return PyExpander::CreateExpandFuncGraph(node);
   }
-  if (used_param.size() == ori_parameter.size()) {
-    return;
+  expanders::BaseInfoList inputs(node->size() - 1);
+  expanders::BaseInfoList outputs(AnfAlgo::GetOutputTensorNum(node));
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto shape = AnfAlgo::GetInputDeviceShape(node, i);
+    std::transform(shape.begin(), shape.end(), std::back_inserter(inputs[i].shape), SizeToLong);
+    inputs[i].type = AnfAlgo::GetInputDeviceDataType(node, i);
+    inputs[i].format = AnfAlgo::GetInputFormat(node, i);
   }
-  AnfNodePtrList new_parameter, new_inputs;
-  for (size_t i = 0; i < ori_parameter.size(); ++i) {
-    if (used_param.count(ori_parameter[i])) {
-      new_parameter.push_back(ori_parameter[i]);
-      new_inputs.push_back((*inputs)[i]);
-    }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    auto shape = AnfAlgo::GetOutputDeviceShape(node, i);
+    std::transform(shape.begin(), shape.end(), std::back_inserter(outputs[i].shape), SizeToLong);
+    outputs[i].type = AnfAlgo::GetOutputDeviceDataType(node, i);
+    outputs[i].format = AnfAlgo::GetOutputFormat(node, i);
   }
-  func_graph->set_parameters(new_parameter);
-  *inputs = std::move(new_inputs);
+  auto &attrs = AnfAlgo::GetCNodePrimitive(node)->attrs();
+  try {
+    auto litegraph = expander_ptr->Run(inputs, outputs, attrs, kernel::GetStrProcessorFromContext());
+    return LiteGraph2AnfGraph(litegraph);
+  } catch (const graphkernel::GKException &e) {
+    MS_LOG(INFO) << e.what() << ", undo expanding this op";
+    return nullptr;
+  }
 }
 
-AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
+AnfNodePtr PyExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
   auto func_graph = old_node->func_graph();
   std::vector<AnfNodePtr> inputs(old_node->inputs().begin() + 1, old_node->inputs().end());
   AnfNodePtrList kernel_nodes;
@@ -162,7 +176,7 @@ AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func
   return graph_kernel_node;
 }
 
-AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
+AnfNodePtr PyExpander::Run(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto new_func_graph = CreateExpandFuncGraph(cnode);
@@ -205,7 +219,7 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(mng);
   for (const auto &n : todos) {
     auto node = n->cast<CNodePtr>();
-    if (node == nullptr || IsKeepBasicNode(node) || !AnfAlgo::IsRealKernel(node) || AnfAlgo::IsGraphKernel(node) ||
+    if (node == nullptr || AnfAlgo::IsGraphKernel(node) || IsKeepBasicNode(node) || !AnfAlgo::IsRealKernel(node) ||
         !CanExpand(node)) {
       continue;
     }
@@ -222,9 +236,57 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   return changed;
 }
 
+bool GraphKernelComplexExpander::CanExpand(const CNodePtr &node) const {
+  bool has_complex = false;
+  auto all_inputs_type = AnfAlgo::GetAllInputDeviceTypes(node);
+  for (size_t i = 0; i < all_inputs_type.size(); ++i) {
+    if (all_inputs_type[i] == kNumberTypeFloat64 || all_inputs_type[i] == kNumberTypeComplex64) {
+      has_complex = true;
+      break;
+    }
+  }
+  return has_complex;
+}
+
+// Just test for complex op, then will be deleted
+ExpanderPtr GraphKernelComplexExpander::GetExpander(const AnfNodePtr &node) {
+  return std::make_shared<ComplexOpExpander>();
+}
+bool ComplexOpExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
+  auto cnode = node->cast<CNodePtr>();
+  auto all_inputs_type = AnfAlgo::GetAllInputDeviceTypes(cnode);
+  for (size_t i = 0; i < all_inputs_type.size(); ++i) {
+    if (all_inputs_type[i] == kNumberTypeFloat64 || all_inputs_type[i] == kNumberTypeComplex64) {
+      all_inputs_type[i] = kNumberTypeComplex64;
+    }
+  }
+
+  auto all_outputs_type = AnfAlgo::GetAllOutputDeviceTypes(cnode);
+  for (size_t i = 0; i < all_outputs_type.size(); ++i) {
+    if (all_outputs_type[i] == kNumberTypeFloat64) {
+      all_outputs_type[i] = kNumberTypeComplex64;
+    }
+  }
+  auto all_inputs_format = AnfAlgo::GetAllInputFormats(cnode);
+  auto all_outputs_format = AnfAlgo::GetAllOutputFormats(cnode);
+  auto graph_sel_info =
+    BuildSelectKernelBuildInfo(all_inputs_format, all_inputs_type, all_outputs_format, all_outputs_type);
+  AnfAlgo::SetSelectKernelBuildInfo(graph_sel_info, cnode.get());
+  std::vector<size_t> original_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
+  ShapeVector real_shape;
+  std::copy(original_shape.begin(), original_shape.end(), std::back_inserter(real_shape));
+  auto complex_shape_ptr = std::make_shared<abstract::Shape>(abstract::Shape(real_shape));
+  TypeId complex_type = kNumberTypeComplex64;
+  auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(complex_type), complex_shape_ptr);
+  cnode->set_abstract(abstract);
+  if (!DefaultExpander::ExpandJsonInfo(cnode, kernel_json)) return false;
+  (*kernel_json)["name"] = std::string("C") + AnfAlgo::GetCNodeName(cnode);
+  return true;
+}
 bool GraphKernelExpander::Run(const FuncGraphPtr &func_graph) {
   expand_ops_ = GetExpandOps();
   return DoExpand(func_graph);
 }
+bool GraphKernelComplexExpander::Run(const FuncGraphPtr &func_graph) { return DoExpand(func_graph); }
 }  // namespace opt
 }  // namespace mindspore

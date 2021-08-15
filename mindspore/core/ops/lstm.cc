@@ -19,7 +19,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-int64_t get_good_ld(const int64_t dim, const int64_t type_size) {
+constexpr int64_t type_size = 4;
+int64_t get_good_ld(const int64_t dim) {
   int64_t ld = ((dim + (64 / type_size) - 1) / (64 / type_size)) * (64 / type_size);
   if (ld * 256 == 0) {
     return ld + 64 / type_size;
@@ -31,31 +32,31 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
   // infer shape
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("lstm_prim_infer", SizeToLong(input_args.size()), kEqual, 4, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("lstm_prim_infer", SizeToLong(input_args.size()), kEqual, 4, prim_name);
   auto x_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto h_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto c_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
 
   int64_t input_x_size = GetValue<int64_t>(primitive->GetAttr(kInput_size));
-  CheckAndConvertUtils::CheckInteger("x_shape.size()", SizeToLong(x_input_shape.size()), kEqual, 3, prim_name);
-  CheckAndConvertUtils::CheckInteger("x_shape[2]", x_input_shape[2], kEqual, input_x_size, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_shape.size()", SizeToLong(x_input_shape.size()), kEqual, 3, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_shape[2]", x_input_shape[2], kEqual, input_x_size, prim_name);
 
-  CheckAndConvertUtils::CheckInteger("h_shape.size()", SizeToLong(h_input_shape.size()), kEqual, 3, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("h_shape.size()", SizeToLong(h_input_shape.size()), kEqual, 3, prim_name);
   CheckAndConvertUtils::Check("h_shape", h_input_shape, kEqual, "c_shape", c_input_shape, prim_name);
 
   int64_t num_layers = GetValue<int64_t>(primitive->GetAttr(kNumLayers));
   int64_t num_directions = GetValue<int64_t>(primitive->GetAttr(kNumDirections));
   int64_t hidden_size = GetValue<int64_t>(primitive->GetAttr(kHidden_size));
   int64_t input_size = input_x_size;
-  CheckAndConvertUtils::CheckInteger("h_shape[0]", h_input_shape[0], kEqual, num_layers * num_directions, prim_name);
-  CheckAndConvertUtils::CheckInteger("h_shape[1]", h_input_shape[1], kEqual, x_input_shape[1], prim_name);
-  CheckAndConvertUtils::CheckInteger("h_shape[2]", h_input_shape[2], kEqual, hidden_size, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("h_shape[0]", h_input_shape[0], kEqual, num_layers * num_directions,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("h_shape[1]", h_input_shape[1], kEqual, x_input_shape[1], prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("h_shape[2]", h_input_shape[2], kEqual, hidden_size, prim_name);
 
   std::vector<int64_t> y_shape = {x_input_shape[0], x_input_shape[1], hidden_size * num_directions};
 
-  int64_t type_size = 4;
-  int64_t gates_ws_ld = get_good_ld(hidden_size * 4, type_size);
-  int64_t states_ws_ld = get_good_ld(std::max(hidden_size, input_size), type_size);
+  int64_t gates_ws_ld = get_good_ld(hidden_size * 4);
+  int64_t states_ws_ld = get_good_ld(std::max(hidden_size, input_size));
   int64_t ws_gates_size = num_layers * num_directions * x_input_shape[0] * x_input_shape[1] * gates_ws_ld * type_size;
   int64_t ws_states_size =
     (num_layers + 1) * num_directions * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
@@ -74,13 +75,13 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
   current_offset += ws_diff_states_size;
   current_offset = ((current_offset / page_size - 1) / page_size) * page_size;
   std::vector<int64_t> x_shape = {x_input_shape};
-  // std::vector<int64_t> h_shape = {h_input_shape};
+
   std::vector<int64_t> c_shape = {c_input_shape};
   std::vector<int64_t> reverse_shape = {current_offset, 1};
   std::vector<int64_t> state_shape = {1, 1};
 
   // infer type
-  CheckAndConvertUtils::CheckInteger("lstm_prim_infer", SizeToLong(input_args.size()), kEqual, 4, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("lstm_prim_infer", SizeToLong(input_args.size()), kEqual, 4, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -100,45 +101,47 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
 }  // namespace
 
 void LSTM::set_input_size(const int64_t input_size) {
-  CheckAndConvertUtils::CheckInteger(kInput_size, input_size, kGreaterThan, 0, this->name());
-  AddAttr(kInput_size, MakeValue(input_size));
+  (void)CheckAndConvertUtils::CheckInteger(kInput_size, input_size, kGreaterThan, 0, this->name());
+  (void)AddAttr(kInput_size, MakeValue(input_size));
 }
 int64_t LSTM::get_input_size() const { return GetValue<int64_t>(GetAttr(kInput_size)); }
 void LSTM::set_hidden_size(const int64_t hidden_size) {
-  CheckAndConvertUtils::CheckInteger(kHidden_size, hidden_size, kGreaterThan, 0, this->name());
-  AddAttr(kHidden_size, MakeValue(hidden_size));
+  (void)CheckAndConvertUtils::CheckInteger(kHidden_size, hidden_size, kGreaterThan, 0, this->name());
+  (void)AddAttr(kHidden_size, MakeValue(hidden_size));
 }
 int64_t LSTM::get_hidden_size() const { return GetValue<int64_t>(GetAttr(kHidden_size)); }
 void LSTM::set_num_layers(const int64_t num_layers) {
-  CheckAndConvertUtils::CheckInteger(kNumLayers, num_layers, kGreaterThan, 0, this->name());
-  AddAttr(kNumLayers, MakeValue(num_layers));
+  (void)CheckAndConvertUtils::CheckInteger(kNumLayers, num_layers, kGreaterThan, 0, this->name());
+  (void)AddAttr(kNumLayers, MakeValue(num_layers));
 }
 int64_t LSTM::get_num_layers() const { return GetValue<int64_t>(GetAttr(kNumLayers)); }
-void LSTM::set_has_bias(const bool has_bias) { AddAttr(kHasBias, MakeValue(has_bias)); }
+void LSTM::set_has_bias(const bool has_bias) { (void)AddAttr(kHasBias, MakeValue(has_bias)); }
 bool LSTM::get_has_bias() const {
   auto value_ptr = this->GetAttr(kHasBias);
   return GetValue<bool>(value_ptr);
 }
 void LSTM::set_dropout(const float dropout) {
   CheckAndConvertUtils::CheckInRange<float>(kDropout, dropout, kIncludeBoth, {0.0, 1.0}, this->name());
-  AddAttr(kDropout, MakeValue(dropout));
+  (void)AddAttr(kDropout, MakeValue(dropout));
 }
 float LSTM::get_dropout() const {
   auto value_ptr = this->GetAttr(kDropout);
   return GetValue<float>(value_ptr);
 }
-void LSTM::set_bidirectional(const bool bidirectional) { AddAttr(kBidirectional, MakeValue(bidirectional)); }
+void LSTM::set_bidirectional(const bool bidirectional) { (void)AddAttr(kBidirectional, MakeValue(bidirectional)); }
 bool LSTM::get_bidirectional() const {
   auto value_ptr = this->GetAttr(kBidirectional);
   return GetValue<bool>(value_ptr);
 }
-void LSTM::set_num_directions(const int64_t num_directions) { AddAttr(kNumDirections, MakeValue(num_directions)); }
+void LSTM::set_num_directions(const int64_t num_directions) {
+  (void)AddAttr(kNumDirections, MakeValue(num_directions));
+}
 int64_t LSTM::get_num_directions() const { return GetValue<int64_t>(GetAttr(kNumDirections)); }
-void LSTM::set_zoneout_cell(float zoneout_cell) { AddAttr(kZoneoutCell, MakeValue(zoneout_cell)); }
+void LSTM::set_zoneout_cell(float zoneout_cell) { (void)AddAttr(kZoneoutCell, MakeValue(zoneout_cell)); }
 
 float LSTM::get_zoneout_cell() const { return GetValue<float>(this->GetAttr(kZoneoutCell)); }
 
-void LSTM::set_zoneout_hidden(float zoneout_hidden) { AddAttr(kZoneoutHidden, MakeValue(zoneout_hidden)); }
+void LSTM::set_zoneout_hidden(float zoneout_hidden) { (void)AddAttr(kZoneoutHidden, MakeValue(zoneout_hidden)); }
 
 float LSTM::get_zoneout_hidden() const { return GetValue<float>(this->GetAttr(kZoneoutHidden)); }
 

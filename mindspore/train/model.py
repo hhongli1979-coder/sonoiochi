@@ -139,6 +139,7 @@ class Model:
         self._device_number = _get_device_num()
         self._global_rank = _get_global_rank()
         self._parameter_broadcast = _get_parameter_broadcast()
+        self._metrics = metrics
 
         self._check_amp_level_arg(optimizer, amp_level)
         self._check_for_graph_cell(kwargs)
@@ -175,7 +176,7 @@ class Model:
 
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
-            if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32', 'total_steps']:
+            if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32']:
                 raise ValueError(f"Unsupported arg '{arg}'")
 
     def _check_reuse_dataset(self, dataset):
@@ -187,15 +188,18 @@ class Model:
     def _build_acc_network(self, kwargs):
         """Build the acc network."""
         processor = acc.AutoAcc(self._acc_level, kwargs)
+        if processor.level not in ["O1", "O2"]:
+            return
         if self._optimizer is None:
             logger.warning("In acc mode, the optimizer must be defined.")
             return
-        if self._eval_network is None:
-            logger.warning("In acc mode, the eval_network must be defined.")
+        if self._eval_network is None and self._metrics is None:
+            logger.warning("In acc mode, the eval_network and metrics cannot be undefined at the same time.")
             return
 
         self._network, self._optimizer = processor.network_auto_process_train(self._network, self._optimizer)
-        self._eval_network = processor.network_auto_process_eval(self._eval_network)
+        if self._eval_network is not None:
+            self._eval_network = processor.network_auto_process_eval(self._eval_network)
 
     def _build_train_network(self):
         """Build train network"""
@@ -270,6 +274,8 @@ class Model:
 
     def _update_metrics(self, outputs):
         """Update metrics local values."""
+        if isinstance(outputs, Tensor):
+            outputs = (outputs,)
         if not isinstance(outputs, tuple):
             raise ValueError("The `outputs` is not tuple.")
 
@@ -361,6 +367,8 @@ class Model:
                                                                         dataset_sink_mode=True,
                                                                         sink_size=sink_size)
             self._train_network = train_network
+            if context.get_auto_parallel_context("pipeline_stages") > 1 and valid_dataset:
+                self._train_network.add_flags_recursive(is_first_iteration=True)
             for inputs in train_dataset_helper:
                 self._train_network.compile(*inputs)
                 break
@@ -374,6 +382,8 @@ class Model:
                                                                        dataset=valid_dataset,
                                                                        dataset_sink_mode=True)
             self._eval_network = eval_network
+            if context.get_auto_parallel_context("pipeline_stages") > 1:
+                self._eval_network.add_flags_recursive(is_first_iteration=False)
             for inputs in valid_dataset_helper:
                 self._eval_network.compile(*inputs)
                 break
@@ -588,6 +598,8 @@ class Model:
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
             If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
             elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
+            The interface builds the compute graphs and then executes the compute graphs,
+            however, when the 'model.build' is executed first, it only performs the graphs execution.
 
         Args:
             epoch (int): Generally, total number of iterations on the data per epoch.
@@ -611,8 +623,7 @@ class Model:
                              Default: -1.
 
         Examples:
-            >>> from mindspore import Model, nn
-            >>> from mindspore.train.loss_scale_manager import FixedLossScaleManager
+            >>> from mindspore import Model, nn, FixedLossScaleManager
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
@@ -623,25 +634,6 @@ class Model:
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
-        """
-        self._train_check(train_dataset, dataset_sink_mode, sink_size)
-
-        _device_number_check(self._parallel_mode, self._device_number)
-
-        self._train(epoch,
-                    train_dataset,
-                    callbacks=callbacks,
-                    dataset_sink_mode=dataset_sink_mode,
-                    sink_size=sink_size)
-
-    def _train_check(self, train_dataset, dataset_sink_mode, sink_size):
-        """
-        Check arguments of training.
-
-        Args:
-            train_dataset (Dataset): A training dataset iterator.
-            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
-            sink_size (int): Control the amount of data in each sink.
         """
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
@@ -654,6 +646,50 @@ class Model:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
             raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
+
+        _device_number_check(self._parallel_mode, self._device_number)
+
+        self._train(epoch,
+                    train_dataset,
+                    callbacks=callbacks,
+                    dataset_sink_mode=dataset_sink_mode,
+                    sink_size=sink_size)
+
+    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1):
+        """
+        Build compute graphs and data graphs with the sink mode.
+
+        .. warning::
+            This is an experimental prototype that is subject to change and/or deletion.
+
+        Note:
+            Pre-build process only supports `GRAPH_MODE` and `Ascend` target currently.
+            The interface builds the compute graphs, when the interface is executed first,
+            'model.train' only performs the graphs execution.
+            Only support dataset sink mode.
+
+        Args:
+            train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be
+                                     initialized. Default: None.
+            valid_dataset (Dataset): A evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs
+                                     will be initialized, and `metrics` in `Model` can not be None. Default: None.
+            sink_size (int): Control the amount of data in each sink. Default: -1.
+
+        Examples:
+            >>> from mindspore import Model, nn, FixedLossScaleManager
+            >>>
+            >>> # For details about how to build the dataset, please refer to the tutorial
+            >>> # document on the official website.
+            >>> dataset = create_custom_dataset()
+            >>> net = Net()
+            >>> loss = nn.SoftmaxCrossEntropyWithLogits()
+            >>> loss_scale_manager = FixedLossScaleManager()
+            >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
+            >>> model.build(dataset)
+            >>> model.train(2, dataset)
+        """
+        self._init(train_dataset, valid_dataset, sink_size)
 
     def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
         """
@@ -818,9 +854,37 @@ class Model:
         check_output_data(result)
         return result
 
+    def _infer_train_check(self, train_dataset, dataset_sink_mode, sink_size):
+        """
+        Check arguments of training.
+
+        Args:
+            train_dataset (Dataset): A training dataset iterator.
+            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
+            sink_size (int): Control the amount of data in each sink.
+        """
+        if context.get_context("mode") != context.GRAPH_MODE:
+            raise RuntimeError('Pre-compile process only supports GRAPH MODE and Ascend target currently.')
+        if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
+            raise RuntimeError('infer train layout only supports semi auto parallel and auto parallel mode.')
+        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        if not dataset_sink_mode:
+            raise ValueError("Only dataset sink mode is supported for now.")
+        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
+            raise ValueError("Sink mode is currently not supported when training with a GraphCell.")
+        Validator.check_is_int(sink_size)
+        dataset_size = train_dataset.get_dataset_size()
+        if dataset_size == 0:
+            raise ValueError("There is no valid data in dataset, please check dataset file first.")
+        if sink_size == -1:
+            sink_size = dataset_size
+        if sink_size < -1 or sink_size == 0:
+            raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
+
     def infer_train_layout(self, train_dataset, dataset_sink_mode=True, sink_size=-1):
         """
         Generate parameter layout for the train network in auto or semi auto parallel mode.
+        Only dataset sink mode is supported for now.
 
         .. warning::
             This is an experimental prototype that is subject to change and/or deletion.
@@ -851,10 +915,9 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, context, Tensor, nn
+            >>> from mindspore import Model, context, Tensor, nn, FixedLossScaleManager
             >>> from mindspore.context import ParallelMode
             >>> from mindspore.communication import init
-            >>> from mindspore.train.loss_scale_manager import FixedLossScaleManager
             >>>
             >>> context.set_context(mode=context.GRAPH_MODE)
             >>> init()
@@ -868,13 +931,9 @@ class Model:
             >>> loss_scale_manager = FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
-            >>> model.infer_train_layout(dataset)
+            >>> layout_dict = model.infer_train_layout(dataset)
         """
-        if context.get_context("mode") != context.GRAPH_MODE:
-            raise RuntimeError('Pre-compile process only supports GRAPH MODE and Ascend target currently.')
-        if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            raise RuntimeError('infer train layout only supports semi auto parallel and auto parallel mode.')
-        self._train_check(train_dataset, dataset_sink_mode, sink_size)
+        self._infer_train_check(train_dataset, dataset_sink_mode, sink_size)
 
         train_dataset.__no_send__ = True
         train_dataset_helper, train_network = self._exec_preprocess(is_train=True,

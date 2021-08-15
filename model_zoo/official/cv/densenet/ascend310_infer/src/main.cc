@@ -139,7 +139,11 @@ int main(int argc, char **argv) {
         startTime_ms = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
         endTime_ms = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
         costTime_map.insert(std::pair<double, double>(startTime_ms, endTime_ms));
-        WriteResult(all_files[i], outputs);
+        int rst = WriteResult(all_files[i], outputs);
+        if (rst != 0) {
+            std::cout << "write result failed." << std::endl;
+            return rst;
+        }
     }
     double average = 0.0;
     int infer_cnt = 0;
@@ -152,8 +156,6 @@ int main(int argc, char **argv) {
     }
 
     average = average/infer_cnt;
-
-    snprintf(tmpCh, sizeof(tmpCh), "NN inference cost average time: %4.3f ms of infer_count %d\n", average, infer_cnt);
     std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
     std::string file_name = "./time_Result" + std::string("/test_perform_static.txt");
     std::ofstream file_stream(file_name.c_str(), std::ios::trunc);

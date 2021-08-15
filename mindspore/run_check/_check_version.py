@@ -207,7 +207,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.78.23.2.230"]
+        self.version = ["1.79.T10.0.B100"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
@@ -392,6 +392,14 @@ def check_version_and_env_config():
     os.environ["MS_CLOSE_VERSION_CHECK"] = "ON"
     if __package_name__.lower() == "mindspore-ascend":
         env_checker = AscendEnvChecker()
+        # Note: pre-load libgomp.so to solve error like "cannot allocate memory in statis TLS block"
+        try:
+            import ctypes
+            ctypes.cdll.LoadLibrary("libgomp.so.1")
+        except OSError:
+            logger.warning(
+                "Pre-Load Lirary libgomp.so.1 failed, this might cause cannot allocate TLS memory problem, "
+                "if so find solution in FAQ in https://www.mindspore.cn/docs/faq/en/master/index.html.")
     elif __package_name__.lower() == "mindspore-gpu":
         env_checker = GPUEnvChecker()
     else:

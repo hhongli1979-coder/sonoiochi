@@ -23,6 +23,9 @@ using mindspore::lite::RET_OP_EXECUTE_FAILURE;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
+namespace {
+constexpr size_t kMaxShapeSize = 20;
+}  // namespace
 int TransposeInt8CPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
@@ -76,8 +79,8 @@ int TransposeInt8CPUKernel::DoTranspose(int task_id) {
   return RET_OK;
 }
 
-void TransposeInt8CPUKernel::GetNHNCTransposeFunc(lite::Tensor *in_tensor, lite::Tensor *out_tensor,
-                                                  TransposeParameter *param) {
+void TransposeInt8CPUKernel::GetNHNCTransposeFunc(const lite::Tensor *in_tensor, const lite::Tensor *out_tensor,
+                                                  const TransposeParameter *param) {
   auto out_shape = out_tensor->shape();
   if (in_tensor->shape().size() == DIMENSION_4D && param->perm_[0] == 0 && param->perm_[1] == 2 &&
       param->perm_[2] == 3 && param->perm_[3] == 1) {
@@ -109,11 +112,19 @@ int TransposeInt8CPUKernel::Run() {
     NHNCTransposeFunc_(in_ptr_, out_ptr_, nhnc_param_[0], nhnc_param_[1], nhnc_param_[2]);
     return RET_OK;
   }
+  if (in_dims.size() > kMaxShapeSize) {
+    MS_LOG(ERROR) << "in_dims size > " << kMaxShapeSize << " cannot copy data.";
+    return RET_ERROR;
+  }
   memcpy(in_shape_, in_dims.data(), in_dims.size() * sizeof(int));
+  if (out_dims.size() > kMaxShapeSize) {
+    MS_LOG(ERROR) << "out_dims size > " << kMaxShapeSize << " cannot copy data.";
+    return RET_ERROR;
+  }
   memcpy(out_shape_, out_dims.data(), out_dims.size() * sizeof(int));
 
   if (out_tensor->shape().size() > DIMENSION_6D) {
-    return ParallelLaunch(this->context_, TransposeInt8Run, this, op_parameter_->thread_num_);
+    return ParallelLaunch(this->ms_context_, TransposeInt8Run, this, op_parameter_->thread_num_);
   } else {
     return DoTransposeInt8(in_ptr_, out_ptr_, out_shape_, transpose_param_);
   }

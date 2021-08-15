@@ -17,7 +17,7 @@
 #include "fl/server/iteration_timer.h"
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 void IterationTimer::Start(const std::chrono::milliseconds &duration) {
   if (running_.load()) {
@@ -36,21 +36,25 @@ void IterationTimer::Start(const std::chrono::milliseconds &duration) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
   });
-  monitor_thread_.detach();
 }
 
-void IterationTimer::Stop() { running_ = false; }
+void IterationTimer::Stop() {
+  running_ = false;
+  if (monitor_thread_.joinable()) {
+    monitor_thread_.join();
+  }
+}
 
 void IterationTimer::SetTimeOutCallBack(const TimeOutCb &timeout_cb) {
   timeout_callback_ = timeout_cb;
   return;
 }
 
-bool IterationTimer::IsTimeOut(const std::chrono::milliseconds &timestamp) {
+bool IterationTimer::IsTimeOut(const std::chrono::milliseconds &timestamp) const {
   return timestamp > end_time_ ? true : false;
 }
 
-bool IterationTimer::IsRunning() { return running_; }
+bool IterationTimer::IsRunning() const { return running_; }
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

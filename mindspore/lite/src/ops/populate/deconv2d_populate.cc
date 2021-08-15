@@ -47,6 +47,14 @@ OpParameter *PopulateDeconvParameter(const void *prim) {
     free(param);
     return nullptr;
   }
+  if (kernel_size->size() < kMinShapeSizeTwo || stride->size() < kMinShapeSizeTwo ||
+      dilation->size() < kMinShapeSizeTwo) {
+    MS_LOG(ERROR) << "Invalid shape size!kernel_size size: " << kernel_size->size()
+                  << ", stride size: " << stride->size() << ", dilation size: " << dilation->size()
+                  << ", output_paddings size:" << output_paddings->size();
+    free(param);
+    return nullptr;
+  }
   param->kernel_h_ = static_cast<int>(*(kernel_size->begin()));
   param->kernel_w_ = static_cast<int>(*(kernel_size->begin() + 1));
   param->group_ = static_cast<int>(value->group());
@@ -64,7 +72,7 @@ OpParameter *PopulateDeconvParameter(const void *prim) {
     default:
       param->pad_mode_ = Pad_pad;
   }
-  if (pad_list == nullptr || pad_list->size() < 4) {
+  if (pad_list == nullptr || pad_list->size() < kMinShapeSizeFour) {
     param->pad_u_ = 0;
     param->pad_d_ = 0;
     param->pad_l_ = 0;
@@ -72,8 +80,8 @@ OpParameter *PopulateDeconvParameter(const void *prim) {
   } else {
     param->pad_u_ = static_cast<int>(*(pad_list->begin()));
     param->pad_d_ = static_cast<int>(*(pad_list->begin() + 1));
-    param->pad_l_ = static_cast<int>(*(pad_list->begin() + 2));
-    param->pad_r_ = static_cast<int>(*(pad_list->begin() + 3));
+    param->pad_l_ = static_cast<int>(*(pad_list->begin() + kOffsetTwo));
+    param->pad_r_ = static_cast<int>(*(pad_list->begin() + kOffsetThree));
   }
   param->dilation_h_ = static_cast<int>(*(dilation->begin()));
   param->dilation_w_ = static_cast<int>(*(dilation->begin() + 1));

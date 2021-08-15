@@ -37,20 +37,32 @@ constexpr unsigned int OFFSET_BASE = 10;
 }  // namespace
 void ResizeInt8CPUKernel::FreeResizeBiLinear() {
   free(resize_quant_arg_.x_axis_index_);
+  resize_quant_arg_.x_axis_index_ = nullptr;
   free(resize_quant_arg_.x_axis_lower_);
+  resize_quant_arg_.x_axis_lower_ = nullptr;
   free(resize_quant_arg_.x_axis_upper_);
+  resize_quant_arg_.x_axis_upper_ = nullptr;
   free(resize_quant_arg_.y_axis_index_);
+  resize_quant_arg_.y_axis_index_ = nullptr;
   free(resize_quant_arg_.y_axis_lower_);
+  resize_quant_arg_.y_axis_lower_ = nullptr;
   free(resize_quant_arg_.y_axis_upper_);
+  resize_quant_arg_.y_axis_upper_ = nullptr;
 }
 
 void ResizeInt8CPUKernel::FreeFloatResizeBiLinear() {
   free(resize_float_quant_arg_.x_axis_index_);
+  resize_float_quant_arg_.x_axis_index_ = nullptr;
   free(resize_float_quant_arg_.x_axis_lower_);
+  resize_float_quant_arg_.x_axis_lower_ = nullptr;
   free(resize_float_quant_arg_.x_axis_upper_);
+  resize_float_quant_arg_.x_axis_upper_ = nullptr;
   free(resize_float_quant_arg_.y_axis_index_);
+  resize_float_quant_arg_.y_axis_index_ = nullptr;
   free(resize_float_quant_arg_.y_axis_lower_);
+  resize_float_quant_arg_.y_axis_lower_ = nullptr;
   free(resize_float_quant_arg_.y_axis_upper_);
+  resize_float_quant_arg_.y_axis_upper_ = nullptr;
 }
 
 ResizeInt8CPUKernel::~ResizeInt8CPUKernel() {
@@ -311,7 +323,7 @@ int ResizeInt8CPUKernel::RunImpl(int task_id) {
   }
   auto input_shape = input->shape();
 
-  if (context_ == nullptr) {
+  if (ms_context_ == nullptr) {
     return RET_NULL_PTR;
   }
 
@@ -363,7 +375,7 @@ int ResizeInt8CPUKernel::RunImpl(int task_id) {
 }
 
 int ResizeInt8CPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_, ResizeInt8Impl, this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(this->ms_context_, ResizeInt8Impl, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Resize run error, error_code[" << error_code << "]";
     return RET_ERROR;

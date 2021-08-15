@@ -27,12 +27,12 @@
     - [预训练](#预训练)
     - [微调](#微调)
     - [推理](#推理)
-    - [Mindir推理](#Mindir推理)
+    - [Mindir推理](#mindir推理)
         - [导出模型](#导出模型)
-        - [在Ascend310执行推理](#在Ascend310执行推理)
+        - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
 - [性能](#性能)
-    - [结果](#结果)
+    - [结果](#结果-1)
         - [文本摘要微调](#文本摘要微调)
         - [会话应答微调](#会话应答微调)
         - [训练性能](#训练性能)
@@ -383,13 +383,13 @@ python cornell_dialog.py --src_folder /{path}/cornell_dialog \
 Ascend处理器：
 
 ```ascend
-sh run_ascend.sh [--options]
+bash run_ascend.sh [--options]
 ```
 
 GPU处理器：
 
 ```gpu
-sh run_gpu.sh [--options]
+bash run_gpu.sh [--options]
 ```
 
 `run_ascend.sh`的用法如下：
@@ -432,7 +432,7 @@ options:
 Ascend处理器：
 
 ```ascend
-sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json
+bash run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json
 ```
 
 注：`run_ascend.sh`暂不支持不连续设备ID，`rank_table.json`中的设备ID必须从0开始。
@@ -440,20 +440,20 @@ sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json
 GPU处理器：
 
 ```gpu
-sh run_gpu.sh --task t --device_num 2
+bash run_gpu.sh --task t --device_num 2
 ```
 
 运行如下命令进行单卡训练：
 Ascend处理器：
 
 ```ascend
-sh run_ascend.sh --task t --device_num 1 --device_id 0
+bash run_ascend.sh --task t --device_num 1 --device_id 0
 ```
 
 GPU处理器：
 
 ```gpu
-sh run_gpu.sh --task t --device_num 1 --device_id 0
+bash run_gpu.sh --task t --device_num 1 --device_id 0
 ```
 
 ## 权重平均值
@@ -525,8 +525,8 @@ python weights_average.py --input_files your_checkpoint_list --output_file model
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 更多关于Mindspore的信息，请查看以下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 其他要求
 
@@ -537,7 +537,7 @@ subword-nmt
 rouge
 ```
 
-<https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/migrate_3rd_scripts.html>
+<https://www.mindspore.cn/docs/programming_guide/zh-CN/master/multi_platform_inference.html>
 
 # 快速上手
 
@@ -562,13 +562,13 @@ MASS通过预测输入序列中被屏蔽的片段来预训练序列到序列模�
 如使用Ascend芯片，执行`run_ascend.sh`这个shell脚本：
 
 ```ascend
-sh run_ascend.sh -t t -n 1 -i 1
+bash run_ascend.sh -t t -n 1 -i 1
 ```
 
 如使用GPU处理器，执行`run_gpu.sh`这个shell脚本：
 
 ```gpu
-sh run_gpu.sh -t t -n 1 -i 1
+bash run_gpu.sh -t t -n 1 -i 1
 ```
 
 日志和输出文件可以在`./train_mass_*/`路径下获取，模型文件可以在`default_config.yaml`配置文件中指定的路径下获取。
@@ -586,20 +586,20 @@ sh run_gpu.sh -t t -n 1 -i 1
 如使用Ascend芯片，执行`run_ascend.sh`这个shell脚本：
 
 ```ascend
-sh run_ascend.sh -t t -n 1 -i 1
+bash run_ascend.sh -t t -n 1 -i 1
 ```
 
 如使用GPU处理器，执行`run_gpu.sh`这个shell脚本：
 
 ```gpu
-sh run_gpu.sh -t t -n 1 -i 1
+bash run_gpu.sh -t t -n 1 -i 1
 ```
 
 日志和输出文件可以在`./train_mass_*/`路径下获取，模型文件可以在`default_config.yaml`配置文件中指定的路径下获取。
 
 ## 推理
 
-如果您需要使用此训练模型在GPU、Ascend 910、Ascend 310等多个硬件平台上进行推理，可参考此[链接](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/migrate_3rd_scripts.html)。
+如果您需要使用此训练模型在GPU、Ascend 910、Ascend 310等多个硬件平台上进行推理，可参考此[链接](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/multi_platform_inference.html)。
 推理时，请先配置`config.json`中的选项：
 
 - 将`default_config.yaml`节点下的`data_path`配置为数据集路径。
@@ -610,13 +610,13 @@ sh run_gpu.sh -t t -n 1 -i 1
 如使用Ascend芯片，执行`run_ascend.sh`这个shell脚本：
 
 ```bash
-sh run_ascend.sh -t i -n 1 -i 1 -o {outputfile}
+bash run_ascend.sh -t i -n 1 -i 1 -o {outputfile}
 ```
 
 如使用GPU处理器，执行`run_gpu.sh`这个shell脚本：
 
 ```gpu
-sh run_gpu.sh -t i -n 1 -i 1 -o {outputfile}
+bash run_gpu.sh -t i -n 1 -i 1 -o {outputfile}
 ```
 
 ## Mindir推理
@@ -696,8 +696,8 @@ bash run_infer_310.sh [MINDIR_PATH] [CONFIG] [VOCAB] [OUTPUT] [NEED_PREPROCESS] 
 |:---------------------------|:--------------------------------------------------------------------------|
 | 模型版本              | v1                                                                        |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8              |
-| 上传日期              | 2020-05-24                                                 |
-| MindSpore版本          | 0.2.0                                                                     |
+| 上传日期              | 2021-06-21                                                 |
+| MindSpore版本          | 1.2.1                                                                     |
 | 数据集 | News Crawl 2007-2017英语单语语料库、Gigaword语料库、Cornell电影对白语料库 |
 | 训练参数 | Epoch=50, steps=XXX, batch_size=192, lr=1e-4 |
 | 优化器                  | Adam                                                        |
@@ -715,8 +715,8 @@ bash run_infer_310.sh [MINDIR_PATH] [CONFIG] [VOCAB] [OUTPUT] [NEED_PREPROCESS] 
 |:---------------------------|:-----------------------------------------------------------|
 |模型版本| V1 |
 | 资源                  | Ascend 910；系统 Euler2.8                                                     |
-| 上传日期 | 2020-05-24 |
-| MindSpore版本 | 0.2.0 |
+| 上传日期 | 2020-06-21 |
+| MindSpore版本 | 1.2.1 |
 | 数据集 | Gigaword语料库、Cornell电影对白语料库 |
 | batch_size          | ---                                                        |
 | 输出 | 句子及概率 |

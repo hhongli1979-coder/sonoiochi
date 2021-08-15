@@ -27,6 +27,8 @@ using mindspore::schema::PrimitiveType_InvertPermutation;
 
 namespace mindspore::kernel {
 int InvertPermutationCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -54,6 +56,8 @@ int InvertPermutationCPUKernel::Run() {
   }
   auto input_ptr = reinterpret_cast<int32_t *>(in_tensor->data_c());
   auto output_ptr = reinterpret_cast<int32_t *>(out_tensor->data_c());
+  MS_ASSERT(input_ptr != nullptr);
+  MS_ASSERT(output_ptr != nullptr);
   if (input_ptr == nullptr || output_ptr == nullptr) {
     MS_LOG(ERROR) << "null pointer dereferencing.";
     return RET_ERROR;

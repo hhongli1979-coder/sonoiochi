@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer, _apply_decay, _grad_scale
+from .optimizer import opt_init_args_register
 
 _ftrl_opt = C.MultitypeFuncGraph("ftrl_opt")
 
@@ -191,6 +192,8 @@ class FTRL(Optimizer):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
     """
+
+    @opt_init_args_register
     def __init__(self, params, initial_accum=0.1, learning_rate=0.001, lr_power=-0.5, l1=0.0, l2=0.0,
                  use_locking=False, loss_scale=1.0, weight_decay=0.0):
         super(FTRL, self).__init__(learning_rate, params, weight_decay, loss_scale=loss_scale)
@@ -235,7 +238,8 @@ class FTRL(Optimizer):
     def target(self, value):
         """
         If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-        optimizer operation."""
+        optimizer operation.
+        """
         if not isinstance(value, str):
             raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
 

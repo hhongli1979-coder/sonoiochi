@@ -14,9 +14,10 @@
 # ============================================================================
 """train resnet."""
 import os
+import numpy as np
 from mindspore import context
 from mindspore import Tensor
-from mindspore.nn.optim import Momentum, thor
+from mindspore.nn.optim import Momentum, thor, LARS
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.train_thor import ConvertModelUtils
@@ -24,7 +25,7 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMoni
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank
 from mindspore.common import set_seed
 from mindspore.parallel import set_algo_parameters
 import mindspore.nn as nn
@@ -37,6 +38,7 @@ from src.metric import DistAccuracy, ClassifyCorrectCell
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
 from src.model_utils.device_adapter import get_rank_id, get_device_num
+from src.resnet import conv_variance_scaling_initializer
 
 set_seed(1)
 
@@ -105,9 +107,10 @@ def set_parameter():
                                               gradients_mean=True)
             set_algo_parameters(elementwise_op_strategy_follow=True)
             if config.net_name == "resnet50" or config.net_name == "se-resnet50":
-                context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
+                if config.acc_mode not in ["O1", "O2"]:
+                    context.set_auto_parallel_context(all_reduce_fusion_config=config.all_reduce_fusion_config)
             elif config.net_name == "resnet101":
-                context.set_auto_parallel_context(all_reduce_fusion_config=[80, 210, 313])
+                context.set_auto_parallel_context(all_reduce_fusion_config=config.all_reduce_fusion_config)
             init()
         # GPU target
         else:
@@ -116,7 +119,7 @@ def set_parameter():
                                               parallel_mode=ParallelMode.DATA_PARALLEL,
                                               gradients_mean=True)
             if config.net_name == "resnet50":
-                context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
+                context.set_auto_parallel_context(all_reduce_fusion_config=config.all_reduce_fusion_config)
 
 def init_weight(net):
     """init_weight"""
@@ -129,13 +132,26 @@ def init_weight(net):
     else:
         for _, cell in net.cells_and_names():
             if isinstance(cell, nn.Conv2d):
-                cell.weight.set_data(weight_init.initializer(weight_init.XavierUniform(),
-                                                             cell.weight.shape,
-                                                             cell.weight.dtype))
+                if config.conv_init == "XavierUniform":
+                    cell.weight.set_data(weight_init.initializer(weight_init.XavierUniform(),
+                                                                 cell.weight.shape,
+                                                                 cell.weight.dtype))
+                elif config.conv_init == "TruncatedNormal":
+                    weight = conv_variance_scaling_initializer(cell.in_channels,
+                                                               cell.out_channels,
+                                                               cell.kernel_size[0])
+                    cell.weight.set_data(weight)
             if isinstance(cell, nn.Dense):
-                cell.weight.set_data(weight_init.initializer(weight_init.TruncatedNormal(),
-                                                             cell.weight.shape,
-                                                             cell.weight.dtype))
+                if config.dense_init == "TruncatedNormal":
+                    cell.weight.set_data(weight_init.initializer(weight_init.TruncatedNormal(),
+                                                                 cell.weight.shape,
+                                                                 cell.weight.dtype))
+                elif config.dense_init == "RandomNormal":
+                    in_channel = cell.in_channels
+                    out_channel = cell.out_channels
+                    weight = np.random.normal(loc=0, scale=0.01, size=out_channel * in_channel)
+                    weight = Tensor(np.reshape(weight, (out_channel, in_channel)), dtype=cell.weight.dtype)
+                    cell.weight.set_data(weight)
 
 def init_lr(step_size):
     """init lr"""
@@ -162,6 +178,21 @@ def init_loss_scale():
         loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     return loss
 
+
+def init_group_params(net):
+    decayed_params = []
+    no_decayed_params = []
+    for param in net.trainable_params():
+        if 'beta' not in param.name and 'gamma' not in param.name and 'bias' not in param.name:
+            decayed_params.append(param)
+        else:
+            no_decayed_params.append(param)
+
+    group_params = [{'params': decayed_params, 'weight_decay': config.weight_decay},
+                    {'params': no_decayed_params},
+                    {'order_params': net.trainable_params()}]
+    return group_params
+
 def run_eval(target, model, ckpt_save_dir, cb):
     """run_eval"""
     if config.run_eval:
@@ -176,6 +207,18 @@ def run_eval(target, model, ckpt_save_dir, cb):
                                ckpt_directory=ckpt_save_dir, besk_ckpt_name="best_acc.ckpt",
                                metrics_name="acc")
         cb += [eval_cb]
+
+
+def set_save_ckpt_dir():
+    """set save ckpt dir"""
+    ckpt_save_dir = os.path.join(config.output_path, config.checkpoint_path)
+    if config.enable_modelarts and config.run_distribute:
+        ckpt_save_dir = ckpt_save_dir + "ckpt_" + str(get_rank_id()) + "/"
+    else:
+        if config.run_distribute:
+            ckpt_save_dir = ckpt_save_dir + "ckpt_" + str(get_rank()) + "/"
+    return ckpt_save_dir
+
 
 @moxing_wrapper()
 def train_net():
@@ -192,18 +235,11 @@ def train_net():
     init_weight(net=net)
     lr = Tensor(init_lr(step_size=step_size))
     # define opt
-    decayed_params = []
-    no_decayed_params = []
-    for param in net.trainable_params():
-        if 'beta' not in param.name and 'gamma' not in param.name and 'bias' not in param.name:
-            decayed_params.append(param)
-        else:
-            no_decayed_params.append(param)
-
-    group_params = [{'params': decayed_params, 'weight_decay': config.weight_decay},
-                    {'params': no_decayed_params},
-                    {'order_params': net.trainable_params()}]
+    group_params = init_group_params(net)
     opt = Momentum(group_params, lr, config.momentum, loss_scale=config.loss_scale)
+    if config.optimizer == "LARS":
+        opt = LARS(opt, epsilon=config.lars_epsilon, coefficient=config.lars_coefficient,
+                   lars_filter=lambda x: 'beta' not in x.name and 'gamma' not in x.name and 'bias' not in x.name)
     loss = init_loss_scale()
     loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
     dist_eval_network = ClassifyCorrectCell(net) if config.run_distribute else None
@@ -216,7 +252,8 @@ def train_net():
         model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)
     else:
         model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics=metrics,
-                      amp_level="O2", keep_batchnorm_fp32=False, eval_network=dist_eval_network)
+                      amp_level="O2", acc_level=config.acc_mode, keep_batchnorm_fp32=False,
+                      eval_network=dist_eval_network)
 
     if config.optimizer == "Thor" and config.dataset == "imagenet2012":
         from src.lr_generator import get_thor_damping
@@ -234,8 +271,7 @@ def train_net():
     time_cb = TimeMonitor(data_size=step_size)
     loss_cb = LossMonitor()
     cb = [time_cb, loss_cb]
-    ckpt_save_dir = os.path.join(config.output_path, config.checkpoint_path)
-    ckpt_save_dir = ckpt_save_dir + "ckpt_" + str(get_rank_id()) + "/"
+    ckpt_save_dir = set_save_ckpt_dir()
     if config.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                      keep_checkpoint_max=config.keep_checkpoint_max)

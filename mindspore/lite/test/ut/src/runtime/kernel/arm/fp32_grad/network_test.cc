@@ -28,6 +28,7 @@
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "include/train/train_cfg.h"
+#include "include/train/train_session.h"
 #include "src/common/log_adapter.h"
 #include "src/common/file_utils.h"
 #include "src/kernel_registry.h"
@@ -101,12 +102,12 @@ TEST_F(NetworkTest, efficient_net) {
   context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
 
-  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
-  auto session = session::LiteSession::CreateTrainSession(net, context, false);
+  std::string net = "./nets/effnetb0_fwd_nofuse.ms";
+  auto session = session::TrainSession::CreateTrainSession(net, context, false);
   ASSERT_NE(session, nullptr);
 
-  std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
-  std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
+  std::string in = "./nets/effNet_input_x_1_3_224_224.bin";
+  std::string out = "./nets/effNet_output_y_1_1000.bin";
   auto res = runNet(session, in, out, "650");
   delete session;
   delete context;
@@ -117,7 +118,7 @@ TEST_F(NetworkTest, mobileface_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/mobilefacenet0924.ms";
+  std::string net = "./nets/mobilefacenet0924.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
   delete[] buf;
@@ -132,8 +133,8 @@ TEST_F(NetworkTest, mobileface_net) {
   ASSERT_EQ(lite::RET_OK, ret);
   // session->Eval();
 
-  std::string in = "./test_data/nets/facenet_input.f32";
-  std::string out = "./test_data/nets/facenet_output.f32";
+  std::string in = "./nets/facenet_input.f32";
+  std::string out = "./nets/facenet_output.f32";
   auto res = runNet(session, in, out, "354", true);
 
   ASSERT_EQ(res, 0);
@@ -143,14 +144,14 @@ TEST_F(NetworkTest, mobileface_net) {
 }
 
 TEST_F(NetworkTest, noname) {
-  std::string net = "./test_data/nets/lenet_train.ms";
+  std::string net = "./nets/lenet_train.ms";
   lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = lite::NO_BIND;
   context.thread_num_ = 1;
 
   lite::TrainCfg cfg;
   cfg.loss_name_ = "nhwc";
-  auto session = mindspore::session::LiteSession::CreateTrainSession(net, &context, true, &cfg);
+  auto session = mindspore::session::TrainSession::CreateTrainSession(net, &context, true, &cfg);
   ASSERT_NE(session, nullptr);
   auto tensors_map = session->GetOutputs();
   auto tensor_names = session->GetOutputTensorNames();
@@ -162,7 +163,7 @@ TEST_F(NetworkTest, noname) {
 }
 
 TEST_F(NetworkTest, setname) {
-  std::string net = "./test_data/nets/lenet_train.ms";
+  std::string net = "./nets/lenet_train.ms";
   lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = lite::NO_BIND;
   context.thread_num_ = 1;
@@ -170,7 +171,7 @@ TEST_F(NetworkTest, setname) {
   lite::TrainCfg train_cfg;
   train_cfg.loss_name_ = "nhwc";
 
-  auto session = mindspore::session::LiteSession::CreateTrainSession(net, &context, true, &train_cfg);
+  auto session = mindspore::session::TrainSession::CreateTrainSession(net, &context, true, &train_cfg);
   ASSERT_NE(session, nullptr);
 
   auto tensors_map = session->GetOutputs();

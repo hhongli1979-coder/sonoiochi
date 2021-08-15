@@ -3,31 +3,39 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [VGG描述](#vgg描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [特性](#特性)
-    - [混合精度](#混合精度)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-        - [训练](#训练)
-        - [评估](#评估)
-    - [参数配置](#参数配置)
-    - [训练过程](#训练过程)
-        - [训练](#训练-1)
-            - [Ascend处理器环境运行VGG16](#ascend处理器环境运行vgg16)
-            - [GPU处理器环境运行VGG16](#gpu处理器环境运行vgg16)
-    - [评估过程](#评估过程)
-        - [评估](#评估-1)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [训练性能](#训练性能)
-        - [评估性能](#评估性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [VGG描述](#vgg描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+        - [使用的数据集：CIFAR-10](#使用的数据集cifar-10)
+        - [使用的数据集：ImageNet2012](#使用的数据集imagenet2012)
+        - [数据集组织方式](#数据集组织方式)
+    - [特性](#特性)
+        - [混合精度](#混合精度)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+            - [训练](#训练)
+            - [评估](#评估)
+        - [参数配置](#参数配置)
+        - [训练过程](#训练过程)
+            - [训练](#训练-1)
+                - [Ascend处理器环境运行VGG16](#ascend处理器环境运行vgg16)
+                - [GPU处理器环境运行VGG16](#gpu处理器环境运行vgg16)
+        - [评估过程](#评估过程)
+            - [评估](#评估-1)
+    - [推理过程](#推理过程)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
+        - [结果](#结果)
+        - [训练后量化推理](#训练后量化推理)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [训练性能](#训练性能)
+            - [评估性能](#评估性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -87,7 +95,7 @@ VGG 16网络主要由几个基本模块（包括卷积层和池化层）和三�
 
 ### 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
@@ -98,8 +106,8 @@ VGG 16网络主要由几个基本模块（包括卷积层和池化层）和三�
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -112,7 +120,7 @@ VGG 16网络主要由几个基本模块（包括卷积层和池化层）和三�
 python train.py  --config_path=[YAML_CONFIG_PATH] --data_dir=[DATA_PATH] --dataset=[DATASET_TYPE] > output.train.log 2>&1 &
 
 # 分布式训练示例
-sh scripts/run_distribute_train.sh [RANL_TABLE_JSON] [DATA_PATH] --dataset=[DATASET_TYPE]
+bash scripts/run_distribute_train.sh [RANL_TABLE_JSON] [DATA_PATH] --dataset=[DATASET_TYPE]
 
 # 评估示例
 python eval.py --config_path=[YAML_CONFIG_PATH] --data_dir=[DATA_PATH]  --pre_trained=[PRE_TRAINED] --dataset=[DATASET_TYPE] > output.eval.log 2>&1 &
@@ -129,7 +137,7 @@ python eval.py --config_path=[YAML_CONFIG_PATH] --data_dir=[DATA_PATH]  --pre_tr
 python train.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=[DATASET_TYPE] --data_dir=[DATA_PATH] > output.train.log 2>&1 &
 
 # 分布式训练示例
-sh scripts/run_distribute_train_gpu.sh [DATA_PATH] --dataset=[DATASET_TYPE]
+bash scripts/run_distribute_train_gpu.sh [DATA_PATH] --dataset=[DATASET_TYPE]
 
 # 评估示例
 python eval.py --config_path=[YAML_CONFIG_PATH] --device_target="GPU" --dataset=[DATASET_TYPE] --data_dir=[DATA_PATH]  --pre_trained=[PRE_TRAINED] > output.eval.log 2>&1 &
@@ -430,7 +438,7 @@ epcoh: 2 step: 781, loss is 1.827582
 - 分布式训练
 
 ```bash
-sh scripts/run_distribute_train.sh rank_table.json your_data_path
+bash scripts/run_distribute_train.sh rank_table.json your_data_path
 ```
 
 上述shell脚本会在后台进行分布式训练，可通过`train_parallel[X]/log`文件查看结果。
@@ -449,7 +457,7 @@ train_parallel1/log:epcoh: 2 step: 97, loss is 1.7133579
 ...
 ```
 
-> 关于rank_table.json，可以参考[分布式并行训练](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/distributed_training_tutorials.html)。
+> 关于rank_table.json，可以参考[分布式并行训练](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training.html)。
 > **注意** 将根据`device_num`和处理器总数绑定处理器核。如果您不希望预训练中绑定处理器内核，请在`scripts/run_distribute_train.sh`脚本中移除`taskset`相关操作。
 
 ##### GPU处理器环境运行VGG16
@@ -526,6 +534,39 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCE
 'acc': 0.92
 ```
 
+### [训练后量化推理](#contents)
+
+训练后量化推理的相关执行脚本文件在"ascend310_quant_infer"目录下，依次执行以下步骤实现训练后量化推理。本训练后量化工程基于CIFAR-10数据集。
+
+1、生成Ascend310平台AIR模型推理需要的.bin格式数据。
+
+```shell
+python export_bin.py --config_path [YMAL CONFIG PATH] --data_dir [DATA DIR] --result_path [RESULT PATH]
+```
+
+2、导出训练后量化的AIR格式模型。
+
+导出训练后量化模型需要配套的量化工具包，参考[官方地址](https://www.hiascend.com/software/cann/community)
+
+```shell
+python post_quant.py --config_path [YMAL_CONFIG_PATH] --ckpt_file [CKPT_PATH] --data_dir [DATASET PATH]
+```
+
+导出的模型会存储在./result/vgg_quant.air。
+
+3、在Ascend310执行推理量化模型。
+
+```shell
+# Ascend310 inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH]
+```
+
+推理结果保存在脚本执行的当前路径，可以在acc.log中看到精度计算结果。
+
+```bash
+'acc': 0.91
+```
+
 ## 模型描述
 
 ### 性能
@@ -536,8 +577,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCE
 | -------------------------- | ---------------------------------------------- |------------------------------------|
 | 模型版本                | VGG16                                          | VGG16                                           |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8    |NV SMX2 V100-32G                                 |
-| 上传日期              | 2020-08-20                                           | 2020-08-20    |
-| MindSpore版本        | 0.5.0-alpha                                     |0.5.0-alpha                                             |
+| 上传日期              | 2021-07-05                                           | 2021-07-05    |
+| MindSpore版本        | 1.3.0                                     |1.3.0                                             |
 | 数据集                | CIFAR-10                                        |ImageNet2012                                     |
 | 训练参数  | epoch=70, steps=781, batch_size = 64, lr=0.1   |epoch=150, steps=40036, batch_size = 32, lr=0.1  |
 | 优化器                  | Momentum                                                        | Momentum                 |
@@ -555,8 +596,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCE
 | ------------------- | --------------------------- |---------------------
 | 模型版本      | VGG16                       |    VGG16                       |
 | 资源        | Ascend 910；系统 Euler2.8           |   GPU                          |
-| 上传日期              | 2020-08-20                    | 2020-08-20                 |
-| MindSpore版本   | 0.5.0-alpha                 |0.5.0-alpha                     |
+| 上传日期              | 2021-07-05                    | 2021-07-05                 |
+| MindSpore版本   | 1.3.0                 |1.3.0                     |
 | 数据集 | CIFAR-10，10000张图像 | ImageNet2012，5000张图像 |
 | batch_size          |   64                        |    32                          |
 | 输出 | 概率 | 概率 |

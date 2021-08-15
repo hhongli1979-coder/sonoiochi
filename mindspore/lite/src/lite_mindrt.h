@@ -53,6 +53,8 @@ class LiteOpActor : public OpActor<lite::Tensor> {
       isolate_input_tensor->set_data(nullptr);
       delete isolate_input_tensor;
     }
+    delete call_node_;
+    delete partial_node_;
   }
   void RunOpData(OpData<lite::Tensor> *input_data, OpContext<lite::Tensor> *context = nullptr) override;
   virtual int CompileArrow();
@@ -76,7 +78,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 
  protected:
   void SetInputShape();
-  int SetInputData();
+  int InitInputData();
   void SetOutputData(OpContext<Tensor> *context);
   void AsyncOutput(OpContext<Tensor> *context);
   int CompileArrowThroughPartialCall();
@@ -91,12 +93,18 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   std::unordered_map<Tensor *, Tensor *> isolate_input_map_{}; /* <calculate-tensor,  src-input-tensor> */
 
  private:
+  void ReplaceNodeInTensor(kernel::LiteKernel *kernel, Tensor *old_tensor, Tensor *new_tensor);
   void IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *actors);
   void MoveTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void MoveTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
   void MoveInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void CopyInputData(Tensor *dst_tensor, Tensor *src_tensor);
+  void SetInputData(Tensor *dst_tensor, Tensor *src_tensor);
   int CastInputData(Tensor *dst_tensor, Tensor *src_tensor);
+  bool NeedCastData(Tensor *dst_tensor, Tensor *src_tensor);
+  int CastTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
+#ifdef ENABLE_CONTROL_TENSORLIST
+  void MoveTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
+  int CastTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
+#endif
 
  private:
   kernel::LiteKernel *partial_node_ = nullptr;
@@ -106,10 +114,16 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 #endif
 };
 
+#ifdef ENABLE_CONTROL_TENSORLIST
 class LiteSwitchOpActor : public LiteOpActor {
  public:
   explicit LiteSwitchOpActor(kernel::LiteKernel *kernel) : LiteOpActor(kernel) {}
-  ~LiteSwitchOpActor() override = default;
+  ~LiteSwitchOpActor() override {
+    delete call_node_;
+    delete switch_node_;
+    delete true_partial_node_;
+    delete false_partial_node_;
+  };
   void RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *context = nullptr) override;
   int CompileArrow() override;
   int PrepareOutputData() override;
@@ -136,10 +150,12 @@ class LiteSwitchOpActor : public LiteOpActor {
   std::vector<OpDataPtr<Tensor>> true_branch_outputs_data_;
   std::vector<OpDataPtr<Tensor>> false_branch_outputs_data_;
 };
+#endif
 
 int MindrtInit();
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &);
 
+static std::atomic_int64_t actor_count = 0;
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels,
                                                         const lite::InnerContext *ctx);
 }  // namespace mindspore::lite

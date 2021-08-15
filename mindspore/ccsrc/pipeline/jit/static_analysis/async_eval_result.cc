@@ -15,48 +15,89 @@
  */
 
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include <chrono>
+#include <debug/trace.h>
 #include "utils/symbolic.h"
 #include "debug/common.h"
 #include "pipeline/jit/base.h"
 #include "utils/utils.h"
-#include "abstract/utils.h"
 
 namespace mindspore {
 namespace abstract {
-HealthPointMgr HealthPointMgr::instance_;
+AnalysisSchedule AnalysisSchedule::instance_;
 
-void HealthPointMgr::Clear() { point_ = 1; }
+void AnalysisSchedule::HandleException(const std::exception &ex) {
+  // Just record the first exception information.
+  if (!StaticAnalysisException::Instance().HasException()) {
+    StaticAnalysisException::Instance().SetException();
 
-void HealthPointMgr::HandleException() {
-  std::lock_guard<std::recursive_mutex> lock(lock_);
+    // If python Exception, record the eval stack.
+    if (dynamic_cast<const py::error_already_set *>(&ex) != nullptr) {
+      try {
+        MS_LOG(DEBUG) << "Python exception happened, check the information as below.";
+        trace::GetTraceStackInfo(exceptionStream_);
+        if (!exceptionStream_.str().empty()) {
+          MS_LOG(ERROR) << "Exception happened, check the information as below.\n" << exceptionStream_.str();
+        }
+      } catch (const std::exception &e) {
+        // Ignored.
+      }
+    }
+  }
+  // Free all the locks. Let all the threads continue to run.
+  std::lock_guard<std::mutex> lock(lock_);
   for (auto &item : asyncAbstractList_) {
-    item->SetRunable();
+    item->SetRunnable();
   }
   asyncAbstractList_.clear();
 }
-void HealthPointMgr::SetNextRunable() {
-  std::lock_guard<std::recursive_mutex> lock(lock_);
+
+void AnalysisSchedule::Wait() {
+  py::gil_scoped_release infer_gil_release;
+  EnterWaiting();
+  {
+    std::unique_lock<std::mutex> lock(lock_);
+    condition_var_.wait(lock, [this] { return threadNum_ <= 0; });
+  }
+  LeaveWaiting();
+  if (IS_OUTPUT_ON(DEBUG)) {
+    AnalysisResultCacheMgr::GetInstance().Todo();
+  }
+  MS_LOG(INFO) << "Infer finished.";
+  StaticAnalysisException::Instance().CheckException();
+}
+
+void AnalysisSchedule::SetNextRunnableImpl() {
   if (asyncAbstractList_.empty()) {
     MS_LOG(DEBUG) << "The Health List is empty. ";
     return;
   }
   // Check if enter endless loop
-  auto it = std::find_if(asyncAbstractList_.begin(), asyncAbstractList_.end(),
-                         [](const auto &item) { return item->HasResult(); });
+  auto it = std::find_if(asyncAbstractList_.begin(), asyncAbstractList_.end(), [](const auto &item) {
+    MS_EXCEPTION_IF_NULL(item);
+    return item->HasResult();
+  });
   if (it == asyncAbstractList_.end()) {
     // Enter endless loop if there is not ready result.
-    MS_LOG(EXCEPTION) << "Enter endless loop. Please check the code. point = " << HealthPointMgr::GetInstance().point()
-                      << " Called times : " << asyncAbstractList_.front()->count();
+    MS_LOG(EXCEPTION) << "Enter endless loop. There isn't any branch that can been evaluated. Please check the code.";
   }
-  asyncAbstractList_.insert(asyncAbstractList_.end(), asyncAbstractList_.begin(), it);
-  asyncAbstractList_.erase(asyncAbstractList_.begin(), it);
+  // Push back the not ready async.
+  (void)asyncAbstractList_.insert(asyncAbstractList_.end(), asyncAbstractList_.begin(), it);
+  (void)asyncAbstractList_.erase(asyncAbstractList_.begin(), it);
 
-  MS_LOG(DEBUG) << asyncAbstractList_.front().get() << " The Health Point is " << point_
-                << " Called times : " << asyncAbstractList_.front()->count();
-  asyncAbstractList_.front()->SetRunable();
+  MS_LOG(DEBUG) << asyncAbstractList_.front().get() << " The active thread count is " << activeThreadCount_
+                << " Called times: " << asyncAbstractList_.front()->count();
+  asyncAbstractList_.front()->SetRunnable();
   asyncAbstractList_.pop_front();
 }
+// The thread id format is XXXX.YYYY.ZZZZ
+thread_local std::string localThreadID;
+void AnalysisSchedule::SetThreadID(const std::string &caller) {
+  std::ostringstream buffer;
+  buffer << caller << "." << std::this_thread::get_id();
+  localThreadID = buffer.str();
+}
+
+std::string &AnalysisSchedule::GetThreadID() { return localThreadID; }
 
 AnalysisResultCacheMgr AnalysisResultCacheMgr::instance_;
 
@@ -65,21 +106,6 @@ void AnalysisResultCacheMgr::Clear() {
   cache_.clear();
   switch_cache_.clear();
   todo_.clear();
-}
-
-thread_local static std::string local_threadid;
-void AnalysisResultCacheMgr::UpdateCaller(const std::string &caller) {
-  std::ostringstream buffer;
-  buffer << caller << "." << std::this_thread::get_id();
-  local_threadid = buffer.str();
-}
-
-std::string &AnalysisResultCacheMgr::GetThreadid() { return local_threadid; }
-
-void AnalysisResultCacheMgr::PushTowait(std::future<void> &&future0, std::future<void> &&future1) {
-  std::lock_guard<std::mutex> lock(lock_);
-  waiting_.emplace_back(std::move(future0));
-  waiting_.emplace_back(std::move(future1));
 }
 
 void AnalysisResultCacheMgr::PushTodo(const AnfNodeConfigPtr &conf) {
@@ -95,6 +121,7 @@ void AnalysisResultCacheMgr::InitSwitchValue(const AnfNodeConfigPtr &conf) {
     switch_cache_.set(conf, async_eval_result);
   }
 }
+
 AbstractBasePtr AnalysisResultCacheMgr::TryGetSwitchValue(const AnfNodeConfigPtr &conf) {
   // don't call lock_.lock(). switch_cache is protected. and it waits for result.
   AsyncAbstractPtr async_eval_result = switch_cache_.get(conf);
@@ -112,7 +139,7 @@ AbstractBasePtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &c
   // Conf has been visited and set value.
   if (async_eval_result != nullptr) {
     // Add to schedule
-    HealthPointMgr::GetInstance().Add2Schedule(async_eval_result);
+    AnalysisSchedule::GetInstance().Add2Schedule(async_eval_result);
     // Maybe blocked for waiting. AsyncAbstract maybe null, if time out.
     auto result = async_eval_result->GetResult();
     if (result == nullptr) {
@@ -126,7 +153,7 @@ AbstractBasePtr AnalysisResultCacheMgr::GetSwitchValue(const AnfNodeConfigPtr &c
   return nullptr;
 }
 
-void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr arg) {
+void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg) {
   MS_EXCEPTION_IF_NULL(conf);
   if (arg == nullptr) {
     MS_LOG(EXCEPTION) << conf->ToString() << " value is nullptr";
@@ -135,7 +162,7 @@ void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const 
   AsyncAbstractPtr async_eval_result = switch_cache_.get(conf);
   if (async_eval_result == nullptr) {
     async_eval_result = std::make_shared<AsyncAbstract>();
-    async_eval_result->JoinResult(arg);
+    async_eval_result->SetResult(arg);
     switch_cache_.set(conf, async_eval_result);
   } else {
     auto ab1 = async_eval_result->TryGetResult();
@@ -145,12 +172,12 @@ void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const 
       absList.push_back(ab1);
       // Join two branches's result
       auto joined_result = AnalysisEngine::ProcessEvalResults(absList, conf->node());
-      async_eval_result->JoinResult(joined_result->abstract());
+      async_eval_result->SetResult(joined_result->abstract());
       if (!(*joined_result == *ab1)) {
         PushTodo(conf);
       }
     } else {
-      async_eval_result->JoinResult(arg);
+      async_eval_result->SetResult(arg);
     }
   }
 }
@@ -159,35 +186,25 @@ void AnalysisResultCacheMgr::Todo() {
   std::lock_guard<std::mutex> lock(todo_lock_);
   while (!todo_.empty()) {
     AnfNodeConfigPtr conf = todo_.front();
+    MS_EXCEPTION_IF_NULL(conf);
     todo_.pop_front();
-    if (!(*GetValue(conf)->abstract() == *TryGetSwitchValue(conf))) {
+    if (GetValue(conf) == nullptr) {
+      MS_LOG(INFO) << conf->node()->ToString() << " not in globle cache.";
+      continue;
+    }
+    if (TryGetSwitchValue(conf) == nullptr) {
+      MS_LOG(INFO) << conf->node()->ToString() << " not in switch cache";
+      continue;
+    }
+    auto switch_value = TryGetSwitchValue(conf);
+    auto abstract = GetValue(conf)->abstract();
+    MS_EXCEPTION_IF_NULL(switch_value);
+    MS_EXCEPTION_IF_NULL(abstract);
+    if (!(*abstract == *switch_value)) {
       MS_LOG(WARNING) << " Switch Value is not eq. "
-                      << " switchCache: " << TryGetSwitchValue(conf)->ToString()
-                      << " globleCache: " << GetValue(conf)->abstract()->ToString() << "\t\tConf: " << conf->ToString();
+                      << " switchCache: " << switch_value->ToString() << " globleCache: " << abstract->ToString()
+                      << "\t\tConf: " << conf->ToString();
     }
-  }
-}
-
-void AnalysisResultCacheMgr::Wait() {
-  py::gil_scoped_release infer_gil_release;
-  // Check all the async to finish.
-  HealthPointScopedDrop hpCheck;
-  while (true) {
-    StaticAnalysisException::Instance().CheckException();
-    lock_.lock();
-    if (waiting_.empty()) {
-      lock_.unlock();
-      break;
-    }
-    auto future = std::move(waiting_.front());
-    waiting_.pop_front();
-    lock_.unlock();
-
-    // Must be unlock
-    future.wait();
-  }
-  if (IS_OUTPUT_ON(DEBUG)) {
-    Todo();
   }
 }
 

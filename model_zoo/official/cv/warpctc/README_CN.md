@@ -3,15 +3,15 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [WarpCTC描述](#warpctc描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-        - [训练脚本参数](#训练脚本参数)
+    - [WarpCTC描述](#warpctc描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+            - [训练脚本参数](#训练脚本参数)
         - [参数配置](#参数配置)
     - [数据集准备](#数据集准备)
     - [训练过程](#训练过程)
@@ -23,13 +23,13 @@
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [训练性能](#训练性能)
-        - [评估性能](#评估性能)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [训练性能](#训练性能)
+            - [评估性能](#评估性能)
         - [推理性能](#推理性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -52,8 +52,8 @@ WarpCTC是带有一层FC神经网络的二层堆叠LSTM模型。详细信息请�
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -63,7 +63,7 @@ WarpCTC是带有一层FC神经网络的二层堆叠LSTM模型。详细信息请�
 
     ```text
      $ cd scripts
-     $ sh run_process_data.sh
+     $ bash run_process_data.sh
 
      # 执行后，数据集如下：
      .  
@@ -248,7 +248,7 @@ save_checkpoint_path: "./checkpoints"       # 检查点保存路径，相对于t
 
 ## 训练过程
 
-- 在`default_config.yaml`中设置选项，包括学习率和网络超参数。单击[MindSpore加载数据集教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html)，了解更多信息。
+- 在`default_config.yaml`中设置选项，包括学习率和网络超参数。单击[MindSpore加载数据集教程](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/dataset_sample.html)，了解更多信息。
 
 ### 训练
 
@@ -352,8 +352,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
 | -------------------------- | --------------------------------------------- |---------------------------------- |
 | 模型版本              | v1.0                                          | v1.0 |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24核，内存： 128G
-| 上传日期              | 2020-07-01                   | 2020-08-01 |
-| MindSpore版本          | 0.5.0-alpha                                   | 0.6.0-alpha |
+| 上传日期              | 2021-07-05                   | 2021-07-05 |
+| MindSpore版本          | 1.3.0                                         | 1.3.0       |
 | 数据集                    | Captcha                                       | Captcha |
 | 训练参数        | epoch=30, steps per epoch=98, batch_size = 64 | epoch=30, steps per epoch=98, batch_size = 64  |
 | 优化器                  | SGD                                           | SGD |
@@ -372,8 +372,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
 | ------------------- | --------------------------- |
 | 模型版本       | V1.0                        |
 | 资源            |Ascend 910；系统 Euler2.8                 |
-| 上传日期       | 2020-08-01 |
-| MindSpore版本   | 0.6.0-alpha                 |
+| 上传日期       | 2021-07-05 |
+| MindSpore版本   | 1.3.0                 |
 | 数据集             | Captcha                     |
 | batch_size          | 64                          |
 | 输出             | ACC                         |

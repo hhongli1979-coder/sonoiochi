@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace runtime {
 void RecorderActor::RecordInfo(const std::string op_name, const KernelLaunchInfo *launch_info_,
-                               const DeviceContext *device_context, OpContext<DeviceTensor> *op_context) {
+                               const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(launch_info_);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
@@ -62,16 +62,13 @@ void RecorderActor::RecordInfo(const std::string op_name, const KernelLaunchInfo
 #endif
 }
 
-void RecorderActor::RecordOnStepEnd(OpContext<DeviceTensor> *op_context) {
+void RecorderActor::RecordOnStepEnd(OpContext<DeviceTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(op_context);
   // todo clear
-#if ENABLE_GPU
-  // Record fp_start and iter_end op name and timestamp at the step end. (GPU)
-  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (profiler_inst->GetEnableFlag()) profiler_inst->RecordOneStepStartEndInfo();
-#endif
+  // Record iter_start, fp_start and iter_end op name and timestamp at the step end. (GPU)
+  if (profiler::ProfilerManager::GetInstance()->GetEnableRecorderActorFlag()) {
+    profiler::ProfilerManager::GetInstance()->RecordOneStepStartEndInfo();
+  }
 }
-
 }  // namespace runtime
 }  // namespace mindspore

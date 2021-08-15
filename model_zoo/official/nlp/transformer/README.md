@@ -2,14 +2,18 @@
 
 [查看中文](./README_CN.md)
 
-- [Transformer Description](#transformer-description)
-- [Model Architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
+- [Contents](#contents)
+    - [Transformer Description](#transformer-description)
+    - [Model Architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
+        - [Script and Sample Code](#script-and-sample-code)
+        - [Script Parameters](#script-parameters)
+            - [Training Script Parameters](#training-script-parameters)
+            - [Running Options](#running-options)
+            - [Network Parameters](#network-parameters)
     - [Dataset Preparation](#dataset-preparation)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
@@ -17,12 +21,12 @@
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
-- [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Training Performance](#training-performance)
-        - [Evaluation Performance](#evaluation-performance)
-- [Description of Random Situation](#description-of-random-situation)
-- [ModelZoo Homepage](#modelzoo-homepage)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+            - [Training Performance](#training-performance)
+            - [Evaluation Performance](#evaluation-performance)
+    - [Description of Random Situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 ## [Transformer Description](#contents)
 
@@ -48,8 +52,8 @@ Note that you can run the scripts based on the dataset mentioned in original pap
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -57,10 +61,10 @@ After dataset preparation, you can start training and evaluation as follows:
 
 ```bash
 # run training example
-sh scripts/run_standalone_train_ascend.sh 0 52 /path/ende-l128-mindrecord
+bash scripts/run_standalone_train_ascend.sh 0 52 /path/ende-l128-mindrecord
 
 # run distributed training example
-sh scripts/run_distribute_train_ascend.sh 8 52 /path/ende-l128-mindrecord rank_table.json ./default_config.yaml
+bash scripts/run_distribute_train_ascend.sh 8 52 /path/ende-l128-mindrecord rank_table.json ./default_config.yaml
 
 # run evaluation example
 python eval.py > eval.log 2>&1 &
@@ -189,7 +193,6 @@ python eval.py > eval.log 2>&1 &
     ├─__init__.py
     ├─beam_search.py
     ├─dataset.py
-    ├─eval_config.py
     ├─lr_schedule.py
     ├─process_output.py
     ├─tokenization.py
@@ -244,15 +247,12 @@ options:
 #### Running Options
 
 ```text
-config.py:
+default_config.yaml:
     transformer_network             version of Transformer model: base | large, default is large
     init_loss_scale_value           initial value of loss scale: N, default is 2^10
     scale_factor                    factor used to update loss scale: N, default is 2
     scale_window                    steps for once updatation of loss scale: N, default is 2000
     optimizer                       optimizer used in the network: Adam, default is "Adam"
-
-eval_config.py:
-    transformer_network             version of Transformer model: base | large, default is large
     data_file                       data file: PATH
     model_file                      checkpoint file to be loaded: PATH
     output_file                     output file of evaluation: PATH
@@ -313,25 +313,25 @@ Parameters for learning rate:
 
 ## [Training Process](#contents)
 
-- Set options in `config.py`, including loss_scale, learning rate and network hyperparameters. Click [here](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html) for more information about dataset.
+- Set options in `default_config.yaml`, including loss_scale, learning rate and network hyperparameters. Click [here](https://www.mindspore.cn/docs/programming_guide/en/master/dataset_sample.html) for more information about dataset.
 
 - Run `run_standalone_train.sh` for non-distributed training of Transformer model.
 
     ``` bash
-    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
+    bash scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE GRADIENT_ACCUMULATE_STEP DATA_PATH
     ```
 
 - Run `run_distribute_train_ascend.sh` for distributed training of Transformer model.
 
     ``` bash
-    sh scripts/run_distribute_train_ascend.sh DEVICE_NUM EPOCH_SIZE DATA_PATH RANK_TABLE_FILE CONFIG_PATH
+    bash scripts/run_distribute_train_ascend.sh DEVICE_NUM EPOCH_SIZE DATA_PATH RANK_TABLE_FILE CONFIG_PATH
     ```
 
 **Attention**: data sink mode can not be used in transformer since the input data have different sequence lengths.
 
 ## [Evaluation Process](#contents)
 
-- Set options in `eval_config.py`. Make sure the 'data_file', 'model_file' and 'output_file' are set to your own path.
+- Set options in `default_config.yaml`. Make sure the 'data_file', 'model_file' and 'output_file' are set to your own path.
 
 - Run `eval.py` for evaluation of Transformer model.
 
@@ -342,7 +342,7 @@ Parameters for learning rate:
 - Run `process_output.sh` to process the output token ids to get the real translation results.
 
     ```bash
-    sh scripts/process_output.sh REF_DATA EVAL_OUTPUT VOCAB_FILE
+    bash scripts/process_output.sh REF_DATA EVAL_OUTPUT VOCAB_FILE
     ```
 
     You will get two files, REF_DATA.forbleu and EVAL_OUTPUT.forbleu, for BLEU score calculation.
@@ -389,8 +389,8 @@ Inference result is saved in current path, 'output_file' will generate in path s
 | Parameters                 | Ascend                                                         |
 | -------------------------- | -------------------------------------------------------------- |
 | Resource                   | Ascend 910; OS Euler2.8                                                 |
-| uploaded Date              | 09/15/2020 (month/day/year)                                    |
-| MindSpore Version          | 1.0.0                                                          |
+| uploaded Date              | 07/05/2021 (month/day/year)                                    |
+| MindSpore Version          | 1.3.0                                                          |
 | Dataset                    | WMT Englis-German                                              |
 | Training Parameters        | epoch=52, batch_size=96                                        |
 | Optimizer                  | Adam                                                           |
@@ -407,8 +407,8 @@ Inference result is saved in current path, 'output_file' will generate in path s
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Resource            | Ascend 910; OS Euler2.8                |
-| Uploaded Date       | 09/15/2020 (month/day/year) |
-| MindSpore Version   | 1.0.0                       |
+| Uploaded Date       | 07/05/2021 (month/day/year) |
+| MindSpore Version   | 1.3.0                       |
 | Dataset             | WMT newstest2014            |
 | batch_size          | 1                           |
 | outputs             | BLEU score                  |
@@ -422,7 +422,7 @@ There are three random situations:
 - Initialization of some model weights.
 - Dropout operations.
 
-Some seeds have already been set in train.py to avoid the randomness of dataset shuffle and weight initialization. If you want to disable dropout, please set the corresponding dropout_prob parameter to 0 in src/config.py.
+Some seeds have already been set in train.py to avoid the randomness of dataset shuffle and weight initialization. If you want to disable dropout, please set the corresponding dropout_prob parameter to 0 in default_config.yaml.
 
 ## [ModelZoo Homepage](#contents)
 

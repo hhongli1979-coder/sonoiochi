@@ -67,7 +67,7 @@ All the models in this repository are trained and validated on ImageNet-1K. The 
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
 
@@ -79,8 +79,8 @@ To run the python scripts in the repository, you need to prepare the environment
     - Python3.7
     - Mindspore 1.1.0
 - For more information, please check the resources below：
-    - [MindSpore tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -93,13 +93,13 @@ The DPN models use ImageNet-1K dataset to train and validate in this repository.
 To train the DPNs, run the shell script `scripts/train_standalone.sh` with the format below:
 
 ```shell
-sh scripts/train_standalone.sh [device_id] [train_data_dir] [ckpt_path_to_save] [eval_each_epoch] [pretrained_ckpt(optional)]
+bash scripts/train_standalone.sh [device_id] [train_data_dir] [ckpt_path_to_save] [eval_each_epoch] [pretrained_ckpt(optional)]
 ```
 
 To validate the DPNs, run the shell script `scripts/eval.sh` with the format below:
 
 ```shell
-sh scripts/eval.sh [device_id] [eval_data_dir] [checkpoint_path]
+bash scripts/eval.sh [device_id] [eval_data_dir] [checkpoint_path]
 ```
 
 # [Script Description](#contents)
@@ -183,13 +183,13 @@ config.keep_checkpoint_max = 3              # only keep the last keep_checkpoint
 Run `scripts/train_standalone.sh` to train the model standalone. The usage of the script is:
 
 ```shell
-sh scripts/train_standalone.sh [device_id] [train_data_dir] [ckpt_path_to_save] [eval_each_epoch] [pretrained_ckpt(optional)]
+bash scripts/train_standalone.sh [device_id] [train_data_dir] [ckpt_path_to_save] [eval_each_epoch] [pretrained_ckpt(optional)]
 ```
 
 For example, you can run the shell command below to launch the training procedure.
 
 ```shell
-sh scripts/train_standalone.sh 0 /data/dataset/imagenet/ scripts/pretrian/ 0
+bash scripts/train_standalone.sh 0 /data/dataset/imagenet/ scripts/pretrian/ 0
 ```
 
 If eval_each_epoch is 1, it will evaluate after each epoch and save the parameters with the max accuracy. But in this case, the time of one epoch will be longer.
@@ -230,13 +230,13 @@ The model checkpoint will be saved into `[ckpt_path_to_save]`.
 Run `scripts/train_distributed.sh` to train the model distributed. The usage of the script is:
 
 ```text
-sh scripts/train_distributed.sh [rank_table] [train_data_dir] [ckpt_path_to_save]  [rank_size] [eval_each_epoch] [pretrained_ckpt(optional)]
+bash scripts/train_distributed.sh [rank_table] [train_data_dir] [ckpt_path_to_save]  [rank_size] [eval_each_epoch] [pretrained_ckpt(optional)]
 ```
 
 For example, you can run the shell command below to launch the training procedure.
 
 ```shell
-sh scripts/train_distributed.sh /home/rank_table.json /data/dataset/imagenet/ ../scripts 8 0 ../pretrain/dpn92.ckpt
+bash scripts/train_distributed.sh /home/rank_table.json /data/dataset/imagenet/ ../scripts 8 0 ../pretrain/dpn92.ckpt
 ```
 
 The above shell script will run distribute training in the background. You can view the results through the file `train_parallel[X]/log.txt` as follows:
@@ -258,13 +258,13 @@ The model checkpoint will be saved into `[ckpt_path_to_save]`.
 Run `scripts/eval.sh` to evaluate the model with one Ascend processor. The usage of the script is:
 
 ```text
-sh scripts/eval.sh [device_id] [eval_data_dir] [checkpoint_path]
+bash scripts/eval.sh [device_id] [eval_data_dir] [checkpoint_path]
 ```
 
 For example, you can run the shell command below to launch the validation procedure.
 
 ```text
-sh scripts/eval.sh 0 /data/dataset/imagenet/ pretrain/dpn-180_5004.ckpt
+bash scripts/eval.sh 0 /data/dataset/imagenet/ pretrain/dpn-180_5004.ckpt
 ```
 
 The above shell script will run evaluation in the background. You can view the results through the file `eval_log.txt`. The result will be achieved as follows:

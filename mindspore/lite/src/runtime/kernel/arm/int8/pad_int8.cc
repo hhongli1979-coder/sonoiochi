@@ -15,6 +15,8 @@
  */
 
 #include "src/runtime/kernel/arm/int8/pad_int8.h"
+#include <cfloat>
+#include <cmath>
 #include "src/kernel_registry.h"
 
 using mindspore::lite::RET_ERROR;
@@ -69,7 +71,7 @@ int PadInt8CPUKernel::SetQuantParam() {
   pad_quant_args->out_quanr_args_->zp_ = out_quant_arg.front().zeroPoint;
   pad_quant_args->out_quanr_args_->scale_ = out_quant_arg.front().scale;
 
-  if (pad_quant_args->in_quant_args_->scale_ != pad_quant_args->out_quanr_args_->scale_ ||
+  if (std::abs(pad_quant_args->in_quant_args_->scale_ - pad_quant_args->out_quanr_args_->scale_) > FLT_EPSILON ||
       pad_quant_args->in_quant_args_->zp_ != pad_quant_args->out_quanr_args_->zp_) {
     MS_LOG(ERROR) << "Pad int8 op : scale & zp of output and input must be equal.";
     return RET_ERROR;
@@ -83,7 +85,7 @@ int PadInt8CPUKernel::SetQuantParam() {
 int PadInt8CPUKernel::InitPadParam() {
   auto in_dims = in_tensors_.at(0)->shape();
   auto out_dims = out_tensors_.at(0)->shape();
-  int ndims = in_dims.size();
+  int ndims = static_cast<size_t>(in_dims.size());
 
   int in[] = {1, 1, 1, 1};
   int out[] = {1, 1, 1, 1};
@@ -168,7 +170,7 @@ void PadInt8CPUKernel::CalculateStrides() {
   }
 }
 
-int PadInt8CPUKernel::ExtendPaddings(int *paddings, int length, const int *ori_paddings, int ori_length) {
+int PadInt8CPUKernel::ExtendPaddings(int *paddings, int length, const int *ori_paddings, int ori_length) const {
   if (paddings == nullptr || ori_paddings == nullptr) {
     return RET_NULL_PTR;
   }
@@ -265,8 +267,9 @@ int PadInt8CPUKernel::Run() {
 
   int error_code;
   if (pad_param_->pad_mode_ == static_cast<int>(schema::PaddingMode_CONSTANT)) {
-    memset(out_data_, pad_param_->pad_quant_arg_.constant_value_[0], out_tensors_[0]->ElementsNum() * sizeof(int8_t));
-    error_code = ParallelLaunch(this->context_, PadInt8Impl, this, op_parameter_->thread_num_);
+    memset(out_data_, pad_param_->pad_quant_arg_.constant_value_[0],
+           static_cast<size_t>(out_tensors_[0]->ElementsNum()) * sizeof(int8_t));
+    error_code = ParallelLaunch(this->ms_context_, PadInt8Impl, this, op_parameter_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Resize run error, error_code[" << error_code << "]";
       return RET_ERROR;
@@ -279,7 +282,7 @@ int PadInt8CPUKernel::Run() {
       return error_code;
     }
 
-    error_code = ParallelLaunch(this->context_, MirrorPadImplInt8, this, op_parameter_->thread_num_);
+    error_code = ParallelLaunch(this->ms_context_, MirrorPadImplInt8, this, op_parameter_->thread_num_);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "Pad Reflect or Symmetric mode run error, error_code[" << error_code << "]";
       return RET_ERROR;

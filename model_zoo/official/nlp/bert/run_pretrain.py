@@ -31,10 +31,10 @@ from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecay, thor
 from mindspore import log as logger
 from mindspore.common import set_seed
 from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell, \
-                BertTrainAccumulationAllReduceEachWithLossScaleCell, \
-                BertTrainAccumulationAllReducePostWithLossScaleCell, \
-                BertTrainOneStepWithLossScaleCellForAdam, \
-                AdamWeightDecayForBert, AdamWeightDecayOp
+    BertTrainAccumulationAllReduceEachWithLossScaleCell, \
+    BertTrainAccumulationAllReducePostWithLossScaleCell, \
+    BertTrainOneStepWithLossScaleCellForAdam, \
+    AdamWeightDecayForBert, AdamWeightDecayOp
 from src.dataset import create_bert_dataset
 from src.utils import LossCallBack, BertLearningRate
 from src.model_utils.config import config as cfg, bert_net_cfg
@@ -62,6 +62,9 @@ def _set_bert_all_reduce_split():
             context.set_auto_parallel_context(all_reduce_fusion_config=[30, 90, 150, 210, 270, 330, 390, 421])
         else:
             context.set_auto_parallel_context(all_reduce_fusion_config=[38, 93, 148, 203, 258, 313, 368, 397])
+            if device_target == 'Ascend' and enable_graph_kernel and device_num == 8:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[
+                    0, 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 35, 40, 50, 70, 93, 148, 203, 258, 313, 368, 397])
 
 
 def _get_optimizer(args_opt, network):
@@ -118,12 +121,6 @@ def _get_optimizer(args_opt, network):
         raise ValueError("Don't support optimizer {}, only support [Lamb, Momentum, AdamWeightDecay, Thor]".
                          format(cfg.optimizer))
     return optimizer
-
-
-def _auto_enable_graph_kernel(device_target, graph_kernel_mode):
-    """Judge whether is suitable to enable graph kernel."""
-    return graph_kernel_mode in ("auto", "true") and device_target == 'GPU' and \
-        cfg.bert_network in ('base', 'large') and cfg.optimizer == 'AdamWeightDecay'
 
 
 def _set_graph_kernel_context(device_target):
@@ -196,7 +193,7 @@ def run_pretrain():
             cfg.save_checkpoint_steps *= cfg.accumulation_steps
             logger.info("save checkpoint steps: {}".format(cfg.save_checkpoint_steps))
 
-    ds = create_bert_dataset(device_num, rank, cfg.do_shuffle, cfg.data_dir, cfg.schema_dir)
+    ds = create_bert_dataset(device_num, rank, cfg.do_shuffle, cfg.data_dir, cfg.schema_dir, cfg.batch_size)
     net_with_loss = BertNetworkWithLoss(bert_net_cfg, True)
 
     new_repeat_count = cfg.epoch_size * ds.get_dataset_size() // cfg.data_sink_steps
@@ -246,7 +243,6 @@ def run_pretrain():
         if cfg.optimizer == "Thor":
             net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer, sens=cfg.Thor.loss_scale,
                                                   enable_clip_grad=False)
-
 
     model = Model(net_with_grads)
     model = ConvertModelUtils().convert_to_thor_model(model, network=net_with_grads, optimizer=optimizer)

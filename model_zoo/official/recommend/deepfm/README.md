@@ -1,5 +1,6 @@
 # Contents
 
+- [Contents](#contents)
 - [DeepFM Description](#deepfm-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
@@ -10,7 +11,7 @@
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
         - [Training](#training)
-        - [Distributed Training](#distributed-training)  
+        - [Distributed Training](#distributed-training)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
     - [Inference Process](#inference-process)
@@ -19,8 +20,8 @@
         - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
+        - [Training Performance](#training-performance)
+        - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -46,8 +47,8 @@ The FM and deep component share the same input raw feature vector, which enables
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -79,7 +80,7 @@ After installing MindSpore via the official website, you can start training and 
     --do_eval=True > ms_log/output.log 2>&1 &
 
   # run distributed training example
-  sh scripts/run_distribute_train.sh 8 /dataset_path /rank_table_8p.json
+  bash scripts/run_distribute_train.sh 8 /dataset_path /rank_table_8p.json
 
   # run evaluation example
   python eval.py \
@@ -87,7 +88,7 @@ After installing MindSpore via the official website, you can start training and 
     --checkpoint_path='./checkpoint/deepfm.ckpt' \
     --device_target='Ascend' > ms_log/eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0 Ascend /dataset_path /checkpoint_path/deepfm.ckpt
+  bash scripts/run_eval.sh 0 Ascend /dataset_path /checkpoint_path/deepfm.ckpt
   ```
 
   For distributed training, a hccl configuration file with JSON format needs to be created in advance.
@@ -111,7 +112,7 @@ After installing MindSpore via the official website, you can start training and 
     --do_eval=True > ms_log/output.log 2>&1 &
 
   # run distributed training example
-  sh scripts/run_distribute_train.sh 8 /dataset_path
+  bash scripts/run_distribute_train.sh 8 /dataset_path
 
   # run evaluation example
   python eval.py \
@@ -119,7 +120,7 @@ After installing MindSpore via the official website, you can start training and 
     --checkpoint_path='./checkpoint/deepfm.ckpt' \
     --device_target='GPU' > ms_log/eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0 GPU /dataset_path /checkpoint_path/deepfm.ckpt
+  bash scripts/run_eval.sh 0 GPU /dataset_path /checkpoint_path/deepfm.ckpt
   ```
 
 - running on CPU
@@ -340,7 +341,7 @@ Parameters for both training and evaluation can be set in config.py
 - running on Ascend
 
   ```shell
-  sh scripts/run_distribute_train.sh 8 /dataset_path /rank_table_8p.json
+  bash scripts/run_distribute_train.sh 8 /dataset_path /rank_table_8p.json
   ```
 
   The above shell script will run distribute training in the background. You can view the results through the file `log[X]/output.log`. The loss value are saved in loss.log file.
@@ -363,7 +364,7 @@ Parameters for both training and evaluation can be set in config.py
     --checkpoint_path='./checkpoint/deepfm.ckpt' \
     --device_target='Ascend' > ms_log/eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0 Ascend /dataset_path /checkpoint_path/deepfm.ckpt
+  bash scripts/run_eval.sh 0 Ascend /dataset_path /checkpoint_path/deepfm.ckpt
   ```
 
   The above python command will run in the background. You can view the results through the file "eval_output.log". The accuracy is saved in auc.log file.
@@ -417,15 +418,15 @@ auc : 0.8057789065281104
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Model Version              | DeepFM                                                      | To do                  |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                | To do                  |
-| uploaded Date              | 09/15/2020 (month/day/year)                                 | To do                  |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 | To do                  |
 | MindSpore Version          | 1.0.0                                                 | To do                  |
 | Dataset                    | [1]                                                         | To do                  |
-| Training Parameters        | epoch=15, batch_size=1000, lr=1e-5                          | To do                  |
+| Training Parameters        | epoch=15, batch_size=16000, lr=1e-5                         | To do                  |
 | Optimizer                  | Adam                                                        | To do                  |
 | Loss Function              | Sigmoid Cross Entropy With Logits                           | To do                  |
 | outputs                    | Accuracy                                                    | To do                  |
 | Loss                       | 0.45                                                        | To do                  |
-| Speed                      | 1pc: 8.16 ms/step;                                          | To do                  |
+| Speed                      | 1pc: 21 ms/step;                                          | To do                  |
 | Total time                 | 1pc: 90 mins;                                               | To do                  |
 | Parameters (M)             | 16.5                                                        | To do                  |
 | Checkpoint for Fine tuning | 190M (.ckpt file)                                           | To do                  |
@@ -437,8 +438,8 @@ auc : 0.8057789065281104
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | DeepFM                      | To do                       |
 | Resource            | Ascend 910; OS Euler2.8                    | To do                       |
-| Uploaded Date       | 05/27/2020 (month/day/year) | To do                       |
-| MindSpore Version   | 0.3.0-alpha                 | To do                       |
+| Uploaded Date       | 07/05/2021 (month/day/year) | To do                       |
+| MindSpore Version   | 1.3.0                       | To do                       |
 | Dataset             | [1]                         | To do                       |
 | batch_size          | 1000                        | To do                       |
 | outputs             | accuracy                    | To do                       |

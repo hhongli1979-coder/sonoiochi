@@ -59,8 +59,8 @@ Dataset used: [LibriSpeech](<http://www.openslr.org/12>)
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Script Description](#contents)
 
@@ -226,13 +226,13 @@ After installing MindSpore via the official website and finishing dataset proces
 ```shell
 
 # standalone training gpu
-sh ./scripts/run_standalone_train_gpu.sh [DEVICE_ID]
+bash ./scripts/run_standalone_train_gpu.sh [DEVICE_ID]
 
 # standalone training cpu
-sh ./scripts/run_standalone_train_cpu.sh
+bash ./scripts/run_standalone_train_cpu.sh
 
 # distributed training gpu
-sh ./scripts/run_distribute_train_gpu.sh
+bash ./scripts/run_distribute_train_gpu.sh
 
 ```
 
@@ -243,10 +243,10 @@ deepspeech_pytorch into deepspeech2 directory. After that, the file directory wi
 ```shell
 
 # eval on cpu
-sh ./scripts/run_eval_cpu.sh [PATH_CHECKPOINT]
+bash ./scripts/run_eval_cpu.sh [PATH_CHECKPOINT]
 
 # eval on gpu
-sh ./scripts/run_eval_gpu.sh [DEVICE_ID] [PATH_CHECKPOINT]
+bash ./scripts/run_eval_gpu.sh [DEVICE_ID] [PATH_CHECKPOINT]
 
 ```
 

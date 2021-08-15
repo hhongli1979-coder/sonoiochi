@@ -23,9 +23,7 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 // ResizePreserveAROperation
 ResizePreserveAROperation::ResizePreserveAROperation(int32_t height, int32_t width, int32_t img_orientation)
     : height_(height), width_(width), img_orientation_(img_orientation) {}
@@ -46,6 +44,17 @@ Status ResizePreserveAROperation::to_json(nlohmann::json *out_json) {
   args["width"] = width_;
   args["img_orientation"] = img_orientation_;
   *out_json = args;
+  return Status::OK();
+}
+
+Status ResizePreserveAROperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("height") != op_params.end(), "Failed to find height");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("width") != op_params.end(), "Failed to find width");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("img_orientation") != op_params.end(), "Failed to find img_orientation");
+  int32_t height = op_params["height"];
+  int32_t width = op_params["width"];
+  int32_t img_orientation = op_params["img_orientation"];
+  *operation = std::make_shared<vision::ResizePreserveAROperation>(height, width, img_orientation);
   return Status::OK();
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameDeConv2DGradFilter = "DeConv2DGradFilter";
-class DeConv2DGradFilter : public PrimitiveC {
+class MS_CORE_API DeConv2DGradFilter : public PrimitiveC {
  public:
   DeConv2DGradFilter() : PrimitiveC(kNameDeConv2DGradFilter) {}
   ~DeConv2DGradFilter() = default;

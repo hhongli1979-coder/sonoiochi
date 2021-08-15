@@ -24,6 +24,8 @@ using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 int ConcatFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -40,7 +42,7 @@ int ConcatFp16CPUKernel::MallocTmpBuffer() {
   for (const auto &in_tensor : in_tensors_) {
     float16_t *ptr = nullptr;
     if (in_tensor->data_type() == kNumberTypeFloat32 || in_tensor->data_type() == kNumberTypeFloat) {
-      ptr = reinterpret_cast<float16_t *>(context_->allocator->Malloc(sizeof(float16_t) * in_tensor->ElementsNum()));
+      ptr = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(sizeof(float16_t) * in_tensor->ElementsNum()));
       if (ptr == nullptr) {
         MS_LOG(ERROR) << "malloc failed";
         return RET_ERROR;
@@ -52,7 +54,7 @@ int ConcatFp16CPUKernel::MallocTmpBuffer() {
   auto &out_tensor = out_tensors_.at(0);
   if (out_tensor->data_type() == kNumberTypeFloat32 || out_tensor->data_type() == kNumberTypeFloat) {
     fp16_output_ =
-      reinterpret_cast<float16_t *>(context_->allocator->Malloc(sizeof(float16_t) * out_tensors_[0]->ElementsNum()));
+      reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(sizeof(float16_t) * out_tensors_[0]->ElementsNum()));
     if (fp16_output_ == nullptr) {
       MS_LOG(ERROR) << "malloc failed";
       return RET_ERROR;
@@ -67,7 +69,7 @@ void ConcatFp16CPUKernel::FreeTmpBuffer() {
     auto &in_ptr = fp16_inputs_.at(i);
     if (in_tensor->data_type() == kNumberTypeFloat32 || in_tensor->data_type() == kNumberTypeFloat) {
       if (in_ptr != nullptr) {
-        context_->allocator->Free(in_ptr);
+        ms_context_->allocator->Free(in_ptr);
         in_ptr = nullptr;
       }
     }
@@ -77,7 +79,7 @@ void ConcatFp16CPUKernel::FreeTmpBuffer() {
   auto &out_tensor = out_tensors_.at(0);
   if (out_tensor->data_type() == kNumberTypeFloat32 || out_tensor->data_type() == kNumberTypeFloat) {
     if (fp16_output_ != nullptr) {
-      context_->allocator->Free(fp16_output_);
+      ms_context_->allocator->Free(fp16_output_);
       fp16_output_ = nullptr;
     }
   }
@@ -98,9 +100,11 @@ int ConcatFp16CPUKernel::Run() {
     const auto in_tensor = in_tensors_.at(i);
     if (in_tensor->data_type() == kNumberTypeFloat || in_tensor->data_type() == kNumberTypeFloat32) {
       auto in_tensor_data = reinterpret_cast<float *>(in_tensor->data_c());
+      MS_ASSERT(in_tensor_data != nullptr);
       Float32ToFloat16(in_tensor_data, fp16_inputs_[i], in_tensor->ElementsNum());
     } else {
       fp16_inputs_[i] = reinterpret_cast<float16_t *>(in_tensor->data_c());
+      MS_ASSERT(fp16_inputs_[i] != nullptr);
     }
 
     shapes.push_back(in_tensors_[i]->shape());
@@ -111,6 +115,7 @@ int ConcatFp16CPUKernel::Run() {
   auto output_addr = out_tensors_.at(0)->MutableData();
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat16) {
     fp16_output_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
+    MS_ASSERT(fp16_output_ != nullptr);
   }
   int dtype_len = in_tensors_.at(0)->data_type() == kNumberTypeInt32 ? sizeof(int32_t) : sizeof(float16_t);
 

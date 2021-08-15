@@ -20,7 +20,7 @@
     - [模型导出](#模型导出)
     - [推理过程](#推理过程)
         - [用法](#用法-2)
-        - [结果](#结果-2)
+        - [结果](#结果-1)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -54,7 +54,7 @@ ResNeXt整体网络架构如下：
 
 ## 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
@@ -65,8 +65,8 @@ ResNeXt整体网络架构如下：
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 如果要在modelarts上进行模型的训练，可以参考modelarts的官方指导文档(https://support.huaweicloud.com/modelarts/)
 开始进行模型的训练和推理，具体操作如下：
@@ -189,28 +189,28 @@ python train.py --data_path ~/imagenet/train/ --device_target Ascend --run_distr
 ```shell
 Ascend:
     # 分布式训练示例（8卡）
-    sh run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+    bash run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
     # 单机训练
-    sh run_standalone_train.sh DEVICE_ID DATA_PATH
+    bash run_standalone_train.sh DEVICE_ID DATA_PATH
 GPU:
     # 分布式训练示例（8卡）
-    sh run_distribute_train_for_gpu.sh DATA_PATH
+    bash run_distribute_train_for_gpu.sh DATA_PATH
     # 单机训练
-    sh run_standalone_train_for_gpu.sh DEVICE_ID DATA_PATH
+    bash run_standalone_train_for_gpu.sh DEVICE_ID DATA_PATH
 ```
 
 ### 样例
 
 ```shell
 # Ascend分布式训练示例（8卡）
-sh scripts/run_distribute_train.sh RANK_TABLE_FILE /dataset/train
+bash scripts/run_distribute_train.sh RANK_TABLE_FILE /dataset/train
 # Ascend单机训练示例
-sh scripts/run_standalone_train.sh 0 /dataset/train
+bash scripts/run_standalone_train.sh 0 /dataset/train
 
 # GPU分布式训练示例（8卡）
-sh scripts/run_distribute_train_for_gpu.sh /dataset/train
+bash scripts/run_distribute_train_for_gpu.sh /dataset/train
 # GPU单机训练示例
-sh scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
+bash scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
 ```
 
 您可以在日志中找到检查点文件和结果。
@@ -229,7 +229,8 @@ python eval.py --data_path ~/imagenet/val/ --device_target Ascend --checkpoint_f
 
 ```shell
 # 评估
-sh run_eval.sh DEVICE_ID DATA_PATH CHECKPOINT_FILE_PATH PLATFORM
+bash scripts/run_eval.sh DEVICE_ID DATA_PATH CHECKPOINT_FILE_PATH PLATFORM
+
 ```
 
 DEVICE_TARGET is Ascend or GPU, default is Ascend.
@@ -238,7 +239,7 @@ DEVICE_TARGET is Ascend or GPU, default is Ascend.
 
 ```shell
 # 检查点评估
-sh scripts/run_eval.sh 0 /opt/npu/datasets/classification/val /ResNeXt_100.ckpt Ascend
+bash scripts/run_eval.sh 0 /opt/npu/datasets/classification/val /ResNeXt_100.ckpt Ascend
 ```
 
 #### 结果
@@ -323,8 +324,8 @@ Total data:50000, top1 accuracy:0.79858, top5 accuracy:0.94716
 | 参数 | ResNeXt50 | |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8              | NV SMX2 V100-32G          |
-| 上传日期              | 2020-6-30                                           | 2020-7-23      |
-| MindSpore版本          | 0.5.0                                                      | 0.6.0                     |
+| 上传日期              | 2021-7-05                                           | 2021-07-05      |
+| MindSpore版本          | 1.3.0                                                      | 1.3.0                     |
 | 数据集 | ImageNet | ImageNet |
 | 训练参数        | src/config.py                                           | src/config.py          |
 | 优化器                  | Momentum                                                        | Momentum                 |
@@ -339,8 +340,8 @@ Total data:50000, top1 accuracy:0.79858, top5 accuracy:0.94716
 | 参数                 |ResNeXt50                            |                           |                      |
 | -------------------------- | ----------------------------- | ------------------------- | -------------------- |
 | 资源                   | Ascend 910；系统 Euler2.8                    | NV SMX2 V100-32G          | Ascend 310           |
-| 上传日期              | 2020-6-30                                           | 2020-7-23   | 2020-7-23      |
-| MindSpore版本         | 0.5.0                         | 0.6.0                     | 0.6.0                |
+| 上传日期              | 2021-7-05                                           | 2021-07-05   | 2021-07-05      |
+| MindSpore版本         | 1.3.0                         | 1.3.0                     | 1.3.0                |
 | 数据集 | ImageNet， 1.2万 | ImageNet， 1.2万 | ImageNet， 1.2万 |
 | batch_size                 | 1                             | 1                         | 1                    |
 | 输出 | 概率 | 概率 | 概率 |
@@ -349,7 +350,7 @@ Total data:50000, top1 accuracy:0.79858, top5 accuracy:0.94716
 | 参数                | ResNeXt101                      |
 | ------------------- | --------------------------- |
 | 资源            | Ascend 310; OS Euler2.8     |
-| 上传日期        | 22/06/2021 (month/day/year) |
+| 上传日期        | 06/22/2021 (month/day/year) |
 | MindSpore版本   | 1.2.0                       |
 | 数据集             | ImageNet                    |
 | batch_size          | 1                           |

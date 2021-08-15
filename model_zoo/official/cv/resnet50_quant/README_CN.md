@@ -7,25 +7,27 @@
     - [模型架构](#模型架构)
     - [数据集](#数据集)
     - [特性](#特性)
-        - [混合精度](#混合精度)
+    - [混合精度](#混合精度)
 - [环境要求](#环境要求)
-  - [脚本说明](#脚本说明)
-  - [脚本和样例代码](#脚本和样例代码)
-      - [脚本参数](#脚本参数)
-  - [训练过程](#训练过程)
-    - [用法](#用法)
-    - [启动](#启动)
-    - [结果](#结果)
-  - [评估过程](#评估过程)
-    - [用法](#用法-1)
-    - [启动](#启动-1)
-    - [结果](#结果-1)
+    - [脚本说明](#脚本说明)
+    - [脚本和样例代码](#脚本和样例代码)
+        - [脚本参数](#脚本参数)
+    - [训练过程](#训练过程)
+        - [用法](#用法)
+        - [启动](#启动)
+        - [结果](#结果)
+    - [评估过程](#评估过程)
+        - [用法](#用法-1)
+        - [启动](#启动-1)
+        - [结果](#结果-1)
+    - [模型导出](#模型导出)
+    - [Ascend 310 推理](#ascend-310-推理)
 - [模型描述](#模型描述)
-  - [性能](#性能)
-      - [训练性能](#训练性能)
-      - [评估性能](#评估性能)
-  - [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [性能](#性能)
+        - [训练性能](#训练性能)
+        - [评估性能](#评估性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -58,7 +60,7 @@ ResNet-50总体网络架构如下：
 
 ## 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
 # 环境要求
@@ -71,9 +73,9 @@ ResNet-50总体网络架构如下：
 
 - 如需查看详情，请参见如下资源：
 
-  - [MindSpore教程](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
 
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 脚本说明
 
@@ -134,7 +136,7 @@ ResNet-50总体网络架构如下：
 
 ### 用法
 
-- 晟腾（Ascend）: sh run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]\（可选）
+- 晟腾（Ascend）: bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]\（可选）
 
 ### 启动
 
@@ -168,7 +170,7 @@ epoch: 5 step: 5004, loss is 3.1978393
 ```shell
 # 推理示例
   shell:
-      Ascend: sh run_infer.sh Ascend ~/imagenet/val/ ~/train/Resnet50-30_5004.ckpt
+      Ascend: bash run_infer.sh Ascend ~/imagenet/val/ ~/train/Resnet50-30_5004.ckpt
 ```
 
 > 训练过程中可以生成检查点。
@@ -221,8 +223,8 @@ bash run_infer_310.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH] [DEVICE_ID]
 | -------------------------- | ---------------------------------------------------------- |
 | 模型版本 | V1  |
 | 资源 | Ascend 910； CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
-| 上传日期 | 2020-06-06 |
-| MindSpore版本 | 0.3.0 |
+| 上传日期 | 2021-07-05 |
+| MindSpore版本 | 1.3.0 |
 | 数据集 | ImageNet |
 | 训练参数 | src/config.py |
 | 优化器 | Momentum |
@@ -241,8 +243,8 @@ bash run_infer_310.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH] [DEVICE_ID]
 | -------------------------- | ----------------------------- |
 | 模型版本 | V1 |
 | 资源 |  Ascend 910；系统 Euler2.8  |
-| 上传日期 | 2020-06-06 |
-| MindSpore版本 | 0.3.0 |
+| 上传日期 | 2021-07-05 |
+| MindSpore版本 | 1.3.0 |
 | 数据集 | ImageNet, 1.2W |
 | batch_size | 130（8卡） |
 | 输出 | 概率 |

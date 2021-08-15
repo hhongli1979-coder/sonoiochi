@@ -21,6 +21,7 @@
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ArgMaxFusion;
 using mindspore::schema::PrimitiveType_ArgMinFusion;
@@ -57,15 +58,21 @@ int ArgMinMaxCPUKernel::Run() {
 
   auto input_data = input->data_c();
   auto output_data = out_tensors_.at(0)->data_c();
+  if (input_data == nullptr || output_data == nullptr) {
+    return RET_NULL_PTR;
+  }
   void *output_value = nullptr;
   if (out_tensors_.size() == 2) {
     output_value = out_tensors_.at(1)->data_c();
+    if (output_value == nullptr) {
+      return RET_NULL_PTR;
+    }
   }
 
-  MS_ASSERT(context_->allocator != nullptr);
+  MS_ASSERT(ms_context_->allocator != nullptr);
   if (arg_param_->topk_ > 1 || arg_param_->keep_dims_) {
     arg_param_->arg_elements_ =
-      reinterpret_cast<ArgElement *>(context_->allocator->Malloc(sizeof(ArgElement) * shape[arg_param_->axis_]));
+      reinterpret_cast<ArgElement *>(ms_context_->allocator->Malloc(sizeof(ArgElement) * shape[arg_param_->axis_]));
     if (arg_param_->arg_elements_ == nullptr) {
       MS_LOG(ERROR) << "malloc memory fail!";
       return RET_ERROR;
@@ -82,9 +89,12 @@ int ArgMinMaxCPUKernel::Run() {
 #endif
   } else {
     MS_LOG(ERROR) << "unsupported data type!";
+    ms_context_->allocator->Free(arg_param_->arg_elements_);
+    arg_param_->arg_elements_ = nullptr;
+    return RET_ERROR;
   }
 
-  context_->allocator->Free(arg_param_->arg_elements_);
+  ms_context_->allocator->Free(arg_param_->arg_elements_);
   arg_param_->arg_elements_ = nullptr;
   return RET_OK;
 }

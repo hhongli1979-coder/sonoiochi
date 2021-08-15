@@ -478,7 +478,7 @@ int MoveAttrSlice(const CNodePtr &cnode) {
   }
   auto dst_prim = std::make_shared<ops::SliceFusion>();
   MS_ASSERT(dst_prim != nullptr);
-  auto begin = GetValueNode<ValuePtr>(cnode->input(2));
+  auto begin = GetValueNode<ValuePtr>(cnode->input(opt::kInputIndexTwo));
   auto begin_value = GetValue<std::vector<int64_t>>(begin);
 
   std::vector<int64_t> axes(begin_value.size());
@@ -519,7 +519,7 @@ int MoveAttrMapResizeGrad(const CNodePtr &cnode) {
 }  // namespace
 
 bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
-  if (this->fmk_type_ != lite::converter::FmkType_MS) {
+  if (this->fmk_type_ != converter::FmkType_MS) {
     MS_LOG(INFO) << "The framework type of model should be mindir.";
     return lite::RET_OK;
   }

@@ -60,12 +60,12 @@ class DumpJsonParser {
   bool GetIterDumpFlag() const;
   bool InputNeedDump() const;
   bool OutputNeedDump() const;
-  std::string GetOpOverflowBinPath(uint32_t graph_id, uint32_t device_id) const;
+  std::string GetOpOverflowBinPath(uint32_t graph_id) const;
   void UpdateNeedDumpKernels(NotNull<const session::KernelGraph *> kernel_graph);
 
   void ClearGraph() { graphs_.clear(); }
-  void SaveGraph(session::KernelGraph *graph) { graphs_.emplace_back(graph); }
-  std::vector<session::KernelGraph *> &graphs() { return graphs_; }
+  void SaveGraph(session::KernelGraph *graph) { (void)graphs_.emplace_back(graph); }
+  const std::vector<session::KernelGraph *> &graphs() const { return graphs_; }
 
  private:
   DumpJsonParser() = default;

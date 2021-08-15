@@ -44,14 +44,13 @@ constexpr char kNotEncryptType[] = "NOT_ENCRYPT";
 // 0: Server is in parameter server mode.
 // 1: Server is in federated learning mode.
 // 2: Server is in mixed training mode.
-// 3: Server enables sucure aggregation.
-// For example: 1010 stands for that the server is in federated learning mode and sucure aggregation  is enabled.
-enum class ResetterRound { kNoNeedToReset, kUpdateModel, kReconstructSeccrets, kPushWeight };
+// 3: Server enables pairwise encrypt algorithm.
+// For example: 1010 stands for that the server is in federated learning mode and pairwise encrypt algorithm is enabled.
+enum class ResetterRound { kNoNeedToReset, kUpdateModel, kReconstructSeccrets, kPushWeight, kPushMetrics };
 const std::map<uint32_t, ResetterRound> kServerContextToResetRoundMap = {{0b0010, ResetterRound::kUpdateModel},
                                                                          {0b1010, ResetterRound::kReconstructSeccrets},
-                                                                         {0b1100, ResetterRound::kPushWeight},
-                                                                         {0b0100, ResetterRound::kPushWeight},
-                                                                         {0b0100, ResetterRound::kUpdateModel}};
+                                                                         {0b1100, ResetterRound::kPushMetrics},
+                                                                         {0b0100, ResetterRound::kPushMetrics}};
 
 class PSContext {
  public:
@@ -131,11 +130,11 @@ class PSContext {
   void set_share_secrets_ratio(float share_secrets_ratio);
   float share_secrets_ratio() const;
 
-  void set_get_model_ratio(float get_model_ratio);
-  float get_model_ratio() const;
+  void set_cipher_time_window(uint64_t cipher_time_window);
+  uint64_t cipher_time_window() const;
 
-  void set_reconstruct_secrets_threshhold(uint64_t reconstruct_secrets_threshhold);
-  uint64_t reconstruct_secrets_threshhold() const;
+  void set_reconstruct_secrets_threshold(uint64_t reconstruct_secrets_threshold);
+  uint64_t reconstruct_secrets_threshold() const;
 
   void set_fl_name(const std::string &fl_name);
   const std::string &fl_name() const;
@@ -178,6 +177,9 @@ class PSContext {
   void set_encrypt_type(const std::string &encrypt_type);
   const std::string &encrypt_type() const;
 
+  void set_node_id(const std::string &node_id);
+  const std::string &node_id() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -201,8 +203,8 @@ class PSContext {
         update_model_ratio_(1.0),
         update_model_time_window_(3000),
         share_secrets_ratio_(1.0),
-        get_model_ratio_(1.0),
-        reconstruct_secrets_threshhold_(2000),
+        cipher_time_window_(300000),
+        reconstruct_secrets_threshold_(2000),
         fl_iteration_num_(20),
         client_epoch_num_(25),
         client_batch_size_(32),
@@ -215,7 +217,8 @@ class PSContext {
         dp_eps_(50),
         dp_delta_(0.01),
         dp_norm_clip_(1.0),
-        encrypt_type_(kNotEncryptType) {}
+        encrypt_type_(kNotEncryptType),
+        node_id_("") {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -260,11 +263,11 @@ class PSContext {
   // Share model threshold is a certain ratio of share secrets threshold which is set as share_secrets_ratio_.
   float share_secrets_ratio_;
 
-  // Get model threshold is a certain ratio of get model threshold which is set as get_model_ratio_.
-  float get_model_ratio_;
+  // The time window of each cipher round in millisecond.
+  uint64_t cipher_time_window_;
 
   // The threshold count of reconstruct secrets round. Used in federated learning for now.
-  uint64_t reconstruct_secrets_threshhold_;
+  uint64_t reconstruct_secrets_threshold_;
 
   // Iteration number of federeated learning, which is the number of interactions between client and server.
   uint64_t fl_iteration_num_;
@@ -304,6 +307,9 @@ class PSContext {
 
   // Secure mechanism for federated learning. Used in federated learning for now.
   std::string encrypt_type_;
+
+  // Unique id of the node
+  std::string node_id_;
 };
 }  // namespace ps
 }  // namespace mindspore

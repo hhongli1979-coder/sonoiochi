@@ -1,6 +1,7 @@
 # Contents
 
-- [FCN 介绍](#FCN-介绍)
+- [Contents](#contents)
+- [FCN 介绍](#fcn-介绍)
 - [模型架构](#模型架构)
 - [数据集](#数据集)
 - [环境要求](#环境要求)
@@ -8,6 +9,8 @@
 - [脚本介绍](#脚本介绍)
     - [脚本以及简单代码](#脚本以及简单代码)
     - [脚本参数](#脚本参数)
+    - [生成数据步骤](#生成数据步骤)
+        - [训练数据](#训练数据)
     - [训练步骤](#训练步骤)
         - [训练](#训练)
     - [评估步骤](#评估步骤)
@@ -17,12 +20,21 @@
     - [推理过程](#推理过程)
         - [推理](#推理)
 - [模型介绍](#模型介绍)
-    - [性能](#性能)  
+    - [性能](#性能)
         - [评估性能](#评估性能)
+            - [FCN8s on PASCAL VOC 2012](#fcn8s-on-pascal-voc-2012)
+        - [Inference Performance](#inference-performance)
+            - [FCN8s on PASCAL VOC](#fcn8s-on-pascal-voc)
     - [如何使用](#如何使用)
         - [教程](#教程)
+- [Set context](#set-context)
+- [Load dataset](#load-dataset)
+- [Define model](#define-model)
+- [optimizer](#optimizer)
+- [loss scale](#loss-scale)
+- [callback for saving ckpts](#callback-for-saving-ckpts)
 - [随机事件介绍](#随机事件介绍)
-- [ModelZoo 主页](#ModelZoo-主页)
+- [ModelZoo 主页](#modelzoo-主页)
 
 # [FCN 介绍](#contents)
 
@@ -49,8 +61,8 @@ Dataset used:
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需获取更多信息，请查看如下链接：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # [快速开始](#contents)
 
@@ -171,7 +183,7 @@ Dataset used:
 - build mindrecord training data
 
   ```python
-  sh build_data.sh
+  bash build_data.sh
   or
   python src/data/build_seg_data.py  --data_root=/home/sun/data/Mindspore/benchmark_RELEASE/dataset  \
                                      --data_lst=/home/sun/data/Mindspore/benchmark_RELEASE/dataset/trainaug.txt  \
@@ -193,10 +205,10 @@ Dataset used:
   # Ascend单卡训练示例
   python train.py --device_id device_id
   or
-  sh scripts/run_standalone_train.sh [DEVICE_ID]
+  bash scripts/run_standalone_train.sh [DEVICE_ID]
 
   #Ascend八卡并行训练
-  sh scripts/run_train.sh [DEVICE_NUM] rank_table.json
+  bash scripts/run_train.sh [DEVICE_NUM] rank_table.json
   ```
 
 - running on GPU with gpu default parameters
@@ -207,7 +219,7 @@ Dataset used:
   --config_path=gpu_default_config.yaml  \
   --device_target=GPU
   or
-  sh scripts/run_standalone_train_gpu.sh DEVICE_ID
+  bash scripts/run_standalone_train_gpu.sh DEVICE_ID
 
   # GPU八卡训练示例
   export RANK_SIZE=8
@@ -216,7 +228,7 @@ Dataset used:
   --config_path=gpu_default_config.yaml \
   --device_target=GPU
   or
-  sh run_distribute_train_gpu.sh [RANK_SIZE] [TRAIN_DATA_DIR]
+  bash run_distribute_train_gpu.sh [RANK_SIZE] [TRAIN_DATA_DIR]
 
   # GPU评估示例
   python eval.py  \
@@ -321,7 +333,7 @@ Dataset used:
   ```
 
   ```shell 评估
-  sh scripts/run_eval.sh DATA_ROOT DATA_LST CKPT_PATH
+  bash scripts/run_eval.sh DATA_ROOT DATA_LST CKPT_PATH
   ```
 
   以上的python命令会在终端上运行，你可以在终端上查看此次评估的结果。测试集的精确度会以类似如下方式呈现：
@@ -405,7 +417,7 @@ python export.py
 | Model Version              | FCN-8s                                                      | FCN-8s                                           |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8 | NV SMX2 V100-32G                                 |
 | uploaded Date              | 12/30/2020 (month/day/year)                                 | 06/11/2021 (month/day/year)                      |
-| MindSpore Version          | 1.1.0-alpha                                                 | 1.2.0                                            |
+| MindSpore Version          | 1.1.0                                                       | 1.2.0                                            |
 | Dataset                    | PASCAL VOC 2012 and SBD                                     | PASCAL VOC 2012 and SBD                          |
 | Training Parameters        | epoch=500, steps=330, batch_size = 32, lr=0.015             | epoch=500, steps=330, batch_size = 8, lr=0.005   |
 | Optimizer                  | Momentum                                                    | Momentum                                         |
@@ -424,7 +436,7 @@ python export.py
 | Model Version       | FCN-8s                      | FCN-8s
 | Resource            | Ascend 910; OS Euler2.8     | NV SMX2 V100-32G
 | Uploaded Date       | 10/29/2020 (month/day/year) | 06/11/2021 (month/day/year)
-| MindSpore Version   | 1.1.0-alpha                 | 1.2.0
+| MindSpore Version   | 1.1.0                       | 1.2.0
 | Dataset             | PASCAL VOC 2012             | PASCAL VOC 2012
 | batch_size          | 16                          | 16
 | outputs             | probability                 | probability
@@ -434,7 +446,7 @@ python export.py
 
 ### 教程
 
-如果你需要在不同硬件平台（如GPU，Ascend 910 或者 Ascend 310）使用训练好的模型，你可以参考这个 [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html)。以下是一个简单例子的步骤介绍：
+如果你需要在不同硬件平台（如GPU，Ascend 910 或者 Ascend 310）使用训练好的模型，你可以参考这个 [Link](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/multi_platform_inference.html)。以下是一个简单例子的步骤介绍：
 
 - Running on Ascend
 

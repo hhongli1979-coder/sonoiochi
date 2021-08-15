@@ -25,11 +25,8 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 #ifndef ENABLE_ANDROID
-
 CutOutOperation::CutOutOperation(int32_t length, int32_t num_patches) : length_(length), num_patches_(num_patches) {}
 
 CutOutOperation::~CutOutOperation() = default;
@@ -54,8 +51,17 @@ Status CutOutOperation::to_json(nlohmann::json *out_json) {
   *out_json = args;
   return Status::OK();
 }
-#endif
 
+Status CutOutOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("length") != op_params.end(), "Failed to find length");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("num_patches") != op_params.end(), "Failed to find num_patches");
+  int32_t length = op_params["length"];
+  int32_t num_patches = op_params["num_patches"];
+  *operation = std::make_shared<vision::CutOutOperation>(length, num_patches);
+  return Status::OK();
+}
+
+#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

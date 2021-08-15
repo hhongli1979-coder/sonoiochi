@@ -37,7 +37,7 @@ class ExpandJPrim {
   ExpandJPrim() = default;
   virtual ~ExpandJPrim() = default;
   bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
-  void GetJPrim(const FuncGraphManagerPtr &manager);
+  void GetJPrim(const FuncGraphPtr &func_graph);
 
  private:
   std::vector<CNodePtr> j_nodes_;

@@ -207,7 +207,7 @@ class EmbeddingLookup(Cell):
         ValueError: If `slice_mode` is 'field_slice' and `manual_shapes` is None.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_indices = Tensor(np.array([[1, 0], [3, 2]]), mindspore.int32)
@@ -337,7 +337,7 @@ class EmbeddingLookup(Cell):
                 return
             enable_ps = _get_ps_context("enable_ps")
             if not enable_ps:
-                logger.warning("The configuration of 'vocab_cache_size' is valid only in parameter server trainning "
+                logger.warning("The configuration of 'vocab_cache_size' is valid only in parameter server training "
                                "mode, current mode is not parameter server trainning mode, so it will be ignored.")
                 return
             parallel_mode = _get_parallel_mode()

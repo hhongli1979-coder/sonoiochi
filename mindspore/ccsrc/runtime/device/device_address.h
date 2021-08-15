@@ -75,26 +75,13 @@ class DeviceAddress : public mindspore::DeviceSync {
   void SetSize(size_t size) { size_ = size; }
   std::string format() const { return format_; }
   TypeId type_id() const { return type_id_; }
+  bool from_mem_pool() const { return from_mem_pool_; }
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
   virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
   virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
-
-  // The related interface of reference count operation.
-  void set_original_ref_count(size_t original_ref_count) { original_ref_count_ = original_ref_count; }
-  size_t original_ref_count() const { return original_ref_count_; }
-  void set_ref_count(size_t ref_count) { ref_count_ = ref_count; }
-  size_t ref_count() const { return ref_count_; }
-  void IncreaseOriginalRefCount() {
-    if (original_ref_count_ < SIZE_MAX) {
-      original_ref_count_++;
-    }
-  }
-  void DecreaseRefCount() { ref_count_--; }
-  void ResetRefCount() { ref_count_ = original_ref_count_; }
-
   virtual bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
                              TypeId host_type, bool trans_flag) const {
     return true;
@@ -114,14 +101,11 @@ class DeviceAddress : public mindspore::DeviceSync {
     return node_index_.first.expired() ? KernelWithIndex{nullptr, node_index_.second}
                                        : KernelWithIndex{node_index_.first.lock(), node_index_.second};
   }
-  void *ptr_{nullptr};
+  mutable void *ptr_{nullptr};
   size_t size_{0};
-  size_t original_ref_count_{1};
-  // It will be decreased in the running, and reset by original_ref_count_ when it is zero.
-  size_t ref_count_{1};
   string format_{"DefaultFormat"};
   TypeId type_id_{kNumberTypeFloat16};
-  bool from_mem_pool_{false};
+  mutable bool from_mem_pool_{false};
   uint8_t *communication_ptr_{nullptr};
   ShapeVector host_shape_{};
   // {node, out_index}

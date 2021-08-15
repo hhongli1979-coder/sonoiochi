@@ -33,7 +33,7 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution1x1Int8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                               const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, nullptr, nullptr) {}
   ~Convolution1x1Int8CPUKernel() override;
 
   int Init() override;
@@ -47,7 +47,7 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   int OcRun(int task_id);
   int HwRun(int task_id);
-  int OcOptPre(int task_id);
+  int OcOptPre(int task_id) const;
 
  private:
   int RunArmOc(int task_id);

@@ -16,9 +16,10 @@
 
 #include "src/delegate/npu/op/convolution_npu.h"
 #include "src/delegate/npu/op/convolution_depthwise_npu.h"
+#include "src/delegate/npu/npu_converter_utils.h"
 namespace mindspore {
-int ConvolutionNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                                const std::vector<tensor::MSTensor *> &out_tensors) {
+int ConvolutionNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                                const std::vector<mindspore::MSTensor> &out_tensors) {
   auto conv_prim = primitive->value_as_Conv2DFusion();
   if (conv_prim == nullptr) {
     MS_LOG(ERROR) << "Get null primitive value for op ." << name_;
@@ -26,8 +27,8 @@ int ConvolutionNPUOp::IsSupport(const schema::Primitive *primitive, const std::v
   }
   auto stride_h = static_cast<int>(*(conv_prim->stride()->begin()));
   auto stride_w = static_cast<int>(*(conv_prim->stride()->begin() + 1));
-  auto in_shape = in_tensors[0]->shape();  // default format: nhwc, RunPass not called
-  if (stride_h > in_shape[1] || stride_w > in_shape[2]) {
+  auto in_shape = in_tensors[0].Shape();  // default format: nhwc, RunPass not called
+  if (stride_h > in_shape[NHWC_H] || stride_w > in_shape[NHWC_W]) {
     MS_LOG(WARNING) << "Npu convolution does not support stride greater than input size.";
     return RET_NOT_SUPPORT;
   }
@@ -52,17 +53,17 @@ int ConvolutionNPUOp::SetConvParam(const schema::Conv2DFusion *conv_prim) {
     conv_->set_attr_pads(ge::AttrValue::LIST_INT({0, 0, 0, 0}));
   } else {
     conv_->set_attr_pad_mode(ge::AttrValue::STR{"SPECIFIC"});
-    auto pad_u = static_cast<int>(*(conv_prim->pad_list()->begin()));
-    auto pad_d = static_cast<int>(*(conv_prim->pad_list()->begin() + 1));
-    auto pad_l = static_cast<int>(*(conv_prim->pad_list()->begin() + 2));
-    auto pad_r = static_cast<int>(*(conv_prim->pad_list()->begin() + 3));
+    auto pad_u = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_UP));
+    auto pad_d = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_DOWN));
+    auto pad_l = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_LEFT));
+    auto pad_r = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_RIGHT));
     conv_->set_attr_pads(ge::AttrValue::LIST_INT({pad_u, pad_d, pad_l, pad_r}));
   }
   return RET_OK;
 }
 
-int ConvolutionNPUOp::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                           const std::vector<tensor::MSTensor *> &out_tensors) {
+int ConvolutionNPUOp::Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                           const std::vector<mindspore::MSTensor> &out_tensors) {
   // set conv attr param
   conv_ = new (std::nothrow) hiai::op::Convolution(name_ + "_conv");
   if (conv_ == nullptr) {
@@ -90,8 +91,8 @@ int ConvolutionNPUOp::Init(const schema::Primitive *primitive, const std::vector
   return RET_OK;
 }
 
-int ConvolutionNPUOp::SetNPUInputs(const std::vector<tensor::MSTensor *> &in_tensors,
-                                   const std::vector<tensor::MSTensor *> &out_tensors,
+int ConvolutionNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                                   const std::vector<mindspore::MSTensor> &out_tensors,
                                    const std::vector<ge::Operator *> &npu_inputs) {
   auto ret = InitWeightConst(in_tensors);
   if (ret != RET_OK) {
@@ -99,7 +100,7 @@ int ConvolutionNPUOp::SetNPUInputs(const std::vector<tensor::MSTensor *> &in_ten
     return RET_ERROR;
   }
   conv_->set_input_filter(*weight_);
-  if (in_tensors.size() == 3) {
+  if (in_tensors.size() == CONV_INPUT_SIZE) {
     ret = InitBiasConst(in_tensors);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Set bias for convolution op " << name_ << " failed when running npu";
@@ -125,30 +126,30 @@ ConvolutionNPUOp::~ConvolutionNPUOp() {
     conv_ = nullptr;
   }
 }
-
-NPUOp *GetNPUConvOp(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                    const std::vector<tensor::MSTensor *> &out_tensors, std::string name) {
-  auto shape = out_tensors.front()->shape();
+NPUOp *GetNPUConvOp(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                    const std::vector<mindspore::MSTensor> &out_tensors, std::string name) {
+  auto shape = out_tensors.front().Shape();
   if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
     MS_LOG(ERROR) << "NPU does not support runtime inference shape.";
     return nullptr;
   }
 
-  if (in_tensors[0]->shape().size() > 4) {
+  if (in_tensors[0].Shape().size() > NPU_SHAPE_SIZE) {
     MS_LOG(ERROR) << "Npu does not support input tensor dims greater than 4";
     return nullptr;
   }
 
-  if (in_tensors[0]->data_type() != kNumberTypeFloat32 && in_tensors[0]->data_type() != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "Npu does not support datatype " << in_tensors[0]->data_type();
+  if (in_tensors[0].DataType() != DataType::kNumberTypeFloat32 &&
+      in_tensors[0].DataType() != DataType::kNumberTypeFloat16) {
+    MS_LOG(ERROR) << "Npu does not support datatype " << static_cast<int>(in_tensors[0].DataType());
     return nullptr;
   }
 
   NPUOp *op = nullptr;
   auto conv_prim = primitive->value_as_Conv2DFusion();
   auto group = static_cast<int>(conv_prim->group());
-  auto input_channel = in_tensors.front()->shape()[3];
-  auto output_channel = out_tensors.front()->shape()[3];
+  auto input_channel = in_tensors.front().Shape()[NHWC_C];
+  auto output_channel = out_tensors.front().Shape()[NHWC_C];
   if (group == input_channel && group == output_channel) {
     op = new (std::nothrow) ConvolutionDepthwiseNPUOp(primitive, in_tensors, out_tensors, name);
   } else {

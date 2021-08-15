@@ -39,6 +39,10 @@ int DeconvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
   // o, h, w, i -> o/8, h, w, i, 8; o equals to group, i equals to 1
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto origin_weight = reinterpret_cast<int8_t *>(weight_tensor->MutableData());
+  if (origin_weight == nullptr) {
+    MS_LOG(ERROR) << "origin_weight nullptr";
+    return RET_ERROR;
+  }
   int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
   int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
   packed_weight_ = reinterpret_cast<int16_t *>(malloc(pack_weight_size * sizeof(int16_t)));
@@ -87,7 +91,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::InitSlideParam() {
 int DeconvolutionDepthwiseInt8CPUKernel::InitBuffer() {
   int pack_input_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * C4NUM *
                         UP_DIV(conv_param_->input_channel_, C4NUM);
-  packed_input_ = reinterpret_cast<int16_t *>(context_->allocator->Malloc(pack_input_size * sizeof(int16_t)));
+  packed_input_ = reinterpret_cast<int16_t *>(ms_context_->allocator->Malloc(pack_input_size * sizeof(int16_t)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
@@ -97,7 +101,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::InitBuffer() {
     need_align_ = true;
     int pack_output_size = conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * C4NUM *
                            UP_DIV(conv_param_->output_channel_, C4NUM);
-    packed_output_ = reinterpret_cast<int8_t *>(context_->allocator->Malloc(pack_output_size * sizeof(int8_t)));
+    packed_output_ = reinterpret_cast<int8_t *>(ms_context_->allocator->Malloc(pack_output_size * sizeof(int8_t)));
     if (packed_output_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
       return RET_ERROR;
@@ -105,7 +109,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::InitBuffer() {
     memset(packed_output_, 0, pack_output_size * sizeof(int8_t));
   }
 
-  output_buffer_ = reinterpret_cast<int32_t *>(context_->allocator->Malloc(
+  output_buffer_ = reinterpret_cast<int32_t *>(ms_context_->allocator->Malloc(
     conv_param_->output_h_ * conv_param_->output_w_ * C4NUM * conv_param_->thread_num_ * sizeof(int32_t)));
   if (output_buffer_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -167,12 +171,12 @@ int DeconvolutionDepthwiseInt8CPUKernel::Run() {
   auto ret = InitBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Deconv Depthwise int8 InitBuffer error!";
-    context_->allocator->Free(packed_input_);
+    ms_context_->allocator->Free(packed_input_);
     packed_input_ = nullptr;
-    context_->allocator->Free(output_buffer_);
+    ms_context_->allocator->Free(output_buffer_);
     output_buffer_ = nullptr;
     if (need_align_) {
-      context_->allocator->Free(packed_output_);
+      ms_context_->allocator->Free(packed_output_);
     }
     return ret;
   }
@@ -188,7 +192,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::Run() {
     packed_output_ = output_addr;
   }
 
-  ret = ParallelLaunch(this->context_, DeconvDwInt8Run, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, DeconvDwInt8Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DeconvDwInt8Run error: error_code[" << ret << "]";
   }
@@ -196,12 +200,12 @@ int DeconvolutionDepthwiseInt8CPUKernel::Run() {
   if (need_align_) {
     PackNHWC4ToNHWCInt8(packed_output_, output_addr, conv_param_->output_batch_,
                         conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_);
-    context_->allocator->Free(packed_output_);
+    ms_context_->allocator->Free(packed_output_);
     packed_output_ = nullptr;
   }
-  context_->allocator->Free(packed_input_);
+  ms_context_->allocator->Free(packed_input_);
   packed_input_ = nullptr;
-  context_->allocator->Free(output_buffer_);
+  ms_context_->allocator->Free(output_buffer_);
   output_buffer_ = nullptr;
   return ret;
 }

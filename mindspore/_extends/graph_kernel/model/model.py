@@ -17,6 +17,9 @@
 
 class Utils:
     """Model utils"""
+    def __init__(self):
+        pass
+
     @staticmethod
     def get_attr_type(attr):
         """Get attr type"""
@@ -54,6 +57,9 @@ class DataFormat:
     FRACTAL_Z_C04 = "FRACTAL_Z_C04"
     NDHWC = "NDHWC"
 
+    def __init__(self):
+        pass
+
 
 class DataType:
     """Data Type"""
@@ -73,11 +79,8 @@ class DataType:
     UINT64 = "uint64"
     BOOL = "bool"
 
-
-class Config:
-    R0 = 8.0
-    UB_SIZE = 256 * 1024
-    MAX_BLOCK = 32
+    def __init__(self):
+        pass
 
 
 class PrimLib:
@@ -90,6 +93,9 @@ class PrimLib:
     REDUCE = 4
     OPAQUE = 5
 
+    def __init__(self):
+        pass
+
     class Prim:
         """Prim"""
 
@@ -101,6 +107,7 @@ class PrimLib:
                 self.relation_func = lambda *x: self.default_relation_func[iter_type](self, *x)
 
         def default_reshape_relation(self, op, input_idx):
+            """Process reshape relation"""
             axis_relation, elem_relation = self.unknown_relation(op, input_idx)
             elem_relation = [PrimLib.RESHAPE] * len(elem_relation)
             return axis_relation, elem_relation
@@ -155,28 +162,51 @@ class PrimLib:
         'Mul': Prim(ELEMWISE),
         'Sub': Prim(ELEMWISE),
         'Log': Prim(ELEMWISE),
+        'IsNan': Prim(ELEMWISE),
+        'IsInf': Prim(ELEMWISE),
+        'IsFinite': Prim(ELEMWISE),
         'Exp': Prim(ELEMWISE),
         'Rsqrt': Prim(ELEMWISE),
         'Sqrt': Prim(ELEMWISE),
+        'Div': Prim(ELEMWISE),
+        'FloorDiv': Prim(ELEMWISE),
         'RealDiv': Prim(ELEMWISE),
+        'Mod': Prim(ELEMWISE),
+        'Floor': Prim(ELEMWISE),
+        'FloorMod': Prim(ELEMWISE),
+        'Erf': Prim(ELEMWISE),
+        'Erfc': Prim(ELEMWISE),
         'Cast': Prim(ELEMWISE),
         'Pow': Prim(ELEMWISE),
         'Minimum': Prim(ELEMWISE),
         'Maximum': Prim(ELEMWISE),
         'Reciprocal': Prim(ELEMWISE),
         'Equal': Prim(ELEMWISE),
+        'NotEqual': Prim(ELEMWISE),
         'Greater': Prim(ELEMWISE),
         'GreaterEqual': Prim(ELEMWISE),
         'Less': Prim(ELEMWISE),
         'LessEqual': Prim(ELEMWISE),
+        'LogicalNot': Prim(ELEMWISE),
+        'LogicalAnd': Prim(ELEMWISE),
+        'LogicalOr': Prim(ELEMWISE),
         'Square': Prim(ELEMWISE),
         'AddN': Prim(ELEMWISE),
         'Select': Prim(ELEMWISE, 8),
         'ReduceSum': Prim(REDUCE),
         'ReduceMax': Prim(REDUCE),
         'ReduceMin': Prim(REDUCE),
+        'Argmax': Prim(REDUCE),
+        'Argmin': Prim(REDUCE),
         'Assign': Prim(ELEMWISE),
+        'Sign': Prim(ELEMWISE),
+        'Sin': Prim(ELEMWISE),
+        'Cos': Prim(ELEMWISE),
+        'Asin': Prim(ELEMWISE),
+        'ACos': Prim(ELEMWISE),
         'Tanh': Prim(ELEMWISE),
+        'Asinh': Prim(ELEMWISE),
+        'Acosh': Prim(ELEMWISE),
         'InplaceAssign': Prim(ELEMWISE),
         '@ReduceInit': Prim(ELEMWISE),
         'Reshape': Prim(RESHAPE),
@@ -186,18 +216,26 @@ class PrimLib:
         'Transpose': Prim(OPAQUE),
         'Tile': Prim(BROADCAST),
         'BroadcastTo': Prim(BROADCAST),
+        'StridedSlice': Prim(OPAQUE),
         'MatMul': Prim(OPAQUE),
         'TransData': Prim(OPAQUE),
         'BatchMatMul': Prim(OPAQUE),
         'UnPadAkg': Prim(OPAQUE),
         'PadAkg': Prim(OPAQUE),
         'Conv2D': Prim(OPAQUE),
+        'CReal': Prim(ELEMWISE),
+        'CImag': Prim(ELEMWISE),
+        'Complex': Prim(ELEMWISE),
+        'Atan': Prim(ELEMWISE),
+        'Atan2': Prim(ELEMWISE),
+        'Expm1': Prim(ELEMWISE),
     }
 
     default_primtive = Prim(UNKNOWN)
 
     @classmethod
     def get_prim(cls, op):
+        """Get op primtive"""
         prim = cls.primtives.get(op.prim, None)
         if prim is None:
             print('[WARN] primtive is not registered: ' + op.prim)
@@ -206,22 +244,27 @@ class PrimLib:
 
     @classmethod
     def input_relation(cls, op, input_idx):
+        """Get op's input_relation according to input_idx"""
         return cls.get_prim(op).relation_func(op, input_idx)
 
     @classmethod
     def iter_type(cls, op):
+        """Get op's iter type"""
         return cls.get_prim(op).iter_type
 
     @classmethod
     def is_reduce(cls, op):
+        """Check whether op's iter type is reduce"""
         return cls.get_prim(op).iter_type == cls.REDUCE
 
     @classmethod
     def calibrate_iter_size(cls, op, iter_size):
+        """Get calibrate_iter_size"""
         return cls.get_prim(op).calibrate * iter_size
 
     @classmethod
     def dtype_bytes(cls, dtype):
+        """Get dtype bytes"""
         bits, unit = 1, 1
         for i in range(len(dtype) - 1, 0, -1):
             if dtype[i].isdecimal():
@@ -233,6 +276,7 @@ class PrimLib:
 
     @classmethod
     def inplace_reuse(cls, op, input_idx, start_axis=0):
+        """Check whether op is inplace reuse"""
         if cls.dtype_bytes(op.output.dtype) > cls.dtype_bytes(op.inputs[input_idx].dtype):
             return False
         _, elem_relation = cls.get_prim(op).relation_func(op, input_idx)
@@ -250,6 +294,8 @@ class Tensor:
     PARA_OUTPUT = 2
 
     class Buddy:
+        """Buddy"""
+
         def __init__(self, leader):
             self.members = [leader]
 
@@ -301,6 +347,7 @@ class Value:
         return "%s.%s%s" % (self.name, self.dtype, str(list(self.shape)))
 
     def get_size(self):
+        """Get size"""
         return 1
 
 
@@ -338,6 +385,7 @@ class Graph:
         self.outputs = []
         self.stitch_info = stitch_info
         self.recompute_ops = recompute_ops
+        self.processor = ""
 
     def set_processor(self, processor):
         """Set processor"""
@@ -466,11 +514,12 @@ class GraphVisitor:
             for i in range(len(graph.ops)-1, -1, -1):
                 self.visit(graph.ops[i])
 
+
 class AlignShape(GraphVisitor):
     """Align shape"""
 
     def __init__(self):
-        super().__init__()
+        super(AlignShape, self).__init__()
 
     def visit(self, op):
         """Visit op node"""
@@ -484,11 +533,12 @@ class AlignShape(GraphVisitor):
             if align_dim > out_dim:
                 op.output.shape = [1] * (align_dim - out_dim) + op.output.shape
 
+
 class AddControlBuddy(GraphVisitor):
     """Add control buddy"""
 
     def __init__(self):
-        super().__init__()
+        super(AddControlBuddy, self).__init__()
         self.buddies = {}  # {op : [ctrl_op]}
 
     def visit(self, op):
@@ -507,13 +557,15 @@ class AddControlBuddy(GraphVisitor):
 
     def visit_graph(self, graph):
         """Visit graph nodes"""
-        super().visit_graph(graph)
+        super(AddControlBuddy, self).visit_graph(graph)
         for owner in self.buddies:
             for op in self.buddies[owner]:
                 owner.add_buddy(op.output)
 
 
 class GraphKernelUnsupportedException(Exception):
+    """"GraphKernel Unsupported Exception"""
+
     def __init__(self, message):
-        super().__init__()
+        super(GraphKernelUnsupportedException, self).__init__()
         self.message = message

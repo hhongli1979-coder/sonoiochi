@@ -26,7 +26,7 @@ int SpaceToBatchInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
 
   const TensorC *input = inputs[0];
   if (input->format_ != Format_NHWC) {
-    return NNACL_ERR;
+    return NNACL_FORMAT_ERROR;
   }
   SetDataTypeFormat(outputs[0], input);
   SpaceToBatchParameter *param = (SpaceToBatchParameter *)parameter;
@@ -38,7 +38,7 @@ int SpaceToBatchInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   }
 
   int *block_shape = param->block_sizes_;
-  size_t block_shape_size = param->m_;
+  int block_shape_size = param->m_;
   int *paddings = param->paddings_;
   int padding_left = 0;
   int padding_right = 0;

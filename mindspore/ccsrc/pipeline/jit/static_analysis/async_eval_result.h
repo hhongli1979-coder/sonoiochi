@@ -36,55 +36,74 @@ namespace abstract {
 
 class AsyncAbstract;
 using AsyncAbstractPtr = std::shared_ptr<AsyncAbstract>;
-class HealthPointMgr {
+class AnalysisSchedule {
  public:
-  ~HealthPointMgr() = default;
-  HealthPointMgr(const HealthPointMgr &) = delete;
-  HealthPointMgr &operator=(const HealthPointMgr &) = delete;
-  static HealthPointMgr &GetInstance() { return instance_; }
-  void Clear();
-  void SetNextRunable();
-  void HandleException();
+  ~AnalysisSchedule() = default;
+  AnalysisSchedule(const AnalysisSchedule &) = delete;
+  AnalysisSchedule &operator=(const AnalysisSchedule &) = delete;
+  static AnalysisSchedule &GetInstance() { return instance_; }
+  static void SetThreadID(const std::string &caller);
+  static std::string &GetThreadID();
+  void HandleException(const std::exception &ex);
+  std::string GetExtendException() { return exceptionStream_.str(); }
+  void Wait();
 
-  void CheckPoint() {
-    MS_LOG(DEBUG) << "The Health Point is " << point_;
-    if (point_ == 0) {
-      SetNextRunable();
-    } else if (point_ < 0) {
-      MS_LOG(EXCEPTION) << "There is something wrong.";
+  void Reset() {
+    activeThreadCount_ = 1;
+    threadNum_ = 0;
+    exceptionStream_.clear();
+  }
+
+  void SetNextRunnable() {
+    std::lock_guard<std::mutex> lock(lock_);
+    SetNextRunnableImpl();
+  }
+
+  void Check() {
+    MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
+    if (activeThreadCount_ == 0) {
+      SetNextRunnableImpl();
     }
   }
 
-  void DropPoint() {
-    std::lock_guard<std::recursive_mutex> lock(lock_);
-    --point_;
-    CheckPoint();
+  void EnterWaiting() {
+    std::lock_guard<std::mutex> lock(lock_);
+    --activeThreadCount_;
+    Check();
   }
 
-  void AddPoint() {
-    std::lock_guard<std::recursive_mutex> lock(lock_);
-    ++point_;
+  void LeaveWaiting() {
+    std::lock_guard<std::mutex> lock(lock_);
+    ++activeThreadCount_;
   }
-
-  int point() { return point_; }
 
   void Add2Schedule(const AsyncAbstractPtr &asyncAbastract) {
-    std::lock_guard<std::recursive_mutex> lock(lock_);
+    std::lock_guard<std::mutex> lock(lock_);
     asyncAbstractList_.push_back(asyncAbastract);
+  }
+  void IncreaseThreadCount() {
+    std::lock_guard<std::mutex> lock(lock_);
+    ++threadNum_;
+    ++activeThreadCount_;
+  }
+  void DecreaseThreadCount() {
+    std::lock_guard<std::mutex> lock(lock_);
+    --threadNum_;
+    --activeThreadCount_;
+    condition_var_.notify_one();
+    Check();
   }
 
  private:
-  HealthPointMgr() = default;
-  static HealthPointMgr instance_;
-  int point_{1};
-  std::recursive_mutex lock_;
+  void SetNextRunnableImpl();
+  AnalysisSchedule() = default;
+  static AnalysisSchedule instance_;
+  int activeThreadCount_{1};
+  int threadNum_{0};
+  std::mutex lock_;
+  std::condition_variable condition_var_;
   std::list<AsyncAbstractPtr> asyncAbstractList_;
-};
-
-class HealthPointScopedDrop {
- public:
-  HealthPointScopedDrop() { HealthPointMgr::GetInstance().DropPoint(); }
-  ~HealthPointScopedDrop() { HealthPointMgr::GetInstance().AddPoint(); }
+  std::ostringstream exceptionStream_;
 };
 
 template <typename KeyType, typename ValueType, typename CacheType>
@@ -119,7 +138,7 @@ class MultiThreadCache {
   std::string dump() {
     std::ostringstream buf;
     for (auto &item : cache_) {
-      buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
+      buf << "{" << item.first->ToString() << ": " << item.second->ToString() << "}" << std::endl;
     }
     return buf.str();
   }
@@ -144,7 +163,7 @@ class NormalCache {
   using iterator = typename CacheType::iterator;
   using const_iterator = typename CacheType::const_iterator;
 
-  ValueType get(const KeyType &key) {
+  ValueType get(const KeyType &key) const {
     auto it = cache_.find(key);
     if (it != cache_.end()) {
       return it->second;
@@ -156,14 +175,14 @@ class NormalCache {
 
   void clear() { cache_.clear(); }
 
-  size_t size() { return cache_.size(); }
+  size_t size() const { return cache_.size(); }
 
-  bool empty() { return size() == 0; }
+  bool empty() const { return size() == 0; }
 
-  std::string dump() {
+  std::string dump() const {
     std::ostringstream buf;
     for (auto &item : cache_) {
-      buf << "{" << item.first->ToString() << ":" << item.second->ToString() << "}" << std::endl;
+      buf << "{" << item.first->ToString() << ": " << item.second->ToString() << "}" << std::endl;
     }
     return buf.str();
   }
@@ -191,44 +210,40 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     std::unique_lock<std::mutex> lock(lock_);
     while (true) {
       ++count_;
-      // The point should be dropped if it can't run. It will be added when it can run.
-      bool hasDropPoint = false;
-      if (!runable_) {
-        HealthPointMgr::GetInstance().DropPoint();
-        hasDropPoint = true;
+      // The active thread count should be dropped if it can't run. It will be added when it can run.
+      bool hasEnterWaiting = false;
+      if (!runnable_) {
+        AnalysisSchedule::GetInstance().EnterWaiting();
+        hasEnterWaiting = true;
       }
+      MS_LOG(DEBUG) << this << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+      condition_var_.wait(lock, [this] { return runnable_; });
+      if (hasEnterWaiting) {
+        AnalysisSchedule::GetInstance().LeaveWaiting();
+      }
+      MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
 
-      MS_LOG(DEBUG) << this << " runable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
-      condition_var_.wait(lock, [this] { return runable_; });
-      MS_LOG(DEBUG) << this << " continue runable: " << runable_ << " result: " << (result_ ? result_.get() : 0);
       StaticAnalysisException::Instance().CheckException();
-      runable_ = false;
+      runnable_ = false;
       if (result_ != nullptr) {
-        if (hasDropPoint) {
-          HealthPointMgr::GetInstance().AddPoint();
-        }
         MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
         return result_;
       }
       // Push to list
-      HealthPointMgr::GetInstance().Add2Schedule(shared_from_this());
-      if (hasDropPoint) {
-        HealthPointMgr::GetInstance().AddPoint();
-      }
+      AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
       // Notify the next asyncAbastract to run.
-      HealthPointMgr::GetInstance().SetNextRunable();
-      MS_LOG(DEBUG) << this << " SetNextRunable "
-                    << " runable: " << runable_ << " result: " << (result_ ? result_.get() : 0)
-                    << " point:" << HealthPointMgr::GetInstance().point();
+      AnalysisSchedule::GetInstance().SetNextRunnable();
+      MS_LOG(DEBUG) << this << " SetNextRunnable "
+                    << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
     }
-    return nullptr;
   }
-  void SetRunable() {
-    MS_LOG(DEBUG) << this << " Runable.";
-    runable_ = true;
+
+  void SetRunnable() {
+    MS_LOG(DEBUG) << this << " Runnable.";
+    runnable_ = true;
     condition_var_.notify_one();
   }
-  int count() { return count_; }
+  int count() const { return count_; }
 
   bool HasResult() { return result_ != nullptr; }
   // Not wait
@@ -236,7 +251,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
     std::lock_guard<std::mutex> lock(lock_);
     return result_;
   }
-  void JoinResult(const AbstractBasePtr &result) {
+  void SetResult(const AbstractBasePtr &result) {
     MS_EXCEPTION_IF_NULL(result);
     std::lock_guard<std::mutex> lock(lock_);
     result_ = result;
@@ -251,7 +266,7 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
  private:
   std::mutex lock_;
   std::condition_variable condition_var_;
-  bool runable_{false};
+  bool runnable_{false};
   int count_{0};
   AbstractBasePtr result_{nullptr};
 };
@@ -266,7 +281,7 @@ class EvaluatorCacheMgr {
   ~EvaluatorCacheMgr() = default;
 
   void Clear() { eval_result_cache_.clear(); }
-  EvalResultCache &GetCache() { return eval_result_cache_; }
+  const EvalResultCache &GetCache() { return eval_result_cache_; }
   EvalResultPtr GetValue(const AbstractBasePtrList &key) { return eval_result_cache_.get(key); }
   void SetValue(const AbstractBasePtrList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
   size_t GetSize() { return eval_result_cache_.size(); }
@@ -285,17 +300,12 @@ class AnalysisResultCacheMgr {
   void Clear();
   inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
   inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
-  // Wait for async Eval(conf) to finish.
-  void Wait();
-  void PushTowait(std::future<void> &&future0, std::future<void> &&future1);
   void PushTodo(const AnfNodeConfigPtr &conf);
   void Todo();
-  static void UpdateCaller(const std::string &caller);
-  static std::string &GetThreadid();
   void InitSwitchValue(const AnfNodeConfigPtr &conf);
   AbstractBasePtr GetSwitchValue(const AnfNodeConfigPtr &conf);
   AbstractBasePtr TryGetSwitchValue(const AnfNodeConfigPtr &conf);
-  void SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr vale);
+  void SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr &vale);
 
  private:
   using AnalysisConfigAsyncResultMap =
@@ -310,7 +320,6 @@ class AnalysisResultCacheMgr {
   AnalysisResultCacheMgr() = default;
   static AnalysisResultCacheMgr instance_;
   std::mutex lock_;
-  std::list<std::future<void>> waiting_;
   std::mutex todo_lock_;
   std::list<AnfNodeConfigPtr> todo_;
   AnalysisConfigResultCache cache_;
@@ -319,7 +328,7 @@ class AnalysisResultCacheMgr {
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
-inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisResultCacheMgr::GetThreadid() + ":"; }
+inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisSchedule::GetThreadID() + ":"; }
 
 }  // namespace abstract
 }  // namespace mindspore

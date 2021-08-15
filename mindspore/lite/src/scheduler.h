@@ -28,16 +28,21 @@
 #include "src/inner_context.h"
 #include "include/model.h"
 #include "src/scheduler_cb.h"
-
-#include "include/delegate.h"
+#ifdef ENABLE_DELEGATE_USE
+#include "include/api/delegate.h"
+#endif
 
 namespace mindspore::lite {
+const constexpr int kSwitchTrueBranch = 1;
+const constexpr int kSwitchFalseBranch = 2;
 class Scheduler {
  public:
-  Scheduler(const InnerContext *ctx, Model *src_model, std::vector<Tensor *> *src_tensors,
-            const std::vector<Tensor *> &input_tensors, const std::vector<Tensor *> &output_tensors,
-            bool is_train_session, std::shared_ptr<Delegate> delegate = nullptr)
+  Scheduler(const InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model,
+            std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
+            const std::vector<Tensor *> &output_tensors, bool is_train_session,
+            std::shared_ptr<Delegate> delegate = nullptr)
       : context_(ctx),
+        ms_context_(ms_ctx),
         src_model_(src_model),
         src_tensors_(src_tensors),
         inputs_(input_tensors),
@@ -49,13 +54,14 @@ class Scheduler {
   void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
 
  private:
+  int SchedulePreProcess();
+  int CheckInputParam(std::vector<kernel::LiteKernel *> *dst_kernels);
   void FindNodeInoutTensors(const Model::Node &node, std::vector<Tensor *> *inputs, std::vector<Tensor *> *outputs);
   Model::Node *NodeInputIsPartial(const Model::Node *node);
   int InferPartialShape(const Model::Node *node);
-  Model::Node *NodeInputIsSwitch(const Model::Node *node);
-  int InferSwitchShape(const Model::Node *node);
   int InferCallShape(const Model::Node *node);
   int InferNodeShape(const Model::Node *node);
+  void FreeOpParameters();
   int InferSubGraphShape(size_t subgraph_index);
   // schedule a node to kernel according to context and kernels registered
   kernel::LiteKernel *FindBackendKernel(const std::vector<Tensor *> &in_tensors,
@@ -65,8 +71,6 @@ class Scheduler {
                     OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
                     kernel::LiteKernel **kernel);
   int FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                    OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel);
-  int FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                     OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel);
   int FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                          const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel);
@@ -90,43 +94,50 @@ class Scheduler {
   int ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel, std::vector<kernel::LiteKernel *> *dst_kernel,
                          std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map);
   // create subgraph_kernel from a vector of kernel
-  kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
-                                               const std::vector<lite::Tensor *> *in_tensors,
-                                               const std::vector<lite::Tensor *> *out_tensors,
-                                               kernel::SubGraphType type);
-  bool MergeOpIsReady(const kernel::LiteKernel *kernel, std::map<const kernel::LiteKernel *, bool> is_kernel_finish);
-  bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::LiteKernel &kernel);
-  std::vector<kernel::LiteKernel *> FindAllSubGraphKernels(
-    std::vector<kernel::LiteKernel *> head_kernels, std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map);
+  std::vector<kernel::LiteKernel *> ScheduleMainSubGraphToKernels();
+  kernel::LiteKernel *SchedulePartialToSubGraphKernel(const int &subgraph_index);
+  kernel::SubGraphType PartialSubGraphType(const std::vector<kernel::LiteKernel *> &kernels);
 
   // other methods
   static TypeId GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors);
   static void SetKernelTensorDataType(kernel::LiteKernel *kernel);
-  static kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteKernel *kernel);
   int CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node);
   int RestoreSubGraphInput(const lite::Model::Node *partial_node);
+
+  bool IsControlFlowPattern(const lite::Model::Node &partial_node);
+  int SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_data_type);
+#ifdef ENABLE_CONTROL_TENSORLIST
+  int InferSwitchShape(const Model::Node *node);
+  Model::Node *NodeInputIsSwitch(const Model::Node *node);
   bool SubGraphHasScheduled(const int &index);
   void SubGraphMarkScheduled(const int &index);
   void SetSubgraphForPartialNode();
-  bool IsControlFlowPattern(const lite::Model::Node &partial_node);
+  bool IsControlFlowParttern(const std::vector<kernel::LiteKernel *> &kernels);
+  int ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels);
+#endif
 
  protected:
   const InnerContext *context_ = nullptr;
+  const mindspore::Context *ms_context_ = nullptr;
   Model *src_model_ = nullptr;
   std::vector<Tensor *> *src_tensors_;
   const std::vector<Tensor *> &inputs_;
   const std::vector<Tensor *> &outputs_;
+  std::vector<mindspore::MSTensor> ms_inputs_;
+  std::vector<mindspore::MSTensor> ms_outputs_;
   std::vector<size_t> graph_output_node_indexes_;
   std::map<int, OpParameter *> op_parameters_;
   bool is_train_session_ = false;
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::map<kernel::Kernel *, const schema::Primitive *> primitives_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
-  std::set<int> scheduled_subgraph_index_{};
   std::deque<int> subgraphs_to_schedule_{};
-  std::unordered_map<kernel::LiteKernel *, size_t> partial_kernel_subgraph_index_map_{};
   std::unordered_map<size_t, kernel::LiteKernel *> subgraph_index_subgraph_kernel_map_{};
+#ifdef ENABLE_CONTROL_TENSORLIST
+  std::set<int> scheduled_subgraph_index_{};
+  std::unordered_map<kernel::LiteKernel *, size_t> partial_kernel_subgraph_index_map_{};
   std::set<lite::Model::Node *> partial_cnode_inferred_{};
+#endif
 };
 }  // namespace mindspore::lite
 

@@ -25,10 +25,9 @@
         - [用法](#用法-1)
             - [Ascend处理器上运行后评估各个任务的模型](#Ascend处理器上运行后评估各个任务的模型)
             - [GPU上运行后评估各个任务的模型](#GPU上运行后评估各个任务的模型)
-    - [模型描述](#模型描述)
-    - [性能](#性能)
-        - [预训练性能](#预训练性能)
-            - [推理性能](#推理性能)
+    - [310推理](#310推理)
+        - [导出模型](#导出模型)
+        - [用法](#在ascend310执行推理)
 - [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#modelzoo主页)
 
@@ -65,8 +64,8 @@ BERT的主干结构为Transformer。对于BERT_base，Transformer包含12个编�
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 更多关于Mindspore的信息，请查看以下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -101,7 +100,7 @@ BERT的主干结构为Transformer。对于BERT_base，Transformer包含12个编�
 
 在Ascend设备上做多机分布式训练时，训练命令需要在很短的时间间隔内在各台设备上执行。因此，每台设备上都需要准备HCCL配置文件。请参考[here](https://gitee.com/mindspore/mindspore/tree/master/config/hccl_multi_machine_multi_rank.json)创建多机的HCCL配置文件。
 
-如需设置数据集格式和参数，请创建JSON格式的模式配置文件，详见[TFRecord](https://www.mindspore.cn/doc/programming_guide/zh-CN/master/dataset_loading.html#tfrecord)格式。
+如需设置数据集格式和参数，请创建JSON格式的模式配置文件，详见[TFRecord](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/dataset_loading.html#tfrecord)格式。
 
 ```text
 For pretraining, schema file contains ["input_ids", "input_mask", "segment_ids", "next_sentence_labels", "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"].
@@ -405,6 +404,36 @@ evaling...
 ==============================================================
 Accuracy  : 0.8082890070921985
 ```
+
+## 310推理
+
+### 导出模型
+
+```shell
+bash scripts/export.sh
+# export finetune ckpt to mindir
+```
+
+参数`ckpt_file`，`file_format`需要在`export.sh`中设置。
+
+### 在Ascend310执行推理
+
+以下展示了使用mindir模型执行推理的示例。
+
+```shell
+# Ascend310推理
+bash scripts/run_infer_310.sh [MINDIR_PATH] [DATA_FILE_PATH] [NEED_PREPROCESS] [DEVICE_ID] [DATASET]
+```
+
+- `MINDIR_PATH` 为ckpt导出的mindir模型文件路径。
+- `DATA_FILE_PATH` 为预处理为MindRecord格式的测试数据。
+- `NEED_PREPROCESS` 表示数据是否需要预处理，取值范围为：'y' 或者 'n'。
+- `DEVICE_ID` 可选，默认值为0。
+- `DATASET` 为执行推理的数据集，可选，数据集包括['atis', 'mrda', 'swda', 'udc'],默认值为'atis'。
+
+### 结果
+
+推理结果保存在脚本执行的当前路径，精度计算结果可以在acc.log中看到。
 
 # 随机情况说明
 

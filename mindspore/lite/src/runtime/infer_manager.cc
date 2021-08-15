@@ -17,21 +17,22 @@
 #include <algorithm>
 #include <set>
 #include <string>
+#include <memory>
 #include "src/common/prim_util.h"
 #include "src/common/tensor_util.h"
+#include "src/cxx_api/tensor/tensor_impl.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
 #include "src/tensorlist.h"
-#include "include/registry/kernel_interface.h"
+#include "include/registry/register_kernel_interface.h"
 #include "src/kernel_registry.h"
 
 namespace mindspore {
 namespace lite {
+#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                      const void *primitive, std::set<std::string> &&providers) {
-  std::vector<tensor::MSTensor *> in_tensors(inputs.begin(), inputs.end());
-  std::vector<tensor::MSTensor *> out_tensors(outputs.begin(), outputs.end());
   if (primitive == nullptr) {
     return RET_NOT_SUPPORT;
   }
@@ -39,10 +40,10 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
   std::shared_ptr<kernel::KernelInterface> kernel_interface = nullptr;
   if (prim_type == schema::PrimitiveType_Custom) {
     kernel_interface =
-      kernel::RegisterKernelInterface::GetKernelInterface("", static_cast<const schema::Primitive *>(primitive));
+      registry::RegisterKernelInterface::GetKernelInterface("", static_cast<const schema::Primitive *>(primitive));
   } else {
     for (auto &&provider : providers) {
-      kernel_interface = kernel::RegisterKernelInterface::GetKernelInterface(
+      kernel_interface = registry::RegisterKernelInterface::GetKernelInterface(
         provider, static_cast<const schema::Primitive *>(primitive));
       if (kernel_interface != nullptr) {
         break;
@@ -52,16 +53,33 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
   if (kernel_interface == nullptr) {
     return RET_NOT_SUPPORT;
   }
-  auto ret = kernel_interface->Infer(in_tensors, out_tensors, static_cast<const schema::Primitive *>(primitive));
+  std::vector<mindspore::MSTensor> in_tensors;
+  std::transform(inputs.begin(), inputs.end(), std::back_inserter(in_tensors),
+                 [](lite::Tensor *tensor) { return mindspore::MSTensor(std::make_shared<MSTensor::Impl>(tensor)); });
+  std::vector<mindspore::MSTensor> out_tensors;
+  std::transform(outputs.begin(), outputs.end(), std::back_inserter(out_tensors),
+                 [](lite::Tensor *tensor) { return mindspore::MSTensor(std::make_shared<MSTensor::Impl>(tensor)); });
+  auto ret = kernel_interface->Infer(&in_tensors, &out_tensors, static_cast<const schema::Primitive *>(primitive));
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "op_type: " << PrimitiveTypeName(prim_type) << " infer fail!ret: " << ret;
     return ret;
   }
   return RET_OK;
 }
+#endif
 
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                      OpParameter *parameter) {
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "No input!";
+    return RET_ERROR;
+  }
+#ifndef ENABLE_CONTROL_TENSORLIST
+  if (parameter->type_ == schema::PrimitiveType_Switch) {
+    MS_LOG(ERROR) << unsupport_control_tensorlist_log;
+    return RET_ERROR;
+  }
+#endif
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
   if (parameter->type_ == schema::PrimitiveType_PartialFusion || parameter->type_ == schema::PrimitiveType_Switch ||
@@ -92,6 +110,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
     if (out_tensors.at(i) == nullptr) {
       continue;
     }
+#ifdef ENABLE_CONTROL_TENSORLIST
     if (reinterpret_cast<TensorListC *>(out_tensors.at(i))->data_type_ == TypeIdC::kObjectTypeTensorType) {
       auto *tensor_list_c = reinterpret_cast<TensorListC *>(out_tensors.at(i));
       auto *tensor_list = reinterpret_cast<TensorList *>(outputs.at(i));
@@ -103,8 +122,11 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
       tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
       TensorListC2TensorList(tensor_list_c, tensor_list);
     } else {
+#endif
       TensorC2Tensor(out_tensors.at(i), outputs.at(i));
+#ifdef ENABLE_CONTROL_TENSORLIST
     }
+#endif
     if (ret == NNACL_INFER_INVALID) {
       outputs.at(i)->set_shape({-1});
     }
@@ -114,6 +136,9 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
   if (ret == NNACL_INFER_INVALID) {
     return RET_INFER_INVALID;
   } else if (ret != NNACL_OK) {
+    if (ret == NNACL_FORMAT_ERROR) {
+      MS_LOG(ERROR) << "Unexpected input format " << inputs[0]->format();
+    }
     return RET_INFER_ERR;
   }
   return RET_OK;

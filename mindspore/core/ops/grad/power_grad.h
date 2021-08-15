@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNamePowerGrad = "PowerGrad";
-class PowerGrad : public PrimitiveC {
+class MS_CORE_API PowerGrad : public PrimitiveC {
  public:
   PowerGrad() : PrimitiveC(kNamePowerGrad) {}
   ~PowerGrad() = default;

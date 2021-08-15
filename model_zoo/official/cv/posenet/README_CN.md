@@ -19,15 +19,12 @@
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
-            - [KingsCollege上的PoseNet](#KingsCollege上的PoseNet)
-            - [StMarysChurch上的PoseNet](#StMarysChurch上的PoseNet)
+            - [KingsCollege上的PoseNet](#kingscollege上的posenet)
+            - [StMarysChurch上的PoseNet](#stmaryschurch上的posenet)
         - [推理性能](#推理性能)
-            - [KingsCollege上的PoseNet](#KingsCollege上的PoseNet)
-            - [StMarysChurch上的PoseNet](#StMarysChurch上的PoseNet)
-    - [使用流程](#使用流程)
-        - [推理](#推理)
-        - [继续训练预训练模型](#继续训练预训练模型)
-        - [迁移学习](#迁移学习)
+            - [KingsCollege上的PoseNet](#kingscollege上的posenet-1)
+            - [StMarysChurch上的PoseNet](#stmaryschurch上的posenet-1)
+    - [迁移学习](#迁移学习)
 - [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#modelzoo主页)
 
@@ -68,8 +65,8 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -79,13 +76,13 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 
   ```python
   # 运行单机训练示例
-  sh run_standalone_train.sh [DATASET_NAME] [DEVICE_ID]
+  bash run_standalone_train.sh [DATASET_NAME] [DEVICE_ID]
 
   # 运行分布式训练示例
-  sh run_distribute_train.sh [DATASET_NAME] [RANK_SIZE]
+  bash run_distribute_train.sh [DATASET_NAME] [RANK_SIZE]
 
   # 运行评估示例
-  sh run_eval.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
+  bash run_eval.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
   ```
 
   对于分布式训练，需要提前创建JSON格式的hccl配置文件。
@@ -100,13 +97,13 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 
   ```python
   # 运行单机训练示例
-  sh run_standalone_train_gpu.sh [DATASET_NAME] [DEVICE_ID]
+  bash run_standalone_train_gpu.sh [DATASET_NAME] [DEVICE_ID]
 
   # 运行分布式训练示例
-  sh run_distribute_train_gpu.sh [DATASET_NAME] [RANK_SIZE]
+  bash run_distribute_train_gpu.sh [DATASET_NAME] [RANK_SIZE]
 
   # 运行评估示例
-  sh run_eval_gpu.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
+  bash run_eval_gpu.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
   ```
 
 默认使用KingsCollege数据集。您也可以将`$dataset_name`传入脚本，以便选择其他数据集。如需查看更多详情，请参考指定脚本。
@@ -176,7 +173,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 - Ascend处理器环境运行
 
   ```bash
-  sh run_standalone_train.sh [DATASET_NAME] [DEVICE_ID]
+  bash run_standalone_train.sh [DATASET_NAME] [DEVICE_ID]
   ```
 
   上述python命令将在后台运行，您可以通过train.log文件查看结果。
@@ -194,7 +191,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 - GPU处理器环境运行
 
   ```bash
-  sh run_standalone_train_gpu.sh [DATASET_NAME] [DEVICE_ID]
+  bash run_standalone_train_gpu.sh [DATASET_NAME] [DEVICE_ID]
   ```
 
   上述python命令将在后台运行，您可以通过train.log文件查看结果。
@@ -214,7 +211,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 - Ascend处理器环境运行
 
   ```bash
-  sh run_distribute_train.sh [DATASET_NAME] [RANK_SIZE]
+  bash run_distribute_train.sh [DATASET_NAME] [RANK_SIZE]
   ```
 
   上述shell脚本将在后台运行分布训练。您可以通过device[X]/log文件查看结果。采用以下方式达到损失值：
@@ -231,7 +228,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 - GPU处理器环境运行
 
   ```bash
-  sh run_distribute_train_gpu.sh [DATASET_NAME] [RANK_SIZE]
+  bash run_distribute_train_gpu.sh [DATASET_NAME] [RANK_SIZE]
   ```
 
   上述shell脚本将在后台运行分布训练。您可以通过device[X]/log文件查看结果。采用以下方式达到损失值：
@@ -255,7 +252,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
   请将检查点路径设置为相对路径，例如“../checkpoint/train_posenet_KingsCollege-790_38.ckpt”。
 
   ```bash
-  sh run_eval.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
+  bash run_eval.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
   ```
 
   上述python命令将在后台运行，您可以通过eval/eval.log文件查看结果。测试数据集的准确性如下：
@@ -270,7 +267,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
   请将检查点路径设置为相对路径，例如“../checkpoint/train_posenet_KingsCollege-1875_2.ckpt”。
 
   ```bash
-  sh run_eval_gpu.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
+  bash run_eval_gpu.sh [DEVICE_ID] [DATASET_NAME] [CKPT_PATH]
   ```
 
   上述python命令将在后台运行，您可以通过eval/eval.log文件查看结果。测试数据集的准确性如下：
@@ -291,7 +288,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | 资源                   | Ascend 910 ；CPU 2.60GHz，192核；内存：755G             | NV SMX2 V100-32G       |
 | 上传日期              | 2021-03-26                                 | 2021-05-20 |
-| MindSpore版本          | 1.1.1-alpha                                                 | 1.2.1-alpha            |
+| MindSpore版本          | 1.1.1                                                 | 1.2.1            |
 | 数据集                    | KingsCollege                                                    | KingsCollege               |
 | 训练参数        | max_steps=30000, batch_size=75, lr_init=0.001              | max_steps=30000, batch_size=75, lr_init=0.001      |
 | 优化器                  | Adagrad                                                    | Adagrad      |
@@ -311,7 +308,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | 资源                   | Ascend 910 ；CPU 2.60GHz，192核；内存：755G             | NV SMX2 V100-32G       |
 | 上传日期              | 2021-03-26                                 | 2021-05-20 |
-| MindSpore版本          | 1.1.1-alpha                                                 | 1.2.1-alpha            |
+| MindSpore版本          | 1.1.1                                                 | 1.2.1            |
 | 数据集                    | StMarysChurch                                                    | StMarysChurch               |
 | 训练参数        | max_steps=30000, batch_size=75, lr_init=0.001              | max_steps=30000, batch_size=75, lr_init=0.001      |
 | 优化器                  | Adagrad                                                    | Adagrad      |
@@ -323,7 +320,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 | 参数(M)             | 10.7                                                        | 10.7                   |
 | 微调检查点 | 82.91M (.ckpt文件)                                         | 82.91M (.ckpt文件)                |
 | 推理模型        | 41.66M (.mindir文件)                     | 41.66M (.mindir文件)                 |
-| 脚本                    | [posenet脚本](https://gitee.com/mindspore/mindspore/tree/r1.1/model_zoo/research/cv/posenet) | [posenet脚本](https://gitee.com/mindspore/mindspore/tree/r1.1/model_zoo/master/cv/posenet) |
+| 脚本                    | [posenet脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/posenet) | [posenet脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/posenet) |
 
 ### 推理性能
 
@@ -333,7 +330,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 | ------------------- | --------------------------- | --------------------------- |
 | 资源            | Ascend 910                  | GPU                         |
 | 上传日期       | 2021-03-26 | 2021-05-20 |
-| MindSpore 版本   | 1.1.1-alpha                 | 1.2.1-alpha            |
+| MindSpore 版本   | 1.1.1                 | 1.2.1            |
 | 数据集             | KingsCollege     | KingsCollege               |
 | batch_size          | 1                         | 1                         |
 | 输出             | 距离、角度                 |距离、角度                 |
@@ -346,7 +343,7 @@ PoseNet是剑桥大学提出的一种鲁棒、实时的6DOF（单目六自由度
 | ------------------- | --------------------------- | --------------------------- |
 | 资源            | Ascend 910                  | GPU                         |
 | 上传日期       | 2021-03-26 | 2021-05-20 |
-| MindSpore 版本   | 1.1.1-alpha                 | 1.2.1-alpha            |
+| MindSpore 版本   | 1.1.1                 | 1.2.1            |
 | 数据集             | StMarysChurch     | StMarysChurch     |
 | batch_size          | 1                         | 1                         |
 | 输出             | 距离、角度                 | 距离、角度                 |

@@ -64,6 +64,7 @@ int load_model(Model *model, std::vector<MSTensor> *model_inputs, std::string mi
   auto context = std::make_shared<Context>();
   auto ascend310 = std::make_shared<mindspore::Ascend310DeviceInfo>();
   ascend310->SetDeviceID(device_id);
+  ascend310->SetPrecisionMode("allow_fp32_to_fp16");
   context->MutableDeviceInfo().push_back(ascend310);
   mindspore::Graph graph;
   Serialization::Load(mindir_path, ModelType::kMindIR, &graph);
@@ -120,7 +121,11 @@ int main(int argc, char **argv) {
       startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
       endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
       costTime_map.insert(std::pair<double, double>(startTimeMs, endTimeMs));
-      WriteResult(input0_files[i], outputs);
+      int rst = WriteResult(input0_files[i], outputs);
+      if (rst != 0) {
+          std::cout << "write result failed." << std::endl;
+          return rst;
+      }
     }
   } else {
     auto input0_files = GetAllInputData(FLAGS_input0_path);
@@ -155,8 +160,12 @@ int main(int argc, char **argv) {
       startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
       endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
       costTime_map.insert(std::pair<double, double>(startTimeMs, endTimeMs));
-      WriteResult(input0_files[i][j], outputs);
+      int rst = WriteResult(input0_files[i][j], outputs);
+      if (rst != 0) {
+          std::cout << "write result failed." << std::endl;
+          return rst;
       }
+    }
     }
   }
   double average = 0.0;

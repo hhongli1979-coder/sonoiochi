@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "nnacl/fp32/conv_depthwise_fp32.h"
 #include "nnacl/common_func.h"
 #include "nnacl/fp32/common_func_fp32.h"
+#include "nnacl/intrinsics/ms_simd_instructions.h"
+#include "nnacl/errorcode.h"
 
 #if !defined(ENABLE_ARM) && !defined(ENABLE_SSE)
 void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weight_ptr, int num_pixels,
@@ -30,10 +31,10 @@ void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weigh
 }
 #endif
 
-void ConvDw(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
-            const ConvParameter *conv_param, int task_id) {
-  if (conv_param->thread_num_ == 0 || conv_param->dilation_h_ == 0) {
-    return;
+int ConvDw(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
+           const ConvParameter *conv_param, int task_id) {
+  if (conv_param->thread_num_ == 0 || conv_param->dilation_h_ == 0 || conv_param->stride_w_ == 0) {
+    return NNACL_ERR;
   }
   int h_step = UP_DIV(conv_param->output_h_, conv_param->thread_num_);
   int h_start = h_step * task_id;
@@ -51,7 +52,8 @@ void ConvDw(float *output_data, const float *input_data, const float *weight_dat
       int end_kh = MSMIN(conv_param->kernel_h_, UP_DIV(conv_param->input_h_ - ih_origin, conv_param->dilation_h_));
 
       for (int ow = 0; ow < conv_param->output_w_; ow++) {
-        memcpy(dst_data + ow * conv_param->output_channel_, bias_data, conv_param->output_channel_ * sizeof(float));
+        memcpy(dst_data + ow * conv_param->output_channel_, bias_data,
+               conv_param->output_channel_ * (int)(sizeof(float)));
       }
       for (int kh = start_kh; kh < end_kh; kh++) {
         int ih = ih_origin + conv_param->dilation_w_ * kh;
@@ -85,6 +87,7 @@ void ConvDw(float *output_data, const float *input_data, const float *weight_dat
       }
     }
   }
+  return NNACL_OK;
 }
 
 void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param, int block) {
@@ -622,8 +625,8 @@ void ConvDw3x3Line(float *dst, float **lines, const float *weight, const float *
         MS_STQ_F32(cur_dst + ori_channel, res1);
       } else {
         for (int i = 0; i < channel; i++) {
-          cur_dst[i] = res0[i];
-          cur_dst[ori_channel + i] = res1[i];
+          cur_dst[i] = MS_F32X4_GETI(res0, i);
+          cur_dst[ori_channel + i] = MS_F32X4_GETI(res1, i);
         }
       }
       cur_dst += 2 * ori_channel;
@@ -653,7 +656,7 @@ void ConvDw3x3Line(float *dst, float **lines, const float *weight, const float *
         MS_STQ_F32(cur_dst, res0);
       } else {
         for (int i = 0; i < channel; i++) {
-          cur_dst[i] = res0[i];
+          cur_dst[i] = MS_F32X4_GETI(res0, i);
         }
       }
     }
@@ -762,10 +765,10 @@ void ConvDwFp32IndirectRow(float *output, float **input, const float *weights, c
                            int output_width, int input_stride, bool relu, bool relu6, int kernel) {
   do {
     float **in = input;
-    size_t c = channels;
+    size_t c = (size_t)channels;
     const float *w = weights;
     float *out = output;
-    memcpy(out, bias, channels * sizeof(float));
+    memcpy(out, bias, channels * (int)sizeof(float));
     for (; c >= C4NUM; c -= C4NUM) {
       for (int i = 0; i < C4NUM; i++) {
         for (int k = 0; k < kernel; k++) {
@@ -1040,6 +1043,12 @@ void DepthwiseBorderAvxFp32(float *dst, const float *src, const float *weight, c
 
 void DepthwiseSWAvxFp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
                         const ConvParameter *conv_param, const SlidingWindowParam *sw_param, int task_id) {
+  int oh_step = UP_DIV(conv_param->output_h_, conv_param->thread_num_);
+  int oh_start = oh_step * task_id;
+  int oh_end = MSMIN(oh_start + oh_step, conv_param->output_h_);
+  if (oh_start >= oh_end) {
+    return;
+  }
   // depthwise sw in x86 avx instructions
   int oc_tile_ = C8NUM;  // oc in algin to C8NUM in x86_64_avx
   int act_type = 0;
@@ -1064,6 +1073,8 @@ void DepthwiseSWAvxFp32(float *output_data, const float *input_data, const float
   int out_left = sw_param->left_;
   int out_top = sw_param->top_;
   int out_bottom = sw_param->bottom_;
+  int kernel_step = sw_param->kernel_step_;
+  int out_h_step = sw_param->out_h_step_;
   int in_h_start = out_top * conv_param->stride_h_ - conv_param->pad_u_;
   int in_w_start = out_left * conv_param->stride_w_ - conv_param->pad_l_;
   int in_start = in_h_start * sw_param->in_h_step_ + in_w_start * oc_algin;
@@ -1072,19 +1083,16 @@ void DepthwiseSWAvxFp32(float *output_data, const float *input_data, const float
                                           {DepthwiseSW1x16Kernel, DepthwiseSW4x16Kernel},
                                           {DepthwiseSW1x24Kernel, DepthwiseSW4x24Kernel},
                                           {DepthwiseSW1x32Kernel, DepthwiseSW3x32Kernel}};
-  int oh_step = UP_DIV(conv_param->output_h_, conv_param->thread_num_);
-  int oh_start = oh_step * task_id;
-  int oh_end = MSMIN(oh_start + oh_step, conv_param->output_h_);
   for (int b = 0; b < conv_param->output_batch_; b++) {
     for (int oh = oh_start; oh < oh_end; ++oh) {
-      float *dst_oh = output_data + oh * sw_param->out_h_step_;
+      float *dst_oh = output_data + oh * out_h_step;
       const float *src_h = input_data + in_start + (oh - out_top) * in_sh_step;
       int oc_block = 0;
       const float *bias = bias_data;
       for (int oc = 0; oc < oc_num; oc += oc_block) {
         oc_block = MSMIN(C4NUM, oc_num - oc);  // 4 3 2 1
         int oc_step = oc * oc_tile_;
-        const float *weight = weight_data + oc * sw_param->kernel_step_;
+        const float *weight = weight_data + oc * kernel_step;
         if (bias != NULL) {
           bias = bias_data + oc_step;
         }

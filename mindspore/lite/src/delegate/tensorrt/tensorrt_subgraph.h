@@ -19,22 +19,28 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "include/kernel.h"
+#include <memory>
+#include "include/api/kernel.h"
 #include "src/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "include/api/context.h"
 
 namespace mindspore::lite {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 class TensorRTSubGraph : public kernel::Kernel {
  public:
-  TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<tensor::MSTensor *> &inputs,
-                   const std::vector<tensor::MSTensor *> &outputs)
-      : kernel::Kernel(inputs, outputs, nullptr, nullptr), all_ops_(std::move(ops)) {
+  TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<mindspore::MSTensor> &inputs,
+                   const std::vector<mindspore::MSTensor> &outputs, const mindspore::Context *ctx,
+                   std::shared_ptr<GPUDeviceInfo> device_info)
+      : kernel::Kernel(inputs, outputs, nullptr, ctx), all_ops_(std::move(ops)), device_info_(device_info) {
     trt_specific_weight_nodes_ = {
       schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_ReduceFusion, schema::PrimitiveType_Transpose,
       schema::PrimitiveType_Gather,       schema::PrimitiveType_Reshape,      schema::PrimitiveType_PowFusion,
-      schema::PrimitiveType_DivFusion,    schema::PrimitiveType_MatMul,       schema::PrimitiveType_ScaleFusion};
+      schema::PrimitiveType_AddFusion,    schema::PrimitiveType_DivFusion,    schema::PrimitiveType_SubFusion,
+      schema::PrimitiveType_MatMul,       schema::PrimitiveType_PowFusion,    schema::PrimitiveType_Eltwise,
+      schema::PrimitiveType_ScaleFusion,  schema::PrimitiveType_MulFusion,    schema::PrimitiveType_StridedSlice,
+      schema::PrimitiveType_PadFusion};
   }
 
   ~TensorRTSubGraph() override;
@@ -55,7 +61,11 @@ class TensorRTSubGraph : public kernel::Kernel {
  private:
   int BuildEngine();
 
-  static nvinfer1::ITensor *FindTensorRTInputs(TensorRTOp *cur_op, tensor::MSTensor *in_tensor);
+  int SetDeviceConfig();
+
+  bool SupportFP16();
+
+  static nvinfer1::ITensor *FindTensorRTInputs(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
 
   TensorRTRuntime *runtime_{nullptr};
 
@@ -66,6 +76,7 @@ class TensorRTSubGraph : public kernel::Kernel {
   std::vector<TensorRTOp *> out_ops_{};
 
   void **tensor_bindings_{nullptr};
+  std::shared_ptr<GPUDeviceInfo> device_info_{nullptr};
 
   std::set<mindspore::schema::PrimitiveType> trt_specific_weight_nodes_;
 
@@ -76,7 +87,7 @@ class TensorRTSubGraph : public kernel::Kernel {
   nvinfer1::INetworkDefinition *network_{nullptr};
   nvinfer1::IBuilderConfig *config_{nullptr};
   nvinfer1::ICudaEngine *engine_{nullptr};
-  nvinfer1::IExecutionContext *context_{nullptr};
+  nvinfer1::IExecutionContext *trt_context_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_

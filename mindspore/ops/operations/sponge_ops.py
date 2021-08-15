@@ -28,6 +28,10 @@ class BondForce(PrimitiveWithInfer):
     Calculate the force exerted by the simple harmonic bond on the corresponding atoms.
     Assume the number of harmonic bonds is m and the number of atoms is n.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
 
         dr = (x_1-x_2, y_1-y_2, z_1-z_2)
@@ -41,16 +45,23 @@ class BondForce(PrimitiveWithInfer):
         bond_numbers(int32): the number of harmonic bonds m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
-        - **atom_b** (Tensor, int32) - [m,], the second atom index of each bond.
-        - **bond_k** (Tensor, float32) - [m,], the force constant of each bond.
-        - **bond_r0** (Tensor, float32) - [m,], the equlibrium length of each bond.
+          The data type is float32  and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The first atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The second atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **bond_k** (Tensor) - The force constant of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **bond_r0** (Tensor) - The equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **frc_f** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -102,6 +113,10 @@ class BondEnergy(PrimitiveWithInfer):
     Calculate the harmonic potential energy between each bonded atom pair.
     Assume our system has n atoms and m harmonic bonds.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
 
         dr = (x_1-x_2, y_1-y_2, z_1-z_2)
@@ -115,16 +130,23 @@ class BondEnergy(PrimitiveWithInfer):
         bond_numbers(int32): the number of harmonic bonds m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
-        - **atom_b** (Tensor, int32) - [m,], the second atom index of each bond.
-        - **bond_k** (Tensor, float32) - [m,], the force constant of each bond.
-        - **bond_r0** (Tensor, float32) - [m,], the equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The first atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The second atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **bond_k** (Tensor) - The force constant of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **bond_r0** (Tensor) - The equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **bond_ene** (Tensor, float32) - [m,], the harmonic potential energy for each bond.
+        - **bond_ene** (Tensor) - The harmonic potential energy for each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -179,18 +201,28 @@ class BondAtomEnergy(PrimitiveWithInfer):
 
     The calculation formula is the same as operator BondEnergy().
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms n.
         bond_numbers(int32): the number of harmonic bonds m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
-        - **atom_b** (Tensor, int32) - [m,], the second atom index of each bond.
-        - **bond_k** (Tensor, float32) - [m,], the force constant of each bond.
-        - **bond_r0** (Tensor, float32) - [m,], the equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor, int32) - The first atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The second atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **bond_k** (Tensor) - The force constant of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **bond_r0** (Tensor) - The equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
         - **atom_ene** (Tensor, float32) - [n,], the accumulated potential energy for each atom.
@@ -246,18 +278,28 @@ class BondForceWithAtomEnergy(PrimitiveWithInfer):
 
     The calculation formula is the same as operator BondForce() and BondEnergy().
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms n.
         bond_numbers(int32): the number of harmonic bonds m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
-        - **atom_b** (Tensor, int32) - [m,], the second atom index of each bond.
-        - **bond_k** (Tensor, float32) - [m,], the force constant of each bond.
-        - **bond_r0** (Tensor, float32) - [m,], the equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor, int32) - The first atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The second atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **bond_k** (Tensor) - The force constant of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **bond_r0** (Tensor) - The equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
         - **frc_f** (Tensor, float32) - [n, 3], same as operator BondForce().
@@ -317,6 +359,11 @@ class BondForceWithAtomVirial(PrimitiveWithInfer):
     bond for each atom together.
 
     The calculation formula of the force part is the same as operator BondForce().
+
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     The Virial part is as follows:
 
     .. math::
@@ -332,17 +379,25 @@ class BondForceWithAtomVirial(PrimitiveWithInfer):
         bond_numbers(int32): the number of harmonic bonds m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
-        - **atom_b** (Tensor, int32) - [m,], the second atom index of each bond.
-        - **bond_k** (Tensor, float32) - [m,], the force constant of each bond.
-        - **bond_r0** (Tensor, float32) - [m,], the equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor, int32) - The first atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The second atom index of each bond.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **bond_k** (Tensor) - The force constant of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **bond_r0** (Tensor) - The equlibrium length of each bond.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], same as operator BondForce().
-        - **atom_v** (Tensor, float32) - [n,], the accumulated virial coefficient for each atom.
+        - **frc_f** (Tensor) - Same as operator BondForce().
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_v** (Tensor) - The accumulated virial coefficient for each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -398,28 +453,44 @@ class DihedralForce(PrimitiveWithInfer):
     on the corresponding atoms. Assume the number of dihedral terms is m and
     the number of atoms is n.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (int32) - the number of dihedral terms m.
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinates
-          value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **dihedral_numbers** (Scalar) - The number of dihedral terms m.
+          The data type is int32.
+        - **uint_crd_f** (Tensor) - The unsigned int coordinates
+          value of each atom. The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each dihedral.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd atom index of each dihedral.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each dihedral.
-        - **atom_d** (Tensor, int32) - [m,], the 4th atom index of each dihedral.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tensor) - The 3rd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_d** (Tensor) - The 4th atom index of each dihedral.
           4 atoms are connected in the form a-b-c-d.
-        - **ipn** (Tensor, int32) - [m,], the period of dihedral angle of each dihedral.
-        - **pk** (Tensor, float32) - [m,], the force constant of each dihedral.
-        - **gamc** (Tensor, float32) - [m,], k*cos(phi_0) of each dihedral.
-        - **gams** (Tensor, float32) - [m,], k*sin(phi_0) of each dihedral.
-        - **pn** (Tensor, float32) - [m,], the floating point form of ipn.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **ipn** (Tensor) - The period of dihedral angle of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **pk** (Tensor) - The force constant of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gamc** (Tensor) - k*cos(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gams** (Tensor) - k*sin(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **pn** (Tensor) - The floating point form of ipn.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], the force felt by each atom.
+        - **frc_f** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -486,29 +557,45 @@ class DihedralEnergy(PrimitiveWithInfer):
     Calculate the potential energy caused by dihedral terms for each 4-atom pair.
     Assume our system has n atoms and m dihedral terms.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (int32) - the number of dihedral terms m.
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinates
+        - **dihedral_numbers** (Scalar) - the number of dihedral terms m.
+          The data type is int32.
+        - **uint_crd_f** (Tensor) - The unsigned int coordinates
           value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each dihedral.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd atom index of each dihedral.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each dihedral.
-        - **atom_d** (Tensor, int32) - [m,], the 4th atom index of each dihedral.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tensor) - The 3rd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_d** (Tensor) - The 4th atom index of each dihedral.
           4 atoms are connected in the form a-b-c-d.
-        - **ipn** (Tensor, int32) - [m,], the period of dihedral angle of each dihedral.
-        - **pk** (Tensor, float32) - [m,], the force constant of each dihedral.
-        - **gamc** (Tensor, float32) - [m,], k*cos(phi_0) of each dihedral.
-        - **gams** (Tensor, float32) - [m,], k*sin(phi_0) of each dihedral.
-        - **pn** (Tensor, float32) - [m,], the floating point form of ipn.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **ipn** (Tensor) - The period of dihedral angle of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **pk** (Tensor) - The force constant of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **gamc** (Tensor) - k*cos(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gams** (Tensor) - k*sin(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **pn** (Tensor) - The floating point form of ipn.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [m,], the potential energy for each
-          dihedral term.
+        - **ene** (Tensor) - The potential energy for each
+          dihedral term. The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -575,31 +662,45 @@ class DihedralAtomEnergy(PrimitiveWithInfer):
     Add the potential energy caused by dihedral terms to the total potential
     energy of each atom.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     The calculation formula is the same as operator DihedralEnergy().
 
     Args:
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (int32) - the number of dihedral terms m.
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinates
-          value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **dihedral_numbers** (Scalar) - the number of dihedral terms m.
+          The data type is int32.
+        - **uint_crd_f** (Tensor) - The unsigned int coordinates
+          value of each atom. The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each dihedral.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd atom index of each dihedral.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each dihedral.
-        - **atom_d** (Tensor, int32) - [m,], the 4th atom index of each dihedral.
-          4 atoms are connected in the form a-b-c-d.
-        - **ipn** (Tensor, int32) - [m,], the period of dihedral angle of each dihedral.
-        - **pk** (Tensor, float32) - [m,], the force constant of each dihedral.
-        - **gamc** (Tensor, float32) - [m,], k*cos(phi_0) of each dihedral.
-        - **gams** (Tensor, float32) - [m,], k*sin(phi_0) of each dihedral.
-        - **pn** (Tensor, float32) - [m,], the floating point form of ipn.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tenso) - The 3rd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_d** (Tensor) - The 4th atom index of each dihedral.
+          4 atoms are connected in the form a-b-c-d. The data type is int32 and the shape is :math:`(m,)`.
+        - **ipn** (Tensor) - The period of dihedral angle of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **pk** (Tensor) - The force constant of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gamc** (Tensor) - k*cos(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gams** (Tensor) - k*sin(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **pn** (Tensor) - The floating point form of ipn.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [n,], the accumulated potential
-          energy for each atom.
+        - **ene** (Tensor) - The accumulated potential
+          energy for each atom. The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -668,29 +769,45 @@ class DihedralForceWithAtomEnergy(PrimitiveWithInfer):
 
     The calculation formula is the same as operator DihedralForce() and DihedralEnergy().
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         dihedral_numbers(int32): the number of dihedral terms m.
 
     Inputs:
-        - **dihedral_numbers** (int32) - the number of dihedral terms m.
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinates
-          value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **dihedral_numbers** (Scalar) - the number of dihedral terms m.
+          The data type is int32.
+        - **uint_crd_f** (Tensor) - The unsigned int coordinates
+          value of each atom. The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each dihedral.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd atom index of each dihedral.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each dihedral.
-        - **atom_d** (Tensor, int32) - [m,], the 4th atom index of each dihedral.
-          4 atoms are connected in the form a-b-c-d.
-        - **ipn** (Tensor, int32) - [m,], the period of dihedral angle of each dihedral.
-        - **pk** (Tensor, float32) - [m,], the force constant of each dihedral.
-        - **gamc** (Tensor, float32) - [m,], k*cos(phi_0) of each dihedral.
-        - **gams** (Tensor, float32) - [m,], k*sin(phi_0) of each dihedral.
-        - **pn** (Tensor, float32) - [m,], the floating point form of ipn.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tenso) - The 3rd atom index of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_d** (Tensor) - The 4th atom index of each dihedral.
+          4 atoms are connected in the form a-b-c-d. The data type is int32 and the shape is :math:`(m,)`.
+        - **ipn** (Tensor) - The period of dihedral angle of each dihedral.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **pk** (Tensor) - The force constant of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gamc** (Tensor) - k*cos(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **gams** (Tensor) - k*sin(phi_0) of each dihedral.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **pn** (Tensor) - The floating point form of ipn.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], same as operator DihedralForce().
-        - **ene** (Tensor, float32) - [n,], same as operator DihedralAtomEnergy().
+        - **frc_f** (Tensor) - Same as operator DihedralForce().
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **ene** (Tensor) - Same as operator DihedralAtomEnergy().
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -759,6 +876,10 @@ class AngleForce(PrimitiveWithInfer):
     corresponding atoms. Assume the number of angles is m and the
     number of atoms is n.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
         dr_{ab} = (x_b-x_a, y_b-y_a, z_b-z_a)
     .. math::
@@ -778,17 +899,25 @@ class AngleForce(PrimitiveWithInfer):
         angle_numbers(int32): the number of angles m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each angle.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd and the central atom index of each angle.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each angle.
-        - **angle_k** (Tensor, float32) - [m,], the force constant for each angle.
-        - **angle_theta0** (Tensor, float32) - [m,], the equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd and the central atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tensor) - The 3rd atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **angle_k** (Tensor) - The force constant for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **angle_theta0** (Tensor) - The equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], the force felt by each atom.
+        - **frc_f** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -842,6 +971,10 @@ class AngleEnergy(PrimitiveWithInfer):
     Calculate the energy caused by 3-atoms angle term. Assume the number of angles is m and the
     number of atoms is n.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
         dr_{ab} = (x_b-x_a, y_b-y_a, z_b-z_a)
     .. math::
@@ -855,17 +988,25 @@ class AngleEnergy(PrimitiveWithInfer):
         angle_numbers(int32): the number of angles m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each angle.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd and the central atom index of each angle.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each angle.
-        - **angle_k** (Tensor, float32) - [m,], the force constant for each angle.
-        - **angle_theta0** (Tensor, float32) - [m,], the equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd and the central atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tensor) - The 3rd atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **angle_k** (Tensor) - The force constant for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **angle_theta0** (Tensor) - The equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [m,], the potential energy for each angle term.
+        - **ene** (Tensor) - The potential energy for each angle term.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -922,21 +1063,33 @@ class AngleAtomEnergy(PrimitiveWithInfer):
 
     The calculation formula is the same as operator AngleEnergy().
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         angle_numbers(int32): the number of angles m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each angle.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd and the central atom index of each angle.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each angle.
-        - **angle_k** (Tensor, float32) - [m,], the force constant for each angle.
-        - **angle_theta0** (Tensor, float32) - [m,], the equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd and the central atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tensor) - The 3rd atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **angle_k** (Tensor) - The force constant for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **angle_theta0** (Tensor) - The equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [n,], the accumulated potential energy for each atom.
+        - **ene** (Tensor) - The accumulated potential energy for each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -993,22 +1146,35 @@ class AngleForceWithAtomEnergy(PrimitiveWithInfer):
 
     The calculation formula is the same as operator AngleForce() and AngleEnergy().
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         angle_numbers(int32): the number of angles m.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor between
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **scaler_f** (Tensor) - The 3-D scale factor between
           the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the 1st atom index of each angle.
-        - **atom_b** (Tensor, int32) - [m,], the 2nd and the central atom index of each angle.
-        - **atom_c** (Tensor, int32) - [m,], the 3rd atom index of each angle.
-        - **angle_k** (Tensor, float32) - [m,], the force constant for each angle.
-        - **angle_theta0** (Tensor, float32) - [m,], the equilibrium position value for each angle.
+          The data type is float and the shape is :math:`(3,)`.
+        - **atom_a** (Tensor) - The 1st atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_b** (Tensor) - The 2nd and the central atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **atom_c** (Tensor) - The 3rd atom index of each angle.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **angle_k** (Tensor) - The force constant for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **angle_theta0** (Tensor) - The equilibrium position value for each angle.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], same as operator AngleForce().
-        - **ene** (Tensor, float) - [n,], same as operator AngleAtomEnergy().
+        - **frc_f** (Tensor) - same as operator AngleForce().
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **ene** (Tensor) - same as operator AngleAtomEnergy().
+          The data type is float and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1068,6 +1234,10 @@ class Dihedral14LJForce(PrimitiveWithInfer):
     there will be q = P*(P+1)/2 types of possible Lennard-Jones interactions
     for all kinds of atom pairs.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
     .. math::
@@ -1078,21 +1248,29 @@ class Dihedral14LJForce(PrimitiveWithInfer):
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **lj_scale_factor** (Tensor, float32) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
           Lennard-Jones part of force correction of each dihedral 1,4 term.
-        - **LJ_type_A** (Tensor, float32) - [q,], the A parameter in Lennard-Jones scheme of each atom pair type.
-          q is the number of atom pair.
-        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones shceme of each atom pair type.
-          q is the number of atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **LJ_type_A** (Tensor) - The A parameter in Lennard-Jones scheme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **LJ_type_B** (Tensor) - The B parameter in Lennard-Jones shceme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], the force felt by each atom.
+        - **frc_f** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -1159,6 +1337,10 @@ class Dihedral14LJEnergy(PrimitiveWithInfer):
     Calculate the Lennard-Jones part of 1,4 dihedral energy correction for
     each necessary dihedral terms on the corresponding atoms.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
         dr = (x_a-x_b, y_a-y_b, z_a-z-b)
     .. math::
@@ -1169,22 +1351,30 @@ class Dihedral14LJEnergy(PrimitiveWithInfer):
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **lj_scale_factor** (Tensor, float32) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
           Lennard-Jones part of force correction of each dihedral 1,4 term.
-        - **LJ_type_A** (Tensor, float32) - [q,], the A parameter in Lennard-Jones scheme of each atom pair type.
-          q is the number of atom pair.
-        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones shceme of each atom pair type.
-          q is the number of atom pair.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **LJ_type_A** (Tensor) - The A parameter in Lennard-Jones scheme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **LJ_type_B** (Tensor) - The B parameter in Lennard-Jones shceme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [m,], the Lennard-Jones potential
+        - **ene** (Tensor) - The Lennard-Jones potential
           energy correction for each necessary dihedral 1,4 term.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1251,6 +1441,10 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
     Calculate the Lennard-Jones part and the Coulomb part of force correction
     for each necessary dihedral 1,4 terms.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     The calculation formula of the Lennard-Jones part is the same as operator
     Dihedral14LJForce(), and the Coulomb part is as follows:
 
@@ -1264,20 +1458,28 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **lj_scale_factor** (Tensor, float32) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
           Lennard-Jones part of force correction of each dihedral 1,4 term.
-        - **cf_scale_factor** (Tensor, float) - [m,], the scale factor for the
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **cf_scale_factor** (Tensor) - The scale factor for the
           Coulomb part of force correction for each dihedral 1,4 terms.
-        - **LJ_type_A** (Tensor, float32) - [q,], the A parameter in Lennard-Jones scheme of each atom pair type.
-          q is the number of atom pair.
-        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones shceme of each atom pair type.
-          q is the number of atom pair.
+          The data type is float and the shape is :math:`(m,)`.
+        - **LJ_type_A** (Tensor) - The A parameter in Lennard-Jones scheme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **LJ_type_B** (Tensor) - The B parameter in Lennard-Jones shceme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
         - **frc_f** (Tensor, float) - [n, 3], the force felt by each atom.
@@ -1356,29 +1558,43 @@ class Dihedral14LJCFForceWithAtomEnergy(PrimitiveWithInfer):
     :class:`Dihedral14LJForceWithDirectCF`, and the energy correction part is the same
     as operator :class:`Dihedral14LJEnergy` and :class:`Dihedral14CFEnergy`.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         nb14_numbers (int32): the number of necessary dihedral 1,4 terms m.
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
         - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **lj_scale_factor** (Tensor, float32) - [m,], the scale factor for the
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
           Lennard-Jones part of force correction of each dihedral 1,4 term.
-        - **cf_scale_factor** (Tensor, float) - [m,], the scale factor for the
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **cf_scale_factor** (Tensor) - The scale factor for the
           Coulomb part of force correction for each dihedral 1,4 terms.
-        - **LJ_type_A** (Tensor, float32) - [q,], the A parameter in Lennard-Jones scheme of each atom pair type.
-          q is the number of atom pair.
-        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones shceme of each atom pair type.
-          q is the number of atom pair.
+          The data type is float and the shape is :math:`(m,)`.
+        - **LJ_type_A** (Tensor) - The A parameter in Lennard-Jones scheme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **LJ_type_B** (Tensor) - The B parameter in Lennard-Jones shceme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
-        - **frc_f** (Tensor, float32) - [n, 3], the force felt by each atom.
-        - **atom_energy** (Tensor, float32) - [n,], the accumulated potential energy for each atom.
+        - **frc_f** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_energy** (Tensor) - The accumulated potential energy for each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1446,27 +1662,40 @@ class Dihedral14LJCFForceWithAtomEnergy(PrimitiveWithInfer):
 
 class Dihedral14LJAtomEnergy(PrimitiveWithInfer):
     """
-    Add the potenrial energy caused by Lennard-Jones energy correction for each
+    Add the potential energy caused by Lennard-Jones energy correction for each
     necessary dihedral 1,4 terms to the total potential energy of each atom.
 
     The calculation formula is the same as operator Dihedral14LJEnergy().
+
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
 
     Args:
         nb14_numbers (int32): the number of necessary dihedral 1,4 terms m.
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **lj_scale_factor** (Tensor, float32) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
           Lennard-Jones part of force correction of each dihedral 1,4 term.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **cf_scale_factor** (Tensor, float) - [m,], the scale factor for the
+          Coulomb part of force correction for each dihedral 1,4 terms.
         - **LJ_type_A** (Tensor, float32) - [q,], the A parameter in Lennard-Jones scheme of each atom pair type.
           q is the number of atom pair.
-        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones shceme of each atom pair type.
+        - **LJ_type_B** (Tensor, float32) - [q,], the B parameter in Lennard-Jones scheme of each atom pair type.
           q is the number of atom pair.
 
     Outputs:
@@ -1538,6 +1767,10 @@ class Dihedral14CFEnergy(PrimitiveWithInfer):
     Calculate the Coulumb part of 1,4 dihedral energy correction for
     each necessary dihedral terms on the corresponding atoms.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
 
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
@@ -1550,17 +1783,25 @@ class Dihedral14CFEnergy(PrimitiveWithInfer):
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **cf_scale_factor** (Tensor, float) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **cf_scale_factor** (Tensor) - The scale factor for the
           Coulomb part of force correction for each dihedral 1,4 terms.
+          The data type is float and the shape is :math:`(m,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [m,], the accumulated potential energy of each atom.
+        - **ene** (Tensor) - The accumulated potential energy of each atom.
+          The data type is float32 and the shape is :math:`(m,)`.
 
     Supported Platforms:
         ``GPU``
@@ -1624,22 +1865,34 @@ class Dihedral14CFAtomEnergy(PrimitiveWithInfer):
 
     The calculation formula is the same as operator :class:`Dihedral14CFEnergy`.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         nb14_numbers (int32): the number of necessary dihedral 1,4 terms m.
         atom_numbers (int32): the number of atoms n.
 
     Inputs:
-        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJ_type** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge of each atom.
-        - **boxlength_f** (Tensor, float32) - [3,], the length of molecular simulation box in 3 dimensions.
-        - **a_14** (Tensor, int32) - [m,], the first atom index of each dihedral 1,4 term.
-        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
-        - **cf_scale_factor** (Tensor, float) - [m,], the scale factor for the
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor) - The second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **cf_scale_factor** (Tensor) - The scale factor for the
           Coulomb part of force correction for each dihedral 1,4 terms.
+          The data type is float and the shape is :math:`(m,)`.
 
     Outputs:
-        - **ene** (Tensor, float32) - [n,], the accumulated potential energy of each atom.
+        - **ene** (Tensor) - The accumulated potential energy of each atom.
+          The data type is float32 and the shape is :math:`(n,]`
 
 
     Supported Platforms:
@@ -1697,86 +1950,6 @@ class Dihedral14CFAtomEnergy(PrimitiveWithInfer):
         return charge_dtype
 
 
-class MDIterationLeapFrog(PrimitiveWithInfer):
-    """
-    One step of classical leap frog algorithm to solve the finite difference
-    Hamiltonian equations of motion for certain system, using Langevin dynamics
-    with Liu's thermostat scheme. Assume the number of atoms is n and the target
-    control temperature is T.
-
-    Detailed iteration formula can be found in this paper: A unified thermostat
-    scheme for efficient configurational sampling for classical/quantum canonical
-    ensembles via molecular dynamics. DOI: 10.1063/1.4991621.
-
-    Args:
-        float4_numbers(int32): total length to store random numbers.
-        atom_numbers(int32): the number of atoms n.
-        dt(float32): time step for finite difference.
-        half_dt(float32): half of time step for finite difference.
-        exp_gamma(float32): parameter in Liu's dynamic, equals exp(-gamma_ln * dt),
-                            where gamma_ln is the firction factor in Langvin dynamics.
-        max_velocity(float32): the upper limit of velocity, when the veclocity overflows,
-                               scale it to the upper limit.
-        is_max_velocity(int32): whether the max velocity control is open or not.
-
-    Inputs:
-        - **mass_inverse** (Tensor, float32) - [n,], the inverse value of mass of each atom.
-        - **sqrt_mass** (Tensor, float32) - [n,], the inverse square root value
-          of effect mass in Liu's dynamics of each atom.
-
-    Outputs:
-        - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
-        - **acc** (Tensor, float32) - [n, 3], the acceleration of each atom.
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, float4_numbers, atom_numbers, half_dt, dt, exp_gamma, is_max_velocity, max_velocity):
-        """Initialize MDIterationLeapFrog."""
-        validator.check_value_type('float4_numbers', float4_numbers, int, self.name)
-        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
-        validator.check_value_type('half_dt', half_dt, float, self.name)
-        validator.check_value_type('dt', dt, float, self.name)
-        validator.check_value_type('exp_gamma', exp_gamma, float, self.name)
-        validator.check_value_type('is_max_velocity', is_max_velocity, int, self.name)
-        validator.check_value_type('max_velocity', max_velocity, float, self.name)
-        self.float4_numbers = float4_numbers
-        self.atom_numbers = atom_numbers
-        self.half_dt = half_dt
-        self.dt = dt
-        self.exp_gamma = exp_gamma
-        self.is_max_velocity = is_max_velocity
-        self.max_velocity = max_velocity
-
-        self.init_prim_io_names(
-            inputs=['mass_inverse', 'sqrt_mass'],
-            outputs=['vel', 'crd', 'frc', 'acc'])
-        self.add_prim_attr('float4_numbers', self.float4_numbers)
-        self.add_prim_attr('atom_numbers', self.atom_numbers)
-        self.add_prim_attr('half_dt', self.half_dt)
-        self.add_prim_attr('dt', self.dt)
-        self.add_prim_attr('exp_gamma', self.exp_gamma)
-        self.add_prim_attr('is_max_velocity', self.is_max_velocity)
-        self.add_prim_attr('max_velocity', self.max_velocity)
-
-    def infer_shape(self, mass_inverse_shape, sqrt_mass_shape):
-        cls_name = self.name
-        n = self.atom_numbers
-        validator.check_int(mass_inverse_shape[0], n, Rel.EQ, "mass_inverse", cls_name)
-        validator.check_int(sqrt_mass_shape[0], n, Rel.EQ, "sqrt_mass", cls_name)
-        return [self.atom_numbers, 3], [self.atom_numbers, 3], [self.atom_numbers, 3], [self.atom_numbers, 3]
-
-    def infer_dtype(self, mass_inverse_dtype, sqrt_mass_dtype):
-        validator.check_tensor_dtype_valid('mass_inverse', mass_inverse_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('sqrt_mass', sqrt_mass_dtype, [mstype.float32], self.name)
-
-        return mass_inverse_dtype, mass_inverse_dtype, mass_inverse_dtype, mass_inverse_dtype
-
-
 class PMEReciprocalForce(PrimitiveWithInfer):
     """
     Calculate the reciprocal part of long-range Coulumb force using
@@ -1785,6 +1958,10 @@ class PMEReciprocalForce(PrimitiveWithInfer):
     The detailed calculation formula of PME(Particle Meshed Ewald) method
     can be found in this paper: A Smooth Particle Mesh Ewald Method. DOI:
     10.1063/1.470117.
+
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
 
     Args:
         atom_numbers(int32): the number of atoms, n.
@@ -1798,11 +1975,14 @@ class PMEReciprocalForce(PrimitiveWithInfer):
         box_length_2(float32): the value of boxlength idx 2
 
     Inputs:
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
+        - **uint_crd** (Tensor) - [n, 3], the unsigned int coordinates value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3]`
+        - **charge** (Tensor) - [n,], the charge carried by each atom.
+          The data type is float32 and the shape is :math:`(n,]`
 
     Outputs:
-        - **force** (Tensor, float32) - [n, 3], the force felt by each atom.
+        - **force** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3]`
 
     Supported Platforms:
         ``GPU``
@@ -1862,6 +2042,10 @@ class PMEExcludedForce(PrimitiveWithInfer):
     PME(Particle Meshed Ewald) method. Assume the number of atoms is
     n, and the length of excluded list is E.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms, n.
         excluded_numbers(int32): the length of excluded list, E.
@@ -1869,19 +2053,22 @@ class PMEExcludedForce(PrimitiveWithInfer):
           non-bond cutoff value and simulation precision tolerance.
 
     Inputs:
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value of each atom.
-        - **scaler** (Tensor, float32) - [3,], the scale factor between real space
-          coordinates and its unsigned int value.
-        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
-        - **excluded_list_start** (Tensor, int32) - [n,], the start excluded index
-          in excluded list for each atom.
-        - **excluded_list** (Tensor, int32) - [E,], the contiguous join of excluded
-          list of each atom. E is the number of excluded atoms.
-        - **excluded_atom_numbers** (Tensor, int32) - [n,], the number of atom excluded
-          in excluded list for each atom.
+        - **uint_crd** (Tensor) - The unsigned int coordinates value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3]`
+        - **scaler** (Tensor) - The scale factor between real space
+          coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,]`
+        - **charge** (Tensor) - The charge carried by each atom.
+          The data type is float32 and the shape is :math:`(n,]`
+        - **excluded_list_start** (Tensor) - The start excluded index
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
+        - **excluded_list** (Tensor) - The contiguous join of excluded
+          list of each atom. E is the number of excluded atoms. The data type is int32 and the shape is :math:`(E,]`
+        - **excluded_atom_numbers** (Tensor) - The number of atom excluded
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
 
     Outputs:
-        - **force** (Tensor, float32) - [n, 3], the force felt by each atom.
+        - **force** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3]`
 
     Supported Platforms:
         ``GPU``
@@ -1939,6 +2126,10 @@ class PMEEnergy(PrimitiveWithInfer):
     """
     Calculate the Coulumb energy of the system using PME method.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
 
         E = sum_{ij} q_iq_j/r_{ij}
@@ -1957,24 +2148,30 @@ class PMEEnergy(PrimitiveWithInfer):
 
 
     Inputs:
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
-        - **nl_numbers** - (Tensor, int32) - [n,], the each atom.
-        - **nl_serial** - (Tensor, int32) - [n, 800], the neighbor list of each atom, the max number is 800.
-        - **scaler** (Tensor, float32) - [3,], the scale factor between real space
-          coordinates and its unsigned int value.
-        - **excluded_list_start** (Tensor, int32) - [n,], the start excluded index
-          in excluded list for each atom.
-        - **excluded_list** (Tensor, int32) - [E,], the contiguous join of excluded
-          list of each atom. E is the number of excluded atoms.
-        - **excluded_atom_numbers** (Tensor, int32) - [n,], the number of atom excluded
-          in excluded list for each atom.
+        - **uint_crd** (Tensor) - The unsigned int coordinates value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3]`
+        - **charge** (Tensor) - The charge carried by each atom.
+          The data type is float32 and the shape is :math:`(n,]`
+        - **nl_numbers** - (Tensor) - The each atom.
+          The data type is int32 and the shape is :math:`(n, 3]`
+        - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
+          The data type is int32 and the shape is :math:`(n, 800]`
+        - **scaler** (Tensor) - The scale factor between real space
+          coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,]`
+        - **excluded_list_start** (Tensor) - The start excluded index
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
+        - **excluded_list** (Tensor) - The contiguous join of excluded
+          list of each atom. E is the number of excluded atoms. The data type is int32 and the shape is :math:`(E,]`
+        - **excluded_atom_numbers** (Tensor) - The number of atom excluded
+          in excluded list for each atom. The data type is int32 and the shape is :math:`(n,]`
 
     Outputs:
-        - **reciprocal_ene** (float32) - the reciprocal term of PME energy.
-        - **self_ene** (float32) - the self term of PME energy.
-        - **direct_ene** (float32) - the direct term of PME energy.
-        - **correction_ene** (float32) - the correction term of PME energy.
+        - **reciprocal_ene** (Scalar) - the reciprocal term of PME energy.
+          The data type is float32.
+        - **self_ene** (Scalar) - the self term of PME energy.
+          The data type is float32.
+        - **direct_ene** (Scalar) - the direct term of PME energy. The data type is float32.
+        - **correction_ene** (Scalar) - the correction term of PME energy. The data type is float32.
 
     Supported Platforms:
         ``GPU``
@@ -2063,6 +2260,9 @@ class LJEnergy(PrimitiveWithInfer):
     q = P*(P+1)/2 types of possible Lennard-Jones interactions for all kinds
     of atom pairs.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
 
     .. math::
 
@@ -2076,21 +2276,28 @@ class LJEnergy(PrimitiveWithInfer):
         cutoff_square(float32): the square value of cutoff.
 
     Inputs:
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJtype** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
-        - **scaler** (Tensor, float32) - [3,], the scale factor between real
-          space coordinate and its unsigned int value.
-        - **nl_numbers** - (Tensor, int32) - [n,], the each atom.
-        - **nl_serial** - (Tensor, int32) - [n, 800], the neighbor list of each atom, the max number is 800.
-        - **d_LJ_A** (Tensor, float32) - [q,], the Lennard-Jones A coefficient of each kind of atom pair.
-          q is the number of atom pair.
-        - **d_LJ_B** (Tensor, float32) - [q,], the Lennard-Jones B coefficient of each kind of atom pair.
-          q is the number of atom pair.
+        - **uint_crd** (Tensor, uint32) - The unsigned int coordinate value of each atom.
+            The data type is uint32 and the shape is :math:`(n, 3]`
+        - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
+           The data type is int32 and the shape is :math:`(n,]`
+        - **charge** (Tensor) - The charge carried by each atom.
+           The data type is float32 and the shape is :math:`(n,]`
+        - **scaler** (Tensor) - The scale factor between real
+          space coordinate and its unsigned int value. The data type is float32 and the shape is :math:`(3,]`
+        - **nl_numbers** - (Tensor) - The each atom.
+          The data type is int32 and the shape is :math:`(n,]`
+        - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
+          The data type is int32 and the shape is :math:`(n, 800)`.
+        - **d_LJ_A** (Tensor) - The Lennard-Jones A coefficient of each kind of atom pair.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **d_LJ_B** (Tensor) - The Lennard-Jones B coefficient of each kind of atom pair.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
-        - **d_LJ_energy_atom** (Tensor, float32) - [n,], the Lennard-Jones potential energy of each atom.
-        - **d_LJ_energy_sum** (float32), the sum of Lennard-Jones potential energy of each atom.
+        - **d_LJ_energy_atom** (Tensor) - The Lennard-Jones potential energy of each atom.
+           The data type is float32 and the shape is :math:`(n,)`.
+        - **d_LJ_energy_sum** (Scalar), the sum of Lennard-Jones potential energy of each atom.
+          The data type is float32.
 
     Supported Platforms:
         ``GPU``
@@ -2151,6 +2358,10 @@ class LJForce(PrimitiveWithInfer):
     Calculate the Van der Waals interaction force described by Lennard-Jones
     potential energy for each atom.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     .. math::
 
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
@@ -2177,7 +2388,8 @@ class LJForce(PrimitiveWithInfer):
           q is the number of atom pair.
 
     outputs:
-        - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -2240,26 +2452,37 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
     The calculation formula of Lennard-Jones part is the same as operator
     LJForce(), and the PME direct part is within PME method.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms, n.
         cutoff_square(float32): the square value of cutoff.
         pme_beta(float32): PME beta parameter, same as operator PMEReciprocalForce().
 
     Inputs:
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
-        - **LJtype** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
-        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
-        - **scaler** (Tensor, float32) - [3,], the scale factor between real
+        - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge carried by each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **scaler** (Tensor) - The scale factor between real
           space coordinate and its unsigned int value.
-        - **nl_numbers** - (Tensor, int32) - [n,], the each atom.
-        - **nl_serial** - (Tensor, int32) - [n, 800], the neighbor list of each atom, the max number is 800.
-        - **d_LJ_A** (Tensor, float32) - [q,], the Lennard-Jones A coefficient of each kind of atom pair.
-          q is the number of atom pair.
-        - **d_LJ_B** (Tensor, float32) - [q,], the Lennard-Jones B coefficient of each kind of atom pair.
-          q is the number of atom pair.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **nl_numbers** - (Tensor) - The each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **nl_serial** - (Tensor) - The neighbor list of each atom, the max number is 800.
+          The data type is int32 and the shape is :math:`(n, 800)`.
+        - **d_LJ_A** (Tensor) - The Lennard-Jones A coefficient of each kind of atom pair.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **d_LJ_B** (Tensor) - The Lennard-Jones B coefficient of each kind of atom pair.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
 
     Outputs:
-        - **frc** (Tensor, float32), [n, 3], the force felt by each atom.
+        - **frc** (Tensor), The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -2398,197 +2621,6 @@ class MDTemperature(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('atom_mass', atom_mass_dtype, [mstype.float32], self.name)
         return atom_mass_dtype
 
-
-class NeighborListUpdate(PrimitiveWithInfer):
-    """
-    Update (or construct if first time) the Verlet neighbor list for the
-    calculation of short-ranged force. Assume the number of atoms is n,
-    the number of grids divided is G, the maximum number of atoms in one
-    grid is m, the maximum number of atoms in single atom's neighbor list
-    is L, and the number of total atom in excluded list is E.
-
-    Args:
-        grid_numbers(int32): the total number of grids divided.
-        not_first_time(int32): whether to construct the neighbor
-          list first time or not.
-        nxy(int32): the total number of grids divided in xy plane.
-        excluded_atom_numbers(int32): the total atom numbers in the excluded list.
-        cutoff(float32): the cutoff distance for short-range force calculation. Default: 10.0.
-        skin(float32): the overflow value of cutoff to maintain a neighbor list. Default: 2.0.
-        cutoff_square(float32): the suqare value of cutoff.
-        half_skin_square(float32): skin*skin/4, indicates the maximum
-          square value of the distance atom allowed to move between two updates.
-        cutoff_with_skin(float32): cutoff + skin, indicates the
-          radius of the neighbor list for each atom.
-        half_cutoff_with_skin(float32): cutoff_with_skin/2.
-        cutoff_with_skin_square(float32): the square value of cutoff_with_skin.
-        refresh_interval(int32): the number of iteration steps between two updates of neighbor list. Default: 20.
-        max_atom_in_grid_numbers(int32): the maximum number of atoms in one grid. Default: 64.
-        max_neighbor_numbers(int32): The maximum number of neighbors. Default: 800.
-
-    Inputs:
-        - **atom_numbers_in_grid_bucket** (Tensor, int32) - [G,], the number of atoms in each grid bucket.
-        - **bucket** (Tensor, int32) - (Tensor,int32) - [G, m], the atom indices in each grid bucket.
-        - **crd** (Tensor, float32) - [n,], the coordinates of each atom.
-        - **box_length** (Tensor, float32) - [3,], the length of 3 dimensions of the simulation box.
-        - **grid_n** (Tensor, int32) - [3,], the number of grids divided of 3 dimensions of the simulation box.
-        - **grid_length_inverse** (float32) - the inverse value of grid length.
-        - **atom_in_grid_serial** (Tensor, int32) - [n,], the grid index for each atom.
-        - **old_crd** (Tensor, float32) - [n, 3], the coordinates before update of each atom.
-        - **crd_to_uint_crd_cof** (Tensor, float32) - [3,], the scale factor
-          between the unsigned int value and the real space coordinates.
-        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value fo each atom.
-        - **gpointer** (Tensor, int32) - [G, 125], the 125 nearest neighbor grids (including self) of each grid.
-          G is the number of nearest neighbor grids.
-        - **nl_atom_numbers** (Tensor, int32) - [n,], the number of atoms in neighbor list of each atom.
-        - **nl_atom_serial** (Tensor, int32) - [n, L], the indices of atoms in neighbor list of each atom.
-        - **uint_dr_to_dr_cof** (Tensor, float32) - [3,], the scale factor between
-          the real space coordinates and the unsigned int value.
-        - **excluded_list_start** (Tensor, int32) - [n,], the start excluded index in excluded list for each atom.
-        - **excluded_numbers** (Tensor, int32) - [n,], the number of atom excluded in excluded list for each atom.
-        - **excluded_list** (Tensor, int32) - [E,], the contiguous join of excluded list of each atom.
-        - **need_refresh_flag** (Tensor, int32) - [n,], whether the neighbor list of each atom need update or not.
-        - **refresh_count** (Tensor, int32) - [1,], count how many iteration steps have passed since last update.
-
-    Outputs:
-        - **res** (float32)
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, grid_numbers, atom_numbers, not_first_time, nxy, excluded_atom_numbers,
-                 cutoff_square, half_skin_square, cutoff_with_skin, half_cutoff_with_skin, cutoff_with_skin_square,
-                 refresh_interval=20, cutoff=10.0, skin=2.0, max_atom_in_grid_numbers=64, max_neighbor_numbers=800):
-        """Initialize NeighborListUpdate."""
-        self.grid_numbers = grid_numbers
-        self.atom_numbers = atom_numbers
-        self.refresh_interval = refresh_interval
-        self.not_first_time = not_first_time
-        self.cutoff = cutoff
-        self.skin = skin
-        self.max_atom_in_grid_numbers = max_atom_in_grid_numbers
-        self.nxy = nxy
-        self.excluded_atom_numbers = excluded_atom_numbers
-        self.cutoff_square = cutoff_square
-        self.half_skin_square = half_skin_square
-        self.cutoff_with_skin = cutoff_with_skin
-        self.half_cutoff_with_skin = half_cutoff_with_skin
-        self.cutoff_with_skin_square = cutoff_with_skin_square
-        self.max_neighbor_numbers = max_neighbor_numbers
-        self.init_prim_io_names(
-            inputs=['atom_numbers_in_grid_bucket', 'bucket', 'crd', 'box_length', 'grid_n', 'grid_length_inverse',
-                    'atom_in_grid_serial', 'old_crd', 'crd_to_uint_crd_cof', 'uint_crd', 'gpointer', 'nl_atom_numbers',
-                    'nl_atom_serial', 'uint_dr_to_dr_cof', 'excluded_list_start', 'excluded_list', 'excluded_numbers',
-                    'need_refresh_flag', 'refresh_count'], outputs=['res'])
-
-        self.add_prim_attr('grid_numbers', self.grid_numbers)
-        self.add_prim_attr('atom_numbers', self.atom_numbers)
-        self.add_prim_attr('refresh_interval', self.refresh_interval)
-        self.add_prim_attr('not_first_time', self.not_first_time)
-        self.add_prim_attr('cutoff', self.cutoff)
-        self.add_prim_attr('skin', self.skin)
-        self.add_prim_attr('max_atom_in_grid_numbers', self.max_atom_in_grid_numbers)
-        self.add_prim_attr('nxy', self.nxy)
-        self.add_prim_attr('excluded_atom_numbers', self.excluded_atom_numbers)
-        self.add_prim_attr('cutoff_square', self.cutoff_square)
-        self.add_prim_attr('half_skin_square', self.half_skin_square)
-        self.add_prim_attr('cutoff_with_skin', self.cutoff_with_skin)
-        self.add_prim_attr('half_cutoff_with_skin', self.half_cutoff_with_skin)
-        self.add_prim_attr('cutoff_with_skin_square', self.cutoff_with_skin_square)
-
-    def infer_shape(self, atom_numbers_in_grid_bucket_shape, bucket_shape, crd_shape, box_length_shape, grid_n_shape,
-                    grid_length_inverse_shape, atom_in_grid_serial_shape, old_crd_shape, crd_to_uint_crd_cof_shape,
-                    uint_crd_shape, gpointer_shape, nl_atom_numbers_shape, nl_atom_serial_shape,
-                    uint_dr_to_dr_cof_shape, excluded_list_start_shape, excluded_list_shape, excluded_numbers_shape,
-                    need_refresh_flag_shape, refresh_count_shape):
-        validator.check_int(len(atom_numbers_in_grid_bucket_shape), 1, Rel.EQ,
-                            "atom_numbers_in_grid_bucket_dim", self.name)
-        validator.check_int(len(bucket_shape), 2, Rel.EQ, "bucket_dim", self.name)
-        validator.check_int(len(crd_shape), 2, Rel.EQ, "crd_dim", self.name)
-        validator.check_int(len(box_length_shape), 1, Rel.EQ, "box_length_dim", self.name)
-        validator.check_int(len(grid_n_shape), 1, Rel.EQ, "grid_n_dim", self.name)
-        validator.check_int(len(grid_length_inverse_shape), 1, Rel.EQ, "grid_length_inverse_dim", self.name)
-        validator.check_int(len(atom_in_grid_serial_shape), 1, Rel.EQ, "atom_in_grid_serial_dim", self.name)
-        validator.check_int(len(old_crd_shape), 2, Rel.EQ, "old_crd_dim", self.name)
-        validator.check_int(len(crd_to_uint_crd_cof_shape), 1, Rel.EQ, "crd_to_uint_crd_cof_dim", self.name)
-        validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", self.name)
-        validator.check_int(len(gpointer_shape), 2, Rel.EQ, "gpointer_dim", self.name)
-        validator.check_int(len(nl_atom_numbers_shape), 1, Rel.EQ, "nl_atom_numbers_dim", self.name)
-        validator.check_int(len(nl_atom_serial_shape), 2, Rel.EQ, "nl_atom_serial_dim", self.name)
-        validator.check_int(len(uint_dr_to_dr_cof_shape), 1, Rel.EQ, "uint_dr_to_dr_cof_dim", self.name)
-        validator.check_int(len(excluded_list_start_shape), 1, Rel.EQ, "excluded_list_start_dim", self.name)
-        validator.check_int(len(excluded_list_shape), 1, Rel.EQ, "excluded_list_dim", self.name)
-        validator.check_int(len(excluded_numbers_shape), 1, Rel.EQ, "excluded_numbers_dim", self.name)
-        validator.check_int(len(need_refresh_flag_shape), 1, Rel.EQ, "need_refresh_flag_dim", self.name)
-
-        validator.check_int(atom_numbers_in_grid_bucket_shape[0], self.grid_numbers, Rel.EQ,
-                            "atom_numbers_in_grid_bucket", self.name)
-        validator.check_int(bucket_shape[0], self.grid_numbers, Rel.EQ, "bucket", self.name)
-        validator.check_int(bucket_shape[1], self.max_atom_in_grid_numbers, Rel.EQ, "bucket", self.name)
-        validator.check_int(crd_shape[0], self.atom_numbers, Rel.EQ, "crd", self.name)
-        validator.check_int(crd_shape[1], 3, Rel.EQ, "crd", self.name)
-        validator.check_int(box_length_shape[0], 3, Rel.EQ, "box_length", self.name)
-        validator.check_int(grid_n_shape[0], 3, Rel.EQ, "grid_n", self.name)
-        validator.check_int(grid_length_inverse_shape[0], 3, Rel.EQ, "grid_length_inverse", self.name)
-        validator.check_int(atom_in_grid_serial_shape[0], self.atom_numbers, Rel.EQ, "atom_in_grid_serial",
-                            self.name)
-        validator.check_int(old_crd_shape[0], self.atom_numbers, Rel.EQ, "old_crd", self.name)
-        validator.check_int(old_crd_shape[1], 3, Rel.EQ, "old_crd", self.name)
-        validator.check_int(crd_to_uint_crd_cof_shape[0], 3, Rel.EQ, "crd_to_uint_crd_cof", self.name)
-        validator.check_int(uint_crd_shape[0], self.atom_numbers, Rel.EQ, "uint_crd", self.name)
-        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd", self.name)
-        validator.check_int(gpointer_shape[0], self.grid_numbers, Rel.EQ, "gpointer", self.name)
-        validator.check_int(gpointer_shape[1], 125, Rel.EQ, "gpointer", self.name)
-        validator.check_int(nl_atom_numbers_shape[0], self.atom_numbers, Rel.EQ, "nl_atom_numbers", self.name)
-        validator.check_int(nl_atom_serial_shape[0], self.atom_numbers, Rel.EQ, "nl_atom_serial", self.name)
-        validator.check_int(nl_atom_serial_shape[1], self.max_neighbor_numbers, Rel.EQ, "nl_atom_serial",
-                            self.name)
-        validator.check_int(uint_dr_to_dr_cof_shape[0], 3, Rel.EQ, "uint_dr_to_dr_cof", self.name)
-        validator.check_int(excluded_list_start_shape[0], self.atom_numbers, Rel.EQ, "excluded_list_start",
-                            self.name)
-        validator.check_int(excluded_list_shape[0], self.excluded_atom_numbers, Rel.EQ, "excluded_list",
-                            self.name)
-        validator.check_int(excluded_numbers_shape[0], self.atom_numbers, Rel.EQ, "excluded_numbers", self.name)
-        validator.check_int(need_refresh_flag_shape[0], 1, Rel.EQ, "need_refresh_flag", self.name)
-
-        return [1,]
-
-    def infer_dtype(self, atom_numbers_in_grid_bucket_dtype, bucket_dtype, crd_dtype, box_length_dtype, grid_n_dtype,
-                    grid_length_inverse_dtype, atom_in_grid_serial_dtype, old_crd_dtype, crd_to_uint_crd_cof_dtype,
-                    uint_crd_dtype, gpointer_dtype, nl_atom_numbers_dtype, nl_atom_serial_dtype,
-                    uint_dr_to_dr_cof_dtype, excluded_list_start_dtype, excluded_list_dtype, excluded_numbers_dtype,
-                    need_refresh_flag_dtype, refresh_count_dtype):
-        validator.check_tensor_dtype_valid('atom_numbers_in_grid_bucket', atom_numbers_in_grid_bucket_dtype,
-                                           [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('bucket', bucket_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('crd', crd_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('box_length', box_length_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('grid_n', grid_n_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('grid_length_inverse', grid_length_inverse_dtype, [mstype.float32],
-                                           self.name)
-        validator.check_tensor_dtype_valid('atom_in_grid_serial', atom_in_grid_serial_dtype, [mstype.int32],
-                                           self.name)
-        validator.check_tensor_dtype_valid('old_crd', old_crd_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('crd_to_uint_crd_cof', crd_to_uint_crd_cof_dtype, [mstype.float32],
-                                           self.name)
-        validator.check_tensor_dtype_valid('uint_crd', uint_crd_dtype, [mstype.uint32], self.name)
-        validator.check_tensor_dtype_valid('gpointer', gpointer_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('nl_atom_numbers', nl_atom_numbers_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('nl_atom_serial', nl_atom_serial_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('uint_dr_to_dr_cof', uint_dr_to_dr_cof_dtype, [mstype.float32],
-                                           self.name)
-        validator.check_tensor_dtype_valid('excluded_list_start', excluded_list_start_dtype, [mstype.int32],
-                                           self.name)
-        validator.check_tensor_dtype_valid('excluded_list', excluded_list_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('excluded_numbers', excluded_numbers_dtype, [mstype.int32], self.name)
-        validator.check_tensor_dtype_valid('need_refresh_flag', need_refresh_flag_dtype, [mstype.int32],
-                                           self.name)
-
-        return mstype.float32
-
-
 class MDIterationLeapFrogWithRF(PrimitiveWithInfer):
     """
     One step of classical leap frog algorithm to solve the finite difference
@@ -2600,31 +2632,44 @@ class MDIterationLeapFrogWithRF(PrimitiveWithInfer):
     scheme for efficient configurational sampling for classical/quantum canonical
     ensembles via molecular dynamics. DOI: 10.1063/1.4991621.
 
-    Inputs:
-        - **float4_numbers** (int32) - total length to store random numbers.
-        - **atom_numbers** (int32) - the number of atoms n.
-        - **dt** (float32) - time step for finite difference.
-        - **half_dt** (float32) - half of time step for finite difference.
-        - **exp_gamma** (float32) - parameter in Liu's dynamic, equals
-        exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
-        dynamics.
-        - **max_velocity** (float32) - the upper limit of velocity, when the
-        veclocity overflows, scale it to the upper limit.
-        - **is_max_velocity** (int32) - whether the max velocity control is
-        open or not.
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
 
-        - **mass_inverse** (Tensor, float32) - [n,], the inverse value of
-        mass of each atom.
-        - **sqrt_mass** (Tensor, float32) - [n,], the inverse square root value
-        of effect mass in Liu's dynamics of each atom.
-        - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
-        - **acc** (Tensor, float32) - [n, 3], the acceleration of each atom.
-        - **random force** (Tensor, float32) - [n, 3], the random forces.
+    Inputs:
+        - **float4_numbers** (Scalar) - total length to store random numbers.
+          The data type is int32.
+        - **atom_numbers** (Scalar) - the number of atoms n.
+          The data type is int32.
+        - **dt** (Scalar) - time step for finite difference. The data type is float32.
+        - **half_dt** (Scalar) - half of time step for finite difference.
+          The data type is float32.
+        - **exp_gamma** (Scalar) - parameter in Liu's dynamic, equals
+          exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
+          dynamics. The data type is float32.
+        - **max_velocity** (Scalar) - the upper limit of velocity, when the
+          veclocity overflows, scale it to the upper limit. The data type is float32.
+        - **is_max_velocity** (Scalar) - whether the max velocity control is
+          open or not. The data type is int32.
+
+        - **mass_inverse** (Tensor) - The inverse value of
+          mass of each atom. The data type is float32 and the shape is :math:`(n,)`.
+        - **sqrt_mass** (Tensor) - The inverse square root value
+          of effect mass in Liu's dynamics of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **vel** (Tensor) - The velocity of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **acc** (Tensor) - The acceleration of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **random force** (Tensor) - The random forces.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **res** (float32)
+        - **res** (Scalar) - The data type is float32.
 
     Supported Platforms:
         ``GPU``
@@ -2703,6 +2748,10 @@ class MDIterationLeapFrogLiujian(PrimitiveWithInfer):
     scheme for efficient configurational sampling for classical/quantum canonical
     ensembles via molecular dynamics. DOI: 10.1063/1.4991621.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms n.
         dt(float32): time step for finite difference.
@@ -2712,20 +2761,26 @@ class MDIterationLeapFrogLiujian(PrimitiveWithInfer):
         dynamics.
 
     Inputs:
-        - **inverse_mass** (Tensor, float32) - [n,], the inverse value of
-        mass of each atom.
-        - **sqrt_mass_inverse** (Tensor, float32) - [n,], the inverse square root value
-        of effect mass in Liu's dynamics of each atom.
-        - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-        - **frc** (Tensor, float32) - [n, 3], the force felt by each atom.
-        - **acc** (Tensor, float32) - [n, 3], the acceleration of each atom.
-        - **rand_state** (Tensor, float32) - [math.ceil(atom_numbers * 3.0 / 4.0) * 16, ], random state to generate
-        random force.
-        - **rand_frc** (Tensor, float32) - [n, 3], the random forces.
+        - **inverse_mass** (Tensor) - The inverse value of
+          mass of each atom. The data type is float32 and the shape is :math:`(n)`.
+        - **sqrt_mass_inverse** (Tensor) - The inverse square root value
+          of effect mass in Liu's dynamics of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **vel** (Tensor) - The velocity of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **frc** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **acc** (Tensor) - The acceleration of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **rand_state** (Tensor) - Random state to generate
+          random force. The data type is float32 and the shape is :math:`(math.ceil(atom_numbers * 3.0 / 4.0) * 16, )`.
+        - **rand_frc** (Tensor) - The random forces.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **output** (float32)
+        - **output** (Scalar) - The data type is float32.
 
     Supported Platforms:
         ``GPU``
@@ -2770,15 +2825,22 @@ class CrdToUintCrd(PrimitiveWithInfer):
     """
     Convert FP32 coordinate to Uint32 coordinate.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms n.
 
     Inputs:
-        - **crd_to_uint_crd_cof** (Tensor, float32) - [3,], the .
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **crd_to_uint_crd_cof** (Tensor) - The scale factor
+          between the unsigned int value and the real space coordinates.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **crd** (Tensor) - The coordinate of each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
 
     Outputs:
-        - **output** (uint32)
+        - **output** (Scalar) - The data type is uint32.
 
     Supported Platforms:
         ``GPU``
@@ -2809,12 +2871,16 @@ class MDIterationSetupRandState(PrimitiveWithInfer):
     """
     Convert FP32 coordinate to Uint32 coordinate.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         atom_numbers(int32): the number of atoms n.
         seed(int32): random seed.
 
     Outputs:
-        - **output** (uint32) random state.
+        - **output** (Scalar) random state. The data type is uint32
 
     Supported Platforms:
         ``GPU``
@@ -2844,24 +2910,32 @@ class TransferCrd(PrimitiveWithInfer):
     """
     Transfer the coordinates to angular and radial.
 
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
     Args:
         start_serial(int32): the index start position.
         end_serial(int32): the index end position.
         number(int32): the length of angular and radial.
 
     Inputs:
-        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
-          n is the number of atoms..
-        - **old_crd** (Tensor, float32) - [n, 3], the last coordinate of each atom.
-          n is the number of atoms.
-        - **box** (Tensor, float32) - [3,], the length of 3 dimensions of the simulation box.
+        - **crd** (Tensor) - The coordinate of each atom.
+          n is the number of atoms. The data type is float32 and the shape is :math:`(n, 3)`.
+        - **old_crd** (Tensor) - The last coordinate of each atom.
+          n is the number of atoms. The data type is float32 and the shape is :math:`(n, 3)`.
+        - **box** (Tensor) - The length of 3 dimensions of the simulation box.
+          The data type is float32 and the shape is :math:`(3,)`.
 
     Outputs:
-        - **radial** (Tensor, float32) - [number,], the array of radial transferred from coordinates.
-        - **angular** (Tensor, float32) - [number,], the array of angular transferred from coordinates.
-        - **nowarp_crd** (Tensor, float32) - [n, 3], the modified coordinate of each atom for
-         computing radial and angular.
-        - **box_map_times** (Tensor, int32) - [n, 3], the box map times for radial and  angular.
+        - **radial** (Tensor) - The array of radial transferred from coordinates.
+          The data type is float32 and the shape is :math:`(number,)`.
+        - **angular** (Tensor) - The array of angular transferred from coordinates.
+          The data type is float32 and the shape is :math:`(number,)`.
+        - **nowarp_crd** (Tensor) - The modified coordinate of each atom for
+          computing radial and angular. The data type is float32 and the shape is :math:`(n, 3)`.
+        - **box_map_times** (Tensor) - The box map times for radial and  angular.
+          The data type is int32 and the shape is :math:`(n, 3)`.
 
     Supported Platforms:
         ``GPU``
@@ -2903,3 +2977,71 @@ class TransferCrd(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('old_crd', old_crd_dtype, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('box', box_dtype, [mstype.float32], self.name)
         return mstype.float32, mstype.float32, mstype.float32, mstype.int32
+
+
+class FFT3D(PrimitiveWithInfer):
+    """
+    Forward FFT with Three-Dimensional Input.
+
+    Inputs:
+        - **input_tensor** (Tensor, float32) - [fftx, ffty, fftz]
+
+    Outputs:
+        - **output_real** (float32)
+        - **output_imag** (float32)
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_real', 'output_imag'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        self.add_prim_attr('fftz', input_shape[2])
+        return [input_shape[0], input_shape[1], int(input_shape[2]/2)+1],\
+               [input_shape[0], input_shape[1], int(input_shape[2]/2)+1]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, mstype.number_type, self.name)
+        return input_dtype, input_dtype
+
+
+class IFFT3D(PrimitiveWithInfer):
+    """
+    Inverse FFT with Three-Dimensional Input.
+
+    Inputs:
+        - **input_real** (Tensor, float32) - [fftx, ffty, fftz]
+        - **input_imag** (Tensor, float32) - [fftx, ffty, fftz]
+
+    Outputs:
+        - **output_tensor** (float32)
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_real', 'input_imag'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape1, input_shape2):
+        for i in range(len(input_shape1)):
+            validator.check_int(input_shape1[i], input_shape2[i], Rel.EQ, "input_shape", self.name)
+        self.add_prim_attr('fftx', input_shape1[0])
+        self.add_prim_attr('ffty', input_shape1[1])
+        self.add_prim_attr('fftz', input_shape1[2])
+        return [input_shape1[0], input_shape1[1], (input_shape1[2]-1)*2]
+
+    def infer_dtype(self, input_real_dtype, input_imag_dtype):
+        validator.check_tensor_dtype_valid('input_real', input_real_dtype, mstype.number_type, self.name)
+        validator.check_tensor_dtype_valid('input_imag', input_imag_dtype, mstype.number_type, self.name)
+        return input_real_dtype

@@ -1,6 +1,8 @@
 # Contents
 
-- [DeepLabV3 Description](#DeepLabV3-description)
+- [Contents](#contents)
+- [DeepLabV3 Description](#deeplabv3-description)
+    - [Description](#description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Features](#features)
@@ -11,12 +13,27 @@
     - [Script and Sample Code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
+        - [Usage](#usage)
+            - [Running on Ascend](#running-on-ascend)
+            - [Running on CPU](#running-on-cpu)
+        - [Result](#result)
+            - [Running on Ascend](#running-on-ascend-1)
+            - [Running on CPU](#running-on-cpu-1)
+            - [Transfer Training](#transfer-training)
     - [Evaluation Process](#evaluation-process)
+        - [Usage](#usage-1)
+            - [Running on Ascend](#running-on-ascend-2)
+        - [Result](#result-1)
+            - [Training accuracy](#training-accuracy)
     - [Export MindIR](#export-mindir)
     - [Inference Process](#inference-process)
+        - [Usage](#usage-2)
+        - [result](#result-2)
+    - [Post Training Quantization](#post-training-quantization)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
+    - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -68,7 +85,7 @@ You can also generate the list file automatically by run script: `python get_dat
 
 ## Mixed Precision
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data types, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data types, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
@@ -78,8 +95,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 - Install python packages in requirements.txt
 - Generate config json file for 8pcs training
 
@@ -96,13 +113,7 @@ After installing MindSpore via the official website, you can start training and 
 
 - Prepare backbone
 
-Download resnet101 for here(https://download.pytorch.org/models/resnet101-5d3b4d8f.pth).
-
-Use convert_resnet101.py to convert as backbone.
-
-```shell
-python convert_resnet101.py
-```
+Download resnet101 for here(https://download.mindspore.cn/model_zoo/r1.2/resnet101_ascend_v120_imagenet2012_official_cv_bs32_acc78/resnet101_ascend_v120_imagenet2012_official_cv_bs32_acc78.ckpt).
 
 - Running on Ascend
 
@@ -111,7 +122,7 @@ Based on original DeepLabV3 paper, we reproduce two training experiments on voca
 For single device training, please config parameters, training script is:
 
 ```shell
-run_standalone_train.sh
+bash run_standalone_train.sh
 ```
 
 - For 8 devices training, training steps are as follows:
@@ -119,19 +130,19 @@ run_standalone_train.sh
 1. Train s16 with vocaug dataset, finetuning from resnet101 pretrained model, script is:
 
     ```shell
-    run_distribute_train_s16_r1.sh
+    bash run_distribute_train_s16_r1.sh
     ```
 
 2. Train s8 with vocaug dataset, finetuning from model in previous step, training script is:
 
     ```shell
-    run_distribute_train_s8_r1.sh
+    bash run_distribute_train_s8_r1.sh
     ```
 
 3. Train s8 with voctrain dataset, finetuning from model in previous step, training script is:
 
     ```shell
-    run_distribute_train_s8_r2.sh
+    bash run_distribute_train_s8_r2.sh
     ```
 
 - For evaluation, evaluating steps are as follows:
@@ -139,25 +150,25 @@ run_standalone_train.sh
 1. Eval s16 with voc val dataset, eval script is:
 
     ```shell
-    run_eval_s16.sh
+    bash run_eval_s16.sh
     ```
 
 2. Eval s8 with voc val dataset, eval script is:
 
     ```shell
-    run_eval_s8.sh
+    bash run_eval_s8.sh
     ```
 
 3. Eval s8 multiscale with voc val dataset, eval script is:
 
     ```shell
-    run_eval_s8_multiscale.sh
+    bash run_eval_s8_multiscale.sh
     ```
 
 4. Eval s8 multiscale and flip with voc val dataset, eval script is:
 
     ```shell
-    run_eval_s8_multiscale_flip.sh
+    bash run_eval_s8_multiscale_flip.sh
     ```
 
 - Train on ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
@@ -793,6 +804,40 @@ Inference result is saved in current path, you can find result in acc.log file.
 | :----------: | :-----: | :----: | :----: | :-----: | :-----: | :-------------: |
 | deeplab_v3 |       | √    |      |       | 78.84 | 78.51    |
 
+## [Post Training Quantization](#contents)
+
+Relative executing script files reside in the directory "ascend310_quant_infer". Please implement following steps sequentially to complete post quantization.
+In this project, the model is set as deeplab_v3_s8.
+
+1. Generate data of .bin format required for AIR model inference at Ascend310 platform.
+
+```shell
+python export_bin.py --model [MODEL] --data_root [DATA ROOT] --data_lst [DATA LST]
+```
+
+2. Export quantized AIR model.
+
+Post quantization of model requires special toolkits for exporting quantized AIR model. Please refer to [official website](https://www.hiascend.com/software/cann/community).
+
+```shell
+python post_quant.py --model [MODEL] --data_root [DATA ROOT] --data_lst [DATA LST] --ckpt_file [CKPT_PATH]
+```
+
+The quantized AIR file will be stored as "./results/deeplabv3_quant.air".
+
+3. Implement inference at Ascend310 platform.
+
+```shell
+# Ascend310 quant inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH] [SHAPE_PATH]
+```
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+mean Iou 0.7854572371350974
+```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -803,8 +848,8 @@ Inference result is saved in current path, you can find result in acc.log file.
 | -------------------------- | -------------------------------------- |
 | Model Version              | DeepLabV3
 | Resource                   | Ascend 910; OS Euler2.8 |
-| Uploaded Date              | 09/04/2020 (month/day/year)          |
-| MindSpore Version          | 0.7.0-alpha                       |
+| Uploaded Date              | 07/05/2021 (month/day/year)          |
+| MindSpore Version          | 1.3.0                       |
 | Dataset                    | PASCAL VOC2012 + SBD              |
 | Training Parameters        | epoch = 300, batch_size = 32 (s16_r1) <br> epoch = 800, batch_size = 16 (s8_r1)   <br>    epoch = 300, batch_size = 16 (s8_r2) |
 | Optimizer                  | Momentum                                 |
@@ -824,8 +869,8 @@ Inference result is saved in current path, you can find result in acc.log file.
 | ------------------- | --------------------------- |
 | Model Version       | DeepLabV3 V1                |
 | Resource            | Ascend 910; OS Euler2.8                   |
-| Uploaded Date       | 09/04/2020 (month/day/year) |
-| MindSpore Version   | 0.7.0-alpha                 |
+| Uploaded Date       | 07/05/2021 (month/day/year) |
+| MindSpore Version   | 1.3.0                 |
 | Dataset             | VOC datasets    |
 | batch_size          | 32 (s16); 16 (s8)                         |
 | outputs             | probability                 |

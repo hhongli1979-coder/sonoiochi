@@ -21,7 +21,7 @@
 #include "fl/server/iteration.h"
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 class Server;
 class Iteration;
@@ -34,14 +34,16 @@ Round::Round(const std::string &name, bool check_timeout, size_t time_window, bo
       threshold_count_(threshold_count),
       server_num_as_threshold_(server_num_as_threshold) {}
 
-void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicator, TimeOutCb timeout_cb,
-                       FinishIterCb finish_iteration_cb) {
+void Round::Initialize(const std::shared_ptr<ps::core::CommunicatorBase> &communicator, const TimeOutCb &timeout_cb,
+                       const FinishIterCb &finish_iteration_cb) {
   MS_EXCEPTION_IF_NULL(communicator);
   communicator_ = communicator;
 
   // Register callback for round kernel.
-  communicator_->RegisterMsgCallBack(
-    name_, [&](std::shared_ptr<core::MessageHandler> message) { LaunchRoundKernel(message); });
+  communicator_->RegisterMsgCallBack(name_, [&](std::shared_ptr<ps::core::MessageHandler> message) {
+    MS_ERROR_IF_NULL_WO_RET_VAL(message);
+    LaunchRoundKernel(message);
+  });
 
   // Callback when the iteration is finished.
   finish_iteration_cb_ = [this, finish_iteration_cb](bool is_iteration_valid, const std::string &) -> void {
@@ -50,10 +52,14 @@ void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicat
   };
 
   // Callback for finalizing the server. This can only be called once.
-  finalize_cb_ = [&](void) -> void { communicator_->Stop(); };
+  finalize_cb_ = [&](void) -> void {
+    MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
+    (void)communicator_->Stop();
+  };
 
   if (check_timeout_) {
     iter_timer_ = std::make_shared<IterationTimer>();
+    MS_EXCEPTION_IF_NULL(iter_timer_);
 
     // 1.Set the timeout callback for the timer.
     iter_timer_->SetTimeOutCallBack([this, timeout_cb](bool is_iteration_valid, const std::string &) -> void {
@@ -63,6 +69,7 @@ void Round::Initialize(const std::shared_ptr<core::CommunicatorBase> &communicat
 
     // 2.Stopping timer callback which will be set to the round kernel.
     stop_timer_cb_ = [&](void) -> void {
+      MS_ERROR_IF_NULL_WO_RET_VAL(iter_timer_);
       MS_LOG(INFO) << "Round " << name_ << " kernel stops its timer.";
       iter_timer_->Stop();
     };
@@ -90,10 +97,22 @@ bool Round::ReInitForScaling(uint32_t server_num) {
                                                            {first_count_handler, last_count_handler});
   }
 
-  if (kernel_ == nullptr) {
-    MS_LOG(WARNING) << "Reinitializing for round " << name_ << " failed: round kernel is nullptr.";
-    return false;
+  MS_ERROR_IF_NULL_W_RET_VAL(kernel_, false);
+  kernel_->InitKernel(threshold_count_);
+  return true;
+}
+
+bool Round::ReInitForUpdatingHyperParams(size_t updated_threshold_count, size_t updated_time_window) {
+  time_window_ = updated_time_window;
+  threshold_count_ = updated_threshold_count;
+  if (check_count_) {
+    auto first_count_handler = std::bind(&Round::OnFirstCountEvent, this, std::placeholders::_1);
+    auto last_count_handler = std::bind(&Round::OnLastCountEvent, this, std::placeholders::_1);
+    DistributedCountService::GetInstance().RegisterCounter(name_, threshold_count_,
+                                                           {first_count_handler, last_count_handler});
   }
+
+  MS_ERROR_IF_NULL_W_RET_VAL(kernel_, false);
   kernel_->InitKernel(threshold_count_);
   return true;
 }
@@ -106,43 +125,56 @@ void Round::BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel) 
   return;
 }
 
-void Round::LaunchRoundKernel(const std::shared_ptr<core::MessageHandler> &message) {
-  if (message == nullptr) {
-    MS_LOG(ERROR) << "Message is nullptr.";
+void Round::LaunchRoundKernel(const std::shared_ptr<ps::core::MessageHandler> &message) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(kernel_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_);
+
+  std::string reason = "";
+  if (!IsServerAvailable(&reason)) {
+    if (!communicator_->SendResponse(reason.c_str(), reason.size(), message)) {
+      MS_LOG(ERROR) << "Sending response failed.";
+      return;
+    }
     return;
   }
 
-  // If the server is still in the process of scaling, refuse the request.
-  if (Server::GetInstance().IsSafeMode()) {
-    MS_LOG(WARNING) << "The cluster is still in process of scaling, please retry " << name_ << " later.";
-    std::string reason = "The cluster is in safemode.";
-    communicator_->SendResponse(reason.c_str(), reason.size(), message);
-    return;
-  }
-
+  Iteration::GetInstance().running_round_num_++;
   AddressPtr input = std::make_shared<Address>();
   AddressPtr output = std::make_shared<Address>();
+  MS_ERROR_IF_NULL_WO_RET_VAL(input);
+  MS_ERROR_IF_NULL_WO_RET_VAL(output);
   input->addr = message->data();
   input->size = message->len();
   bool ret = kernel_->Launch({input}, {}, {output});
   if (output->size == 0) {
-    std::string reason = "The output of the round " + name_ + " is empty.";
+    reason = "The output of the round " + name_ + " is empty.";
     MS_LOG(WARNING) << reason;
-    communicator_->SendResponse(reason.c_str(), reason.size(), message);
+    if (!communicator_->SendResponse(reason.c_str(), reason.size(), message)) {
+      MS_LOG(ERROR) << "Sending response failed.";
+      return;
+    }
     return;
   }
-  communicator_->SendResponse(output->addr, output->size, message);
+  if (!communicator_->SendResponse(output->addr, output->size, message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
   kernel_->Release(output);
 
   // Must send response back no matter what value Launch method returns.
   if (!ret) {
-    std::string reason = "Launching round kernel of round " + name_ + " failed.";
-    Iteration::GetInstance().MoveToNextIteration(false, reason);
+    reason = "Launching round kernel of round " + name_ + " failed.";
+    Iteration::GetInstance().NotifyNext(false, reason);
   }
+  Iteration::GetInstance().running_round_num_--;
   return;
 }
 
-void Round::Reset() { kernel_->Reset(); }
+void Round::Reset() {
+  MS_ERROR_IF_NULL_WO_RET_VAL(kernel_);
+  (void)kernel_->Reset();
+}
 
 const std::string &Round::name() const { return name_; }
 
@@ -152,10 +184,12 @@ bool Round::check_timeout() const { return check_timeout_; }
 
 size_t Round::time_window() const { return time_window_; }
 
-void Round::OnFirstCountEvent(const std::shared_ptr<core::MessageHandler> &message) {
+void Round::OnFirstCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(kernel_);
   MS_LOG(INFO) << "Round " << name_ << " first count event is triggered.";
   // The timer starts only after the first count event is triggered by DistributedCountService.
   if (check_timeout_) {
+    MS_ERROR_IF_NULL_WO_RET_VAL(iter_timer_);
     iter_timer_->Start(std::chrono::milliseconds(time_window_));
   }
 
@@ -164,10 +198,12 @@ void Round::OnFirstCountEvent(const std::shared_ptr<core::MessageHandler> &messa
   return;
 }
 
-void Round::OnLastCountEvent(const std::shared_ptr<core::MessageHandler> &message) {
+void Round::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(kernel_);
   MS_LOG(INFO) << "Round " << name_ << " last count event is triggered.";
   // Same as the first count event, the timer must be stopped by DistributedCountService.
   if (check_timeout_) {
+    MS_ERROR_IF_NULL_WO_RET_VAL(iter_timer_);
     iter_timer_->Stop();
   }
 
@@ -175,6 +211,30 @@ void Round::OnLastCountEvent(const std::shared_ptr<core::MessageHandler> &messag
   kernel_->OnLastCountEvent(message);
   return;
 }
+
+bool Round::IsServerAvailable(std::string *reason) {
+  MS_ERROR_IF_NULL_W_RET_VAL(reason, false);
+  // After one instance is completed, the model should be accessed by clients.
+  if (Iteration::GetInstance().instance_state() == InstanceState::kFinish && name_ == "getModel") {
+    return true;
+  }
+
+  // If the server state is Disable or Finish, refuse the request.
+  if (Iteration::GetInstance().instance_state() == InstanceState::kDisable ||
+      Iteration::GetInstance().instance_state() == InstanceState::kFinish) {
+    MS_LOG(WARNING) << "The server's training job is disabled or finished, please retry " + name_ + " later.";
+    *reason = ps::kJobNotAvailable;
+    return false;
+  }
+
+  // If the server is still in the process of scaling, reject the request.
+  if (Server::GetInstance().IsSafeMode()) {
+    MS_LOG(WARNING) << "The cluster is still in process of scaling, please retry " << name_ << " later.";
+    *reason = ps::kClusterSafeMode;
+    return false;
+  }
+  return true;
+}
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PS_SERVER_SERVER_H_
-#define MINDSPORE_CCSRC_PS_SERVER_SERVER_H_
+#ifndef MINDSPORE_CCSRC_FL_SERVER_SERVER_H_
+#define MINDSPORE_CCSRC_FL_SERVER_SERVER_H_
 
 #include <memory>
 #include <string>
@@ -23,16 +23,20 @@
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/tcp_communicator.h"
 #include "ps/core/communicator/task_executor.h"
+#include "ps/core/file_configuration.h"
 #include "fl/server/common.h"
 #include "fl/server/executor.h"
 #include "fl/server/iteration.h"
 #ifdef ENABLE_ARMOUR
-#include "armour/cipher/cipher_init.h"
+#include "fl/armour/cipher/cipher_init.h"
 #endif
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
+// The sleeping time of the server thread before the networking is completed.
+constexpr uint32_t kServerSleepTimeForNetworking = 1000;
+
 // Class Server is the entrance of MindSpore's parameter server training mode and federated learning.
 class Server {
  public:
@@ -51,7 +55,10 @@ class Server {
 
   void SwitchToSafeMode();
   void CancelSafeMode();
-  bool IsSafeMode();
+  bool IsSafeMode() const;
+
+  // Whether the training job of the server is enabled.
+  InstanceState instance_state() const;
 
  private:
   Server()
@@ -69,13 +76,24 @@ class Server {
         scheduler_ip_(""),
         scheduler_port_(0),
         server_num_(0),
-        worker_num_(0) {}
+        worker_num_(0),
+        fl_server_port_(0),
+        cipher_initial_client_cnt_(0),
+        cipher_exchange_secrets_cnt_(0),
+        cipher_share_secrets_cnt_(0),
+        cipher_get_clientlist_cnt_(0),
+        cipher_reconstruct_secrets_up_cnt_(0),
+        cipher_reconstruct_secrets_down_cnt_(0),
+        cipher_time_window_(0) {}
   ~Server() = default;
   Server(const Server &) = delete;
   Server &operator=(const Server &) = delete;
 
   // Load variables which is set by ps_context.
   void InitServerContext();
+
+  // Try to recover server config from persistent storage.
+  void Recovery();
 
   // Initialize the server cluster, server node and communicators.
   void InitCluster();
@@ -90,7 +108,10 @@ class Server {
   void RegisterCommCallbacks();
 
   // Register cluster exception callbacks. This method is called in RegisterCommCallbacks.
-  void RegisterExceptionEventCallback(const std::shared_ptr<core::TcpCommunicator> &communicator);
+  void RegisterExceptionEventCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator);
+
+  // Register message callbacks. These messages are mainly from scheduler.
+  void RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator);
 
   // Initialize executor according to the server mode.
   void InitExecutor();
@@ -100,6 +121,8 @@ class Server {
 
   // Create round kernels and bind these kernels with corresponding Round.
   void RegisterRoundKernel();
+
+  void InitMetrics();
 
   // The communicators should be started after all initializations are completed.
   void StartCommunicator();
@@ -112,12 +135,22 @@ class Server {
   void ProcessAfterScalingOut();
   void ProcessAfterScalingIn();
 
+  // Handlers for enableFLS/disableFLS requests from the scheduler.
+  void HandleEnableServerRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
+  void HandleDisableServerRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
+
+  // Finish current instance and start a new one. FLPlan could be changed in this method.
+  void HandleNewInstanceRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
+
+  // Query current instance information.
+  void HandleQueryInstanceRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
+
   // The server node is initialized in Server.
-  std::shared_ptr<core::ServerNode> server_node_;
+  std::shared_ptr<ps::core::ServerNode> server_node_;
 
   // The task executor of the communicators. This helps server to handle network message concurrently. The tasks
   // submitted to this task executor is asynchronous.
-  std::shared_ptr<core::TaskExecutor> task_executor_;
+  std::shared_ptr<ps::core::TaskExecutor> task_executor_;
 
   // Which protocol should communicators use.
   bool use_tcp_;
@@ -136,12 +169,12 @@ class Server {
 
   // Server need a tcp communicator to communicate with other servers for counting, metadata storing, collective
   // operations, etc.
-  std::shared_ptr<core::CommunicatorBase> communicator_with_server_;
+  std::shared_ptr<ps::core::CommunicatorBase> communicator_with_server_;
 
   // The communication with workers(including mobile devices), has multiple protocol types: HTTP and TCP.
   // In some cases, both types should be supported in one distributed training job. So here we may have multiple
   // communicators.
-  std::vector<std::shared_ptr<core::CommunicatorBase>> communicators_with_worker_;
+  std::vector<std::shared_ptr<ps::core::CommunicatorBase>> communicators_with_worker_;
 
   // Mutex for scaling operations. We must wait server's initialization done before handle scaling events.
   std::mutex scaling_mtx_;
@@ -162,19 +195,15 @@ class Server {
   uint32_t server_num_;
   uint32_t worker_num_;
   uint16_t fl_server_port_;
-  size_t start_fl_job_cnt_;
-  size_t update_model_cnt_;
   size_t cipher_initial_client_cnt_;
   size_t cipher_exchange_secrets_cnt_;
   size_t cipher_share_secrets_cnt_;
   size_t cipher_get_clientlist_cnt_;
   size_t cipher_reconstruct_secrets_up_cnt_;
   size_t cipher_reconstruct_secrets_down_cnt_;
-
-  float percent_for_update_model_;
-  float percent_for_get_model_;
+  uint64_t cipher_time_window_;
 };
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PS_SERVER_SERVER_H_
+#endif  // MINDSPORE_CCSRC_FL_SERVER_SERVER_H_

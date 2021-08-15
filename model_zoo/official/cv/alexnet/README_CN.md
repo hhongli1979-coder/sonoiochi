@@ -3,27 +3,27 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [AlexNet描述](#alexnet描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-    - [训练过程](#训练过程)
-        - [训练](#训练)
-    - [评估过程](#评估过程)
-        - [评估](#评估)
+    - [AlexNet描述](#alexnet描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+        - [训练过程](#训练过程)
+            - [训练](#训练)
+        - [评估过程](#评估过程)
+            - [评估](#评估)
     - [推理过程](#推理过程)
-        - [导出MindIR](#导出MindIR)
-        - [在Ascend310执行推理](#在Ascend310执行推理)
+        - [导出MindIR](#导出mindir)
+        - [在Ascend310执行推理](#在ascend310执行推理)
         - [结果](#结果)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [评估性能](#评估性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [评估性能](#评估性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -61,8 +61,8 @@ AlexNet由5个卷积层和3个全连接层组成。多个卷积核用于提取�
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -70,9 +70,9 @@ AlexNet由5个卷积层和3个全连接层组成。多个卷积核用于提取�
 
 ```python
 # 进入脚本目录，训练AlexNet
-sh run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]
+bash run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]
 # 进入脚本目录，评估AlexNet
-sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
+bash run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
 ```
 
 - 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
@@ -216,7 +216,7 @@ train.py和config.py中主要参数如下：
   ```bash
   python train.py --config_path default_config.yaml --data_path cifar-10-batches-bin --ckpt_path ckpt > log 2>&1 &
   # 或进入脚本目录，执行脚本
-  sh run_standalone_train_ascend.sh cifar-10-batches-bin ckpt
+  bash run_standalone_train_ascend.sh cifar-10-batches-bin ckpt
   ```
 
   经过训练后，损失值如下：
@@ -238,7 +238,7 @@ train.py和config.py中主要参数如下：
   ```bash
   python train.py --config_path default_config.yaml --device_target "GPU" --data_path cifar-10-batches-bin --ckpt_path ckpt > log 2>&1 &
   # 或进入脚本目录，执行脚本
-  sh run_standalone_train_for_gpu.sh cifar-10-batches-bin ckpt
+  bash run_standalone_train_for_gpu.sh cifar-10-batches-bin ckpt
   ```
 
   经过训练后，损失值如下：
@@ -263,7 +263,7 @@ train.py和config.py中主要参数如下：
   ```bash
   python eval.py --config_path default_config.yaml --data_path cifar-10-verify-bin --ckpt_path ckpt/checkpoint_alexnet-1_1562.ckpt > eval_log.txt 2>&1 &
   #或进入脚本目录，执行脚本
-  sh run_standalone_eval_ascend.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-1_1562.ckpt
+  bash run_standalone_eval_ascend.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-1_1562.ckpt
   ```
 
   可通过"eval_log”文件查看结果。测试数据集的准确率如下：
@@ -278,7 +278,7 @@ train.py和config.py中主要参数如下：
   ```bash
   python eval.py --config_path default_config.yaml --device_target "GPU" --data_path cifar-10-verify-bin --ckpt_path ckpt/checkpoint_alexnet-30_1562.ckpt > eval_log 2>&1 &
   #或进入脚本目录，执行脚本
-  sh run_standalone_eval_for_gpu.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-30_1562.ckpt
+  bash run_standalone_eval_for_gpu.sh cifar-10-verify-bin ckpt/checkpoint_alexnet-30_1562.ckpt
   ```
 
   可通过"eval_log”文件查看结果。测试数据集的准确率如下：
@@ -332,16 +332,16 @@ bash run_infer_310.sh [MINDIR_PATH] [DATASET_NAME] [DATASET_PATH] [NEED_PREPROCE
 | 参数 | Ascend | GPU |
 | -------------------------- | ------------------------------------------------------------| -------------------------------------------------|
 | 资源 | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 | NV SMX2 V100-32G |
-| 上传日期 | 2020-09-06 | 2020-09-17 |
-| MindSpore版本 | 0.5.0-beta | 0.7.0-beta |
+| 上传日期 | 2021-07-05 | 2020-09-17 |
+| MindSpore版本 | 1.2.1 | 1.2.1 |
 | 数据集 | CIFAR-10 | CIFAR-10 |
 | 训练参数 | epoch=30, step=1562, batch_size=32, lr=0.002 | epoch=30, step=1562, batch_size=32, lr=0.002 |
 | 优化器 | 动量 | 动量 |
 | 损失函数 | Softmax交叉熵 | Softmax交叉熵 |
 | 输出 | 概率 | 概率 | 概率 |
 | 损失 | 0.0016 | 0.01 |
-| 速度 | 21毫秒/步 | 16.8毫秒/步 |
-| 总时间 | 17分钟 | 14分钟|
+| 速度 | 7毫秒/步 | 16.8毫秒/步 |
+| 总时间 | 6分钟 | 14分钟|
 | 微调检查点 | 445M （.ckpt文件） | 445M （.ckpt文件） |
 | 脚本 | [AlexNet脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/alexnet) | [AlexNet脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/alexnet) |
 

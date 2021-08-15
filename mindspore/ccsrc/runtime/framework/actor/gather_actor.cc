@@ -37,15 +37,15 @@ void GatherActor::Init() {
     }
 
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    output_data_.emplace_back(data.get());
-    output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(std::move(data));
+    (void)output_data_.emplace_back(data.get());
+    (void)output_data_by_output_index_[IntToSize(data_arrow->from_output_index_)].emplace_back(std::move(data));
   }
 }
 
-size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
+size_t GatherActor::FetchDataNodePosition(const KernelWithIndex &data_node) const {
   const auto &iter = find(data_nodes_.begin(), data_nodes_.end(), data_node);
   if (iter == data_nodes_.end()) {
-    MS_LOG(EXCEPTION) << "Data node: " << AnfAlgo::GetNodeDebugString(data_node)
+    MS_LOG(EXCEPTION) << "Data node: " << AnfAlgo::GetNodeDebugString(data_node.first) << " index:" << data_node.second
                       << " is not exist in gather actor:" << GetAID();
   }
   return iter - data_nodes_.begin();
@@ -66,7 +66,7 @@ void GatherActor::RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTe
 void GatherActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
-  input_op_controls_[sequential_num].emplace_back(input_control);
+  (void)input_op_controls_[sequential_num].emplace_back(input_control);
 
   if (CheckLaunchCondition(context)) {
     FetchInputDeviceTensor(context);
@@ -75,7 +75,7 @@ void GatherActor::RunOpControl(AID *input_control, OpContext<DeviceTensor> *cont
   }
 }
 
-void GatherActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context) {
+void GatherActor::CollectBranchId(const int branch_id, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_branch_ids_[sequential_num] = branch_id;
@@ -97,7 +97,7 @@ void GatherActor::FetchBackendInputNode(const FuncGraphPtr &func_graph, const Co
   }
 }
 
-void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
+void GatherActor::SendOutput(OpContext<DeviceTensor> *const context) const {
   MS_EXCEPTION_IF_NULL(context);
   // Must be the execution order: send branch id --> send result --> send data --> send control, avoid the illegal
   // timing problem.
@@ -113,8 +113,8 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   // 2.Send output result.
   for (const auto &result_arrow : output_result_arrows_) {
     MS_EXCEPTION_IF_NULL(result_arrow);
-    size_t from_index = result_arrow->from_output_index_;
-    const auto &front_node = data_nodes_[from_index];
+    size_t from_index = IntToSize(result_arrow->from_output_index_);
+    const auto &front_node = data_nodes_[from_index].first;
     for (const auto &backend_node : front_to_backend_parameter_.at(front_node)) {
       if (AnfAlgo::GetMutableOutputAddr(backend_node.first, backend_node.second, false).get() ==
           input_device_tensors_[from_index]) {
@@ -138,7 +138,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *context) const {
   }
 }
 
-void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
+void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   auto data_iter = input_data_.find(context->sequential_num_);
   if (data_iter != input_data_.end()) {
@@ -175,7 +175,7 @@ void GatherActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *context) {
   }
 }
 
-bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
+bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *const context) const {
   MS_EXCEPTION_IF_NULL(context);
 
   // Fetch input data.
@@ -214,7 +214,7 @@ bool GatherActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   return true;
 }
 
-void GatherActor::EraseInput(OpContext<DeviceTensor> *context) {
+void GatherActor::EraseInput(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
   // Erase input data.

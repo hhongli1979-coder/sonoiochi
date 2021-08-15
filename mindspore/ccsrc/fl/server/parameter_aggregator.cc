@@ -23,7 +23,7 @@
 #include <algorithm>
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 bool ParameterAggregator::Init(const CNodePtr &cnode, size_t threshold_count) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -49,7 +49,25 @@ bool ParameterAggregator::Init(const CNodePtr &cnode, size_t threshold_count) {
 
 bool ParameterAggregator::ReInitForScaling() {
   auto result = std::find_if(aggregation_kernel_parameters_.begin(), aggregation_kernel_parameters_.end(),
-                             [](auto aggregation_kernel) { return !aggregation_kernel.first->ReInitForScaling(); });
+                             [](auto aggregation_kernel) {
+                               MS_ERROR_IF_NULL_W_RET_VAL(aggregation_kernel.first, true);
+                               return !aggregation_kernel.first->ReInitForScaling();
+                             });
+  if (result != aggregation_kernel_parameters_.end()) {
+    MS_LOG(ERROR) << "Reinitializing aggregation kernel after scaling failed";
+    return false;
+  }
+  return true;
+}
+
+bool ParameterAggregator::ReInitForUpdatingHyperParams(size_t aggr_threshold) {
+  required_push_count_ = aggr_threshold;
+  required_pull_count_ = aggr_threshold;
+  auto result = std::find_if(aggregation_kernel_parameters_.begin(), aggregation_kernel_parameters_.end(),
+                             [aggr_threshold](auto aggregation_kernel) {
+                               MS_ERROR_IF_NULL_W_RET_VAL(aggregation_kernel.first, true);
+                               return !aggregation_kernel.first->ReInitForUpdatingHyperParams(aggr_threshold);
+                             });
   if (result != aggregation_kernel_parameters_.end()) {
     MS_LOG(ERROR) << "Reinitializing aggregation kernel after scaling failed";
     return false;
@@ -65,6 +83,9 @@ bool ParameterAggregator::UpdateData(const std::map<std::string, Address> &new_d
       continue;
     }
 
+    MS_ERROR_IF_NULL_W_RET_VAL(name_to_addr[name], false);
+    MS_ERROR_IF_NULL_W_RET_VAL(name_to_addr[name]->addr, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(data.second.addr, false);
     MS_LOG(DEBUG) << "Update data for " << name << ". Destination size: " << name_to_addr[name]->size
                   << ". Source size: " << data.second.size;
     int ret = memcpy_s(name_to_addr[name]->addr, name_to_addr[name]->size, data.second.addr, data.second.size);
@@ -80,8 +101,7 @@ bool ParameterAggregator::LaunchAggregators() {
   for (auto &aggregator_with_params : aggregation_kernel_parameters_) {
     KernelParams &params = aggregator_with_params.second;
     std::shared_ptr<kernel::AggregationKernel> aggr_kernel = aggregator_with_params.first;
-    RETURN_IF_NULL(aggr_kernel, false);
-
+    MS_ERROR_IF_NULL_W_RET_VAL(aggr_kernel, false);
     bool ret = aggr_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {
       MS_LOG(ERROR) << "Launching aggregation kernel " << typeid(aggr_kernel.get()).name() << " failed.";
@@ -95,8 +115,7 @@ bool ParameterAggregator::LaunchOptimizers() {
   for (auto &optimizer_with_params : optimizer_kernel_parameters_) {
     KernelParams &params = optimizer_with_params.second;
     std::shared_ptr<kernel::OptimizerKernel> optimizer_kernel = optimizer_with_params.first;
-    RETURN_IF_NULL(optimizer_kernel, false);
-
+    MS_ERROR_IF_NULL_W_RET_VAL(optimizer_kernel, false);
     bool ret = optimizer_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {
       MS_LOG(ERROR) << "Launching optimizer kernel " << typeid(optimizer_kernel.get()).name() << " failed.";
@@ -158,7 +177,7 @@ bool ParameterAggregator::IsAggregationDone() const {
   // Only consider aggregation done after each aggregation kernel is done.
   for (auto &aggregator_with_params : aggregation_kernel_parameters_) {
     std::shared_ptr<kernel::AggregationKernel> aggr_kernel = aggregator_with_params.first;
-    RETURN_IF_NULL(aggr_kernel, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(aggr_kernel, false);
     if (!aggr_kernel->IsAggregationDone()) {
       return false;
     }
@@ -170,8 +189,14 @@ bool ParameterAggregator::IsOptimizingDone() const { return optimizing_done_; }
 
 bool ParameterAggregator::IsPullingDone() const { return pulling_done_; }
 
+bool ParameterAggregator::requires_aggr() const { return requires_aggr_; }
+
 bool ParameterAggregator::InitAggregationKernels(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
+  if (!JudgeRequiresAggr(cnode)) {
+    MS_LOG(WARNING) << "Aggregation for weight for kernel " << AnfAlgo::GetCNodeName(cnode) << " is not required.";
+  }
+
   std::vector<std::string> aggr_kernel_names = SelectAggregationAlgorithm(cnode);
   for (const std::string &name : aggr_kernel_names) {
     auto aggr_kernel = kernel::AggregationKernelFactory::GetInstance().Create(name, cnode);
@@ -199,8 +224,8 @@ bool ParameterAggregator::InitAggregationKernels(const CNodePtr &cnode) {
 }
 
 bool ParameterAggregator::InitOptimizerKernels(const CNodePtr &cnode) {
-  if (PSContext::instance()->server_mode() == kServerModeFL ||
-      PSContext::instance()->server_mode() == kServerModeHybrid) {
+  if (ps::PSContext::instance()->server_mode() == ps::kServerModeFL ||
+      ps::PSContext::instance()->server_mode() == ps::kServerModeHybrid) {
     MS_LOG(DEBUG) << "Federated learning mode doesn't need optimizer kernel.";
     return true;
   }
@@ -230,9 +255,10 @@ bool ParameterAggregator::InitOptimizerKernels(const CNodePtr &cnode) {
 template <typename K>
 bool ParameterAggregator::AssignMemory(K server_kernel, const CNodePtr &cnode,
                                        const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                                       std::shared_ptr<MemoryRegister> memory_register) {
+                                       const std::shared_ptr<MemoryRegister> &memory_register) {
   MS_EXCEPTION_IF_NULL(server_kernel);
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(memory_register);
 
   const std::vector<std::string> &input_names = server_kernel->input_names();
   const std::vector<size_t> &input_size_list = server_kernel->GetInputSizeList();
@@ -274,75 +300,99 @@ bool ParameterAggregator::AssignMemory(K server_kernel, const CNodePtr &cnode,
   return true;
 }
 
-bool ParameterAggregator::GenerateAggregationKernelParams(const std::shared_ptr<kernel::AggregationKernel> aggr_kernel,
-                                                          const std::shared_ptr<MemoryRegister> memory_register) {
-  RETURN_IF_NULL(aggr_kernel, false);
-  RETURN_IF_NULL(memory_register, false);
+bool ParameterAggregator::GenerateAggregationKernelParams(const std::shared_ptr<kernel::AggregationKernel> &aggr_kernel,
+                                                          const std::shared_ptr<MemoryRegister> &memory_register) {
+  MS_ERROR_IF_NULL_W_RET_VAL(aggr_kernel, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register, false);
   KernelParams aggr_params = {};
 
   const std::vector<std::string> &input_names = aggr_kernel->input_names();
-  std::transform(input_names.begin(), input_names.end(), std::back_inserter(aggr_params.inputs),
-                 [&](const std::string &name) { return memory_register->addresses()[name]; });
+  (void)std::transform(input_names.begin(), input_names.end(), std::back_inserter(aggr_params.inputs),
+                       [&](const std::string &name) { return memory_register->addresses()[name]; });
 
   const std::vector<std::string> &workspace_names = aggr_kernel->workspace_names();
-  std::transform(workspace_names.begin(), workspace_names.end(), std::back_inserter(aggr_params.workspace),
-                 [&](const std::string &name) { return memory_register->addresses()[name]; });
+  (void)std::transform(workspace_names.begin(), workspace_names.end(), std::back_inserter(aggr_params.workspace),
+                       [&](const std::string &name) { return memory_register->addresses()[name]; });
 
   const std::vector<std::string> &output_names = aggr_kernel->output_names();
-  std::transform(output_names.begin(), output_names.end(), std::back_inserter(aggr_params.outputs),
-                 [&](const std::string &name) { return memory_register->addresses()[name]; });
+  (void)std::transform(output_names.begin(), output_names.end(), std::back_inserter(aggr_params.outputs),
+                       [&](const std::string &name) { return memory_register->addresses()[name]; });
 
   aggr_kernel->SetParameterAddress(aggr_params.inputs, aggr_params.workspace, aggr_params.outputs);
   aggregation_kernel_parameters_.push_back(std::make_pair(aggr_kernel, aggr_params));
   return true;
 }
 
-bool ParameterAggregator::GenerateOptimizerKernelParams(const std::shared_ptr<kernel::OptimizerKernel> optimizer_kernel,
-                                                        const std::shared_ptr<MemoryRegister> memory_register) {
-  RETURN_IF_NULL(optimizer_kernel, false);
-  RETURN_IF_NULL(memory_register, false);
+bool ParameterAggregator::GenerateOptimizerKernelParams(
+  const std::shared_ptr<kernel::OptimizerKernel> &optimizer_kernel,
+  const std::shared_ptr<MemoryRegister> &memory_register) {
+  MS_ERROR_IF_NULL_W_RET_VAL(optimizer_kernel, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register, false);
   KernelParams optimizer_params = {};
 
   const std::vector<std::string> &input_names = optimizer_kernel->input_names();
-  std::transform(input_names.begin(), input_names.end(), std::back_inserter(optimizer_params.inputs),
-                 [&](const std::string &name) { return memory_register->addresses()[name]; });
+  (void)std::transform(input_names.begin(), input_names.end(), std::back_inserter(optimizer_params.inputs),
+                       [&](const std::string &name) { return memory_register->addresses()[name]; });
 
   const std::vector<std::string> &workspace_names = optimizer_kernel->workspace_names();
-  std::transform(workspace_names.begin(), workspace_names.end(), std::back_inserter(optimizer_params.workspace),
-                 [&](const std::string &name) { return memory_register->addresses()[name]; });
+  (void)std::transform(workspace_names.begin(), workspace_names.end(), std::back_inserter(optimizer_params.workspace),
+                       [&](const std::string &name) { return memory_register->addresses()[name]; });
 
   const std::vector<std::string> &output_names = optimizer_kernel->output_names();
-  std::transform(output_names.begin(), output_names.end(), std::back_inserter(optimizer_params.outputs),
-                 [&](const std::string &name) { return memory_register->addresses()[name]; });
+  (void)std::transform(output_names.begin(), output_names.end(), std::back_inserter(optimizer_params.outputs),
+                       [&](const std::string &name) { return memory_register->addresses()[name]; });
 
   optimizer_kernel_parameters_.push_back(std::make_pair(optimizer_kernel, optimizer_params));
   return true;
 }
 
-std::vector<std::string> ParameterAggregator::SelectAggregationAlgorithm(const CNodePtr &cnode) {
+std::vector<std::string> ParameterAggregator::SelectAggregationAlgorithm(const CNodePtr &) {
   std::vector<std::string> aggregation_algorithm = {};
-  if (PSContext::instance()->server_mode() == kServerModeFL ||
-      PSContext::instance()->server_mode() == kServerModeHybrid) {
-    aggregation_algorithm.push_back("FedAvg");
-  } else if (PSContext::instance()->server_mode() == kServerModePS) {
-    aggregation_algorithm.push_back("DenseGradAccum");
+  if (ps::PSContext::instance()->server_mode() == ps::kServerModeFL ||
+      ps::PSContext::instance()->server_mode() == ps::kServerModeHybrid) {
+    (void)aggregation_algorithm.emplace_back("FedAvg");
+  } else if (ps::PSContext::instance()->server_mode() == ps::kServerModePS) {
+    (void)aggregation_algorithm.emplace_back("DenseGradAccum");
   } else {
-    MS_LOG(ERROR) << "Server doesn't support mode " << PSContext::instance()->server_mode();
+    MS_LOG(EXCEPTION) << "Server doesn't support mode " << ps::PSContext::instance()->server_mode();
+    return aggregation_algorithm;
   }
 
   MS_LOG(INFO) << "Aggregation algorithm selection result: " << aggregation_algorithm;
   return aggregation_algorithm;
 }
 
+bool ParameterAggregator::JudgeRequiresAggr(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::string cnode_name = AnfAlgo::GetCNodeName(cnode);
+  if (kNameToIdxMap.count(cnode_name) == 0 || kNameToIdxMap.at(cnode_name).count("inputs") == 0 ||
+      kNameToIdxMap.at(cnode_name).at("inputs").count("weight") == 0) {
+    MS_LOG(EXCEPTION) << "Can't find index info of weight for kernel " << cnode_name;
+    return false;
+  }
+  size_t cnode_weight_idx = kNameToIdxMap.at(cnode_name).at("inputs").at("weight");
+  auto weight_node = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(cnode, cnode_weight_idx), 0).first;
+  MS_EXCEPTION_IF_NULL(weight_node);
+
+  if (!weight_node->isa<Parameter>()) {
+    MS_LOG(EXCEPTION) << weight_node->fullname_with_scope() << " is not a parameter node.";
+    return false;
+  }
+  auto param_info = weight_node->cast<ParameterPtr>()->param_info();
+  MS_EXCEPTION_IF_NULL(param_info);
+  requires_aggr_ = param_info->requires_aggr();
+  return requires_aggr_;
+}
+
 template bool ParameterAggregator::AssignMemory(std::shared_ptr<kernel::OptimizerKernel> server_kernel,
                                                 const CNodePtr &cnode,
                                                 const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                                                std::shared_ptr<MemoryRegister> memory_register);
+                                                const std::shared_ptr<MemoryRegister> &memory_register);
 
 template bool ParameterAggregator::AssignMemory(std::shared_ptr<kernel::AggregationKernel> server_kernel,
                                                 const CNodePtr &cnode,
                                                 const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
-                                                std::shared_ptr<MemoryRegister> memory_register);
+                                                const std::shared_ptr<MemoryRegister> &memory_register);
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

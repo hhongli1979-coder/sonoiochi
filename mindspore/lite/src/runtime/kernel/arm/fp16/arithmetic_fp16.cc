@@ -21,6 +21,7 @@
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 using mindspore::schema::PrimitiveType_AddFusion;
@@ -131,13 +132,13 @@ void ArithmeticFP16CPUKernel::InitRunFunction(int primitive_type) {
 int ArithmeticFP16CPUKernel::ConstTensorBroadCast() {
   int ret;
   if (in_tensors_[0]->data_c() != nullptr) {
-    ret = ConvertFp32TensorToFp16(in_tensors_[0], static_cast<const lite::InnerContext *>(this->context_));
+    ret = ConvertFp32TensorToFp16(in_tensors_[0], static_cast<const lite::InnerContext *>(this->ms_context_));
     if (ret != RET_OK) {
       return ret;
     }
   }
   if (in_tensors_[1]->data_c() != nullptr) {
-    ret = ConvertFp32TensorToFp16(in_tensors_[1], static_cast<const lite::InnerContext *>(this->context_));
+    ret = ConvertFp32TensorToFp16(in_tensors_[1], static_cast<const lite::InnerContext *>(this->ms_context_));
     if (ret != RET_OK) {
       return ret;
     }
@@ -154,11 +155,11 @@ void ArithmeticFP16CPUKernel::TileConstTensor(const void *in_data, void *out_dat
 int ArithmeticFP16CPUKernel::Execute(const void *input0, const void *input1, void *output, int size, bool is_opt) {
   int ret = RET_OK;
   if (is_opt) {
-    CHECK_NULL_RETURN(arithmetic_opt_func_, RET_ERROR);
+    CHECK_NULL_RETURN(arithmetic_opt_func_);
     ret = arithmetic_opt_func_(reinterpret_cast<const float16_t *>(input0), reinterpret_cast<const float16_t *>(input1),
                                reinterpret_cast<float16_t *>(output), size, param_);
   } else {
-    CHECK_NULL_RETURN(arithmetic_func_, RET_ERROR);
+    CHECK_NULL_RETURN(arithmetic_func_);
     ret = arithmetic_func_(reinterpret_cast<const float16_t *>(input0), reinterpret_cast<const float16_t *>(input1),
                            reinterpret_cast<float16_t *>(output), size);
   }
@@ -171,20 +172,23 @@ int ArithmeticFP16CPUKernel::Run() {
     return RET_ERROR;
   }
   if (!input0_broadcast_) {
-    input0_ptr_ = ConvertInputFp32toFp16(in_tensors_.at(0), static_cast<const lite::InnerContext *>(this->context_));
+    input0_ptr_ = ConvertInputFp32toFp16(in_tensors_.at(0), static_cast<const lite::InnerContext *>(this->ms_context_));
   }
   if (!input1_broadcast_) {
-    input1_ptr_ = ConvertInputFp32toFp16(in_tensors_.at(1), static_cast<const lite::InnerContext *>(this->context_));
+    input1_ptr_ = ConvertInputFp32toFp16(in_tensors_.at(1), static_cast<const lite::InnerContext *>(this->ms_context_));
   }
   auto output_tensor = out_tensors_.at(0);
-  output_ptr_ = MallocOutputFp16(output_tensor, static_cast<const lite::InnerContext *>(this->context_));
+  output_ptr_ = MallocOutputFp16(output_tensor, static_cast<const lite::InnerContext *>(this->ms_context_));
   if (input0_ptr_ == nullptr || input1_ptr_ == nullptr || output_ptr_ == nullptr) {
     FreeFp16Buffer();
     return RET_ERROR;
   }
-  auto ret = ParallelLaunch(this->context_, ArithmeticsRun, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, ArithmeticsRun, this, op_parameter_->thread_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ArithmeticsRun failed, ret : " << ret;
+  }
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat32) {
-    Float16ToFloat32(static_cast<float16_t *>(output_ptr_), reinterpret_cast<float *>(output_tensor->MutableData()),
+    Float16ToFloat32(static_cast<float16_t *>(output_ptr_), reinterpret_cast<float *>(output_tensor->data_c()),
                      output_tensor->ElementsNum());
   }
   FreeFp16Buffer();
@@ -193,15 +197,15 @@ int ArithmeticFP16CPUKernel::Run() {
 
 void ArithmeticFP16CPUKernel::FreeFp16Buffer() {
   if (!input0_broadcast_ && in_tensors_.at(0)->data_type() == kNumberTypeFloat32) {
-    context_->allocator->Free(input0_ptr_);
+    ms_context_->allocator->Free(input0_ptr_);
     input0_ptr_ = nullptr;
   }
   if (!input1_broadcast_ && in_tensors_.at(1)->data_type() == kNumberTypeFloat32) {
-    context_->allocator->Free(input1_ptr_);
+    ms_context_->allocator->Free(input1_ptr_);
     input1_ptr_ = nullptr;
   }
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat32) {
-    context_->allocator->Free(output_ptr_);
+    ms_context_->allocator->Free(output_ptr_);
     output_ptr_ = nullptr;
   }
 }

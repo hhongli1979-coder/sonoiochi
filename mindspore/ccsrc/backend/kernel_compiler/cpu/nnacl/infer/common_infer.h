@@ -47,8 +47,11 @@ typedef enum FormatC {
   Format_NC4 = 12,
   Format_NC4HW4 = 13,
   Format_NUM_OF_FORMAT = 14,
+  Format_NCDHW = 15,
+  Format_NWC = 16,
+  Format_NCW = 17,
   Format_MIN = Format_NCHW,
-  Format_MAX = Format_NUM_OF_FORMAT
+  Format_MAX = Format_NCW
 } FormatC;
 
 typedef enum TypeIdC {
@@ -135,6 +138,7 @@ typedef struct vvector {
   size_t size_;      // number of shapes
 } vvector;
 
+#ifdef ENABLE_CONTROL_TENSORLIST
 typedef struct TensorListC {
   bool is_ready_;
   int data_type_;
@@ -147,6 +151,7 @@ typedef struct TensorListC {
   size_t element_shape_size_;
   TensorC *tensors_;
 } TensorListC;
+#endif
 
 typedef struct VectorC {
   int *data_;
@@ -155,9 +160,11 @@ typedef struct VectorC {
   size_t per_malloc_size_;
 } VectorC;
 
+#ifdef ENABLE_CONTROL_TENSORLIST
 int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape);
 int TensorListMergeShape(int *element_shape, size_t *element_shape_size, const int *tmp, size_t tmp_size);
 bool TensorListIsFullyDefined(const int *shape, size_t shape_size);
+#endif
 
 int GetBatch(const TensorC *tensor);
 int GetHeight(const TensorC *tensor);
@@ -181,10 +188,10 @@ int CheckAugmentWithMinSize(const TensorC *const *inputs, size_t inputs_size, Te
                             const OpParameter *parameter, size_t inputs_size_obj, size_t outputs_size_obj);
 void SetDataTypeFormat(TensorC *dst, const TensorC *src);
 
-int SetShapeTensor(TensorC *dst, const TensorC *src);
-int SetShapeArray(TensorC *dst, const int *src, size_t src_size);
-int ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size);
-int ShapePush(int *shape, size_t *shape_size, int value);
+void SetShapeTensor(TensorC *dst, const TensorC *src);
+void SetShapeArray(TensorC *dst, const int *src, size_t src_size);
+void ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size);
+void ShapePush(int *shape, size_t *shape_size, int value);
 int ShapeInsert(int *shape, size_t *shape_size, int index, int value);
 int ShapeErase(int *shape, size_t *shape_size, int index);
 bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t shape1_size);
@@ -199,13 +206,6 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   const OpParameter *parameter);
 
-int VectorCInit(VectorC *vc, size_t per_malloc_size);
-int VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size);
-int VectorCPush(VectorC *vc, int value);
-int VectorCInsert(VectorC *vc, int index, int value);
-void VectorCErase(VectorC *vc, int index);
-bool VectorCEqual(const VectorC *vc1, const VectorC *vc2);
-void VectorCFree(VectorC *vc);
 bool InferFlag(const TensorC *const *inputs, size_t inputs_size);
 
 #ifdef __cplusplus

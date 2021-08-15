@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 
 __all__ = ['Optimizer', 'opt_init_args_register']
+
 
 def opt_init_args_register(fn):
     """Register optimizer init args."""
@@ -122,7 +123,7 @@ class Optimizer(Cell):
         ValueError: If `learning_rate` is a Tensor, but the dimension of tensor is greater than 1.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
     """
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
@@ -217,7 +218,7 @@ class Optimizer(Cell):
         else:
             self.use_parallel = False
         if self.use_parallel:
-            if self.cls_name not in ["Lamb", "AdamWeightDecay"]:
+            if self.cls_name not in ["Lamb", "AdamWeightDecay", "AdaFactor"]:
                 raise RuntimeError("Parallel optimizer does not support optimizer {}".format(self.cls_name))
             self.dev_num = _get_device_num()
             if self.dev_num > self.param_length:
@@ -247,20 +248,23 @@ class Optimizer(Cell):
     def target(self):
         """
         The method is used to determine whether the parameter is updated on host or device. The input type is str
-        and can only be 'CPU', 'Ascend' or 'GPU'."""
+        and can only be 'CPU', 'Ascend' or 'GPU'.
+        """
         return self._target
 
     @target.setter
     def target(self, value):
         """
         If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-        optimizer operation."""
+        optimizer operation.
+        """
         raise NotImplementedError
 
     def _set_base_target(self, value):
         """
         If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-        optimizer operation."""
+        optimizer operation.
+        """
         if not isinstance(value, str):
             raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
 
@@ -268,10 +272,13 @@ class Optimizer(Cell):
             raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
 
         if self._target == "CPU" and value in ('Ascend', 'GPU'):
-            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
+            raise ValueError("In the CPU environment, target cannot be set to 'GPU' or 'Ascend'.")
 
         if self._target == "Ascend" and value == 'GPU':
             raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
+
+        if self._target == "GPU" and value == 'Ascend':
+            raise ValueError("In the GPU environment, target cannot be set to 'Ascend'.")
 
         self._is_device = (value != 'CPU')
         self._target = value
@@ -376,7 +383,7 @@ class Optimizer(Cell):
                                  f"but got {learning_rate.ndim}.")
             if learning_rate.ndim == 1 and learning_rate.size < 2:
                 logger.warning("If use `Tensor` type dynamic learning rate, please make sure that the number"
-                               "of elements in the tensor passed is greater than 1.")
+                               "of elements in the tensor is greater than 1.")
             return learning_rate
         if isinstance(learning_rate, LearningRateSchedule):
             return learning_rate
@@ -499,7 +506,8 @@ class Optimizer(Cell):
             for param in group_param['params']:
                 validator.check_value_type("parameter", param, [Parameter], self.cls_name)
                 if param.name in params_store:
-                    raise RuntimeError(f"The {param.name} parameter has appeared in parameter groups.")
+                    raise RuntimeError(f"The {param.name} parameter already exists in parameter groups, "
+                                       f"duplicate parameters are not supported.")
 
                 params_store.append(param.name)
                 self.group_lr.append(lr)
@@ -763,7 +771,7 @@ class _IteratorLearningRate(LearningRateSchedule):
         super(_IteratorLearningRate, self).__init__()
         if isinstance(learning_rate, Tensor):
             if learning_rate.ndim != 1:
-                raise ValueError("The dim of `Tensor` type dynamic learning rate should be a 1,"
+                raise ValueError("The dim of `Tensor` type dynamic learning rate should be 1, "
                                  f"but got {learning_rate.ndim}.")
         else:
             raise TypeError("Learning rate should be Tensor.")

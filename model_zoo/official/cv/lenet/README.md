@@ -1,26 +1,28 @@
 # Contents
 
-- [LeNet Description](#lenet-description)
-- [Model Architecture](#model-architecture)
-- [Dataset](#dataset)
-- [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
+- [Contents](#contents)
+    - [LeNet Description](#lenet-description)
+    - [Model Architecture](#model-architecture)
+    - [Dataset](#dataset)
+    - [Environment Requirements](#environment-requirements)
+    - [Quick Start](#quick-start)
+    - [Script Description](#script-description)
+        - [Script and Sample Code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
-        - [Training](#training)  
+        - [Training](#training)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
-     - [Inference Process](#inference-process)
+    - [Inference Process](#inference-process)
         - [Export MindIR](#export-mindir)
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
-- [Model Description](#model-description)
-    - [Performance](#performance)  
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#inference-performance)
-- [ModelZoo Homepage](#modelzoo-homepage)
+    - [Model Description](#model-description)
+        - [Performance](#performance)
+            - [Evaluation Performance](#evaluation-performance)
+            - [Inference Performance](#inference-performance)
+    - [Description of Random Situation](#description-of-random-situation)
+    - [ModelZoo Homepage](#modelzoo-homepage)
 
 ## [LeNet Description](#contents)
 
@@ -64,8 +66,8 @@ Dataset used: [MNIST](<http://yann.lecun.com/exdb/mnist/>)
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## [Quick Start](#contents)
 
@@ -73,9 +75,9 @@ After installing MindSpore via the official website, you can start training and 
 
 ```python
 # enter script dir, train LeNet
-sh run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]  
+bash run_standalone_train_ascend.sh [DATA_PATH] [CKPT_SAVE_PATH]  
 # enter script dir, evaluate LeNet
-sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
+bash run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
 ```
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -86,13 +88,12 @@ sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
     #       a. Set "enable_modelarts=True" on default_config.yaml file.
     #          Set "distribute=True" on default_config.yaml file.
     #          Set "data_path='/cache/data'" on default_config.yaml file.
-    #          Set "ckpt_path='/cache/data'" on default_config.yaml file.
+    #          Set "ckpt_path='/cache/train'" on default_config.yaml file.
     #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
     #          Set other parameters on default_config.yaml file you need.
     #       b. Add "enable_modelarts=True" on the website UI interface.
-    #          Add "need_modelarts_dataset_unzip=True" on the website UI interface.
     #          Add "data_path='/cache/data'" on the website UI interface.
-    #          Add "ckpt_path='/cache/data'" on the website UI interface.
+    #          Add "ckpt_path='/cache/train'" on the website UI interface.
     #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
     #          Add other parameters on the website UI interface.
     # (2) Prepare model code.
@@ -107,12 +108,12 @@ sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
     # (1) Perform a or b.
     #       a. Set "enable_modelarts=True" on default_config.yaml file.
     #          Set "data_path='/cache/data'" on default_config.yaml file.
-    #          Set "ckpt_path='/cache/data'" on default_config.yaml file.
+    #          Set "ckpt_path='/cache/train/'" on default_config.yaml file.
     #          (optional)Set "checkpoint_url='s3://dir_to_your_pretrained/'" on default_config.yaml file.
     #          Set other parameters on default_config.yaml file you need.
     #       b. Add "enable_modelarts=True" on the website UI interface.
     #          Add "data_path='/cache/data'" on the website UI interface.
-    #          Add "ckpt_path='/cache/data'" on the website UI interface.
+    #          Add "ckpt_path='/cache/train/'" on the website UI interface.
     #          (optional)Add "checkpoint_url='s3://dir_to_your_pretrained/'" on the website UI interface.
     #          Add other parameters on the website UI interface.
     # (2) Prepare model code.
@@ -128,12 +129,12 @@ sh run_standalone_eval_ascend.sh [DATA_PATH] [CKPT_NAME]
     #       a. Set "enable_modelarts=True" on default_config.yaml file.
     #          Set "data_path='/cache/data'" on default_config.yaml file.
     #          Set "checkpoint_url='s3://dir_to_your_trained_model/'" on base_config.yaml file.
-    #          Set "ckpt_file='/cache/data/checkpoint_lenet-10_1875.ckpt'" on default_config.yaml file.
+    #          Set "ckpt_file='/cache/train/checkpoint_lenet-10_1875.ckpt'" on default_config.yaml file.
     #          Set other parameters on default_config.yaml file you need.
     #       b. Add "enable_modelarts=True" on the website UI interface.
     #          Add "data_path='/cache/data'" on the website UI interface.
     #          Add "checkpoint_url='s3://dir_to_your_trained_model/'" on the website UI interface.
-    #          Add "ckpt_file='/cache/data/checkpoint_lenet-10_1875.ckpt'" on the website UI interface.
+    #          Add "ckpt_file='/cache/train/checkpoint_lenet-10_1875.ckpt'" on the website UI interface.
     #          Add other parameters on the website UI interface.
     # (2) Prepare model code.
     # (3) Upload or copy your trained model to S3 bucket.
@@ -225,9 +226,9 @@ Major parameters in train.py and default_config.yaml as follows:
 ### Training
 
 ```bash
-python train.py --config_path CONFIG_PATH --data_path Data --ckpt_path ckpt > log.txt 2>&1 &  
+python train.py --data_path Data --ckpt_path ckpt > log.txt 2>&1 &  
 # or enter script dir, and run the script
-sh run_standalone_train_ascend.sh Data ckpt
+bash run_standalone_train_ascend.sh Data ckpt
 ```
 
 After training, the loss value will be achieved as follows:
@@ -251,9 +252,9 @@ The model checkpoint will be saved in the current directory.
 Before running the command below, please check the checkpoint path used for evaluation.
 
 ```bash
-python eval.py --config_path CONFIG_PATH --data_path Data --ckpt_path ckpt/checkpoint_lenet-1_1875.ckpt > log.txt 2>&1 &  
+python eval.py --data_path Data --ckpt_path ckpt/checkpoint_lenet-1_1875.ckpt > log.txt 2>&1 &  
 # or enter script dir, and run the script
-sh run_standalone_eval_ascend.sh Data ckpt/checkpoint_lenet-1_1875.ckpt
+bash run_standalone_eval_ascend.sh Data ckpt/checkpoint_lenet-1_1875.ckpt
 ```
 
 You can view the results through the file "log.txt". The accuracy of the test dataset will be as follows:
@@ -268,7 +269,7 @@ You can view the results through the file "log.txt". The accuracy of the test da
 ### Export MindIR
 
 ```shell
-python export.py --config_path [CONFIG_PATH] --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
 ```
 
 The ckpt_file parameter is required,
@@ -304,8 +305,8 @@ Inference result is saved in current path, you can find result like this in acc.
 | Parameters                 | LeNet                                                   |
 | -------------------------- | ----------------------------------------------------------- |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8              |
-| uploaded Date              | 09/16/2020 (month/day/year)                                 |
-| MindSpore Version          | 1.0.0                                                      |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 |
+| MindSpore Version          | 1.3.0                                                      |
 | Dataset                    | MNIST                                                    |
 | Training Parameters        | epoch=10, steps=1875, batch_size = 32, lr=0.01              |
 | Optimizer                  | Momentum                                                         |

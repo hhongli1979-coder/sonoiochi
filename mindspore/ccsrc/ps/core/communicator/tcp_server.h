@@ -42,6 +42,7 @@
 #include "ps/core/comm_util.h"
 #include "ps/constants.h"
 #include "ps/ps_context.h"
+#include "ps/core/file_configuration.h"
 
 namespace mindspore {
 namespace ps {
@@ -52,14 +53,14 @@ class TcpConnection {
   explicit TcpConnection(struct bufferevent *bev, const evutil_socket_t &fd, TcpServer *server)
       : buffer_event_(bev), fd_(fd), server_(server) {}
   TcpConnection(const TcpConnection &);
-  virtual ~TcpConnection() = default;
+  virtual ~TcpConnection();
 
   using Callback = std::function<void(const std::shared_ptr<CommMessage>)>;
 
   virtual void InitConnection(const messageReceive &callback);
   virtual void SendMessage(const void *buffer, size_t num) const;
-  bool SendMessage(std::shared_ptr<CommMessage> message) const;
-  bool SendMessage(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) const;
+  bool SendMessage(const std::shared_ptr<CommMessage> &message) const;
+  bool SendMessage(const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size) const;
   virtual void OnReadHandler(const void *buffer, size_t numBytes);
   const TcpServer *GetServer() const;
   const evutil_socket_t &GetFd() const;
@@ -74,8 +75,8 @@ class TcpConnection {
 };
 
 using OnServerReceiveMessage =
-  std::function<void(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
-                     const void *data, size_t size)>;
+  std::function<void(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
+                     const Protos &protos, const void *data, size_t size)>;
 
 class TcpServer {
  public:
@@ -85,7 +86,7 @@ class TcpServer {
   using OnTimerOnce = std::function<void(const TcpServer &)>;
   using OnTimer = std::function<void()>;
 
-  TcpServer(const std::string &address, std::uint16_t port);
+  TcpServer(const std::string &address, std::uint16_t port, Configuration *const config);
   TcpServer(const TcpServer &server);
   virtual ~TcpServer();
 
@@ -105,10 +106,10 @@ class TcpServer {
   std::shared_ptr<TcpConnection> GetConnectionByFd(const evutil_socket_t &fd);
   OnServerReceiveMessage GetServerReceive() const;
   void SetMessageCallback(const OnServerReceiveMessage &cb);
-  bool SendMessage(std::shared_ptr<TcpConnection> conn, std::shared_ptr<CommMessage> message);
-  bool SendMessage(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const Protos &protos,
-                   const void *data, size_t sizee);
-  void SendMessage(std::shared_ptr<CommMessage> message);
+  bool SendMessage(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<CommMessage> &message);
+  bool SendMessage(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
+                   const Protos &protos, const void *data, size_t sizee);
+  void SendMessage(const std::shared_ptr<CommMessage> &message);
   uint16_t BoundPort() const;
   std::string BoundIp() const;
   int ConnectionNum() const;
@@ -140,6 +141,8 @@ class TcpServer {
   OnServerReceiveMessage message_callback_;
   OnTimerOnce on_timer_once_callback_;
   OnTimer on_timer_callback_;
+  // The Configuration file
+  Configuration *const config_;
 };
 }  // namespace core
 }  // namespace ps

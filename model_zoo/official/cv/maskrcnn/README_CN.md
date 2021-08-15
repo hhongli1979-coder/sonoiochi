@@ -8,6 +8,7 @@
 - [数据集](#数据集)
 - [环境要求](#环境要求)
 - [快速入门](#快速入门)
+- [在docker上运行](#在docker上运行)
 - [脚本说明](#脚本说明)
     - [脚本和样例代码](#脚本和样例代码)
     - [脚本参数](#脚本参数)
@@ -20,12 +21,17 @@
     - [评估过程](#评估过程)
         - [评估](#评估)
         - [评估结果](#评估结果)
+    - [模型导出](#模型导出)
+    - [推理过程](#推理过程)
+        - [使用方法](#使用方法)
+        - [结果](#结果)
+    - [训练后量化推理](#训练后量化推理)
 - [模型说明](#模型说明)
     - [性能](#性能)
         - [训练性能](#训练性能)
         - [评估性能](#评估性能)
 - [随机情况说明](#随机情况说明)
-- [ModelZoo首页](#modelzoo首页)
+- [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -61,8 +67,8 @@ MaskRCNN是一个两级目标检测网络，作为FasterRCNN的扩展模型，�
 - 获取基础镜像
     - [Ascend Hub](ascend.huawei.com/ascendhub/#/home)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 - 第三方库
 
@@ -102,10 +108,10 @@ pip install mmcv=0.2.14
 
     ```text
     # 分布式训练
-    sh run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT]
+    bash run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_CKPT]
 
     # 单机训练
-    sh run_standalone_train.sh [PRETRAINED_CKPT]
+    bash run_standalone_train.sh [PRETRAINED_CKPT]
     ```
 
     注：
@@ -118,7 +124,7 @@ pip install mmcv=0.2.14
 
    ```bash
    # 评估
-   sh run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
+   bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
    ```
 
    注：
@@ -129,7 +135,7 @@ pip install mmcv=0.2.14
 
    ```bash
    # 评估
-   sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+   bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
    ```
 
    注：
@@ -359,10 +365,10 @@ bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
 
 ```bash
 # 分布式训练
-用法：sh run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
+用法：bash run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
 
 # 单机训练
-用法：sh run_standalone_train.sh [PRETRAINED_MODEL]
+用法：bash run_standalone_train.sh [PRETRAINED_MODEL]
 ```
 
 ### 参数配置
@@ -517,7 +523,7 @@ bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
 
 ## 训练过程
 
-- 在`config.py`中设置配置项，包括loss_scale、学习率和网络超参。单击[此处](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html)获取更多数据集相关信息.
+- 在`config.py`中设置配置项，包括loss_scale、学习率和网络超参。单击[此处](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/dataset_sample.html)获取更多数据集相关信息.
 
 ### 训练
 
@@ -525,7 +531,7 @@ bash run_eval.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]
 
 ```bash
 # 单机训练
-sh run_standalone_train.sh [PRETRAINED_MODEL]
+bash run_standalone_train.sh [PRETRAINED_MODEL]
 ```
 
 ### 分布式训练
@@ -533,7 +539,7 @@ sh run_standalone_train.sh [PRETRAINED_MODEL]
 - 运行`run_distribute_train.sh`开始Mask模型的分布式训练。
 
 ```bash
-sh run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
+bash run_distribute_train.sh [RANK_TABLE_FILE] [PRETRAINED_MODEL]
 ```
 
 - Notes
@@ -592,7 +598,7 @@ epoch:12 step:7393 ,rpn_loss:0.06482, rcnn_loss:0.47681, rpn_cls_loss:0.04770, r
 
 ```bash
 # 推理
-sh run_eval.sh [VALIDATION_ANN_FILE_JSON] [CHECKPOINT_PATH]
+bash run_eval.sh [VALIDATION_ANN_FILE_JSON] [CHECKPOINT_PATH]
 ```
 
 > 关于COCO2017数据集，VALIDATION_ANN_FILE_JSON参考数据集目录下的annotations/instances_val2017.json文件。  
@@ -652,7 +658,7 @@ python export.py --config_path [CONFIG_PATH] --ckpt_file [CKPT_PATH] --device_ta
 
 ```shell
 # Ascend310 推理
-sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
 ```
 
 ### 结果
@@ -691,6 +697,68 @@ Accumulating evaluation results...
  Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.594
 ```
 
+## [训练后量化推理](#contents)
+
+训练后量化推理的相关执行脚本文件在"ascend310_quant_infer"目录下，依次执行以下步骤实现训练后量化推理。本训练后量化工程基于COCO2017数据集。
+推理过程需要占用大约600G的硬盘空间来保存推理的结果。
+
+1、生成Ascend310平台AIR模型推理需要的.bin格式数据。
+
+```shell
+python export_bin.py --coco_root [COCO DATA PATH] --mindrecord_dir [MINDRECORD PATH] --ann_file [ANNOTATION PATH]
+```
+
+2、导出训练后量化的AIR格式模型。
+
+导出训练后量化模型需要配套的量化工具包，参考[官方地址](https://www.hiascend.com/software/cann/community)
+
+```shell
+python post_quant.py --coco_root [COCO DATA PATH] --mindrecord_dir [MINDRECORD PATH] --ckpt_file [CKPT_PATH]
+```
+
+导出的模型会存储在./result/maskrcnn_quant.air。
+
+3、在Ascend310执行推理量化模型。
+
+```shell
+# Ascend310 inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [SHAPE_PATH] [ANNOTATION_PATH]
+```
+
+推理结果保存在脚本执行的当前路径，可以在acc.log中看到精度计算结果。
+
+```bash
+Evaluate annotation type *bbox*
+Accumulating evaluation results...
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.378
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.602
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.407
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.240
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.420
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.481
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.311
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.500
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.528
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.367
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.572
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.657
+
+Evaluate annotation type *segm*
+Accumulating evaluation results...
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.321
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.553
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.328
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.164
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.350
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.466
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.276
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.422
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.441
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.279
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.476
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.578
+```
+
 # 模型说明
 
 ## 性能
@@ -701,8 +769,8 @@ Accumulating evaluation results...
 | -------------------   | --------------------------------------------------------- |
 | 模型版本              | V1                                                        |
 | 资源                  | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8              |
-| 上传日期              | 2020-08-01                                                |
-| MindSpore版本         | 0.6.0-alpha                                               |
+| 上传日期              | 2021-07-05                                                |
+| MindSpore版本         | 1.3.0                                                     |
 | 数据集                | COCO2017                                                  |
 | 训练参数              | epoch=12，batch_size=2                                    |
 | 优化器                | SGD                                                       |
@@ -718,8 +786,8 @@ Accumulating evaluation results...
 | --------------------- | ----------------------------- |
 | 模型版本              | V1                            |
 | 资源                  | Ascend 910；系统 Euler2.8                    |
-| 上传日期              | 2020-08-01                    |
-| MindSpore版本         | 0.6.0-alpha                   |
+| 上传日期              | 2021-07-05                    |
+| MindSpore版本         | 1.3.0                         |
 | 数据集                | COCO2017                      |
 | 批次大小              | 2                             |
 | 输出                  | mAP                           |

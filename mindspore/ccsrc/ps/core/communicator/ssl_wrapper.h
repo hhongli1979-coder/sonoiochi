@@ -22,11 +22,14 @@
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <assert.h>
+#include <openssl/pkcs12.h>
+#include <openssl/bio.h>
 
 #include <iostream>
 #include <string>
 
 #include "utils/log_adapter.h"
+#include "ps/core/comm_util.h"
 
 namespace mindspore {
 namespace ps {

@@ -46,10 +46,11 @@ std::vector<std::string> GetTokens(const std::string &str, const std::string &de
 std::pair<std::string, std::string> ParseFlag(const std::string &flag) {
   auto i = flag.find("--");
   // check the string starts with "--".
-  if (i != 0 || flag.size() == 2) {
+  constexpr size_t expected_size = 2;
+  if (i != 0 || flag.size() == expected_size) {
     return std::pair<std::string, std::string>();
   }
-  i += 2;
+  i += expected_size;
 
   auto j = flag.find('=', i + 1);  // the key should not be empty, "--=" is invalid
   if (j == std::string::npos) {
@@ -183,10 +184,13 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
+  reg.AddFlag("enable_low_precision", &enable_low_precision);
 
   // Integer flags
-  reg.AddFlag("auto_tune", &auto_tune);
-  reg.AddFlag("cluster_limit", &cluster_limit);
+  reg.AddFlag("online_tuning", &online_tuning);
+
+  // String flags
+  reg.AddFlag("repository_path", &repository_path);
 
   // String list flags
   reg.AddFlag("enable_expand_ops", &enable_expand_ops);
@@ -195,6 +199,8 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_cluster_ops", &enable_cluster_ops);
   reg.AddFlag("enable_cluster_ops_only", &enable_cluster_ops_only);
   reg.AddFlag("disable_cluster_ops", &disable_cluster_ops);
+  reg.AddFlag("enable_simplify_exprs_only", &enable_simplify_exprs_only);
+  reg.AddFlag("disable_simplify_exprs", &disable_simplify_exprs);
   reg.AddFlag("enable_pass", &enable_pass);
   reg.AddFlag("disable_pass", &disable_pass);
 }
@@ -206,10 +212,12 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_stitch_fusion"] = enable_stitch_fusion;
   json["enable_recompute_fusion"] = enable_recompute_fusion;
   json["enable_parallel_fusion"] = enable_parallel_fusion;
+  json["enable_low_precision"] = enable_low_precision;
 
   json["opt_level"] = opt_level;
-  json["auto_tune"] = auto_tune;
-  json["cluster_limit"] = cluster_limit;
+  json["online_tuning"] = online_tuning;
+
+  json["repository_path"] = repository_path;
 
   json["enable_expand_ops"] = enable_expand_ops;
   json["enable_expand_ops_only"] = enable_expand_ops_only;
@@ -217,6 +225,8 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_cluster_ops"] = enable_cluster_ops;
   json["enable_cluster_ops_only"] = enable_cluster_ops_only;
   json["disable_cluster_ops"] = disable_cluster_ops;
+  json["enable_simplify_exprs_only"] = enable_simplify_exprs_only;
+  json["disable_simplify_exprs"] = disable_simplify_exprs;
   json["enable_pass"] = enable_pass;
   json["disable_pass"] = disable_pass;
 

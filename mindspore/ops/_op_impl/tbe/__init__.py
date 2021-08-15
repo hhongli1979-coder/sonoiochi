@@ -46,6 +46,7 @@ from .assign import _assign_tbe
 from .assign_add import _assign_add_tbe
 from .assign_sub import _assign_sub_tbe
 from .batch_matmul import _batch_matmul_tbe
+from .batch_matmul_ds import _batch_matmul_ds_tbe
 from .batchnorm import _batch_norm_tbe
 from .batchnorm_grad import _batch_norm_grad_tbe
 from .bias_add import _bias_add_tbe
@@ -55,6 +56,7 @@ from .cast_ds import _cast_ds_tbe
 from .conv2d import _conv2d_tbe
 from .conv2d_backprop_filter import _conv2d_backprop_filter_tbe
 from .conv2d_backprop_input import _conv2d_backprop_input_tbe
+from .conv2d_ds import _conv2d_ds_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
@@ -92,6 +94,7 @@ from .trans_data import _trans_data_tbe
 from .trans_data_ds import _trans_data_ds_tbe
 from .top_k import _top_k_tbe
 from .matmul import _matmul_tbe
+from .matmul_ds import _matmul_ds_tbe
 from .sub import _sub_tbe
 from .sub_ds import _sub_ds_tbe
 from .scatter_nd import _scatter_nd_tbe
@@ -112,6 +115,7 @@ from .bn_training_update_grad import _bn_training_update_grad_tbe
 from .bn_infer import _bn_infer_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
 from .bn_inference import _bn_inference_tbe
+from .fused_dbn_dw import _fused_dbn_dw_tbe
 from .reciprocal import _reciprocal_tbe
 from .reverse_v2_d import _reverse_v2_d_tbe
 from .rint import _rint_tbe
@@ -146,6 +150,7 @@ from .logical_or import _logical_or_tbe
 from .reduce_max import _reduce_max_tbe
 from .reduce_min import _reduce_min_tbe
 from .reduce_sum import _reduce_sum_tbe
+from .reduce_sum_ds import _reduce_sum_ds_tbe
 from .round import _round_tbe
 from .tanh import _tanh_tbe
 from .tanh_grad import _tanh_grad_tbe
@@ -215,6 +220,8 @@ from .arg_max_with_value import _arg_max_with_value_tbe
 from .arg_min_with_value import _arg_min_with_value_tbe
 from .smooth_l1_loss import _smooth_l1_loss_tbe
 from .smooth_l1_loss_grad import _smooth_l1_loss_grad_tbe
+from .soft_margin_loss import _soft_margin_loss_tbe
+from .soft_margin_loss_grad import _soft_margin_loss_grad_tbe
 from .fused_mul_add import _fused_mul_add_tbe
 from .fused_mul_add_n import _fused_mul_add_n_tbe
 from .fused_mul_apply_momentum import _fused_mul_apply_momentum_tbe
@@ -337,6 +344,8 @@ from .inplace_update import _inplace_update_tbe
 from .splitv import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
 from .lin_space import _lin_space_tbe
+from .diag import _diag_tbe
+from .diag_part import _diag_part_tbe
 from .matrix_diag import _matrix_diag_tbe
 from .matrix_diag_part import _matrix_diag_part_tbe
 from .matrix_set_diag import _matrix_set_diag_tbe
@@ -384,3 +393,9 @@ from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
 from .ctc_loss_v2 import _ctc_loss_v2_tbe
 from .ctc_loss_v2_grad import _ctc_loss_v2_grad_tbe
+from .soft_shrink import _soft_shrink_tbe
+from .soft_shrink_grad import _soft_shrink_grad_tbe
+from .hsigmoid_grad import _hsigmoid_grad_tbe
+from .hsigmoid import _hsigmoid_tbe
+from .hshrink import _hshrink_tbe
+from .hshrink_grad import _hshrink_grad_tbe

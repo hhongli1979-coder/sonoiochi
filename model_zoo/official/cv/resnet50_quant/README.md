@@ -1,17 +1,26 @@
 # Contents
 
+- [Contents](#contents)
 - [ResNet50 Description](#resnet50-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Features](#features)
     - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
+- [Script description](#script-description)
+    - [Script and sample code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
-    - [Training Process](#training-process)
-    - [Evaluation Process](#evaluation-process)
-- [Model Description](#model-description)
+    - [Training process](#training-process)
+        - [Usage](#usage)
+        - [Launch](#launch)
+        - [Result](#result)
+    - [Evaluation process](#evaluation-process)
+        - [Usage](#usage-1)
+        - [Launch](#launch-1)
+        - [Result](#result-1)
+    - [Model Export](#model-export)
+    - [Ascend 310 inference](#ascend-310-inference)
+- [Model description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
         - [Inference Performance](#inference-performance)
@@ -53,7 +62,7 @@ Dataset used: [ImageNet2012](http://www.image-net.org/)
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
@@ -63,8 +72,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Script description](#contents)
 
@@ -126,7 +135,7 @@ Parameters for both training and evaluation can be set in config.py
 
 ### Usage
 
-- Ascend: sh run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]\(optional)
+- Ascend: bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH]\(optional)
 
 ### Launch
 
@@ -153,7 +162,7 @@ epoch: 5 step: 5004, loss is 3.1978393
 
 You can start training using python or shell scripts. The usage of shell scripts as follows:
 
-- Ascend: sh run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
+- Ascend: bash run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
 
 ### Launch
 
@@ -213,8 +222,8 @@ You can view the results through the file "acc.log". The accuracy of the test da
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | ResNet50 V1.5                                               |
 | Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8               |
-| uploaded Date              | 06/06/2020 (month/day/year)                                 |
-| MindSpore Version          | 0.3.0-alpha                                                 |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 |
+| MindSpore Version          | 1.3.0                                                       |
 | Dataset                    | ImageNet                                                    |
 | Training Parameters        | epoch=30(with pretrained) or 120, steps per epoch=5004, batch_size=32    |
 | Optimizer                  | Momentum                                                    |
@@ -233,8 +242,8 @@ You can view the results through the file "acc.log". The accuracy of the test da
 | ------------------- | --------------------------- |
 | Model Version       | ResNet50 V1.5               |
 | Resource            | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8    |
-| Uploaded Date       | 06/06/2020 (month/day/year) |
-| MindSpore Version   | 0.3.0-alpha                 |
+| Uploaded Date       | 07/05/2021 (month/day/year) |
+| MindSpore Version   | 1.3.0                       |
 | Dataset             | ImageNet                    |
 | batch_size          | 32                          |
 | outputs             | probability                 |

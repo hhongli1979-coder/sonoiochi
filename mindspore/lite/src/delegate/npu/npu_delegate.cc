@@ -16,6 +16,7 @@
 
 #include "src/delegate/npu/npu_delegate.h"
 #include <queue>
+#include "include/errorcode.h"
 #include "src/delegate/npu/op/npu_op.h"
 #include "src/delegate/npu/op/activation_npu.h"
 #include "src/delegate/npu/op/argmax_npu.h"
@@ -53,6 +54,9 @@
 #include "src/delegate/npu/pass/npu_transform_pass.h"
 #include "src/delegate/npu/pass/npu_insert_transform_pass.h"
 #include "src/delegate/npu/pass/npu_fusion_pass.h"
+
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore {
 NPUDelegate::~NPUDelegate() {
@@ -202,65 +206,47 @@ int NPUDelegate::Build(DelegateModel *model) {
 }
 
 NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primitive) {
-  auto in_tensors = kernel->inputs();
-  auto out_tensors = kernel->outputs();
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is NULL!";
+    return nullptr;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is NULL!";
+    return nullptr;
+  }
   auto name = kernel->name();
   NPUOp *npu_op = nullptr;
   auto node_type = primitive->value_type();
   if (node_type == schema::PrimitiveType_Conv2DFusion) {
-    npu_op = GetNPUConvOp(primitive, in_tensors, out_tensors, name);
+    npu_op = GetNPUConvOp(primitive, kernel->inputs(), kernel->outputs(), name);
   } else {
     if (op_func_lists_.find(node_type) != op_func_lists_.end()) {
-      npu_op = op_func_lists_[node_type](primitive, in_tensors, out_tensors, name);
+      npu_op = op_func_lists_[node_type](primitive, kernel->inputs(), kernel->outputs(), name);
     } else {
       MS_LOG(DEBUG) << "Unsupported op type for NPU.";
       return nullptr;
     }
   }
 
-  for (auto tensor : in_tensors) {
-    if (tensor->data_type() == kNumberTypeFloat16 && tensor->data() == nullptr) {
-      tensor->set_data_type(kNumberTypeFloat32);
+  for (int i = 0; i < kernel->inputs().size(); i++) {
+    mindspore::MSTensor tensor = kernel->inputs()[i];
+    if (tensor.DataType() == DataType::kNumberTypeFloat16 && tensor.Data() == nullptr) {
+      tensor.SetDataType(DataType::kNumberTypeFloat32);
     }
   }
-  for (auto tensor : out_tensors) {
-    if (tensor->data_type() == kNumberTypeFloat16) {
-      tensor->set_data_type(kNumberTypeFloat32);
+  for (int i = 0; i < kernel->outputs().size(); i++) {
+    mindspore::MSTensor tensor = kernel->outputs()[i];
+    if (tensor.DataType() == DataType::kNumberTypeFloat16) {
+      tensor.SetDataType(DataType::kNumberTypeFloat32);
     }
   }
   return npu_op;
 }
 
-std::vector<tensor::MSTensor *> GraphInTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                               KernelIter end) {
-  auto in_tensors = NPUGraphUtils::GetGraphInTensors(ops);
-  std::vector<tensor::MSTensor *> all_in_tensors;
-  for (auto op : ops) {
-    for (auto in_tensor : op->inputs()) {
-      if (in_tensor->data() != nullptr && find(in_tensors.begin(), in_tensors.end(), in_tensor) == in_tensors.end()) {
-        all_in_tensors.push_back(in_tensor);
-      }
-    }
-  }
-
-  for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
-    if (iter >= from && iter <= end) {
-      continue;
-    }
-    // The output of other kernels is the input of the current subgraph kernel.
-    for (auto out_tensor : (*iter)->outputs()) {
-      if (find(all_in_tensors.begin(), all_in_tensors.end(), out_tensor) != all_in_tensors.end()) {
-        in_tensors.push_back(out_tensor);
-      }
-    }
-  }
-  return in_tensors;
-}
-
-std::vector<tensor::MSTensor *> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                                KernelIter end) {
+std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
+                                                 KernelIter end) {
   auto out_tensors = NPUGraphUtils::GetGraphOutTensors(ops);
-  std::vector<tensor::MSTensor *> all_out_tensors;
+  std::vector<mindspore::MSTensor> all_out_tensors;
   for (auto op : ops) {
     for (auto out_tensor : op->outputs()) {
       if (find(out_tensors.begin(), out_tensors.end(), out_tensor) == out_tensors.end()) {
@@ -275,7 +261,8 @@ std::vector<tensor::MSTensor *> GraphOutTensors(const std::vector<NPUOp *> &ops,
     }
     // The input of other kernels is the output of the current subgraph kernel.
     for (auto in_tensor : (*iter)->inputs()) {
-      if (find(all_out_tensors.begin(), all_out_tensors.end(), in_tensor) != all_out_tensors.end()) {
+      if (find(all_out_tensors.begin(), all_out_tensors.end(), in_tensor) != all_out_tensors.end() &&
+          find(out_tensors.begin(), out_tensors.end(), in_tensor) == out_tensors.end()) {
         out_tensors.push_back(in_tensor);
       }
     }
@@ -285,7 +272,7 @@ std::vector<tensor::MSTensor *> GraphOutTensors(const std::vector<NPUOp *> &ops,
 
 kernel::Kernel *NPUDelegate::CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
                                             KernelIter end) {
-  auto in_tensors = GraphInTensors(ops, model, from, end);
+  auto in_tensors = NPUGraphUtils::GetGraphInTensors(ops);
   auto out_tensors = GraphOutTensors(ops, model, from, end);
   auto graph_kernel = new (std::nothrow) NPUGraph(ops, npu_manager_, in_tensors, out_tensors);
   if (graph_kernel == nullptr) {

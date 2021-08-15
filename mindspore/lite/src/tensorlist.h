@@ -24,7 +24,7 @@
 #include "src/common/log_adapter.h"
 #include "schema/model_generated.h"
 #include "src/tensor.h"
-
+#ifdef ENABLE_CONTROL_TENSORLIST
 namespace mindspore::lite {
 /**
  * Tensorlist is a container of vector, in which each element is a tensor object.
@@ -87,7 +87,7 @@ class TensorList : public Tensor {
 
   int CopyTensorData(const TensorList &src);
 
-  int SetTensor(int index, Tensor *src_tensor);
+  int SetTensor(int index, const Tensor *src_tensor);
 
   Tensor *GetTensor(int index);
 
@@ -108,8 +108,6 @@ class TensorList : public Tensor {
   STATUS Decode(const int *data);
 
   bool IsConst() const override;
-
-  void set_root_tensor(Tensor *tensor) override;
 
   void set_ref_count(int ref_count) override {
     ref_count_ = ref_count;
@@ -179,5 +177,5 @@ class TensorList : public Tensor {
   int max_elements_num_ = -1;
 };
 }  // namespace mindspore::lite
-
+#endif
 #endif  // MINDSPORE_LITE_SRC_TENSORLIST_H_

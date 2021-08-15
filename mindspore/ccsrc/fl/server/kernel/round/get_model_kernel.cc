@@ -23,7 +23,7 @@
 #include "fl/server/model_store.h"
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 namespace kernel {
 void GetModelKernel::InitKernel(size_t) {
@@ -39,17 +39,46 @@ void GetModelKernel::InitKernel(size_t) {
   }
 }
 
-bool GetModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool GetModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                             const std::vector<AddressPtr> &outputs) {
-  MS_LOG(INFO) << "Launching GetModelKernel kernel.";
+  if (inputs.size() != 1 || outputs.size() != 1) {
+    std::string reason = "inputs or outputs size is invalid.";
+    MS_LOG(ERROR) << reason;
+    GenerateOutput(outputs, reason.c_str(), reason.size());
+    return true;
+  }
+
   void *req_data = inputs[0]->addr;
   std::shared_ptr<FBBuilder> fbb = std::make_shared<FBBuilder>();
   if (fbb == nullptr || req_data == nullptr) {
-    MS_LOG(ERROR) << "FBBuilder builder or req_data is nullptr.";
-    return false;
+    std::string reason = "FBBuilder builder or req_data is nullptr.";
+    MS_LOG(ERROR) << reason;
+    GenerateOutput(outputs, reason.c_str(), reason.size());
+    return true;
+  }
+
+  flatbuffers::Verifier verifier(reinterpret_cast<uint8_t *>(req_data), inputs[0]->size);
+  if (!verifier.VerifyBuffer<schema::RequestGetModel>()) {
+    std::string reason = "The schema of RequestGetModel is invalid.";
+    BuildGetModelRsp(fbb, schema::ResponseCode_RequestError, reason, LocalMetaStore::GetInstance().curr_iter_num(), {},
+                     "");
+    MS_LOG(ERROR) << reason;
+    GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+    return true;
+  }
+
+  ++retry_count_;
+  if (retry_count_.load() % kPrintGetModelForEveryRetryTime == 1) {
+    MS_LOG(INFO) << "Launching GetModelKernel retry count is " << retry_count_.load();
   }
 
   const schema::RequestGetModel *get_model_req = flatbuffers::GetRoot<schema::RequestGetModel>(req_data);
+  if (get_model_req == nullptr) {
+    std::string reason = "Building flatbuffers schema failed for RequestGetModel.";
+    MS_LOG(ERROR) << reason;
+    GenerateOutput(outputs, reason.c_str(), reason.size());
+    return true;
+  }
   GetModel(get_model_req, fbb);
   GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
   return true;
@@ -58,6 +87,7 @@ bool GetModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std::ve
 bool GetModelKernel::Reset() {
   MS_LOG(INFO) << "Get model kernel reset!";
   StopTimer();
+  retry_count_ = 0;
   return true;
 }
 
@@ -65,10 +95,9 @@ void GetModelKernel::GetModel(const schema::RequestGetModel *get_model_req, cons
   auto next_req_time = LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp);
   std::map<std::string, AddressPtr> feature_maps;
   size_t current_iter = LocalMetaStore::GetInstance().curr_iter_num();
-  size_t get_model_iter = static_cast<size_t>(get_model_req->iteration());
+  size_t get_model_iter = IntToSize(get_model_req->iteration());
   const auto &iter_to_model = ModelStore::GetInstance().iteration_to_model();
   size_t latest_iter_num = iter_to_model.rbegin()->first;
-
   // If this iteration is not finished yet, return ResponseCode_SucNotReady so that clients could get model later.
   if ((current_iter == get_model_iter && latest_iter_num != current_iter) || current_iter == get_model_iter - 1) {
     std::string reason = "The model is not ready yet for iteration " + std::to_string(get_model_iter) +
@@ -76,7 +105,9 @@ void GetModelKernel::GetModel(const schema::RequestGetModel *get_model_req, cons
                          "2. Worker has not push all the weights to servers.";
     BuildGetModelRsp(fbb, schema::ResponseCode_SucNotReady, reason, current_iter, feature_maps,
                      std::to_string(next_req_time));
-    MS_LOG(WARNING) << reason;
+    if (retry_count_.load() % kPrintGetModelForEveryRetryTime == 1) {
+      MS_LOG(WARNING) << reason;
+    }
     return;
   }
 
@@ -100,6 +131,10 @@ void GetModelKernel::BuildGetModelRsp(const std::shared_ptr<FBBuilder> &fbb, con
                                       const std::string &reason, const size_t iter,
                                       const std::map<std::string, AddressPtr> &feature_maps,
                                       const std::string &timestamp) {
+  if (fbb == nullptr) {
+    MS_LOG(ERROR) << "Input fbb is nullptr.";
+    return;
+  }
   auto fbs_reason = fbb->CreateString(reason);
   auto fbs_timestamp = fbb->CreateString(timestamp);
   std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
@@ -113,7 +148,7 @@ void GetModelKernel::BuildGetModelRsp(const std::shared_ptr<FBBuilder> &fbb, con
   auto fbs_feature_maps_vector = fbb->CreateVector(fbs_feature_maps);
 
   schema::ResponseGetModelBuilder rsp_get_model_builder(*(fbb.get()));
-  rsp_get_model_builder.add_retcode(retcode);
+  rsp_get_model_builder.add_retcode(static_cast<int>(retcode));
   rsp_get_model_builder.add_reason(fbs_reason);
   rsp_get_model_builder.add_iteration(static_cast<int>(iter));
   rsp_get_model_builder.add_feature_map(fbs_feature_maps_vector);
@@ -126,5 +161,5 @@ void GetModelKernel::BuildGetModelRsp(const std::shared_ptr<FBBuilder> &fbb, con
 REG_ROUND_KERNEL(getModel, GetModelKernel)
 }  // namespace kernel
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

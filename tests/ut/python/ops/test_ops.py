@@ -22,6 +22,7 @@ import mindspore.nn as nn
 import mindspore.ops.composite as C
 from mindspore import Tensor
 from mindspore import ops, Parameter, context
+from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
@@ -40,6 +41,44 @@ from ....mindspore_test_framework.pipeline.gradient.compile_gradient \
 from ....ops_common import convert
 
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
+
+
+class TargetNet(nn.Cell):
+    def __init__(self):
+        super(TargetNet, self).__init__()
+        self.mul = P.Mul()
+
+    def construct(self, x, y):
+        return self.mul(x, y)
+
+# Recursive GradOperation in Cell.
+class Grad(nn.Cell):
+    def __init__(self, network):
+        super(Grad, self).__init__()
+        self.grad = C.GradOperation()
+        self.network = network
+
+    def construct(self, x, y):
+        return self.grad(self.network)(x, y)
+
+# Recursive GradOperaton with GradOperation object.
+grad1 = C.GradOperation()
+@ms_function
+def f1(x, y):
+    return grad1(grad1(TargetNet()))(x, y)
+
+# Recursive GradOperaton with F.grad.
+@ms_function
+def f2(x, y):
+    return F.grad(F.grad(TargetNet()))(x, y)
+
+def test_recursive_grad():
+    x = Tensor(3, mstype.float32)
+    y = Tensor(1, mstype.float32)
+
+    Grad(Grad(TargetNet()))(x, y)
+    f1(x, y)
+    f2(x, y)
 
 
 class InputBackward(nn.Cell):
@@ -2080,6 +2119,11 @@ test_case_nn_ops = [
         'block': P.L2Loss(),
         'desc_inputs': [Tensor(np.array([[1, 1], [2, 2], [3, 3], [4, 4]]), mstype.float16)],
         'desc_bprop': []}),
+    ('SoftMarginLoss', {
+        'block': P.SoftMarginLoss(reduction="none"),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]).astype(np.float32)),
+                        Tensor(np.array([[-1, 1], [1, -1]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))]}),
     ('BCEWithLogitsLoss', {
         'block': P.BCEWithLogitsLoss(),
         'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3]],
@@ -2144,6 +2188,36 @@ test_case_nn_ops = [
                         Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
                         Tensor(np.zeros((1, 1, 2, 2)), mstype.uint16)],
         'desc_bprop': [],
+        'skip': ['backward']}),
+    ('SoftShrink', {
+        'block': P.SoftShrink(),
+        'desc_inputs': [Tensor(np.array([[0.5297, 0.7871, 1.1754], [0.7836, 0.6218, -1.1542]]), mstype.float32)],
+        'desc_bprop': [Tensor(np.array([[0, 0.4, 1], [1, 2, 4]]), mstype.float32)]}),
+    ('SoftShrinkGrad', {
+        'block': G.SoftShrinkGrad(),
+        'desc_inputs': [Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]), mstype.float16),
+                        Tensor(np.array([[-3, -2, 0], [1, 2, 4]]), mstype.float16)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('HSigmoidGrad', {
+        'block': G.HSigmoidGrad(),
+        'desc_inputs': [Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]), mstype.float16),
+                        Tensor(np.array([[-4, -3, -2], [1, 2, 4]]), mstype.float16)],
+        'skip': ['backward']}),
+    ('HSigmoid', {
+        'block': P.HSigmoid(),
+        'desc_inputs': [Tensor(np.array([[-4, 4, 1]]), mstype.float32)],
+        'desc_bprop': [Tensor(np.array([[0, 1, 0.6666]]), mstype.float32)],
+        'skip': ['backward']}),
+    ('HardShrink', {
+        'block': P.HShrink(),
+        'desc_inputs': [Tensor(np.array([[0.5, 1, 2.0], [0.0533, 0.0776, -2.1233]]), mstype.float32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('HShrinkGrad', {
+        'block': G.HShrinkGrad(),
+        'desc_inputs': [Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]), mstype.float16),
+                        Tensor(np.array([[-4, -3, -2], [1, 2, 4]]), mstype.float16)],
         'skip': ['backward']}),
 ]
 

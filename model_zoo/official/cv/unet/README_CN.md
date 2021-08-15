@@ -22,6 +22,7 @@
         - [用法](#用法-1)
             - [推理](#推理)
                 - [Ascend 310环境运行](#ascend-310环境运行)
+                - [训练后量化推理](#训练后量化推理)
             - [继续训练预训练模型](#继续训练预训练模型)
             - [迁移学习](#迁移学习)
     - [随机情况说明](#随机情况说明)
@@ -102,12 +103,12 @@ UNet++是U-Net的增强版本，使用了新的跨层链接方式和深层监督
 
 我们提供了一个脚本来将 COCO 和 Cell_Nuclei 数据集（[Unet++ 原论文](https://arxiv.org/abs/1912.05074) 中使用）转换为multi-class格式。
 
-1. 在`src/model_utils/`下选择对应的yaml文件。
+1. 在unet下选择*.yaml文件，根据需要修改参数。
 
 2. 运行转换脚本:
 
 ```shell
-python preprocess_dataset.py -d /data/save_data_path
+python preprocess_dataset.py --config_path path/unet/*.yaml  --data_path /data/save_data_path
 ```
 
 ## 环境要求
@@ -117,8 +118,8 @@ python preprocess_dataset.py -d /data/save_data_path
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -469,7 +470,7 @@ python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkp
 
 #### 推理
 
-如果您需要使用训练好的模型在Ascend 910、Ascend 310等多个硬件平台上进行推理上进行推理，可参考此[链接](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/migrate_3rd_scripts.html)。下面是一个简单的操作步骤示例：
+如果您需要使用训练好的模型在Ascend 910、Ascend 310等多个硬件平台上进行推理上进行推理，可参考此[链接](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/multi_platform_inference.html)。下面是一个简单的操作步骤示例：
 
 ##### Ascend 310环境运行
 
@@ -480,7 +481,7 @@ python eval.py --data_path=/path/to/data/ --checkpoint_file_path=/path/to/checkp
 本地导出mindir
 
 ```shell
-python export.py --config_path=[CONFIG_PATH]
+python export.py --config_path=[CONFIG_PATH] --checkpoint_file_path=[model_ckpt_path] --file_name=[air_model_name] --file_format=AIR
 ```
 
 ModelArts导出mindir
@@ -518,6 +519,39 @@ bash run_infer_310.sh [NETWORK] [MINDIR_PATH] [DEVICE_ID] [NEED_PREPROCESS]
 
 ```text
 Cross valid dice coeff is: 0.9054352151297033
+```
+
+##### [训练后量化推理](#contents)
+
+训练后量化推理的相关执行脚本文件在"ascend310_quant_infer"目录下，依次执行以下步骤实现训练后量化推理。本训练后量化工程基于ISBI数据集。
+
+1、生成Ascend310平台AIR模型推理需要的.bin格式数据。
+
+```shell
+python export_bin.py --config_path [YMAL CONFIG PATH] --data_path [DATA DIR] --result_path [RESULT PATH]
+```
+
+2、导出训练后量化的AIR格式模型。
+
+导出训练后量化模型需要配套的量化工具包，参考[官方地址](https://www.hiascend.com/software/cann/community)
+
+```shell
+python post_quant.py --config_path [YMAL CONFIG PATH] --data_path [DATASET PATH] --checkpoint_file_path [CKPT_PATH]
+```
+
+导出的模型会存储在./result/unet_quant.air。
+
+3、在Ascend310执行推理量化模型。
+
+```shell
+# Ascend310 inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH]
+```
+
+推理结果保存在脚本执行的当前路径，可以在acc.log中看到精度计算结果。
+
+```bash
+Cross valid dice coeff is: 0.9139793866877975
 ```
 
 #### 继续训练预训练模型

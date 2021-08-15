@@ -1,6 +1,7 @@
 # Contents
 
-- [AutoDis Description](#AutoDis-description)
+- [Contents](#contents)
+- [AutoDis Description](#autodis-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Environment Requirements](#environment-requirements)
@@ -17,9 +18,9 @@
         - [Infer on Ascend310](#infer-on-ascend310)
         - [result](#result)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
+    - [Performance](#performance)
+        - [Training Performance](#training-performance)
+        - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -45,8 +46,8 @@ AutoDis leverages a set of meta-embeddings for each numerical field, which are s
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -70,7 +71,7 @@ After installing MindSpore via the official website, you can start training and 
     --checkpoint_path='./checkpoint/autodis.ckpt' \
     --device_target='Ascend' > ms_log/eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0 Ascend /test_data_dir /checkpoint_path/autodis.ckpt
+  bash scripts/run_eval.sh 0 Ascend /test_data_dir /checkpoint_path/autodis.ckpt
   ```
 
   For distributed training, a hccl configuration file with JSON format needs to be created in advance.
@@ -220,7 +221,7 @@ Parameters for both training and evaluation can be set in `default_config.yaml`
     --checkpoint_path='./checkpoint/autodis.ckpt' \
     --device_target='Ascend' > ms_log/eval_output.log 2>&1 &
   OR
-  sh scripts/run_eval.sh 0 Ascend /test_data_dir /checkpoint_path/autodis.ckpt
+  bash scripts/run_eval.sh 0 Ascend /test_data_dir /checkpoint_path/autodis.ckpt
   ```
 
   The above python command will run in the background. You can view the results through the file "eval_output.log". The accuracy is saved in auc.log file.
@@ -312,7 +313,7 @@ Inference result is saved in current path, you can find result in acc.log file.
 | Model Version       | AutoDis                      |
 | Resource            | Ascend 910                  |
 | Uploaded Date       | 12/12/2020 (month/day/year) |
-| MindSpore Version   | 0.3.0-alpha                 |
+| MindSpore Version   | 1.1.0                       |
 | Dataset             | [1]                         |
 | batch_size          | 1000                        |
 | outputs             | accuracy                    |

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PS_SERVER_KERNEL_ROUND_ROUND_KERNEL_H_
-#define MINDSPORE_CCSRC_PS_SERVER_KERNEL_ROUND_ROUND_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_FL_SERVER_KERNEL_ROUND_ROUND_KERNEL_H_
+#define MINDSPORE_CCSRC_FL_SERVER_KERNEL_ROUND_ROUND_KERNEL_H_
 
 #include <map>
 #include <memory>
@@ -35,9 +35,10 @@
 #include "fl/server/distributed_metadata_store.h"
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 namespace kernel {
+constexpr uint64_t kReleaseDuration = 100;
 // RoundKernel contains the main logic of server handling messages from workers. One iteration has multiple round
 // kernels to represent the process. They receive and parse messages from the server communication module. After
 // handling these messages, round kernels allocate response data and send it back.
@@ -67,31 +68,31 @@ class RoundKernel : virtual public CPUKernel {
   // The counter event handlers for DistributedCountService.
   // The callbacks when first message and last message for this round kernel is received.
   // These methods is called by class DistributedCountService and triggered by counting server.
-  virtual void OnFirstCountEvent(const std::shared_ptr<core::MessageHandler> &message);
-  virtual void OnLastCountEvent(const std::shared_ptr<core::MessageHandler> &message);
+  virtual void OnFirstCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message);
+  virtual void OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message);
 
   // Called when this round is finished. This round timer's Stop method will be called.
-  void StopTimer();
+  void StopTimer() const;
 
   // Called after this iteration(including all rounds) is finished. All rounds' Reset method will
   // be called.
-  void FinishIteration();
+  void FinishIteration() const;
 
   // Release the response data allocated inside the round kernel.
   // Server framework must call this after the response data is sent back.
-  void Release(AddressPtr addr_ptr);
+  void Release(const AddressPtr &addr_ptr);
 
   // Set round kernel name, which could be used in round kernel's methods.
   void set_name(const std::string &name);
 
   // Set callbacks to be called under certain triggered conditions.
-  void set_stop_timer_cb(StopTimerCb timer_stopper);
-  void set_finish_iteration_cb(FinishIterCb finish_iteration_cb);
+  void set_stop_timer_cb(const StopTimerCb &timer_stopper);
+  void set_finish_iteration_cb(const FinishIterCb &finish_iteration_cb);
 
  protected:
   // Generating response data of this round. The data is allocated on the heap to ensure it's not released before sent
   // back to worker.
-  void GenerateOutput(const std::vector<AddressPtr> &outputs, void *data, size_t len);
+  void GenerateOutput(const std::vector<AddressPtr> &outputs, const void *data, size_t len);
 
   // Round kernel's name.
   std::string name_;
@@ -123,6 +124,6 @@ class RoundKernel : virtual public CPUKernel {
 };
 }  // namespace kernel
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PS_SERVER_KERNEL_ROUND_ROUND_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_FL_SERVER_KERNEL_ROUND_ROUND_KERNEL_H_

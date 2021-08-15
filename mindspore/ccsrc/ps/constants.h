@@ -37,6 +37,7 @@ constexpr char kEnvWorkerNum[] = "MS_WORKER_NUM";
 constexpr char kEnvSchedulerHost[] = "MS_SCHED_HOST";
 constexpr char kEnvSchedulerPort[] = "MS_SCHED_PORT";
 constexpr char kEnvSchedulerManagePort[] = "MS_SCHED_MANAGE_PORT";
+constexpr char kEnvNodeId[] = "MS_NODE_ID";
 
 constexpr char kCommTypeOfIBVerbs[] = "ibverbs";
 constexpr char kRoleOfPServer[] = "server";
@@ -75,10 +76,27 @@ constexpr int64_t kPullCmd = 51;
 constexpr size_t kInvalidKey = UINT64_MAX;
 constexpr int64_t kInvalidID = -1;
 
+constexpr int64_t kGradIndex = 0;
+constexpr int64_t kIndiceIndex = 1;
+constexpr int64_t kFirstDimSize = 2;
+constexpr int64_t kOutDimSize = 3;
+
+constexpr int64_t kBase = 10;
+constexpr float kStdDev = 0.01;
+
+constexpr int64_t kSparseLazyAdamIndex = 2;
+constexpr int64_t kSparseFtrlIndex = 3;
+constexpr int64_t kSparseGradIndex = 6;
+constexpr int64_t kSparseIndiceIndex = 7;
+
+constexpr int64_t kHeartbeatTimes = 2;
+constexpr int64_t kGradValue = -100;
+
 constexpr uint32_t kMaxMessageSize = static_cast<uint32_t>(100 * (uint32_t(1) << 20));
 constexpr char kServerNum[] = "server_num";
 constexpr char kWorkerNum[] = "worker_num";
 constexpr char kNodesIds[] = "node_ids";
+constexpr char kNodeId[] = "node_id";
 
 constexpr int64_t kSubmitTaskIntervalInMs = 1;
 constexpr int64_t kMaxTaskNum = 10240;
@@ -96,7 +114,7 @@ constexpr uint32_t kCheckRegisteredRetryCount = 30;
 constexpr uint32_t kCheckRegisteredIntervalInMs = 1000;
 
 // The type of persistent storage, currently only supports file storage.
-constexpr char kStoreType[] = "storge_type";
+constexpr char kStoreType[] = "storage_type";
 // The file used to storage metadata.
 constexpr char kStoreFilePath[] = "storage_file_path";
 // 1 indicates that the persistent storage type is file.
@@ -107,6 +125,66 @@ constexpr char kRecoveryWorkerNum[] = "worker_num";
 constexpr char kRecoveryServerNum[] = "server_num";
 constexpr char kRecoverySchedulerIp[] = "scheduler_ip";
 constexpr char kRecoverySchedulerPort[] = "scheduler_port";
+
+constexpr char kServerCertPath[] = "server_cert_path";
+constexpr char kServerPassword[] = "server_password";
+constexpr char kCrlPath[] = "crl_path";
+constexpr char kClientCertPath[] = "client_cert_path";
+constexpr char kClientPassword[] = "client_password";
+constexpr char kCaCertPath[] = "ca_cert_path";
+
+constexpr char kCipherList[] = "cipher_list";
+constexpr char kCertCheckInterval[] = "cert_check_interval_in_hour";
+// 7 * 24
+constexpr int64_t kCertCheckIntervalInHour = 168;
+constexpr char kCertExpireWarningTime[] = "cert_expire_warning_time_in_day";
+// 90
+constexpr int64_t kCertExpireWarningTimeInDay = 90;
+constexpr char kConnectionNum[] = "connection_num";
+constexpr int64_t kConnectionNumDefault = 10000;
+constexpr char kLocalIp[] = "127.0.0.1";
+
+constexpr int64_t kJanuary = 1;
+constexpr int64_t kSeventyYear = 70;
+constexpr int64_t kHundredYear = 100;
+constexpr int64_t kThousandYear = 1000;
+constexpr int64_t kBaseYear = 1900;
+constexpr int64_t kMinWarningTime = 7;
+constexpr int64_t kMaxWarningTime = 180;
+
+constexpr char kServerCert[] = "server.p12";
+constexpr char kClientCert[] = "client.p12";
+constexpr char kCaCert[] = "ca.crt";
+constexpr char kColon = ':';
+const std::map<std::string, size_t> kCiphers = {{"ECDHE-RSA-AES128-GCM-SHA256", 0},
+                                                {"ECDHE-ECDSA-AES128-GCM-SHA256", 1},
+                                                {"ECDHE-RSA-AES256-GCM-SHA384", 2},
+                                                {"ECDHE-ECDSA-AES256-GCM-SHA384", 3},
+                                                {"DHE-RSA-AES128-GCM-SHA256", 4},
+                                                {"DHE-DSS-AES128-GCM-SHA256", 5},
+                                                {"ECDHE-RSA-AES128-SHA256", 6},
+                                                {"ECDHE-ECDSA-AES128-SHA256", 7},
+                                                {"ECDHE-RSA-AES128-SHA", 8},
+                                                {"ECDHE-ECDSA-AES128-SHA", 9},
+                                                {"ECDHE-RSA-AES256-SHA384", 10},
+                                                {"ECDHE-ECDSA-AES256-SHA384", 11},
+                                                {"ECDHE-RSA-AES256-SHA", 12},
+                                                {"ECDHE-ECDSA-AES256-SHA", 13},
+                                                {"DHE-RSA-AES128-SHA256", 14},
+                                                {"DHE-RSA-AES128-SHA", 15},
+                                                {"DHE-DSS-AES128-SHA256", 16},
+                                                {"DHE-RSA-AES256-SHA256", 17},
+                                                {"DHE-DSS-AES256-SHA", 18},
+                                                {"DHE-RSA-AES256-SHA", 19},
+                                                {"!aNULL", 20},
+                                                {"!eNULL", 21},
+                                                {"!EXPORT", 22},
+                                                {"!DES", 23},
+                                                {"!RC4", 24},
+                                                {"!3DES", 25},
+                                                {"!MD5", 26},
+                                                {"!PSK", 27},
+                                                {"kEDH+AESGCM", 28}};
 
 using DataPtr = std::shared_ptr<unsigned char[]>;
 using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
@@ -172,6 +250,7 @@ using HandlerAfterScaleOut = std::function<void(void)>;
 using HandlerAfterScaleIn = std::function<void(void)>;
 
 constexpr char kClusterSafeMode[] = "The cluster is in safemode.";
+constexpr char kJobNotAvailable[] = "The server's training job is disabled or finished.";
 
 enum class CustomEvent { kIterationRunning = 0, kIterationCompleted };
 
@@ -187,6 +266,13 @@ enum class CustomEvent { kIterationRunning = 0, kIterationCompleted };
 #define ERROR_STATUS(result, code, message) \
   MS_LOG(ERROR) << message;                 \
   result = RequestProcessResult(code, message)
+
+#define CHECK_RETURN_TYPE(_condition)                    \
+  do {                                                   \
+    if (!(_condition)) {                                 \
+      MS_LOG(ERROR) << "Parse protobuf message failed."; \
+    }                                                    \
+  } while (false)
 }  // namespace ps
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PS_CONSTANTS_H_

@@ -50,17 +50,17 @@ void LstmFp16CPUKernel::FreeTmpBuffer() {
 }
 
 void LstmFp16CPUKernel::FreeRunBuffer() {
-  context_->allocator->Free(buffer_[0]);
-  context_->allocator->Free(buffer_[1]);
+  ms_context_->allocator->Free(buffer_[packed_input_index]);
+  ms_context_->allocator->Free(buffer_[input_gate_index]);
   if (!is_vec_) {
-    context_->allocator->Free(buffer_[2]);
+    ms_context_->allocator->Free(buffer_[packed_state_index]);
   }
-  context_->allocator->Free(buffer_[3]);
+  ms_context_->allocator->Free(buffer_[state_gate_index]);
   if (!(lstm_param_->zoneout_cell_ >= -FLT_EPSILON && lstm_param_->zoneout_cell_ <= FLT_EPSILON)) {
-    context_->allocator->Free(buffer_[4]);
+    ms_context_->allocator->Free(buffer_[cell_state_index]);
   }
   if (!(lstm_param_->zoneout_hidden_ >= -FLT_EPSILON && lstm_param_->zoneout_hidden_ <= FLT_EPSILON)) {
-    context_->allocator->Free(buffer_[5]);
+    ms_context_->allocator->Free(buffer_[hidden_state_index]);
   }
 }
 
@@ -75,11 +75,11 @@ int LstmFp16CPUKernel::InitParam() {
   auto weight_i = in_tensors_.at(1);
   MS_ASSERT(weight_i != nullptr);
   std::vector<int> w_shape = weight_i->shape();
-  lstm_param_->hidden_size_ = w_shape.at(1) / 4;
+  lstm_param_->hidden_size_ = w_shape.at(1) / gate_num;
 
   lstm_param_->output_step_ = lstm_param_->bidirectional_ ? 2 * lstm_param_->batch_ * lstm_param_->hidden_size_
                                                           : lstm_param_->batch_ * lstm_param_->hidden_size_;
-  weight_batch_ = lstm_param_->bidirectional_ ? 8 : 4;
+  weight_batch_ = lstm_param_->bidirectional_ ? 2 * gate_num : gate_num;
   lstm_param_->input_row_align_ = UP_ROUND(lstm_param_->seq_len_ * lstm_param_->batch_, C16NUM);
   lstm_param_->input_col_align_ = UP_ROUND(lstm_param_->hidden_size_, C8NUM);
 
@@ -96,6 +96,7 @@ int LstmFp16CPUKernel::InitInputWeightBias() {
   // result -- row: seq_len * batch; col: hidden_size
   auto weight_i = in_tensors_.at(1);
   MS_ASSERT(weight_i != nullptr);
+  MS_ASSERT(weight_i->data_c() != nullptr);
   weight_i_ptr_ = reinterpret_cast<float16_t *>(
     malloc(weight_batch_ * lstm_param_->input_col_align_ * lstm_param_->input_size_ * sizeof(float16_t)));
   if (weight_i_ptr_ == nullptr) {
@@ -116,6 +117,7 @@ int LstmFp16CPUKernel::InitInputWeightBias() {
   // input bias
   auto bias = in_tensors_.at(3);
   MS_ASSERT(bias != nullptr);
+  MS_ASSERT(bias->data_c() != nullptr);
   input_bias_ =
     reinterpret_cast<float16_t *>(malloc(weight_batch_ * lstm_param_->input_col_align_ * sizeof(float16_t)));
   if (input_bias_ == nullptr) {
@@ -143,6 +145,7 @@ int LstmFp16CPUKernel::InitStateWeightBias() {
   // result -- row: batch; col: hidden_size
   auto weight_h = in_tensors_.at(2);
   MS_ASSERT(weight_h != nullptr);
+  MS_ASSERT(weight_h->data_c() != nullptr);
   weight_h_ptr_ = reinterpret_cast<float16_t *>(
     malloc(weight_batch_ * lstm_param_->state_col_align_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
   if (weight_h_ptr_ == nullptr) {
@@ -175,6 +178,7 @@ int LstmFp16CPUKernel::InitStateWeightBias() {
   // state bias
   auto bias = in_tensors_.at(3);
   MS_ASSERT(bias != nullptr);
+  MS_ASSERT(bias->data_c() != nullptr);
   state_bias_ =
     reinterpret_cast<float16_t *>(malloc(weight_batch_ * lstm_param_->state_col_align_ * sizeof(float16_t)));
   if (state_bias_ == nullptr) {
@@ -183,11 +187,11 @@ int LstmFp16CPUKernel::InitStateWeightBias() {
   }
   memset(state_bias_, 0, weight_batch_ * lstm_param_->state_col_align_ * sizeof(float16_t));
   if (bias->data_type() == kNumberTypeFloat32) {
-    auto state_bias_data = reinterpret_cast<float *>(bias->data_c()) + 4 * lstm_param_->hidden_size_;
+    auto state_bias_data = reinterpret_cast<float *>(bias->data_c()) + gate_num * lstm_param_->hidden_size_;
     PackLstmBiasFp32ToFp16(state_bias_, state_bias_data, weight_batch_, lstm_param_->hidden_size_,
                            lstm_param_->state_col_align_, lstm_param_->bidirectional_);
   } else if (bias->data_type() == kNumberTypeFloat16) {
-    auto state_bias_data = reinterpret_cast<float16_t *>(bias->data_c()) + 4 * lstm_param_->hidden_size_;
+    auto state_bias_data = reinterpret_cast<float16_t *>(bias->data_c()) + gate_num * lstm_param_->hidden_size_;
     PackLstmBiasFp16(state_bias_, state_bias_data, weight_batch_, lstm_param_->hidden_size_,
                      lstm_param_->state_col_align_, lstm_param_->bidirectional_);
   } else {
@@ -198,6 +202,8 @@ int LstmFp16CPUKernel::InitStateWeightBias() {
 }
 
 int LstmFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 6);
+  CHECK_LESS_RETURN(out_tensors_.size(), 3);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -232,48 +238,48 @@ int LstmFp16CPUKernel::MallocRunBuffer() {
   for (int i = 0; i < 6; i++) {
     buffer_[i] = nullptr;
   }
-  buffer_[0] = reinterpret_cast<float16_t *>(
-    context_->allocator->Malloc(lstm_param_->input_row_align_ * lstm_param_->input_size_ * sizeof(float16_t)));
-  if (buffer_[0] == nullptr) {
+  buffer_[packed_input_index] = reinterpret_cast<float16_t *>(
+    ms_context_->allocator->Malloc(lstm_param_->input_row_align_ * lstm_param_->input_size_ * sizeof(float16_t)));
+  if (buffer_[packed_input_index] == nullptr) {
     MS_LOG(ERROR) << "LstmFp16CPUKernel malloc input * weight left matirx error.";
     return RET_ERROR;
   }
 
-  buffer_[1] = reinterpret_cast<float16_t *>(context_->allocator->Malloc(
-    4 * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
-  if (buffer_[1] == nullptr) {
+  buffer_[input_gate_index] = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(
+    gate_num * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
+  if (buffer_[input_gate_index] == nullptr) {
     MS_LOG(ERROR) << "LstmFp16CPUKernel malloc state * weight left matirx error.";
     return RET_ERROR;
   }
 
   if (!is_vec_) {
-    buffer_[2] = reinterpret_cast<float16_t *>(
-      context_->allocator->Malloc(lstm_param_->state_row_align_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
-    if (buffer_[2] == nullptr) {
+    buffer_[packed_state_index] = reinterpret_cast<float16_t *>(
+      ms_context_->allocator->Malloc(lstm_param_->state_row_align_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
+    if (buffer_[packed_state_index] == nullptr) {
       MS_LOG(ERROR) << "LstmFp16CPUKernel malloc state * weight left matirx error.";
       return RET_ERROR;
     }
   }
 
-  buffer_[3] = reinterpret_cast<float16_t *>(
-    context_->allocator->Malloc(4 * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
-  if (buffer_[3] == nullptr) {
-    MS_LOG(ERROR) << "LstmFp16CPUKernel malloc state gate buffer error.";
+  buffer_[state_gate_index] = reinterpret_cast<float16_t *>(
+    ms_context_->allocator->Malloc(gate_num * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float16_t)));
+  if (buffer_[state_gate_index] == nullptr) {
+    MS_LOG(ERROR) << "LstmFp16CPUKernel malloc state gate buffer_ error.";
     return RET_ERROR;
   }
 
   if (!(lstm_param_->zoneout_cell_ >= -FLT_EPSILON && lstm_param_->zoneout_cell_ <= FLT_EPSILON)) {
     int buffer_size = lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float16_t);
-    buffer_[4] = reinterpret_cast<float16_t *>(context_->allocator->Malloc(buffer_size));
-    if (buffer_[4] == nullptr) {
+    buffer_[cell_state_index] = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(buffer_size));
+    if (buffer_[cell_state_index] == nullptr) {
       MS_LOG(ERROR) << "LstmFp16CPUKernel malloc state_buffer for cell error.";
       return RET_ERROR;
     }
   }
   if (!(lstm_param_->zoneout_hidden_ >= -FLT_EPSILON && lstm_param_->zoneout_hidden_ <= FLT_EPSILON)) {
     int buffer_size = lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float16_t);
-    buffer_[5] = reinterpret_cast<float16_t *>(context_->allocator->Malloc(buffer_size));
-    if (buffer_[5] == nullptr) {
+    buffer_[hidden_state_index] = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(buffer_size));
+    if (buffer_[hidden_state_index] == nullptr) {
       MS_LOG(ERROR) << "LstmFp16CPUKernel malloc state_buffer for hidden error.";
       return RET_ERROR;
     }
@@ -286,23 +292,28 @@ int LstmFp16CPUKernel::Run() {
   MS_ASSERT(input != nullptr);
   auto hidden_state = in_tensors_.at(4);
   MS_ASSERT(hidden_state != nullptr);
+  MS_ASSERT(hidden_state->data_c() != nullptr);
   auto cell_state = in_tensors_.at(5);
   MS_ASSERT(cell_state != nullptr);
+  MS_ASSERT(cell_state->data_c() != nullptr);
   auto output = out_tensors_.at(0);
   MS_ASSERT(output != nullptr);
 
   auto input_ptr = reinterpret_cast<float16_t *>(input->data_c());
-  MS_ASSERT(input_ptr);
+  MS_ASSERT(input_ptr != nullptr);
   auto output_ptr = reinterpret_cast<float16_t *>(output->data_c());
-  MS_ASSERT(output_ptr);
+  MS_ASSERT(output_ptr != nullptr);
   auto output_hidden_state = out_tensors_[1];
+  MS_ASSERT(output_hidden_state->data_c() != nullptr);
   memcpy(output_hidden_state->data_c(), hidden_state->data_c(), hidden_state->ElementsNum() * sizeof(float16_t));
   auto output_cell_state = out_tensors_[2];
+  MS_ASSERT(output_cell_state->data_c());
   memcpy(output_cell_state->data_c(), cell_state->data_c(), cell_state->ElementsNum() * sizeof(float16_t));
 
   auto ret = MallocRunBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "LstmFp16CPUKernel MallocRunBuffer error.";
+    FreeRunBuffer();
     return RET_ERROR;
   }
   MS_ASSERT(weight_i_ptr_);

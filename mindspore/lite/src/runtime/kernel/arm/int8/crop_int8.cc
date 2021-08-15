@@ -51,7 +51,7 @@ int CropInt8CPUKernel::Init() {
 int CropInt8CPUKernel::ReSize() { return CropBaseCPUKernel::ReSize(); }
 
 int CropInt8CPUKernel::Run() {
-  auto ret = ParallelLaunch(this->context_, CropInt8Run, this, crop_para_->thread_count_);
+  auto ret = ParallelLaunch(this->ms_context_, CropInt8Run, this, crop_para_->thread_count_);
   return ret;
 }
 
@@ -61,13 +61,12 @@ int CropInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   return RET_OK;
 }
 
-int CropInt8CPUKernel::DoExecute(int task_id) {
+void CropInt8CPUKernel::DoExecute(int task_id) {
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto out_tensor = out_tensors_.at(kOutputIndex);
   int8_t *input_data = reinterpret_cast<int8_t *>(input_tensor->data_c());
   int8_t *output_data = reinterpret_cast<int8_t *>(out_tensor->data_c());
   Int8Crop(input_data, output_data, task_id, crop_para_);
-  return RET_OK;
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Crop, LiteKernelCreator<CropInt8CPUKernel>)

@@ -83,7 +83,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr switch_simplify_;
   SubstitutionPtr float_tuple_getitem_switch_;
   SubstitutionPtr float_env_getitem_switch_;
-  SubstitutionPtr convert_switch_replacement_;
   SubstitutionPtr exchange_switch_depend_value_;
 
   SubstitutionPtr switch_partial_eliminater_;
@@ -109,7 +108,12 @@ class OptimizeIRPassLib {
   SubstitutionPtr specialize_transform_;
 
   // Auto-monad related eliminaters.
-  SubstitutionPtr updatestate_eliminater_;
+  SubstitutionPtr updatestate_only_used_node_eliminater_;
+  SubstitutionPtr updatestate_pure_node_eliminater_;
+  SubstitutionPtr updatestate_depend_eliminater_;
+  SubstitutionPtr updatestate_assign_eliminater_;
+  SubstitutionPtr updatestate_maketuple_eliminater_;
+  SubstitutionPtr updatestate_loads_eliminater_;
   SubstitutionPtr switch_call_monad_eliminater_;
   SubstitutionPtr stopgrad_eliminater_;
   SubstitutionPtr load_eliminater_;
@@ -158,9 +162,6 @@ class OptimizeIRPassLib {
   // Pynative Eliminate
   SubstitutionPtr pynative_eliminate_;
 
-  // Eliminate getattr bool scalar
-  SubstitutionPtr bool_scalar_eliminate_;
-
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
 };
@@ -170,10 +171,6 @@ class ResolveIRPassLib {
  public:
   ResolveIRPassLib();
   ~ResolveIRPassLib() = default;
-
-  SubstitutionPtr resolver_resolve_and_getattr_;
-  SubstitutionPtr resolver_resolve_;
-  SubstitutionPtr resolver_getattr_;
   SubstitutionPtr resolver_getattr_resolve_;
 };
 

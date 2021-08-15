@@ -89,6 +89,8 @@ enum MsCtxParam : unsigned {
   MS_CTX_SAVE_COMPILE_CACHE,
   MS_CTX_LOAD_COMPILE_CACHE,
   MS_CTX_ENABLE_MINDRT,
+  MS_CTX_ALREADY_SET_ENABLE_MINDRT,
+  MS_CTX_ENABLE_GRAD_CACHE,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -148,7 +150,7 @@ class MsContext {
   bool set_backend_policy(const std::string &policy);
 #ifdef ENABLE_TDTQUE
   using PrintThreadCrt = std::function<std::thread(std::string &, acltdtChannelHandle *)>;
-  void CreateTensorPrintThread(PrintThreadCrt ctr);
+  void CreateTensorPrintThread(const PrintThreadCrt &ctr);
   void DestroyTensorPrintThread();
 #endif
   static void device_seter(DeviceSeter device) { seter_ = device; }

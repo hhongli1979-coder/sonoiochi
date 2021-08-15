@@ -23,11 +23,13 @@ from itertools import repeat, zip_longest
 from collections import deque
 from collections.abc import Iterable
 import numpy as np
+from mindspore import context
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 
 class Rel(Enum):
+
     """Numerical relationship between variables, logical relationship enumeration definition of range."""
     # scalar compare
     EQ = 1  # ==
@@ -487,7 +489,7 @@ class Validator:
                 addition_error_info = ''
             type_str = (type(type_).__name__ if isinstance(type_, (tuple, list)) else "") + str(type_)
             raise TypeError(f'For \'{prim_name}\', the type of `{arg_name}` should be subclass'
-                            f' of {", ".join((str(x) for x in template_types))}, but got {type_str}.'
+                            f' of {", ".join((str(x) for x in template_types))}, but got {type_str}'
                             f' {addition_error_info}. This message is only for reference. The supported data types'
                             f' depend on the hardware that executes the operator'
                             f' and it is a subset of the data types above.')
@@ -844,6 +846,10 @@ class Validator:
     def empty_compile(dtype, shape):
         """Returns an empty Tensor."""
         return Tensor_(dtype, shape)
+
+    @staticmethod
+    def check_type_support(dtype, device, supported_dtypes):
+        return dtype in supported_dtypes or not context.get_context('device_target') == device
 
 
 def check_input_format(input_param):

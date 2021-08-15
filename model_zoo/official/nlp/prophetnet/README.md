@@ -331,13 +331,13 @@ You may start a task training with single device or multiple devices by assignin
 Ascend:
 
 ```ascend
-sh run_ascend.sh [--options]
+bash run_ascend.sh [--options]
 ```
 
 GPU:
 
 ```gpu
-sh run_gpu.sh [--options]
+bash run_gpu.sh [--options]
 ```
 
 The usage of `run_ascend.sh` is shown as below:
@@ -384,7 +384,7 @@ The command followed shows a example for training with 2 devices.
 Ascend:
 
 ```ascend
-sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json --config /{path}/config.json
+bash run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json --config /{path}/config.json
 ```
 
 ps. Discontinuous device id is not supported in `run_ascend.sh` at present, device id in `rank_table.json` must start from 0.
@@ -392,20 +392,20 @@ ps. Discontinuous device id is not supported in `run_ascend.sh` at present, devi
 GPU:
 
 ```gpu
-sh run_gpu.sh --task t --device_num 2 --config /{path}/config.json
+bash run_gpu.sh --task t --device_num 2 --config /{path}/config.json
 ```
 
 If use a single chip, it would be like this:
 Ascend:
 
 ```ascend
-sh run_ascend.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
+bash run_ascend.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
 ```
 
 GPU:
 
 ```gpu
-sh run_gpu.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
+bash run_gpu.sh --task t --device_num 1 --device_id 0 --config /{path}/config.json
 ```
 
 ## Weights average
@@ -550,8 +550,8 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## Requirements
 
@@ -562,7 +562,7 @@ subword-nmt
 rouge
 ```
 
-<https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html>
+<https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html>
 
 # Get started
 
@@ -587,13 +587,13 @@ For pre-training a model, config the options in `config.json` firstly:
 If you use the ascend chip, run the shell script `run_ascend.sh` as followed:
 
 ```ascend
-sh run_ascend.sh -t t -n 1 -i 1 -c /mass/config/config.json
+bash run_ascend.sh -t t -n 1 -i 1 -c /mass/config/config.json
 ```
 
 You can also run the shell script `run_gpu.sh` on gpu as followed:
 
 ```gpu
-sh run_gpu.sh -t t -n 1 -i 1 -c /mass/config/config.json
+bash run_gpu.sh -t t -n 1 -i 1 -c /mass/config/config.json
 ```
 
 Get the log and output files under the path `./train_mass_*/`, and the model file under the path assigned in the `config/config.json` file.
@@ -611,20 +611,20 @@ For fine-tuning a model, config the options in `config.json` firstly:
 If you use the ascend chip, run the shell script `run_ascend.sh` as followed:
 
 ```ascend
-sh run_ascend.sh -t t -n 1 -i 1 -c config/config.json
+bash run_ascend.sh -t t -n 1 -i 1 -c config/config.json
 ```
 
 You can also run the shell script `run_gpu.sh` on gpu as followed:
 
 ```gpu
-sh run_gpu.sh -t t -n 1 -i 1 -c config/config.json
+bash run_gpu.sh -t t -n 1 -i 1 -c config/config.json
 ```
 
 Get the log and output files under the path `./train_mass_*/`, and the model file under the path assigned in the `config/config.json` file.
 
 ## Inference
 
-If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html).
+If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html).
 For inference, config the options in `config.json` firstly:
 
 - Assign the `test_dataset` under `dataset_config` node to the dataset path.
@@ -636,13 +636,13 @@ For inference, config the options in `config.json` firstly:
 If you use the ascend chip, run the shell script `run_ascend.sh` as followed:
 
 ```bash
-sh run_ascend.sh -t i -n 1 -i 1 -c config/config.json -o {outputfile}
+bash run_ascend.sh -t i -n 1 -i 1 -c config/config.json -o {outputfile}
 ```
 
 You can also run the shell script `run_gpu.sh` on gpu as followed:
 
 ```gpu
-sh run_gpu.sh -t i -n 1 -i 1 -c config/config.json -o {outputfile}
+bash run_gpu.sh -t i -n 1 -i 1 -c config/config.json -o {outputfile}
 ```
 
 # Description of random situation

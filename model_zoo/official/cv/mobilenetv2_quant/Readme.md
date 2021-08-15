@@ -1,20 +1,30 @@
 # Contents
 
+- [Contents](#contents)
 - [MobileNetV2 Description](#mobilenetv2-description)
-- [Model Architecture](#model-architecture)
+- [Model architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Features](#features)
     - [Mixed Precision](#mixed-precision)
+    - [Learned Step Size Quantization](#learned-step-size-quantization)
 - [Environment Requirements](#environment-requirements)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
+- [Script description](#script-description)
+    - [Script and sample code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
-    - [Training Process](#training-process)
-    - [Evaluation Process](#evaluation-process)
-- [Model Description](#model-description)
+    - [Training process](#training-process)
+        - [Usage](#usage)
+        - [Launch](#launch)
+        - [Result](#result)
+    - [Evaluation process](#evaluation-process)
+        - [Usage](#usage-1)
+        - [Launch](#launch-1)
+        - [Result](#result-1)
+    - [Model Export](#model-export)
+    - [Ascend 310 inference](#ascend-310-inference)
+- [Model description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
-        - [Evaluation Performance](#evaluation-performance)
+            - [Evaluation Performance](#evaluation-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -46,7 +56,7 @@ Dataset used: [imagenet](http://www.image-net.org/)
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 ## [Learned Step Size Quantization](#contents)
@@ -63,8 +73,8 @@ Users are free to choose whether to use the LEARNED_SCALE optimize option for qu
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below:
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Script description](#contents)
 
@@ -184,13 +194,13 @@ You can start evaluating using python or shell scripts. The usage of shell scrip
 
 For quantization aware training (default):
 
-- Ascend: sh run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
-- GPU: sh run_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
+- Ascend: bash run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
+- GPU: bash run_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
 
 For Learned Step Size Quantization:
 
-- Ascend: sh run_lsq_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
-- GPU: sh run_lsq_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
+- Ascend: bash run_lsq_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
+- GPU: bash run_lsq_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
 
 ### Launch
 
@@ -201,8 +211,8 @@ python：
        GPU:  python eval.py --device_target GPU --dataset_path [VAL_DATASET_PATH] --checkpoint_path ~/train/mobilenet-60_1601.ckpt
 
 shell:
-      Ascend: sh run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
-      GPU: sh run_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
+      Ascend: bash run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
+      GPU: bash run_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
 
 # training example for Learned Step Size Quantization
 python：
@@ -212,8 +222,8 @@ python：
              --checkpoint_path ~/train/mobilenet-60_1601.ckpt --optim_option "LEARNED_SCALE"
 
 shell:
-      Ascend: sh run_lsq_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
-      GPU: sh run_lsq_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
+      Ascend: bash run_lsq_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
+      GPU: bash run_lsq_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-60_1601.ckpt
 ```
 
 > checkpoint can be produced in training process.
@@ -269,8 +279,8 @@ You can view the results through the file "acc.log". The accuracy of the test da
 | Optimize Option            | QAT                                               | LEARNED_SCALE                                     |
 | Quantization Strategy      | W:8bit, A:8bit                                    | W:4bit (The first and last layers are 8bit), A:8bit|
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8     | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8     |
-| uploaded Date              | 06/06/2020                                        | 04/30/2021                                        |
-| MindSpore Version          | 0.3.0                                             | 1.3.0                                             |
+| uploaded Date              | 07/05/2021                                        | 04/30/2021                                        |
+| MindSpore Version          | 1.3.0                                             | 1.3.0                                             |
 | Dataset                    | ImageNet                                          | ImageNet                                          |
 | Training Parameters        | src/config.py                                     | src/config.py                                     |
 | Optimizer                  | Momentum                                          | Momentum                                          |
@@ -291,8 +301,8 @@ You can view the results through the file "acc.log". The accuracy of the test da
 | Optimize Option            | QAT                           | LEARNED_SCALE                 |
 | Quantization Strategy      | W:8bit, A:8bit                | W:4bit (The first and last layers are 8bit), A:8bit|
 | Resource                   | Ascend 910; OS Euler2.8       | Ascend 910; OS Euler2.8       |
-| uploaded Date              | 06/06/2020                    | 04/30/2021                    |
-| MindSpore Version          | 0.3.0                         | 1.3.0                         |
+| uploaded Date              | 07/05/2021                    | 04/30/2021                    |
+| MindSpore Version          | 1.3.0                         | 1.3.0                         |
 | Dataset                    | ImageNet, 1.2W                | ImageNet, 1.2W                |
 | batch_size                 | 130(8P)                       |                               |
 | outputs                    | probability                   | probability                   |

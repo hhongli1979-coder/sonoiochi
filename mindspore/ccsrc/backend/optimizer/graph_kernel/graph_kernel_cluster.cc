@@ -40,40 +40,66 @@ namespace {
 std::vector<PrimitivePtr> GetClusterableOpList() {
   std::vector<PrimitivePtr> clusterable_ops = {
     prim::kPrimAbs,
-    prim::kPrimRound,
-    prim::kPrimNeg,
-    prim::kPrimExp,
     prim::kPrimAdd,
     prim::kPrimCast,
-    prim::kPrimMul,
-    prim::kPrimMinimum,
-    prim::kPrimMaximum,
+    prim::kPrimEqual,
+    prim::kPrimExp,
+    prim::kPrimInplaceAssign,
     prim::kPrimLog,
+    prim::kPrimMaximum,
+    prim::kPrimMinimum,
+    prim::kPrimMul,
+    prim::kPrimNeg,
     prim::kPrimPow,
-    prim::kPrimSub,
+    prim::kPrimRealDiv,
+    prim::kPrimReciprocal,
+    prim::kPrimReduceSum,
+    prim::kPrimReshape,
+    prim::kPrimRound,
     prim::kPrimRsqrt,
     prim::kPrimSqrt,
-    prim::kPrimReciprocal,
+    prim::kPrimSub,
     prim::kPrimTanh,
-    prim::kPrimReshape,
     prim::kPrimTranspose,
-    prim::kPrimRealDiv,
-    prim::kPrimReduceSum,
-    prim::kPrimEqual,
-    prim::kPrimAssign,
-    prim::kPrimInplaceAssign,
 #if ENABLE_D
     prim::kPrimMatMul,
     prim::KPrimTransData,
     prim::kPrimBatchMatMul,
 #elif ENABLE_GPU
+    prim::kPrimACos,
+    prim::kPrimAcosh,
+    prim::kPrimArgMax,
+    prim::kPrimArgMin,
+    prim::kPrimAsin,
+    prim::kPrimAsinh,
+    prim::kPrimAssign,
+    prim::kPrimAtan,
+    prim::kPrimAtan2,
+    prim::kPrimCos,
+    prim::kPrimDiv,
+    prim::kPrimErf,
+    prim::kPrimExpm1,
+    prim::kPrimFloor,
+    prim::kPrimFloorDiv,
+    prim::kPrimFloorMod,
+    prim::kPrimGreater,
+    prim::kPrimGreaterEqual,
+    prim::kPrimIsFinite,
+    prim::kPrimIsInf,
+    prim::kPrimIsNan,
+    prim::kPrimLess,
+    prim::kPrimLessEqual,
+    prim::kPrimLogicalAnd,
+    prim::kPrimLogicalOr,
+    prim::kPrimLogicalNot,
+    prim::kPrimMod,
+    prim::kPrimNotEqual,
     prim::kPrimReduceMax,
     prim::kPrimReduceMin,
-    prim::kPrimGreater,
-    prim::kPrimLess,
-    prim::kPrimGreaterEqual,
-    prim::kPrimLessEqual,
     prim::kPrimSelect,
+    prim::kPrimSign,
+    prim::kPrimSin,
+    prim::kPrimStridedSlice,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
@@ -133,7 +159,7 @@ class Graph {
         auto iter = node_idx_map.find(inp);
         if (iter != node_idx_map.end()) {
           // At the beginning, cluster_id is equal to node_id
-          inputs_.insert(iter->second);
+          (void)inputs_.insert(iter->second);
         }
       }
     }
@@ -144,8 +170,8 @@ class Graph {
       max_node_id_ = std::max(other_cluster->max_node_id_, max_node_id_);
       cluster_size_ += other_cluster->cluster_size_;
       basic_op_cnt_ += other_cluster->basic_op_cnt_;
-      std::for_each(other_cluster->inputs_.begin(), other_cluster->inputs_.end(),
-                    [this](size_t inp) { this->inputs_.insert(inp); });
+      (void)std::for_each(other_cluster->inputs_.begin(), other_cluster->inputs_.end(),
+                          [this](size_t inp) { (void)this->inputs_.insert(inp); });
       other_cluster->Clean();
     }
 
@@ -163,13 +189,13 @@ class Graph {
   Graph(const AnfNodePtrList &nodes, const std::unordered_map<AnfNodePtr, size_t> &node_idx_map) {
     clusters_.reserve(nodes.size());
     for (size_t i = 0; i < nodes.size(); i++) {
-      clusters_.emplace_back(i, nodes[i], node_idx_map);
+      (void)clusters_.emplace_back(i, nodes[i], node_idx_map);
     }
   }
   ~Graph() = default;
 
   // find the representative of the cluster
-  int Find(size_t node_id) {
+  size_t Find(size_t node_id) {
     size_t &pre_id = clusters_[node_id].cluster_id_;
     return (pre_id == clusters_[pre_id].cluster_id_) ? pre_id : (pre_id = Find(pre_id));
   }
@@ -196,7 +222,7 @@ class Graph {
   size_t GetClusterMaxNodeId(size_t cluster_id) { return clusters_[Find(cluster_id)].max_node_id_; }
 
   using VisitFunc = std::function<IncludeType(size_t)>;
-  void Dfs(size_t node_id, VisitFunc visitor) {
+  void Dfs(size_t node_id, const VisitFunc &visitor) {
     ++seen_;
     return DepthFirstSearch(Find(node_id), visitor);
   }
@@ -221,12 +247,12 @@ class Graph {
       size_t new_id = Find(*iter);
       if (new_id != *iter) {
         iter = inputs.erase(iter);
-        inputs.insert(new_id);
+        (void)inputs.insert(new_id);
       } else {
         ++iter;
       }
     }
-    inputs.erase(i);
+    (void)inputs.erase(i);
   }
 
   void DepthFirstSearch(size_t cluster_id, const VisitFunc &visitor) {
@@ -264,9 +290,9 @@ class CircleChecker {
         RemoveCircleNodesFromCandidates();
       }
     }
-    candidates->erase(std::remove_if(candidates->begin(), candidates->end(),
-                                     [this](size_t c) { return this->candidates_.count(c) == 0; }),
-                      candidates->end());
+    (void)candidates->erase(std::remove_if(candidates->begin(), candidates->end(),
+                                           [this](size_t c) { return this->candidates_.count(c) == 0; }),
+                            candidates->end());
   }
 
  private:
@@ -294,7 +320,7 @@ class CircleChecker {
         if (done.count(node_id) || acyclic_nodes_.count(node_id) || visited_circle_nodes.count(node_id)) {
           return EXCLUDE;
         }
-        done.insert(node_id);
+        (void)done.insert(node_id);
         if (candidates_.count(node_id)) {
           has_circle = true;
           circle_nodes_.push_back(node_id);
@@ -322,7 +348,7 @@ class CircleChecker {
   void RemoveCircleNodesFromCandidates() {
     auto remove_from_candidates = [this](size_t node_id) {
       if (candidates_.count(node_id)) {
-        candidates_.erase(node_id);
+        (void)candidates_.erase(node_id);
         return FOLLOW;
       }
       return EXCLUDE;
@@ -332,7 +358,6 @@ class CircleChecker {
     }
   }
 
- private:
   GraphPtr graph_;               // bind the global graph
   std::set<size_t> candidates_;  // bind the input candidates
   std::vector<size_t> circle_nodes_;
@@ -363,12 +388,12 @@ std::vector<size_t> GraphKernelCluster::FindCandidates(size_t basenode_id) {
 
 bool GraphKernelCluster::Process(const FuncGraphPtr &func_graph) {
   bool changed = false;
-  for (int i = nodes_.size() - 1; i >= 0; i--) {
+  for (int i = SizeToInt(nodes_.size()) - 1; i >= 0; i--) {
     // if the node has been clustered, it has tried to find its previous nodes, so it's unnecessary to try again.
-    if (graph_->GetSize(i) > 1) {
+    if (graph_->GetSize(IntToSize(i)) > 1) {
       continue;
     }
-    auto candidates = FindCandidates(i);
+    auto candidates = FindCandidates(IntToSize(i));
     CircleChecker(graph_).RemoveCircle(&candidates);
     RemoveWildGetitem(&candidates);
     if (candidates.empty()) continue;
@@ -400,11 +425,11 @@ bool GraphKernelCluster::Process(const FuncGraphPtr &func_graph) {
 void GraphKernelCluster::CreateFuncGraph(const FuncGraphPtr &func_graph, const std::vector<size_t> &nodes_id) {
   AnfNodePtrList old_nodes;
   AnfNodePtr new_node;
-  std::transform(nodes_id.begin(), nodes_id.end(), std::back_inserter(old_nodes),
-                 [this](size_t id) { return this->nodes_[id]; });
+  (void)std::transform(nodes_id.begin(), nodes_id.end(), std::back_inserter(old_nodes),
+                       [this](size_t id) { return this->nodes_[id]; });
   std::tie(new_node, std::ignore) = FuseNodesToSubGraph(old_nodes, func_graph, "fusion");
   std::shared_ptr<Pass> eliminate_getitem_pass = std::make_shared<opt::GetitemTuple>();
-  eliminate_getitem_pass->Run(AnfAlgo::GetCNodeFuncGraphPtr(new_node));
+  (void)eliminate_getitem_pass->Run(AnfAlgo::GetCNodeFuncGraphPtr(new_node));
   if (context::GraphKernelFlags::GetInstance().dump_as_text) {
     DumpClusterInfo(old_nodes, new_node);
   }
@@ -463,9 +488,9 @@ void GraphKernelCluster::RemoveWildGetitem(std::vector<size_t> *candidates) {
     ++iter;
   }
   if (changed) {
-    candidates->erase(std::remove_if(candidates->begin(), candidates->end(),
-                                     [&candidates_set](size_t c) { return candidates_set.count(c) == 0; }),
-                      candidates->end());
+    (void)candidates->erase(std::remove_if(candidates->begin(), candidates->end(),
+                                           [&candidates_set](size_t c) { return candidates_set.count(c) == 0; }),
+                            candidates->end());
   }
 }
 

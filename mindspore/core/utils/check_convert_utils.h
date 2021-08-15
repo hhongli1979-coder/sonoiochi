@@ -27,7 +27,7 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
-#include "ir/format.h"
+#include "include/api/format.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
 typedef std::pair<std::map<std::string, int64_t>, std::map<int64_t, std::string>> AttrConverterPair;
@@ -297,6 +297,7 @@ class CheckAndConvertUtils {
   static AttrConverterPair GetAttrConvertPair(const std::string &op_type, const std::string &attr_name);
   static bool GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value);
   static void GetPadModEnumValue(const ValuePtr &value, int64_t *enum_value, bool is_upper = false);
+  static void GetReductionEnumValue(const ValuePtr &value, int64_t *enum_value);
   static bool CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
   static void CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
                                 const std::string &class_name);
@@ -307,7 +308,11 @@ class CheckAndConvertUtils {
                                                 const std::string &arg_name);
   static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
-  static int64_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
+  static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
+  static void CheckInputArgs(const std::vector<AbstractBasePtr> &input_args, const CompareEnum compare_operator,
+                             const int64_t match_value, const std::string &prim_name);
+  static TypePtr GetInputTensorType(const std::vector<AbstractBasePtr> &input_args, const size_t index,
+                                    const std::string &prim_name);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);

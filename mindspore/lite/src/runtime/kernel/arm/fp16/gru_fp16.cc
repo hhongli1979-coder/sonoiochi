@@ -49,12 +49,12 @@ void GruFp16CPUKernel::FreeTmpBuffer() {
 }
 
 void GruFp16CPUKernel::FreeRunBuffer() {
-  context_->allocator->Free(buffer_[0]);
-  context_->allocator->Free(buffer_[1]);
+  ms_context_->allocator->Free(buffer_[packed_input_index]);
+  ms_context_->allocator->Free(buffer_[input_gate_index]);
   if (!is_vec_) {
-    context_->allocator->Free(buffer_[2]);
+    ms_context_->allocator->Free(buffer_[packed_state_index]);
   }
-  context_->allocator->Free(buffer_[3]);
+  ms_context_->allocator->Free(buffer_[state_gate_index]);
 }
 
 int GruFp16CPUKernel::InitParam() {
@@ -68,8 +68,8 @@ int GruFp16CPUKernel::InitParam() {
   auto weight_g = in_tensors_.at(1);
   MS_ASSERT(weight_g != nullptr);
   std::vector<int> w_shape = weight_g->shape();
-  gru_param_->hidden_size_ = w_shape.at(1) / 3;
-  weight_batch_ = gru_param_->bidirectional_ ? 6 : 3;
+  gru_param_->hidden_size_ = w_shape.at(1) / gate_num;
+  weight_batch_ = gru_param_->bidirectional_ ? 2 * gate_num : gate_num;
   gru_param_->output_step_ = gru_param_->bidirectional_ ? 2 * gru_param_->batch_ * gru_param_->hidden_size_
                                                         : gru_param_->batch_ * gru_param_->hidden_size_;
 
@@ -89,6 +89,7 @@ int GruFp16CPUKernel::InitInputWeightBias() {
   // result -- row: seq_len * batch; col: hidden_size
   auto weight_g = in_tensors_.at(1);
   MS_ASSERT(weight_g != nullptr);
+  MS_ASSERT(weight_g->data_c() != nullptr);
   weight_g_ptr_ = reinterpret_cast<float16_t *>(
     malloc(weight_batch_ * gru_param_->input_col_align_ * gru_param_->input_size_ * sizeof(float16_t)));
   if (weight_g_ptr_ == nullptr) {
@@ -109,6 +110,7 @@ int GruFp16CPUKernel::InitInputWeightBias() {
   // input bias
   auto bias = in_tensors_.at(3);
   MS_ASSERT(bias != nullptr);
+  MS_ASSERT(bias->data_c() != nullptr);
   input_bias_ = reinterpret_cast<float16_t *>(malloc(weight_batch_ * gru_param_->input_col_align_ * sizeof(float16_t)));
   if (input_bias_ == nullptr) {
     MS_LOG(ERROR) << "GruFp16CPUKernel malloc input_bias_ error.";
@@ -135,6 +137,7 @@ int GruFp16CPUKernel::InitStateWeightBias() {
   // result -- row: batch; col: hidden_size
   auto weight_r = in_tensors_.at(2);
   MS_ASSERT(weight_r != nullptr);
+  MS_ASSERT(weight_r->data_c() != nullptr);
   weight_r_ptr_ = reinterpret_cast<float16_t *>(
     malloc(weight_batch_ * gru_param_->state_col_align_ * gru_param_->hidden_size_ * sizeof(float16_t)));
   if (weight_r_ptr_ == nullptr) {
@@ -167,6 +170,7 @@ int GruFp16CPUKernel::InitStateWeightBias() {
   // state bias
   auto bias = in_tensors_.at(3);
   MS_ASSERT(bias != nullptr);
+  MS_ASSERT(bias->data_c() != nullptr);
   state_bias_ = reinterpret_cast<float16_t *>(malloc(weight_batch_ * gru_param_->state_col_align_ * sizeof(float16_t)));
   if (state_bias_ == nullptr) {
     MS_LOG(ERROR) << "GruFp16CPUKernel malloc state_bias_ error.";
@@ -174,11 +178,11 @@ int GruFp16CPUKernel::InitStateWeightBias() {
   }
   memset(state_bias_, 0, weight_batch_ * gru_param_->state_col_align_ * sizeof(float16_t));
   if (bias->data_type() == kNumberTypeFloat32) {
-    auto state_bias_data = reinterpret_cast<float *>(bias->data_c()) + 3 * gru_param_->hidden_size_;
+    auto state_bias_data = reinterpret_cast<float *>(bias->data_c()) + gate_num * gru_param_->hidden_size_;
     PackLstmBiasFp32ToFp16(state_bias_, state_bias_data, weight_batch_, gru_param_->hidden_size_,
                            gru_param_->state_col_align_, gru_param_->bidirectional_);
   } else if (bias->data_type() == kNumberTypeFloat16) {
-    auto state_bias_data = reinterpret_cast<float16_t *>(bias->data_c()) + 3 * gru_param_->hidden_size_;
+    auto state_bias_data = reinterpret_cast<float16_t *>(bias->data_c()) + gate_num * gru_param_->hidden_size_;
     PackLstmBiasFp16(state_bias_, state_bias_data, weight_batch_, gru_param_->hidden_size_,
                      gru_param_->state_col_align_, gru_param_->bidirectional_);
   } else {
@@ -189,6 +193,8 @@ int GruFp16CPUKernel::InitStateWeightBias() {
 }
 
 int GruFp16CPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 5);
+  CHECK_LESS_RETURN(out_tensors_.size(), 2);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -223,32 +229,32 @@ int GruFp16CPUKernel::MallocRunBuffer() {
   for (int i = 0; i < 4; i++) {
     buffer_[i] = nullptr;
   }
-  buffer_[0] = reinterpret_cast<float16_t *>(
-    context_->allocator->Malloc(gru_param_->input_row_align_ * gru_param_->input_size_ * sizeof(float16_t)));
-  if (buffer_[0] == nullptr) {
+  buffer_[packed_input_index] = reinterpret_cast<float16_t *>(
+    ms_context_->allocator->Malloc(gru_param_->input_row_align_ * gru_param_->input_size_ * sizeof(float16_t)));
+  if (buffer_[packed_input_index] == nullptr) {
     MS_LOG(ERROR) << "GruCPUKernel malloc input * weight left matirx error.";
     return RET_ERROR;
   }
 
-  buffer_[1] = reinterpret_cast<float16_t *>(context_->allocator->Malloc(3 * gru_param_->seq_len_ * gru_param_->batch_ *
-                                                                         gru_param_->hidden_size_ * sizeof(float16_t)));
-  if (buffer_[1] == nullptr) {
+  buffer_[input_gate_index] = reinterpret_cast<float16_t *>(ms_context_->allocator->Malloc(
+    gate_num * gru_param_->seq_len_ * gru_param_->batch_ * gru_param_->hidden_size_ * sizeof(float16_t)));
+  if (buffer_[input_gate_index] == nullptr) {
     MS_LOG(ERROR) << "GruCPUKernel malloc input * weight result matirx error.";
     return RET_ERROR;
   }
 
   if (!is_vec_) {
-    buffer_[2] = reinterpret_cast<float16_t *>(
-      context_->allocator->Malloc(gru_param_->state_row_align_ * gru_param_->hidden_size_ * sizeof(float16_t)));
-    if (buffer_[2] == nullptr) {
+    buffer_[packed_state_index] = reinterpret_cast<float16_t *>(
+      ms_context_->allocator->Malloc(gru_param_->state_row_align_ * gru_param_->hidden_size_ * sizeof(float16_t)));
+    if (buffer_[packed_state_index] == nullptr) {
       MS_LOG(ERROR) << "GruCPUKernel malloc state * weight left matirx error.";
       return RET_ERROR;
     }
   }
 
-  buffer_[3] = reinterpret_cast<float16_t *>(
-    context_->allocator->Malloc(3 * gru_param_->batch_ * gru_param_->hidden_size_ * sizeof(float16_t)));
-  if (buffer_[3] == nullptr) {
+  buffer_[state_gate_index] = reinterpret_cast<float16_t *>(
+    ms_context_->allocator->Malloc(gate_num * gru_param_->batch_ * gru_param_->hidden_size_ * sizeof(float16_t)));
+  if (buffer_[state_gate_index] == nullptr) {
     MS_LOG(ERROR) << "GruCPUKernel malloc state gate buffer error.";
     return RET_ERROR;
   }
@@ -267,10 +273,14 @@ int GruFp16CPUKernel::Run() {
   auto output_ptr = reinterpret_cast<float16_t *>(output->data_c());
   MS_ASSERT(output_ptr);
   auto output_hidden_state = out_tensors_[1];
+  MS_ASSERT(output_hidden_state->data_c() != nullptr);
+  MS_ASSERT(hidden_state->data_c() != nullptr);
   memcpy(output_hidden_state->data_c(), hidden_state->data_c(), hidden_state->ElementsNum() * sizeof(float16_t));
   int check_seq_len = gru_param_->seq_len_;
   if (in_tensors_.size() == 6) {
-    auto seq_len = reinterpret_cast<int *>(in_tensors_.at(5)->data_c());
+    MS_ASSERT(in_tensors_.at(5) != nullptr);
+    int *seq_len = reinterpret_cast<int *>(in_tensors_.at(5)->data_c());
+    MS_ASSERT(seq_len != nullptr);
     if (!std::equal(seq_len + 1, seq_len + gru_param_->batch_, seq_len)) {
       MS_LOG(ERROR) << "different batch seq_len is currently not supported";
       return RET_ERROR;
@@ -281,6 +291,7 @@ int GruFp16CPUKernel::Run() {
   auto ret = MallocRunBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GruFp16CPUKernel MallocRunBuffer error.";
+    FreeRunBuffer();
     return RET_ERROR;
   }
   MS_ASSERT(weight_g_ptr_ != nullptr);

@@ -169,7 +169,7 @@ Status JiebaTokenizerOperation::AddWord(const std::string &word, int64_t freq) {
 // LookupOperation
 // DataType data_type - required for C++ API
 LookupOperation::LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
-                                 DataType data_type)
+                                 const DataType &data_type)
     : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists), data_type_(data_type) {}
 
 // std::string data_type - required for Pybind
@@ -364,10 +364,10 @@ std::shared_ptr<TensorOp> SlidingWindowOperation::Build() {
 
 // ToNumberOperation
 // DataType data_type - required for C++ API
-ToNumberOperation::ToNumberOperation(DataType data_type) : data_type_(data_type) {}
+ToNumberOperation::ToNumberOperation(const DataType &data_type) : data_type_(data_type) {}
 
 // std::string data_type - required for Pybind
-ToNumberOperation::ToNumberOperation(std::string data_type) {
+ToNumberOperation::ToNumberOperation(const std::string &data_type) {
   // Convert from string to DEType
   DataType temp_data_type(data_type);
   data_type_ = temp_data_type;
@@ -393,6 +393,13 @@ Status ToNumberOperation::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
   args["data_type"] = data_type_.ToString();
   *out_json = args;
+  return Status::OK();
+}
+
+Status ToNumberOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("data_type") != op_params.end(), "Failed to find data_type");
+  std::string data_type = op_params["data_type"];
+  *operation = std::make_shared<text::ToNumberOperation>(data_type);
   return Status::OK();
 }
 

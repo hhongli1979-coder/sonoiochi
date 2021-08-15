@@ -3,26 +3,26 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [图注意力网络描述](#图注意力网络描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [特性](#特性)
-    - [混合精度](#混合精度)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-    - [训练过程](#训练过程)
-        - [训练](#训练)
+    - [图注意力网络描述](#图注意力网络描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [特性](#特性)
+        - [混合精度](#混合精度)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+        - [训练过程](#训练过程)
+            - [训练](#训练)
     - [推理过程](#推理过程)
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
-        - [结果](#结果)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+        - [result](#result)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -74,7 +74,7 @@
   ```buildoutcfg
   cd ./scripts
   # SRC_PATH为下载的数据集文件路径，DATASET_NAME为Cora或Citeseer
-  sh run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
+  bash run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
   ```
 
     - 启动
@@ -98,8 +98,8 @@
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -109,7 +109,7 @@
 
   ```text
   # 使用Cora数据集运行训练示例，DATASET_NAME为cora
-  sh run_train_ascend.sh [DATASET_NAME]
+  bash run_train_ascend.sh [DATASET_NAME]
   ```
 
 - 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
@@ -208,7 +208,7 @@
 - Ascend处理器环境运行
 
   ```python
-  sh run_train_ascend.sh [DATASET_NAME]
+  bash run_train_ascend.sh [DATASET_NAME]
   ```
 
   训练结果将保存在脚本路径下，文件夹名称以“train”开头。您可在日志中找到结果
@@ -269,8 +269,8 @@ test acc=0.84199995
 | 参数                            | GAT                                       |
 | ------------------------------------ | ----------------------------------------- |
 | 资源                             | Ascend 910；系统 Euler2.8                               |
-| 上传日期                        | 2020-06-16                |
-| MindSpore版本                    | 0.5.0-beta                                |
+| 上传日期                        | 2021-07-05                |
+| MindSpore版本                    | 1.3.0                                |
 | 数据集                              | Cora/Citeseer                             |
 | 训练参数                   | epoch=200                                 |
 | 优化器                            | Adam                                      |

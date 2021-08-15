@@ -17,8 +17,8 @@
 #include "nnacl/infer/affine_infer.h"
 #include "nnacl/infer/infer_register.h"
 
-int MatmulInfer(AffineParameter *param, int a_shape[MAX_SHAPE_SIZE], size_t a_shape_size, int b_shape[MAX_SHAPE_SIZE],
-                size_t b_shape_size) {
+int MatmulInfer(const AffineParameter *param, int a_shape[MAX_SHAPE_SIZE], size_t a_shape_size,
+                int b_shape[MAX_SHAPE_SIZE], size_t b_shape_size) {
   MatMulParameter *matmul_param = param->matmul_parameter_;
   if (matmul_param->a_transpose_) {
     if (a_shape_size < 2) {
@@ -77,7 +77,10 @@ int AffineInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   bool del_start = false;
   bool del_end = false;
   if (a_shape_size == 1) {
-    ShapeInsert(a_shape, &a_shape_size, 0, 1);
+    int ret = ShapeInsert(a_shape, &a_shape_size, 0, 1);
+    if (ret != NNACL_OK) {
+      return NNACL_ERR;
+    }
     SetShapeArray(input0, a_shape, a_shape_size);
     del_start = true;
   }
@@ -105,7 +108,10 @@ int AffineInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
   c_shape[c_shape_size - 1] = b_shape[b_shape_size - 1];
   if (del_start) {
-    ShapeErase(c_shape, &c_shape_size, 0);
+    int erase_ret = ShapeErase(c_shape, &c_shape_size, 0);
+    if (erase_ret != NNACL_OK) {
+      return NNACL_ERR;
+    }
   }
   if (del_end) {
     c_shape_size--;

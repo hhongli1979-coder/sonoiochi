@@ -55,7 +55,7 @@ def change_current_dump_json(file_name, dump_path):
         json.dump(data, f)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -73,6 +73,9 @@ def test_async_dump():
     time.sleep(5)
     assert len(os.listdir(dump_file_path)) == 1
 
+    # Delete generated dump data
+    os.system("rm -rf {}".format(dump_path))
+
 
 def run_e2e_dump():
     if sys.platform != 'linux':
@@ -87,10 +90,14 @@ def run_e2e_dump():
     add = Net()
     add(Tensor(x), Tensor(y))
     time.sleep(5)
-    assert len(os.listdir(dump_file_path)) == 5
     if context.get_context("device_target") == "Ascend":
+        assert len(os.listdir(dump_file_path)) == 5
         output_name = "Add.Add-op1.0.0.*.output.0.DefaultFormat.npy"
+    elif context.get_context("device_target") == "CPU":
+        assert len(os.listdir(dump_file_path)) == 5
+        output_name = "Add.Add-op3.0.0.*.output.0.DefaultFormat.npy"
     else:
+        assert len(os.listdir(dump_file_path)) == 3
         output_name = "Add.Add-op3.0.0.*.output.0.DefaultFormat.npy"
     output_path = glob.glob(dump_file_path + output_name)[0]
     real_path = os.path.realpath(output_path)
@@ -98,6 +105,9 @@ def run_e2e_dump():
     expect = np.array([[8, 10, 12], [14, 16, 18]], np.float32)
     assert output.dtype == expect.dtype
     assert np.array_equal(output, expect)
+
+    # Delete generated dump data
+    os.system("rm -rf {}".format(dump_path))
 
 
 @pytest.mark.level0
@@ -114,6 +124,13 @@ def test_e2e_dump():
 @pytest.mark.env_onecard
 def test_cpu_e2e_dump():
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    run_e2e_dump()
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_gpu_e2e_dump():
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     run_e2e_dump()
 
 class ReluReduceMeanDenseRelu(Cell):
@@ -194,3 +211,29 @@ def test_async_dump_net_multi_layer_mode1():
             assert value.asnumpy() == dump_result["output0"][index]
     else:
         print('not find convert tools msaccucmp.pyc')
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dump_with_diagnostic_path():
+    """
+    Test e2e dump when path is not set (set to empty) in dump json file and MS_DIAGNOSTIC_DATA_PATH is set.
+    Data is expected to be dumped into MS_DIAGNOSTIC_DATA_PATH/debug_dump.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    pwd = os.getcwd()
+    change_current_dump_json('e2e_dump.json', '')
+    os.environ['MINDSPORE_DUMP_CONFIG'] = pwd + "/e2e_dump.json"
+    diagnose_path = pwd + "/e2e_dump"
+    os.environ['MS_DIAGNOSTIC_DATA_PATH'] = diagnose_path
+    dump_file_path = diagnose_path + '/debug_dump/rank_0/Net/0/0/'
+    if os.path.isdir(diagnose_path):
+        shutil.rmtree(diagnose_path)
+    add = Net()
+    add(Tensor(x), Tensor(y))
+    assert len(os.listdir(dump_file_path)) == 5
+
+    # Delete generated dump data
+    os.system("rm -rf {}".format(diagnose_path))

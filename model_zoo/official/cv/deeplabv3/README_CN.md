@@ -17,19 +17,25 @@
     - [训练过程](#训练过程)
         - [用法](#用法)
             - [Ascend处理器环境运行](#ascend处理器环境运行)
+            - [CPU环境运行](#cpu环境运行)
+            - [迁移训练](#迁移训练)
         - [结果](#结果)
+            - [Ascend处理器环境运行](#ascend处理器环境运行-1)
+            - [CPU环境运行](#cpu环境运行-1)
     - [评估过程](#评估过程)
         - [用法](#用法-1)
-            - [Ascend处理器环境运行](#ascend处理器环境运行-1)
+            - [Ascend处理器环境运行](#ascend处理器环境运行-2)
         - [结果](#结果-1)
             - [训练准确率](#训练准确率)
     - [导出mindir模型](#导出mindir模型)
     - [推理过程](#推理过程)
         - [用法](#用法-2)
         - [结果](#结果-2)
+    - [训练后量化推理](#训练后量化推理)
 - [模型描述](#模型描述)
     - [性能](#性能)
-        - [评估性能](#评估性能)
+        - [训练性能](#训练性能)
+    - [推理性能](#推理性能)
 - [随机情况说明](#随机情况说明)
 - [ModelZoo主页](#modelzoo主页)
 
@@ -57,13 +63,7 @@ Pascal VOC数据集和语义边界数据集（Semantic Boundaries Dataset，SBD�
 
 - 准备Backbone模型
 
-准备resnet101模型，点此下载(https://download.pytorch.org/models/resnet101-5d3b4d8f.pth).
-
-使用convert_resnet101.py脚本转换Backbone模型.
-
-```shell
-python convert_resnet101.py
-```
+准备resnet101模型，点此下载(https://download.mindspore.cn/model_zoo/r1.2/resnet101_ascend_v120_imagenet2012_official_cv_bs32_acc78/resnet101_ascend_v120_imagenet2012_official_cv_bs32_acc78.ckpt).
 
 - 下载分段数据集。
 
@@ -93,7 +93,7 @@ python convert_resnet101.py
 
 ## 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
 # 环境要求
@@ -103,8 +103,8 @@ python convert_resnet101.py
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 - 安装requirements.txt中的python包。
 - 生成config json文件用于8卡训练。
 
@@ -805,6 +805,40 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_
 | :----------: | :-----: | :----: | :----: | :-----: | :-----: | :-------------: |
 | deeplab_v3 |       | √    |      |       | 78.84 | 78.51    |
 
+## [训练后量化推理](#contents)
+
+训练后量化推理的相关执行脚本文件在"ascend310_quant_infer"目录下，依次执行以下步骤实现训练后量化推理。
+本训练后量化工程的模型类型是deeplab_v3_s8。
+
+1、生成Ascend310平台AIR模型推理需要的.bin格式数据。
+
+```shell
+python export_bin.py --model [MODEL] --data_root [DATA ROOT] --data_lst [DATA LST]
+```
+
+2、导出训练后量化的AIR格式模型。
+
+导出训练后量化模型需要配套的量化工具包，参考[官方地址](https://www.hiascend.com/software/cann/community)
+
+```shell
+python post_quant.py --model [MODEL] --data_root [DATA ROOT] --data_lst [DATA LST] --ckpt_file [CKPT_PATH]
+```
+
+导出的模型会存储在./result/deeplabv3_quant.air。
+
+3、在Ascend310执行推理量化模型。
+
+```shell
+# Ascend310 inference
+bash run_quant_infer.sh [AIR_PATH] [DATA_PATH] [LABEL_PATH] [SHAPE_PATH]
+```
+
+推理结果保存在脚本执行的当前路径，可以在acc.log中看到精度计算结果。
+
+```bash
+mean Iou 0.7854572371350974
+```
+
 # 模型描述
 
 ## 性能
@@ -815,8 +849,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_
 | -------------------------- | -------------------------------------- |
 | 模型版本 | DeepLabV3
 | 资源 | Ascend 910；系统 Euler2.8 |
-| 上传日期 | 2020-09-04 |
-| MindSpore版本 | 0.7.0-alpha |
+| 上传日期 | 2021-07-05 |
+| MindSpore版本 | 1.3.0 |
 | 数据集 | PASCAL VOC2012 + SBD |
 | 训练参数 | epoch = 300, batch_size = 32 (s16_r1)  epoch = 800, batch_size = 16 (s8_r1)  epoch = 300, batch_size = 16 (s8_r2) |
 | 优化器 | Momentum |
@@ -833,8 +867,8 @@ bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_
 | ------------------- | --------------------------- |
 | 模型版本             | DeepLabV3 V1                |
 | 资源                 | Ascend 910；系统 Euler2.8                  |
-| 上传日期       | 2020-09-04 |
-| MindSpore 版本   | 0.7.0-alpha                 |
+| 上传日期       | 2020-07-05 |
+| MindSpore 版本   | 1.3.0                 |
 | 数据集             | VOC 数据集    |
 | batch_size          | 32 (s16); 16 (s8)                         |
 | 输出             | 概率                 |

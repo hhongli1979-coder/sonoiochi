@@ -17,7 +17,7 @@
         - [用法](#用法-1)
         - [启动](#启动-1)
         - [结果](#结果-1)
-    - [导出MINDIR](#导出MINDIR)
+    - [导出MINDIR](#导出mindir)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -55,8 +55,8 @@ MobileNetV3总体网络架构如下：
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 脚本说明
 
@@ -85,8 +85,8 @@ MobileNetV3总体网络架构如下：
 
 使用python或shell脚本开始训练。shell脚本的使用方法如下：
 
-- GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]
-- CPU: sh run_trian.sh CPU [DATASET_PATH]
+- GPU: bash run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]
+- CPU: bash run_trian.sh CPU [DATASET_PATH]
 
 ### 启动
 
@@ -96,8 +96,8 @@ MobileNetV3总体网络架构如下：
       GPU: python train.py --dataset_path ~/imagenet/train/ --device_targe GPU
       CPU: python train.py --dataset_path ~/cifar10/train/ --device_targe CPU
   shell:
-      GPU: sh run_train.sh GPU 8 0,1,2,3,4,5,6,7 ~/imagenet/train/
-      CPU: sh run_train.sh CPU ~/cifar10/train/
+      GPU: bash run_train.sh GPU 8 0,1,2,3,4,5,6,7 ~/imagenet/train/
+      CPU: bash run_train.sh CPU ~/cifar10/train/
 ```
 
 ### 结果
@@ -117,8 +117,8 @@ epoch time:138331.250, per step time:221.330, avg loss:3.917
 
 使用python或shell脚本开始训练。shell脚本的使用方法如下：
 
-- GPU: sh run_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
-- CPU: sh run_infer.sh CPU [DATASET_PATH] [CHECKPOINT_PATH]
+- GPU: bash run_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
+- CPU: bash run_infer.sh CPU [DATASET_PATH] [CHECKPOINT_PATH]
 
 ### 启动
 
@@ -129,8 +129,8 @@ epoch time:138331.250, per step time:221.330, avg loss:3.917
     CPU: python eval.py --dataset_path ~/cifar10/val/ --checkpoint_path mobilenet_199.ckpt --device_targe CPU
 
   shell:
-    GPU: sh run_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt
-    CPU: sh run_infer.sh CPU ~/cifar10/val/ ~/train/mobilenet-200_625.ckpt
+    GPU: bash run_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt
+    CPU: bash run_infer.sh CPU ~/cifar10/val/ ~/train/mobilenet-200_625.ckpt
 ```
 
 > 训练过程中可以生成检查点。
@@ -161,8 +161,8 @@ python export.py --device_target [PLATFORM] --checkpoint_path [CKPT_PATH]
 | -------------------------- | ------------------------- |
 | 模型版本              | 大版本                     |
 | 资源                   | NV SMX2 V100-32G          |
-| 上传日期              | 2020-05-06                |
-| MindSpore版本          | 0.3.0                     |
+| 上传日期              | 2021-07-05                |
+| MindSpore版本          | 1.3.0                     |
 | 数据集                    | ImageNet                  |
 | 训练参数        | src/config.py             |
 | 优化器                  | Momentum                  |

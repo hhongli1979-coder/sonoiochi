@@ -185,6 +185,12 @@ def check_positive(value, arg_name=""):
         raise ValueError("Input {0}must be greater than 0.".format(arg_name))
 
 
+def check_not_zero(value, arg_name=""):
+    arg_name = pad_arg_name(arg_name)
+    if value == 0:
+        raise ValueError("Input {0}can not be 0.".format(arg_name))
+
+
 def check_odd(value, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if value % 2 != 1:
@@ -202,6 +208,11 @@ def check_2tuple(value, arg_name=""):
     """
     if not (isinstance(value, tuple) and len(value) == 2):
         raise ValueError("Value {0} needs to be a 2-tuple.".format(arg_name))
+
+
+def check_int32(value, arg_name=""):
+    type_check(value, (int,), arg_name)
+    check_value(value, [INT32_MIN, INT32_MAX], arg_name)
 
 
 def check_uint8(value, arg_name=""):
@@ -229,6 +240,13 @@ def check_uint32(value, arg_name=""):
 
 
 def check_pos_uint32(value, arg_name=""):
+    """
+    Validates the value of a variable is within the range of positive uint32.
+
+    :param value: the value of the variable
+    :param arg_name: name of the variable to be validated
+    :return: Exception: when the validation fails, nothing otherwise.
+    """
     type_check(value, (int,), arg_name)
     check_value(value, [POS_INT_MIN, UINT32_MAX])
 
@@ -464,8 +482,6 @@ def check_filename(path):
     if filename.startswith(' ') or filename.endswith(' '):
         raise ValueError("filename should not start/end with space.")
 
-    return True
-
 
 def check_dir(dataset_dir):
     """
@@ -664,3 +680,4 @@ def check_c_tensor_op(param, param_name):
 def replace_none(value, default):
     """ replaces None with a default value."""
     return value if value is not None else default
+    

@@ -27,7 +27,7 @@
 #include "ir/tensor.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/gpu/data/dataset_utils.h"
+#include "backend/kernel_compiler/common_utils.h"
 
 using mindspore::tensor::Tensor;
 
@@ -87,6 +87,7 @@ class PrintGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    MS_EXCEPTION_IF_NULL(kernel_node);
     kernel_node_ = kernel_node;
     if (AnfAlgo::HasNodeAttr("string_pos", kernel_node)) {
       string_value_ = GetAttr<std::vector<std::string>>(kernel_node, "string_value");

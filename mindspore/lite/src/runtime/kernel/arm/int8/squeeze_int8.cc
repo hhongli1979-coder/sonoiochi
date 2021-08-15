@@ -61,10 +61,10 @@ int SqueezeInt8CPUKernel::Init() {
   MS_ASSERT(this->out_tensors_.size() == 1);
   auto output_tensor = out_tensors_.at(0);
   MS_ASSERT(output_tensor != nullptr);
-  auto quant_args = output_tensor->quant_params();
-  MS_ASSERT(quant_args.size() == 1);
+  auto quant_params = output_tensor->quant_params();
+  MS_ASSERT(quant_params.size() == 1);
   quant_squeeze_param_->out_quant_args_ = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
-  if (quant_squeeze_param_->in_quant_args_ == nullptr) {
+  if (quant_squeeze_param_->out_quant_args_ == nullptr) {
     MS_LOG(ERROR) << "malloc QuantArg failed";
     if (quant_squeeze_param_ != nullptr) {
       if (quant_squeeze_param_->in_quant_args_ != nullptr) {
@@ -76,8 +76,8 @@ int SqueezeInt8CPUKernel::Init() {
     }
     return RET_ERROR;
   }
-  quant_squeeze_param_->out_quant_args_->scale_ = quant_args.front().scale;
-  quant_squeeze_param_->out_quant_args_->zp_ = quant_args.front().zeroPoint;
+  quant_squeeze_param_->out_quant_args_->scale_ = quant_params.front().scale;
+  quant_squeeze_param_->out_quant_args_->zp_ = quant_params.front().zeroPoint;
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -88,7 +88,7 @@ int SqueezeInt8CPUKernel::Init() {
 int SqueezeInt8CPUKernel::ReSize() { return RET_OK; }
 
 int SqueezeInt8CPUKernel::Run() {
-  auto ret = ParallelLaunch(this->context_, SqueezeInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, SqueezeInt8Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunSqueezeParam failed. errorcode: ";
   }
@@ -101,7 +101,7 @@ int SqueezeInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   return RET_OK;
 }
 
-int SqueezeInt8CPUKernel::DoExecute(int task_id) {
+void SqueezeInt8CPUKernel::DoExecute(int task_id) {
   auto input_tensor = in_tensors_.at(kInputIndex);
   MS_ASSERT(input_tensor);
   auto out_tensor = out_tensors_.at(kOutputIndex);
@@ -113,7 +113,6 @@ int SqueezeInt8CPUKernel::DoExecute(int task_id) {
 
   int num = input_tensor->ElementsNum();
   SqueezeInt8(input_data, output_data, quant_squeeze_param_, num, task_id, op_parameter_->thread_num_);
-  return RET_OK;
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Squeeze, LiteKernelCreator<SqueezeInt8CPUKernel>)

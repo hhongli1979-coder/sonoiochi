@@ -40,22 +40,6 @@ using mindspore::schema::PrimitiveType_RealDiv;
 using mindspore::schema::PrimitiveType_SquaredDifference;
 using mindspore::schema::PrimitiveType_SubFusion;
 
-#define CHECK_NULL_RETURN(ptr, errcode)         \
-  do {                                          \
-    if (ptr == nullptr) {                       \
-      MS_LOG(ERROR) << "ptr must not be null."; \
-      return errcode;                           \
-    }                                           \
-  } while (0);
-
-#define CHECK_NULL_RETURN(ptr, errcode)         \
-  do {                                          \
-    if (ptr == nullptr) {                       \
-      MS_LOG(ERROR) << "ptr must not be null."; \
-      return errcode;                           \
-    }                                           \
-  } while (0);
-
 namespace mindspore::kernel {
 class ArithmeticCPUKernel : public InnerKernel {
   typedef int (*ArithmeticRun)(const float *input0, const float *input1, float *output, const int element_size);
@@ -113,7 +97,7 @@ class ArithmeticCPUKernel : public InnerKernel {
   int BatchScalarCalc(int task_id);
   int BiasCalc(int task_id);
   void FreeConstTileBuff();
-  bool IsBiasCalc();
+  bool IsBiasCalc() const;
   ArithmeticRun arithmetic_run_ = nullptr;
   ArithmeticOptRun arithmetic_opt_run_ = nullptr;
   ArithmeticIntRun arithmetic_run_int_ = nullptr;

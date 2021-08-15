@@ -40,7 +40,9 @@ class MSANFModelParser {
   std::string GetProducerVersion() { return model_version_; }
   std::string GetIrVersion() { return ir_version_; }
   void SetLite() { is_lite_ = true; }
-  bool IsLite() { return is_lite_; }
+  bool IsLite() const { return is_lite_; }
+  void SetIncLoad() { inc_load_ = true; }
+  bool IsIncLoad() const { return inc_load_; }
 
  private:
   bool BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
@@ -60,6 +62,8 @@ class MSANFModelParser {
   ValuePtr ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
+  AnfNodePtr BuildOperatorNode(const mind_ir::NodeProto &node_proto);
+  void SetCNodeAbastract(const mind_ir::NodeProto &node_proto, CNodePtr cnode_ptr);
   bool ObtainValueNodeInTensorForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
   bool ObtainValueNodeInTupleTensorForm(const string &value_node_name, const mind_ir::AttributeProto &attr_proto);
   bool GetAttrValueForValueNode(const std::string &value_node_name, const mind_ir::AttributeProto &attr_tensor);
@@ -73,6 +77,7 @@ class MSANFModelParser {
   std::string model_version_;
   std::string ir_version_;
   bool is_lite_ = false;
+  bool inc_load_ = false;
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
 };
 }  // namespace mindspore

@@ -17,7 +17,7 @@
 package com.mindspore.flclient;
 
 import com.google.flatbuffers.FlatBufferBuilder;
-import com.mindspore.flclient.model.AdTrainBert;
+import com.mindspore.flclient.model.AlTrainBert;
 import com.mindspore.flclient.model.SessionUtil;
 import com.mindspore.flclient.model.TrainLenet;
 import mindspore.schema.FeatureMap;
@@ -31,7 +31,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
 
-import static com.mindspore.flclient.LocalFLParameter.ADBERT;
+import static com.mindspore.flclient.LocalFLParameter.ALBERT;
 import static com.mindspore.flclient.LocalFLParameter.LENET;
 
 public class UpdateModel {
@@ -82,28 +82,38 @@ public class UpdateModel {
                 case PW_ENCRYPT:
                     try {
                         int[] fmOffsetsPW = secureProtocol.pwMaskModel(builder, trainDataSize);
+                        if (fmOffsetsPW == null || fmOffsetsPW.length == 0) {
+                            LOGGER.severe("[Encrypt] the return fmOffsetsPW from <secureProtocol.pwMaskModel> is null, please check");
+                            throw new RuntimeException();
+                        }
                         this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
                         LOGGER.info(Common.addTag("[Encrypt] pairwise mask model ok!"));
                         return this;
                     } catch (Exception e) {
-                        LOGGER.severe("[Encrypt] catch error in maskModel: catch Exception");
+                        LOGGER.severe("[Encrypt] catch error in maskModel: " + e.getMessage());
+                        throw new RuntimeException();
                     }
                 case DP_ENCRYPT:
                     try {
-                        int[] fmOffsetsPW = secureProtocol.dpMaskModel(builder, trainDataSize);
-                        this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
+                        int[] fmOffsetsDP = secureProtocol.dpMaskModel(builder, trainDataSize);
+                        if (fmOffsetsDP == null || fmOffsetsDP.length == 0) {
+                            LOGGER.severe("[Encrypt] the return fmOffsetsDP from <secureProtocol.dpMaskModel> is null, please check");
+                            throw new RuntimeException();
+                        }
+                        this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsDP);
                         LOGGER.info(Common.addTag("[Encrypt] DP mask model ok!"));
                         return this;
                     } catch (Exception e) {
                         LOGGER.severe(Common.addTag("[Encrypt] catch error in maskModel: " + e.getMessage()));
+                        throw new RuntimeException();
                     }
                 case NOT_ENCRYPT:
                 default:
                     Map<String, float[]> map = new HashMap<String, float[]>();
-                    if (flParameter.getFlName().equals(ADBERT)) {
+                    if (flParameter.getFlName().equals(ALBERT)) {
                         LOGGER.info(Common.addTag("[updateModel] serialize feature map for " + flParameter.getFlName()));
-                        AdTrainBert adTrainBert = AdTrainBert.getInstance();
-                        map = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(adTrainBert.getTrainSession()));
+                        AlTrainBert alTrainBert = AlTrainBert.getInstance();
+                        map = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(alTrainBert.getTrainSession()));
                         if (map.isEmpty()) {
                             LOGGER.severe(Common.addTag("[updateModel] the return map is empty in <SessionUtil.convertTensorToFeatures>"));
                             status = FLClientStatus.FAILED;
@@ -160,7 +170,7 @@ public class UpdateModel {
     private UpdateModel() {
     }
 
-    public static synchronized UpdateModel getInstance() {
+    public static UpdateModel getInstance() {
         UpdateModel localRef = updateModel;
         if (localRef == null) {
             synchronized (UpdateModel.class) {

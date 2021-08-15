@@ -1,23 +1,30 @@
 # Contents
 
+- [Contents](#contents)
 - [ResNeXt Description](#resnext-description)
-- [Model Architecture](#model-architecture)
+- [Model architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Features](#features)
-- [Mixed Precision](#mixed-precision)
+    - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
+- [Script description](#script-description)
+    - [Script and sample code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
+        - [Usage](#usage)
+            - [Launch](#launch)
     - [Evaluation Process](#evaluation-process)
+        - [Usage](#usage-1)
+            - [Launch](#launch-1)
+            - [Result](#result)
     - [Model Export](#model-export)
     - [Inference Process](#inference-process)
-- [Model Description](#model-description)
-    - [Performance](#performance)  
-        - [Training Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
+        - [Usage](#usage-2)
+        - [result](#result-1)
+- [Model description](#model-description)
+    - [Performance](#performance)
+        - [Training Performance](#training-performance)
+            - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -47,7 +54,7 @@ Dataset used: [imagenet](http://www.image-net.org/)
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
@@ -58,8 +65,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
 - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-- [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-- [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+- [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+- [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
 
@@ -181,28 +188,28 @@ or shell script:
 ```script
 Ascend:
     # distribute training example(8p)
-    sh run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+    bash run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
     # standalone training
-    sh run_standalone_train.sh DEVICE_ID DATA_PATH
+    bash run_standalone_train.sh DEVICE_ID DATA_PATH
 GPU:
     # distribute training example(8p)
-    sh run_distribute_train_for_gpu.sh DATA_PATH
+    bash run_distribute_train_for_gpu.sh DATA_PATH
     # standalone training
-    sh run_standalone_train_for_gpu.sh DEVICE_ID DATA_PATH
+    bash run_standalone_train_for_gpu.sh DEVICE_ID DATA_PATH
 ```
 
 #### Launch
 
 ```bash
 # distributed training example(8p) for Ascend
-sh scripts/run_distribute_train.sh RANK_TABLE_FILE /dataset/train
+bash scripts/run_distribute_train.sh RANK_TABLE_FILE /dataset/train
 # standalone training example for Ascend
-sh scripts/run_standalone_train.sh 0 /dataset/train
+bash scripts/run_standalone_train.sh 0 /dataset/train
 
 # distributed training example(8p) for GPU
-sh scripts/run_distribute_train_for_gpu.sh /dataset/train
+bash scripts/run_distribute_train_for_gpu.sh /dataset/train
 # standalone training example for GPU
-sh scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
+bash scripts/run_standalone_train_for_gpu.sh 0 /dataset/train
 ```
 
 You can find checkpoint file together with result in log.
@@ -221,7 +228,8 @@ or shell script:
 
 ```script
 # Evaluation
-sh run_eval.sh DEVICE_ID DATA_PATH CHECKPOINT_FILE_PATH DEVICE_TARGET
+
+bash scripts/run_eval.sh DEVICE_ID DATA_PATH CHECKPOINT_FILE_PATH DEVICE_TARGET
 ```
 
 PLATFORM is Ascend or GPU, default is Ascend.
@@ -230,7 +238,7 @@ PLATFORM is Ascend or GPU, default is Ascend.
 
 ```bash
 # Evaluation with checkpoint
-sh scripts/run_eval.sh 0 /opt/npu/datasets/classification/val /resnext_100.ckpt Ascend
+bash scripts/run_eval.sh 0 /opt/npu/datasets/classification/val /resnext_100.ckpt Ascend
 ```
 
 #### Result
@@ -311,8 +319,8 @@ Total data:50000, top1 accuracy:0.79858, top5 accuracy:0.94716
 | Parameters                 | ResNeXt50                                                |                           |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8              | NV SMX2 V100-32G          |
-| uploaded Date              | 06/30/2020                                                 | 07/23/2020                |
-| MindSpore Version          | 0.5.0                                                      | 0.6.0                     |
+| uploaded Date              | 07/05/2021                                                 | 07/05/2021                |
+| MindSpore Version          | 1.3.0                                                      | 1.3.0                     |
 | Dataset                    | ImageNet                                                   | ImageNet                  |
 | Training Parameters        | default_config.yaml                                        | default_config.yaml             |
 | Optimizer                  | Momentum                                                   | Momentum                  |
@@ -339,8 +347,8 @@ Total data:50000, top1 accuracy:0.79858, top5 accuracy:0.94716
 | Parameters                 | ResNeXt50                     |                           |                      |
 | -------------------------- | ----------------------------- | ------------------------- | -------------------- |
 | Resource                   | Ascend 910; OS Euler2.8                    | NV SMX2 V100-32G          | Ascend 310           |
-| uploaded Date              | 06/30/2020                    | 07/23/2020                | 07/23/2020           |
-| MindSpore Version          | 0.5.0                         | 0.6.0                     | 0.6.0                |
+| uploaded Date              | 07/05/2021                    | 07/05/2021                | 07/05/2021           |
+| MindSpore Version          | 1.3.0                         | 1.3.0                     | 1.3.0                |
 | Dataset                    | ImageNet, 1.2W                | ImageNet, 1.2W            | ImageNet, 1.2W       |
 | batch_size                 | 1                             | 1                         | 1                    |
 | outputs                    | probability                   | probability               | probability          |

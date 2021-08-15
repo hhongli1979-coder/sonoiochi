@@ -71,6 +71,9 @@ void ParallelContext::Reset() {
   communi_parallel_mode_ = ALL_GROUP_PARALLEL;
   optimizer_weight_shard_size_ = -1;
   optimizer_weight_shard_aggregated_save_ = false;
+  sharding_propagation_ = false;
+  enable_all2all_ = false;
+  dataset_strategy_.clear();
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -86,6 +89,10 @@ void ParallelContext::set_global_rank(int64_t global_rank) {
 void ParallelContext::set_gradients_mean(bool gradients_mean) { gradients_mean_ = gradients_mean; }
 
 void ParallelContext::set_full_batch(bool full_batch) { full_batch_ = full_batch; }
+
+void ParallelContext::set_dataset_strategy(const std::vector<std::vector<int64_t>> &dataset_strategy) {
+  dataset_strategy_ = dataset_strategy;
+}
 
 void ParallelContext::set_grad_accumulation_step(int64_t grad_accumulation_step) {
   grad_accumulation_step_ = grad_accumulation_step;
@@ -266,5 +273,9 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
 
   MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
 }
+
+void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
+
+void ParallelContext::set_enable_all2all(const bool enable) { enable_all2all_ = enable; }
 }  // namespace parallel
 }  // namespace mindspore

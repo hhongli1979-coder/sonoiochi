@@ -22,7 +22,7 @@
 #include "schema/cipher_generated.h"
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 namespace kernel {
 void ClientListKernel::InitKernel(size_t) {
@@ -109,7 +109,6 @@ bool ClientListKernel::DealClient(const size_t iter_num, const schema::GetClient
 bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                               const std::vector<AddressPtr> &outputs) {
   std::shared_ptr<server::FBBuilder> fbb = std::make_shared<server::FBBuilder>();
-  bool response = false;
   size_t iter_num = LocalMetaStore::GetInstance().curr_iter_num();
   size_t total_duration = LocalMetaStore::GetInstance().value<size_t>(kCtxTotalTimeoutDuration);
   MS_LOG(INFO) << "Iteration number is " << iter_num << ", ClientListKernel total duration is " << total_duration;
@@ -139,7 +138,7 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
                            "GetClientList is nullptr or ClientListRsp builder is nullptr.", client_list,
                            std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
       } else {
-        response = DealClient(iter_num, get_clients_req, fbb);
+        DealClient(iter_num, get_clients_req, fbb);
       }
     }
   }
@@ -148,8 +147,8 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
   clock_t end_time = clock();
   double duration = static_cast<double>((end_time - start_time) * 1.0 / CLOCKS_PER_SEC);
   MS_LOG(INFO) << "client_list_kernel success time is : " << duration;
-  return response;
-}  // namespace ps
+  return true;
+}  // namespace fl
 
 bool ClientListKernel::Reset() {
   MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
@@ -195,5 +194,5 @@ void ClientListKernel::BuildClientListRsp(std::shared_ptr<server::FBBuilder> cli
 REG_ROUND_KERNEL(getClientList, ClientListKernel)
 }  // namespace kernel
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

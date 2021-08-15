@@ -44,7 +44,7 @@ Dataset used can refer to paper.
 
 ## [Mixed Precision(Ascend)](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
@@ -56,8 +56,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
 
@@ -247,13 +247,13 @@ You can start training using python or shell scripts. The usage of shell scripts
 
 ```bash
 # distribute training example(8p)
-sh scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE DATA_PATH DATA_DIR
+bash scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE DATA_PATH DATA_DIR
 # standalone training
-sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
+bash scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
 ```
 
 > Notes:
-> RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html) , and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV4, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
+> RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/docs/programming_guide/en/master/distributed_training_ascend.html) , and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV4, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
 >
 > This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
 
@@ -261,14 +261,14 @@ sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
 
 ```bash
 # distribute training example(8p)
-sh scripts/run_distribute_train_gpu.sh DATA_PATH
+bash scripts/run_distribute_train_gpu.sh DATA_PATH
 ```
 
 - CPU:
 
 ```bash
 # standalone training example with shell
-sh scripts/run_standalone_train_cpu.sh DATA_PATH
+bash scripts/run_standalone_train_cpu.sh DATA_PATH
 ```
 
 ### Launch
@@ -278,15 +278,15 @@ sh scripts/run_standalone_train_cpu.sh DATA_PATH
   shell:
       Ascend:
       # distribute training example(8p)
-      sh scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE DATA_PATH DATA_DIR
+      bash scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE DATA_PATH DATA_DIR
       # standalone training
-      sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
+      bash scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
       GPU:
       # distribute training example(8p)
-      sh scripts/run_distribute_train_gpu.sh DATA_PATH
+      bash scripts/run_distribute_train_gpu.sh DATA_PATH
       CPU:
       # standalone training example with shell
-      sh scripts/run_standalone_train_cpu.sh DATA_PATH
+      bash scripts/run_standalone_train_cpu.sh DATA_PATH
 ```
 
 ### Result
@@ -324,13 +324,13 @@ You can start training using python or shell scripts. The usage of shell scripts
 - Ascend:
 
 ```bash
-  sh scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
+  bash scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
 ```
 
 - GPU
 
 ```bash
-  sh scripts/run_eval_gpu.sh DATA_DIR CHECKPOINT_PATH
+  bash scripts/run_eval_gpu.sh DATA_DIR CHECKPOINT_PATH
 ```
 
 ### Launch
@@ -339,9 +339,9 @@ You can start training using python or shell scripts. The usage of shell scripts
 # eval example
   shell:
       Ascend:
-            sh scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
+            bash scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
       GPU:
-            sh scripts/run_eval_gpu.sh DATA_DIR CHECKPOINT_PATH
+            bash scripts/run_eval_gpu.sh DATA_DIR CHECKPOINT_PATH
 ```
 
 > checkpoint can be produced in training process.
@@ -378,7 +378,7 @@ Before performing inference, the model file must be exported by export script on
 
 ```shell
 # Ascend310 inference
-sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
 ```
 
 -NOTE:Ascend310 inference use Imagenet dataset . The label of the image is the number of folder which is started from 0 after sorting.

@@ -28,11 +28,13 @@ namespace ops {
 namespace {
 constexpr size_t kLenLogProbs = 3;
 constexpr size_t kInputSize = 7;
+constexpr size_t kIdx2 = 2;
 abstract::ShapePtr CTCLossV2GradInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputSize, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputSize,
+                                           prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -43,7 +45,7 @@ abstract::ShapePtr CTCLossV2GradInferShape(const PrimitivePtr &primitive,
   }
   int64_t T = log_probs_shape[0];
   int64_t N = log_probs_shape[1];
-  int64_t C = log_probs_shape[2];
+  int64_t C = log_probs_shape[kIdx2];
   ShapeVector output_shape = {N, T, C};
   return std::make_shared<abstract::Shape>(output_shape);
 }

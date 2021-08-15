@@ -47,6 +47,13 @@ struct LossNodeInfo {
   CNodePtr loss_node = nullptr;
 };
 
+struct CommInfo {
+  int64_t device_num = 1;
+  int64_t global_rank = 0;
+  std::string world_group;
+  std::string communication_backend;
+};
+
 struct ParameterSliceInfo {
   Shape slice_shape;
   RankList group_ranks;
@@ -99,7 +106,7 @@ OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAtt
                                     std::vector<Shapes> shape_list);
 
 // Extract strategy from attr
-StrategyPtr ExtractStrategy(std::unordered_map<std::string, ValuePtr> attrs);
+StrategyPtr ExtractStrategy(const ValuePtr &strategy);
 
 Shapes GetNodeShape(const AnfNodePtr &node);
 
@@ -116,7 +123,7 @@ std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
 void CoverSliceShape(const FuncGraphPtr &root);
 
 void SetVirtualDatasetStrategy(const CNodePtr &node);
-
+bool IsInsertVirtualOutput(const FuncGraphPtr &root);
 // Create parallel operator for primitive node(has strategy)
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes, bool is_training = true);
 
@@ -140,7 +147,7 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
 
 ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_depth);
 
-void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes);
+void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root);
 
 // main step of Parallel
 bool StepParallel(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer);
@@ -177,6 +184,8 @@ void FindLastNodesUniqueId(const FuncGraphPtr &root, std::vector<std::string> *u
 void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
 
 std::string MirrorOpName();
+
+CommInfo GetCommInfo();
 
 void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager, int64_t pipeline_stages);
 }  // namespace parallel

@@ -20,7 +20,7 @@
 #include <memory>
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 namespace kernel {
 void ReconstructSecretsKernel::InitKernel(size_t required_cnt) {
@@ -34,17 +34,19 @@ void ReconstructSecretsKernel::InitKernel(size_t required_cnt) {
     MS_LOG(EXCEPTION) << "Executor must be initialized in server pipeline.";
     return;
   }
-  auto last_cnt_handler = [&](std::shared_ptr<core::MessageHandler>) {
-    MS_LOG(INFO) << "start FinishIteration";
-    FinishIteration();
-    MS_LOG(INFO) << "end FinishIteration";
+  auto last_cnt_handler = [&](std::shared_ptr<ps::core::MessageHandler>) {
+    if (ps::PSContext::instance()->resetter_round() == ps::ResetterRound::kReconstructSeccrets) {
+      MS_LOG(INFO) << "start FinishIteration";
+      FinishIteration();
+      MS_LOG(INFO) << "end FinishIteration";
+    }
     return;
   };
-  auto first_cnt_handler = [&](std::shared_ptr<core::MessageHandler>) { return; };
+  auto first_cnt_handler = [&](std::shared_ptr<ps::core::MessageHandler>) { return; };
   name_unmask_ = "UnMaskKernel";
   MS_LOG(INFO) << "ReconstructSecretsKernel Init, ITERATION NUMBER IS : "
                << LocalMetaStore::GetInstance().curr_iter_num();
-  DistributedCountService::GetInstance().RegisterCounter(name_unmask_, PSContext::instance()->initial_server_num(),
+  DistributedCountService::GetInstance().RegisterCounter(name_unmask_, ps::PSContext::instance()->initial_server_num(),
                                                          {first_cnt_handler, last_cnt_handler});
 }
 
@@ -76,7 +78,7 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
                                                      "Current amount for ReconstructSecretsKernel is enough.", iter_num,
                                                      std::to_string(CURRENT_TIME_MILLI.count()));
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-      return false;
+      return true;
     }
 
     void *req_data = inputs[0]->addr;
@@ -94,7 +96,7 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
                                                      "update_model_client_num is zero.", iter_num,
                                                      std::to_string(CURRENT_TIME_MILLI.count()));
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-      return false;
+      return true;
     }
     const PBMetadata client_list_pb_out =
       DistributedMetadataStore::GetInstance().GetMetadata(kCtxUpdateModelClientList);
@@ -110,7 +112,7 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
                                                      "ReconstructSecretsKernel : client list is not ready", iter_num,
                                                      std::to_string(CURRENT_TIME_MILLI.count()));
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-      return response;
+      return true;
     }
     for (int i = 0; i < client_list_pb.fl_id_size(); ++i) {
       client_list.push_back(client_list_pb.fl_id(i));
@@ -128,12 +130,15 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
   clock_t end_time = clock();
   double duration = static_cast<double>((end_time - start_time) * 1.0 / CLOCKS_PER_SEC);
   MS_LOG(INFO) << "reconstruct_secrets_kernel success time is : " << duration;
-  return response;
+  if (!response) {
+    MS_LOG(INFO) << "reconstruct_secrets_kernel response is false.";
+  }
+  return true;
 }
 
-void ReconstructSecretsKernel::OnLastCountEvent(const std::shared_ptr<core::MessageHandler> &message) {
+void ReconstructSecretsKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message) {
   MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
-  if (PSContext::instance()->encrypt_type() == kPWEncryptType) {
+  if (ps::PSContext::instance()->encrypt_type() == ps::kPWEncryptType) {
     while (!Executor::GetInstance().IsAllWeightAggregationDone()) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
@@ -143,6 +148,7 @@ void ReconstructSecretsKernel::OnLastCountEvent(const std::shared_ptr<core::Mess
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     MS_LOG(INFO) << "end unmask";
+    Executor::GetInstance().set_unmasked(true);
     std::string worker_id = std::to_string(DistributedCountService::GetInstance().local_rank());
     DistributedCountService::GetInstance().Count(name_unmask_, worker_id);
   }
@@ -154,6 +160,7 @@ bool ReconstructSecretsKernel::Reset() {
   DistributedCountService::GetInstance().ResetCounter(name_);
   DistributedCountService::GetInstance().ResetCounter(name_unmask_);
   StopTimer();
+  Executor::GetInstance().set_unmasked(false);
   cipher_reconstruct_.ClearReconstructSecrets();
   return true;
 }
@@ -161,5 +168,5 @@ bool ReconstructSecretsKernel::Reset() {
 REG_ROUND_KERNEL(reconstructSecrets, ReconstructSecretsKernel)
 }  // namespace kernel
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

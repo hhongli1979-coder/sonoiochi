@@ -33,8 +33,9 @@
 #include "tools/converter/parser/tf/functionalize_control_op_pass.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/common/tensor_util.h"
+#include "tools/converter/parser/unify_format.h"
 
-using mindspore::lite::converter::FmkType_TF;
+using mindspore::converter::FmkType_TF;
 namespace mindspore {
 namespace lite {
 namespace {
@@ -486,8 +487,8 @@ STATUS TFModelParser::ConvertGraphInputsAndConsts(
 }
 
 FuncGraphPtr TFModelParser::Parse(const converter::ConverterParameters &flag) {
-  auto modelFile = flag.model_file_;
-  quant_type_ = flag.quant_type_;
+  auto modelFile = flag.model_file;
+  quant_type_ = flag.quant_type;
   NotSupportOp::GetInstance()->set_fmk_type("TF");
   auto status = ValidateFileStr(modelFile, ".pb");
   if (status != RET_OK) {
@@ -575,145 +576,14 @@ FuncGraphPtr TFModelParser::Parse(const converter::ConverterParameters &flag) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  if ((status = WeightFormatTransform(res_graph_)) != RET_OK) {
-    MS_LOG(ERROR) << "WeightFormatTransform failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::FmkType_TF, false, quant_type_);
+  if (!unify_format->Run(res_graph_)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
   }
   res_graph_->set_manager(nullptr);
   static auto root_func_manager = Manage(res_graph_);
   return res_graph_;
-}
-
-STATUS TFModelParser::WeightFormatTransform(const FuncGraphPtr &graph) {
-  MS_ASSERT(graph != nullptr);
-  auto node_list = TopoSort(graph->get_return());
-  for (auto &node : node_list) {
-    if (!utils::isa<CNodePtr>(node)) {
-      continue;
-    }
-    auto conv_cnode = node->cast<CNodePtr>();
-    if (!opt::CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
-        !opt::CheckPrimitiveType(node, opt::kPrimConv2DBackpropInputFusion) &&
-        !opt::CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
-      continue;
-    }
-    MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
-    auto weight_node = conv_cnode->input(kConvWeightIndex);
-    MS_ASSERT(weight_node != nullptr);
-    auto tensor_info = opt::GetTensorInfo(weight_node);
-    lite::STATUS status;
-    status = HardCodeTF(conv_cnode, tensor_info, graph);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "Format hard code failed: " << status << ", node: " << node->fullname_with_scope();
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
-}
-
-STATUS TFModelParser::HardCodeTF(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info,
-                                 const FuncGraphPtr &graph) {
-  MS_ASSERT(conv_cnode != nullptr);
-  MS_ASSERT(tensor_info != nullptr);
-  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
-  if (prim == nullptr) {
-    MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
-    return RET_ERROR;
-  }
-  bool is_depth_wise = prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
-  int64_t format = prim->GetAttr(ops::kFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kFormat)) : 0;
-  schema::Format weight_dst_format = schema::Format::Format_KHWC;
-  STATUS status = RET_OK;
-  schema::Format weight_src_format = Format_NUM_OF_FORMAT;
-  auto weight_node = conv_node->input(kConvWeightIndex);
-  auto weight_value = opt::GetTensorInfo(weight_node);
-  switch (quant_type_) {
-    case QuantType_AwareTraining:
-    case QuantType_PostTraining:
-    case QuantType_WeightQuant:
-    case QuantType_QUANT_NONE: {
-      if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
-        if (!is_depth_wise) {
-          prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
-          weight_src_format = schema::Format::Format_HWCK;
-        } else {
-          prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
-          weight_src_format = schema::Format::Format_HWKC;
-        }
-
-      } else if (opt::CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion) && !is_depth_wise) {
-        prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
-        weight_src_format = schema::Format::Format_HWCK;
-      }
-      if (format == Format_NCHW) {
-        prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format_NCHW));
-      } else if (format == Format_KHWC) {
-        prim->AddAttr(ops::kFormat, MakeValue<int64_t>(weight_dst_format));
-        weight_src_format = schema::Format::Format_KHWC;
-      }
-    } break;
-    default: {
-      MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
-      return lite::RET_ERROR;
-    }
-  }
-  status = DoWeightFormatTransform(conv_node, weight_node, graph, weight_src_format, weight_dst_format);
-  if (status != RET_OK) {
-    return RET_ERROR;
-  }
-  if (format == Format_NCHW) {
-    prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format_NCHW));
-  }
-  return RET_OK;
-}
-
-int TFModelParser::DoWeightFormatTransform(const CNodePtr &conv_node, const AnfNodePtr &weight_node,
-                                           const FuncGraphPtr &graph, schema::Format weight_src_format,
-                                           schema::Format weight_dst_format) {
-  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
-  if (prim == nullptr) {
-    MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
-    return RET_ERROR;
-  }
-  int64_t format = prim->GetAttr(ops::kFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kFormat)) : 0;
-
-  if (utils::isa<CNodePtr>(weight_node)) {
-    auto status =
-      HandleWeightConst(graph, conv_node, weight_node->cast<CNodePtr>(), weight_src_format, weight_dst_format);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "handle weight-const failed.";
-      return RET_ERROR;
-    }
-  }
-  auto weight_value = opt::GetTensorInfo(weight_node);
-  if (weight_value != nullptr) {
-    auto status = opt::TransFilterFormat(weight_value, weight_src_format, weight_dst_format);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_dst_format]) << "To"
-                    << EnumNameFormat(weight_dst_format) << " failed, node : " << conv_node->fullname_with_scope()
-                    << "quant type:" << quant_type_;
-      return RET_ERROR;
-    }
-    auto type_id = static_cast<TypeId>(weight_value->data_type());
-    auto shape = weight_value->shape();
-    std::vector<int64_t> shape_vector(shape.begin(), shape.end());
-    auto abstract = CreateTensorAbstract(shape_vector, type_id);
-    if (abstract == nullptr) {
-      MS_LOG(ERROR) << "Create tensor abstarct failed";
-      return RET_ERROR;
-    }
-    weight_node->set_abstract(abstract);
-  }
-  if (utils::isa<ParameterPtr>(weight_node)) {
-    auto status =
-      HandleWeightSharing(graph, format, weight_node->cast<ParameterPtr>(), weight_src_format, weight_dst_format);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "handle weight-sharing failed.";
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
 }
 
 STATUS TFModelParser::ConvertSubgraphInputs(std::map<std::string, const tensorflow::NodeDef *> *tf_sub_node_map,
@@ -1177,6 +1047,7 @@ STATUS TFModelParser::ConvertRootGraphOutputs() {
     auto it = all_node_inputs.find(pair.first);
     if (it == all_node_inputs.end() && pair.second->input_size() > 0) {  // output node not constraint to Identity
       auto origin_name = GetOriginInputName(*(pair.second), tf_root_graph_nodes_);
+      // node with multiple outputs has been changed to tupleGetItem, and the original name changes to be name:idx.
       for (int i = 0; i < node_output_num_[origin_name]; i++) {
         auto anf_node = GetAnfNode(origin_name, anf_root_node_map_, i);
         if (anf_node == nullptr) {
@@ -1184,7 +1055,7 @@ STATUS TFModelParser::ConvertRootGraphOutputs() {
           return RET_ERROR;
         }
         output_nodes.push_back(anf_node);
-        graph_output_names_.push_back(anf_node->fullname_with_scope());
+        graph_output_names_.push_back(origin_name);
       }
     }
   }
@@ -1193,6 +1064,8 @@ STATUS TFModelParser::ConvertRootGraphOutputs() {
     MS_LOG(ERROR) << "make anf graph outputs node error";
     return status;
   }
+  // save original output tensor names.
+  ConverterContext::GetInstance()->SetGraphOutputTensorNames(graph_output_names_);
   return RET_OK;
 }
 STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes, const FuncGraphPtr &anf_graph) {
@@ -1249,6 +1122,6 @@ int TFModelParser::TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
   return RET_OK;
 }
 
-REG_MODEL_PARSER(FmkType_TF, LiteModelParserCreator<TFModelParser>)
+REG_MODEL_PARSER(FmkType_TF, converter::LiteModelParserCreator<TFModelParser>)
 }  // namespace lite
 }  // namespace mindspore

@@ -30,8 +30,11 @@
 
 namespace mindspore::lite::micro {
 CoderGraph::~CoderGraph() {
-  model_->Free();
-  delete model_;
+  if (model_ != nullptr) {
+    model_->Free();
+    delete model_;
+    model_ = nullptr;
+  }
   for (auto &tensor : all_tensors_) {
     delete tensor;
   }
@@ -96,7 +99,7 @@ int CoderGraph::ConvertTensors() {
     auto quant_params = origin_tensor->quantParams();
     if (quant_params != nullptr) {
       for (int j = 0; j < static_cast<int>(quant_params->size()); j++) {
-        QuantArg quant_arg{};
+        LiteQuantParam quant_arg{};
         quant_arg.bitNum = quant_params->Get(j)->numBits();
         quant_arg.scale = quant_params->Get(j)->scale();
         quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
@@ -256,5 +259,4 @@ void CoderGraph::DumpUnSupportLayer(Target target) {
     }
   });
 }
-
 }  // namespace mindspore::lite::micro

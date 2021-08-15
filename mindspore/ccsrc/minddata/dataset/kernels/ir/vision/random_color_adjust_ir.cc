@@ -25,14 +25,17 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
+constexpr size_t dimension_zero = 0;
+constexpr size_t dimension_one = 1;
+constexpr size_t size_two = 2;
 
 #ifndef ENABLE_ANDROID
-
 // RandomColorAdjustOperation.
-RandomColorAdjustOperation::RandomColorAdjustOperation(std::vector<float> brightness, std::vector<float> contrast,
-                                                       std::vector<float> saturation, std::vector<float> hue)
+RandomColorAdjustOperation::RandomColorAdjustOperation(const std::vector<float> &brightness,
+                                                       const std::vector<float> &contrast,
+                                                       const std::vector<float> &saturation,
+                                                       const std::vector<float> &hue)
     : brightness_(brightness), contrast_(contrast), saturation_(saturation), hue_(hue) {
   random_op_ = true;
 }
@@ -56,25 +59,25 @@ Status RandomColorAdjustOperation::ValidateParams() {
 std::shared_ptr<TensorOp> RandomColorAdjustOperation::Build() {
   float brightness_lb, brightness_ub, contrast_lb, contrast_ub, saturation_lb, saturation_ub, hue_lb, hue_ub;
 
-  brightness_lb = brightness_[0];
-  brightness_ub = brightness_[0];
+  brightness_lb = brightness_[dimension_zero];
+  brightness_ub = brightness_[dimension_zero];
 
-  if (brightness_.size() == 2) brightness_ub = brightness_[1];
+  if (brightness_.size() == size_two) brightness_ub = brightness_[dimension_one];
 
-  contrast_lb = contrast_[0];
-  contrast_ub = contrast_[0];
+  contrast_lb = contrast_[dimension_zero];
+  contrast_ub = contrast_[dimension_zero];
 
-  if (contrast_.size() == 2) contrast_ub = contrast_[1];
+  if (contrast_.size() == size_two) contrast_ub = contrast_[dimension_one];
 
-  saturation_lb = saturation_[0];
-  saturation_ub = saturation_[0];
+  saturation_lb = saturation_[dimension_zero];
+  saturation_ub = saturation_[dimension_zero];
 
-  if (saturation_.size() == 2) saturation_ub = saturation_[1];
+  if (saturation_.size() == size_two) saturation_ub = saturation_[dimension_one];
 
-  hue_lb = hue_[0];
-  hue_ub = hue_[0];
+  hue_lb = hue_[dimension_zero];
+  hue_ub = hue_[dimension_zero];
 
-  if (hue_.size() == 2) hue_ub = hue_[1];
+  if (hue_.size() == size_two) hue_ub = hue_[dimension_one];
 
   std::shared_ptr<RandomColorAdjustOp> tensor_op = std::make_shared<RandomColorAdjustOp>(
     brightness_lb, brightness_ub, contrast_lb, contrast_ub, saturation_lb, saturation_ub, hue_lb, hue_ub);
@@ -90,8 +93,21 @@ Status RandomColorAdjustOperation::to_json(nlohmann::json *out_json) {
   *out_json = args;
   return Status::OK();
 }
-#endif
 
+Status RandomColorAdjustOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("brightness") != op_params.end(), "Failed to find brightness");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("contrast") != op_params.end(), "Failed to find contrast");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("saturation") != op_params.end(), "Failed to find saturation");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("hue") != op_params.end(), "Failed to find hue");
+  std::vector<float> brightness = op_params["brightness"];
+  std::vector<float> contrast = op_params["contrast"];
+  std::vector<float> saturation = op_params["saturation"];
+  std::vector<float> hue = op_params["hue"];
+  *operation = std::make_shared<vision::RandomColorAdjustOperation>(brightness, contrast, saturation, hue);
+  return Status::OK();
+}
+
+#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

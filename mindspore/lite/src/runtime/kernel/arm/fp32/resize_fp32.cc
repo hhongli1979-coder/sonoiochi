@@ -32,7 +32,13 @@ using mindspore::schema::CoordinateTransformMode_HALF_PIXEL;
 using mindspore::schema::PrimitiveType_Resize;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kResizeSizeDouble = 2;
+}  // namespace
+
 int ResizeCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto ret = ResizeBaseCPUKernel::Init();
   if (ret != RET_OK) {
     return ret;
@@ -81,7 +87,7 @@ int ResizeCPUKernel::ReSize() {
 // Bicubic goes one step beyond bilinear by considering the closest 4x4 neighborhood of known pixels --- for a total of
 // 16 pixels. Since these are at various distances from the unknown pixel, closer pixels are given a higher weighting in
 // the calculation.
-void ResizeCPUKernel::CalTmpBufferLen(int *x_len, int *y_len, int *x_weight_len, int *y_weight_len) {
+void ResizeCPUKernel::CalTmpBufferLen(int *x_len, int *y_len, int *x_weight_len, int *y_weight_len) const {
   if (method_ == static_cast<int>(schema::ResizeMethod_LINEAR)) {
     *x_len = new_width_;
     *y_len = new_height_;
@@ -111,29 +117,30 @@ int ResizeCPUKernel::MallocTmpBuffer() {
 
   // malloc memory for x, y coordinates
   {
-    coordinate_.x_lefts_ = reinterpret_cast<int *>(malloc(sizeof(int) * x_len));
+    coordinate_.x_lefts_ = reinterpret_cast<int *>(malloc(static_cast<int>(sizeof(int)) * x_len));
     CHECK_MALLOC_RES(coordinate_.x_lefts_, RET_NULL_PTR)
-    coordinate_.y_tops_ = reinterpret_cast<int *>(malloc(sizeof(int) * y_len));
+    coordinate_.y_tops_ = reinterpret_cast<int *>(malloc(static_cast<int>(sizeof(int)) * y_len));
     CHECK_MALLOC_RES(coordinate_.y_tops_, RET_NULL_PTR)
     if (method_ == static_cast<int>(schema::ResizeMethod_LINEAR)) {
-      coordinate_.x_rights_ = reinterpret_cast<int *>(malloc(sizeof(int) * x_len));
+      coordinate_.x_rights_ = reinterpret_cast<int *>(malloc(static_cast<int>(sizeof(int)) * x_len));
       CHECK_MALLOC_RES(coordinate_.x_rights_, RET_NULL_PTR)
-      coordinate_.y_bottoms_ = reinterpret_cast<int *>(malloc(sizeof(int) * y_len));
+      coordinate_.y_bottoms_ = reinterpret_cast<int *>(malloc(static_cast<int>(sizeof(int)) * y_len));
       CHECK_MALLOC_RES(coordinate_.y_bottoms_, RET_NULL_PTR)
     }
   }
 
   // malloc memory for weights of x, y axes
   {
-    x_weights_ = reinterpret_cast<float *>(malloc(sizeof(float) * x_weight_len));
+    x_weights_ = reinterpret_cast<float *>(malloc(static_cast<int>(sizeof(float)) * x_weight_len));
     CHECK_MALLOC_RES(x_weights_, RET_NULL_PTR)
-    y_weights_ = reinterpret_cast<float *>(malloc(sizeof(float) * y_weight_len));
+    y_weights_ = reinterpret_cast<float *>(malloc(static_cast<int>(sizeof(float)) * y_weight_len));
     CHECK_MALLOC_RES(y_weights_, RET_NULL_PTR)
   }
 
   {
-    line_buffer_ = reinterpret_cast<float *>(
-      malloc(sizeof(float) * x_len * in_tensors_.at(0)->Channel() * 2 * op_parameter_->thread_num_));
+    line_buffer_ =
+      reinterpret_cast<float *>(malloc(static_cast<int>(sizeof(float)) * x_len * in_tensors_.at(0)->Channel() *
+                                       kResizeSizeDouble * op_parameter_->thread_num_));
     CHECK_MALLOC_RES(line_buffer_, RET_NULL_PTR)
   }
   return RET_OK;
@@ -169,7 +176,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
   auto input = in_tensors_.at(0);
   auto input_data = reinterpret_cast<float *>(input->data_c());
   auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
-  MSLITE_CHECK_PTR(context_);
+  MSLITE_CHECK_PTR(ms_context_);
   MSLITE_CHECK_PTR(input_data);
   MSLITE_CHECK_PTR(output_data);
 
@@ -204,7 +211,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
 }
 
 int ResizeCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_, ResizeImpl, this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(this->ms_context_, ResizeImpl, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Resize run error, error_code[" << error_code << "]";
     FreeTmpBuffer();

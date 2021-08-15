@@ -50,7 +50,11 @@ int L2NormInt8CPUKernel::Init() {
 
 int L2NormInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<L2NormInt8CPUKernel *>(cdata);
-  kernel->DoExecute(task_id);
+  auto ret = kernel->DoExecute(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "L2NormInt8Run task id " << task_id << " failed.";
+    return ret;
+  }
   return lite::RET_OK;
 }
 
@@ -59,7 +63,7 @@ int L2NormInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "L2Norm only support reduce on all axis and trailing axis with trailing axis";
     return RET_ERROR;
   }
-  auto ret = ParallelLaunch(this->context_, L2NormInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, L2NormInt8Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "L2Norm error: error_code[" << ret << "]";
   }

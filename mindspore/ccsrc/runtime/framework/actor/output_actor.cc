@@ -49,7 +49,7 @@ void OutputActor::Init() {
   }
 }
 
-void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *context) {
+void OutputActor::CollectLoopCount(size_t loop_count, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
   current_count_ = loop_count;
@@ -106,7 +106,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
 }
 
 void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
-                                OpContext<DeviceTensor> *context) {
+                                OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(context);
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
@@ -117,7 +117,10 @@ void OutputActor::CollectOutput(const AnfNodePtr &output_node, size_t output_ind
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
   }
-  outputs_[output_position] = CreateOutputTensor(output_node, output_index, output_position);
+
+  auto tensor = CreateOutputTensor(output_node, output_index, output_position);
+  tensor->set_need_release_device_mem(true);
+  outputs_[output_position] = tensor;
   current_outputs_num_++;
 
   // Save the output nodes to clear the device tensor in the running end.

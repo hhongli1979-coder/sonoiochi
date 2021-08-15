@@ -49,7 +49,6 @@
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
-#include "frontend/optimizer/irpass/bool_scalar_eliminate.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 
 namespace mindspore {
@@ -147,7 +146,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
                                              {prim::kPrimGetRefKey, prim::kPrimGetRefValue});
 
   replace_refkey_by_param_ = MakeSubstitution(std::make_shared<ReplaceRefkeyByParam>(), "replace_refkey_by_param",
-                                              IsValueNode<RefKey>, opt::FORCE_RENORM);
+                                              IsValueNode<RefKey>, false, opt::FORCE_RENORM);
   replace_old_param_ = MakeSubstitution(std::make_shared<ReplaceOldParam>(), "replace_old_param", IsParam);
   minmaximum_grad_ = MakeSubstitution(std::make_shared<MinMaximumGrad>(), "minmaximum_grad", prim::kPrimTupleGetItem);
 
@@ -157,8 +156,6 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
                                                  "float_tuple_getitem_switch", prim::kPrimTupleGetItem);
   float_env_getitem_switch_ =
     MakeSubstitution(std::make_shared<FloatEnvGetItemSwitch>(), "float_env_getitem_switch", prim::kPrimEnvGetItem);
-  convert_switch_replacement_ =
-    MakeSubstitution(std::make_shared<ConvertSwitchReplacement>(), "convert_switch_replacement", IsCNodeDup);
   exchange_switch_depend_value_ =
     MakeSubstitution(std::make_shared<ExchangeSwitchDependValue>(), "exchange_switch_depend_value", prim::kPrimSwitch);
 
@@ -177,7 +174,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // Accelerated Algorithm
   less_batch_normalization_ =
-    MakeSubstitution(std::make_shared<LessBatchNormalization>(), "less_batch_normalization", prim::kPrimAdd);
+    MakeSubstitution(std::make_shared<LessBatchNormalization>(), "less_batch_normalization",
+                     {prim::kPrimAdd, prim::kPrimRelu6, prim::kPrimMatMul, prim::kPrimMakeTuple, prim::kPrimMaxPool});
 
   // inline
   inline_ = MakeSubstitution(std::make_shared<Inliner>(), "inline", IsCNodeGraph);
@@ -188,8 +186,20 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     MakeSubstitution(std::make_shared<SpecializeOnGraphArguments>(), "specialize_transform", IsCNodeGraph);
 
   // UpdateState eliminate
-  updatestate_eliminater_ =
-    MakeSubstitution(std::make_shared<UpdatestateEliminater>(), "updatestate_eliminater", prim::kPrimUpdateState);
+  updatestate_only_used_node_eliminater_ =
+    MakeSubstitution(std::make_shared<UpdatestateOnlyUsedNodeEliminater>(), "updatestate_only_used_node_eliminater",
+                     prim::kPrimUpdateState);
+  updatestate_pure_node_eliminater_ = MakeSubstitution(std::make_shared<UpdatestatePureNodeEliminater>(),
+                                                       "updatestate_pure_node_eliminater", prim::kPrimUpdateState);
+  updatestate_depend_eliminater_ = MakeSubstitution(std::make_shared<UpdatestateDependEliminater>(),
+                                                    "updatestate_depend_eliminater", prim::kPrimUpdateState, true);
+  updatestate_assign_eliminater_ = MakeSubstitution(std::make_shared<UpdatestateAssignEliminater>(),
+                                                    "updatestate_assign_eliminater", prim::kPrimUpdateState, true);
+  updatestate_maketuple_eliminater_ =
+    MakeSubstitution(std::make_shared<UpdatestateMakeTupleEliminater>(), "updatestate_maketuple_eliminater",
+                     prim::kPrimUpdateState, true);
+  updatestate_loads_eliminater_ = MakeSubstitution(std::make_shared<UpdatestateLoadsEliminater>(),
+                                                   "updatestate_loads_eliminater", prim::kPrimUpdateState, true);
   switch_call_monad_eliminater_ = MakeSubstitution(std::make_shared<SwitchCallMonadParameterEliminater>(),
                                                    "switch_call_monad_eliminater", IsCNodeDup);
 
@@ -257,21 +267,16 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   switch_layer_defer_inline_ =
     MakeSubstitution(std::make_shared<SwitchLayerDeferInline>(), "switch_layer_defer_inline", prim::kPrimSwitchLayer);
 
-  bool_scalar_eliminate_ = MakeSubstitution(std::make_shared<BoolScalarEliminate>(), "bool_scalar_eliminate_", IsCNode);
-
   // recompute
   set_cell_output_no_recompute_ = MakeSubstitution(std::make_shared<SetCellOutputNoRecompute>(),
                                                    "set_cell_output_no_recompute", IsValueNode<FuncGraph>);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {
-  resolver_resolve_and_getattr_ =
-    MakeSubstitution(std::make_shared<ResolverResolveAndGetAttr>(), "resolver_resolve_and_getattr",
-                     {prim::kPrimGetAttr, prim::kPrimResolve});
-  resolver_resolve_ = MakeSubstitution(std::make_shared<ResolverResolve>(), "resolver_resolve", prim::kPrimResolve);
-  resolver_getattr_ = MakeSubstitution(std::make_shared<ResolverGetAttr>(), "resolver_getattr", prim::kPrimGetAttr);
+  // In resolver_getattr_resolve_, some patterns have priority over others.
   resolver_getattr_resolve_ =
-    MakeSubstitution(std::make_shared<ResolverGetAttrResolve>(), "resolver_getattr_resolve", prim::kPrimGetAttr);
+    MakeSubstitution(std::make_shared<ResolverGetAttrResolve>(), "getattr_resolve",
+                     {prim::kPrimGetAttr, prim::kPrimResolve}, false, opt::CHECK_RENORM, true);
 }
 
 InferenceOptPrepareLib::InferenceOptPrepareLib() {

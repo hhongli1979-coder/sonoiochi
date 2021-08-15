@@ -15,6 +15,7 @@
  */
 
 #include "src/delegate/tensorrt/tensorrt_subgraph.h"
+#include <cuda_runtime_api.h>
 #include <string>
 #include <vector>
 #include <set>
@@ -30,9 +31,9 @@ TensorRTSubGraph::~TensorRTSubGraph() {
     config_->destroy();
     config_ = nullptr;
   }
-  if (context_ != nullptr) {
-    context_->destroy();
-    context_ = nullptr;
+  if (trt_context_ != nullptr) {
+    trt_context_->destroy();
+    trt_context_ = nullptr;
   }
   if (engine_ != nullptr) {
     engine_->destroy();
@@ -74,6 +75,16 @@ int TensorRTSubGraph::BuildEngine() {
     MS_LOG(ERROR) << "create builder config failed.";
     return RET_ERROR;
   }
+  // print all network ops
+  MS_LOG(INFO) << "build engine for tensorrt network: " << this->network_->getName();
+  for (int i = 0; i < this->network_->getNbLayers(); i++) {
+    MS_LOG(DEBUG) << "tensorrt op: " << this->network_->getLayer(i)->getName();
+  }
+  MS_LOG(DEBUG) << "end of tensorrt network: " << this->network_->getName();
+
+  if (SetDeviceConfig() != RET_OK) {
+    MS_LOG(WARNING) << "set tensorrt config failed.";
+  }
   engine_ = runtime_->GetBuilder()->buildEngineWithConfig(*this->network_, *this->config_);
   if (engine_ == nullptr) {
     MS_LOG(ERROR) << "Create engine failed in TensorRT network";
@@ -82,6 +93,43 @@ int TensorRTSubGraph::BuildEngine() {
   return RET_OK;
 }
 
+int TensorRTSubGraph::SetDeviceConfig() {
+  // set fp16
+  if (device_info_->GetEnableFP16() && SupportFP16()) {
+    config_->setFlag(nvinfer1::BuilderFlag::kFP16);
+  }
+
+  // config setMaxWorkspaceSize to 256 MB for max limit
+  config_->setMaxWorkspaceSize(256 * (1 << 20));
+  return RET_OK;
+}
+
+bool TensorRTSubGraph::SupportFP16() {
+  int deviceCnt = 0;
+
+  cudaError ret = cudaGetDeviceCount(&deviceCnt);
+  if (ret != cudaSuccess) {
+    MS_LOG(ERROR) << "cudaGetDeviceCount failed.";
+    return false;
+  }
+  std::vector<std::string> supportFP16_versions{"5.3", "6.0", "6.2", "7.0", "7.2", "7.5", "8.0", "8.6"};
+  cudaDeviceProp prop;
+  std::string version;
+  for (int dev = 0; dev < deviceCnt; dev++) {
+    ret = cudaGetDeviceProperties(&prop, dev);
+    if (ret != cudaSuccess) {
+      MS_LOG(ERROR) << "cuDeviceGetAttribute failed.";
+      return false;
+    }
+    version = std::to_string(prop.major) + "." + std::to_string(prop.minor);
+    if (std::find(supportFP16_versions.begin(), supportFP16_versions.end(), version) != supportFP16_versions.end()) {
+      MS_LOG(INFO) << "cuda device version is: " << version << ", support FP16, set enable FP16 tag successful";
+      return true;
+    }
+  }
+  MS_LOG(WARNING) << "cuda device version is: " << version << ", don't support FP16, set enable FP16 tag failed";
+  return false;
+}
 int TensorRTSubGraph::BuildTensorRTGraph() {
   MS_ASSERT(!all_ops_.empty());
   // Connect NetWork.
@@ -90,13 +138,13 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
     for (auto in_tensor : cur_op->inputs()) {
       // Data From CPU
       if (IsSubGraphInputTensor(this->inputs(), in_tensor)) {
-        auto cuda_dtype = ConvertDataType(in_tensor->data_type());
+        auto cuda_dtype = ConvertDataType(in_tensor.DataType());
         if (static_cast<int>(cuda_dtype) == -1) {
-          MS_LOG(ERROR) << "Unsupported input data type " << in_tensor->data_type();
+          MS_LOG(ERROR) << "Unsupported input data type " << static_cast<int>(in_tensor.DataType());
           return RET_ERROR;
         }
         auto trt_tensor =
-          this->network_->addInput(in_tensor->tensor_name().c_str(), cuda_dtype, ConvertCudaDims(in_tensor->shape()));
+          this->network_->addInput(in_tensor.Name().c_str(), cuda_dtype, ConvertCudaDims(in_tensor.Shape()));
         cur_op->AddInnerInTensors(trt_tensor);
         continue;
       }
@@ -110,6 +158,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
             return RET_ERROR;
           }
           trt_tensor = lite::ConvertConstantTensor(this->network_, in_tensor);
+          MS_LOG(INFO) << "auto convert constant tensor for: " << cur_op->GetOpName();
           cur_op->AddInnerInTensors(trt_tensor);
         }
       } else {
@@ -129,7 +178,8 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
     for (auto out_op : this->out_ops_) {
       for (size_t index = 0; index < out_op->outputs().size(); index++) {
         if (out_op->outputs()[index] == out_tensor) {
-          out_op->GetInnerOutTensor()[index]->setName(out_tensor->tensor_name().c_str());
+          out_op->GetInnerOutTensor()[index]->setName(out_tensor.Name().c_str());
+          MS_LOG(INFO) << "markOutput for: " << out_tensor.Name();
           this->network_->markOutput(*out_op->GetInnerOutTensor()[index]);
         }
       }
@@ -153,8 +203,8 @@ int TensorRTSubGraph::Prepare() {
     MS_LOG(ERROR) << "engine_ is null in this builder_";
     return RET_ERROR;
   }
-  this->context_ = this->engine_->createExecutionContext();
-  if (this->context_ == nullptr) {
+  this->trt_context_ = this->engine_->createExecutionContext();
+  if (this->trt_context_ == nullptr) {
     MS_LOG(ERROR) << "TensorRTSubGraph create context failed.";
     return RET_ERROR;
   }
@@ -166,18 +216,18 @@ int TensorRTSubGraph::Prepare() {
   }
 
   for (auto tensor : inputs_) {
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor->Size());
-    int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor.DataSize());
+    int index = this->engine_->getBindingIndex(tensor.Name().c_str());
     tensor_bindings_[index] = device_ptr;
-    trt_in_tensor_name_.push_back(tensor->tensor_name());
+    trt_in_tensor_name_.push_back(tensor.Name());
   }
 
   for (auto tensor : outputs_) {
-    tensor->MutableData();
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor->Size());
-    int index = this->engine_->getBindingIndex(tensor->tensor_name().c_str());
+    tensor.MutableData();
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor.DataSize());
+    int index = this->engine_->getBindingIndex(tensor.Name().c_str());
     tensor_bindings_[index] = device_ptr;
-    trt_out_tensor_name_.push_back(tensor->tensor_name());
+    trt_out_tensor_name_.push_back(tensor.Name());
   }
   return RET_OK;
 }
@@ -186,13 +236,13 @@ int TensorRTSubGraph::Execute() {
   for (size_t i = 0; i < inputs_.size(); i++) {
     runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
   }
-  auto ret = this->context_->executeV2(tensor_bindings_);
+  auto ret = this->trt_context_->executeV2(tensor_bindings_);
   if (!ret) {
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;
   }
   for (size_t i = 0; i < outputs_.size(); i++) {
-    if (outputs_[i]->MutableData() == nullptr) {
+    if (outputs_[i].MutableData() == nullptr) {
       MS_LOG(ERROR) << "Malloc output tensor data failed.";
     }
     runtime_->GetAllocator()->SyncMemInHostAndDevice(outputs_[i], trt_out_tensor_name_[i], false);
@@ -200,7 +250,7 @@ int TensorRTSubGraph::Execute() {
   return RET_OK;
 }
 
-nvinfer1::ITensor *TensorRTSubGraph::FindTensorRTInputs(TensorRTOp *cur_op, tensor::MSTensor *in_tensor) {
+nvinfer1::ITensor *TensorRTSubGraph::FindTensorRTInputs(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor) {
   for (auto input_op : cur_op->in_ops()) {
     for (size_t i = 0; i < input_op->outputs().size(); i++) {
       auto out_tensor = input_op->outputs().at(i);

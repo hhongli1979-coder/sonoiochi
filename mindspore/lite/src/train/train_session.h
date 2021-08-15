@@ -22,6 +22,7 @@
 #include <memory>
 #include <map>
 #include "include/train/train_cfg.h"
+#include "include/train/train_session.h"
 #include "src/lite_session.h"
 
 /*
@@ -51,7 +52,7 @@ class TrainSession : virtual public lite::LiteSession {
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  virtual int CompileTrainGraph(lite::Model *model);
+  virtual int CompileTrainGraph(std::shared_ptr<Model> model);
 
   virtual int Init(const Context *context, const TrainCfg *train_cfg);
 
@@ -80,7 +81,7 @@ class TrainSession : virtual public lite::LiteSession {
     return lite::LiteSession::GetOutputByTensorName(tensor_name);
   }
   int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override {
-    return lite::RET_ERROR;
+    return lite::LiteSession::Resize(inputs, dims);
   }
 
   std::vector<tensor::MSTensor *> GetPredictions() const override {
@@ -107,12 +108,12 @@ class TrainSession : virtual public lite::LiteSession {
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
   virtual void CompileTrainKernels();
-  virtual void CompileInferenceKernels();
+  virtual int CompileInferenceKernels();
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
   virtual int InitCallBack();
-  Model *model_ = nullptr;
+  std::shared_ptr<Model> model_ = nullptr;
   // TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
@@ -146,6 +147,7 @@ class TrainSession : virtual public lite::LiteSession {
   void FreeRestoreTensors();
   bool AllInputsNeedScale(kernel::LiteKernel *kernel);
   void FreeWorkSpace();
+  int AllocTensors(const std::vector<kernel::LiteKernel *> &kernels);
 
   std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
@@ -154,6 +156,8 @@ class TrainSession : virtual public lite::LiteSession {
   void *workspace_ = nullptr;
   SchedCallBack sched_mix_precision_callback_;
   bool train_mode_ = false;
+  void *tensors_data_ = nullptr;
+  std::shared_ptr<Allocator> allocator_;
 };
 
 }  // namespace lite

@@ -155,7 +155,7 @@ int MulInt8CPUKernel::Run() {
   if (fast_hw_broadcast_) {
     elements_num_ = out_tensors_.front()->Batch() * out_tensors_.front()->Height() * out_tensors_.front()->Width();
     count_unit_ = thread_count_ > 1 ? UP_DIV(elements_num_, thread_count_) : elements_num_;
-    return ParallelLaunch(this->context_, FastHWBroadcatMulInt8Run, this, thread_count_);
+    return ParallelLaunch(this->ms_context_, FastHWBroadcastMulInt8Run, this, thread_count_);
   }
 
   elements_num_ = out_tensors_.at(0)->ElementsNum();
@@ -175,17 +175,17 @@ int MulInt8CPUKernel::Run() {
     }
     TileDimensionsInt8(static_cast<int8_t *>(in_tensors_.at(0)->MutableData()),
                        static_cast<int8_t *>(in_tensors_.at(1)->MutableData()), input0_data_, input1_data_, tile_para);
-    ret = ParallelLaunch(this->context_, MulInt8Run, this, thread_count_);
+    ret = ParallelLaunch(this->ms_context_, MulInt8Run, this, thread_count_);
     ctx_->allocator->Free(input0_data_);
     ctx_->allocator->Free(input1_data_);
     return ret;
   }
 
-  ret = ParallelLaunch(this->context_, MulInt8Run, this, thread_count_);
+  ret = ParallelLaunch(this->ms_context_, MulInt8Run, this, thread_count_);
   return ret;
 }
 
-int FastHWBroadcatMulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+int FastHWBroadcastMulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto mul = reinterpret_cast<MulInt8CPUKernel *>(cdata);
   mul->FastDoExecute(task_id);
   return lite::RET_OK;
@@ -197,11 +197,11 @@ int MulInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   return lite::RET_OK;
 }
 
-int MulInt8CPUKernel::FastDoExecute(int task_id) {
+void MulInt8CPUKernel::FastDoExecute(int task_id) {
   int depth = out_tensors_.front()->Channel();
   int64_t real_dst_count = MSMIN(elements_num_ - task_id * count_unit_, count_unit_);
   if (real_dst_count <= 0) {
-    return lite::RET_OK;
+    return;
   }
   int8_t *cur_input0_data = input0_data_;
   int8_t *cur_input1_data = input1_data_ + task_id * count_unit_ * depth;
@@ -211,20 +211,19 @@ int MulInt8CPUKernel::FastDoExecute(int task_id) {
     cur_input1_data = input0_data_ + task_id * count_unit_ * depth;
   }
   FastMul(cur_input0_data, cur_input1_data, cur_output_data, depth, real_dst_count, input1_hw_broadcast_, quant_args_);
-  return RET_OK;
 }
 
-int MulInt8CPUKernel::DoExecute(int task_id) {
+void MulInt8CPUKernel::DoExecute(int task_id) {
   int64_t real_dst_count = MSMIN(elements_num_ - task_id * count_unit_, count_unit_);
   if (real_dst_count <= 0) {
-    return lite::RET_OK;
+    return;
   }
   int8_t *cur_input0_data = input0_data_ + task_id * count_unit_;
   int8_t *cur_input1_data = input1_data_ + task_id * count_unit_;
   int8_t *cur_output_data = output_data_ + task_id * count_unit_;
 
   Mul(cur_input0_data, cur_input1_data, cur_output_data, real_dst_count, quant_args_);
-  return lite::RET_OK;
+  return;
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_MulFusion, LiteKernelCreator<MulInt8CPUKernel>)

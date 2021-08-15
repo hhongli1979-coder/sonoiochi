@@ -42,14 +42,23 @@ class Configuration {
   // Initialize database connection or load config file.
   virtual bool Initialize() = 0;
 
+  // Determine whether the initialization has been completed.
+  virtual bool IsInitialized() const = 0;
+
   // Get configuration data from database or config file.
   virtual std::string Get(const std::string &key, const std::string &defaultvalue) const = 0;
+
+  // Get configuration data from database or config file.
+  virtual std::string GetString(const std::string &key, const std::string &defaultvalue) const = 0;
+
+  // Get configuration data from database or config file.
+  virtual int64_t GetInt(const std::string &key, int64_t default_value) const = 0;
 
   // Put configuration data to database or config file.
   virtual void Put(const std::string &key, const std::string &defaultvalue) = 0;
 
   // Determine whether the configuration item exists.
-  virtual bool Exists(const std::string &key) = 0;
+  virtual bool Exists(const std::string &key) const = 0;
 };
 }  // namespace core
 }  // namespace ps

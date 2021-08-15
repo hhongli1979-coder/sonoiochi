@@ -1,5 +1,6 @@
 # Contents
 
+- [Contents](#contents)
 - [YOLOv3_ResNet18 Description](#yolov3_resnet18-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
@@ -9,15 +10,17 @@
     - [Script and Sample Code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
-        - [Training](#training)
+        - [Training on Ascend](#training-on-ascend)
     - [Evaluation Process](#evaluation-process)
-        - [Evaluation](#evaluation)
+        - [Evaluation on Ascend](#evaluation-on-ascend)
     - [Export MindIR](#export-mindir)
     - [Inference Process](#inference-process)
+        - [Usage](#usage)
+        - [result](#result)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
+    - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
+        - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -72,8 +75,8 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -83,13 +86,13 @@ After installing MindSpore via the official website, you can start training and 
 
     ```shell script
     #run standalone training example
-    sh run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
+    bash run_standalone_train.sh [DEVICE_ID] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
 
     #run distributed training example
-    sh run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH] [RANK_TABLE_FILE]
+    bash run_distribute_train.sh [DEVICE_NUM] [EPOCH_SIZE] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH] [RANK_TABLE_FILE]
 
     #run evaluation example
-    sh run_eval.sh [DEVICE_ID] [CKPT_PATH] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
+    bash run_eval.sh [DEVICE_ID] [CKPT_PATH] [MINDRECORD_DIR] [IMAGE_DIR] [ANNO_PATH]
     ```
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
@@ -263,12 +266,12 @@ After installing MindSpore via the official website, you can start training and 
 
 ### Training on Ascend
 
-To train the model, run `train.py` with the dataset `image_dir`, `anno_path` and `mindrecord_dir`. If the `mindrecord_dir` is empty, it wil generate [mindrecord](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/convert_dataset.html) file by `image_dir` and `anno_path`(the absolute image path is joined by the `image_dir` and the relative path in `anno_path`). **Note if `mindrecord_dir` isn't empty, it will use `mindrecord_dir` rather than `image_dir` and `anno_path`.**
+To train the model, run `train.py` with the dataset `image_dir`, `anno_path` and `mindrecord_dir`. If the `mindrecord_dir` is empty, it wil generate [mindrecord](https://www.mindspore.cn/docs/programming_guide/en/master/convert_dataset.html) file by `image_dir` and `anno_path`(the absolute image path is joined by the `image_dir` and the relative path in `anno_path`). **Note if `mindrecord_dir` isn't empty, it will use `mindrecord_dir` rather than `image_dir` and `anno_path`.**
 
 - Stand alone mode
 
     ```bash
-    sh run_standalone_train.sh 0 50 ./Mindrecord_train ./dataset ./dataset/train.txt
+    bash run_standalone_train.sh 0 50 ./Mindrecord_train ./dataset ./dataset/train.txt
     ```
 
     The input variables are device id, epoch size, mindrecord directory path, dataset directory path and train TXT file path.
@@ -276,7 +279,7 @@ To train the model, run `train.py` with the dataset `image_dir`, `anno_path` and
 - Distributed mode
 
     ```bash
-    sh run_distribute_train.sh 8 150 /data/Mindrecord_train /data /data/train.txt /data/hccl.json
+    bash run_distribute_train.sh 8 150 /data/Mindrecord_train /data /data/train.txt /data/hccl.json
     ```
 
     The input variables are device numbers, epoch size, mindrecord directory path, dataset directory path, train TXT file path and [hccl json configuration file](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). **It is better to use absolute path.**
@@ -304,10 +307,10 @@ Note the results is two-classification(person and face) used our own annotations
 
 ### Evaluation on Ascend
 
-To eval, run `eval.py` with the dataset `image_dir`, `anno_path`(eval txt), `mindrecord_dir` and `ckpt_path`. `ckpt_path` is the path of [checkpoint](https://www.mindspore.cn/tutorial/training/en/master/use/save_model.html) file.
+To eval, run `eval.py` with the dataset `image_dir`, `anno_path`(eval txt), `mindrecord_dir` and `ckpt_path`. `ckpt_path` is the path of [checkpoint](https://www.mindspore.cn/docs/programming_guide/en/master/save_model.html) file.
 
   ```bash
-  sh run_eval.sh 0 yolo.ckpt ./Mindrecord_eval ./dataset ./dataset/eval.txt
+  bash run_eval.sh 0 yolo.ckpt ./Mindrecord_eval ./dataset ./dataset/eval.txt
   ```
 
 The input variables are device id, checkpoint path, mindrecord directory path, dataset directory path and train TXT file path.
@@ -365,8 +368,8 @@ Inference result is saved in current path, you can find result in acc.log file.
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | YOLOv3_Resnet18 V1                                          |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8 |
-| uploaded Date              | 09/15/2020 (month/day/year)                                 |
-| MindSpore Version          | 1.0.0                                                       |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 |
+| MindSpore Version          | 1.3.0                                                       |
 | Dataset                    | COCO2017                                                    |
 | Training Parameters        | epoch = 160, batch_size = 32, lr = 0.005                    |
 | Optimizer                  | Adam                                                        |
@@ -383,8 +386,8 @@ Inference result is saved in current path, you can find result in acc.log file.
 | ------------------- | ----------------------------------------------- |
 | Model Version       | YOLOv3_Resnet18 V1                              |
 | Resource            | Ascend 910; OS Euler2.8                         |
-| Uploaded Date       | 09/15/2020 (month/day/year)                     |
-| MindSpore Version   | 1.0.0                                           |
+| Uploaded Date       | 07/05/2021 (month/day/year)                     |
+| MindSpore Version   | 1.3.0                                           |
 | Dataset             | COCO2017                                        |
 | batch_size          | 1                                               |
 | outputs             | presion and recall                              |

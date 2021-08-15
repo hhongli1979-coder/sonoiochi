@@ -33,7 +33,7 @@ int ReduceOnSelectedAxes(const TensorC *input, size_t num_axes, const int *actua
   for (size_t i = 0; i < input->shape_size_; i++) {
     bool reduce_axis = false;
     for (size_t idx = 0; idx < num_axes; ++idx) {
-      if ((size_t)(actual_axes[idx]) == i || (size_t)(actual_axes[idx] + input->shape_size_) == i) {
+      if ((size_t)(actual_axes[idx]) == i || (size_t)(actual_axes[idx]) + input->shape_size_ == i) {
         reduce_axis = true;
         break;
       }
@@ -52,7 +52,7 @@ int ReduceOnSelectedAxes(const TensorC *input, size_t num_axes, const int *actua
 
 int ReduceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
-  int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 2, 1);
+  int check_ret = CheckAugmentNullSizeInputTwo(inputs, inputs_size, outputs, outputs_size, parameter, 1, 2, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
@@ -70,16 +70,16 @@ int ReduceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   bool keep_dims = param->keep_dims_;
   int out_shape[MAX_SHAPE_SIZE] = {0};
   const size_t out_shape_size = 0;
-  // get axes from input tensor
-  const TensorC *axes_input = inputs[1];
-  if (axes_input->shape_size_ == 1 && axes_input->shape_[0] == 0) {
+  if (inputs_size == 1 || (inputs_size == 2 && inputs[1]->shape_size_ == 1 && inputs[1]->shape_[0] == 0)) {
     return ReduceOnAllAxes(input, output, out_shape, out_shape_size, keep_dims);
   }
+  // get axes from input tensor
+  const TensorC *axes_input = inputs[1];
   int *axes = (int *)axes_input->data_;
   if (axes == NULL) {
     return NNACL_NULL_PTR;
   }
-  size_t num_axes;
+  int num_axes;
   if (axes_input->shape_size_ == 1) {
     num_axes = axes_input->shape_[0];
   } else if (axes_input->shape_size_ == 0) {
@@ -102,7 +102,10 @@ int ReduceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 
     int begin_axis;
     begin_axis = axes[0] < 0 ? axes[0] + rank : axes[0];
-    for (size_t i = begin_axis + 1; i < rank; ++i) {
+    if (rank > MAX_SHAPE_SIZE || rank < 0) {
+      return NNACL_ERR;
+    }
+    for (int i = begin_axis + 1; i < rank; ++i) {
       ShapePush(actual_axes, &actual_axes_size, i);
     }
     num_axes = rank - begin_axis;

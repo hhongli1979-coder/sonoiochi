@@ -37,7 +37,7 @@ constexpr char kSoftDvppDecodeResizeJpegOperation[] = "SoftDvppDecodeResizeJpeg"
 
 class SoftDvppDecodeResizeJpegOperation : public TensorOperation {
  public:
-  explicit SoftDvppDecodeResizeJpegOperation(std::vector<int32_t> size);
+  explicit SoftDvppDecodeResizeJpegOperation(const std::vector<int32_t> &size);
 
   ~SoftDvppDecodeResizeJpegOperation();
 
@@ -48,6 +48,8 @@ class SoftDvppDecodeResizeJpegOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<int32_t> size_;

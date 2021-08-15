@@ -17,6 +17,8 @@ package com.mindspore.flclient;
 
 import java.util.logging.Logger;
 
+import static com.mindspore.flclient.LocalFLParameter.ALBERT;
+
 public class FLParameter {
     private static final Logger LOGGER = Logger.getLogger(FLParameter.class.toString());
 
@@ -48,6 +50,8 @@ public class FLParameter {
     private int reRequestNum = timeWindow / SLEEP_TIME + 1;
 
     private static volatile FLParameter flParameter;
+
+    private FLParameter() {}
 
     public static FLParameter getInstance() {
         FLParameter localRef = flParameter;
@@ -83,7 +87,13 @@ public class FLParameter {
     }
 
     public void setCertPath(String certPath) {
-        this.certPath = certPath;
+        certPath = Common.getRealPath(certPath);
+        if (Common.checkPath(certPath)) {
+            this.certPath = certPath;
+        } else {
+            LOGGER.severe(Common.addTag("[flParameter] the parameter of <certPath> is not exist, please check it before set"));
+            throw new RuntimeException();
+        }
     }
 
     public boolean isUseHttps() {
@@ -103,6 +113,7 @@ public class FLParameter {
     }
 
     public void setTrainDataset(String trainDataset) {
+        trainDataset = Common.getRealPath(trainDataset);
         if (Common.checkPath(trainDataset)) {
             this.trainDataset = trainDataset;
         } else {
@@ -112,7 +123,7 @@ public class FLParameter {
     }
 
     public String getVocabFile() {
-        if ("null".equals(vocabFile) && "adbert".equals(flName)) {
+        if ("null".equals(vocabFile) && ALBERT.equals(flName)) {
             LOGGER.severe(Common.addTag("[flParameter] the parameter of <vocabFile> is null, please set it before use"));
             throw new RuntimeException();
         }
@@ -120,6 +131,7 @@ public class FLParameter {
     }
 
     public void setVocabFile(String vocabFile) {
+        vocabFile = Common.getRealPath(vocabFile);
         if (Common.checkPath(vocabFile)) {
             this.vocabFile = vocabFile;
         } else {
@@ -129,7 +141,7 @@ public class FLParameter {
     }
 
     public String getIdsFile() {
-        if ("null".equals(idsFile) && "adbert".equals(flName)) {
+        if ("null".equals(idsFile) && ALBERT.equals(flName)) {
             LOGGER.severe(Common.addTag("[flParameter] the parameter of <idsFile> is null, please set it before use"));
             throw new RuntimeException();
         }
@@ -137,6 +149,7 @@ public class FLParameter {
     }
 
     public void setIdsFile(String idsFile) {
+        idsFile = Common.getRealPath(idsFile);
         if (Common.checkPath(idsFile)) {
             this.idsFile = idsFile;
         } else {
@@ -150,6 +163,7 @@ public class FLParameter {
     }
 
     public void setTestDataset(String testDataset) {
+        testDataset = Common.getRealPath(testDataset);
         if (Common.checkPath(testDataset)) {
             this.testDataset = testDataset;
         } else {
@@ -184,6 +198,7 @@ public class FLParameter {
     }
 
     public void setTrainModelPath(String trainModelPath) {
+        trainModelPath = Common.getRealPath(trainModelPath);
         if (Common.checkPath(trainModelPath)) {
             this.trainModelPath = trainModelPath;
         } else {
@@ -201,6 +216,7 @@ public class FLParameter {
     }
 
     public void setInferModelPath(String inferModelPath) {
+        inferModelPath = Common.getRealPath(inferModelPath);
         if (Common.checkPath(inferModelPath)) {
             this.inferModelPath = inferModelPath;
         } else {
@@ -276,8 +292,8 @@ public class FLParameter {
     }
 
     public int getServerNum() {
-        if (serverNum == 0) {
-            LOGGER.severe(Common.addTag("[flParameter] the parameter of <serverNum> is zero, please set it before use"));
+        if (serverNum <= 0) {
+            LOGGER.severe(Common.addTag("[flParameter] the parameter of <serverNum> is <= 0, it should be > 0, please set it before use"));
             throw new RuntimeException();
         }
         return serverNum;

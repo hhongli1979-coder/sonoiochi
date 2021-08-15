@@ -19,14 +19,14 @@
 #include "src/delegate/npu/pass/npu_pass_utils.h"
 
 namespace mindspore {
-int StridedSliceNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                                 const std::vector<tensor::MSTensor *> &out_tensors) {
+int StridedSliceNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                                 const std::vector<mindspore::MSTensor> &out_tensors) {
   // Only onnx StridedSlice has 5 in_tensors, of which the 4th input is axes and the 5th input is strides.
-  if (in_tensors.size() == 5) {
+  if (in_tensors.size() == ONNX_INPUT_SIZE) {
     vector<int> axes;
-    size_t size = in_tensors[3]->shape()[0];
+    size_t size = in_tensors[STRIDE_INDEX].Shape()[0];
     axes.resize(size);
-    memcpy(axes.data(), in_tensors[3]->data(), sizeof(int) * size);
+    memcpy(axes.data(), in_tensors[STRIDE_INDEX].Data().get(), sizeof(int) * size);
     for (int i = 0; i < axes.size(); ++i) {
       if (i != axes[i]) {
         MS_LOG(WARNING) << "Does not support setting axis, so the axis must be continuous.";
@@ -34,11 +34,16 @@ int StridedSliceNPUOp::IsSupport(const schema::Primitive *primitive, const std::
       }
     }
   }
+  auto input_x = in_tensors.at(0);
+  if (input_x.DataType() != DataType::kNumberTypeFloat32 || input_x.DataType() != DataType::kNumberTypeFloat16) {
+    need_cast_ = true;
+    MS_LOG(INFO) << "StridedSlice does not support input datatype other than FLOAT. Cast op will be inserted.";
+  }
   return RET_OK;
 }
 
-int StridedSliceNPUOp::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                            const std::vector<tensor::MSTensor *> &out_tensors) {
+int StridedSliceNPUOp::Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                            const std::vector<mindspore::MSTensor> &out_tensors) {
   strided_slice_ = new (std::nothrow) hiai::op::StridedSlice(name_);
   if (strided_slice_ == nullptr) {
     MS_LOG(ERROR) << "New stridedSlice npu operator for op " << name_ << " failed.";
@@ -57,8 +62,8 @@ int StridedSliceNPUOp::Init(const schema::Primitive *primitive, const std::vecto
   return RET_OK;
 }
 
-int StridedSliceNPUOp::SetNPUInputs(const std::vector<tensor::MSTensor *> &in_tensors,
-                                    const std::vector<tensor::MSTensor *> &out_tensors,
+int StridedSliceNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                                    const std::vector<mindspore::MSTensor> &out_tensors,
                                     const std::vector<ge::Operator *> &npu_inputs) {
   strided_slice_->set_attr_begin_mask(begins_mask_);
   strided_slice_->set_attr_ellipsis_mask(ellipsis_mask_);
@@ -66,20 +71,34 @@ int StridedSliceNPUOp::SetNPUInputs(const std::vector<tensor::MSTensor *> &in_te
   strided_slice_->set_attr_shrink_axis_mask(shrink_axis_mask_);
   strided_slice_->set_attr_new_axis_mask(new_axis_mask_);
   // StridedSliceV2 supports setting axes, but it will cause an endless loop.
-  strided_slice_->set_input_x(*npu_inputs[0]);
-  strided_slice_->set_input_begin(*npu_inputs[1]);
-  strided_slice_->set_input_end(*npu_inputs[2]);
+  if (need_cast_) {
+    auto ret = SetCast(npu_inputs[0], strided_slice_, in_tensors[0], out_tensors[0]);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert Cast operator for op " << name_ << " failed.";
+      return ret;
+    }
+  } else {
+    strided_slice_->set_input_x(*npu_inputs[0]);
+  }
+  strided_slice_->set_input_begin(*npu_inputs[BEGIN_INDEX]);
+  strided_slice_->set_input_end(*npu_inputs[END_INDEX]);
 
   // The strides position of onnx is the 5th, and the others are the 4th.
-  if (npu_inputs.size() == 5) {
-    strided_slice_->set_input_strides(*npu_inputs[4]);
+  if (npu_inputs.size() == ONNX_INPUT_SIZE) {
+    strided_slice_->set_input_strides(*npu_inputs[ONNX_STRIDE_INDEX]);
   } else {
-    strided_slice_->set_input_strides(*npu_inputs[3]);
+    strided_slice_->set_input_strides(*npu_inputs[STRIDE_INDEX]);
   }
   return RET_OK;
 }
 
-ge::Operator *StridedSliceNPUOp::GetNPUOp() { return this->strided_slice_; }
+ge::Operator *StridedSliceNPUOp::GetNPUOp() {
+  if (need_cast_) {
+    return this->out_cast_;
+  } else {
+    return this->strided_slice_;
+  }
+}
 
 int StridedSliceNPUOp::HandleAxis() {
   begins_mask_ = NPUPassUtils::MaskDataNHWC2NCHW(begins_mask_);
@@ -90,10 +109,36 @@ int StridedSliceNPUOp::HandleAxis() {
   return RET_OK;
 }
 
+int StridedSliceNPUOp::SetCast(const ge::Operator *input, const ge::Operator *cur_op,
+                               const mindspore::MSTensor in_tensor, const mindspore::MSTensor out_tensor) {
+  in_cast_ = new (std::nothrow) hiai::op::CastT(name_ + "_in_cast");
+  out_cast_ = new (std::nothrow) hiai::op::CastT(name_ + "_out_cast");
+  if (in_cast_ == nullptr || out_cast_ == nullptr) {
+    MS_LOG(ERROR) << "New activation npu operator for op " << name_ << " failed.";
+    return RET_ERROR;
+  }
+  in_cast_->set_input_x(*input);
+  in_cast_->set_attr_src_dtype(ConverterToNPUDataType(static_cast<DataType>(in_tensor.DataType())));
+  in_cast_->set_attr_dst_dtype(ge::DT_FLOAT);
+  strided_slice_->set_input_x(*in_cast_);
+  out_cast_->set_input_x(*cur_op);
+  out_cast_->set_attr_src_dtype(ge::DT_FLOAT);
+  out_cast_->set_attr_dst_dtype(ConverterToNPUDataType(static_cast<DataType>(out_tensor.DataType())));
+  return RET_OK;
+}
+
 StridedSliceNPUOp::~StridedSliceNPUOp() {
   if (strided_slice_ != nullptr) {
     delete strided_slice_;
     strided_slice_ = nullptr;
+  }
+  if (in_cast_ != nullptr) {
+    delete in_cast_;
+    in_cast_ = nullptr;
+  }
+  if (out_cast_ != nullptr) {
+    delete out_cast_;
+    out_cast_ = nullptr;
   }
 }
 }  // namespace mindspore

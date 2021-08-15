@@ -29,9 +29,7 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
   int pad_w = conv_param->pad_l_;
   int input_h = conv_param->input_h_;
   int input_w = conv_param->input_w_;
-  if (out_w_block_num == 0) {
-    return;
-  }
+  NNACL_CHECK_ZERO_RETURN(out_w_block_num);
 
   for (int c = 0; c < cal_num; c++) {  // actual tiled number
     int src_x_s = (out_tile_index % out_w_block_num) * output_unit - pad_w;
@@ -47,7 +45,7 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
     int dst_plane_offset = c * in_channel;
     for (int ic = 0; ic < ic4; ic++) {
       // clear tmp buffer
-      memset(tmp_data, 0, input_unit * input_unit * C4NUM * sizeof(float));
+      memset(tmp_data, 0, input_unit * input_unit * C4NUM * (int)(sizeof(float)));
 
       int real_c = in_channel - ic * C4NUM;
       real_c = real_c > C4NUM ? C4NUM : real_c;
@@ -89,7 +87,7 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
       // input transform
       const int tile_num = C12NUM;
       int dst_ic4_offset = dst_plane_offset + ic * C4NUM;
-      size_t dst_step = tile_num * in_channel;
+      int dst_step = tile_num * in_channel;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
       func(tmp_data, trans_input_ptr, C4NUM, dst_step, real_c);
     }
@@ -107,9 +105,8 @@ void WinogradOutputTransform(const float *gemm_out, float *out_data, const float
   int oc4 = UP_DIV(output_channel, C4NUM);
   int oc8 = UP_DIV(output_channel, C8NUM);
   int input_unit = conv_param->input_unit_;
-  if (output_unit_num == 0) {
-    return;
-  }
+  NNACL_CHECK_ZERO_RETURN(output_unit_num);
+
   for (int i = 0; i < cal_num; i++) {
     int dst_x_s = out_tile_index % output_unit_num;
     int dst_y_s = out_tile_index / output_unit_num;

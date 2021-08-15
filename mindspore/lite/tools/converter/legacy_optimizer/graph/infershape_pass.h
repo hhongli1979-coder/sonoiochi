@@ -26,11 +26,13 @@
 #include "tools/converter/optimizer.h"
 #include "tools/converter/converter_flags.h"
 
-using mindspore::lite::converter::FmkType_TF;
+using mindspore::converter::FmkType_TF;
 using mindspore::schema::TensorT;
 namespace mindspore {
 namespace lite {
-
+const constexpr int kTensorDataSize = 8;
+const constexpr int kSwitchTrueIndex = 1;
+const constexpr int kSwitchFalseIndex = 2;
 struct InferTensor {
   std::vector<uint32_t> next_nodes_;
   std::vector<uint32_t> prev_nodes_;
@@ -57,7 +59,7 @@ class InferShapePass : public GraphPass {
   void InitInferTensor(MetaGraphT *graph);
   int InferSubgraph(const int &subgraph_index, MetaGraphT *graph);
 
-  lite::converter::FmkType fmk_type_ = FmkType_TF;
+  converter::FmkType fmk_type_ = FmkType_TF;
   std::vector<InferTensor> tensors_ = {};
 };
 }  // namespace lite

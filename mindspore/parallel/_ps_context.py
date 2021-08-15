@@ -22,13 +22,15 @@ _ps_context = None
 
 _check_positive_int_keys = ["server_num", "scheduler_port", "fl_server_port",
                             "start_fl_job_threshold", "start_fl_job_time_window", "update_model_time_window",
-                            "fl_iteration_num", "client_epoch_num", "client_batch_size", "scheduler_manage_port"]
+                            "fl_iteration_num", "client_epoch_num", "client_batch_size", "scheduler_manage_port",
+                            "cipher_time_window", "reconstruct_secrets_threshold"]
 
 _check_non_negative_int_keys = ["worker_num"]
 
 _check_positive_float_keys = ["update_model_ratio", "client_learning_rate"]
 
 _check_port_keys = ["scheduler_port", "fl_server_port", "scheduler_manage_port"]
+
 
 def ps_context():
     """
@@ -58,8 +60,8 @@ _set_ps_context_func_map = {
     "update_model_ratio": ps_context().set_update_model_ratio,
     "update_model_time_window": ps_context().set_update_model_time_window,
     "share_secrets_ratio": ps_context().set_share_secrets_ratio,
-    "get_model_ratio": ps_context().set_get_model_ratio,
-    "reconstruct_secrets_threshhold": ps_context().set_reconstruct_secrets_threshhold,
+    "cipher_time_window": ps_context().set_cipher_time_window,
+    "reconstruct_secrets_threshold": ps_context().set_reconstruct_secrets_threshold,
     "fl_name": ps_context().set_fl_name,
     "fl_iteration_num": ps_context().set_fl_iteration_num,
     "client_epoch_num": ps_context().set_client_epoch_num,
@@ -91,8 +93,8 @@ _get_ps_context_func_map = {
     "update_model_ratio": ps_context().update_model_ratio,
     "update_model_time_window": ps_context().update_model_time_window,
     "share_secrets_ratio": ps_context().share_secrets_ratio,
-    "get_model_ratio": ps_context().get_model_ratio,
-    "reconstruct_secrets_threshhold": ps_context().reconstruct_secrets_threshhold,
+    "cipher_time_window": ps_context().set_cipher_time_window,
+    "reconstruct_secrets_threshold": ps_context().reconstruct_secrets_threshold,
     "fl_name": ps_context().fl_name,
     "fl_iteration_num": ps_context().fl_iteration_num,
     "client_epoch_num": ps_context().client_epoch_num,
@@ -146,6 +148,7 @@ def _set_ps_context(**kwargs):
     for key, value in kwargs.items():
         if key not in _set_ps_context_func_map:
             raise ValueError("Set PS context keyword %s is not recognized!" % key)
+        _check_value(key, value)
         set_func = _set_ps_context_func_map[key]
         set_func(value)
 
@@ -223,6 +226,7 @@ def _set_cache_enable(cache_enable):
 
 def _set_rank_id(rank_id):
     ps_context().set_rank_id(rank_id)
+
 
 def _check_value(key, value):
     """

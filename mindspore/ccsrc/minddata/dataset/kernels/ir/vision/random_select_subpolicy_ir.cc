@@ -25,13 +25,11 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
 #ifndef ENABLE_ANDROID
-
 // RandomSelectSubpolicyOperation.
 RandomSelectSubpolicyOperation::RandomSelectSubpolicyOperation(
-  std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy)
+  const std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> &policy)
     : TensorOperation(true), policy_(policy) {}
 
 RandomSelectSubpolicyOperation::~RandomSelectSubpolicyOperation() = default;
@@ -102,9 +100,7 @@ Status RandomSelectSubpolicyOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["policy"] = policy_tensor_ops;
   return Status::OK();
 }
-
 #endif
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

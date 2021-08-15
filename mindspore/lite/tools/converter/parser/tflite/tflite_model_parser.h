@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace lite {
-class TfliteModelParser : public ModelParser {
+class TfliteModelParser : public converter::ModelParser {
  public:
   TfliteModelParser() = default;
 
@@ -44,7 +44,7 @@ class TfliteModelParser : public ModelParser {
   char *tflite_model_buf_ = nullptr;
   std::unique_ptr<tflite::ModelT> ReadTfliteModel(const std::string &model_path);
   STATUS ConvertConstTensor(const tflite::TensorT *tensor, const ParameterPtr &parameter,
-                            const std::string &tensor_name);
+                            const std::string &tensor_name, bool is_uint8_weight_quant);
   STATUS ConvertOutputTensor(const tflite::OperatorT *op, const CNodePtr &dst_cnode);
   STATUS ConvertOpQuantParams(const tflite::OperatorT *op, ops::PrimitiveC *primitive_c);
   STATUS ConvertOps();
@@ -52,11 +52,7 @@ class TfliteModelParser : public ModelParser {
   STATUS ConvertGraphOutputs();
   static STATUS SetTensorQuantParam(const tflite::TensorT *tflite_tensor, std::vector<QuantParamT> *quant_params,
                                     int round_type = 1);
-  int DoWeightFormatTransform(const CNodePtr &conv_node, const AnfNodePtr &weight_node, const FuncGraphPtr &graph,
-                              schema::Format weight_src_format, schema::Format weight_dst_format);
-  STATUS WeightFormatTransform(const FuncGraphPtr &graph);
-  STATUS HardCodeTflite(const CNodePtr &conv_node, const tensor::TensorPtr &tensor_info, const FuncGraphPtr &graph);
-  QuantType quant_type_ = schema::QuantType_QUANT_NONE;
+  schema::QuantType quant_type_ = schema::QuantType_QUANT_NONE;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -76,14 +76,14 @@ def tensor_grad_scale_pipeline(scale, grad, accu_grad):
     new_grad = accu_grad * reciprocal(scale)
     accu_grad = F.depend(accu_grad, new_grad)
     zeros = F.tensor_mul(accu_grad, 0.0)
-    _ = F.assign(accu_grad, zeros)
+    new_grad = F.depend(new_grad, F.assign(accu_grad, zeros))
     return new_grad
 
 @shard_grad_scale.register("Tensor", "Tensor", "Tensor")
 def tensor_shard_grad_scale_pipeline(scale, grad, accu_grad):
     new_grad = grad * reciprocal(scale)
     accu_grad = F.depend(accu_grad, new_grad)
-    _ = F.assign(accu_grad, F.zeros_like(accu_grad))
+    new_grad = F.depend(new_grad, F.assign(accu_grad, F.zeros_like(accu_grad)))
     return new_grad
 
 class PanguAlphaTrainOneStepWithLossScaleCell(TrainOneStepWithLossScaleCell):
@@ -147,11 +147,9 @@ class PanguAlphaTrainOneStepWithLossScaleCell(TrainOneStepWithLossScaleCell):
         overflow = self.process_loss_scale(cond)
         # If overflow, surpass weights update
         # if not, update weights
-        if overflow:
-            succ = False
-        else:
-            succ = self.optimizer(grads)
-        return F.depend(loss, succ), cond, scaling_sens
+        if not overflow:
+            self.optimizer(grads)
+        return loss, cond, scaling_sens
 
 class PanguAlphaTrainPipelineWithLossScaleCell(nn.Cell):
     """
@@ -255,9 +253,6 @@ class PanguAlphaTrainPipelineWithLossScaleCell(nn.Cell):
         overflow = cond
         if sens is None:
             overflow = self.loss_scaling_manager(self.loss_scale, cond)
-        if overflow:
-            succ = False
-        else:
-            succ = self.optimizer(grads)
-        ret = (loss, overflow, scaling_sens)
-        return F.depend(ret, succ)
+        if not overflow:
+            self.optimizer(grads)
+        return (loss, overflow, scaling_sens)

@@ -28,8 +28,9 @@
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
-#include "include/context.h"
-#include "include/kernel.h"
+#include "src/cxx_api/tensor/tensor_impl.h"
+#include "include/api/context.h"
+#include "include/api/kernel.h"
 
 namespace mindspore::kernel {
 class InnerKernel : public Kernel {
@@ -38,9 +39,10 @@ class InnerKernel : public Kernel {
 
   InnerKernel(OpParameter *parameter, std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
               const lite::Context *ctx)
-      : op_parameter_(parameter), in_tensors_(std::move(in_tensors)), out_tensors_(std::move(out_tensors)) {
-    context_ = ctx;
-  }
+      : op_parameter_(parameter),
+        in_tensors_(std::move(in_tensors)),
+        out_tensors_(std::move(out_tensors)),
+        ms_context_(ctx) {}
 
   virtual ~InnerKernel() {
     if (op_parameter_ != nullptr) {
@@ -50,39 +52,7 @@ class InnerKernel : public Kernel {
     }
   }
 
-  int Execute() override {
-    auto ret = PreProcess();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
-      return ret;
-    }
-
-    // Support ZeroShape
-    size_t zero_shape_num = 0;
-    for (auto tensor : this->out_tensors()) {
-      for (size_t i = 0; i < tensor->shape().size(); i++) {
-        if (tensor->shape()[i] == 0) {
-          zero_shape_num++;
-          break;
-        }
-      }
-    }
-
-    if (zero_shape_num != this->out_tensors().size()) {
-      auto ret = Run();
-      if (lite::RET_OK != ret) {
-        MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
-        return ret;
-      }
-    }
-
-    ret = PostProcess();
-    if (lite::RET_OK != ret) {
-      MS_LOG(ERROR) << "run kernel PostProcess failed, name: " << this->name();
-      return ret;
-    }
-    return lite::RET_OK;
-  }
+  int Execute() override;
 
   // called while compiling graph
   int Prepare() override { return mindspore::lite::RET_OK; }
@@ -92,21 +62,11 @@ class InnerKernel : public Kernel {
   // called before Run
   virtual int PreProcess();
   // called after Run
-  virtual int PostProcess() {
-    for (auto *output : this->out_tensors()) {
-      MS_ASSERT(output != nullptr);
-      output->ResetRefCount();
-    }
-
-    return FreeInWorkTensor();
-  }
+  virtual int PostProcess() { return FreeInWorkTensor(); }
 
   virtual int FreeInWorkTensor() const {
     for (auto &in_tensor : this->in_tensors()) {
       MS_ASSERT(in_tensor != nullptr);
-      if (in_tensor->root_tensor() == in_tensor) {
-        continue;
-      }
       in_tensor->DecRefCount();
     }
     return lite::RET_OK;
@@ -133,38 +93,46 @@ class InnerKernel : public Kernel {
                                             : schema::PrimitiveType_NONE;
   }
 
-  void set_inputs(const std::vector<mindspore::tensor::MSTensor *> &in_tensors) override {
+  void set_inputs(const std::vector<mindspore::tensor::MSTensor *> &in_tensors) {
     this->in_tensors_.resize(in_tensors.size());
     (void)std::transform(in_tensors.begin(), in_tensors.end(), in_tensors_.begin(),
                          [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
   }
 
-  void set_outputs(const std::vector<mindspore::tensor::MSTensor *> &out_tensors) override {
+  void set_outputs(const std::vector<mindspore::tensor::MSTensor *> &out_tensors) {
     this->out_tensors_.resize(out_tensors.size());
     (void)std::transform(out_tensors.begin(), out_tensors.end(), out_tensors_.begin(),
                          [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
   }
 
-  const std::vector<mindspore::tensor::MSTensor *> &inputs() override {
-    inputs_.assign(in_tensors_.begin(), in_tensors_.end());
+  const std::vector<mindspore::MSTensor> &inputs() override {
+    if (inputs_.empty()) {
+      std::transform(in_tensors_.begin(), in_tensors_.end(), std::back_inserter(inputs_), [](lite::Tensor *tensor) {
+        return mindspore::MSTensor(std::make_shared<mindspore::MSTensor::Impl>(tensor));
+      });
+    }
     return inputs_;
   }
 
-  const std::vector<mindspore::tensor::MSTensor *> &outputs() override {
-    outputs_.assign(out_tensors_.begin(), out_tensors_.end());
+  const std::vector<mindspore::MSTensor> &outputs() override {
+    if (outputs_.empty()) {
+      std::transform(out_tensors_.begin(), out_tensors_.end(), std::back_inserter(outputs_), [](lite::Tensor *tensor) {
+        return mindspore::MSTensor(std::make_shared<mindspore::MSTensor::Impl>(tensor));
+      });
+    }
     return outputs_;
   }
 
   void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
 
-  virtual void set_in_tensor(lite::Tensor *in_tensor, int index) {
+  virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
     MS_ASSERT(index < in_tensors_.size());
     this->in_tensors_[index] = in_tensor;
   }
 
   void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
 
-  virtual void set_out_tensor(lite::Tensor *out_tensor, int index) {
+  virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) {
     MS_ASSERT(index < out_tensors_.size());
     this->out_tensors_[index] = out_tensor;
   }
@@ -205,6 +173,7 @@ class InnerKernel : public Kernel {
       workspace_ = ws;
     }
   }
+  const lite::Context *context() const { return this->ms_context_; }
   bool ws_allocated_ = false;
 
  protected:
@@ -217,6 +186,7 @@ class InnerKernel : public Kernel {
   TypeId registry_data_type_ = kTypeUnknown;
   size_t workspace_size_ = 0;
   void *workspace_ = nullptr;
+  const lite::Context *ms_context_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 #include "backend/kernel_compiler/gpu/data/dataset_init_kernel.h"
 #include <algorithm>
 #include "backend/kernel_compiler/gpu/data/dataset_utils.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "utils/convert_utils.h"
@@ -34,11 +35,17 @@ const std::vector<size_t> &DatasetInitKernel::GetOutputSizeList() const { return
 const std::vector<size_t> &DatasetInitKernel::GetWorkspaceSizeList() const { return workspace_size_list_; }
 
 bool DatasetInitKernel::Init(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   queue_name_ = GetAttr<std::string>(kernel_node, "queue_name");
   std::vector<std::vector<int>> shapes;
   std::vector<TypePtr> types;
   GetShapeAndType(kernel_node, &shapes, &types);
-
+  for (auto item : types) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  if (types.size() < shapes.size()) {
+    MS_LOG(EXCEPTION) << "types size is less than shapes size.";
+  }
   for (size_t i = 0; i < shapes.size(); i++) {
     int unit = UnitSizeInBytes(types[i]->type_id());
     int nums = ElementNums(shapes[i]);

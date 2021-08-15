@@ -13,12 +13,16 @@
         - [脚本代码结构](#脚本代码结构)
         - [脚本参数](#脚本参数)
         - [训练过程](#训练过程)
+            - [Ascend 910](#ascend-910)
+            - [GPU](#gpu)
         - [推理过程](#推理过程)
+            - [Ascend 910](#ascend-910-1)
+            - [GPU](#gpu-1)
     - [模型描述](#模型描述)
         - [训练性能](#训练性能)
         - [推理性能](#推理性能)
     - [随机情况说明](#随机情况说明)
-    - [ModelZoo首页](#ModelZoo首页)
+    - [ModelZoo首页](#modelzoo首页)
 
 <!-- /TOC -->
 
@@ -62,8 +66,8 @@ ResNet-50的总体网络架构如下：[链接](https://arxiv.org/pdf/1512.03385
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -73,10 +77,10 @@ ResNet-50的总体网络架构如下：[链接](https://arxiv.org/pdf/1512.03385
 
 ```python
 # 分布式训练运行示例
-sh run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [DEVICE_NUM]
+bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [DEVICE_NUM]
 
 # 推理运行示例
-sh run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
+bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 > 对于分布式训练，需要提前创建JSON格式的HCCL配置文件。关于配置文件，可以参考[HCCL_TOOL](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)
@@ -86,10 +90,10 @@ sh run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
 
 ```python
 # 分布式训练运行示例
-sh run_distribute_train_gpu.sh [DATASET_PATH] [DEVICE_NUM]
+bash run_distribute_train_gpu.sh [DATASET_PATH] [DEVICE_NUM]
 
 # 推理运行示例
-sh run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
+bash run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
  ```
 
 ## 脚本描述
@@ -177,7 +181,7 @@ sh run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
 #### Ascend 910
 
 ```shell
-  sh run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [DEVICE_NUM]
+  bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [DEVICE_NUM]
 ```
 
 此脚本需设置三个参数：
@@ -205,7 +209,7 @@ epoch：42 step: 5004，loss is 1.6453942
 #### GPU
 
 ```shell
-sh run_distribute_train_gpu.sh [DATASET_PATH] [DEVICE_NUM]
+bash run_distribute_train_gpu.sh [DATASET_PATH] [DEVICE_NUM]
 ```
 
 训练结果保存在当前路径下，文件夹名称以“train_parallel”开头。您可在日志中找到checkpoint文件以及结果，如下所示。
@@ -229,7 +233,7 @@ epoch： 36 step: 5004，loss is 1.645802
 #### Ascend 910
 
 ```shell
-  sh run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
+  bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 此脚本需设置两个参数：
@@ -248,7 +252,7 @@ epoch： 36 step: 5004，loss is 1.645802
 #### GPU
 
 ```shell
-  sh run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
+  bash run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 推理结果保存在示例路径，文件夹名为`eval`。您可在日志中找到如下结果。
@@ -265,8 +269,8 @@ epoch： 36 step: 5004，loss is 1.645802
 | -------------------------- | -------------------------------------- | ---------------------------------- |
 | 模型版本 | ResNet50-v1.5 | ResNet50-v1.5 |
 | 资源 |Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  | GPU(Tesla V100 SXM2)-CPU 2.1GHz 24核-内存128G |
-| 上传日期 | 2020-06-01 | 2020-09-23 |
-| MindSpore版本 | 0.3.0-alpha | 1.0.0|
+| 上传日期 | 2021-07-05 | 2021-07-05 |
+| MindSpore版本 | 1.3.0 | 1.3.0|
 | 数据集 | ImageNet2012 | ImageNet2012 |
 | 训练参数 | epoch=45, steps per epoch=5004, batch_size = 32 |epoch=40, steps per epoch=5004, batch_size = 32 |
 | 优化器 |THOR|THOR |
@@ -285,8 +289,8 @@ epoch： 36 step: 5004，loss is 1.645802
 | ------------------- | --------------------------- | --------------------------- |
 | 模型版本             | ResNet50-v1.5               | ResNet50-v1.5               |
 | 资源                 | Ascend 910；系统 Euler2.8                   | GPU                         |
-| 上传日期              |  2020-06-01                | 2020-09-23                  |
-| MindSpore版本        | 0.3.0-alpha                 | 1.0.0                       |
+| 上传日期              |  2021-07-05                | 2021-07-05                 |
+| MindSpore版本        | 1.3.0                      | 1.3.0                       |
 | 数据集               | ImageNet2012                | ImageNet2012                |
 | 批大小               | 32                          | 32                          |
 | 输出                 | 概率                         | 概率                 |

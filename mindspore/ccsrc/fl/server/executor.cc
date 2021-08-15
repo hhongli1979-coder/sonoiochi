@@ -21,7 +21,7 @@
 #include <vector>
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 namespace server {
 void Executor::Initialize(const FuncGraphPtr &func_graph, size_t aggregation_count) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -51,6 +51,18 @@ bool Executor::ReInitForScaling() {
   return true;
 }
 
+bool Executor::ReInitForUpdatingHyperParams(size_t aggr_threshold) {
+  aggregation_count_ = aggr_threshold;
+  auto result = std::find_if(param_aggrs_.begin(), param_aggrs_.end(), [this](auto param_aggr) {
+    return !param_aggr.second->ReInitForUpdatingHyperParams(aggregation_count_);
+  });
+  if (result != param_aggrs_.end()) {
+    MS_LOG(ERROR) << "Reinitializing aggregator of " << result->first << " for scaling failed.";
+    return false;
+  }
+  return true;
+}
+
 bool Executor::initialized() const { return initialized_; }
 
 bool Executor::HandlePush(const std::string &param_name, const UploadData &upload_data) {
@@ -63,11 +75,11 @@ bool Executor::HandlePush(const std::string &param_name, const UploadData &uploa
   std::mutex &mtx = parameter_mutex_[param_name];
   std::unique_lock<std::mutex> lock(mtx);
   auto &param_aggr = param_aggrs_[param_name];
-
+  MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
   // Push operation needs to wait until the pulling process is done.
   while (!param_aggr->IsPullingDone()) {
     lock.unlock();
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    std::this_thread::sleep_for(std::chrono::milliseconds(kThreadSleepTime));
     lock.lock();
   }
 
@@ -106,7 +118,7 @@ bool Executor::HandleModelUpdate(const std::string &param_name, const UploadData
   std::mutex &mtx = parameter_mutex_[param_name];
   std::unique_lock<std::mutex> lock(mtx);
   auto &param_aggr = param_aggrs_[param_name];
-
+  MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
   if (!param_aggr->UpdateData(upload_data)) {
     MS_LOG(ERROR) << "Updating data for parameter " << param_name << " failed.";
     return false;
@@ -131,7 +143,7 @@ bool Executor::HandleModelUpdateAsync(const std::map<std::string, UploadData> &f
     std::mutex &mtx = parameter_mutex_[param_name];
     std::unique_lock<std::mutex> lock(mtx);
     auto &param_aggr = param_aggrs_[param_name];
-
+    MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
     const UploadData &upload_data = trainable_param.second;
     if (!param_aggr->UpdateData(upload_data)) {
       MS_LOG(ERROR) << "Updating data for parameter " << param_name << " failed.";
@@ -156,19 +168,12 @@ bool Executor::HandlePushWeight(const std::map<std::string, Address> &feature_ma
     std::mutex &mtx = parameter_mutex_[param_name];
     std::unique_lock<std::mutex> lock(mtx);
     auto &param_aggr = param_aggrs_[param_name];
-
+    MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
     AddressPtr old_weight = param_aggr->GetWeight();
-    if (old_weight == nullptr) {
-      MS_LOG(ERROR) << "Get weight of " << param_name << " failed: the AddressPtr is nullptr.";
-      return false;
-    }
-
     const Address &new_weight = trainable_param.second;
-    if (new_weight.addr == nullptr) {
-      MS_LOG(ERROR) << "The new weight is nullptr.";
-      return false;
-    }
-
+    MS_ERROR_IF_NULL_W_RET_VAL(old_weight, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(old_weight->addr, false);
+    MS_ERROR_IF_NULL_W_RET_VAL(new_weight.addr, false);
     int ret = memcpy_s(old_weight->addr, old_weight->size, new_weight.addr, new_weight.size);
     if (ret != 0) {
       MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
@@ -188,11 +193,11 @@ AddressPtr Executor::HandlePull(const std::string &param_name) {
   std::mutex &mtx = parameter_mutex_[param_name];
   std::unique_lock<std::mutex> lock(mtx);
   auto &param_aggr = param_aggrs_[param_name];
-
+  MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, nullptr);
   // Pulling must wait until the optimizing process is done.
   while (!param_aggr->IsOptimizingDone()) {
     lock.unlock();
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    std::this_thread::sleep_for(std::chrono::milliseconds(kThreadSleepTime));
     lock.lock();
   }
   AddressPtr addr = param_aggr->Pull();
@@ -214,7 +219,7 @@ std::map<std::string, AddressPtr> Executor::HandlePullWeight(const std::vector<s
     std::mutex &mtx = parameter_mutex_[param_name];
     std::unique_lock<std::mutex> lock(mtx);
     const auto &param_aggr = param_aggrs_[param_name];
-
+    MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, weights);
     AddressPtr addr = param_aggr->GetWeight();
     if (addr == nullptr) {
       MS_LOG(ERROR) << "Get weight of " << param_name << " failed: the AddressPtr is nullptr.";
@@ -236,7 +241,12 @@ bool Executor::IsWeightAggrDone(const std::vector<std::string> &param_names) {
 
     std::mutex &mtx = parameter_mutex_[name];
     std::unique_lock<std::mutex> lock(mtx);
-    if (!param_aggrs_[name]->IsAggregationDone()) {
+    auto &param_aggr = param_aggrs_[name];
+    MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
+    if (!param_aggr->requires_aggr()) {
+      continue;
+    }
+    if (!param_aggr->IsAggregationDone()) {
       MS_LOG(DEBUG) << "Update model for " << name << " is not done yet.";
       return false;
     }
@@ -248,7 +258,9 @@ void Executor::ResetAggregationStatus() {
   for (const auto &param_name : param_names_) {
     std::mutex &mtx = parameter_mutex_[param_name];
     std::unique_lock<std::mutex> lock(mtx);
-    param_aggrs_[param_name]->ResetAggregationStatus();
+    auto &param_aggr = param_aggrs_[param_name];
+    MS_ERROR_IF_NULL_WO_RET_VAL(param_aggr);
+    param_aggr->ResetAggregationStatus();
   }
   return;
 }
@@ -268,6 +280,8 @@ std::map<std::string, AddressPtr> Executor::GetModel() {
   return model;
 }
 
+const std::vector<std::string> &Executor::param_names() const { return param_names_; }
+
 bool Executor::Unmask() {
 #ifdef ENABLE_ARMOUR
   auto model = GetModel();
@@ -277,7 +291,17 @@ bool Executor::Unmask() {
 #endif
 }
 
-const std::vector<std::string> &Executor::param_names() const { return param_names_; }
+void Executor::set_unmasked(bool unmasked) { unmasked_ = unmasked; }
+
+bool Executor::unmasked() const {
+  std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
+  if (encrypt_type == ps::kPWEncryptType) {
+    return unmasked_.load();
+  } else {
+    // If the algorithm of pairwise encrypt is not enabled, consider_ unmasked flag as true.
+    return true;
+  }
+}
 
 std::string Executor::GetTrainableParamName(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -291,6 +315,7 @@ std::string Executor::GetTrainableParamName(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(weight_node);
   if (!weight_node->isa<Parameter>()) {
     MS_LOG(EXCEPTION) << weight_idx << " input of " << cnode_name << " is not a Parameter.";
+    return "";
   }
   return weight_node->fullname_with_scope();
 }
@@ -305,7 +330,7 @@ bool Executor::InitParamAggregator(const FuncGraphPtr &func_graph) {
       continue;
     }
     if (param_aggrs_.count(param_name) != 0) {
-      MS_LOG(WARNING) << param_name << " already has its control flow.";
+      MS_LOG(WARNING) << param_name << " already has parameter aggregator registered.";
       continue;
     }
 
@@ -314,11 +339,14 @@ bool Executor::InitParamAggregator(const FuncGraphPtr &func_graph) {
     param_names_.push_back(param_name);
     param_aggrs_[param_name] = param_aggr;
     parameter_mutex_[param_name];
-    param_aggr->Init(cnode, aggregation_count_);
+    if (!param_aggr->Init(cnode, aggregation_count_)) {
+      MS_LOG(EXCEPTION) << "Initializing parameter aggregator failed for " << param_name;
+      return false;
+    }
     MS_LOG(DEBUG) << "Initializing control flow for param_name " << param_name << " success.";
   }
   return true;
 }
 }  // namespace server
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore

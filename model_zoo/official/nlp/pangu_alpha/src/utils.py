@@ -20,6 +20,7 @@ import os
 import time
 import numpy as np
 import mindspore.nn as nn
+from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -71,11 +72,13 @@ class FP32StateAdamWeightDecay(AdamWeightDecay):
 
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
 
+
 @get_square_sum.register("Tensor", "Number")
 def _get_square_sum(grad, value):
     norm = P.ReduceSum(False)(F.square(grad), ()) / value
     norm = F.expand_dims(F.cast(norm, mstype.float32), 0)
     return norm
+
 
 apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 
@@ -84,6 +87,7 @@ apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
 def _apply_global_norm(clip_norm, global_norm, grad):
     grad = grad * clip_norm / global_norm
     return grad
+
 
 def _get_model_parallel_group(mp):
     """
@@ -99,10 +103,11 @@ def _get_model_parallel_group(mp):
     local_stage_rank_id = rank % per_stage_device_nums
     index = local_stage_rank_id // mp
     group = range(0, mp)
-    rank_str_list = [str(x + index * mp + stage_id * per_stage_device_nums)  for x in group]
+    rank_str_list = [str(x + index * mp + stage_id * per_stage_device_nums) for x in group]
     rank_list_str = "-".join(rank_str_list)
     rank_list = [x + index * mp + stage_id * per_stage_device_nums for x in group]
     return rank_list, rank_list_str
+
 
 def _get_pipeline_group():
     """
@@ -121,18 +126,23 @@ def _get_pipeline_group():
     rank_list_str = "-".join(rank_str_list)
     return rank_list, rank_list_str
 
+
 class GlobalNorm(nn.Cell):
     """
     Calculate the global norm value of given tensors
     """
+
     def __init__(self, params, config):
         super(GlobalNorm, self).__init__()
         self.norm = nn.Norm()
         self.hyper_map = C.HyperMap()
         self.is_pipeline = (config.stage_num > 1)
         if self.is_pipeline:
-            group_size = config.mp
-            group_list, group_name = _get_model_parallel_group(config.mp)
+            if context.get_auto_parallel_context("enable_parallel_optimizer"):
+                group_size = get_group_size() // config.stage_num
+            else:
+                group_size = config.mp
+            group_list, group_name = _get_model_parallel_group(group_size)
             create_group(group_name, group_list)
             self.allreduce = P.AllReduce(group=group_name)
             pipeline_group_list, pipeline_group_name = _get_pipeline_group()
@@ -140,18 +150,18 @@ class GlobalNorm(nn.Cell):
             self.allreduce2 = P.AllReduce(group=pipeline_group_name)
         else:
             group_size = get_group_size()
-        if config.word_emb_dp:
-            self.allreduce_filter = tuple("projection.bias" not in x.name and "layernorm" not in x.name
-                                          and "embedding_table" not in x.name for x in params)
-        else:
-            self.allreduce_filter = tuple("projection.bias" not in x.name and "layernorm" not in x.name
-                                          and "position_embedding.embedding_table" not in x.name for x in params)
         self.allreduce_group_size = ()
-        for item in self.allreduce_filter:
-            if item:
+        for x in params:
+            if "projection.bias" not in x.name and "layernorm" not in x.name and "embedding_table" not in x.name:
                 self.allreduce_group_size = self.allreduce_group_size + (1.0,)
-            else:
+            elif "embedding_table" not in x.name:
                 self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
+            else:
+                if not config.word_emb_dp and "position_embedding.embedding_table" not in x.name \
+                        and "top_query_embedding_table" not in x.name:
+                    self.allreduce_group_size = self.allreduce_group_size + (config.dp * 1.0,)
+                else:
+                    self.allreduce_group_size = self.allreduce_group_size + (group_size * 1.0,)
 
     def construct(self, grads):
         """Calculate global norm construct"""
@@ -165,12 +175,14 @@ class GlobalNorm(nn.Cell):
             global_norms = F.sqrt(P.AllReduce()(square_reduce_sum))
         return global_norms
 
+
 class ClipByGlobalNorm(nn.Cell):
     """
 
     Clip grads by global norm
 
     """
+
     def __init__(self, params, config, clip_norm=1.0):
         super(ClipByGlobalNorm, self).__init__()
         self.global_norm = GlobalNorm(params, config)
@@ -184,6 +196,7 @@ class ClipByGlobalNorm(nn.Cell):
         global_norm = F.select(cond, global_norm_value, self.clip_norm)
         grads = self.hyper_map(F.partial(apply_global_norm, self.clip_norm, global_norm), grads)
         return grads, global_norm_value
+
 
 class LearningRate(LearningRateSchedule):
     """
@@ -259,6 +272,11 @@ def add_inference_params(opt):
                      type=int,
                      default=0,
                      help="Whether use pynative op for postproecess")
+    opt.add_argument("--use_past",
+                     type=str,
+                     default="true",
+                     choices=["true", "false"],
+                     help="Whether enable state reuse")
 
 
 def add_training_params(opt):
@@ -285,8 +303,8 @@ def add_training_params(opt):
                      help="head size, default is 128.")
     opt.add_argument("--stage_num",
                      type=int,
-                     default=4,
-                     help="Pipeline stage num, default is 4.")
+                     default=1,
+                     help="Pipeline stage num, default is 1.")
     opt.add_argument("--micro_size",
                      type=int,
                      default=1,
@@ -308,6 +326,10 @@ def add_training_params(opt):
                      default="adam",
                      choices=["adam", "lamb"],
                      help="select which optimizer to be used, default adam")
+    opt.add_argument("--opt_offload",
+                     type=int,
+                     default=0,
+                     help="Enable optimizer status offload to host CPU, default is 0")
     opt.add_argument("--eod_id",
                      type=int,
                      default=6,
@@ -383,6 +405,10 @@ def get_args(inference=False):
                         required=False,
                         default=None,
                         help='Location of data.')
+    parser.add_argument('--eval_data_url',
+                        required=False,
+                        default=None,
+                        help='Location of eval data.')
     parser.add_argument('--train_url',
                         required=False,
                         default=None,
@@ -422,6 +448,18 @@ def get_args(inference=False):
                         type=int,
                         default=0,
                         help="Whether export mindir for serving.")
+    parser.add_argument("--incremental_training",
+                        type=int,
+                        default=0,
+                        help="Enable incremental training. Default 0.")
+    parser.add_argument("--train_and_eval_mode",
+                        type=int,
+                        default=0,
+                        help="Enable evaling while training. Default 0.")
+    parser.add_argument("--eval_steps",
+                        type=int,
+                        default=10,
+                        help="The eval step in train and eval mode. Default 10.")
     add_training_params(parser)
     if inference:
         add_inference_params(parser)

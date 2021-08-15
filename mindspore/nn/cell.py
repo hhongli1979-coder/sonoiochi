@@ -258,7 +258,8 @@ class Cell(Cell_):
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
-        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time), "anf_ir", True)
+        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time) + '.' + str(id(self)),
+                                               "anf_ir", True)
 
     def __getattr__(self, name):
         if '_params' in self.__dict__:
@@ -336,13 +337,9 @@ class Cell(Cell_):
 
     def run_construct(self, cast_inputs, kwargs):
         if self.enable_hook:
-            _pynative_exec.enter_construct(self)
             output = self._hook_construct(*cast_inputs, **kwargs)
-            _pynative_exec.leave_construct(self)
         else:
-            _pynative_exec.enter_construct(self)
             output = self.construct(*cast_inputs, **kwargs)
-            _pynative_exec.leave_construct(self)
         return output
 
     def _check_construct_args(self, *inputs, **kwargs):
@@ -614,9 +611,13 @@ class Cell(Cell_):
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
 
-        assert self._construct_inputs_num > 0
-        assert self._construct_inputs_names[0] == 'self'
-        assert self._construct_inputs_num - 1 <= len(self._construct_inputs_names)
+        if self._construct_inputs_num <= 0:
+            raise ValueError(f"Num of inputs must be greater than 0, but got {self._construct_inputs_num}")
+        if self._construct_inputs_names[0] != 'self':
+            raise ValueError(f"First member of fn function must be self, but got {self._construct_inputs_names[0]}")
+        if self._construct_inputs_num - 1 > len(self._construct_inputs_names):
+            raise ValueError(f"Num of inputs must be greater than num of fn function members, num of inputs is \
+                {self._construct_inputs_names - 1}, num of fn function members is {len(self._construct_inputs_names)}")
         self._construct_inputs_names = self._construct_inputs_names[1:self._construct_inputs_num]
         self._construct_inputs_num = self._construct_inputs_num - 1
 
@@ -1246,17 +1247,18 @@ class Cell(Cell_):
         for param in params:
             param.set_param_ps(init_in_server)
 
-    def set_param_fl(self, push_to_server=False, pull_from_server=False):
+    def set_param_fl(self, push_to_server=False, pull_from_server=False, requires_aggr=True):
         """
         Set the way of parameter and server interaction.
 
         Args:
             push_to_server (bool): Whether the parameter should be pushed to server. Default: False.
             pull_from_server (bool): Whether the parameter should be pulled from server. Default: False.
+            requires_aggr (bool): Whether the parameter should be aggregated in the server. Default: True.
         """
         params = self.parameters_and_names()
         for param in params:
-            param[1].set_param_fl(push_to_server, pull_from_server)
+            param[1].set_param_fl(push_to_server, pull_from_server, requires_aggr)
 
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
@@ -1402,15 +1404,18 @@ class GraphCell(Cell):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor
-        >>> from mindspore.train import export, load
+        >>> from mindspore import Tensor, export, load
         >>>
-        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> export(net, input, file_name="net", file_format="MINDIR")
         >>> graph = load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input)
+        >>> print(output)
+        [[[[4. 6. 4.]
+           [6. 9. 6.]
+           [4. 6. 4.]]]]
     """
     def __init__(self, graph):
         super(GraphCell, self).__init__(auto_prefix=True)

@@ -141,8 +141,7 @@ HyperMap::HyperMap(const HyperMap &h)
   Init();
 }
 
-AnfNodePtr HyperMap::FullMake(TypePtr, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
-                              const ArgsPairList &arg_map) {
+AnfNodePtr HyperMap::FullMake(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> inputs;
   if (fn_arg != nullptr) {
@@ -305,7 +304,7 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Class> &type, const FuncGrap
 
     auto call_node = func_graph->NewCNodeInOrder(inputs2);
     if (reverse_) {
-      inputs.insert(inputs.begin() + 2, call_node);
+      inputs.insert(inputs.begin() + kPrimAndTypeLen, call_node);
     } else {
       inputs.emplace_back(call_node);
     }
@@ -360,7 +359,7 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
       return FullMake(type, func_graph, fn_arg, arg_map);
     }
     default:
-      return FullMake(pair.second, func_graph, fn_arg, arg_map);
+      return FullMake(func_graph, fn_arg, arg_map);
   }
 }
 
@@ -935,8 +934,6 @@ int64_t GetArgScalarValue(const abstract::AbstractScalarPtr &scalar, const std::
   return GetValue<int64_t>(scalar->BuildValue());
 }
 
-bool CheckIndexInRange(int64_t index, int64_t min, int64_t max) { return (index >= min && index <= max); }
-
 int64_t GetPositiveIndex(int64_t index, int64_t length) {
   if (index < 0) {
     index += length;
@@ -987,10 +984,12 @@ void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSl
 
   *start_index = CheckSliceMember(slice->start(), start_default, start_name);
   *stop_index = CheckSliceMember(slice->stop(), stop_default, stop_name);
-  if (!CheckIndexInRange(*start_index, -tuple_size, tuple_size - 1) ||
-      !CheckIndexInRange(*stop_index, -tuple_size - 1, tuple_size)) {
-    MS_EXCEPTION(ValueError) << "TupleSlice the start index " << *start_index << " or end end index " << *stop_index
-                             << " out of range, tuple size " << tuple_size << ".";
+
+  if (*start_index < -tuple_size) *start_index = 0;
+  if (*stop_index > tuple_size) *stop_index = tuple_size;
+  if (*start_index > tuple_size || *stop_index < -tuple_size) {
+    *start_index = 0;
+    *stop_index = 0;
   }
 
   *start_index = GetPositiveIndex(*start_index, tuple_size);

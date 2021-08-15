@@ -4,6 +4,8 @@ set -e
 CUR_DIR=$(cd "$(dirname $0)"; pwd)
 BUILD_DIR=${CUR_DIR}/../build
 
+export GLOG_v=2
+
 # prepare run directory for ut
 mkdir -pv ${CUR_DIR}/do_test
 
@@ -56,16 +58,32 @@ echo 'run common ut tests'
 ./lite-test --gtest_filter="TestSwishOpenCLCI.Fp32CI"
 ./lite-test --gtest_filter="ModelParserRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="PassRegistryTest.TestRegistry"
+./lite-test --gtest_filter="TestRegistry.TestAdd"
+./lite-test --gtest_filter="TestRegistryCustomOp.TestCustomAdd"
 
-# test cases specific for train
+if [ -f "$BUILD_DIR/src/libmindspore-lite-train.so" ]; then
+  echo 'run cxx_api ut tests'
+  ./lite-test --gtest_filter="TestCxxApiLiteModel*"
+  ./lite-test --gtest_filter="TestCxxApiLiteSerialization*"
 
-echo 'run train ut tests'
-## ./lite-test --gtest_filter=NetworkTest.efficient_net
-## ./lite-test --gtest_filter="NetworkTest.tuning_layer"
-## ./lite-test --gtest_filter="NetworkTest.lenetnet"
+  echo 'run train ut tests'
+  ./lite-test --gtest_filter="TestActGradFp32*"
+  ./lite-test --gtest_filter="TestSoftmaxGradFp32*"
+  ./lite-test --gtest_filter="TestSoftmaxCrossEntropyFp32*"
+  ./lite-test --gtest_filter="TestBiasGradFp32*"
+  #./lite-test --gtest_filter="TestConvolutionGradFp32*"
+  #./lite-test --gtest_filter="TestDeConvolutionGradFp32*"
+fi
+
 echo 'run inference ut tests'
 ./lite-test --gtest_filter="ControlFlowTest.TestMergeWhileModel"
 
 echo 'run mindrt parallel ut test'
 ./lite-test --gtest_filter="MindrtParallelTest.*"
 ./lite-test --gtest_filter="BenchmarkTest.mindrtParallelOffline*"
+
+echo 'user set output tensors st test'
+./lite-test --gtest_filter="GraphTest.UserSetGraphOutput*"
+
+echo 'runtime pass'
+./lite-test --gtest_filter="RuntimePass.*"

@@ -22,21 +22,28 @@
 #include "include/graph/op/all_ops.h"
 #include "src/delegate/npu/op/npu_op.h"
 namespace mindspore {
+constexpr int WEIGHT_INDEX = 1;
+constexpr int BIAS_INDEX = 2;
+constexpr int CONV_INPUT_SIZE = 3;
+
 class ConvolutionBaseNPUOp : public NPUOp {
  public:
-  ConvolutionBaseNPUOp(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                       const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+  ConvolutionBaseNPUOp(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                       const std::vector<mindspore::MSTensor> &out_tensors, std::string name)
       : NPUOp(primitive, in_tensors, out_tensors, name) {}
 
   ~ConvolutionBaseNPUOp() override;
 
  protected:
-  int InitWeightConst(const std::vector<tensor::MSTensor *> &inputs);
-  int InitBiasConst(const std::vector<tensor::MSTensor *> &inputs);
+  int InitWeightConst(const std::vector<mindspore::MSTensor> &inputs);
+  int InitBiasConst(const std::vector<mindspore::MSTensor> &inputs);
   int SetActivation(const ge::Operator *input, schema::ActivationType act_type);
+  void FreeTmpWeight();
   hiai::op::Activation *act_ = nullptr;
   hiai::op::Const *weight_ = nullptr;
   hiai::op::Const *bias_ = nullptr;
+  float *fp32_weight_ = nullptr;
+  float *nchw_weight_ = nullptr;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_CONVOLUTION_BASE_NPU_H_

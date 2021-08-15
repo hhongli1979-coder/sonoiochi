@@ -16,7 +16,9 @@
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include <algorithm>
 #include <utility>
+#include <cmath>
 #include "common/thread_pool.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
@@ -85,9 +87,8 @@ void CPUKernelUtils::GetElementNumEveryDim(const std::vector<size_t> &shape, std
   std::reverse(element_num->begin(), element_num->end());
 }
 
-void CPUKernelUtils::ParallelFor(const CTask &task, size_t count) {
+void CPUKernelUtils::ParallelFor(const CTask &task, size_t count, float block_size) {
   auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
-  const float block_size = 128.0;
   size_t thread_num = count < block_size * max_thread_num ? std::ceil(count / block_size) : max_thread_num;
   std::vector<common::Task> tasks;
   size_t start = 0;
@@ -104,13 +105,116 @@ void CPUKernelUtils::ParallelFor(const CTask &task, size_t count) {
   common::ThreadPool::GetInstance().SyncRun(tasks);
 }
 
+// Search for best block_size to get best thread num : 1 2 4 8 16 23(32)
+// Each block_size runs 5 times to get an average cpu kernel cost time.
+// If the speed of block_size[i] is slower than block_size[i-2], than we
+// assume that  block_size[i-2] is the best block_size.
+void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, ParallelSearchInfo *parallel_search_info) {
+  const size_t MAX_POW = 6;
+  const size_t AVG_COUNT = 5;
+  size_t current_pow = parallel_search_info->search_count / AVG_COUNT;
+  if (current_pow < MAX_POW) {
+    if (parallel_search_info->search_count % AVG_COUNT == 0) {
+      parallel_search_info->tmp_sum_cost_time = 0;
+    }
+    float block_size = static_cast<float>(count) / std::pow(2.0f, current_pow);
+    double start_time = GetTime();
+    ParallelFor(task, count, block_size);
+    double cost_time = GetTime() - start_time;
+    parallel_search_info->tmp_sum_cost_time += cost_time;
+    parallel_search_info->search_count++;
+    if (parallel_search_info->search_count % AVG_COUNT == 0) {
+      double avg_time = parallel_search_info->tmp_sum_cost_time / AVG_COUNT;
+      if (parallel_search_info->min_cost_time > avg_time) {
+        parallel_search_info->min_cost_time = avg_time;
+        parallel_search_info->best_block_size = block_size;
+        parallel_search_info->best_pow = current_pow;
+      } else if (current_pow - parallel_search_info->best_pow >= 2) {
+        parallel_search_info->search_count = AVG_COUNT * MAX_POW;
+      }
+    }
+  } else {
+    ParallelFor(task, count, parallel_search_info->best_block_size);
+  }
+}
+
+ActorThreadPool *GetActorMgrInnerThreadPool() {
+  auto actor_manager = ActorMgr::GetActorMgrRef();
+  auto thread_pool = actor_manager->GetActorThreadPool();
+  // Init thread_pool if env is windows or ascend, in case that it won't be init in graph_scheduler.
+  if (thread_pool == nullptr) {
+    const size_t kMaxThreadNum = 23;
+    size_t max_thread_num = std::thread::hardware_concurrency() - 1;
+    if (max_thread_num < 1) {
+      max_thread_num = 1;
+    }
+    max_thread_num = max_thread_num < kMaxThreadNum ? max_thread_num : kMaxThreadNum;
+    actor_manager->Initialize(true, 0, max_thread_num);
+    thread_pool = actor_manager->GetActorThreadPool();
+    MS_EXCEPTION_IF_NULL(thread_pool);
+  }
+  return thread_pool;
+}
+
+// Use threadpool of mindrt
+void ParallelLaunch(const CTask &task, size_t count, float block_size, Content content) {
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
+  if (kernel_thread_num == 0) {
+    MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
+  }
+
+  size_t thread_num = count < block_size * kernel_thread_num ? std::ceil(count / block_size) : kernel_thread_num;
+  size_t once_compute_size = (count + thread_num - 1) / thread_num;
+  size_t task_num = count / once_compute_size;
+  if (count % once_compute_size != 0) {
+    task_num += 1;
+  }
+  auto func = [&](void *, int task_id, float, float) {
+    size_t start = task_id * once_compute_size;
+    size_t end = (start + once_compute_size) > count ? count : (start + once_compute_size);
+    task(start, end);
+    return common::SUCCESS;
+  };
+  thread_pool->ParallelLaunch(func, content, task_num);
+}
+
+void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
+                              ParallelSearchInfo *parallel_search_info) {
+  const size_t MAX_POW = 6;
+  const size_t AVG_COUNT = 5;
+  size_t current_pow = parallel_search_info->search_count / AVG_COUNT;
+  if (current_pow < MAX_POW) {
+    if (parallel_search_info->search_count % AVG_COUNT == 0) {
+      parallel_search_info->tmp_sum_cost_time = 0;
+    }
+    float block_size = static_cast<float>(count) / std::pow(2.0f, current_pow);
+    double start_time = GetTime();
+    ParallelLaunch(task, count, block_size, content);
+    double cost_time = GetTime() - start_time;
+    parallel_search_info->tmp_sum_cost_time += cost_time;
+    parallel_search_info->search_count++;
+    if (parallel_search_info->search_count % AVG_COUNT == 0) {
+      double avg_time = parallel_search_info->tmp_sum_cost_time / AVG_COUNT;
+      if (parallel_search_info->min_cost_time > avg_time) {
+        parallel_search_info->min_cost_time = avg_time;
+        parallel_search_info->best_block_size = block_size;
+        parallel_search_info->best_pow = current_pow;
+      } else if (current_pow - parallel_search_info->best_pow >= 2) {
+        parallel_search_info->search_count = AVG_COUNT * MAX_POW;
+      }
+    }
+  } else {
+    ParallelLaunch(task, count, parallel_search_info->best_block_size, content);
+  }
+}
+
 std::vector<size_t> CPUKernelUtils::FlatShapeByAxis(const std::vector<size_t> &shape, int axis) {
   if (axis < 0) {
     axis = axis + SizeToInt(shape.size());
   }
   size_t dim_row = 1;
   size_t dim_col = 1;
-  std::vector<size_t> flat_shape;
   for (size_t i = 0; i < shape.size(); ++i) {
     if (SizeToInt(i) < axis) {
       dim_row *= shape[i];
@@ -118,9 +222,9 @@ std::vector<size_t> CPUKernelUtils::FlatShapeByAxis(const std::vector<size_t> &s
       dim_col *= shape[i];
     }
   }
-  flat_shape.push_back(dim_row);
-  flat_shape.push_back(dim_col);
-  return flat_shape;
+  // referred to Copy elision https://en.cppreference.com/w/cpp/language/copy_elision
+  // returning a vector won't cause extra vector constructed or moved
+  return std::vector<size_t>{dim_row, dim_col};
 }
 
 BroadcastIterator::BroadcastIterator(std::vector<size_t> input_shape_a, std::vector<size_t> input_shape_b,

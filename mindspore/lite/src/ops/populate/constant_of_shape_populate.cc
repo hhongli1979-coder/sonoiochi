@@ -47,16 +47,20 @@ OpParameter *PopulateConstantOfShapeParameter(const void *prim) {
   param->data_type_ = static_cast<int>(value->data_type());
   if (val.empty() || val.size() > 1) {
     MS_LOG(ERROR) << "The value of constant of shape is empty or more than 1.";
+    free(param);
+    return nullptr;
   } else {
     switch (param->data_type_) {
       case kNumberTypeFloat32:
         param->value_.f32_value_ = *(prim_val->begin());
         break;
       case kNumberTypeInt32:
-        param->value_.int32_value_ = *(prim_val->begin());
+        param->value_.int32_value_ = static_cast<int32_t>(*(prim_val->begin()));
         break;
       default:
         MS_LOG(ERROR) << "The value of constant of shape is invalid";
+        free(param);
+        return nullptr;
     }
   }
   return reinterpret_cast<OpParameter *>(param);

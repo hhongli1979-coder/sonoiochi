@@ -3,25 +3,27 @@
 <!-- TOC -->
 
 - [目录](#目录)
-- [YOLOv3-DarkNet53-Quant描述](#yolov3-darknet53-quant描述)
-- [模型架构](#模型架构)
-- [数据集](#数据集)
-- [环境要求](#环境要求)
-- [快速入门](#快速入门)
-- [脚本说明](#脚本说明)
-    - [脚本及样例代码](#脚本及样例代码)
-    - [脚本参数](#脚本参数)
-    - [训练过程](#训练过程)
-        - [Ascend上训练](#ascend上训练)
-        - [分布式训练](#分布式训练)
-    - [评估过程](#评估过程)
-        - [Ascend评估](#ascend评估)
-- [模型描述](#模型描述)
-    - [性能](#性能)
-        - [评估性能](#评估性能)
-        - [推理性能](#推理性能)
-- [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#modelzoo主页)
+    - [YOLOv3-DarkNet53-Quant描述](#yolov3-darknet53-quant描述)
+    - [模型架构](#模型架构)
+    - [数据集](#数据集)
+    - [环境要求](#环境要求)
+    - [快速入门](#快速入门)
+    - [脚本说明](#脚本说明)
+        - [脚本及样例代码](#脚本及样例代码)
+        - [脚本参数](#脚本参数)
+        - [训练过程](#训练过程)
+            - [Ascend上训练](#ascend上训练)
+                - [分布式训练](#分布式训练)
+        - [评估过程](#评估过程)
+            - [Ascend评估](#ascend评估)
+    - [模型导出](#模型导出)
+    - [Ascend 310 推理](#ascend-310-推理)
+    - [模型描述](#模型描述)
+        - [性能](#性能)
+            - [评估性能](#评估性能)
+            - [推理性能](#推理性能)
+    - [随机情况说明](#随机情况说明)
+    - [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -60,8 +62,8 @@ YOLOv3使用DarkNet53执行特征提取，这是YOLOv2中的Darknet-19和残差�
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 ## 快速入门
 
@@ -87,12 +89,12 @@ python train.py \
 
 ```shell script
 # shell脚本单机训练示例(1卡)
-sh run_standalone_train.sh dataset/coco2014 yolov3_darknet53_noquant.ckpt
+bash run_standalone_train.sh dataset/coco2014 yolov3_darknet53_noquant.ckpt
 ```
 
 ```shell script
 # shell脚本分布式训练示例(8卡)
-sh run_distribute_train.sh dataset/coco2014 yolov3_darknet53_noquant.ckpt rank_table_8p.json
+bash run_distribute_train.sh dataset/coco2014 yolov3_darknet53_noquant.ckpt rank_table_8p.json
 ```
 
 ```python
@@ -105,7 +107,7 @@ python eval.py \
 
 ```shell script
 # 通过shell脚本运行评估
-sh run_eval.sh dataset/coco2014/ checkpoint/yolov3_quant.ckpt 0
+bash run_eval.sh dataset/coco2014/ checkpoint/yolov3_quant.ckpt 0
 ```
 
 ## 脚本说明
@@ -203,7 +205,7 @@ train.py中主要参数如下：
 ##### 分布式训练
 
 ```shell script
-sh run_distribute_train.sh dataset/coco2014 yolov3_darknet53_noquant.ckpt rank_table_8p.json
+bash run_distribute_train.sh dataset/coco2014 yolov3_darknet53_noquant.ckpt rank_table_8p.json
 ```
 
 上述shell脚本将在后台运行分布训练。您可以通过`train_parallel[X]/log.txt`文件查看结果。损失值的实现如下：
@@ -248,7 +250,7 @@ python eval.py \
 或者
 
 ```shell script
-sh run_eval.sh dataset/coco2014/ checkpoint/0-130_83330.ckpt 0
+bash run_eval.sh dataset/coco2014/ checkpoint/0-130_83330.ckpt 0
 ```
 
 上述python命令将在后台运行，您可以通过log.txt文件查看结果。测试数据集的mAP如下：

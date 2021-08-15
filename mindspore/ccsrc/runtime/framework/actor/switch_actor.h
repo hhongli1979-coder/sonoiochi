@@ -71,43 +71,44 @@ class SwitchActor : public SwitchActorBase<DeviceTensor> {
   void Init() override;
 
   // The switch actor run when receive the input data.
-  void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *context);
+  void RunOpData(OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
   // The switch actor run when receive the input control.
   void RunOpControl(AID *input_control, OpContext<DeviceTensor> *context);
   // The switch actor run when receive the input branch id.
-  void CollectBranchId(const int branch_id, OpContext<DeviceTensor> *context);
-  // Initialize the input and output information of the switch actor According to node_.
-  void Initialize(const ControlNodeParserPtr &parser);
+  void CollectBranchId(const int branch_id, OpContext<DeviceTensor> *const context);
+  // Parse the input node information of the switch actor according to node_.
+  void ParseInput(const ControlNodeParserPtr &parser);
   // Add input for all branches.
   void AddCommonInput(const AnfNodePtr &node);
+  void AddSingleInput(const AnfNodePtr &node, size_t branch) { AddInput(node, branch); }
   // Fetch the input position of the data node.
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
 
  private:
   friend class GraphScheduler;
 
-  void InitPartial(const AnfNodePtr &node, const size_t branch_id);
-  void InitSwitch();
-  void InitSwitchLayer();
+  void ParsePartialInput(const AnfNodePtr &node, const size_t branch_id);
+  void ParseSwitchInput();
+  void ParseSwitchLayerInput();
   // In control flow, the output of each subgraph is connected to a switch actor, and the switch actor is
   // initialized with the return node of the subgraph.
-  void InitReturn(const ControlNodeParserPtr &parser);
+  void ParseReturnInput(const ControlNodeParserPtr &parser);
   // Initialize the size of the vector members.
   void InitVectorSize(const size_t num);
   // Get index from DeviceTensor.
-  size_t GetIndex(OpContext<DeviceTensor> *context);
+  size_t GetIndex(const OpContext<DeviceTensor> *const context);
   // Add input for the branch.
   void AddInput(const AnfNodePtr &node, size_t branch);
   void AddInput(const KernelWithIndex node_with_index, const size_t branch);
 
   // Check whether satisfy the condition for send outputs.
-  bool CheckLaunchCondition(OpContext<DeviceTensor> *context) const;
+  bool CheckLaunchCondition(OpContext<DeviceTensor> *const context) const;
   // Fetch the args of switch branch.
-  void FetchInputDeviceTensor(OpContext<DeviceTensor> *context);
-  void SendOutput(OpContext<DeviceTensor> *context);
+  void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
+  void SendOutput(OpContext<DeviceTensor> *const context);
   // Erase input data and input controls when finish switch launch.
-  void EraseInput(OpContext<DeviceTensor> *context);
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *context);
+  void EraseInput(OpContext<DeviceTensor> *const context);
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context);
 
   // Collect all the backend inputs of switch actor.
   void FetchInputNode(const ControlNodeParserPtr &parser);

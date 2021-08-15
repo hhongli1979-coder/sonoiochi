@@ -22,7 +22,7 @@
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
-#if (ENABLE_CPU && !_WIN32)
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -207,7 +207,13 @@ void Executor::WorkerLoop() {
     }
     try {
       task->Run();
+      if (task->session_ != nullptr) {
+        task->session_->ReportWarningMessage();
+      }
     } catch (const std::exception &e) {
+      if (task->session_ != nullptr) {
+        task->session_->ReportErrorMessage();
+      }
       ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
       MsException::Instance().SetException();
     }
@@ -308,7 +314,7 @@ void Executor::RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_r
     if (sync && long_run) {
       mindspore::ScopedLongRunning long_running;
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
-    } else if (sync) {
+    } else {
       sync_cond_var_.wait(lock, [this] { return sync_run_task_finished_; });
     }
   }
@@ -374,8 +380,8 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
   // maintain a copy of output vector
   task->outputs_ = *outputs;
-  // sync run graph without output tensor(int dataset graph)
-  if (!TensorInVector(outputs) && !graph->HasPostGraph()) {
+  // sync run graph without output tensor(int dataset graph) or the graph require gil.
+  if ((!TensorInVector(outputs) && !graph->HasPostGraph()) || graph->is_need_gil()) {
     task->sync_run_ = true;
     RunTask(task, true, true);
     return;

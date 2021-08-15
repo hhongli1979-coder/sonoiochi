@@ -54,7 +54,7 @@ int HswishInt8CPUKernel::Init() {
   return RET_OK;
 }
 
-void HswishInt8CPUKernel::MultiplierInt32ToInt16(int32_t input, int16_t *output) {
+void HswishInt8CPUKernel::MultiplierInt32ToInt16(int32_t input, int16_t *output) const {
   MS_ASSERT(input >= 0);
   if (input >= std::numeric_limits<int32_t>::max() - (1 << 15)) {
     *output = std::numeric_limits<int16_t>::max();
@@ -73,7 +73,11 @@ int HswishInt8CPUKernel::DoActivation(int task_id) {
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
 
-  HSwishInt8(input_addr + stride * task_id, count, output_addr + stride * task_id, &quant_arg_);
+  auto ret = HSwishInt8(input_addr + stride * task_id, count, output_addr + stride * task_id, &quant_arg_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "DoActivation hswish int8 task id " << task_id << " failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -88,7 +92,7 @@ int HswishInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int HswishInt8CPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_, HswishInt8Run, this, thread_count_);
+  int error_code = ParallelLaunch(this->ms_context_, HswishInt8Run, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "HswishInt8Run function error error_code[" << error_code << "]";
     return RET_ERROR;

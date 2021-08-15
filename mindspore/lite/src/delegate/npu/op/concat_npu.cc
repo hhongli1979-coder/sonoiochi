@@ -18,8 +18,8 @@
 #include "src/delegate/npu/npu_converter_utils.h"
 
 namespace mindspore {
-int ConcatNPUOp::Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                      const std::vector<tensor::MSTensor *> &out_tensors) {
+int ConcatNPUOp::Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                      const std::vector<mindspore::MSTensor> &out_tensors) {
   concat_ = new (std::nothrow) hiai::op::ConcatD(name_);
   if (concat_ == nullptr) {
     MS_LOG(ERROR) << name_ << " op is nullptr";
@@ -34,8 +34,8 @@ int ConcatNPUOp::Init(const schema::Primitive *primitive, const std::vector<tens
   return RET_OK;
 }
 
-int ConcatNPUOp::SetNPUInputs(const std::vector<tensor::MSTensor *> &in_tensors,
-                              const std::vector<tensor::MSTensor *> &out_tensors,
+int ConcatNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                              const std::vector<mindspore::MSTensor> &out_tensors,
                               const std::vector<ge::Operator *> &npu_inputs) {
   concat_->set_attr_concat_dim(axis_);
   concat_->set_attr_N(npu_inputs.size());
@@ -50,6 +50,10 @@ ge::Operator *ConcatNPUOp::GetNPUOp() { return this->concat_; }
 
 int ConcatNPUOp::HandleAxis() {
   axis_ = TransFormAxis(axis_);
+  if (axis_ == NCHW_INVALID) {
+    MS_LOG(ERROR) << "Transform axis for concat op failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

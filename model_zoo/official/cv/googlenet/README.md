@@ -2,6 +2,7 @@
 
 [查看中文](./README_CN.md)
 
+- [Contents](#contents)
 - [GoogleNet Description](#googlenet-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
@@ -14,19 +15,23 @@
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
         - [Training](#training)
-        - [Distributed Training](#distributed-training)  
+        - [Distributed Training](#distributed-training)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
-    - [Export Process](#Export-process)
-        - [Export](#Export)
-    - [Inference Process](#Inference-process)
-        - [Inference](#Inference)
-- [Model Description](#model-description)
-    - [Performance](#performance)  
-        - [Evaluation Performance](#evaluation-performance)
-        - [Inference Performance](#evaluation-performance)
-    - [How to use](#how-to-use)
+    - [Export Process](#export-process)
+        - [Export](#export)
+    - [Inference Process](#inference-process)
         - [Inference](#inference)
+- [Model Description](#model-description)
+    - [Performance](#performance)
+        - [Evaluation Performance](#evaluation-performance)
+            - [GoogleNet on CIFAR-10](#googlenet-on-cifar-10)
+            - [GoogleNet on 1200k images](#googlenet-on-1200k-images)
+        - [Inference Performance](#inference-performance)
+            - [GoogleNet on CIFAR-10](#googlenet-on-cifar-10-1)
+            - [GoogleNet on 1200k images](#googlenet-on-1200k-images-1)
+    - [How to use](#how-to-use)
+        - [Inference](#inference-1)
         - [Continue Training on the Pretrained Model](#continue-training-on-the-pretrained-model)
         - [Transfer Learning](#transfer-learning)
 - [Description of Random Situation](#description-of-random-situation)
@@ -66,7 +71,7 @@ Dataset used can refer to paper.
 
 ## Mixed Precision
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
@@ -76,8 +81,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -90,12 +95,12 @@ After installing MindSpore via the official website, you can start training and 
   python train.py > train.log 2>&1 &
 
   # run distributed training example
-  sh scripts/run_train.sh rank_table.json
+  bash scripts/run_train.sh rank_table.json
 
   # run evaluation example
   python eval.py > eval.log 2>&1 &
   OR
-  sh run_eval.sh
+  bash run_eval.sh
 
   # run inferenct example
   bash run_infer_310.sh [MINDIR_PATH] [DATASET] [DATA_PATH] [LABEL_FILE] [DEVICE_ID]
@@ -117,12 +122,12 @@ After installing MindSpore via the official website, you can start training and 
   python train.py > train.log 2>&1 &
 
   # run distributed training example
-  sh scripts/run_train_gpu.sh 8 0,1,2,3,4,5,6,7
+  bash scripts/run_train_gpu.sh 8 0,1,2,3,4,5,6,7
 
   # run evaluation example
   python eval.py --checkpoint_path=[CHECKPOINT_PATH] > eval.log 2>&1 &  
   OR
-  sh run_eval_gpu.sh [CHECKPOINT_PATH]
+  bash run_eval_gpu.sh [CHECKPOINT_PATH]
   ```
 
 - running on CPU
@@ -385,7 +390,7 @@ For more configuration details, please refer the script `config.py`.
 - running on Ascend
 
   ```bash
-  sh scripts/run_train.sh rank_table.json
+  bash scripts/run_train.sh rank_table.json
   ```
 
   The above shell script will run distribute training in the background. You can view the results through the file `train_parallel[X]/log`. The loss value will be achieved as follows:
@@ -404,7 +409,7 @@ For more configuration details, please refer the script `config.py`.
 - running on GPU
 
   ```bash
-  sh scripts/run_train_gpu.sh 8 0,1,2,3,4,5,6,7
+  bash scripts/run_train_gpu.sh 8 0,1,2,3,4,5,6,7
   ```
 
   The above shell script will run distribute training in the background. You can view the results through the file `train/train.log`.
@@ -420,7 +425,7 @@ For more configuration details, please refer the script `config.py`.
   ```python
   python eval.py > eval.log 2>&1 &  
   OR
-  sh scripts/run_eval.sh
+  bash scripts/run_eval.sh
   ```
 
   The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
@@ -455,7 +460,7 @@ For more configuration details, please refer the script `config.py`.
   OR,
 
   ```bash
-  sh scripts/run_eval_gpu.sh [CHECKPOINT_PATH]
+  bash scripts/run_eval_gpu.sh [CHECKPOINT_PATH]
   ```
 
   The above python command will run in the background. You can view the results through the file "eval/eval.log". The accuracy of the test dataset will be as follows:
@@ -491,7 +496,7 @@ Current batch_ Size can only be set to 1.
 
   ```shell
   # Ascend310 inference
-  sh run_infer_310.sh [MINDIR_PATH] [DATASET] [DATA_PATH] [LABEL_FILE] [DEVICE_ID]
+  bash run_infer_310.sh [MINDIR_PATH] [DATASET] [DATA_PATH] [LABEL_FILE] [DEVICE_ID]
   after allreduce eval: top1_correct=9252, tot=10000, acc=92.52%
   ```
 
@@ -507,8 +512,8 @@ Current batch_ Size can only be set to 1.
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Model Version              | Inception V1                                                | Inception V1           |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8             | NV SMX2 V100-32G       |
-| uploaded Date              | 10/28/2020 (month/day/year)                                 | 10/28/2020 (month/day/year) |
-| MindSpore Version          | 1.0.0                                                       | 1.0.0                  |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 | 07/05/2021 (month/day/year) |
+| MindSpore Version          | 1.3.0                                                       | 1.3.0                  |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10               |
 | Training Parameters        | epoch=125, steps=390, batch_size = 128, lr=0.1              | epoch=125, steps=390, batch_size=128, lr=0.1    |
 | Optimizer                  | Momentum                                                    | Momentum               |
@@ -528,8 +533,8 @@ Current batch_ Size can only be set to 1.
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | Inception V1                                                |
 | Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8               |
-| uploaded Date              | 10/28/2020 (month/day/year)                                 |
-| MindSpore Version          | 1.0.0                                                       |
+| uploaded Date              | 07/05/2021 (month/day/year)                                 |
+| MindSpore Version          | 1.3.0                                                       |
 | Dataset                    | 1200k images                                                |
 | Training Parameters        | epoch=300, steps=5000, batch_size=256, lr=0.1               |
 | Optimizer                  | Momentum                                                    |
@@ -550,8 +555,8 @@ Current batch_ Size can only be set to 1.
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | Inception V1                | Inception V1                |
 | Resource            | Ascend 910; OS Euler2.8                  | GPU                         |
-| Uploaded Date       | 10/28/2020 (month/day/year) | 10/28/2020 (month/day/year) |
-| MindSpore Version   | 1.0.0                       | 1.0.0                       |
+| Uploaded Date       | 07/05/2021 (month/day/year) | 07/05/2021 (month/day/year) |
+| MindSpore Version   | 1.3.0                       | 1.3.0                       |
 | Dataset             | CIFAR-10, 10,000 images     | CIFAR-10, 10,000 images     |
 | batch_size          | 128                         | 128                         |
 | outputs             | probability                 | probability                 |
@@ -564,8 +569,8 @@ Current batch_ Size can only be set to 1.
 | ------------------- | --------------------------- |
 | Model Version       | Inception V1                |
 | Resource            | Ascend 910; OS Euler2.8                  |
-| Uploaded Date       | 10/28/2020 (month/day/year) |
-| MindSpore Version   | 1.0.0                       |
+| Uploaded Date       | 07/05/2021 (month/day/year) |
+| MindSpore Version   | 1.3.0                       |
 | Dataset             | 1200k images                |
 | batch_size          | 256                         |
 | outputs             | probability                 |
@@ -575,7 +580,7 @@ Current batch_ Size can only be set to 1.
 
 ### Inference
 
-If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following the steps below, this is a simple example:
+If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html). Following the steps below, this is a simple example:
 
 - Running on Ascend
 

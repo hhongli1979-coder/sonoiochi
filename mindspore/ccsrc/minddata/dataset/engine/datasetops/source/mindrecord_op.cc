@@ -17,17 +17,15 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <iomanip>
 #include <utility>
 
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
-
 #include "minddata/dataset/engine/datasetops/source/sampler/mind_record_sampler.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
@@ -47,7 +45,7 @@ MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::str
                            const ShuffleMode shuffle_mode, std::unique_ptr<ShardReader> shard_reader,
                            std::shared_ptr<SamplerRT> sampler)
     : MappableLeafOp(num_mind_record_workers, op_connector_queue_size, std::move(sampler)),
-      dataset_file_(dataset_file),
+      dataset_file_(std::move(dataset_file)),
       load_dataset_(load_dataset),
       columns_to_load_(columns_to_load),
       operators_(operators),
@@ -197,7 +195,7 @@ Status MindRecordOp::WorkerEntry(int32_t worker_id) {
   RETURN_STATUS_UNEXPECTED("Unexpected nullptr received in worker.");
 }
 
-Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, int32_t worker_id) {
+Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, uint64_t row_id, int32_t worker_id) {
   *fetched_row = {};
   auto rc = shard_reader_->GetNextById(row_id, worker_id);
   auto task_type = rc.first;
@@ -225,7 +223,7 @@ Status MindRecordOp::GetRowFromReader(TensorRow *fetched_row, int64_t row_id, in
 
 Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint8_t> &columns_blob,
                                    const mindrecord::json &columns_json, const mindrecord::TaskType task_type) {
-  for (uint32_t i_col = 0; i_col < columns_to_load_.size(); i_col++) {
+  for (int32_t i_col = 0; i_col < columns_to_load_.size(); i_col++) {
     auto column_name = columns_to_load_[i_col];
 
     // Initialize column parameters
@@ -284,7 +282,12 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
       RETURN_IF_NOT_OK(Tensor::CreateScalar(s, &tensor));
     } else if (column.hasShape()) {
       auto new_shape = TensorShape(column.shape());
-      RETURN_IF_NOT_OK(column.MaterializeTensorShape(static_cast<int32_t>(num_elements), &new_shape));
+      // if the numpy is null, create empty tensor shape
+      if (num_elements == 0) {
+        new_shape = TensorShape({});
+      } else {
+        RETURN_IF_NOT_OK(column.MaterializeTensorShape(static_cast<int32_t>(num_elements), &new_shape));
+      }
       RETURN_IF_NOT_OK(Tensor::CreateFromMemory(new_shape, type, data, &tensor));
     } else {
       std::vector<dsize_t> shapeDetails = {static_cast<dsize_t>(num_elements)};

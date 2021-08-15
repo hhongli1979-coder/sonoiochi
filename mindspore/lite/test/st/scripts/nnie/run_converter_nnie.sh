@@ -54,18 +54,18 @@ function Run_Hi3516() {
   tar -zxf mindspore-lite-${version}-linux-aarch32.tar.gz || exit 1
   cd ${arm32_path}/mindspore-lite-${version}-linux-aarch32 || return 1
 
-  chmod +x ./providers/Hi3516D/benchmark
+  chmod +x ./tools/benchmark/benchmark
   # copy related files to benchmark_test
   cp -a ./providers/Hi3516D/libmslite_nnie.so ${benchmark_test_path}/libmslite_nnie.so || exit 1
-  cp -a ./providers/Hi3516D/libnnie_proposal.so ${benchmark_test_path}/libnnie_proposal.so || exit 1
-  cp -a ./providers/Hi3516D/benchmark ${benchmark_test_path}/benchmark || exit 1
+  cp -a ./providers/Hi3516D/libmslite_proposal.so ${benchmark_test_path}/libmslite_proposal.so || exit 1
+  cp -a ./tools/benchmark/benchmark ${benchmark_test_path}/benchmark || exit 1
   cp -a ./runtime/lib/libmindspore-lite.so ${benchmark_test_path}/libmindspore-lite.so || exit 1
 
   # cp files to nfs shared folder
   echo "start push files to hi3516"
   echo ${device_ip}
-  sshpass -p "mindspore@123" scp ${benchmark_test_path}/* root@${device_ip}:/user/nnie/benchmark_test/ || exit 1
-  sshpass -p "mindspore@123" ssh root@${device_ip} "cd /user/nnie/benchmark_test; sh run_benchmark_nnie.sh"
+  scp ${benchmark_test_path}/* root@${device_ip}:/user/nnie/benchmark_test/ || exit 1
+  ssh root@${device_ip} "cd /user/nnie/benchmark_test; sh run_benchmark_nnie.sh"
   if [ $? = 0 ]; then
     run_result='hi3516: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file};
   else

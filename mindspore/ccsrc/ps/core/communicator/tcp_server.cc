@@ -32,6 +32,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+TcpConnection::~TcpConnection() { bufferevent_free(buffer_event_); }
 void TcpConnection::InitConnection(const messageReceive &callback) { tcp_message_handler_.SetCallback(callback); }
 
 void TcpConnection::OnReadHandler(const void *buffer, size_t num) { tcp_message_handler_.ReceiveMessage(buffer, num); }
@@ -48,7 +49,7 @@ const evutil_socket_t &TcpConnection::GetFd() const { return fd_; }
 
 void TcpConnection::set_callback(const Callback &callback) { callback_ = callback; }
 
-bool TcpConnection::SendMessage(std::shared_ptr<CommMessage> message) const {
+bool TcpConnection::SendMessage(const std::shared_ptr<CommMessage> &message) const {
   MS_EXCEPTION_IF_NULL(buffer_event_);
   MS_EXCEPTION_IF_NULL(message);
   bufferevent_lock(buffer_event_);
@@ -66,7 +67,7 @@ bool TcpConnection::SendMessage(std::shared_ptr<CommMessage> message) const {
   return res;
 }
 
-bool TcpConnection::SendMessage(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data,
+bool TcpConnection::SendMessage(const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
                                 size_t size) const {
   MS_EXCEPTION_IF_NULL(buffer_event_);
   MS_EXCEPTION_IF_NULL(meta);
@@ -102,13 +103,14 @@ bool TcpConnection::SendMessage(std::shared_ptr<MessageMeta> meta, const Protos 
   return res;
 }
 
-TcpServer::TcpServer(const std::string &address, std::uint16_t port)
+TcpServer::TcpServer(const std::string &address, std::uint16_t port, Configuration *config)
     : base_(nullptr),
       signal_event_(nullptr),
       listener_(nullptr),
       server_address_(std::move(address)),
       server_port_(port),
-      is_stop_(true) {}
+      is_stop_(true),
+      config_(config) {}
 
 TcpServer::~TcpServer() {
   if (signal_event_ != nullptr) {
@@ -288,18 +290,48 @@ void TcpServer::ListenerCallback(struct evconnlistener *, evutil_socket_t fd, st
     bev = bufferevent_socket_new(base, fd, BEV_OPT_CLOSE_ON_FREE | BEV_OPT_THREADSAFE);
   } else {
     MS_LOG(INFO) << "Enable ssl support.";
+    if (server->config_ == nullptr) {
+      MS_LOG(EXCEPTION) << "The config is empty.";
+    }
+
     SSL *ssl = SSL_new(SSLWrapper::GetInstance().GetSSLCtx());
 
-    X509 *cert = SSLWrapper::GetInstance().ReadCertFromFile(kCertificateChain);
+    // 1.Parse the server's certificate and the ciphertext of key.
+    std::string server_cert = kCertificateChain;
+    std::string path = CommUtil::ParseConfig(*(server->config_), kServerCertPath);
+    if (!CommUtil::IsFileExists(path)) {
+      MS_LOG(EXCEPTION) << "The key:" << kServerCertPath << "'s value is not exist.";
+    }
+    server_cert = path;
+
+    MS_LOG(INFO) << "The server cert path:" << server_cert;
+
+    // 2. Parse the server password.
+    std::string server_password = CommUtil::ParseConfig(*(server->config_), kServerPassword);
+    if (server_password.empty()) {
+      MS_LOG(EXCEPTION) << "The key:" << kServerPassword << "'s value is empty.";
+    }
+
+    MS_LOG(INFO) << "The server password:" << server_password;
+
+    EVP_PKEY *pkey = nullptr;
+    X509 *cert = nullptr;
+    STACK_OF(X509) *ca_stack = nullptr;
+    BIO *bio = BIO_new_file(server_cert.c_str(), "rb");
+    PKCS12 *p12 = d2i_PKCS12_bio(bio, nullptr);
+    BIO_free_all(bio);
+    PKCS12_parse(p12, server_password.c_str(), &pkey, &cert, &ca_stack);
+    PKCS12_free(p12);
+
     if (!SSLWrapper::GetInstance().VerifyCertTime(cert)) {
       MS_LOG(EXCEPTION) << "Verify cert time failed.";
     }
 
-    if (!SSL_CTX_use_certificate_chain_file(SSLWrapper::GetInstance().GetSSLCtx(), kCertificateChain)) {
+    if (!SSL_CTX_use_certificate(SSLWrapper::GetInstance().GetSSLCtx(), cert)) {
       MS_LOG(EXCEPTION) << "SSL use certificate chain file failed!";
     }
 
-    if (!SSL_CTX_use_PrivateKey_file(SSLWrapper::GetInstance().GetSSLCtx(), kPrivateKey, SSL_FILETYPE_PEM)) {
+    if (!SSL_CTX_use_PrivateKey(SSLWrapper::GetInstance().GetSSLCtx(), pkey)) {
       MS_LOG(EXCEPTION) << "SSL use private key file failed!";
     }
 
@@ -325,12 +357,13 @@ void TcpServer::ListenerCallback(struct evconnlistener *, evutil_socket_t fd, st
   MS_EXCEPTION_IF_NULL(conn);
   SetTcpNoDelay(fd);
   server->AddConnection(fd, conn);
-  conn->InitConnection([=](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
-    OnServerReceiveMessage on_server_receive = server->GetServerReceive();
-    if (on_server_receive) {
-      on_server_receive(conn, meta, protos, data, size);
-    }
-  });
+  conn->InitConnection(
+    [=](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size) {
+      OnServerReceiveMessage on_server_receive = server->GetServerReceive();
+      if (on_server_receive) {
+        on_server_receive(conn, meta, protos, data, size);
+      }
+    });
   bufferevent_setcb(bev, TcpServer::ReadCallback, nullptr, TcpServer::EventCallback,
                     reinterpret_cast<void *>(conn.get()));
   if (bufferevent_enable(bev, EV_READ | EV_WRITE) == -1) {
@@ -400,12 +433,10 @@ void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void
     }
     // Free connection structures
     srv->RemoveConnection(conn->GetFd());
-    bufferevent_free(bev);
   } else if (events & BEV_EVENT_ERROR) {
     MS_LOG(WARNING) << "Event buffer remain data: " << remain;
     // Free connection structures
     srv->RemoveConnection(conn->GetFd());
-    bufferevent_free(bev);
 
     // Notify about disconnection
     if (srv->client_disconnection_) {
@@ -440,13 +471,13 @@ void TcpServer::SetTcpNoDelay(const evutil_socket_t &fd) {
   }
 }
 
-bool TcpServer::SendMessage(std::shared_ptr<TcpConnection> conn, std::shared_ptr<CommMessage> message) {
+bool TcpServer::SendMessage(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<CommMessage> &message) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(message);
   return conn->SendMessage(message);
 }
 
-bool TcpServer::SendMessage(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
+bool TcpServer::SendMessage(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
                             const Protos &protos, const void *data, size_t size) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
@@ -454,7 +485,7 @@ bool TcpServer::SendMessage(std::shared_ptr<TcpConnection> conn, std::shared_ptr
   return conn->SendMessage(meta, protos, data, size);
 }
 
-void TcpServer::SendMessage(std::shared_ptr<CommMessage> message) {
+void TcpServer::SendMessage(const std::shared_ptr<CommMessage> &message) {
   MS_EXCEPTION_IF_NULL(message);
   std::lock_guard<std::mutex> lock(connection_mutex_);
 
@@ -467,7 +498,7 @@ uint16_t TcpServer::BoundPort() const { return server_port_; }
 
 std::string TcpServer::BoundIp() const { return server_address_; }
 
-int TcpServer::ConnectionNum() const { return connections_.size(); }
+int TcpServer::ConnectionNum() const { return SizeToInt(connections_.size()); }
 
 const std::map<evutil_socket_t, std::shared_ptr<TcpConnection>> &TcpServer::Connections() const { return connections_; }
 

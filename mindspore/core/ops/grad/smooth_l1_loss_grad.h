@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSmoothL1LossGrad = "SmoothL1LossGrad";
-class SmoothL1LossGrad : public PrimitiveC {
+class MS_CORE_API SmoothL1LossGrad : public PrimitiveC {
  public:
   SmoothL1LossGrad() : PrimitiveC(kNameSmoothL1LossGrad) {}
   ~SmoothL1LossGrad() = default;

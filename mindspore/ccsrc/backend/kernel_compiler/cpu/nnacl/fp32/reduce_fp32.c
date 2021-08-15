@@ -50,12 +50,16 @@ int ReduceMean(int outer_size, int inner_size, int axis_size, const float *src_d
 
 int IntReduceMean(int outer_size, int inner_size, int axis_size, const int *src_data, int *dst_data, int tid,
                   int thread_num) {
+  if (axis_size == 0) {
+    return NNACL_ERR;
+  }
   if (src_data == NULL || dst_data == NULL) {
     return NNACL_NULL_PTR;
   }
   if (thread_num == 0) {
     return NNACL_PARAM_INVALID;
   }
+  NNACL_CHECK_ZERO_RETURN_ERR(axis_size);
   int i, j;
 #ifdef ENABLE_NEON
   int block_mod = inner_size % C4NUM;
@@ -452,3 +456,65 @@ int ReduceInferShape(int **in_shape, size_t *dim_size, int *out_shape, int *in_f
   return NNACL_OK;
 }
 #endif
+
+// [A, B] -> [B]
+// col_size : start -> end for parallel
+int ReduceSumDim2Axis0(size_t col_size, size_t col_len, size_t row_len, const float *src_data, float *dst_data) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+#ifdef ENABLE_AVX
+  size_t block_mod = col_size % C8NUM;
+  size_t block_c8 = col_size - block_mod;
+#endif
+  size_t k = 0;
+#ifdef ENABLE_AVX
+  for (; k < block_c8; k += C8NUM) {
+    MS_FLOAT32X8 tmp = {0, 0, 0, 0, 0, 0, 0, 0};
+    const float *inner_src = src_data + k;
+    float *inner_dst = dst_data + k;
+    for (size_t i = 0; i < row_len; ++i) {
+      tmp = MS_ADD256_F32(tmp, MS_LD256_F32(inner_src + i * col_len));
+    }
+    MS_ST256_F32(inner_dst, tmp);
+  }
+#endif
+  for (; k < col_size; k++) {
+    const float *inner_src = src_data + k;
+    float *inner_dst = dst_data + k;
+    float tmp = 0.0f;
+    for (size_t i = 0; i < row_len; i++) {
+      tmp += inner_src[i * col_len];
+    }
+    *inner_dst = tmp;
+  }
+  return NNACL_OK;
+}
+
+// [A, B] -> [A]
+int ReduceSumDim2Axis1(size_t col_len, const float *src_data, float *dst_data) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  size_t k = 0;
+  float tmp = 0;
+#ifdef ENABLE_AVX
+  size_t block_mod = col_len % C8NUM;
+  size_t block_c8 = col_len - block_mod;
+  float tmp_arr[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+  MS_FLOAT32X8 tmp_arr_8 = MS_MOV256_F32(tmp_arr[0]);
+  for (; k < block_c8; k += C8NUM) {
+    MS_FLOAT32X8 src_in = MS_LD256_F32(src_data + k);
+    tmp_arr_8 = MS_ADD256_F32(tmp_arr_8, src_in);
+  }
+  MS_ST256_F32(tmp_arr, tmp_arr_8);
+  for (size_t i = 0; i < 8; ++i) {
+    tmp += tmp_arr[i];
+  }
+#endif
+  for (; k < col_len; k++) {
+    tmp += src_data[k];
+  }
+  dst_data[0] = tmp;
+  return NNACL_OK;
+}

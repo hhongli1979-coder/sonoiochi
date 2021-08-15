@@ -38,6 +38,7 @@
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "src/ops/ops_utils.h"
+#include "src/weight_decoder.h"
 #include "tools/common/node_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
@@ -46,6 +47,8 @@ using mindspore::ops::PrimitiveC;
 
 namespace mindspore::lite {
 namespace {
+constexpr int kIndexOfValueInputOfGetTupleItem = 2;
+
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
   auto succ_include_fv = [&fg](const AnfNodePtr &node) -> std::vector<AnfNodePtr> {
@@ -113,14 +116,14 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
     auto repetition_packed = false;
     MS_LOG(DEBUG) << dst_node->name;
     if (dst_node->quantType == schema::QuantType_QUANT_WEIGHT) {
-      if (bit_num <= 8) {
+      if (bit_num <= kBitNum8) {
         repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
       } else {
         repetition_packed = PackRepetition<int16_t>(bit_num, tensor_input);
       }
     }
-
-    if (bit_num != 8 && bit_num != 16 && !repetition_packed && dst_node->quantType != schema::QuantType_QUANT_NONE) {
+    if (bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
+        dst_node->quantType != schema::QuantType_QUANT_NONE) {
       auto status = DoBitPack(bit_num, tensor_input);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "do bit pack failed. " << status;
@@ -497,7 +500,6 @@ FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
   // get output
   CNodePtr call_cnode = nullptr;
   auto fg_output = func_graph->output();
-
   if (opt::CheckPrimitiveType(fg_output, prim::kPrimCall)) {
     call_cnode = fg_output->cast<CNodePtr>();
   } else {
@@ -618,7 +620,7 @@ int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, 
       return RET_ERROR;
     }
     auto get_item_input_cnode = inputs.at(1);
-    auto index_vnode = inputs.at(2);
+    auto index_vnode = inputs.at(kIndexOfValueInputOfGetTupleItem);
     if (!utils::isa<ValueNode>(index_vnode)) {
       MS_LOG(ERROR) << "TupleGetItem's input 2 is not valuenode";
       return RET_ERROR;
@@ -753,8 +755,8 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
 
 void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                   schema::CNodeT *fb_node) {
-  MS_ASSERT(nullptr != meta_graphT);
-  MS_ASSERT(nullptr != fb_node);
+  MS_ASSERT(meta_graphT != nullptr);
+  MS_ASSERT(fb_node != nullptr);
   std::string cnode_name = fb_node->name;
 
   if (utils::isa<abstract::AbstractTuple>(cnode->abstract())) {

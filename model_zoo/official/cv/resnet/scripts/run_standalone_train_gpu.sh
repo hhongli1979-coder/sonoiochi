@@ -15,6 +15,7 @@
 # ============================================================================
 
 CURPATH="$(dirname "$0")"
+# shellcheck source=/dev/null
 . ${CURPATH}/cache_util.sh
 
 if [ $# != 2 ] && [ $# != 3 ] && [ $# != 4 ]
@@ -33,7 +34,7 @@ get_real_path(){
 }
 
 PATH1=$(get_real_path $1)
-CONFIG_FILE=$2
+CONFIG_FILE=$(get_real_path $2)
 
 if [ $# == 3 ]
 then
@@ -82,7 +83,7 @@ then
     rm -rf ./train
 fi
 mkdir ./train
-cp ../*.yaml ./train
+cp ../config/*.yaml ./train
 cp ../*.py ./train
 cp *.sh ./train
 cp -r ../src ./train

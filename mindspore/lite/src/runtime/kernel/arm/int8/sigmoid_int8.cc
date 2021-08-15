@@ -73,7 +73,11 @@ int SigmoidInt8CPUKernel::DoActivation(int task_id) {
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   int count = MSMIN(stride, length - stride * task_id);
 
-  SigmoidInt8(input_addr + stride * task_id, count, output_addr + stride * task_id, table_list_);
+  auto ret = SigmoidInt8(input_addr + stride * task_id, count, output_addr + stride * task_id, table_list_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "DoActivation task_id " << task_id << " failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -88,7 +92,7 @@ int SigmoidInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int SigmoidInt8CPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_, SigmoidInt8Run, this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(this->ms_context_, SigmoidInt8Run, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SigmoidInt8Run function error error_code[" << error_code << "]";
     return RET_ERROR;

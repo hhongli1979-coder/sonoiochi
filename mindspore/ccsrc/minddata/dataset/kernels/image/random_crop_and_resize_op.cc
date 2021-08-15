@@ -61,9 +61,15 @@ Status RandomCropAndResizeOp::OutputShape(const std::vector<TensorShape> &inputs
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
   TensorShape out = TensorShape{target_height_, target_width_};
-  if (inputs[0].Rank() == 2) outputs.emplace_back(out);
-  if (inputs[0].Rank() == 3) outputs.emplace_back(out.AppendDim(inputs[0][2]));
-  if (!outputs.empty()) return Status::OK();
+  if (inputs[0].Rank() == 2) {
+    (void)outputs.emplace_back(out);
+  }
+  if (inputs[0].Rank() == 3) {
+    (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
+  }
+  if (!outputs.empty()) {
+    return Status::OK();
+  }
   return Status(StatusCode::kMDUnexpectedError, "RandomCropAndResize: invalid input shape");
 }
 Status RandomCropAndResizeOp::GetCropBox(int h_in, int w_in, int *x, int *y, int *crop_height, int *crop_width) {
@@ -80,6 +86,15 @@ Status RandomCropAndResizeOp::GetCropBox(int h_in, int w_in, int *x, int *y, int
 
     *crop_width = static_cast<int32_t>(std::round(std::sqrt(h_in * w_in * sample_scale * sample_aspect)));
     *crop_height = static_cast<int32_t>(std::round(*crop_width / sample_aspect));
+
+    // forbidden crop_width or crop_height is zero
+    if (*crop_width <= 0) {
+      *crop_width = 1;
+    }
+    if (*crop_height <= 0) {
+      *crop_height = 1;
+    }
+
     if (*crop_width <= w_in && *crop_height <= h_in) {
       std::uniform_int_distribution<> rd_x(0, w_in - *crop_width);
       std::uniform_int_distribution<> rd_y(0, h_in - *crop_height);
@@ -102,6 +117,14 @@ Status RandomCropAndResizeOp::GetCropBox(int h_in, int w_in, int *x, int *y, int
     }
   }
   constexpr float crop_ratio = 2.0;
+  // forbidden crop_width or crop_height is zero
+  if (*crop_width <= 0) {
+    *crop_width = 1;
+  }
+  if (*crop_height <= 0) {
+    *crop_height = 1;
+  }
+
   *x = static_cast<int32_t>(std::round((w_in - *crop_width) / crop_ratio));
   *y = static_cast<int32_t>(std::round((h_in - *crop_height) / crop_ratio));
   return Status::OK();

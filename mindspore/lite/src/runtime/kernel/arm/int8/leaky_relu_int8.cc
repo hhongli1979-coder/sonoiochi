@@ -32,7 +32,11 @@ int LeakyReluInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale)
     return RET_ERROR;
   }
   auto relu = reinterpret_cast<LeakyReluInt8CPUKernel *>(cdata);
-  relu->DoExecute(task_id);
+  auto ret = relu->DoExecute(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "LeakyReluInt8Run task_id " << task_id << " failed.";
+    return ret;
+  }
   return RET_OK;
 }
 }  // namespace
@@ -107,7 +111,7 @@ int LeakyReluInt8CPUKernel::ReSize() {
 }
 
 int LeakyReluInt8CPUKernel::Run() {
-  auto ret = ParallelLaunch(this->context_, LeakyReluInt8Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, LeakyReluInt8Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunPreluParam failed. errorcode: ";
   }

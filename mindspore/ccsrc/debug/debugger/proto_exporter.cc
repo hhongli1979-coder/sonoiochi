@@ -23,6 +23,7 @@
 #include <utility>
 #include <algorithm>
 
+#include "debug/anf_ir_utils.h"
 #include "debug/common.h"
 #include "debug/debugger/debugger.h"
 #include "debug/data_dump/dump_json_parser.h"
@@ -401,7 +402,7 @@ void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugge
     }
     auto cnode = node->cast<CNodePtr>();
     if (cnode != func_graph->get_return()) {
-      ExportCNode(func_graph, cnode, &apply_map, const_map_ptr, graph_proto, dump_location);
+      ExportCNode(func_graph, cnode, &apply_map, const_map_ptr, graph_proto);
     } else {
       ExportFuncGraphOutput(func_graph, cnode, apply_map, const_map_ptr, graph_proto);
     }
@@ -411,7 +412,7 @@ void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugge
 void DebuggerProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                         std::map<AnfNodePtr, size_t> *apply_map_ptr,
                                         std::map<AnfNodePtr, size_t> *const_map_ptr,
-                                        debugger::GraphProto *const graph_proto, LocDebugDumpMode dump_location) {
+                                        debugger::GraphProto *const graph_proto) {
   if (func_graph == nullptr || node == nullptr || apply_map_ptr == nullptr || const_map_ptr == nullptr ||
       graph_proto == nullptr) {
     return;
@@ -436,8 +437,9 @@ void DebuggerProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CN
     node_proto->set_scope(node->scope()->name());
 
     // add full_name for debugger
-    node_proto->set_full_name(node->fullname_with_scope());
-    MS_LOG(INFO) << "full_name: " << node->fullname_with_scope();
+    std::string full_name = GetKernelNodeName(node);
+    node_proto->set_full_name(full_name);
+    MS_LOG(INFO) << "full_name: " << full_name;
 
     std::ostringstream buffer;
     auto traces = mindspore::trace::GetSourceLineList(node);
@@ -571,7 +573,8 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
   // write to pb file
   std::ofstream ofs(realpath.value());
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!";
+    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return;
   }
   ofs << graph_proto;

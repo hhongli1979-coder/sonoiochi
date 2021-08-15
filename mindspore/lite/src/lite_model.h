@@ -47,6 +47,10 @@ class LiteModel : public Model {
 
   ~LiteModel() override { Destroy(); }
 
+  bool keep_model_buf() const { return this->keep_model_buf_; }
+
+  void set_keep_model_buf(bool keep) { this->keep_model_buf_ = keep; }
+
  private:
 #ifdef ENABLE_V0
   int ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *dst_tensor);
@@ -67,6 +71,10 @@ class LiteModel : public Model {
         return false;
       }
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
+      if (c_node == nullptr) {
+        MS_LOG(ERROR) << "get as cnode fail!";
+        return false;
+      }
 #ifdef ENABLE_MODEL_OBF
       auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
       auto src_prim_type = src_prim->value_type();
@@ -256,10 +264,11 @@ class LiteModel : public Model {
 
  public:
   size_t buf_size_ = 0;
-  std::vector<char *> node_bufs_;
+  std::vector<void *> node_bufs_;
 
  protected:
   std::vector<char *> attr_tensor_bufs_;
+  bool keep_model_buf_ = false;
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf);

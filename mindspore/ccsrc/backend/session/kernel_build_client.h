@@ -54,6 +54,7 @@ class KernelBuildClient {
   constexpr inline static auto kFinish = "FINISH";
   constexpr inline static auto kAkgStart = "AKG/START";
   constexpr inline static auto kAkgData = "AKG/DATA";
+  constexpr inline static auto kAkgAttr = "AKG/ATTR";
   constexpr inline static auto kAkgWait = "AKG/WAIT";
   // Receive the response from server
   constexpr inline static auto kAck = "ACK";
@@ -65,8 +66,6 @@ class KernelBuildClient {
   constexpr inline static auto kLF = "[LF]";
   constexpr inline static auto kCR = "[CR]";
   constexpr inline static auto kSP = "[SP]";
-
-  constexpr inline static unsigned int kTimeOutSeconds = 350;
 
   virtual std::string GetEnv() = 0;
   virtual std::string GetScript() = 0;
@@ -129,6 +128,7 @@ class KernelBuildClient {
 
   // Run AKG building.
   bool AkgStart(int process_num, int wait_time);
+  bool AkgSendAttr(const std::string &attr);
   bool AkgSendData(const std::vector<std::string> &jsons);
   bool AkgWait();
 
@@ -206,6 +206,7 @@ class AscendKernelBuildClient : public KernelBuildClient {
   constexpr inline static auto kTbeWait = "TBE/WAIT";
   constexpr inline static auto kTbeReset = "TBE/RESET";
   constexpr inline static auto kTbeTune = "TBE/TUNE";
+  constexpr inline static auto kTbeJob = "TBE/JOB";
 
   // Send server info. query to server
   constexpr inline static auto kFormat = "FORMAT";
@@ -228,6 +229,7 @@ class AscendKernelBuildClient : public KernelBuildClient {
   bool CheckSupported(const std::string &json);
 
   // Run TBE building.
+  std::string TbeSendJob(const std::string &json);
   int TbeStart(const std::string &json, const std::string &mode);
   bool TbeWait(int *task_id, std::string *task_result, std::string *pre_build_result);
   void TbeReset();
@@ -257,10 +259,6 @@ class GpuKernelBuildClient : public KernelBuildClient {
     "print('[~]' + path)"
     "\"";
 
-  // Send building request to server
-  constexpr inline static auto kAkgPid = "AKG/PID";
-  constexpr inline static auto kAkgCompileOp = "AKG/COMPILE";  // Compile a single op
-
   static GpuKernelBuildClient &Instance() {
     static GpuKernelBuildClient instance;
     return instance;
@@ -272,11 +270,6 @@ class GpuKernelBuildClient : public KernelBuildClient {
     auto env = GetPyExe();
     return GetScriptFilePath(env, kGetPathScript);
   }
-
-  // Fetch pid(pid_t) from remote.
-  int AkgGetPid();
-  // Run AKG building.
-  bool AkgCompileSingle(const std::string json);
 
   GpuKernelBuildClient(const GpuKernelBuildClient &) = delete;
   GpuKernelBuildClient &operator=(const GpuKernelBuildClient &) = delete;

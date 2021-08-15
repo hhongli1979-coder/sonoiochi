@@ -32,6 +32,8 @@ namespace mindspore::kernel {
 constexpr uint32_t kSingleNum = 1;
 constexpr uint32_t kTripleNum = 3;
 int WhereCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   where_param_->op_parameter_.thread_num_ = thread_count_;
   return RET_OK;
 }
@@ -69,11 +71,16 @@ int WhereCPUKernel::RunWithSingleInput() {
   MS_ASSERT(input);
   condition_ = reinterpret_cast<bool *>(input->data_c());
   where_param_->condition_num_ = input->ElementsNum();
-  where_param_->rank_ = input->shape().size();
+  where_param_->rank_ = static_cast<int>(input->shape().size());
   int strides[8];
   ComputeStrides(in_tensors_.at(0)->shape().data(), strides, where_param_->rank_);
 
-  auto data = context_->allocator->Malloc(where_param_->condition_num_ * where_param_->rank_ * sizeof(int32_t));
+  auto data = ms_context_->allocator->Malloc(where_param_->condition_num_ * where_param_->rank_ *
+                                             static_cast<int>(sizeof(int32_t)));
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "macllov data is error!";
+    return RET_ERROR;
+  }
   int *result = reinterpret_cast<int *>(data);
 
   int result_index = 0;
@@ -83,6 +90,10 @@ int WhereCPUKernel::RunWithSingleInput() {
       true_num++;
       int dim = index;
       for (int j = 0; j < where_param_->rank_; j++) {
+        if (strides[j] == 0) {
+          MS_LOG(ERROR) << "strides[j] is 0!";
+          return RET_ERROR;
+        }
         result[result_index++] = dim / strides[j];
         dim %= strides[j];
       }
@@ -96,8 +107,8 @@ int WhereCPUKernel::RunWithSingleInput() {
     MS_LOG(ERROR) << "malloc out tensor failed.";
     return RET_ERROR;
   }
-  memcpy(out_data, result, true_num * where_param_->rank_ * sizeof(int32_t));
-  context_->allocator->Free(data);
+  memcpy(out_data, result, true_num * where_param_->rank_ * static_cast<int>(sizeof(int32_t)));
+  ms_context_->allocator->Free(data);
   return RET_OK;
 }
 
@@ -131,7 +142,7 @@ int WhereCPUKernel::RunWithTripleInputs() {
     MS_LOG(ERROR) << "Error, inputs' length are zero !!!";
     return RET_ERROR;
   }
-  auto ret = ParallelLaunch(this->context_, WhereRun, this, where_param_->thread_num_);
+  auto ret = ParallelLaunch(this->ms_context_, WhereRun, this, where_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "WhereDwRun error: error_code[" << ret << "]";
     return RET_ERROR;
@@ -150,6 +161,9 @@ int WhereCPUKernel::Run() {
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Where op run failed.";
+  }
+  for (auto *output : this->out_tensors()) {
+    output->ResetRefCount();
   }
   return ret;
 }

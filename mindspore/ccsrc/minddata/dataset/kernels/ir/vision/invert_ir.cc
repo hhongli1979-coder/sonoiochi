@@ -25,11 +25,8 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 #ifndef ENABLE_ANDROID
-
 // InvertOperation
 InvertOperation::~InvertOperation() = default;
 
@@ -39,8 +36,11 @@ Status InvertOperation::ValidateParams() { return Status::OK(); }
 
 std::shared_ptr<TensorOp> InvertOperation::Build() { return std::make_shared<InvertOp>(); }
 
+Status InvertOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  *operation = std::make_shared<vision::InvertOperation>();
+  return Status::OK();
+}
 #endif
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

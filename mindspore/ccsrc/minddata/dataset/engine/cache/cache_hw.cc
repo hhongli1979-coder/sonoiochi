@@ -38,8 +38,8 @@ CacheServerHW::CacheServerHW() {
   if (numa_enabled()) {
     MS_LOG(INFO) << "Numa support enabled";
     for (auto i = 0; i <= numa_max_node(); ++i) {
-      int64_t free_avail;
-      int64_t mem_avail = numa_node_size(i, &free_avail);
+      long long free_avail = 0;  // NOLINT
+      int64_t mem_avail = numa_node_size64(i, &free_avail);
       MS_LOG(INFO) << "Total physical/free RAM in bytes at node " << i << " : " << mem_avail << "/" << free_avail;
     }
   }
@@ -269,7 +269,9 @@ uint64_t CacheServerHW::GetAvailableMemory() {
     if (title == "MemAvailable") {
       std::string::size_type pos1 = line.find_last_of(" ");
       std::string::size_type pos2 = line.find_last_of(" ", pos1 - 1);
-      mem_available_in_kb = std::stol(line.substr(pos2, pos1 - pos2));
+      if (pos1 != std::string::npos && pos2 != std::string::npos && line.size() > pos1) {
+        mem_available_in_kb = std::stol(line.substr(pos2, pos1 - pos2));
+      }
       break;
     }
   }

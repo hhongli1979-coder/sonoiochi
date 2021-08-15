@@ -37,7 +37,7 @@ constexpr char kRandomSolarizeOperation[] = "RandomSolarize";
 
 class RandomSolarizeOperation : public TensorOperation {
  public:
-  explicit RandomSolarizeOperation(std::vector<uint8_t> threshold);
+  explicit RandomSolarizeOperation(const std::vector<uint8_t> &threshold);
 
   ~RandomSolarizeOperation();
 
@@ -48,6 +48,8 @@ class RandomSolarizeOperation : public TensorOperation {
   std::string Name() const override;
 
   Status to_json(nlohmann::json *out_json) override;
+
+  static Status from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation);
 
  private:
   std::vector<uint8_t> threshold_;

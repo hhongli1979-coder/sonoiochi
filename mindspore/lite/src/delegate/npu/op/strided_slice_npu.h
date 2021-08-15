@@ -22,30 +22,42 @@
 #include "src/delegate/npu/op/npu_op.h"
 
 namespace mindspore {
+constexpr int ONNX_INPUT_SIZE = 5;
+constexpr int BEGIN_INDEX = 1;
+constexpr int END_INDEX = 2;
+constexpr int STRIDE_INDEX = 3;
+constexpr int ONNX_STRIDE_INDEX = 4;
+
 class StridedSliceNPUOp : public NPUOp {
  public:
-  StridedSliceNPUOp(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                    const std::vector<tensor::MSTensor *> &out_tensors, std::string name)
+  StridedSliceNPUOp(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                    const std::vector<mindspore::MSTensor> &out_tensors, std::string name)
       : NPUOp(primitive, in_tensors, out_tensors, name) {}
 
   ~StridedSliceNPUOp() override;
 
-  int IsSupport(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-                const std::vector<tensor::MSTensor *> &out_tensors) override;
+  int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                const std::vector<mindspore::MSTensor> &out_tensors) override;
 
-  int Init(const schema::Primitive *primitive, const std::vector<tensor::MSTensor *> &in_tensors,
-           const std::vector<tensor::MSTensor *> &out_tensors) override;
+  int Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+           const std::vector<mindspore::MSTensor> &out_tensors) override;
 
-  int SetNPUInputs(const std::vector<tensor::MSTensor *> &in_tensors,
-                   const std::vector<tensor::MSTensor *> &out_tensors,
+  int SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                   const std::vector<mindspore::MSTensor> &out_tensors,
                    const std::vector<ge::Operator *> &npu_inputs) override;
 
   ge::Operator *GetNPUOp() override;
 
   int HandleAxis();
 
+  int SetCast(const ge::Operator *input, const ge::Operator *cur_op, const mindspore::MSTensor in_tensor,
+              const mindspore::MSTensor out_tensor);
+
  private:
   hiai::op::StridedSlice *strided_slice_ = nullptr;
+  hiai::op::CastT *in_cast_ = nullptr;
+  hiai::op::CastT *out_cast_ = nullptr;
+  bool need_cast_ = false;
   int begins_mask_ = 0;
   int ends_mask_ = 0;
   int ellipsis_mask_ = 0;

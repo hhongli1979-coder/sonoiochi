@@ -26,7 +26,6 @@
 namespace mindspore {
 namespace opt {
 constexpr auto kInferDone = "infer_done";
-constexpr auto kTransDone = "trans_done";
 enum FormatTransNodeType { kNCHW2NHWC, kNHWC2NCHW, kNONE };
 struct TransTypePair {
   FormatTransNodeType pre_;
@@ -41,6 +40,7 @@ Format GetFormat(const CNodePtr &cnode);
 STATUS GetTransposePerm(const CNodePtr &cnode, std::vector<int> *perm);
 void RemoveIfMonad(const CNodePtr &cnode);
 bool IsMonadNode(const AnfNodePtr &node);
+bool IsSpecialType(const CNodePtr &cnode);
 }  // namespace opt
 }  // namespace mindspore
 

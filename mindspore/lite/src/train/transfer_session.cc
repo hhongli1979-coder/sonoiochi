@@ -39,7 +39,6 @@
 
 namespace mindspore {
 namespace lite {
-
 TransferSession::TransferSession(const char *model_buf_backbone, size_t size_backbone, const lite::Context *context)
     : is_valid_(false) {
   lite_model_ = reinterpret_cast<char *>(malloc(size_backbone));
@@ -92,18 +91,18 @@ int TransferSession::CompileTransferGraph() {
           nchw2nhwc_ = CompileFormatTransform(output, input, nchw2nhwc_mask, 4);
           match = nchw2nhwc_;
         }
-        if (true == match) {
+        if (match) {
           break;
         }
       }
     }
-    if (true == match) {
+    if (match) {
       backbone_head_map_.push_back(std::make_pair(input, output));
     } else {
       combined_inputs_.push_back(input);
     }
   }
-  if (0 == backbone_head_map_.size()) {
+  if (backbone_head_map_.size() == 0) {
     ret = RET_ERROR;
   }
   return ret;
@@ -113,7 +112,7 @@ mindspore::tensor::MSTensor *TransferSession::GetInputsByTensorName(const std::s
   /* First look in backbone netwok */
   auto ret = backbone_session_->GetInputsByTensorName(tensor_name);
   /* If not found look in head network */
-  if (nullptr == ret) {
+  if (ret == nullptr) {
     ret = TrainSession::GetInputsByTensorName(tensor_name);
   }
   return ret;
@@ -207,7 +206,7 @@ int TransferSession::Export(const std::string &filename, ModelType model_type, Q
       return status;
     }
   }
-  status = texport.ExportNet(inference_kernels_, tensors_, GetOutputTensorNames(), model_, quant_type);
+  status = texport.ExportNet(inference_kernels_, tensors_, GetOutputTensorNames(), model_.get(), quant_type);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot serialize head";
     return status;
@@ -220,7 +219,6 @@ int TransferSession::Export(const std::string &filename, ModelType model_type, Q
   if (orig_train_state) Train();
   return status;
 }
-
 }  // namespace lite
 
 static session::LiteSession *CreateTransferSessionInt(const char *model_buf_backbone, size_t size_backbone,
@@ -257,7 +255,7 @@ static session::LiteSession *CreateTransferSessionInt(const char *model_buf_back
     return nullptr;
   }
 
-  auto model = lite::Model::Import(model_buf_head, size_head);
+  auto model = std::shared_ptr<lite::Model>(lite::Model::Import(model_buf_head, size_head));
   if (model == nullptr) {
     MS_LOG(ERROR) << "create model for head train session failed";
     delete session;
@@ -290,10 +288,10 @@ static session::LiteSession *CreateTransferSessionInt(const char *model_buf_back
   return session;
 }
 
-session::LiteSession *session::LiteSession::CreateTransferSession(const std::string &filename_backbone,
-                                                                  const std::string &filename_head,
-                                                                  const lite::Context *ctxt, bool train_mode,
-                                                                  const lite::TrainCfg *cfg) {
+session::LiteSession *session::TrainSession::CreateTransferSession(const std::string &filename_backbone,
+                                                                   const std::string &filename_head,
+                                                                   const lite::Context *ctxt, bool train_mode,
+                                                                   const lite::TrainCfg *cfg) {
   size_t size_head = 0;
   size_t size_backbone = 0;
   std::string filename = filename_head;
@@ -316,5 +314,4 @@ session::LiteSession *session::LiteSession::CreateTransferSession(const std::str
   }
   return CreateTransferSessionInt(buf_backbone, size_backbone, buf_head, size_head, ctxt, train_mode, cfg);
 }
-
 }  // namespace mindspore

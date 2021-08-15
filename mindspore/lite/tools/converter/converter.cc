@@ -33,10 +33,10 @@ namespace mindspore {
 namespace lite {
 namespace {
 void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
-  converter_parameters->fmk_ = flag.fmk;
-  converter_parameters->quant_type_ = flag.quantType;
-  converter_parameters->model_file_ = flag.modelFile;
-  converter_parameters->weight_file_ = flag.weightFile;
+  converter_parameters->fmk = flag.fmk;
+  converter_parameters->quant_type = flag.quantType;
+  converter_parameters->model_file = flag.modelFile;
+  converter_parameters->weight_file = flag.weightFile;
 }
 }  // namespace
 
@@ -50,7 +50,7 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
       return nullptr;
     }
   } else {
-    model_parser_ = ModelParserRegistry::GetInstance()->GetModelParser(flag.fmk);
+    model_parser_ = registry::ModelParserRegistry::GetModelParser(flag.fmk);
     if (model_parser_ == nullptr) {
       return nullptr;
     }
@@ -77,15 +77,16 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
   }
 
   // load plugin
+  static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
   if (!flag->pluginsPath.empty()) {
-    DynamicLibraryLoader dynamic_library_loader{};
     for (auto &path : flag->pluginsPath) {
-      auto status = dynamic_library_loader.Open(path.c_str());
+      auto dl_loader = std::make_shared<DynamicLibraryLoader>();
+      auto status = dl_loader->Open(path);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "open dynamic library failed. " << path;
         return nullptr;
       }
-      dynamic_library_loader.Close();
+      dl_loaders.emplace_back(dl_loader);
     }
   }
 
@@ -116,6 +117,14 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Transform meta graph failed " << status;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
+  }
+
+  // set output tensor names to the original names, the output_names is null in nnie converter.
+  auto output_names = ConverterContext::GetInstance()->GetGraphOutputTensorNames();
+  MS_ASSERT(output_names.size() == meta_graphT->outputIndex.size());
+  for (size_t idx = 0; idx < output_names.size(); idx++) {
+    auto &tensor = meta_graph->allTensors.at(meta_graph->outputIndex.at(idx));
+    tensor->name = output_names.at(idx);
   }
   return meta_graph;
 }

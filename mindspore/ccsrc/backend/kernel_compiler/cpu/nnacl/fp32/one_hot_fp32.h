@@ -21,25 +21,13 @@
 #include <arm_neon.h>
 #endif
 #include "nnacl/op_base.h"
-
-typedef struct OneHotParameter {
-  // Primitive parameter
-  OpParameter op_parameter_;
-  int axis_;
-  // other parameter
-  int depth_;
-  float on_value_;
-  float off_value_;
-  int outer_size_;
-  int inner_size_;
-  bool support_neg_index_;  // if true, support neg index in indices tensor; if false, set off_value on neg index.
-} OneHotParameter;
+#include "nnacl/one_hot_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int OneHot(const int *indices, float *output, const OneHotParameter *one_hot_param, const int tid,
-           const int thread_num);
+int OneHotToFp32(const int *indices, float on_value, float off_value, float *output,
+                 const OneHotParameter *one_hot_param, const int tid, const int thread_num);
 #ifdef __cplusplus
 }
 #endif

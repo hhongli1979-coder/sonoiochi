@@ -42,6 +42,7 @@ std::string GetOtherTarget(const std::vector<AnfNodePtr> &nodes) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
       continue;
     }
@@ -54,6 +55,8 @@ std::string GetOtherTarget(const std::vector<AnfNodePtr> &nodes) {
 }
 
 void CalcNodeRefCount(const FuncGraphPtr &graph, std::map<AnfNodePtr, size_t> *nodes_ref) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(nodes_ref);
   std::queue<AnfNodePtr> queue;
   queue.push(graph->get_return());
   std::set<AnfNodePtr> visited;
@@ -82,28 +85,41 @@ void CalcNodeRefCount(const FuncGraphPtr &graph, std::map<AnfNodePtr, size_t> *n
   }
 }
 
-std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &nodes) {
+std::vector<AnfNodePtr> ReorderVirtualNode(const std::vector<AnfNodePtr> &nodes, const PrimitivePtr &reorder_prim) {
   std::vector<AnfNodePtr> result;
   std::map<size_t, std::vector<AnfNodePtr>> insert_positions;
   std::map<AnfNodePtr, size_t> node_positions;
+  auto add_insert_position = [&insert_positions, &node_positions](const AnfNodePtr &node, const AnfNodePtr &parent) {
+    if (parent == nullptr) {
+      return false;
+    }
+    auto iter = node_positions.find(parent);
+    if (iter != node_positions.end()) {
+      size_t position = iter->second;
+      auto iter_nodes = insert_positions.find(position);
+      if (iter_nodes != insert_positions.end()) {
+        iter_nodes->second.push_back(node);
+      } else {
+        (void)insert_positions.emplace(position, std::vector<AnfNodePtr>{node});
+      }
+      return true;
+    }
+    return false;
+  };
   for (auto &node : nodes) {
-    if (node->isa<CNode>() && IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsPrimitiveCNode(node, reorder_prim)) {
       auto cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       auto &inputs = cnode->inputs();
-      if (inputs.size() <= 1) {
-        MS_LOG(EXCEPTION) << "Invalid get item node";
+      AnfNodePtr parent = nullptr;
+      const size_t depend_input_size = 2;
+      if (reorder_prim == prim::kPrimDepend && inputs.size() == depend_input_size + 1 && !inputs[1]->isa<CNode>()) {
+        parent = inputs[depend_input_size];
+      } else if (reorder_prim == prim::kPrimTupleGetItem && inputs.size() > 1) {
+        parent = inputs[1];
       }
-      auto &parent = inputs[1];
-      auto iter = node_positions.find(parent);
-      if (iter != node_positions.end()) {
-        size_t position = iter->second;
-        auto iter_nodes = insert_positions.find(position);
-        if (iter_nodes != insert_positions.end()) {
-          iter_nodes->second.push_back(node);
-        } else {
-          (void)insert_positions.emplace(position, std::vector<AnfNodePtr>{node});
-        }
+      if (add_insert_position(node, parent)) {
         continue;
       }
     }
@@ -120,7 +136,41 @@ std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &node
   return result;
 }
 
+std::vector<AnfNodePtr> GetNextNodes(const AnfNodePtr &node, std::map<AnfNodePtr, size_t> *nodes_ref,
+                                     std::vector<AnfNodePtr> *result) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(nodes_ref);
+  MS_EXCEPTION_IF_NULL(result);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto node_inputs = cnode->inputs();
+  if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+    std::reverse(node_inputs.begin(), node_inputs.end());
+    return node_inputs;
+  }
+  std::vector<AnfNodePtr> extend_inputs;
+  for (auto &input : node_inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (IsPrimitiveCNode(input, prim::kPrimPartial)) {
+      auto iter = nodes_ref->find(input);
+      if (iter != nodes_ref->end() && iter->second == 1) {
+        iter->second--;
+        result->emplace_back(input);
+        auto partial_cnode = input->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(partial_cnode);
+        auto partial_inputs = partial_cnode->inputs();
+        std::reverse(partial_inputs.begin(), partial_inputs.end());
+        (void)extend_inputs.insert(extend_inputs.end(), partial_inputs.begin(), partial_inputs.end());
+        continue;
+      }
+    }
+    extend_inputs.emplace_back(input);
+  }
+  return extend_inputs;
+}
+
 std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &default_target) {
+  MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> result;
   std::stack<AnfNodePtr> to_visit;
   std::stack<AnfNodePtr> next_to_visit;
@@ -141,13 +191,9 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
     if (!node->isa<CNode>()) {
       continue;
     }
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto node_inputs = cnode->inputs();
-    if (!IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
-      std::reverse(node_inputs.begin(), node_inputs.end());
-    }
-    for (auto &input : node_inputs) {
+    auto next_nodes = GetNextNodes(node, &nodes_ref, &result);
+    for (auto &input : next_nodes) {
+      MS_EXCEPTION_IF_NULL(input);
       auto iter = nodes_ref.find(input);
       if (iter != nodes_ref.end()) {
         iter->second--;
@@ -198,6 +244,7 @@ GraphNodesDependencyInfo GetNodesDependencyInfo(const FuncGraphPtr &graph) {
     auto node_inputs = cnode->inputs();
     bool independent = true;
     for (auto &input : node_inputs) {
+      MS_EXCEPTION_IF_NULL(input);
       if (input->isa<CNode>()) {
         independent = false;
         auto output_edge_iter = info.output_edges_.find(input);
@@ -362,6 +409,7 @@ std::vector<AnfNodePtr> ParallelSort(const FuncGraphPtr &graph, const std::strin
 }
 
 void AddSegmentDependency(const FuncGraphPtr &graph, const std::map<AnfNodePtr, GraphSegmentPtr> &node_to_segment) {
+  MS_EXCEPTION_IF_NULL(graph);
   std::stack<AnfNodePtr> to_visit;
   std::map<AnfNodePtr, size_t> nodes_ref;
   CalcNodeRefCount(graph, &nodes_ref);
@@ -451,6 +499,8 @@ struct SplitDynamicNodesHelper {
   }
 
   void AddSegments(std::vector<GraphSegmentPtr> *segments, std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
+    MS_EXCEPTION_IF_NULL(segments);
+    MS_EXCEPTION_IF_NULL(node_to_segment);
     if (pre_nodes.size() < merge_node_threshold) {
       AddSegment(pre_nodes, segments, node_to_segment);
     } else {
@@ -480,6 +530,7 @@ void SplitDynamicNodeSegment(const std::vector<AnfNodePtr> &segment_nodes, std::
                              const std::set<AnfNodePtr> &dynamic_nodes_set) {
   SplitDynamicNodesHelper helper;
   for (auto &node : segment_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto &inputs = cnode->inputs();
@@ -528,6 +579,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
   MS_EXCEPTION_IF_NULL(node_to_segment);
   std::set<AnfNodePtr> dynamic_nodes_set;
   for (auto &node : segment_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     if (AnfUtils::IsNodeOutputDynamicShape(cnode)) {
       (void)dynamic_nodes_set.insert(node);
@@ -588,22 +640,28 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
   return false;
 }
 
-std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph) {
+std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph, bool *multi_target) {
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = TopoSort(graph->get_return());
   MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
   bool contain_multi_target = ContainMultiTarget(nodes);
+  if (multi_target != nullptr) {
+    *multi_target = contain_multi_target;
+  }
+
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto enable_loop_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK);
   std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (contain_multi_target) {
+  if (contain_multi_target || !enable_loop_sink) {
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT)) {
       auto other_target = GetOtherTarget(nodes);
       nodes = ParallelSort(graph, default_target, other_target);
     } else {
       nodes = SplitSort(graph, default_target);
     }
-    nodes = OptimizeGetItemOrder(nodes);
+    nodes = ReorderVirtualNode(nodes, prim::kPrimTupleGetItem);
+    nodes = ReorderVirtualNode(nodes, prim::kPrimDepend);
   }
   std::vector<GraphSegmentPtr> segments;
   std::vector<AnfNodePtr> segment_nodes;

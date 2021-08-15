@@ -26,6 +26,7 @@ using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 int ConcatCPUKernel::Init() {
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -69,7 +70,7 @@ int ConcatRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int ConcatCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_, ConcatRun, this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(this->ms_context_, ConcatRun, this, op_parameter_->thread_num_);
   return error_code;
 }
 

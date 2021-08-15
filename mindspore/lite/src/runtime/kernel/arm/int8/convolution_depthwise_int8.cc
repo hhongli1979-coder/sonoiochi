@@ -36,6 +36,10 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
   auto origin_weight = reinterpret_cast<int8_t *>(weight_tensor->MutableData());
   int channel = weight_tensor->Batch();
   int pack_weight_size = channel * weight_tensor->Height() * weight_tensor->Width();
+  if (pack_weight_size < 0) {
+    MS_LOG(ERROR) << "get pack_weight_size from weight_tensor failed.";
+    return RET_ERROR;
+  }
   auto tmp_weight = reinterpret_cast<int8_t *>(malloc(pack_weight_size * sizeof(int8_t)));
   if (tmp_weight == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -51,7 +55,7 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
 
-  bool filter_per_channel = conv_param_->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL;
+  bool filter_per_channel = static_cast<bool>(conv_param_->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL);
   if (filter_per_channel) {
     for (int i = 0; i < weight_tensor->Height() * weight_tensor->Width(); i++) {
       for (int c = 0; c < channel; c++) {
@@ -61,6 +65,11 @@ int ConvolutionDepthwiseInt8CPUKernel::InitWeightBias() {
     }
   } else {
     int weight_zp = conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_;
+    if (weight_tensor->ElementsNum() > pack_weight_size) {
+      MS_LOG(ERROR) << "weight_tensor->ElementsNum() is larger than pack_weight_size.";
+      free(tmp_weight);
+      return RET_ERROR;
+    }
     for (int i = 0; i < weight_tensor->ElementsNum(); i++) {
       packed_weight_[i] = (int16_t)(tmp_weight[i] - weight_zp);
     }
@@ -100,10 +109,7 @@ int ConvolutionDepthwiseInt8CPUKernel::Init() {
   return ReSize();
 }
 
-int ConvolutionDepthwiseInt8CPUKernel::ReSize() {
-  ConvolutionBaseCPUKernel::Init();
-  return RET_OK;
-}
+int ConvolutionDepthwiseInt8CPUKernel::ReSize() { return ConvolutionBaseCPUKernel::Init(); }
 
 int ConvolutionDepthwiseInt8CPUKernel::Execute(int task_id) {
   auto buffer = row_buffer_ + conv_param_->output_w_ * conv_param_->output_channel_ * task_id;
@@ -124,7 +130,7 @@ int ConvDwInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 
 int ConvolutionDepthwiseInt8CPUKernel::InitBuffer() {
   int output_row_size = conv_param_->thread_num_ * conv_param_->output_w_ * conv_param_->output_channel_;
-  row_buffer_ = reinterpret_cast<int32_t *>(context_->allocator->Malloc(output_row_size * sizeof(int)));
+  row_buffer_ = reinterpret_cast<int32_t *>(ms_context_->allocator->Malloc(output_row_size * sizeof(int)));
   if (row_buffer_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
@@ -136,7 +142,7 @@ int ConvolutionDepthwiseInt8CPUKernel::Run() {
   auto ret = InitBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Depthwise int8 ReSize error!";
-    context_->allocator->Free(row_buffer_);
+    ms_context_->allocator->Free(row_buffer_);
     row_buffer_ = nullptr;
     return ret;
   }
@@ -147,11 +153,11 @@ int ConvolutionDepthwiseInt8CPUKernel::Run() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   output_ptr_ = reinterpret_cast<int8_t *>(output_tensor->MutableData());
 
-  ret = ParallelLaunch(this->context_, ConvDwInt8Run, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, ConvDwInt8Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwInt8Run error: error_code[" << ret << "]";
   }
-  context_->allocator->Free(row_buffer_);
+  ms_context_->allocator->Free(row_buffer_);
   row_buffer_ = nullptr;
   return ret;
 }

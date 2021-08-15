@@ -19,11 +19,14 @@
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
 int ArithmeticCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto primitive_type = param_->op_parameter_.type_;
   if (primitive_type == schema::PrimitiveType_Eltwise) {
     switch (param_->eltwise_mode_) {
@@ -52,7 +55,7 @@ int ArithmeticCPUKernel::ReSize() {
   CalcMultiplesAndStrides(param_);
   if (param_->broadcasting_) {
     outside_ = 1;
-    for (auto i = param_->ndim_ - 1; i >= 0; --i) {
+    for (int i = static_cast<int>(param_->ndim_) - 1; i >= 0; --i) {
       if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
         break_pos_ = i;
         break;
@@ -112,7 +115,7 @@ bool ArithmeticCPUKernel::IsBatchScalarCalc() {  // 2 32 240 240,  2 32 1 1
   return true;
 }
 
-bool ArithmeticCPUKernel::IsBiasCalc() {  // 2 240 240 32,    1 1 1 32
+bool ArithmeticCPUKernel::IsBiasCalc() const {  // 2 240 240 32,    1 1 1 32
   int last_shape0 = param_->in_shape0_[param_->ndim_ - 1];
   int last_shape1 = param_->in_shape1_[param_->ndim_ - 1];
   if (param_->in_elements_num0_ > param_->in_elements_num1_) {
@@ -128,9 +131,7 @@ int ArithmeticCPUKernel::ConstTensorBroadCast() {
   if (!param_->broadcasting_) {
     return RET_OK;
   }
-  if (out_tensors_[0]->Size() < 0) {
-    return RET_OK;
-  }
+
   /* [1, 1, 2] + [1, 2, 1] -> [1, 2, 2], need broadcast both input */
   if (param_->in_elements_num0_ != param_->out_elements_num_ &&
       param_->in_elements_num1_ != param_->out_elements_num_) {
@@ -249,25 +250,25 @@ int ArithmeticCPUKernel::Execute(const void *input0, const void *input1, void *o
   int ret = RET_OK;
   if (in_tensors_[0]->data_type() == kNumberTypeFloat32) {
     if (is_opt) {
-      CHECK_NULL_RETURN(arithmetic_opt_run_, RET_ERROR);
+      CHECK_NULL_RETURN(arithmetic_opt_run_);
       ret = arithmetic_opt_run_(reinterpret_cast<const float *>(input0), reinterpret_cast<const float *>(input1),
                                 reinterpret_cast<float *>(output), size, param_);
     } else {
-      CHECK_NULL_RETURN(arithmetic_run_, RET_ERROR);
+      CHECK_NULL_RETURN(arithmetic_run_);
       ret = arithmetic_run_(reinterpret_cast<const float *>(input0), reinterpret_cast<const float *>(input1),
                             reinterpret_cast<float *>(output), size);
     }
   } else if (in_tensors_[0]->data_type() == kNumberTypeBool) {
-    CHECK_NULL_RETURN(arithmetic_run_bool_, RET_ERROR);
+    CHECK_NULL_RETURN(arithmetic_run_bool_);
     ret = arithmetic_run_bool_(reinterpret_cast<const bool *>(input0), reinterpret_cast<const bool *>(input1),
                                reinterpret_cast<bool *>(output), size);
   } else {
     if (is_opt) {
-      CHECK_NULL_RETURN(arithmetic_opt_run_int_, RET_ERROR);
+      CHECK_NULL_RETURN(arithmetic_opt_run_int_);
       ret = arithmetic_opt_run_int_(reinterpret_cast<const int *>(input0), reinterpret_cast<const int *>(input1),
                                     reinterpret_cast<int *>(output), size, param_);
     } else {
-      CHECK_NULL_RETURN(arithmetic_run_int_, RET_ERROR);
+      CHECK_NULL_RETURN(arithmetic_run_int_);
       ret = arithmetic_run_int_(reinterpret_cast<const int *>(input0), reinterpret_cast<const int *>(input1),
                                 reinterpret_cast<int *>(output), size);
     }
@@ -301,6 +302,10 @@ int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
   if (break_pos_ < 1) {
     return RET_ERROR;
   }
+  if (break_pos_ > 10 || param_->out_strides_[break_pos_ - 1] == 0) {
+    MS_LOG(ERROR) << "param_->out_strides_[break_pos_ - 1] is 0 or break_pos_ is > 10";
+    return RET_ERROR;
+  }
   int batch = param_->out_elements_num_ / param_->out_strides_[break_pos_ - 1];
   int batch_per_thread = UP_DIV(batch, op_parameter_->thread_num_);
 
@@ -328,6 +333,10 @@ int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
 }
 
 int ArithmeticCPUKernel::BiasCalc(int task_id) {
+  if (param_->ndim_ > 10 || param_->out_shape_[param_->ndim_ - 1] == 0) {
+    MS_LOG(ERROR) << "BiasCalc param is error!";
+    return RET_ERROR;
+  }
   int last_shape = param_->out_shape_[param_->ndim_ - 1];
   int batch = param_->out_elements_num_ / last_shape;
   int batch_per_thread = UP_DIV(batch, op_parameter_->thread_num_);
@@ -422,7 +431,7 @@ int ArithmeticCPUKernel::Run() {
     input1_ptr_ = in_tensors_[1]->data_c();
   }
   output_ptr_ = out_tensors_[0]->data_c();
-  return ParallelLaunch(this->context_, ArithmeticsRun, this, op_parameter_->thread_num_);
+  return ParallelLaunch(this->ms_context_, ArithmeticsRun, this, op_parameter_->thread_num_);
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)

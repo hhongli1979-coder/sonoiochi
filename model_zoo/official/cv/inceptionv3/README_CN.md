@@ -16,10 +16,16 @@
         - [用法](#用法)
         - [启动](#启动)
         - [结果](#结果)
+            - [Ascend](#ascend)
+            - [CPU](#cpu)
     - [评估过程](#评估过程)
         - [用法](#用法-1)
         - [启动](#启动-1)
         - [结果](#结果-1)
+    - [模型导出](#模型导出)
+    - [推理过程](#推理过程)
+        - [使用方法](#使用方法)
+        - [结果](#结果-2)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -63,7 +69,7 @@ InceptionV3的总体网络架构如下：
 
 ## 混合精度（Ascend）
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
@@ -74,8 +80,8 @@ InceptionV3的总体网络架构如下：
 - 框架
 - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-- [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-- [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+- [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+- [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 - 在 ModelArts 进行训练 (如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
 
@@ -276,12 +282,12 @@ train.py和config.py中主要参数如下：
 
     ```shell
     # 分布式训练示例(8卡)
-    sh scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+    bash scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
     # 单机训练
-    sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
+    bash scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
     ```
 
-> 注：RANK_TABLE_FILE可参考[链接](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/distributed_training_ascend.html)。device_ip可以通过[链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)获取
+> 注：RANK_TABLE_FILE可参考[链接](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_ascend.html)。device_ip可以通过[链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)获取
 > 这是关于device_num和处理器总数的处理器核绑定操作。如不需要，请删除scripts/run_distribute_train.sh中的taskset操作。
 
 ### 启动
@@ -295,12 +301,12 @@ train.py和config.py中主要参数如下：
   shell:
       Ascend:
       # 分布式训练示例(8卡)
-      sh scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+      bash scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
       # 单机训练
-      sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
+      bash scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
 
       CPU:
-      sh script/run_standalone_train_cpu.sh DATA_PATH
+      bash script/run_standalone_train_cpu.sh DATA_PATH
 ```
 
 ### 结果
@@ -337,13 +343,13 @@ epoch time: 6358482.104 ms, per step time: 16303.800 ms
 - Ascend：
 
 ```shell
-    sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+    bash scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 ```
 
 - CPU:
 
 ```python
-    sh scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
+    bash scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
 ```
 
 ### 启动
@@ -355,8 +361,8 @@ epoch time: 6358482.104 ms, per step time: 16303.800 ms
       CPU: python eval.py --config_path CONFIG_FILE --dataset_path DATA_PATH --checkpoint PATH_CHECKPOINT --platform CPU
 
   shell:
-      Ascend: sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
-      CPU: sh scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
+      Ascend: bash scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+      CPU: bash scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
 ```
 
 > 训练过程中可以生成检查点。
@@ -385,7 +391,7 @@ python export.py --config_path [CONFIG_FILE] --ckpt_file [CKPT_PATH] --device_ta
 
 ```shell
 # Ascend310 inference
-sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
 ```
 
 -注意：310推理使用ImageNet数据集. 图片的标签是将所在文件夹排序后获得的从0开始的编号
@@ -408,8 +414,8 @@ accuracy:78.742
 | -------------------------- | ------------------------------------------------------- |
 | 模型版本                   | InceptionV3                                             |
 | 资源                       | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
-| 上传日期                   | 2020-08-21                                              |
-| MindSpore版本              | 0.6.0-beta                                              |
+| 上传日期                   | 2021-07-05                                              |
+| MindSpore版本              | 1.3.0                                                   |
 | 数据集                     | 120万张图像                                             |
 | Batch_size                 | 128                                                     |
 | 训练参数                   | src/model_utils/default_config.yaml                     |
@@ -417,10 +423,10 @@ accuracy:78.742
 | 损失函数                   | Softmax交叉熵                                           |
 | 输出                       | 概率                                                    |
 | 损失                       | 1.98                                                    |
-| 总时长（8卡）              | 11小时                                                  |
+| 总时长（8卡）              | 10小时                                                  |
 | 参数(M)                    | 103M                                                    |
 | 微调检查点                 | 313M                                                    |
-| 训练速度                   | 单卡：1050img/s;8卡：8000 img/s                         |
+| 训练速度                   | 单卡：1200img/s;8卡：9500 img/s                         |
 | 脚本                       | [inceptionv3脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv3) |
 
 #### 推理性能
@@ -429,8 +435,8 @@ accuracy:78.742
 | ------------------- | --------------------------- |
 | 模型版本         | InceptionV3    |
 | 资源             |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
-| 上传日期         | 2020-08-22                  |
-| MindSpore 版本   | 0.6.0-beta                  |
+| 上传日期         | 2021-07-05                  |
+| MindSpore 版本   | 1.3.0                       |
 | 数据集           | 5万张图像                  |
 | Batch_size       | 128                         |
 | 输出             | 概率                 |

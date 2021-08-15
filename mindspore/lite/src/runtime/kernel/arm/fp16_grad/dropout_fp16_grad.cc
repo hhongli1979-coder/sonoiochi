@@ -30,7 +30,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DropoutGrad;
 
 namespace mindspore::kernel {
-
 int DropoutGradCPUKernelFp16::Init() {
   auto param = reinterpret_cast<DropoutParameter *>(op_parameter_);
   if (param == nullptr) {
@@ -42,7 +41,6 @@ int DropoutGradCPUKernelFp16::Init() {
     MS_LOG(ERROR) << "unsupported ratio value - Dropout ratio should be between zero to one";
     return RET_ERROR;
   }
-
   if (ratio >= 1.0f) {
     scale_ = 1.0f;
   } else {
@@ -63,7 +61,6 @@ int DropoutGradCPUKernelFp16::Execute(int task_id) {
   auto length = in_tensors_.at(kInputIndex)->ElementsNum();
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
-
   if (count > 0) {
     int start = stride * task_id;
     DropoutFp16Grad(&(yt_ptr[start]), &(mask_ptr[start]), &(output_ptr[start]), count, (float16_t)scale_);
@@ -82,7 +79,7 @@ int RunDropoutFp16Grad(void *cdata, int task_id, float lhs_scale, float rhs_scal
 }
 
 int DropoutGradCPUKernelFp16::Run() {
-  int error_code = ParallelLaunch(this->context_, RunDropoutFp16Grad, this, thread_count_);
+  int error_code = ParallelLaunch(this->ms_context_, RunDropoutFp16Grad, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Dropout Grad function error error_code[" << error_code << "]";
     return RET_ERROR;

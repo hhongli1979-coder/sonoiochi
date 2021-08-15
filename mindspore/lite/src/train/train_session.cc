@@ -24,22 +24,25 @@
 #include <memory>
 #include <map>
 #include "include/errorcode.h"
-#include "src/common/utils.h"
-#include "src/tensor.h"
-#include "src/lite_model.h"
-#include "src/train/loss_kernel.h"
-#include "src/train/optimizer_kernel.h"
-#include "src/sub_graph_kernel.h"
-#include "src/train/train_populate_parameter.h"
-#include "src/train/train_populate_parameter_v0.h"
 #include "src/executor.h"
+#include "src/lite_model.h"
+#include "src/lite_kernel_util.h"
+#include "src/sub_graph_kernel.h"
+#include "src/tensor.h"
 #include "src/kernel_registry.h"
+#include "src/common/prim_util.h"
+#include "src/common/tensor_util.h"
+#include "src/common/utils.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
-#include "src/common/tensor_util.h"
+#include "src/train/loss_kernel.h"
+#include "src/train/optimizer_kernel.h"
 #include "src/train/train_utils.h"
 #include "src/train/train_export.h"
-#include "src/common/prim_util.h"
+#include "src/train/opt_allocator.h"
+#include "src/train/static_allocator.h"
+#include "src/train/train_populate_parameter.h"
+#include "src/train/train_populate_parameter_v0.h"
 
 namespace mindspore {
 namespace lite {
@@ -67,6 +70,7 @@ int TrainSession::Init(const Context *context, const TrainCfg *train_cfg) {
     }
     cfg_ = *train_cfg;
   }
+  allocator_ = context->allocator;
   return lite::LiteSession::Init(context);
 }
 
@@ -93,7 +97,6 @@ void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
 
 int TrainSession::AllocWorkSpace() {
   size_t workspace_size = 0;
-
   for (auto kernel : this->train_kernels_) {
     if (workspace_size < static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size()) {
       workspace_size = static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size();
@@ -129,7 +132,7 @@ int TrainSession::InitCallBack() {
     auto in_size = node->input_indices_.size();
     bool force_fp16 = false;
     for (std::size_t k = 0; k < in_size; k++) {
-      schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
+      schema::Tensor *tensor = model_.get()->all_tensors_.at(node->input_indices_[k]);
       if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
         force_fp16 = true;
         break;
@@ -159,9 +162,54 @@ int TrainSession::InitCallBack() {
   return RET_OK;
 }
 
+int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+  if (!IS_STATIC_ALLOCATOR(allocator_)) return RET_OK;
+  OptAllocator allocator;
+  std::unordered_map<lite::Tensor *, int> ref_count;
+  std::unordered_map<lite::Tensor *, size_t> offset_map;
+  for (auto kernel : kernels) {
+    for (auto tensor : kernel->out_tensors()) {
+      size_t size = tensor->Size();
+      size_t offset = allocator.Malloc(size);
+      offset_map[tensor] = offset;
+      ref_count[tensor] = tensor->init_ref_count();
+    }
+    for (auto tensor : kernel->in_tensors()) {
+      if (tensor->category() == lite::Tensor::VAR) {
+        int count = ref_count[tensor] - 1;
+        ref_count[tensor] = count;
+        if (count == 0) {
+          allocator.Free(offset_map[tensor]);
+        }
+      }
+    }
+  }
+  // Set Tensor data
+  if (tensors_data_ == nullptr) {
+    auto size = allocator.total_size();
+    auto buf = malloc(size);
+    if (buf == nullptr) {
+      MS_LOG(ERROR) << "cannot allocate buffer size" << size;
+      return RET_ERROR;
+    }
+    StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
+    alloc->SetContex(buf, size);
+    tensors_data_ = buf;
+  }
+  for (auto kernel : train_kernels_) {
+    for (auto tensor : kernel->out_tensors()) {
+      auto it = offset_map.find(tensor);
+      if (it != offset_map.end()) {
+        tensor->set_data(reinterpret_cast<void *>(reinterpret_cast<char *>(tensors_data_) + it->second));
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
+int TrainSession::CompileTrainGraph(std::shared_ptr<Model> model) {
   model_ = model;
   auto restore = ReplaceOps();
   sched_cb_ = std::make_unique<SchedulerCb>(sched_mix_precision_callback_);
@@ -170,7 +218,7 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
     return RET_ERROR;
   }
 
-  auto ret = lite::LiteSession::CompileGraph(model);
+  auto ret = lite::LiteSession::CompileGraph(model_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
     return RET_ERROR;
@@ -184,8 +232,17 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   CompileOptimizedKernels();  // Prepare a list of kernels which are optimized (weight update step)
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
-  CompileInferenceKernels();  // Prepare a list of eval kernels
+  // Prepare a list of eval kernels
+  if (CompileInferenceKernels() != RET_OK) {
+    MS_LOG(ERROR) << "CompileInferenceKernels failed.";
+    return RET_ERROR;
+  }
   ret = AllocWorkSpace();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
+  ret = AllocTensors(train_kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to allocate space";
     return RET_ERROR;
@@ -195,16 +252,16 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
 
 TrainSession::~TrainSession() {
   FreeWorkSpace();
-  if (model_ != nullptr) {
-    delete model_;
-    model_ = nullptr;
+  if (tensors_data_ != nullptr) {
+    free(tensors_data_);
+    tensors_data_ = nullptr;
   }
 }
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               const std::vector<kernel::LiteKernel *> &run_kernels) {
   for (auto *kernel : run_kernels) {
-    MS_ASSERT(nullptr != kernel);
+    MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Execute(before, after);
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "Execute kernel failed, name: " << kernel->name();
@@ -315,7 +372,7 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
                                           const std::vector<kernel::LiteKernel *> &run_kernels) {
   float scale = cfg_.mix_precision_cfg_.loss_scale_;
   for (auto *kernel : run_kernels) {
-    MS_ASSERT(nullptr != kernel);
+    MS_ASSERT(kernel != nullptr);
     MixPrecisionPreProcess(kernel, scale);
     auto ret = kernel->Execute(before, after);
     if (RET_OK != ret) {
@@ -404,7 +461,7 @@ int TrainSession::Train() {
   train_mode_ = true;
   virtual_batch_idx_ = 0;
   for (auto &kernel : this->train_kernels_) {
-    MS_ASSERT(nullptr != kernel);
+    MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Train();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set train mode";
@@ -415,6 +472,19 @@ int TrainSession::Train() {
   output_node_map_ = train_output_node_map_;
   output_tensor_map_ = train_output_tensor_map_;
   output_tensor_names_ = train_output_tensor_names_;
+  kernel::LiteKernelUtil::InitTensorInitRefCount(train_kernels_);
+  for (auto &ms_tensors : eval_output_node_map_) {  // Allow to look at prediction also during training
+    for (auto &ms_tensor : ms_tensors.second) {
+      lite::Tensor *lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
+      lite_tensor->set_init_ref_count(lite_tensor->init_ref_count() + 1);
+    }
+  }
+  // allocate tensors
+  auto ret = AllocTensors(train_kernels_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate tensor space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -434,6 +504,18 @@ int TrainSession::Eval() {
   output_node_map_ = eval_output_node_map_;
   output_tensor_map_ = eval_output_tensor_map_;
   output_tensor_names_ = eval_output_tensor_names_;
+  kernel::LiteKernelUtil::InitTensorInitRefCount(inference_kernels_);
+  for (auto &ms_tensors : eval_output_node_map_) {
+    for (auto &ms_tensor : ms_tensors.second) {
+      lite::Tensor *lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
+      lite_tensor->set_init_ref_count(lite_tensor->init_ref_count() + 1);
+    }
+  }
+  auto ret = AllocTensors(inference_kernels_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to allocate space";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -501,6 +583,8 @@ void TrainSession::CompileTrainOutputs() {
 }
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
+  MS_ASSERT(kernel != nullptr);
+  MS_ASSERT(v != nullptr);
   if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not already in vector
     for (auto in_node : kernel->in_kernels()) {
       BuildInferenceKernelsRecursive(in_node, v);
@@ -523,16 +607,21 @@ void TrainSession::CompileTrainKernels() {
   }
 }
 
-void TrainSession::CompileInferenceKernels() {
+int TrainSession::CompileInferenceKernels() {
   inference_kernels_.clear();
   for (auto item : eval_output_node_map_) {
     std::string kernel_name = item.first;
     auto kernel = TSFindKernel(train_kernels_, kernel_name);
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "kernel is nullptr";
+      return RET_ERROR;
+    }
     BuildInferenceKernelsRecursive(kernel, &inference_kernels_);
   }
   if (inference_kernels_.size() == 0) {
     inference_kernels_ = this->train_kernels_;
   }
+  return RET_OK;
 }
 
 void TrainSession::CompileOptimizedKernels() {
@@ -682,6 +771,14 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
     MS_LOG(ERROR) << "File name cannot be empty";
     return RET_ERROR;
   }
+  if (model_type > mindspore::lite::MT_INFERENCE || model_type < mindspore::lite::MT_TRAIN) {
+    MS_LOG(ERROR) << "Export model type parameter error";
+    return RET_ERROR;
+  }
+  if (quant_type < mindspore::lite::QT_DEFAULT || quant_type > mindspore::lite::QT_WEIGHT) {
+    MS_LOG(ERROR) << "Export quant type parameter error";
+    return RET_ERROR;
+  }
   if (format != FT_FLATBUFFERS) {
     MS_LOG(ERROR) << "Currently only flatbuffer format is supported";
     return RET_ERROR;
@@ -690,14 +787,14 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
   bool orig_train_state = IsTrain();
   Eval();
   TrainExport texport(file_name);
-  int status = texport.ExportInit(model_->name_, model_->version_);
+  int status = texport.ExportInit(model_.get()->name_, model_.get()->version_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot init export";
     return status;
   }
   status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
-                             (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_, model_,
-                             quant_type);
+                             (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
+                             model_.get(), quant_type);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot export Network";
     return status;
@@ -747,14 +844,19 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
 }
 }  // namespace lite
 
-session::LiteSession *session::LiteSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
-                                                               bool train_mode, const lite::TrainCfg *cfg) {
+session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
+                                                                bool train_mode, const lite::TrainCfg *cfg) {
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
-
+  if (context->allocator == nullptr) {
+    const_cast<lite::Context *>(context)->allocator = std::shared_ptr<Allocator>(new (std::nothrow) StaticAllocator());
+    if (context->allocator == nullptr) {
+      MS_LOG(ERROR) << " cannot convert to static allocation";
+    }
+  }
   auto ret = session->Init(context, cfg);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
@@ -766,7 +868,7 @@ session::LiteSession *session::LiteSession::CreateTrainSession(const std::string
     filename = filename + ".ms";
   }
 
-  auto *model = mindspore::lite::Model::Import(filename.c_str());
+  auto model = std::shared_ptr<lite::Model>(lite::Model::Import(filename.c_str()));
   if (model == nullptr) {
     MS_LOG(ERROR) << "create model for train session failed " << filename;
     return nullptr;
@@ -789,5 +891,4 @@ session::LiteSession *session::LiteSession::CreateTrainSession(const std::string
   }
   return session.release();
 }
-
 }  // namespace mindspore

@@ -1,18 +1,31 @@
 # Contents
 
-- [InceptionV3 Description](#InceptionV3-description)
-- [Model Architecture](#model-architecture)
+- [Contents](#contents)
+- [InceptionV3 Description](#inceptionv3-description)
+- [Model architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Features](#features)
-    - [Mixed Precision](#mixed-precision)
+    - [Mixed Precision(Ascend)](#mixed-precisionascend)
 - [Environment Requirements](#environment-requirements)
-- [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Training Process](#training-process)
-    - [Evaluation Process](#evaluation-process)
-        - [Evaluation](#evaluation)
-- [Model Description](#model-description)
-    - [Performance](#performance)  
+- [Script description](#script-description)
+    - [Script and sample code](#script-and-sample-code)
+    - [Script Parameters](#script-parameters)
+    - [Training process](#training-process)
+        - [Usage](#usage)
+        - [Launch](#launch)
+        - [Result](#result)
+            - [Ascend](#ascend)
+            - [CPU](#cpu)
+    - [Eval process](#eval-process)
+        - [Usage](#usage-1)
+        - [Launch](#launch-1)
+        - [Result](#result-1)
+    - [Model Export](#model-export)
+    - [Inference Process](#inference-process)
+        - [Usage](#usage-2)
+        - [result](#result-2)
+- [Model description](#model-description)
+    - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
         - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
@@ -52,7 +65,7 @@ Dataset used: [CIFAR-10](http://www.cs.toronto.edu/~kriz/cifar.html)
 
 ## [Mixed Precision(Ascend)](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/docs/programming_guide/en/master/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
@@ -63,8 +76,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 - Running on [ModelArts](https://support.huaweicloud.com/modelarts/)
 
@@ -263,19 +276,19 @@ You can start training using python or shell scripts. The usage of shell scripts
 
 ```shell
 # distribute training(8p)
-sh scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+bash scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
 # standalone training
-sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
+bash scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
 ```
 
 - CPU:
 
 ```shell
 # standalone training
-sh scripts/run_standalone_train_cpu.sh DATA_PATH
+bash scripts/run_standalone_train_cpu.sh DATA_PATH
 ```
 
-> Notes: RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html), and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV3, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
+> Notes: RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/docs/programming_guide/en/master/distributed_training_ascend.html), and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV3, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
 >
 > This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
 
@@ -290,12 +303,12 @@ sh scripts/run_standalone_train_cpu.sh DATA_PATH
   shell:
       Ascend:
       # distribute training example(8p)
-      sh scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+      bash scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
       # standalone training example
-      sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
+      bash scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
 
       CPU:
-      sh script/run_standalone_train_cpu.sh DATA_PATH
+      bash script/run_standalone_train_cpu.sh DATA_PATH
 ```
 
 ### Result
@@ -332,13 +345,13 @@ You can start training using python or shell scripts. The usage of shell scripts
 - Ascend:
 
 ```python
-    sh scripts/run_eval.sh DEVICE_ID DATA_PATH PATH_CHECKPOINT
+    bash scripts/run_eval.sh DEVICE_ID DATA_PATH PATH_CHECKPOINT
 ```
 
 - CPU:
 
 ```python
-    sh scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
+    bash scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
 ```
 
 ### Launch
@@ -350,8 +363,8 @@ You can start training using python or shell scripts. The usage of shell scripts
       CPU: python eval.py --config_path CONFIG_FILE --dataset_path DATA_PATH --checkpoint PATH_CHECKPOINT --platform CPU
 
   shell:
-      Ascend: sh scripts/run_eval.sh DEVICE_ID DATA_PATH PATH_CHECKPOINT
-      CPU: sh scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
+      Ascend: bash scripts/run_eval.sh DEVICE_ID DATA_PATH PATH_CHECKPOINT
+      CPU: bash scripts/run_eval_cpu.sh DATA_PATH PATH_CHECKPOINT
 ```
 
 > checkpoint can be produced in training process.
@@ -380,7 +393,7 @@ Before performing inference, the model file must be exported by export script on
 
 ```shell
 # Ascend310 inference
-sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
 ```
 
 -NOTE: Ascend310 inference use Imagenet dataset . The label of the image is the number of folder which is started from 0 after sorting.
@@ -403,8 +416,8 @@ accuracy:78.742
 | -------------------------- | ---------------------------------------------- |
 | Model Version              | InceptionV3                                    |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8   |
-| uploaded Date              | 08/21/2020                                     |
-| MindSpore Version          | 0.6.0-beta                                     |
+| uploaded Date              | 07/05/2021                                     |
+| MindSpore Version          | 1.3.0                                          |
 | Dataset                    | 1200k images                                   |
 | Batch_size                 | 128                                            |
 | Training Parameters        | src/model_utils/default_config.yaml            |
@@ -412,11 +425,11 @@ accuracy:78.742
 | Loss Function              | SoftmaxCrossEntropy                            |
 | Outputs                    | probability                                    |
 | Loss                       | 1.98                                           |
-| Total time (8p)            | 11h                                            |
+| Total time (8p)            | 10h                                            |
 | Params (M)                 | 103M                                           |
 | Checkpoint for Fine tuning | 313M                                           |
 | Model for inference        | 92M (.onnx file)                               |
-| Speed                      | 1pc:1050 img/s;8pc:8000 img/s                  |
+| Speed                      | 1pc:1200 img/s;8pc:9500 img/s                  |
 | Scripts                    | [inceptionv3 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv3) |
 
 ### Inference Performance
@@ -425,8 +438,8 @@ accuracy:78.742
 | ------------------- | --------------------------- |
 | Model Version       | InceptionV3                 |
 | Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                   |
-| Uploaded Date       | 08/22/2020                  |
-| MindSpore Version   | 0.6.0-beta                  |
+| Uploaded Date       | 07/05/2021                  |
+| MindSpore Version   | 1.3.0                       |
 | Dataset             | 50k images                  |
 | Batch_size          | 128                         |
 | Outputs             | probability                 |

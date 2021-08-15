@@ -15,13 +15,19 @@
  */
 
 #include "src/delegate/tensorrt/op/convolution_tensorrt.h"
+#include "src/delegate/tensorrt/op/activation_tensorrt.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
-#include "nnacl/pack.h"
 
 namespace mindspore::lite {
+constexpr int BIAS_INDEX = 2;
+
 int ConvolutionTensorRT::IsSupport(const schema::Primitive *primitive,
-                                   const std::vector<tensor::MSTensor *> &in_tensors,
-                                   const std::vector<tensor::MSTensor *> &out_tensors) {
+                                   const std::vector<mindspore::MSTensor> &in_tensors,
+                                   const std::vector<mindspore::MSTensor> &out_tensors) {
+  if (!IsShapeKnown()) {
+    MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
+    return RET_ERROR;
+  }
   if (in_tensors.size() != 2 && in_tensors.size() != 3) {
     MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
     return RET_ERROR;
@@ -51,49 +57,28 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   transpose_layer_in->setName((op_name_ + "_transpose2NCHW").c_str());
 
+  // transpose weight
+  const mindspore::MSTensor &weight_tensor = in_tensors_[1];
+  nvinfer1::Weights kernelWeights = lite::TransposeWeight(weight_tensor, &pack_weight_);
+
   // conv
-  int nbOutputMaps = conv_op->out_channel();
+  int nbOutputMaps = weight_tensor.Shape()[0];
   if (nbOutputMaps <= 0) {
     MS_LOG(ERROR) << "out_channel is invalid";
     return RET_ERROR;
   }
 
-  nvinfer1::Dims kernelSize{};
   auto kernel_size = conv_op->kernel_size();
   if (kernel_size == nullptr) {
     MS_LOG(ERROR) << "kernel_size is null";
     return RET_ERROR;
   }
-  kernelSize.nbDims = static_cast<int>(kernel_size->size());
-  for (int i = 0; i < kernelSize.nbDims; i++) {
-    kernelSize.d[i] = kernel_size->Get(i);
-  }
-
-  // transpose weight
-  tensor::MSTensor *weight_tensor = in_tensors_[1];
-  nvinfer1::Weights kernelWeights{};
-  kernelWeights.count = weight_tensor->ElementsNum();
-  if (lite::ConvertDataType(weight_tensor->data_type()) != nvinfer1::DataType::kFLOAT) {
-    MS_LOG(WARNING) << "kernelWeights data type is not float";
-  }
-  kernelWeights.type = nvinfer1::DataType::kFLOAT;
-  std::vector<int> weight_shape = weight_tensor->shape();
-  float *src_val = reinterpret_cast<float *>(weight_tensor->data());
-  pack_weight_ = reinterpret_cast<float *>(malloc(weight_tensor->ElementsNum() * sizeof(float)));
-  if (pack_weight_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
-  }
-  PackNHWCToNCHWFp32(src_val, pack_weight_, weight_shape[0], weight_shape[1] * weight_shape[2], weight_shape[3], 0, 0);
-  kernelWeights.values = pack_weight_;
+  nvinfer1::Dims kernelSize = lite::ConvertCudaDims(std::vector<int64_t>(kernel_size->begin(), kernel_size->end()));
 
   // bias
   nvinfer1::Weights biasWeights{};
-  if (in_tensors_.size() >= 3) {
-    tensor::MSTensor *bias_tensor = in_tensors_[2];
-    biasWeights.type = ConvertDataType(bias_tensor->data_type());
-    biasWeights.values = bias_tensor->data();
-    biasWeights.count = bias_tensor->ElementsNum();
+  if (in_tensors_.size() >= INPUT_SIZE3) {
+    biasWeights = lite::ConvertWeight(in_tensors_[BIAS_INDEX]);
   } else {
     biasWeights.type = nvinfer1::DataType::kFLOAT;
     biasWeights.count = 0;
@@ -116,26 +101,14 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   nvinfer1::ILayer *activation_layer = nullptr;
   if (conv_op->activation_type() == schema::ActivationType::ActivationType_NO_ACTIVATION) {
     activation_layer = conv_layer;
-  } else if (conv_op->activation_type() == schema::ActivationType::ActivationType_RELU) {
-    activation_layer = network->addActivation(*conv_layer->getOutput(0), nvinfer1::ActivationType::kRELU);
+  } else {
+    activation_layer =
+      ActivationTensorRT::AddActivation(network, conv_op->activation_type(), 0, conv_layer->getOutput(0));
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
     }
-    activation_layer->setName((op_name_ + "_relu").c_str());
-  } else if (conv_op->activation_type() == schema::ActivationType::ActivationType_RELU6) {
-    auto activation = network->addActivation(*conv_layer->getOutput(0), nvinfer1::ActivationType::kCLIP);
-    if (activation == nullptr) {
-      MS_LOG(ERROR) << "addActivation for conv failed";
-      return RET_ERROR;
-    }
-    activation_layer->setName((op_name_ + "_relu6").c_str());
-    activation->setAlpha(0);
-    activation->setBeta(6);
-    activation_layer = activation;
-  } else {
-    MS_LOG(DEBUG) << "Unsupported op action type for conv TensorRT: " << conv_op->activation_type();
-    return RET_ERROR;
+    activation_layer->setName((op_name_ + "_activation").c_str());
   }
 
   // transpose: NCHW->NHWC
@@ -145,7 +118,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   transpose_layer_out->setName((op_name_ + "_transpose2NHWC").c_str());
-
+  transpose_layer_out->getOutput(0)->setName(out_tensors_[0].Name().c_str());
   this->AddInnerOutTensors(transpose_layer_out->getOutput(0));
   return RET_OK;
 }
@@ -153,14 +126,14 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_op, nvinfer1::IConvolutionLayer *conv_layer) {
   auto stride = conv_op->stride();
   if (stride != nullptr) {
-    auto stride_val = std::vector<int>(stride->begin(), stride->end());
+    auto stride_val = std::vector<int64_t>(stride->begin(), stride->end());
     auto dims = ConvertCudaDims(stride_val);
     conv_layer->setStrideNd(dims);
   }
 
   auto dilation = conv_op->dilation();
   if (dilation != nullptr) {
-    auto dilation_val = std::vector<int>(dilation->begin(), dilation->end());
+    auto dilation_val = std::vector<int64_t>(dilation->begin(), dilation->end());
     auto dims = ConvertCudaDims(dilation_val);
     conv_layer->setDilationNd(dims);
   }

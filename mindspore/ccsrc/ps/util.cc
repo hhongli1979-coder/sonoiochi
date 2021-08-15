@@ -49,7 +49,7 @@ bool Util::IsRoleOfPServer() { return PSContext::instance()->is_server(); }
 
 bool Util::IsRoleOfScheduler() { return PSContext::instance()->is_scheduler(); }
 
-int64_t Util::optimizer_id(std::string name) {
+int64_t Util::optimizer_id(const std::string &name) {
   if (optimizer_to_ids.count(name) > 0) {
     return optimizer_to_ids[name];
   }
@@ -70,7 +70,7 @@ std::string Util::optimizer_node_name(int64_t id) {
   return "";
 }
 
-bool Util::is_optimizer(std::string name) { return optimizer_to_ids.count(name) > 0; }
+bool Util::is_optimizer(const std::string &name) { return optimizer_to_ids.count(name) > 0; }
 
 int64_t Util::LocalShard(int64_t first_dim, int64_t rank_id, int64_t server_num) {
   std::map<int64_t, int64_t> shard_dims = AllRankLocalShard(first_dim, rank_id, server_num);
@@ -136,7 +136,8 @@ bool Util::FuseServerCommOps(const pipeline::ResourcePtr &res) {
   return true;
 }
 
-void Util::DoFusion(FuncGraphPtr func_graph, const std::string &cnode_name, const std::string &fused_cnode_name) {
+void Util::DoFusion(const FuncGraphPtr &func_graph, const std::string &cnode_name,
+                    const std::string &fused_cnode_name) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
 
@@ -165,7 +166,7 @@ void Util::DoFusion(FuncGraphPtr func_graph, const std::string &cnode_name, cons
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> fused_node_inputs = {};
   fused_node_inputs.push_back(NewValueNode(prim));
-  std::for_each(single_nodes.begin(), single_nodes.end(), [&](AnfNodePtr node) {
+  (void)std::for_each(single_nodes.begin(), single_nodes.end(), [&](AnfNodePtr node) {
     fused_node_inputs.push_back(AnfAlgo::GetInputNode(node->cast<CNodePtr>(), 0));
   });
 

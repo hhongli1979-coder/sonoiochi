@@ -25,15 +25,14 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
 #ifndef ENABLE_ANDROID
 RandomResizedCropOperation::RandomResizedCropOperation(const RandomResizedCropOperation &) = default;
 
 // RandomResizedCropOperation
-RandomResizedCropOperation::RandomResizedCropOperation(std::vector<int32_t> size, std::vector<float> scale,
-                                                       std::vector<float> ratio, InterpolationMode interpolation,
-                                                       int32_t max_attempts)
+RandomResizedCropOperation::RandomResizedCropOperation(const std::vector<int32_t> &size,
+                                                       const std::vector<float> &scale, const std::vector<float> &ratio,
+                                                       InterpolationMode interpolation, int32_t max_attempts)
     : TensorOperation(true),
       size_(size),
       scale_(scale),
@@ -63,14 +62,19 @@ Status RandomResizedCropOperation::ValidateParams() {
 }
 
 std::shared_ptr<TensorOp> RandomResizedCropOperation::Build() {
-  int32_t height = size_[0];
-  int32_t width = size_[0];
+  constexpr size_t dimension_zero = 0;
+  constexpr size_t dimension_one = 1;
+  constexpr size_t size_two = 2;
+
+  int32_t height = size_[dimension_zero];
+  int32_t width = size_[dimension_zero];
   // User specified the width value.
-  if (size_.size() == 2) {
-    width = size_[1];
+  if (size_.size() == size_two) {
+    width = size_[dimension_one];
   }
   std::shared_ptr<RandomCropAndResizeOp> tensor_op = std::make_shared<RandomCropAndResizeOp>(
-    height, width, scale_[0], scale_[1], ratio_[0], ratio_[1], interpolation_, max_attempts_);
+    height, width, scale_[dimension_zero], scale_[dimension_one], ratio_[dimension_zero], ratio_[dimension_one],
+    interpolation_, max_attempts_);
   return tensor_op;
 }
 
@@ -79,14 +83,28 @@ Status RandomResizedCropOperation::to_json(nlohmann::json *out_json) {
   args["size"] = size_;
   args["scale"] = scale_;
   args["ratio"] = ratio_;
-  args["interpolation_"] = interpolation_;
+  args["interpolation"] = interpolation_;
   args["max_attempts"] = max_attempts_;
   *out_json = args;
   return Status::OK();
 }
 
-#endif
+Status RandomResizedCropOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("size") != op_params.end(), "Failed to find size");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("scale") != op_params.end(), "Failed to find scale");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("ratio") != op_params.end(), "Failed to find ratio");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("interpolation") != op_params.end(), "Failed to find interpolation");
+  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("max_attempts") != op_params.end(), "Failed to find max_attempts");
+  std::vector<int32_t> size = op_params["size"];
+  std::vector<float> scale = op_params["scale"];
+  std::vector<float> ratio = op_params["ratio"];
+  InterpolationMode interpolation = static_cast<InterpolationMode>(op_params["interpolation"]);
+  int32_t max_attempts = op_params["max_attempts"];
+  *operation = std::make_shared<vision::RandomResizedCropOperation>(size, scale, ratio, interpolation, max_attempts);
+  return Status::OK();
+}
 
+#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

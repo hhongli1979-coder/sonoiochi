@@ -14,32 +14,37 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PS_WORKER_FL_WORKER_H_
-#define MINDSPORE_CCSRC_PS_WORKER_FL_WORKER_H_
+#ifndef MINDSPORE_CCSRC_FL_WORKER_FL_WORKER_H_
+#define MINDSPORE_CCSRC_FL_WORKER_FL_WORKER_H_
 
 #include <memory>
 #include <string>
 #include <vector>
 #include "proto/comm.pb.h"
 #include "schema/fl_job_generated.h"
+#include "schema/cipher_generated.h"
 #include "ps/ps_context.h"
 #include "ps/core/worker_node.h"
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/communicator/tcp_communicator.h"
 
 namespace mindspore {
-namespace ps {
+namespace fl {
 using FBBuilder = flatbuffers::FlatBufferBuilder;
 
 // The step number for worker to judge whether to communicate with server.
 constexpr uint32_t kTrainBeginStepNum = 1;
 constexpr uint32_t kTrainEndStepNum = 0;
+constexpr uint32_t kOneStepPerIteration = 1;
 
-// The worker has to sleep for a while before the networking is completed.
+// The sleeping time of the worker thread before the networking is completed.
 constexpr uint32_t kWorkerSleepTimeForNetworking = 1000;
 
 // The time duration between retrying when server is in safemode.
 constexpr uint32_t kWorkerRetryDurationForSafeMode = 500;
+
+// The rank of the leader server.
+constexpr uint32_t kLeaderServerRank = 0;
 
 enum class IterationState {
   // This iteration is still in process.
@@ -59,16 +64,26 @@ class FLWorker {
   }
   void Run();
   void Finalize();
-  bool SendToServer(uint32_t server_rank, void *data, size_t size, core::TcpUserCommand command,
+  bool SendToServer(uint32_t server_rank, const void *data, size_t size, ps::core::TcpUserCommand command,
                     std::shared_ptr<std::vector<unsigned char>> *output = nullptr);
 
   uint32_t server_num() const;
   uint32_t worker_num() const;
+  uint32_t rank_id() const;
   uint64_t worker_step_num_per_iteration() const;
 
   // These methods set the worker's iteration state.
   void SetIterationRunning();
   void SetIterationCompleted();
+
+  void set_fl_iteration_num(uint64_t iteration_num);
+  uint64_t fl_iteration_num() const;
+
+  void set_data_size(int data_size);
+  int data_size() const;
+
+  std::string fl_name() const;
+  std::string fl_id() const;
 
  private:
   FLWorker()
@@ -77,6 +92,7 @@ class FLWorker {
         scheduler_ip_(""),
         scheduler_port_(0),
         worker_node_(nullptr),
+        rank_id_(UINT32_MAX),
         worker_step_num_per_iteration_(1),
         server_iteration_state_(IterationState::kCompleted),
         worker_iteration_state_(IterationState::kCompleted),
@@ -100,14 +116,21 @@ class FLWorker {
   void ProcessAfterScalingOut();
   void ProcessAfterScalingIn();
 
+  bool running_;
   uint32_t server_num_;
   uint32_t worker_num_;
   std::string scheduler_ip_;
   uint16_t scheduler_port_;
-  std::shared_ptr<core::WorkerNode> worker_node_;
+  std::shared_ptr<ps::core::WorkerNode> worker_node_;
+  uint32_t rank_id_;
 
-  // The worker standalone training step number before communicating with server. This used in hybrid training mode for
-  // now.
+  // The federated learning iteration number.
+  std::atomic<uint64_t> iteration_num_;
+
+  // Data size for this federated learning job.
+  int data_size_;
+
+  // The worker standalone training step number before communicating with server. This used in hybrid training mode.
   uint64_t worker_step_num_per_iteration_;
 
   // The iteration state is either running or completed.
@@ -115,13 +138,13 @@ class FLWorker {
   // kIterationRunning/kIterationCompleted. triggered by server.
   std::atomic<IterationState> server_iteration_state_;
 
-  // The variable represents the worker iteration state and should be changed by worker training process.
+  // This variable represents the worker iteration state and should be changed by worker training process.
   std::atomic<IterationState> worker_iteration_state_;
 
   // The flag that represents whether worker is in safemode, which is decided by both worker and server iteration state.
   std::atomic_bool safemode_;
 };
 }  // namespace worker
-}  // namespace ps
+}  // namespace fl
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PS_WORKER_FL_WORKER_H_
+#endif  // MINDSPORE_CCSRC_FL_WORKER_FL_WORKER_H_

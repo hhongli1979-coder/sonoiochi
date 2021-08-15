@@ -13,14 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """
-Compression quant module.
+Quantization module, including base class of the quantizer, the quantization aware training algorithm,
+and quantization utils.
 """
 
-from .quantizer import *
-from .qat import *
-from .quant_utils import *
+from .quantizer import OptimizeOption
+from .qat import QuantizationAwareTraining, create_quant_config
+from .quant_utils import load_nonquant_param_into_quant_net, query_quant_layers
 
-__all__ = []
-__all__.extend(qat.__all__)
-__all__.extend(quantizer.__all__)
-__all__.extend(quant_utils.__all__)
+__all__ = ["load_nonquant_param_into_quant_net", "query_quant_layers", "QuantizationAwareTraining",
+           "create_quant_config", "OptimizeOption"]

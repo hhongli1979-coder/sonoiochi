@@ -37,8 +37,8 @@ void PackWeightConvDw3x3Fp16(const void *src, void *dst, int channel) {
 }
 #endif
 
-void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
-                        int block_index) {
+void Im2ColPackUnitFp16(const float16_t *input_data, const ConvParameter *conv_param, float16_t *packed_input,
+                        int real_cal_num, int block_index) {
   // input format : nhwc
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -92,7 +92,8 @@ void PackHWCToWHCFp16(const float16_t *src, float16_t *dst, int height, int widt
   }
 }
 
-void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data,
+                        const ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
@@ -116,7 +117,8 @@ void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_w
   }
 }
 
-void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data,
+                        const ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
@@ -395,7 +397,7 @@ void PackNC4HW4ToNCHWFp16(const void *src, void *dst, int batch, int plane, int 
   }
 }
 
-void PackNCHWFp32ToNC8HW8Fp16(float *src, float16_t *dst, int batch, int plane, int channel) {
+void PackNCHWFp32ToNC8HW8Fp16(const float *src, float16_t *dst, int batch, int plane, int channel) {
   int c8 = UP_DIV(channel, C8NUM);
   for (int b = 0; b < batch; b++) {
     int src_offset = b * plane * channel;
@@ -414,7 +416,7 @@ void PackNCHWFp32ToNC8HW8Fp16(float *src, float16_t *dst, int batch, int plane, 
   }
 }
 
-void PackNCHWFp16ToNC8HW8Fp16(float16_t *src, float16_t *dst, int batch, int plane, int channel) {
+void PackNCHWFp16ToNC8HW8Fp16(const float16_t *src, float16_t *dst, int batch, int plane, int channel) {
   int c8 = UP_DIV(channel, C8NUM);
   for (int b = 0; b < batch; b++) {
     int src_offset = b * plane * channel;
@@ -433,14 +435,14 @@ void PackNCHWFp16ToNC8HW8Fp16(float16_t *src, float16_t *dst, int batch, int pla
   }
 }
 
-void PackNHWCFp32ToNHWC8Fp16(float *src, float16_t *dst, int batch, int plane, int channel) {
+void PackNHWCFp32ToNHWC8Fp16(const float *src, float16_t *dst, int batch, int plane, int channel) {
   int c8_channel = UP_DIV(channel, C8NUM) * C8NUM;
   for (int b = 0; b < batch; b++) {
     float16_t *dst_batch = dst + b * plane * c8_channel;
-    float *src_batch = src + b * plane * channel;
+    const float *src_batch = src + b * plane * channel;
     for (int i = 0; i < plane; i++) {
       float16_t *dst_plane = dst_batch + i * c8_channel;
-      float *src_plane = src_batch + i * channel;
+      const float *src_plane = src_batch + i * channel;
       for (int c = 0; c < channel; c++) {
         dst_plane[c] = (float16_t)(src_plane[c]);
       }
@@ -448,7 +450,7 @@ void PackNHWCFp32ToNHWC8Fp16(float *src, float16_t *dst, int batch, int plane, i
   }
 }
 
-void PackNHWCFp32ToC8HWN8Fp16(float *src, float16_t *dst, int batch, int plane, int channel) {
+void PackNHWCFp32ToC8HWN8Fp16(const float *src, float16_t *dst, int batch, int plane, int channel) {
   for (int n = 0; n < batch; n++) {
     for (int hw = 0; hw < plane; hw++) {
       for (int c = 0; c < channel; c++) {
@@ -463,7 +465,7 @@ void PackNHWCFp32ToC8HWN8Fp16(float *src, float16_t *dst, int batch, int plane, 
   return;
 }
 
-void PackNHWCFp16ToC8HWN8Fp16(float16_t *src, float16_t *dst, int batch, int plane, int channel) {
+void PackNHWCFp16ToC8HWN8Fp16(const float16_t *src, float16_t *dst, int batch, int plane, int channel) {
   for (int n = 0; n < batch; n++) {
     for (int hw = 0; hw < plane; hw++) {
       for (int c = 0; c < channel; c++) {
@@ -478,13 +480,13 @@ void PackNHWCFp16ToC8HWN8Fp16(float16_t *src, float16_t *dst, int batch, int pla
   return;
 }
 
-void PackNHWC8Fp16ToNHWCFp32(float16_t *src, float *dst, int batch, int plane, int channel) {
+void PackNHWC8Fp16ToNHWCFp32(const float16_t *src, float *dst, int batch, int plane, int channel) {
   int c8_channel = UP_DIV(channel, C8NUM) * C8NUM;
   for (int b = 0; b < batch; b++) {
-    float16_t *src_batch = src + b * plane * c8_channel;
+    const float16_t *src_batch = src + b * plane * c8_channel;
     float *dst_batch = dst + b * plane * channel;
     for (int i = 0; i < plane; i++) {
-      float16_t *src_plane = src_batch + i * c8_channel;
+      const float16_t *src_plane = src_batch + i * c8_channel;
       float *dst_plane = dst_batch + i * channel;
       for (int c = 0; c < channel; c++) {
         dst_plane[c] = (float16_t)(src_plane[c]);
@@ -493,13 +495,13 @@ void PackNHWC8Fp16ToNHWCFp32(float16_t *src, float *dst, int batch, int plane, i
   }
 }
 
-void PackNHWC8ToNHWCFp16(float16_t *src, float16_t *dst, int batch, int plane, int channel) {
+void PackNHWC8ToNHWCFp16(const float16_t *src, float16_t *dst, int batch, int plane, int channel) {
   int c8_channel = UP_DIV(channel, C8NUM) * C8NUM;
   for (int b = 0; b < batch; b++) {
-    float16_t *src_batch = src + b * plane * c8_channel;
+    const float16_t *src_batch = src + b * plane * c8_channel;
     float16_t *dst_batch = dst + b * plane * channel;
     for (int i = 0; i < plane; i++) {
-      float16_t *src_plane = src_batch + i * c8_channel;
+      const float16_t *src_plane = src_batch + i * c8_channel;
       float16_t *dst_plane = dst_batch + i * channel;
       memcpy(dst_plane, src_plane, channel * sizeof(float16_t));
     }
@@ -640,6 +642,108 @@ inline void Transpose12x8A32Fp16(const float16_t *src_c, float16_t *dst_c, size_
 #endif
 
 #ifdef ENABLE_ARM64
+inline void Transpose4x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr, size_t src_stride, size_t dst_stride) {
+  dst_stride += dst_stride;
+  asm volatile(
+    "mov x10, %[src_ptr]\n"
+    "mov x11, %[dst_ptr]\n"
+
+    "ld1 {v0.8h}, [x10], %[src_stride]\n"
+    "ld1 {v1.8h}, [x10], %[src_stride]\n"
+    "ld1 {v2.8h}, [x10], %[src_stride]\n"
+    "ld1 {v3.8h}, [x10], %[src_stride]\n"
+    "add x10, x11, %[dst_stride]\n"
+
+    "zip1 v4.8h, v0.8h, v1.8h\n"
+    "zip1 v5.8h, v2.8h, v3.8h\n"
+
+    "trn1 v6.4s, v4.4s, v5.4s\n"
+    "trn2 v7.4s, v4.4s, v5.4s\n"
+
+    "trn1 v24.2d, v6.2d, v7.2d\n"
+    "trn2 v25.2d, v6.2d, v7.2d\n"
+
+    "zip2 v8.8h, v0.8h, v1.8h\n"
+    "zip2 v9.8h, v2.8h, v3.8h\n"
+
+    "trn1 v10.4s, v8.4s, v9.4s\n"
+    "trn2 v11.4s, v8.4s, v9.4s\n"
+
+    "trn1 v26.2d, v10.2d, v11.2d\n"
+    "trn2 v27.2d, v10.2d, v11.2d\n"
+
+    "st1 {v24.8h}, [x11], %[tow_dst_stride]\n"
+    "st1 {v25.8h}, [x10], %[tow_dst_stride]\n"
+    "st1 {v26.8h}, [x11], %[tow_dst_stride]\n"
+    "st1 {v27.8h}, [x10], %[tow_dst_stride]\n"
+    :
+    : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ src_stride ] "r"(src_stride),
+      [ dst_stride ] "r"(dst_stride), [ tow_dst_stride ] "r"(2 * dst_stride)
+    : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v24", "v25", "v26",
+      "v27");
+}
+
+inline void Transpose8x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr, size_t src_stride, size_t dst_stride) {
+  asm volatile(
+    "mov x10, %[src_ptr]\n"
+    "mov x11, %[dst_ptr]\n"
+
+    "ld1 {v0.8h}, [x10], %[src_stride]\n"
+    "ld1 {v1.8h}, [x10], %[src_stride]\n"
+    "ld1 {v2.8h}, [x10], %[src_stride]\n"
+    "ld1 {v3.8h}, [x10], %[src_stride]\n"
+    "ld1 {v4.8h}, [x10], %[src_stride]\n"
+    "ld1 {v5.8h}, [x10], %[src_stride]\n"
+    "ld1 {v6.8h}, [x10], %[src_stride]\n"
+    "ld1 {v7.8h}, [x10], %[src_stride]\n"
+    "add x10, x11, %[dst_stride]\n"
+
+    "zip1 v16.8h, v0.8h, v1.8h\n"
+    "zip1 v17.8h, v2.8h, v3.8h\n"
+    "zip1 v18.8h, v4.8h, v5.8h\n"
+    "zip1 v19.8h, v6.8h, v7.8h\n"
+
+    "trn1 v20.4s, v16.4s, v17.4s\n"
+    "trn2 v21.4s, v16.4s, v17.4s\n"
+    "trn1 v22.4s, v18.4s, v19.4s\n"
+    "trn2 v23.4s, v18.4s, v19.4s\n"
+
+    "trn1 v24.2d, v20.2d, v22.2d\n"
+    "trn2 v26.2d, v20.2d, v22.2d\n"
+    "trn1 v25.2d, v21.2d, v23.2d\n"
+    "trn2 v27.2d, v21.2d, v23.2d\n"
+
+    "zip2 v8.8h, v0.8h, v1.8h\n"
+    "zip2 v9.8h, v2.8h, v3.8h\n"
+    "zip2 v10.8h, v4.8h, v5.8h\n"
+    "zip2 v11.8h, v6.8h, v7.8h\n"
+
+    "trn1 v12.4s, v8.4s, v9.4s\n"
+    "trn2 v13.4s, v8.4s, v9.4s\n"
+    "trn1 v14.4s, v10.4s, v11.4s\n"
+    "trn2 v15.4s, v10.4s, v11.4s\n"
+
+    "trn1 v28.2d, v12.2d, v14.2d\n"
+    "trn2 v30.2d, v12.2d, v14.2d\n"
+    "trn1 v29.2d, v13.2d, v15.2d\n"
+    "trn2 v31.2d, v13.2d, v15.2d\n"
+
+    "st1 {v24.8h}, [x11], %[tow_dst_stride]\n"
+    "st1 {v25.8h}, [x10], %[tow_dst_stride]\n"
+    "st1 {v26.8h}, [x11], %[tow_dst_stride]\n"
+    "st1 {v27.8h}, [x10], %[tow_dst_stride]\n"
+    "st1 {v28.8h}, [x11], %[tow_dst_stride]\n"
+    "st1 {v29.8h}, [x10], %[tow_dst_stride]\n"
+    "st1 {v30.8h}, [x11], %[tow_dst_stride]\n"
+    "st1 {v31.8h}, [x10], %[tow_dst_stride]\n"
+    :
+    : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ src_stride ] "r"(src_stride),
+      [ dst_stride ] "r"(dst_stride), [ tow_dst_stride ] "r"(2 * dst_stride)
+    : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
+      "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
+      "v31");
+}
+
 void Transpose12x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr, size_t src_stride, size_t dst_stride) {
 #ifdef ENABLE_DEBUG
   for (int tr = 0; tr < C12NUM; tr++) {

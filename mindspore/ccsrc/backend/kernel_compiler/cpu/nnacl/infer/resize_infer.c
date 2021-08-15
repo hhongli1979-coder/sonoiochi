@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/infer/resize_infer.h"
+#include <math.h>
 #include "nnacl/infer/infer_register.h"
 
 int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
@@ -23,13 +24,16 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
   if (shape_tensor->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
-  size_t shape_size = GetElementNum(shape_tensor);
+  int shape_size = GetElementNum(shape_tensor);
   switch (shape_size) {
     case 4: {
       if (shape_tensor->data_type_ == kNumberTypeInt32) {
         int32_t *data = (int32_t *)(shape_tensor->data_);
         if (data == NULL) {
           return NNACL_INFER_INVALID;
+        }
+        if (GetElementNum(shape_tensor) < 4) {
+          return NNACL_ERR;
         }
         switch (shape_tensor->format_) {
           case Format_NCHW:
@@ -50,12 +54,12 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
         }
         switch (shape_tensor->format_) {
           case Format_NCHW:
-            param->new_height_ = data[2] * GetHeight(input);
-            param->new_width_ = data[3] * GetWidth(input);
+            param->new_height_ = round(data[2] * GetHeight(input));
+            param->new_width_ = round(data[3] * GetWidth(input));
             break;
           case Format_NHWC:
-            param->new_height_ = data[1] * GetHeight(input);
-            param->new_width_ = data[2] * GetWidth(input);
+            param->new_height_ = round(data[1] * GetHeight(input));
+            param->new_width_ = round(data[2] * GetWidth(input));
             break;
           default:
             return NNACL_INFER_INVALID;
@@ -122,6 +126,9 @@ int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
 
   const TensorC *input = inputs[0];
+  if (input->format_ != Format_NHWC) {
+    return NNACL_FORMAT_ERROR;
+  }
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
   if (!InferFlag(inputs, inputs_size)) {

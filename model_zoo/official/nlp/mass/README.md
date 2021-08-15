@@ -2,6 +2,7 @@
 
 <!-- TOC -->
 
+- [Contexts](#contexts)
 - [MASS: Masked Sequence to Sequence Pre-training for Language Generation Description](#mass-masked-sequence-to-sequence-pre-training-for-language-generation-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
@@ -379,13 +380,13 @@ You may start a task training with single device or multiple devices by assignin
 Ascend:
 
 ```ascend
-sh run_ascend.sh [--options]
+bash run_ascend.sh [--options]
 ```
 
 GPU:
 
 ```gpu
-sh run_gpu.sh [--options]
+bash run_gpu.sh [--options]
 ```
 
 The usage of `run_ascend.sh` is shown as below:
@@ -427,7 +428,7 @@ The command followed shows a example for training with 2 devices.
 Ascend:
 
 ```ascend
-sh run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json
+bash run_ascend.sh --task t --device_num 2 --hccl_json /{path}/rank_table.json
 ```
 
 ps. Discontinuous device id is not supported in `run_ascend.sh` at present, device id in `rank_table.json` must start from 0.
@@ -435,20 +436,20 @@ ps. Discontinuous device id is not supported in `run_ascend.sh` at present, devi
 GPU:
 
 ```gpu
-sh run_gpu.sh --task t --device_num 2
+bash run_gpu.sh --task t --device_num 2
 ```
 
 If use a single chip, it would be like this:
 Ascend:
 
 ```ascend
-sh run_ascend.sh --task t --device_num 1 --device_id 0
+bash run_ascend.sh --task t --device_num 1 --device_id 0
 ```
 
 GPU:
 
 ```gpu
-sh run_gpu.sh --task t --device_num 1 --device_id 0
+bash run_gpu.sh --task t --device_num 1 --device_id 0
 ```
 
 ## Weights average
@@ -520,8 +521,8 @@ More detail about LR scheduler could be found in `src/utils/lr_scheduler.py`.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 ## Requirements
 
@@ -532,7 +533,7 @@ subword-nmt
 rouge
 ```
 
-<https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html>
+<https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html>
 
 # Get started
 
@@ -557,13 +558,13 @@ For pre-training a model, config the options in `default_config.yaml` firstly:
 If you use the ascend chip, run the shell script `run_ascend.sh` as followed:
 
 ```ascend
-sh run_ascend.sh -t t -n 1 -i 1
+bash run_ascend.sh -t t -n 1 -i 1
 ```
 
 You can also run the shell script `run_gpu.sh` on gpu as followed:
 
 ```gpu
-sh run_gpu.sh -t t -n 1 -i 1
+bash run_gpu.sh -t t -n 1 -i 1
 ```
 
 Get the log and output files under the path `./train_mass_*/`, and the model file under the path assigned in the `default_config.yaml` file.
@@ -581,20 +582,20 @@ For fine-tuning a model, config the options in `default_config.yaml` firstly:
 If you use the ascend chip, run the shell script `run_ascend.sh` as followed:
 
 ```ascend
-sh run_ascend.sh -t t -n 1 -i 1
+bash run_ascend.sh -t t -n 1 -i 1
 ```
 
 You can also run the shell script `run_gpu.sh` on gpu as followed:
 
 ```gpu
-sh run_gpu.sh -t t -n 1 -i 1
+bash run_gpu.sh -t t -n 1 -i 1
 ```
 
 Get the log and output files under the path `./train_mass_*/`, and the model file under the path assigned in the `default_config.yaml` file.
 
 ## Inference
 
-If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html).
+If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/docs/programming_guide/en/master/multi_platform_inference.html).
 For inference, config the options in `default_config.yaml` firstly:
 
 - Assign the `default_config.yaml` under `data_path` node to the dataset path.
@@ -606,13 +607,13 @@ For inference, config the options in `default_config.yaml` firstly:
 If you use the ascend chip, run the shell script `run_ascend.sh` as followed:
 
 ```bash
-sh run_ascend.sh -t i -n 1 -i 1 -o {outputfile}
+bash run_ascend.sh -t i -n 1 -i 1 -o {outputfile}
 ```
 
 You can also run the shell script `run_gpu.sh` on gpu as followed:
 
 ```gpu
-sh run_gpu.sh -t i -n 1 -i 1 -o {outputfile}
+bash run_gpu.sh -t i -n 1 -i 1 -o {outputfile}
 ```
 
 ## Mindir Inference Process
@@ -694,8 +695,8 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 |:---------------------------|:--------------------------------------------------------------------------|
 | Model Version              | v1                                                                        |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                            |
-| uploaded Date              | 05/24/2020                                                                |
-| MindSpore Version          | 1.0.0                                                                     |
+| uploaded Date              | 06/21/2021                                                                |
+| MindSpore Version          | 1.2.1                                                                     |
 | Dataset                    | News Crawl 2007-2017 English monolingual corpus, Gigaword corpus, Cornell Movie Dialog corpus |
 | Training Parameters        | Epoch=50, steps=XXX, batch_size=192, lr=1e-4                              |
 | Optimizer                  | Adam                                                                      |
@@ -713,8 +714,8 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 |:---------------------------|:-----------------------------------------------------------|
 | Model Version              | V1                                                         |
 | Resource                   | Ascend 910; OS Euler2.8                                                 |
-| uploaded Date              | 05/24/2020                                                 |
-| MindSpore Version          | 1.0.0                                                      |
+| uploaded Date              | 06/21/2021                                                 |
+| MindSpore Version          | 1.2.1                                                      |
 | Dataset                    | Gigaword corpus, Cornell Movie Dialog corpus               |
 | batch_size                 | ---                                                        |
 | outputs                    | Sentence and probability                                   |

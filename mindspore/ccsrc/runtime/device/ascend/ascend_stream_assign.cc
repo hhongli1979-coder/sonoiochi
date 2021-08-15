@@ -234,7 +234,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     SubModuleId module = SubModuleId::SM_SESSION;
     std::string name = "assign_stream." + std::to_string(graph_ptr->graph_id());
     const std::vector<CNodePtr> &exec_order = graph_ptr->execution_order();
-    mindspore::RDR::RecordStreamExecOrder(module, name, exec_order);
+    (void)mindspore::RDR::RecordStreamExecOrder(module, name, exec_order);
 #endif
     graph_ptr->PrintGraphExecuteOrder();
 
@@ -1389,7 +1389,6 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   }
 
   vector<CNodePtr> final_inputs;
-  const uint32_t max = 0;
   CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {
@@ -1400,9 +1399,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
         final_inputs.emplace_back(item.second.first);
       }
     } else {
-      if (item.second.second > max) {
-        max_common_cnode = item.second.first;
-      }
+      max_common_cnode = item.second.first;
     }
   }
 
@@ -1632,33 +1629,58 @@ void AscendStreamAssign::InsertEventForIndependentParallel(const NotNull<KernelG
   auto cnode_ptr_list = graph_ptr->execution_order();
   vector<CNodePtr> cnodes = cnode_ptr_list;
   uint32_t cur_event_id = resource_manager.ApplyNewEvent();
+  std::map<CNodePtr, CNodePtr> cnode_send_map;
+  std::map<CNodePtr, std::vector<CNodePtr>> cnode_recv_map;
   auto it = cnodes.begin();
   while (it != cnodes.end()) {
     MS_EXCEPTION_IF_NULL(*it);
     if (AnfAlgo::IsIndependentNode(*it)) {
       MS_LOG(DEBUG) << "Deal independent op[" << (*it)->DebugString() << "]";
       CNodePtr send_cnode_ptr = CreateSendApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId(*it));
-      it = cnodes.insert(it + 1, send_cnode_ptr);
 
-      auto target = FindTargetOp(it, cnodes.end(), *(it - 1), false);
+      auto target = FindTargetOp(it + 1, cnodes.end(), *it, false);
       if (target == cnodes.end()) {
-        MS_LOG(DEBUG) << "Independent node[" << (*(it - 1))->fullname_with_scope()
+        MS_LOG(DEBUG) << "Independent node[" << (*it)->fullname_with_scope()
                       << "] can't find target for insert recv op, no insert send/recv";
-        it = cnodes.erase(it);
+        it++;
         continue;
       }
 
       // deal recv op
       uint32_t stream_id = AnfAlgo::GetStreamId(*target);
       CNodePtr recv_cnode_ptr = CreateRecvApplyKernel(graph_ptr, cur_event_id, stream_id);
-      (void)cnodes.insert(target, recv_cnode_ptr);
+
+      cnode_send_map.insert(std::make_pair(*it, send_cnode_ptr));
+      auto result = cnode_recv_map.find(*target);
+      if (result == cnode_recv_map.end()) {
+        std::vector<CNodePtr> recv_cnodes = {recv_cnode_ptr};
+        cnode_recv_map.insert(std::make_pair(*target, recv_cnodes));
+      } else {
+        result->second.push_back(recv_cnode_ptr);
+      }
       cur_event_id = resource_manager.ApplyNewEvent();
     }
     ++it;
   }
   // one event allocated additional, should delete
   resource_manager.DeleteEvent();
-  graph_ptr->set_execution_order(cnodes);
+
+  std::vector<CNodePtr> new_cnodes;
+  for (const auto &cnode : cnodes) {
+    auto result_recv = cnode_recv_map.find(cnode);
+    if (result_recv != cnode_recv_map.end()) {
+      for (const auto &recv : result_recv->second) {
+        new_cnodes.push_back(recv);
+      }
+    }
+    new_cnodes.push_back(cnode);
+    auto result_send = cnode_send_map.find(cnode);
+    if (result_send != cnode_send_map.end()) {
+      new_cnodes.push_back(result_send->second);
+    }
+  }
+
+  graph_ptr->set_execution_order(new_cnodes);
   MS_LOG(INFO) << "After independent parallel, total event nums:" << resource_manager.get_cur_event_num();
   MS_LOG(INFO) << "End";
 }
@@ -1970,6 +1992,28 @@ CNodePtr AscendStreamAssign::CreateRecvApplyKernel(const NotNull<KernelGraphPtr>
   return recv_node_ptr;
 }
 
+bool AscendStreamAssign::IsNopNodeTarget(const AnfNodePtr &nop_node, const CNodePtr &target_node,
+                                         const CNodePtr &cur_node, bool exclude_hcom) {
+  MS_EXCEPTION_IF_NULL(nop_node);
+  auto cnode = nop_node->cast<CNodePtr>();
+  auto new_inputs = cnode->inputs();
+  for (size_t i = 1; i < new_inputs.size(); i++) {
+    if (opt::IsNopNode(new_inputs[i])) {
+      if (IsNopNodeTarget(new_inputs[i], target_node, cur_node, exclude_hcom)) {
+        return true;
+      }
+    } else {
+      auto new_real_input = AnfAlgo::VisitKernel(new_inputs[i], 0);
+      if (target_node == new_real_input.first) {
+        if (!(exclude_hcom && IsHcom(cur_node))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 vector<CNodePtr>::iterator AscendStreamAssign::FindTargetOp(vector<CNodePtr>::iterator begin,
                                                             vector<CNodePtr>::iterator end, const CNodePtr &node,
                                                             bool exclude_hcom) {
@@ -1978,18 +2022,8 @@ vector<CNodePtr>::iterator AscendStreamAssign::FindTargetOp(vector<CNodePtr>::it
     for (size_t i = 1; i < inputs.size(); i++) {
       auto input = inputs[i];
       if (opt::IsNopNode(input)) {
-        CNodePtr cnode = input->cast<CNodePtr>();
-        auto new_inputs = cnode->inputs();
-        for (size_t j = 1; j < new_inputs.size(); j++) {
-          auto new_real_input = AnfAlgo::VisitKernel(new_inputs[j], 0);
-          // find target node except hcom op. insert event for hcom in:InsertEventHcomDependCommonBak function
-          // only insert one time
-          if (node == new_real_input.first) {
-            if (!(exclude_hcom && IsHcom(*begin))) {
-              MS_LOG(DEBUG) << "Nop node find target op[" << (*begin)->DebugString() << "]";
-              return begin;
-            }
-          }
+        if (IsNopNodeTarget(input, node, *begin, exclude_hcom)) {
+          return begin;
         }
       } else {
         auto real_input = AnfAlgo::VisitKernel(input, 0);

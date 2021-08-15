@@ -17,8 +17,8 @@
 #include "nnacl/infer/argmin_max_infer.h"
 #include "nnacl/infer/infer_register.h"
 
-int ArgMinMaxInferShape(const TensorC *const *inputs, const size_t inputs_size, TensorC **outputs,
-                        const size_t outputs_size, OpParameter *parameter) {
+int ArgMinMaxInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+                        OpParameter *parameter) {
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
@@ -56,13 +56,16 @@ int ArgMinMaxInferShape(const TensorC *const *inputs, const size_t inputs_size, 
   int output_shape[MAX_SHAPE_SIZE] = {0};
   size_t output_shape_size = 0;
   ShapeSet(output_shape, &output_shape_size, input->shape_, input->shape_size_);
-  size_t input_shape_size = input->shape_size_;
-  int axis = param->axis_ < 0 ? param->axis_ + (int)input_shape_size : param->axis_;
+  int input_shape_size = (int)input->shape_size_;
+  int axis = param->axis_ < 0 ? param->axis_ + input_shape_size : param->axis_;
   if (axis >= input_shape_size || axis < 0) {
     return NNACL_PARAM_INVALID;
   }
   if (param->topk_ == 1 && !param->keep_dims_) {
-    ShapeErase(output_shape, &output_shape_size, axis);
+    int erase_ret = ShapeErase(output_shape, &output_shape_size, axis);
+    if (erase_ret != NNACL_OK) {
+      return NNACL_ERR;
+    }
   } else {
     output_shape[axis] = param->topk_;
   }

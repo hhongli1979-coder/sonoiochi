@@ -109,7 +109,7 @@ bool SetNodedefProto(const std::shared_ptr<KernelNodeInfo> &op_info,
 
 bool AscendPsCache::InitDevice(uint32_t device_id, const void *context) {
   MS_ERROR_IF_NULL(context);
-  auto ret = rtSetDevice(device_id);
+  auto ret = rtSetDevice(UintToInt(device_id));
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtSetDevice, ret[" << ret << "]";
     return false;
@@ -148,6 +148,7 @@ bool AscendPsCache::MallocConstantMemory(size_t cache_vocab_size) {
 
 bool AscendPsCache::RecordEvent() {
   event_.reset(new rtEvent_t());
+  MS_ERROR_IF_NULL_W_RET_VAL(event_, false);
   auto ret = rtEventCreate(&(*event_));
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Create event failed";
@@ -162,6 +163,7 @@ bool AscendPsCache::RecordEvent() {
 }
 
 bool AscendPsCache::SynchronizeEvent() {
+  MS_ERROR_IF_NULL_W_RET_VAL(event_, false);
   auto ret = rtEventSynchronize(*event_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "tEventSynchronize failed";
@@ -176,6 +178,7 @@ bool AscendPsCache::SynchronizeEvent() {
 }
 
 bool AscendPsCache::SynchronizeStream() {
+  MS_ERROR_IF_NULL_W_RET_VAL(stream_, false);
   auto ret = rtStreamSynchronize(stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "rtStreamSynchronize failed";
@@ -227,16 +230,17 @@ bool AscendPsCache::HashSwapOut(void *hash_table_addr, void *swap_out_value_addr
   std::vector<TypeId> output_type = {TypeId::kNumberTypeFloat32};
   auto op_info =
     std::make_shared<KernelNodeInfo>(kEmbeddingLookupOpName, input_shape, input_type, output_shape, output_type);
+  MS_ERROR_IF_NULL_W_RET_VAL(op_info, false);
   RETURN_IF_FALSE(SetNodedefProto(op_info, hash_swap_out_mod));
 
   AddressPtrList kernel_inputs;
   AddressPtrList kernel_outputs = {
     std::make_shared<Address>(swap_out_value_addr, swap_out_size * embedding_size * sizeof(float))};
   AddressPtrList kernel_workspaces;
-  kernel_inputs.emplace_back(
+  (void)kernel_inputs.emplace_back(
     std::make_shared<Address>(hash_table_addr, cache_vocab_size * embedding_size * sizeof(float)));
-  kernel_inputs.emplace_back(std::make_shared<Address>(swap_out_index_addr, swap_out_size * sizeof(int)));
-  kernel_inputs.emplace_back(std::make_shared<Address>(offset_addr_, sizeof(int)));
+  (void)kernel_inputs.emplace_back(std::make_shared<Address>(swap_out_index_addr, swap_out_size * sizeof(int)));
+  (void)kernel_inputs.emplace_back(std::make_shared<Address>(offset_addr_, sizeof(int)));
   auto ret = hash_swap_out_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
   if (!ret) {
     MS_LOG(ERROR) << "Hash swap out launch failed.";
@@ -267,19 +271,20 @@ bool AscendPsCache::HashSwapIn(void *hash_table_addr, void *swap_in_value_addr, 
   std::vector<TypeId> output_type = {TypeId::kNumberTypeInt32};
   auto op_info =
     std::make_shared<KernelNodeInfo>(kernel::kUpdateCache, input_shape, input_type, output_shape, output_type);
+  MS_ERROR_IF_NULL_W_RET_VAL(op_info, false);
   SetNodedefProto(op_info, hash_swap_in_mod);
 
   AddressPtrList kernel_inputs;
   AddressPtrList kernel_outputs;
   AddressPtrList kernel_workspaces;
-  kernel_inputs.emplace_back(
+  (void)kernel_inputs.emplace_back(
     std::make_shared<Address>(hash_table_addr, cache_vocab_size * embedding_size * sizeof(float)));
-  kernel_inputs.emplace_back(std::make_shared<Address>(swap_in_index_addr, swap_in_size * sizeof(int)));
-  kernel_inputs.emplace_back(
+  (void)kernel_inputs.emplace_back(std::make_shared<Address>(swap_in_index_addr, swap_in_size * sizeof(int)));
+  (void)kernel_inputs.emplace_back(
     std::make_shared<Address>(swap_in_value_addr, swap_in_size * embedding_size * sizeof(float)));
-  kernel_inputs.emplace_back(std::make_shared<Address>(cache_vocab_size_addr_, sizeof(int)));
+  (void)kernel_inputs.emplace_back(std::make_shared<Address>(cache_vocab_size_addr_, sizeof(int)));
   // The output of updateCache kernel is required but not useful, so any address can be assigned.
-  kernel_outputs.emplace_back(std::make_shared<Address>(offset_addr_, sizeof(int)));
+  (void)kernel_outputs.emplace_back(std::make_shared<Address>(offset_addr_, sizeof(int)));
   auto ret = hash_swap_in_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
   if (!ret) {
     MS_LOG(ERROR) << "Hash swap in launch failed.";

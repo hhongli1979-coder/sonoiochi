@@ -115,13 +115,13 @@ class _TrainFreezeCell(Cell):
 
     Args:
         net (Cell): The training network.
-        sens (Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
+        sens (numbers.Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
         grad (tuple(tensor)): The gradients of network parameters and inputs.
         grad_reducer (Cell): Constructs a gradient reducer Cell, which applies communication and average operations on
     single-process gradient values.
         use_grad_accumulation (Bool): Whether use grad accumulation.
         optimizer (Union[Cell]): Optimizer for updating the weights.
-        max_accumulation_step (Number): Max grad accumulation steps. Default: 1.0
+        max_accumulation_step (numbers.Number): Max grad accumulation steps. Default: 1.0
 
     Supported Platforms:
         ``Ascend``
@@ -161,7 +161,7 @@ class GradientFreeze:
         param_groups (Union[Tuple, List]): Groups of parameters for gradients freezing training.
         freeze_type (Int): Strategy of gradients freezing training.
         freeze_p (FLoat): probability of gradients freezing training.
-        total_steps (Number): Steps of the whole training.
+        total_steps (numbers.Number): Steps of the whole training.
 
     Examples:
         >>> gradient_freeze_class = acc.GradientFreeze(10, 1, 0.5, 2000)
@@ -235,12 +235,14 @@ class GradientFreeze:
         train_para_groups = self.split_parameters_groups(
             network, self._param_groups)
         for i in range(self._param_groups):
-            train_para_groups[i] = self._param_processer.generate_group_params(train_para_groups[i])
+            train_para_groups[i] = self._param_processer.generate_group_params(train_para_groups[i],
+                                                                               optimizer.init_params['params'])
         train_strategy = self.generate_freeze_index_sequence(
             self._param_groups, self._freeze_type, self._freeze_p, self._total_steps)
         optimizer = FreezeOpt(optimizer, train_para_groups, train_strategy)
 
         return network, optimizer
+
 
 def freeze_cell(reducer_flag, network, optimizer, sens, grad, use_grad_accumulation, mean=None, degree=None,
                 max_accumulation_step=1):
@@ -248,7 +250,7 @@ def freeze_cell(reducer_flag, network, optimizer, sens, grad, use_grad_accumulat
     if reducer_flag:
         param_processer = ParameterProcess()
         grad_reducers = (DistributedGradReducer(param_processer.assign_parameter_group(opt.parameters),
-                                                mean, degree, param_fusion=True) for opt in optimizer.opts)
+                                                mean, degree) for opt in optimizer.opts)
         freeze_nets = tuple(_TrainFreezeCell(network, sens, grad, reducer,
                                              use_grad_accumulation, opt, max_accumulation_step)
                             for reducer, opt in zip(grad_reducers, optimizer.opts))

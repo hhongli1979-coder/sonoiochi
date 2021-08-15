@@ -23,24 +23,25 @@
 #include "src/runtime/kernel/arm/fp32/activation_fp32.h"
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_GLU;
 
 namespace mindspore::kernel {
+const int kGluBranchNum = 2;
 int GluCPUKernel::MallocTmpBuffer() {
   FreeTmpBuffer();
   auto in_tensor = in_tensors_.front();
   for (int i = 0; i < kSplitNum; i++) {
-    split_ptr_[i] = reinterpret_cast<int8_t *>(context_->allocator->Malloc(in_tensor->Size() / kSplitNum));
+    split_ptr_[i] = reinterpret_cast<int8_t *>(ms_context_->allocator->Malloc(in_tensor->Size() / kSplitNum));
     if (split_ptr_[i] == nullptr) {
       MS_LOG(ERROR) << "GluCPUKernel malloc split ptr failed.";
       return RET_ERROR;
     }
   }
-  sigmoid_ptr_ = reinterpret_cast<int8_t *>(context_->allocator->Malloc(in_tensor->Size() / kSplitNum));
+  sigmoid_ptr_ = reinterpret_cast<int8_t *>(ms_context_->allocator->Malloc(in_tensor->Size() / kSplitNum));
   if (sigmoid_ptr_ == nullptr) {
     MS_LOG(ERROR) << "GluCPUKernel malloc sigmoid ptr failed.";
     return RET_ERROR;
@@ -51,12 +52,12 @@ int GluCPUKernel::MallocTmpBuffer() {
 void GluCPUKernel::FreeTmpBuffer() {
   for (int i = 0; i < kSplitNum; i++) {
     if (split_ptr_.at(i) != nullptr) {
-      context_->allocator->Free(split_ptr_.at(i));
+      ms_context_->allocator->Free(split_ptr_.at(i));
       split_ptr_.at(i) = nullptr;
     }
   }
   if (sigmoid_ptr_ != nullptr) {
-    context_->allocator->Free(sigmoid_ptr_);
+    ms_context_->allocator->Free(sigmoid_ptr_);
     sigmoid_ptr_ = nullptr;
   }
 }
@@ -115,7 +116,7 @@ int GluCPUKernel::Split(int task_id) {
 int GluCPUKernel::Sigmoid(int task_id) {
   auto input_addr = reinterpret_cast<float *>(split_ptr_.at(1));
   auto output_addr = reinterpret_cast<float *>(sigmoid_ptr_);
-  auto length = in_tensors_.at(0)->ElementsNum() / 2;
+  auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
 
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   int count = MSMIN(stride, length - stride * task_id);
@@ -129,7 +130,7 @@ int GluCPUKernel::Mul(int task_id) {
   auto input_addr0 = reinterpret_cast<float *>(split_ptr_.at(0));
   auto input_addr1 = reinterpret_cast<float *>(sigmoid_ptr_);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
-  auto length = in_tensors_.at(0)->ElementsNum() / 2;
+  auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
 
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   int count = MSMIN(stride, length - stride * task_id);
@@ -162,21 +163,21 @@ int GluCPUKernel::Run() {
     return ret;
   }
 
-  ret = ParallelLaunch(this->context_, SplitRun, this, usable_thread_num_);
+  ret = ParallelLaunch(this->ms_context_, SplitRun, this, usable_thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "split error error_code[" << ret << "]";
     FreeTmpBuffer();
     return ret;
   }
 
-  ret = ParallelLaunch(this->context_, SigmoidRun, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, SigmoidRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "sigmoid error error_code[" << ret << "]";
     FreeTmpBuffer();
     return ret;
   }
 
-  ret = ParallelLaunch(this->context_, MulRun, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(this->ms_context_, MulRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "mul error error_code[" << ret << "]";
     FreeTmpBuffer();

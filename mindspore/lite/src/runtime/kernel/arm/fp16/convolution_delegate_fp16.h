@@ -22,8 +22,8 @@
 #include "nnacl/conv_parameter.h"
 #include "nnacl/op_base.h"
 
-#define WEIGHT_NEED_FREE 0b01
-#define BIAS_NEED_FREE 0b10
+#define WEIGHT_NEED_FREE 0001
+#define BIAS_NEED_FREE 0010
 
 namespace mindspore::kernel {
 class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
@@ -39,7 +39,7 @@ class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
       fp16_conv_kernel_ = nullptr;
     }
   }
-  void *CopyData(lite::Tensor *tensor);
+  void *CopyData(const lite::Tensor *tensor);
   void FreeCopiedData();
   int Init() override;
   int ReSize() override;
@@ -60,7 +60,7 @@ class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
     return fp16_conv_kernel_->SetTrainable(trainable);
   }
 
-  void set_in_tensor(lite::Tensor *in_tensor, int index) override {
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
     MS_ASSERT(index < in_tensors_.size());
     this->in_tensors_[index] = in_tensor;
     if (fp16_conv_kernel_ != nullptr) {
@@ -68,7 +68,7 @@ class ConvolutionDelegateFP16CPUKernel : public InnerKernel {
     }
   }
 
-  void set_out_tensor(lite::Tensor *out_tensor, int index) override {
+  void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     MS_ASSERT(index < out_tensors_.size());
     this->out_tensors_[index] = out_tensor;
     if (fp16_conv_kernel_ != nullptr) {

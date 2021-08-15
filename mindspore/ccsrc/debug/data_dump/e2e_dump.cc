@@ -16,12 +16,13 @@
 
 #include "debug/data_dump/e2e_dump.h"
 
+#include <unistd.h>
 #include <algorithm>
 #include <map>
 #include <vector>
-
 #include "debug/data_dump/dump_json_parser.h"
 #include "common/trans.h"
+#include "debug/anf_ir_utils.h"
 #include "debug/common.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
@@ -67,7 +68,7 @@ void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &d
   const auto &apply_kernels = graph->execution_order();
   for (const auto &node : apply_kernels) {
     MS_EXCEPTION_IF_NULL(node);
-    std::string kernel_name = node->fullname_with_scope();
+    std::string kernel_name = GetKernelNodeName(node);
     if (!dump_json_parser.NeedDump(kernel_name)) {
       continue;
     }
@@ -83,7 +84,7 @@ void E2eDump::DumpOutputSingleNode(const CNodePtr &node, const std::string &dump
   }
   bool trans_flag = dump_json_parser.trans_flag();
   MS_EXCEPTION_IF_NULL(node);
-  std::string kernel_name = node->fullname_with_scope();
+  std::string kernel_name = GetKernelNodeName(node);
   if (!dump_json_parser.NeedDump(kernel_name)) {
     return;
   }
@@ -115,7 +116,7 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output." +
                             std::to_string(j);
     if (IsDeviceTargetGPU()) {
-      DumpGPUMemToFile(file_path, node->fullname_with_scope(), *addr, int_shapes, type, device_type, trans_flag, j,
+      DumpGPUMemToFile(file_path, GetKernelNodeName(node), *addr, int_shapes, type, device_type, trans_flag, j,
                        debugger);
     } else {
       DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -134,7 +135,7 @@ void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &du
   const auto &apply_kernels = graph->execution_order();
   for (const auto &node : apply_kernels) {
     MS_EXCEPTION_IF_NULL(node);
-    std::string kernel_name = node->fullname_with_scope();
+    std::string kernel_name = GetKernelNodeName(node);
     if (!dump_json_parser.NeedDump(kernel_name)) {
       continue;
     }
@@ -150,7 +151,7 @@ void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_
   }
   bool trans_flag = dump_json_parser.trans_flag();
   MS_EXCEPTION_IF_NULL(node);
-  std::string kernel_name = node->fullname_with_scope();
+  std::string kernel_name = GetKernelNodeName(node);
   if (!dump_json_parser.NeedDump(kernel_name)) {
     return;
   }
@@ -177,11 +178,11 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     size_t slot;
     if (IsDeviceTargetGPU()) {
       auto input_kernel = node->input(j + 1);
-      std::string input_kernel_name = input_kernel->fullname_with_scope();
+      std::string input_kernel_name = GetKernelNodeName(input_kernel);
       tensor_name = input_kernel_name;
       slot = 0;
     } else {
-      tensor_name = node->fullname_with_scope();
+      tensor_name = GetKernelNodeName(node);
       slot = j;
     }
     ShapeVector int_shapes;
@@ -210,7 +211,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   if ((!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) || IsValueNode<StringImm>(anf_node)) {
     return;
   }
-  std::string node_name = anf_node->fullname_with_scope();
+  std::string node_name = GetKernelNodeName(anf_node);
   std::string dump_name = node_name;
   if (anf_node->isa<ValueNode>()) {
     auto iter = const_map->find(node_name);
@@ -218,11 +219,6 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       return;
     }
     dump_name = std::string("cst") + std::to_string(iter->second);
-  }
-
-  // Some parameter nodes have no name. Take the whole string value as the name when dumpping if it's missing.
-  if (dump_name.empty()) {
-    dump_name = anf_node->ToString();
   }
 
   if (!dump_json_parser.NeedDump(node_name)) {
@@ -310,24 +306,10 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph, uint32_t rank_id) {
       MS_LOG(EXCEPTION) << "Failed at CreateNotExistDirs for " << root_cur_iter_dump_path;
       return;
     }
-
-    // test if cur_iter_dump_path dir already exists
-    std::string command = "test -d " + cur_iter_dump_path;
-    MS_LOG(INFO) << "test command: " << command;
-    if (system(command.c_str())) {
-      // create symlink to active dump dir for the iteration in final dump dir
-      command = "ln -fs " + zero_dir_dump_path + " " + cur_iter_dump_path;
-      MS_LOG(INFO) << "ln command: " << command;
-      if (system(command.c_str())) {
-        MS_LOG(EXCEPTION) << "did not create symlink to active dump dir for the iteration in final dump dir.";
-      }
-    } else {
-      MS_LOG(INFO) << "final dump dir already exists";
-    }
   }
 }
 
-bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger) {
+void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
@@ -357,13 +339,6 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
     MS_LOG(INFO) << "cur_iter_dump_path: " << cur_iter_dump_path;
 
     if (dump_json_parser.IsDumpIter(current_iter)) {
-      // remove symlink to active dump dir
-      std::string command = "rm -f " + cur_iter_dump_path;
-      MS_LOG(INFO) << "rm command: " << command;
-      if (system(command.c_str())) {
-        MS_LOG(WARNING) << "did not remove symlink to active dump dir, likely an actual dir";
-      }
-
       // create actual dir for iteration in final dump dir
       bool status = Common::CreateNotExistDirs(cur_iter_dump_path);
       if (!status) {
@@ -372,14 +347,14 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
 
       // test if zero_dir_dump_path exists (may not if there was
       // no data dumped, for example for an overflow dump)
-      command = "test -d " + zero_dir_dump_path;
-      MS_LOG(INFO) << "test command: " << command;
-      if (!system(command.c_str())) {
+      MS_LOG(INFO) << "Check " << zero_dir_dump_path << " exists.";
+      bool dir_exists = DumpDirExists(zero_dir_dump_path);
+      if (dir_exists) {
         // move contents from active dump dir to final dump dir
-        command = "mv " + zero_dir_dump_path + "/* " + cur_iter_dump_path + "/.";
-        MS_LOG(INFO) << "mv command: " << command;
-        if (system(command.c_str())) {
-          MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
+        MS_LOG(INFO) << "Move contents from " << zero_dir_dump_path << " to " << cur_iter_dump_path;
+        bool move_files = MoveDumpFiles(zero_dir_dump_path, cur_iter_dump_path);
+        if (!move_files) {
+          MS_LOG(INFO) << "Issue with moving contents.";
         }
       } else {
         MS_LOG(INFO) << "active dump dir, not created yet";
@@ -387,13 +362,13 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
     } else {
       // test if zero_dir_dump_path exists (may not if there was
       // no data dumped, for example for an overflow dump)
-      std::string command = "test -d " + zero_dir_dump_path;
-      MS_LOG(INFO) << "test command: " << command;
-      if (!system(command.c_str())) {
+      MS_LOG(INFO) << "Check " << zero_dir_dump_path << " exists.";
+      bool dir_exists = DumpDirExists(zero_dir_dump_path);
+      if (dir_exists) {
         // delete contents from active dump dir
-        command = "rm -f " + zero_dir_dump_path + "/*";
-        MS_LOG(INFO) << "rm command: " << command;
-        if (system(command.c_str())) {
+        MS_LOG(INFO) << "Delete contents from active dump dir " << zero_dir_dump_path;
+        bool delete_contents = DeleteDirContents(zero_dir_dump_path);
+        if (!delete_contents) {
           MS_LOG(EXCEPTION) << "Ascend runtime has changed the dump dir structure!!!";
         }
       } else {
@@ -404,7 +379,11 @@ bool E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
     success = true;
   }
 
-  return success;
+  if (success) {
+    MS_LOG(DEBUG) << "Dump Data completed!";
+  } else {
+    MS_LOG(DEBUG) << "Dump has not occurred!";
+  }
 }
 
 bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id, const Debugger *debugger) {
@@ -443,5 +422,58 @@ bool E2eDump::isDatasetGraph(const session::KernelGraph *graph) {
     }
   }
   return false;
+}
+bool E2eDump::DumpDirExists(const std::string &dump_path) {
+  DIR *dir = opendir(dump_path.c_str());
+  if (dir) {
+    MS_LOG(INFO) << "Dump dir " << dump_path << " exists";
+    closedir(dir);
+    return true;
+  }
+  return false;
+}
+
+bool E2eDump::MoveDumpFiles(const std::string &first_dir, const std::string &second_dir) {
+  DIR *d_handle = opendir(first_dir.c_str());
+  struct dirent *next_file;
+
+  while ((next_file = readdir(d_handle)) != NULL) {
+    if (next_file->d_type != DT_REG) {
+      continue;
+    }
+    // build the path for each file in the folder
+    std::string file_name = next_file->d_name;
+    std::string old_file_path = first_dir + "/" + file_name;
+    std::string new_file_path = second_dir + "/" + file_name;
+    if (rename(old_file_path.c_str(), new_file_path.c_str()) != 0) {
+      closedir(d_handle);
+      return false;
+    }
+  }
+
+  closedir(d_handle);
+  return true;
+}
+
+bool E2eDump::DeleteDirContents(const std::string &dir_path) {
+  DIR *d_handle = opendir(dir_path.c_str());
+  struct dirent *next_file;
+
+  while ((next_file = readdir(d_handle)) != NULL) {
+    if (next_file->d_type != DT_REG) {
+      continue;
+    }
+    // build the path for each file in the folder
+    std::string file_name = next_file->d_name;
+    std::string file_path = dir_path + "/" + file_name;
+    int res = remove(file_path.c_str());
+    if (res != 0) {
+      // Could not remove the file
+      closedir(d_handle);
+      return false;
+    }
+  }
+  closedir(d_handle);
+  return true;
 }
 }  // namespace mindspore

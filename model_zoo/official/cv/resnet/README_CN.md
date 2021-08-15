@@ -2,7 +2,10 @@
 
 <!-- TOC -->
 
-- [ResNet描述](#ResNet描述)
+- [目录](#目录)
+- [ResNet描述](#resnet描述)
+    - [概述](#概述)
+    - [论文](#论文)
 - [模型架构](#模型架构)
 - [数据集](#数据集)
 - [特性](#特性)
@@ -13,16 +16,33 @@
     - [脚本及样例代码](#脚本及样例代码)
     - [脚本参数](#脚本参数)
     - [训练过程](#训练过程)
+        - [用法](#用法)
+            - [Ascend处理器环境运行](#ascend处理器环境运行)
+            - [GPU处理器环境运行](#gpu处理器环境运行)
+            - [运行参数服务器模式训练](#运行参数服务器模式训练)
+            - [训练时推理](#训练时推理)
+        - [结果](#结果)
     - [评估过程](#评估过程)
+        - [用法](#用法-1)
+            - [Ascend处理器环境运行](#ascend处理器环境运行-1)
+            - [GPU处理器环境运行](#gpu处理器环境运行-1)
+        - [结果](#结果-1)
     - [推理过程](#推理过程)
         - [导出MindIR](#导出mindir)
         - [在Ascend310执行推理](#在ascend310执行推理)
-        - [结果](#结果)
+        - [结果](#结果-2)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [评估性能](#评估性能)
+            - [CIFAR-10上的ResNet18](#cifar-10上的resnet18)
+            - [ImageNet2012上的ResNet18](#imagenet2012上的resnet18)
+            - [CIFAR-10上的ResNet50](#cifar-10上的resnet50)
+            - [ImageNet2012上的ResNet50](#imagenet2012上的resnet50)
+            - [ImageNet2012上的ResNet34](#imagenet2012上的resnet34)
+            - [ImageNet2012上的ResNet101](#imagenet2012上的resnet101)
+            - [ImageNet2012上的SE-ResNet50](#imagenet2012上的se-resnet50)
 - [随机情况说明](#随机情况说明)
-- [ModelZoo主页](#ModelZoo主页)
+- [ModelZoo主页](#modelzoo主页)
 
 <!-- /TOC -->
 
@@ -83,7 +103,7 @@ ResNet的总体网络架构如下：
 
 ## 混合精度
 
-采用[混合精度](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
+采用[混合精度](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_mixed_precision.html)的训练方法使用支持单精度和半精度数据来提高深度学习神经网络的训练速度，同时保持单精度训练所能达到的网络精度。混合精度训练提高计算速度、减少内存使用的同时，支持在特定硬件上训练更大的模型或实现更大批次的训练。
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
 # 环境要求
@@ -93,8 +113,8 @@ ResNet的总体网络架构如下：
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
-    - [MindSpore教程](https://www.mindspore.cn/tutorial/training/zh-CN/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/zh-CN/master/index.html)
+    - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
 # 快速入门
 
@@ -168,6 +188,19 @@ bash run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]  [CONFIG_PATH]
 .
 └──resnet
   ├── README.md
+  ├── config                              # 参数配置
+    ├── resnet18_cifar10_config.yaml
+    ├── resnet18_cifar10_config_gpu.yaml
+    ├── resnet18_imagenet2012_config.yaml
+    ├── resnet18_imagenet2012_config_gpu.yaml
+    ├── resnet34_imagenet2012_config.yaml
+    ├── resnet50_cifar10_config.yaml
+    ├── resnet50_imagenet2012_Acc_config.yaml     # 高性能版本：性能提高超过10%而精度下降少于1%
+    ├── resnet50_imagenet2012_Ascend_Thor_config.yaml
+    ├── resnet50_imagenet2012_config.yaml
+    ├── resnet50_imagenet2012_GPU_Thor_config.yaml
+    ├── resnet101_imagenet2012_config.yaml
+    ├── se-resnet50_imagenet2012_config.yaml
   ├── scripts
     ├── run_distribute_train.sh            # 启动Ascend分布式训练（8卡）
     ├── run_parameter_server_train.sh      # 启动Ascend参数服务器训练(8卡)
@@ -189,16 +222,6 @@ bash run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]  [CONFIG_PATH]
        ├── device_adapter.py               # 设备配置
        ├── local_adapter.py                # 本地设备配置
        └── moxing_adapter.py               # modelarts设备配置
-  ├── resnet18_cifar10_config.yaml         # 参数配置
-  ├── resnet18_imagenet2012_config.yaml    # 参数配置
-  ├── resnet34_imagenet2012_config.yaml    # 参数配置
-  ├── resnet50_cifar10_config.yaml         # 参数配置
-  ├── resnet50_imagenet2012_Ascend_config.yaml # 参数配置
-  ├── resnet50_imagenet2012_config.yaml    # 参数配置
-  ├── resnet50_imagenet2012_GPU_config.yaml # 参数配置
-  ├── resnet101_imagenet2012_config.yaml   # 参数配置
-  ├── se-resnet50_imagenet2012_config.yaml # 参数配置
-  ├── eval.py                              # 评估网络
   ├── eval.py                              # 评估网络
   └── train.py                             # 训练网络
 ```
@@ -653,42 +676,42 @@ Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
 
 #### CIFAR-10上的ResNet18
 
-| 参数                 | Ascend 910                                                   |
-| -------------------------- | -------------------------------------- |
-| 模型版本              | ResNet18                                                |
-| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  |
-| 上传日期              | 2021-02-25                          |
-| MindSpore版本          | 1.1.1-alpha                                                       |
-| 数据集                    | CIFAR-10                                                    |
-| 训练参数        | epoch=90, steps per epoch=195, batch_size = 32             |
-| 优化器                  | Momentum                                                         |
-| 损失函数              | Softmax交叉熵                                       |
-| 输出                    | 概率                                                 |
-| 损失                       | 0.0002519517                                                   |
-| 速度                      | 13毫秒/步（8卡）                     |
-| 总时长                 | 4分钟                          |
-| 参数(M)             | 11.2                                                         |
+| 参数                 | Ascend 910                                                   | GPU |
+| -------------------------- | -------------------------------------- | -------------------------------------- |
+| 模型版本              | ResNet18                                                | ResNet18 |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  | PCIE V100-32G        |
+| 上传日期              | 2021-02-25                          | 2021-07-23     |
+| MindSpore版本          | 1.1.1                                                       | 1.3.0                |
+| 数据集                    | CIFAR-10                                                    | CIFAR-10           |
+| 训练参数        | epoch=90, steps per epoch=195, batch_size = 32             | epoch=90, steps per epoch=195, batch_size = 32  |
+| 优化器                  | Momentum                                                         | Momentum|
+| 损失函数              | Softmax交叉熵                                       | Softmax交叉熵 |
+| 输出                    | 概率                                                 | 概率 |
+| 损失                       | 0.0002519517                                                   | 0.0015517382    |
+| 速度                      | 13毫秒/步（8卡）                     | 29毫秒/步（8卡）       |
+| 总时长                 | 4分钟                          | 11分钟       |
+| 参数(M)             | 11.2                                                         | 11.2                         |
 | 微调检查点 | 86（.ckpt文件）                                         |
 | 脚本                    | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) |
 
 #### ImageNet2012上的ResNet18
 
-| 参数                 | Ascend 910                                                   |
-| -------------------------- | -------------------------------------- |
-| 模型版本              | ResNet18                                               |
-| 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
-| 上传日期              | 2020-04-01  ;                        |
-| MindSpore版本          | 1.1.1-alpha                                                       |
-| 数据集                    | ImageNet2012                                                    |
-| 训练参数        | epoch=90, steps per epoch=626, batch_size = 256             |
-| 优化器                  | Momentum                                                         |
-| 损失函数              | Softmax交叉熵                                       |
-| 输出                    | 概率                                                 |
-| 损失                       | 2.15702                                                       |
-| 速度                      | 110毫秒/步（8卡） (可能需要在datasetpy中增加set_numa_enbale绑核操作)                    |
-| 总时长                 | 110分钟                          |
-| 参数(M)             | 11.7                                                         |
-| 微调检查点| 90M（.ckpt文件）                                         |
+| 参数                 | Ascend 910                                                   | GPU |
+| -------------------------- | -------------------------------------- | -------------------------------------- |
+| 模型版本              | ResNet18                                               | RESNET18 |
+| 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |  PCIE V100-32G        |
+| 上传日期              | 2020-04-01  ;                        | 2021-07-23 |
+| MindSpore版本          | 1.1.1                                                       | 1.3.0 |
+| 数据集                    | ImageNet2012                                                    | ImageNet2012           |
+| 训练参数        | epoch=90, steps per epoch=626, batch_size = 256             |  epoch=90, steps per epoch=625, batch_size = 256  |
+| 优化器                  | Momentum                                                         |  Momentum|
+| 损失函数              | Softmax交叉熵                                       | Softmax交叉熵 |
+| 输出                    | 概率                                                 |  概率 |
+| 损失                       | 2.15702                                                       | 2.168664 |
+| 速度                      | 110毫秒/步（8卡） (可能需要在datasetpy中增加set_numa_enbale绑核操作)                    | 107毫秒/步（8卡） |
+| 总时长                 | 110分钟                          | 130分钟       |
+| 参数(M)             | 11.7                                                         | 11.7 |
+| 微调检查点| 90M（.ckpt文件）                                         |  90M（.ckpt文件） |
 | 脚本                    | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet) |
 
 #### CIFAR-10上的ResNet50
@@ -697,8 +720,8 @@ Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | 模型版本              | ResNet50-v1.5                                                |ResNet50-v1.5|
 | 资源                   |Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  | GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
-| 上传日期              | 2020-04-01                          | 2020-08-01
-| MindSpore版本          | 0.1.0-alpha                                                       |0.6.0-alpha   |
+| 上传日期              | 2021-07-05                          | 2021-07-05
+| MindSpore版本          | 1.3.0                                                       |1.3.0   |
 | 数据集                    | CIFAR-10                                                    | CIFAR-10
 | 训练参数        | epoch=90, steps per epoch=195, batch_size = 32             |epoch=90, steps per epoch=195, batch_size = 32  |
 | 优化器                  | Momentum                                                         |Momentum|
@@ -717,8 +740,8 @@ Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | 模型版本              | ResNet50-v1.5                                                |ResNet50-v1.5|
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |  GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
-| 上传日期              | 2020-04-01  ;                        | 2020-08-01
-| MindSpore版本          | 0.1.0-alpha                                                       |0.6.0-alpha   |
+| 上传日期              | 2021-07-05  ;                        | 2021-07-05
+| MindSpore版本          | 1.3.0                                                       |1.3.0      |
 | 数据集                    | ImageNet2012                                                    | ImageNet2012|
 | 训练参数        | epoch=90, steps per epoch=626, batch_size = 256             |epoch=90, steps per epoch=5004, batch_size = 32  |
 | 优化器                  | Momentum                                                         |Momentum|
@@ -738,7 +761,7 @@ Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
 | 模型版本              | ResNet34                                               |
 | 资源                   |  Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 |
 | 上传日期              | 2021-05-08  ;                        |
-| MindSpore版本          | 1.1.1-alpha                                                       |
+| MindSpore版本          | 1.1.1                                                       |
 | 数据集                    | ImageNet2012                                                    |
 | 训练参数        | epoch=90, steps per epoch=625, batch_size = 256             |
 | 优化器                  | Momentum                                                         |
@@ -757,8 +780,8 @@ Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | 模型版本              | ResNet101                                                |ResNet101|
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  |  GPU(Tesla V100 SXM2)；CPU：2.1GHz，24核；内存：128G
-| 上传日期              | 2020-04-01  ;                        | 2020-08-01
-| MindSpore版本          | 0.1.0-alpha                                                       |0.6.0-alpha   |
+| 上传日期              | 2021-07-05  ;                        | 2021-07-05
+| MindSpore版本          | 1.3.0                                                       |1.3.0         |
 | 数据集                    | ImageNet2012                                                    | ImageNet2012|
 | 训练参数        | epoch=120, steps per epoch=5004, batch_size = 32             |epoch=120, steps per epoch=5004, batch_size = 32  |
 | 优化器                  | Momentum                                                         |Momentum|
@@ -777,8 +800,8 @@ Total data: 50000, top1 accuracy: 0.76844, top5 accuracy: 0.93522.
 | -------------------------- | ------------------------------------------------------------------------ |
 | 模型版本              | SE-ResNet50                                               |
 | 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8  |
-| 上传日期              | 2020-08-16  ；                        |
-| MindSpore版本          | 0.7.0-alpha                                                 |
+| 上传日期              | 2021-07-05  ；                        |
+| MindSpore版本          | 1.3.0                                                 |
 | 数据集                    | ImageNet2012                                                |
 | 训练参数        | epoch=24, steps per epoch=5004, batch_size = 32             |
 | 优化器                  | Momentum                                                    |

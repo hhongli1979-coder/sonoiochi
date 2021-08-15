@@ -46,8 +46,8 @@ class DeviceContext {
   explicit DeviceContext(const DeviceContextKey &device_context_key) : device_context_key_(device_context_key) {}
   virtual ~DeviceContext() = default;
 
-  // Initialize the device context and return success or not.
-  virtual bool Initialize() = 0;
+  // Initialize the device context.
+  virtual void Initialize() = 0;
 
   // Destroy device context and release device resource.
   virtual void Destroy() {}
@@ -65,7 +65,7 @@ class DeviceContext {
   }
 
   // Create concrete device address according different device type.
-  virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+  virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                TypeId type_id) const = 0;
 
   // Get device address type according different device type, such GPU, Ascend.

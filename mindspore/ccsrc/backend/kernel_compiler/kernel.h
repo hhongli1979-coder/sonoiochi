@@ -42,13 +42,54 @@ enum KernelType : int {
 namespace kernel {
 // Supported fusion type
 enum FusionType {
-  CONVLUTION = 0,
+  CONV = 0,
   ELEMWISE,
   COMMREDUCE,
   SEGMENT,
   OPAQUE,
+  BN_UPDATE_GRAD,
+  BN_GRAD_REDUCE,
+  LAYER_NORM_GRAD,
+  L2LOSS_MUL_ADDN,
+  PURE_BROADCAST,
+  INPLACE,
+  MATMUL,
+  MATMUL_V2,
+  GEMM,
+  CONV2D_BACKPROP_INPUT,
+  CONV2D_BACKPROP_FILTER,
+  CONV3D_BACKPROP_INPUT,
+  CONV3D_BACKPROP_FILTER,
+  CUBE_LAYER_NORM,
+  BN_REDUCE,
+  BN_UPDATE,
+  SOFTMAX_CROSS_ENTROPY_WITH_LOGITS,
+  L2_NORMALIZE,
+  SOFTMAX,
+  L2_LOSS,
+  ASCEND_QUANT,
+  ASCEND_DEQUANT,
+  ASCEND_ANTI_QUANT,
+  STRIDED_READ,
+  STRIDED_WRITE,
+  ASCEND_DEQUANT_S16,
+  ASCEND_REQUANT,
+  ASCEND_REQUANT_S16,
+  MAX_POOL,
+  DEPTHWISECONV,
+  CONV3D,
+  POOL2D,
+  POOL3D,
+  READ_SELECT,
+  WRITE_SELECT,
+  COSINE_EMBEDDING_LOSS,
+  DILATION_PATTERN,
+  BROAD_CAST,
+  BATCH_MATMUL,
+  CONFUSION_TRANSPOSE,
   UNKNOWN_FUSION_TYPE = -1,
 };
+
 enum OpPattern {
   kCommonPattern = 0,
   kFormatAgnosticPattern = 1,
@@ -87,24 +128,23 @@ class KernelPack {
   KernelPack() : json_(nullptr), kernel_(nullptr) {}
   KernelPack(const KernelPack &) = default;
   KernelJsonInfo kernel_json_info() const;
-  bool LoadKernelMeta(const std::string &json_f, const std::string &processor);
+  bool LoadKernelMeta(const std::string &json_f);
   bool ReadFromJsonFile(const std::string &json_f, const std::string &processor);
-  const std::string Serialize() const;
   const FlexArray *GetJson() const { return json_; }
   const FlexArray *GetKernel() const { return kernel_; }
   ~KernelPack() {
-    if (json_) {
+    if (json_ != nullptr) {
       delete[] json_;
       json_ = nullptr;
     }
-    if (kernel_) {
+    if (kernel_ != nullptr) {
       delete[] kernel_;
       kernel_ = nullptr;
     }
   }
 
  private:
-  bool ReadFromJsonFileHelper(std::ifstream &kernelbin);
+  bool ReadFromJsonFileHelper(std::ifstream &kernel_bin);
   void ParseKernelJson(const nlohmann::json &js);
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
@@ -142,10 +182,14 @@ class KernelMod {
   virtual void ReleaseResource() {}
 
   virtual ~KernelMod() = default;
-  void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }
+  void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
+  void set_fullname(const std::string &fullname) { fullname_ = fullname; }
+  void set_is_monad(bool is_monad) { is_monad_ = is_monad; }
 
  protected:
-  std::string kernel_name_;
+  std::string unique_name_;
+  std::string fullname_;
+  bool is_monad_{false};
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel

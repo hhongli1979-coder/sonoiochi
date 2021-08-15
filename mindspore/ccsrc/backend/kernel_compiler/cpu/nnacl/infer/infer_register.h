@@ -226,14 +226,21 @@ enum PrimType {
   PrimType_TensorArrayWrite = 199,
   PrimType_Affine = 200,
   PrimType_Attention = 201,
+  PrimType_LSTMGrad = 202,
+  PrimType_ScatterNdUpdate = 203,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_Attention + 1
+  PrimType_MAX = PrimType_ScatterNdUpdate + 1
 };
 
 void RegInfer(int prim_type, InferShape func);
 
+#ifdef SUPPORT_MSVC
+#define REG_INFER(op, type, func)
+#else
 #define REG_INFER(op, type, func) \
   __attribute__((constructor(102))) void Reg##op##Infer() { RegInfer(type, func); }
+#endif
+
 #ifdef __cplusplus
 }
 #endif

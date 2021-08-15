@@ -29,8 +29,10 @@
             - [evaluation on cluener dataset when running on Ascend](#evaluation-on-cluener-dataset-when-running-on-ascend)
             - [evaluation on msra dataset when running on Ascend](#evaluation-on-msra-dataset-when-running-on-ascend)
             - [evaluation on squad v1.1 dataset when running on Ascend](#evaluation-on-squad-v11-dataset-when-running-on-ascend)
-    - [Export MindIR](#export-mindir)
-    - [Inference Process](#inference-process)
+        - [Export MindIR](#export-mindir)
+        - [Inference Process](#inference-process)
+            - [Usage](#usage)
+            - [result](#result)
     - [Model Description](#model-description)
     - [Performance](#performance)
         - [Pretraining Performance](#pretraining-performance)
@@ -69,8 +71,8 @@ The backbone structure of BERT is transformer. For BERT_base, the transformer co
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
-    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorials/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/docs/api/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -193,7 +195,7 @@ For distributed training among multiple machines, training command should be exe
 Please follow the instructions in the link below to create an hccl.json file in need:
 [https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
-For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/doc/programming_guide/zh-CN/master/dataset_loading.html#tfrecord) format.
+For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/docs/programming_guide/en/master/dataset_loading.html#tfrecord) format.
 
 ```text
 For pretraining, schema file contains ["input_ids", "input_mask", "segment_ids", "next_sentence_labels", "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"].
@@ -608,9 +610,9 @@ The command above will run in the background, you can view training logs in ner_
 If you choose F1 as assessment method, the result will be as follows:
 
 ```text
-Precision 0.920507
-Recall 0.948683
-F1 0.920507
+Precision 0.868245
+Recall 0.865611
+F1 0.866926
 ```
 
 #### evaluation on msra dataset when running on Ascend
@@ -720,18 +722,18 @@ F1 0.931243
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | Model Version              | BERT_base                                                  | BERT_base                 |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8             | NV SMX2 V100-16G, cpu: Intel(R) Xeon(R) Platinum 8160 CPU @2.10GHz, memory: 256G         |
-| uploaded Date              | 08/22/2020                                                 | 05/06/2020                |
-| MindSpore Version          | 1.0.0                                                      | 1.0.0                     |
+| uploaded Date              | 07/05/2021                                                 | 07/05/2021                |
+| MindSpore Version          | 1.3.0                                                      | 1.3.0                     |
 | Dataset                    | cn-wiki-128(4000w)                                         | cn-wiki-128(4000w)        |
-| Training Parameters        | src/config.py                                              | src/config.py             |
+| Training Parameters        | pretrain_config.yaml                                       | pretrain_config.yaml      |
 | Optimizer                  | Lamb                                                       | AdamWeightDecay           |
 | Loss Function              | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
 | outputs                    | probability                                                | probability               |
 | Epoch                      | 40                                                         | 40                        |
 | Batch_size                 | 256*8                                                      | 32*8                      |
 | Loss                       | 1.7                                                        | 1.7                       |
-| Speed                      | 340ms/step                                                 | 290ms/step                |
-| Total time                 | 73h                                                        | 610H                      |
+| Speed                      | 284ms/step                                                 | 180ms/step                |
+| Total time                 | 63H                                                        | 610H                      |
 | Params (M)                 | 110M                                                       | 110M                      |
 | Checkpoint for Fine tuning | 1.2G(.ckpt file)                                           | 1.2G(.ckpt file)          |
 | Scripts                    | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)     |
@@ -740,8 +742,8 @@ F1 0.931243
 | -------------------------- | ---------------------------------------------------------- |
 | Model Version              | BERT_NEZHA                                                 |
 | Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8              |
-| uploaded Date              | 08/20/2020                                                 |
-| MindSpore Version          | 1.0.0                                                      |
+| uploaded Date              | 07/05/2021                                                 |
+| MindSpore Version          | 1.3.0                                                      |
 | Dataset                    | cn-wiki-128(4000w)                                         |
 | Training Parameters        | src/config.py                                              |
 | Optimizer                  | Lamb                                                       |
@@ -750,8 +752,8 @@ F1 0.931243
 | Epoch                      | 40                                                         |
 | Batch_size                 | 96*8                                                       |
 | Loss                       | 1.7                                                        |
-| Speed                      | 360ms/step                                                 |
-| Total time                 | 200h                                                       |
+| Speed                      | 320ms/step                                                 |
+| Total time                 | 180h                                                       |
 | Params (M)                 | 340M                                                       |
 | Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |
 | Scripts                    | [BERT_NEZHA](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  |
@@ -762,8 +764,8 @@ F1 0.931243
 | -------------------------- | ----------------------------- |
 | Model Version              |                               |
 | Resource                   | Ascend 910; OS Euler2.8                     |
-| uploaded Date              | 08/22/2020                    |
-| MindSpore Version          | 1.0.0                         |
+| uploaded Date              | 07/05/2021                    |
+| MindSpore Version          | 1.3.0                         |
 | Dataset                    | cola, 1.2W                    |
 | batch_size                 | 32(1P)                        |
 | Accuracy                   | 0.588986                      |
@@ -784,3 +786,17 @@ In run_pretrain.py, we set a random seed to make sure that each node has the sam
 # [ModelZoo Homepage](#contents)
 
 Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
+
+# FAQ
+
+Refer to the [ModelZoo FAQ](https://gitee.com/mindspore/mindspore/tree/master/model_zoo#FAQ) for some common question.
+
+- **Q: How to resolve the continually overflow?**
+
+  **A**: Continually overflow is usually caused by using too high learning rate.
+  You could try lower `learning_rate` to use lower base learning rate or higher `power` to make learning rate decrease faster in config yaml.
+
+- **Q: Why the training process failed with error for the shape can not match?**
+  **A**: This is usually caused by the config `seq_length` of model can't match the dataset. You could check and modified the `seq_length` in yaml config according to the dataset you used.
+  The parameter of model won't change with `seq_length`, the shapes of parameter only depends on model config `max_position_embeddings`.
+

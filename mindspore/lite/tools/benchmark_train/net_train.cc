@@ -30,11 +30,24 @@
 #include "include/version.h"
 #include "include/model.h"
 #include "include/train/train_cfg.h"
+#include "include/train/train_session.h"
 
 namespace mindspore {
 namespace lite {
 static const char *DELIM_SLASH = "/";
+constexpr const char *DELIM_COLON = ":";
+constexpr const char *DELIM_COMMA = ",";
 constexpr int RET_TOO_BIG = -9;
+constexpr int kField0 = 0;
+constexpr int kField1 = 1;
+constexpr int kField2 = 2;
+constexpr int kField3 = 3;
+constexpr int kField4 = 4;
+constexpr int kFieldsToPrint = 5;
+constexpr int kPrintOffset = 4;
+constexpr int kCPUBindFlag2 = 2;
+constexpr int kCPUBindFlag1 = 1;
+static const int kTHOUSAND = 1000;
 
 namespace {
 float *ReadFileBuf(const char *file, size_t *size) {
@@ -57,7 +70,7 @@ float *ReadFileBuf(const char *file, size_t *size) {
 
   ifs.seekg(0, std::ios::end);
   *size = ifs.tellg();
-  std::unique_ptr<float[]> buf((new (std::nothrow) float[*size / sizeof(float) + 1]));
+  std::unique_ptr<float[]> buf = std::make_unique<float[]>(*size / sizeof(float) + 1);
   if (buf == nullptr) {
     MS_LOG(ERROR) << "malloc buf failed, file: " << real_path;
     ifs.close();
@@ -133,7 +146,7 @@ int NetTrain::ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_input
       MS_ASSERT(cur_tensor != nullptr);
       size_t size;
       std::string file_name = flags_->in_data_file_ + std::to_string(i + 1) + ".bin";
-      char *bin_buf = ReadFile(file_name.c_str(), &size);
+      auto bin_buf = ReadFile(file_name.c_str(), &size);
       if (bin_buf == nullptr) {
         MS_LOG(ERROR) << "ReadFile return nullptr";
         return RET_ERROR;
@@ -309,19 +322,86 @@ int NetTrain::MarkAccuracy(const std::unique_ptr<session::LiteSession> &session,
 }
 
 static CpuBindMode FlagToBindMode(int flag) {
-  if (flag == 2) {
+  if (flag == kCPUBindFlag2) {
     return MID_CPU;
   }
-  if (flag == 1) {
+  if (flag == kCPUBindFlag1) {
     return HIGHER_CPU;
   }
   return NO_BIND;
 }
 
+std::unique_ptr<session::LiteSession> NetTrain::CreateAndRunNetworkForTrain(const std::string &filename,
+                                                                            const std::string &bb_filename,
+                                                                            const Context &context,
+                                                                            const TrainCfg &train_cfg, int epochs) {
+  std::unique_ptr<session::LiteSession> session = nullptr;
+  std::string model_name = filename.substr(filename.find_last_of(DELIM_SLASH) + 1);
+  if (!bb_filename.empty()) {
+    MS_LOG(INFO) << "CreateTransferSession from models files" << filename << " and " << bb_filename;
+    std::cout << "CreateTranferSession from model file " << filename << " and " << bb_filename << std::endl;
+    session = std::unique_ptr<session::LiteSession>(
+      session::TrainSession::CreateTransferSession(bb_filename, filename, &context, true, &train_cfg));
+    if (session == nullptr) {
+      MS_LOG(ERROR) << "RunNetTrain CreateTranferSession failed while running " << model_name.c_str();
+      std::cout << "RunNetTrain CreateTranferSession failed while running " << model_name.c_str() << std::endl;
+      return nullptr;
+    }
+  } else {
+    MS_LOG(INFO) << "CreateTrainSession from model file" << filename.c_str();
+    std::cout << "CreateTrainSession from model file " << filename.c_str() << std::endl;
+    session = std::unique_ptr<session::LiteSession>(
+      session::TrainSession::CreateTrainSession(filename, &context, true, &train_cfg));
+    if (session == nullptr) {
+      MS_LOG(ERROR) << "RunNetTrain CreateTrainSession failed while running " << model_name.c_str();
+      std::cout << "RunNetTrain CreateTrainSession failed while running " << model_name.c_str() << std::endl;
+      return nullptr;
+    }
+  }
+  if (epochs > 0) {
+    if (flags_->virtual_batch_) {
+      session->SetupVirtualBatch(epochs);
+    }
+    session->Train();
+  }
+  return session;
+}
+
+std::unique_ptr<session::LiteSession> NetTrain::CreateAndRunNetworkForInference(const std::string &filename,
+                                                                                const Context &context) {
+  std::unique_ptr<session::LiteSession> session = nullptr;
+  std::string model_name = filename.substr(filename.find_last_of(DELIM_SLASH) + 1);
+  std::string filenamems = filename;
+  if (filenamems.substr(filenamems.find_last_of(".") + 1) != "ms") {
+    filenamems = filenamems + ".ms";
+  }
+
+  MS_LOG(INFO) << "start reading model file " << filenamems.c_str();
+  std::cout << "start reading model file " << filenamems.c_str() << std::endl;
+  auto *model = mindspore::lite::Model::Import(filenamems.c_str());
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "create model for train session failed";
+    return nullptr;
+  }
+  session = std::unique_ptr<session::LiteSession>(session::LiteSession::CreateSession(&context));
+  if (session == nullptr) {
+    MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
+    std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
+    delete model;
+    return nullptr;
+  }
+  if (session->CompileGraph(model) != RET_OK) {
+    MS_LOG(ERROR) << "Cannot compile model";
+    delete model;
+    return nullptr;
+  }
+  delete model;
+  return session;
+}
+
 int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string &bb_filename, int train_session,
                                   int epochs, bool check_accuracy) {
   auto start_prepare_time = GetTimeUs();
-  std::string model_name = filename.substr(filename.find_last_of(DELIM_SLASH) + 1);
   Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = FlagToBindMode(flags_->cpu_bind_mode_);
   context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = flags_->enable_fp16_;
@@ -334,65 +414,31 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
   }
   std::unique_ptr<session::LiteSession> session;
   if (train_session) {
-    if (!bb_filename.empty()) {
-      MS_LOG(INFO) << "CreateTransferSession from models files" << filename << " and " << bb_filename;
-      std::cout << "CreateTranferSession from model file " << filename << " and " << bb_filename << std::endl;
-      session = std::unique_ptr<session::LiteSession>(
-        session::LiteSession::CreateTransferSession(bb_filename, filename, &context, true, &train_cfg));
-      if (session == nullptr) {
-        MS_LOG(ERROR) << "RunNetTrain CreateTranferSession failed while running " << model_name.c_str();
-        std::cout << "RunNetTrain CreateTranferSession failed while running " << model_name.c_str() << std::endl;
-        return RET_ERROR;
-      }
-
-    } else {
-      MS_LOG(INFO) << "CreateTrainSession from model file" << filename.c_str();
-      std::cout << "CreateTrainSession from model file " << filename.c_str() << std::endl;
-      session = std::unique_ptr<session::LiteSession>(
-        session::LiteSession::CreateTrainSession(filename, &context, true, &train_cfg));
-      if (session == nullptr) {
-        MS_LOG(ERROR) << "RunNetTrain CreateTrainSession failed while running " << model_name.c_str();
-        std::cout << "RunNetTrain CreateTrainSession failed while running " << model_name.c_str() << std::endl;
-        return RET_ERROR;
-      }
-    }
-    if (epochs > 0) {
-      if (flags_->virtual_batch_) {
-        session->SetupVirtualBatch(epochs);
-      }
-      session->Train();
+    session = CreateAndRunNetworkForTrain(filename, bb_filename, context, train_cfg, epochs);
+    if (session == nullptr) {
+      MS_LOG(ERROR) << "CreateAndRunNetworkForInference failed.";
+      return RET_ERROR;
     }
   } else {
-    std::string filenamems = filename;
-    if (filenamems.substr(filenamems.find_last_of(".") + 1) != "ms") {
-      filenamems = filenamems + ".ms";
-    }
-
-    MS_LOG(INFO) << "start reading model file " << filenamems.c_str();
-    std::cout << "start reading model file " << filenamems.c_str() << std::endl;
-    auto *model = mindspore::lite::Model::Import(filenamems.c_str());
-    if (model == nullptr) {
-      MS_LOG(ERROR) << "create model for train session failed";
-      return RET_ERROR;
-    }
-    session = std::unique_ptr<session::LiteSession>(session::LiteSession::CreateSession(&context));
+    session = CreateAndRunNetworkForInference(filename, context);
     if (session == nullptr) {
-      MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
-      std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
-      delete model;
+      MS_LOG(ERROR) << "CreateAndRunNetworkForInference failed.";
       return RET_ERROR;
     }
-    if (session->CompileGraph(model) != RET_OK) {
-      MS_LOG(ERROR) << "Cannot compile model";
-      delete model;
-      return RET_ERROR;
+  }
+
+  if (!flags_->resize_dims_.empty()) {
+    auto ret = session->Resize(session->GetInputs(), flags_->resize_dims_);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Input tensor resize failed.";
+      std::cout << "Input tensor resize failed.";
+      return ret;
     }
-    delete model;
   }
 
   auto end_prepare_time = GetTimeUs();
-  MS_LOG(INFO) << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
-  std::cout << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
+  MS_LOG(INFO) << "PrepareTime = " << ((end_prepare_time - start_prepare_time) / kTHOUSAND) << " ms";
+  std::cout << "PrepareTime = " << ((end_prepare_time - start_prepare_time) / kTHOUSAND) << " ms" << std::endl;
   // Load input
   MS_LOG(INFO) << "Load input data";
   auto ms_inputs = session->GetInputs();
@@ -521,6 +567,7 @@ void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_ty
   std::cout << node_type << " " << in_out << id << " shape=" << tensor->shape() << " sum=";
   switch (type) {
     case kNumberTypeFloat32:
+      TensorNan(reinterpret_cast<float *>(data), tensor_size);
       std::cout << TensorSum<float>(data, tensor_size) << std::endl;
       break;
     case kNumberTypeInt32:
@@ -556,7 +603,7 @@ int NetTrain::InitCallbackParameter() {
     }
     op_call_times_total_++;
     op_begin_ = GetTimeUs();
-    if (callParam.node_type == "Adam") {
+    if ((callParam.node_type == "Adam") || (callParam.node_type == "Assign") || callParam.node_type == "SGD") {
       for (auto tensor : before_outputs) {
         std::fill(reinterpret_cast<int8_t *>(tensor->MutableData()),
                   reinterpret_cast<int8_t *>(tensor->MutableData()) + tensor->Size(), 0);
@@ -594,6 +641,23 @@ int NetTrain::InitCallbackParameter() {
     return true;
   };
   return RET_OK;
+}
+
+void NetTrainFlags::InitResizeDimsList() {
+  std::string content = this->resize_dims_in_;
+  std::vector<int> shape;
+  auto shape_strs = StrSplit(content, std::string(DELIM_COLON));
+  for (const auto &shape_str : shape_strs) {
+    shape.clear();
+    auto dim_strs = StrSplit(shape_str, std::string(DELIM_COMMA));
+    std::cout << "Resize Dims: ";
+    for (const auto &dim_str : dim_strs) {
+      std::cout << dim_str << " ";
+      shape.emplace_back(static_cast<int>(std::stoi(dim_str)));
+    }
+    std::cout << std::endl;
+    this->resize_dims_.emplace_back(shape);
+  }
 }
 
 int NetTrain::Init() {
@@ -652,55 +716,69 @@ int NetTrain::Init() {
       return RET_ERROR;
     }
   }
-
+  flags_->InitResizeDimsList();
+  if (!flags_->resize_dims_.empty() && !flags_->input_data_list_.empty() &&
+      flags_->resize_dims_.size() != flags_->input_data_list_.size()) {
+    MS_LOG(ERROR) << "Size of input resizeDims should be equal to size of input inDataPath";
+    std::cerr << "Size of input resizeDims should be equal to size of input inDataPath" << std::endl;
+    return RET_ERROR;
+  }
   return RET_OK;
+}
+
+namespace {
+constexpr int kNumToPrint = 5;
 }
 
 int NetTrain::PrintResult(const std::vector<std::string> &title,
                           const std::map<std::string, std::pair<int, float>> &result) {
-  std::vector<size_t> columnLenMax(5);
+  std::vector<size_t> columnLenMax(kFieldsToPrint);
   std::vector<std::vector<std::string>> rows;
 
   for (auto &iter : result) {
-    char stringBuf[5][100] = {};
+    std::string stringBuf[kFieldsToPrint];
     std::vector<std::string> columns;
     size_t len;
 
     len = iter.first.size();
-    if (len > columnLenMax.at(0)) {
-      columnLenMax.at(0) = len + 4;
+    if (len > columnLenMax.at(kField0)) {
+      columnLenMax.at(kField0) = len + kPrintOffset;
     }
     columns.push_back(iter.first);
 
-    len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / flags_->epochs_);
-    if (len > columnLenMax.at(1)) {
-      columnLenMax.at(1) = len + 4;
+    stringBuf[kField1] = to_string(iter.second.second / flags_->epochs_);
+    len = stringBuf[kField1].length();
+    if (len > columnLenMax.at(kField1)) {
+      columnLenMax.at(kField1) = len + kPrintOffset;
     }
-    columns.emplace_back(stringBuf[1]);
+    columns.emplace_back(stringBuf[kField1]);
 
-    len = snprintf(stringBuf[2], sizeof(stringBuf[2]), "%f", iter.second.second / op_cost_total_);
-    if (len > columnLenMax.at(2)) {
-      columnLenMax.at(2) = len + 4;
+    stringBuf[kField2] = to_string(iter.second.second / op_cost_total_);
+    len = stringBuf[kField2].length();
+    if (len > columnLenMax.at(kField2)) {
+      columnLenMax.at(kField2) = len + kPrintOffset;
     }
-    columns.emplace_back(stringBuf[2]);
+    columns.emplace_back(stringBuf[kField2]);
 
-    len = snprintf(stringBuf[3], sizeof(stringBuf[3]), "%d", iter.second.first);
-    if (len > columnLenMax.at(3)) {
-      columnLenMax.at(3) = len + 4;
+    stringBuf[kField3] = to_string(iter.second.first);
+    len = stringBuf[kField3].length();
+    if (len > columnLenMax.at(kField3)) {
+      columnLenMax.at(kField3) = len + kPrintOffset;
     }
-    columns.emplace_back(stringBuf[3]);
+    columns.emplace_back(stringBuf[kField3]);
 
-    len = snprintf(stringBuf[4], sizeof(stringBuf[4]), "%f", iter.second.second);
-    if (len > columnLenMax.at(4)) {
-      columnLenMax.at(4) = len + 4;
+    stringBuf[kField4] = to_string(iter.second.second);
+    len = stringBuf[kField4].length();
+    if (len > columnLenMax.at(kField4)) {
+      columnLenMax.at(kField4) = len + kPrintOffset;
     }
-    columns.emplace_back(stringBuf[4]);
+    columns.emplace_back(stringBuf[kField4]);
 
     rows.push_back(columns);
   }
 
   printf("-------------------------------------------------------------------------\n");
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < kNumToPrint; i++) {
     auto printBuf = title[i];
     if (printBuf.size() > columnLenMax.at(i)) {
       columnLenMax.at(i) = printBuf.size();
@@ -710,7 +788,7 @@ int NetTrain::PrintResult(const std::vector<std::string> &title,
   }
   printf("\n");
   for (size_t i = 0; i < rows.size(); i++) {
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; j < kNumToPrint; j++) {
       auto printBuf = rows[i][j];
       printBuf.resize(columnLenMax.at(j), ' ');
       printf("%s\t", printBuf.c_str());

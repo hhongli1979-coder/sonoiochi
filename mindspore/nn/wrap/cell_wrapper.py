@@ -293,7 +293,7 @@ class TrainOneStepCell(Cell):
     Args:
         network (Cell): The training network. The network only supports single output.
         optimizer (Union[Cell]): Optimizer for updating the weights.
-        sens (Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
+        sens (numbers.Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
 
     Inputs:
         - **(\*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
@@ -487,7 +487,7 @@ class _MicroBatch(Cell):
             input_shape = self.shape(each_input)
             micro_batch_begin = i * input_shape[0] // self.micro_size
             micro_batch_end = (i + 1) * input_shape[0] // self.micro_size
-            micro_input = each_input[micro_batch_begin:micro_batch_end, :]
+            micro_input = each_input[micro_batch_begin:micro_batch_end]
             micro_inputs += (micro_input,)
         return micro_inputs
 
@@ -501,7 +501,7 @@ class PipelineCell(Cell):
 
     Args:
         network (Cell): The target network to wrap.
-        micro_size (Int): MicroBatch size.
+        micro_size (int): MicroBatch size.
 
     Examples:
         >>> net = Net()

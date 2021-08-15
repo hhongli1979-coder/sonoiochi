@@ -60,6 +60,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 DataDumper::~DataDumper() {
+  kernel_graph_ = nullptr;
   ReleaseDevMem(&dev_load_mem_);
   ReleaseDevMem(&dev_unload_mem_);
   ReleaseDevMem(&op_debug_buffer_addr_);
@@ -100,8 +101,8 @@ void DataDumper::LoadDumpInfo() {
     if (!KernelNeedDump(kernel)) {
       continue;
     }
-    MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->fullname_with_scope();
-    dump_kernel_names_.emplace_back(kernel->fullname_with_scope());
+    MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->UniqueName();
+    dump_kernel_names_.emplace_back(kernel->UniqueName());
     DumpJsonParser::GetInstance().MatchKernel(kernel->fullname_with_scope());
 
     aicpu::dump::Task task;
@@ -113,21 +114,6 @@ void DataDumper::LoadDumpInfo() {
   load_flag_ = true;
   // graph id may changed in Unload
   graph_id_ = kernel_graph_->graph_id();
-#ifdef ENABLE_DEBUGGER
-  auto debugger = mindspore::Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  if (debugger->DebuggerBackendEnabled()) {
-    std::map<std::pair<uint32_t, uint32_t>, std::string> stream_task_to_opname;
-    // extract stream id, task id and opname from runtime_info_map for overflow detection
-    std::transform(runtime_info_map_.begin(), runtime_info_map_.end(),
-                   std::inserter(stream_task_to_opname, stream_task_to_opname.end()),
-                   [](const std::pair<std::string, std::shared_ptr<RuntimeInfo>> &p)
-                     -> std::pair<std::pair<uint32_t, uint32_t>, std::string> {
-                     return {{std::get<1>(*p.second), std::get<0>(*p.second)}, p.first};
-                   });
-    debugger->SetStreamTaskToOpnameMap(stream_task_to_opname);
-  }
-#endif
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo end";
 }
 
@@ -236,7 +222,7 @@ void DataDumper::UnloadDumpInfo() {
   RtLoadDumpData(op_mapping_info, &dev_unload_mem_);
 }
 
-void DataDumper::ReleaseDevMem(void **ptr) const {
+void DataDumper::ReleaseDevMem(void **ptr) const noexcept {
   if (ptr == nullptr) {
     return;
   }
@@ -251,7 +237,7 @@ void DataDumper::ReleaseDevMem(void **ptr) const {
 
 void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task) const {
   dump_task->set_end_graph(false);
-  auto iter = runtime_info_map_.find(kernel->fullname_with_scope());
+  auto iter = runtime_info_map_.find(kernel->UniqueName());
   if (iter == runtime_info_map_.end()) {
     MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map";
   }
@@ -372,7 +358,7 @@ void DataDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, voi
   }
 
   MS_LOG(INFO) << "[DataDump] rtDatadumpInfoLoad start";
-  rt_ret = rtDatadumpInfoLoad(*ptr, proto_size);
+  rt_ret = rtDatadumpInfoLoad(*ptr, SizeToUint(proto_size));
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "[DataDump] Call rtDatadumpInfoLoad failed";
   }
@@ -387,6 +373,10 @@ void SetDumpShape(const std::vector<size_t> &ms_shape, NotNull<aicpu::dump::Shap
 void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
     MS_LOG(INFO) << "Skip dump output";
+    return;
+  }
+  if (HasAbstractMonad(kernel)) {
+    MS_LOG(WARNING) << "Skip Monad node output:" << kernel->fullname_with_scope();
     return;
   }
   MS_LOG(INFO) << "[DataDump] DumpKernelOutput start. Kernel:" << kernel->fullname_with_scope();
@@ -423,6 +413,10 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
     MS_LOG(INFO) << "Skip dump input";
     return;
   }
+  if (AnfAlgo::IsNodeInputContainMonad(kernel)) {
+    MS_LOG(WARNING) << "Skip Monad node:" << kernel->fullname_with_scope();
+    return;
+  }
   MS_LOG(INFO) << "[DataDump] DumpKernelInput start. Kernel:" << kernel->fullname_with_scope();
   auto input_size = AnfAlgo::GetInputTensorNum(kernel);
   uint64_t offset = 0;
@@ -455,6 +449,18 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
     task->mutable_input()->Add(std::move(input));
     offset += sizeof(void *);
   }
+}
+
+std::string DataDumper::StripUniqueId(const std::string node_name) {
+  size_t last_underscore = node_name.find_last_of('_');
+  std::string stripped_node_name;
+  if (last_underscore == string::npos) {
+    MS_LOG(ERROR) << "Could not strip unique ID from " << node_name;
+    stripped_node_name = node_name;
+  } else {
+    stripped_node_name = node_name.substr(0, last_underscore);
+  }
+  return stripped_node_name;
 }
 }  // namespace ascend
 }  // namespace device
