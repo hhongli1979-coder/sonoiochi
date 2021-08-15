@@ -23,19 +23,20 @@ from ...common import dtype as mstype
 
 class v0coordinaterefresh(PrimitiveWithInfer):
     """
+    Refresh the coordinates of type-0 virtual atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-0 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
         - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 3], the virtual atom index, parent atom index and parameter h of each type-0 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **crd_f** (float32 Tensor) - [m, 3], the coordinate of each type-0 virtual atom.
 
     Supported Platforms:
         ``GPU``
@@ -71,19 +72,20 @@ class v0coordinaterefresh(PrimitiveWithInfer):
 
 class v1coordinaterefresh(PrimitiveWithInfer):
     """
+    Refresh the coordinates of type-1 virtual atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-1 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
         - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 4], the virtual atom index, first parent atom index, second parent atom index, and parameter a of each type-1 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **crd_f** (float32 Tensor) - [m, 3], the coordinate of each type-1 virtual atom.
 
     Supported Platforms:
         ``GPU``
@@ -119,19 +121,20 @@ class v1coordinaterefresh(PrimitiveWithInfer):
 
 class v2coordinaterefresh(PrimitiveWithInfer):
     """
+    Refresh the coordinates of type-2 virtual atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-2 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
         - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 6], the virtual atom index, 3 parent atom indexes,  and 2 parameters a, b of each type-2 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **crd_f** (float32 Tensor) - [m, 3], the coordinate of each type-2 virtual atom.
 
     Supported Platforms:
         ``GPU``
@@ -167,19 +170,20 @@ class v2coordinaterefresh(PrimitiveWithInfer):
 
 class v3coordinaterefresh(PrimitiveWithInfer):
     """
+    Refresh the coordinates of type-3 virtual atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-3 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
         - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
           between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 6], the virtual atom index, 3 parent atom indexes,  and 2 parameters d, k of each type-3 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **crd_f** (float32 Tensor) - [m, 3], the coordinate of each type-3 virtual atom.
 
     Supported Platforms:
         ``GPU``
@@ -215,17 +219,18 @@ class v3coordinaterefresh(PrimitiveWithInfer):
 
 class v0forceredistribute(PrimitiveWithInfer):
     """
+    Distribute the force on the type-0 virtual atom to the parent atom.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-0 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 3], the virtual atom index, parent atom index and parameter h of each type-0 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **frc_f** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Supported Platforms:
         ``GPU``
@@ -258,17 +263,18 @@ class v0forceredistribute(PrimitiveWithInfer):
 
 class v1forceredistribute(PrimitiveWithInfer):
     """
+    Distribute the force on the type-1 virtual atom to the parent atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-1 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 4], the virtual atom index, first parent atom index, second parent atom index, and parameter a of each type-1 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **frc_f** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Supported Platforms:
         ``GPU``
@@ -301,17 +307,19 @@ class v1forceredistribute(PrimitiveWithInfer):
 
 class v2forceredistribute(PrimitiveWithInfer):
     """
+    Distribute the force on the type-2 virtual atom to the parent atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-2 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 6], the virtual atom index, 3 parent atom indexes,  and 2 parameters a, b of each type-2 virtual atom.
+        - **frc_f** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **res** (float32)
 
     Supported Platforms:
         ``GPU``
@@ -334,19 +342,18 @@ class v2forceredistribute(PrimitiveWithInfer):
 
 class v3forceredistribute(PrimitiveWithInfer):
     """
+    Distribute the force on the type-3 virtual atom to the parent atoms.
 
     Args:
         atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
+        virtual_numbers(int32): the number of type-3 virtual atoms m.
 
     Inputs:
         - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
-          between the real space float coordinates and the unsigned int coordinates.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **vinfo_f** (Tensor, float32) - [m, 6], the virtual atom index, 3 parent atom indexes,  and 2 parameters d, k of each type-3 virtual atom.
 
     Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
+        - **frc_f** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Supported Platforms:
         ``GPU``
@@ -382,7 +389,22 @@ class v3forceredistribute(PrimitiveWithInfer):
 
 class RestrainForce(PrimitiveWithInfer):
     """
-    Calculate the restrain force.
+    Calculate the restraint force.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        restrain_numbers(int32): the number of restrained atoms m.
+        factor(float32): the force constant of resilience when restrained atom is not at the reference coordinate.
+
+    Inputs:
+        - **restrain_list** (Tensor, int32) - [m, ], the atom index of each restrained atom.
+        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
+        - **uint_crd_ref** (Tensor, uint32) - [n, 3], the reference unsigned int coordinate of each atom.
+        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+          between the real space float coordinates and the unsigned int coordinates.
+
+    Outputs:
+        - **frc** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Supported Platforms:
         ``GPU``
@@ -430,6 +452,20 @@ class restrainenergy(PrimitiveWithInfer):
     """
     Calculate the restrain energy.
 
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        restrain_numbers(int32): the number of restrained atoms m.
+        weight(float32): the force constant of resilience when restrained atom is not at the reference coordinate.
+
+    Inputs:
+        - **restrain_list** (Tensor, int32) - [m, ], the atom index of each restrained atom.
+        - **crd** (Tensor, float32) - [n, 3], the coordinate value of each atom.
+        - **crd_ref** (Tensor, float32) - [n, 3], the reference coordinate of each atom.
+        - **boxlength** (Tensor, float32) - [3,], the size of simulating system in each dimension (x, y, z).
+
+    Outputs:
+        - **ene** (float32 Tensor) - [n, ], the restrain energy of each atom.
+
     Supported Platforms:
         ``GPU``
     """
@@ -474,7 +510,23 @@ class restrainenergy(PrimitiveWithInfer):
 
 class restrainforcewithatomenergyandvirial(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Calculate the restraint force, energy and virial.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        restrain_numbers(int32): the number of restrained atoms m.
+        weight(float32): the force constant of resilience when restrained atom is not at the reference coordinate.
+
+    Inputs:
+        - **restrain_list** (Tensor, int32) - [m, ], the atom index of each restrained atom.
+        - **crd** (Tensor, float32) - [n, 3], the coordinate value of each atom.
+        - **crd_ref** (Tensor, float32) - [n, 3], the reference coordinate of each atom.
+        - **boxlength** (Tensor, float32) - [3,], the size of simulating system in each dimension (x, y, z).
+
+    Outputs:
+        - **atom_ene** (float32 Tensor) - [n, ], the restraint energy of each atom.
+        - **atom_virial** (float32 Tensor) - [n,], the virial caused by restraint force of each atom.
+        - **frc** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Supported Platforms:
         ``GPU``
@@ -520,7 +572,21 @@ class restrainforcewithatomenergyandvirial(PrimitiveWithInfer):
 
 class refreshuintcrd(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Refresh the unsigned coordinate of each constrained atom in each constrain iteration.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        half_exp_gamma_plus_half(float32): constant value (1.0 + exp(gamma * dt)) if Langvin-Liu thermostat is used, where gamma is friction coeficient and dt is the simulation time step, 1.0 otherwise.
+
+    Inputs:
+        - **crd** (Tensor, float32) - [n, 3], the coordinate value of each atom.
+        - **quarter_cof** (Tensor, float32) - [3, ], the 3-D scale factor (x, y, z)
+          between the real space float coordinates and the 0.25 times unsigned int coordinates.
+        - **test_frc** (Tensor, float32) - [n, 3], the constrained force calculated in last iteration.
+        - **mass_inverse** (Tensor, float32) - [n, ], the inverse value of mass of each atom.
+
+    Outputs:
+        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinate of each atom after update.
 
     Supported Platforms:
         ``GPU``
@@ -563,7 +629,26 @@ class refreshuintcrd(PrimitiveWithInfer):
 
 class constrainforcecyclewithvirial(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Calculate the constraint force and virial in each iteration.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        constrain_pair_numbers(int32): the number of constrain pairs m.
+
+    Inputs:
+        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
+        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+          between the real space float coordinates and the unsigned int coordinates.
+        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
+        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
+        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
+        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
+        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+
+    Outputs:
+        - **test_frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
+        - **atom_virial** (Tensor, float32) - [n,], the virial caused by constraint force of each atom.
+
 
     Supported Platforms:
         ``GPU``
@@ -607,7 +692,24 @@ class constrainforcecyclewithvirial(PrimitiveWithInfer):
 
 class lastcrdtodr(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Calculate the diplacement vector of each constrained atom pair.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        constrain_pair_numbers(int32): the number of constrain pairs m.
+    
+    Inputs:
+        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **uint_dr_to_dr** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z) between the unsigned int value and the real space coordinates.
+        - **quarter_cof** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z)
+          between the real space float coordinates and the 0.25 times unsigned int coordinates.
+        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
+        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
+        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
+        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+    
+    Outputs:
+        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
 
     Supported Platforms:
         ``GPU``
@@ -651,7 +753,23 @@ class lastcrdtodr(PrimitiveWithInfer):
 
 class refreshcrdvel(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Refresh the coordinate and velocity of each constrained atom after all iterations have ended.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        dt_inverse(float32): the inverse value of simulation time step.
+        dt(float32): the simulation time step.
+        exp_gamma(float32): constant value exp(gamma * dt) if Langvin-Liu thermostat is used, where gamma is friction coeficient, 1.0 otherwise.
+        half_exp_gamma_plus_half(float32): constant value (1 + exp_gamma)/2.
+    
+    Inputs:
+        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **vel** (Tensor, float32) - [n, 3], the velocity of each atom.
+        - **test_frc** (Tensor, float32) - [n, 3], the constraint force calculated in the last oteration.
+        - **mass_inverse** (Tensor, float32) - [n, ], the inverse value of mass of each atom.
+    
+    Outputs:
+        - **res** ()
 
     Supported Platforms:
         ``GPU``
@@ -695,7 +813,18 @@ class refreshcrdvel(PrimitiveWithInfer):
 
 class calculatenowrapcrd(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Calculate the inside-box periodic image of each atom.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+    
+    Inputs:
+        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **box** (Tensor, float32) - [3, ], the 3-D size of system.
+        - **box_map_times** (Tensor, int32) - [n, 3], The number of times each atom has crossed the box since the last update in 3 dimensions.
+
+    Outputs:
+        - **nowrap_crd** (Tensor, float32) - [n, 3], the inside-box periodic image of each atom.
 
     Supported Platforms:
         ``GPU``
@@ -728,7 +857,19 @@ class calculatenowrapcrd(PrimitiveWithInfer):
 
 class refreshboxmaptimes(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Refresh the box-crossing times of each atom.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+    
+    Inputs:
+        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **old_crd** (Tensor, float32) - [n, 3], the coordinate of each atom at last update.
+        - **box_length_inverse** (Tensor, float32) - [3,], the inverse value of box length in 3 dimensions.
+        - **box_map_times** (Tensor, int32) - [n, 3], The number of times each atom has crossed the box since the last update in 3 dimensions.
+        
+    Outputs:
+        - **res** ()
 
     Supported Platforms:
         ``GPU``
@@ -765,14 +906,17 @@ class refreshboxmaptimes(PrimitiveWithInfer):
 
 class totalc6get(PrimitiveWithInfer):
     """
-    Inverse FFT with Three-Dimensional Input.
+    Get the average dispersion constant of short range Lennard-Jones interation, for the subsequent long range correction energy and virial. Assume system has m Lennard-Jones types of atoms.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
 
     Inputs:
-        - **input_real** (Tensor, float32) - [fftx, ffty, fftz]
-        - **input_imag** (Tensor, float32) - [fftx, ffty, fftz]
+        - **atom_lj_type**(Tensor, int32) - [n, 3], the Lennard-Jones type of each atom.
+        - **lj_b** (Tensor, float32) - [m*(m+1)/2, ], the attraction coefficient of each type of Lennard-Jones interaction.
 
     Outputs:
-        - **output_tensor** (float32)
+        - **factor** (float32) - the average dispersion constant of Lennard-Jones interaction.
 
     Supported Platforms:
         ``GPU``
@@ -797,17 +941,6 @@ class totalc6get(PrimitiveWithInfer):
 
 class copyfrctosystemgrad(PrimitiveWithInfer):
     """
-
-    Args:
-        atom_numbers(int32): the number of atoms n.
-        bond_numbers(int32): the number of harmonic bonds m.
-
-    Inputs:
-        - **uint_crd_f** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
-        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
-
-    Outputs:
-        - **crd_f** (float32 Tensor) - [n, 3], the force felt by each atom.
 
     Supported Platforms:
         ``GPU``
@@ -836,7 +969,8 @@ class CrdToUintCrdQuarter(PrimitiveWithInfer):
         atom_numbers(int32): the number of atoms n.
 
     Inputs:
-        - **crd_to_uint_crd_cof** (Tensor, float32) - [3,], the .
+        - **crd_to_uint_crd_cof** (Tensor, float32) - [3,], the scale factor
+          between the unsigned int value and the real space coordinates.
         - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
 
     Outputs:
@@ -871,8 +1005,8 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
     """
     One step of classical leap frog algorithm to solve the finite difference
     Hamiltonian equations of motion for certain system, using Langevin dynamics
-    with Liu's thermostat scheme. Assume the number of atoms is n and the target
-    control temperature is T.
+    with Liu's thermostat scheme, but with an maximum velocity limit. Assume the 
+    number of atoms is n and the target control temperature is T.
 
     Detailed iteration formula can be found in this paper: A unified thermostat
     scheme for efficient configurational sampling for classical/quantum canonical
@@ -882,9 +1016,9 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
         atom_numbers(int32): the number of atoms n.
         dt(float32): time step for finite difference.
         half_dt(float32): half of time step for finite difference.
-        exp_gamma(float32): parameter in Liu's dynamic, equals
-        exp(-gamma_ln * dt), where gamma_ln is the firction factor in Langvin
+        exp_gamma(float32): exp(-gamma_ln * dt), parameter in Liu's dynamic, where gamma_ln is the firction factor in Langvin
         dynamics.
+        max_vel(float32): the maximum velocity limit.
 
     Inputs:
         - **inverse_mass** (Tensor, float32) - [n,], the inverse value of
@@ -945,7 +1079,19 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
 
 class GetCenterOfMass(PrimitiveWithInfer):
     """
-    Get Center Of Geometry.
+    Get coordinate of centroid of each residue. Assume system has n atoms.
+    
+    Args:
+        residue_numbers(int32): the number of residues m.
+        
+    Inputs:
+        - **start** (Tensor, int32): [m, ], the start atom index of each residue.
+        - **end** (Tensor, int32): [m, ], the end atom index of each residue.
+        - **atom_mass** (Tensor, float32): [n, ], the mass of each atom.
+        - **residue_mass_inverse** (Tensor, float32): [m, ], the inverse of mass of each residue.
+
+    Outputs:
+        - **center_of_mass** (Tensor, float32): [m, 3], the coordinate of centroid of each residue.
 
     Supported Platforms:
         ``GPU``
@@ -971,7 +1117,23 @@ class GetCenterOfMass(PrimitiveWithInfer):
 
 class MapCenterOfMass(PrimitiveWithInfer):
     """
-    Get Center Of Geometry.
+    Map all atoms in the same residue to the same periodic box, scale if necessary (usually in pressurestat). Assume system has n atoms.
+
+    Args:
+        residue_numbers(int32): the number of residues m.
+        scaler(float32): the scaling factor.
+
+    Inputs:
+        - **start** (Tensor, int32): [m, ], the start atom index of each residue.
+        - **end** (Tensor, int32): [m, ], the end atom index of each residue.
+        - **center_of_mass** (Tensor, float32): [m, 3], the coordinate of centroid of each residue.
+        - **box_length** (Tensor, float32): [3, ], the size of system in 3-dimensions.
+        - **no_wrap_crd** (Tensor, float32): [n, 3], the coordinate of each atom before wrap.
+        - **crd** (Tensor, float32): [n, 3], the coordinate of each atom after wrap.
+
+    Outputs:
+        - **res**
+        
 
     Supported Platforms:
         ``GPU``
@@ -1001,29 +1163,26 @@ class MapCenterOfMass(PrimitiveWithInfer):
 class NeighborListUpdate(PrimitiveWithInfer):
     """
     Update (or construct if first time) the Verlet neighbor list for the
-    calculation of short-ranged force. Assume the number of atoms is n,
-    the number of grids divided is G, the maximum number of atoms in one
-    grid is m, the maximum number of atoms in single atom's neighbor list
-    is L, and the number of total atom in excluded list is E.
+    calculation of short-ranged force.
 
     Args:
-        grid_numbers(int32): the total number of grids divided.
-        not_first_time(int32): whether to construct the neighbor
-          list first time or not.
+        atom_numbers(int32): the number of atoms n.
+        grid_numbers(int32): the total number of grids divided G.
+        not_first_time(int32): whether to construct the neighbor list first time or not.
         nxy(int32): the total number of grids divided in xy plane.
-        excluded_atom_numbers(int32): the total atom numbers in the excluded list.
+        excluded_atom_numbers(int32): the total atom numbers in the excluded list E.
         cutoff(float32): the cutoff distance for short-range force calculation. Default: 10.0.
         skin(float32): the overflow value of cutoff to maintain a neighbor list. Default: 2.0.
         cutoff_square(float32): the suqare value of cutoff.
-        half_skin_square(float32): skin*skin/4, indicates the maximum
-          square value of the distance atom allowed to move between two updates.
-        cutoff_with_skin(float32): cutoff + skin, indicates the
-          radius of the neighbor list for each atom.
+        half_skin_square(float32): skin*skin/4, indicates the maximum square value of the distance atom allowed to move between two updates.
+        cutoff_with_skin(float32): cutoff + skin, indicates the radius of the neighbor list for each atom.
         half_cutoff_with_skin(float32): cutoff_with_skin/2.
         cutoff_with_skin_square(float32): the square value of cutoff_with_skin.
         refresh_interval(int32): the number of iteration steps between two updates of neighbor list. Default: 20.
-        max_atom_in_grid_numbers(int32): the maximum number of atoms in one grid. Default: 64.
-        max_neighbor_numbers(int32): The maximum number of neighbors. Default: 800.
+        max_atom_in_grid_numbers(int32): the maximum number of atoms in one grid m. Default: 64.
+        max_neighbor_numbers(int32): The maximum number of neighbors L. Default: 800.
+        force_update(int32): the flag that decides whether to force an update.
+        force_check(int32): the flag that decides whether to force an check.
 
     Inputs:
         - **atom_numbers_in_grid_bucket** (Tensor, int32) - [G,], the number of atoms in each grid bucket.
@@ -1195,6 +1354,23 @@ class NeighborListUpdate(PrimitiveWithInfer):
 
 class MDIterationLeapFrog(PrimitiveWithInfer):
     """
+    One step of classical leap frog algorithm to solve the finite difference
+    Hamiltonian equations of motion for certain system.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        dt(float32): the simulation time step.
+
+    Inputs:
+        -**sqrt_mass_inverse** (Tensor, float32):?
+        -**vel** (Tensor, float32): [n, 3], the velocity of each atom.
+        -**crd** (Tensor, float32): [n, 3], the coordinate of each atom.
+        -**frc** (Tensor, float32): [n, 3], the force on each atom.
+        -**acc** (Tensor, float32): [n, 3], the acceleration of each atom.
+        -**inverse_mass** (Tensor, float32): [n, 1], the inverse value of mass of each atom.
+    
+    Outputs:
+        -**res**
 
     Supported Platforms:
         ``GPU``
@@ -1229,6 +1405,24 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
 
 class MDIterationLeapFrogWithMaxVel(PrimitiveWithInfer):
     """
+    One step of classical leap frog algorithm to solve the finite difference Hamiltonian equations of motion for certain system, but with a maximun velocity limit.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        dt(float32): the simulation time step.
+        max_velocity(float32): the maximum velocity limit.
+
+    Inputs:
+        -**sqrt_mass_inverse** (Tensor, float32):?
+        -**vel** (Tensor, float32): [n, 3], the velocity of each atom.
+        -**crd** (Tensor, float32): [n, 3], the coordinate of each atom.
+        -**frc** (Tensor, float32): [n, 3], the force on each atom.
+        -**acc** (Tensor, float32): [n, 3], the acceleration of each atom.
+        -**inverse_mass** (Tensor, float32): [n, 1], the inverse value of mass of each atom.
+
+    Outputs:
+        -**res** ()
+
 
     Supported Platforms:
         ``GPU``
@@ -1265,6 +1459,18 @@ class MDIterationLeapFrogWithMaxVel(PrimitiveWithInfer):
 
 class MDIterationGradientDescent(PrimitiveWithInfer):
     """
+    Update the coordinate of each atom in the direction of potential (i.e. in the direction of force), which is used in energy minimization.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        learning_rate(float32): the update step length.
+
+    Inputs:
+        - **crd** (Tensor, float32) - [n, 3], the coordinate of each atom.
+        - **frc** (Tensor, float32) - [n, 3], the force on each atom.
+    
+    Output:
+        - **res** ()
 
     Supported Platforms:
         ``GPU``
@@ -1293,11 +1499,26 @@ class MDIterationGradientDescent(PrimitiveWithInfer):
 
 class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
     """
-    Calculate bond force and the virial coefficient caused by simple harmonic
-    bond for each atom together.
+    Calculate bond force, energy and virial.
 
-    The calculation formula of the force part is the same as operator BondForce().
-    The Virial part is as follows:
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        bond_numbers(int32): the number of bonds m.
+
+    Inputs:
+        - **uint_crd_f** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
+        - **scaler_f** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+          between the real space float coordinates and the unsigned int coordinates.
+        - **atom_a** (Tensor, int32) - [m,], the first atom index of each bond.
+        - **atom_b** (Tensor, int32) - [m,], the second atom index of each bond.
+        - **bond_k** (Tensor, float32) - [m,], the force constant of each bond.
+        - **bond_r0** (Tensor, float32) - [m,], the equilibrium distance of each bond.
+
+    Outputs:
+        - **frc_f** (Tensor, float32) - [n, 3], the force on each atom.
+        - **atom_e** (Tensor, float32) - [n, ], the atomic energy of each atom.
+        - **atom_v** (Tensor, float32) - [n, ], the atomic virial of each atom. 
+
 
     Supported Platforms:
         ``GPU``
@@ -1349,7 +1570,24 @@ class BondForceWithAtomEnergyAndVirial(PrimitiveWithInfer):
 
 class ConstrainForceCycle(PrimitiveWithInfer):
     """
-    Calculate the restrain force with atom energy and virial.
+    Calculate the constraint force in each iteration.
+
+    Args:
+        atom_numbers(int32): the number of atoms n.
+        constrain_pair_numbers(int32): the number of constrain pairs m.
+
+    Inputs:
+        - **uint_crd** (Tensor, uint32 ) - [n, 3], the unsigned int coordinate value of each atom.
+        - **scaler** (Tensor, float32) - [3,], the 3-D scale factor (x, y, z),
+          between the real space float coordinates and the unsigned int coordinates.
+        - **pair_dr** (Tensor, float32) - [m, 3], the displacement vector of each constrained atom pair.
+        - **atom_i_serials** (Tensor, int32) - [m,], the first atom index of each constrained atom pair.
+        - **atom_j_serials** (Tensor, int32) - [m,], the second atom index of each constrained atom pair.
+        - **constant_rs** (Tensor, float32) - [m,], the constrained distance of each constrained atom pair.
+        - **constrain_ks** (Tensor, float32) - [m,], m1 * m2/ (m1 + m2) of each constrained atom pair.
+
+    Outputs:
+        - **test_frc** (Tensor, float32) - [n, 3], the constraint force on each atom.
 
     Supported Platforms:
         ``GPU``
