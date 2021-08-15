@@ -57,7 +57,7 @@ class Vectors{
 };
 
 class FastText: public Vectors{
-  public:
+ public:
     FastText(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
              int max_vectors = INT_MAX);
     ~FastText() = default;
