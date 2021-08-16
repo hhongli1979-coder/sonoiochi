@@ -16,6 +16,7 @@ The module text.utils provides some general methods for NLP text processing.
 For example, you can use Vocab to build a dictionary,
 use to_bytes and to_str to encode and decode strings into a specified format.
 """
+
 from enum import IntEnum
 
 import numpy as np
