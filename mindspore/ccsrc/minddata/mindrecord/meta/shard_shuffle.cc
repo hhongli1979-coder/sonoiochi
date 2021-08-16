@@ -35,7 +35,7 @@ ShardShuffle::ShardShuffle(uint32_t seed, int64_t no_of_samples, bool replacemen
       reshuffle_each_epoch_(reshuffle_each_epoch),
       shuffle_type_(shuffle_type) {}
 
-int64_t ShardShuffle::GetNumSamples(int64_t dataset_size, int64_t num_classes) {
+int64_t ShardShuffle::GetNumSamples(int64_t dataset_size, int64_t) {
   if (replacement_) {
     return no_of_samples_ == 0 ? dataset_size : no_of_samples_;
   }

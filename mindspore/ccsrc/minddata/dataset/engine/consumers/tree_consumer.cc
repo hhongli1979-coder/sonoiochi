@@ -339,7 +339,7 @@ Status SaveToDisk::CheckTensorRowShapes(const std::unordered_map<std::string, in
       mr_type = mindrecord::kTypesMap.at(el);
     }
     if (mr_type == "bytes" || mr_type == "string") continue;
-    mr_shape.erase(mr_shape.begin());  // ignore the first dimension
+    (void)mr_shape.erase(mr_shape.begin());  // ignore the first dimension
     CurrTensorRowShapes[column_name] = mr_shape;
   }
   if (PreTensorRowShapes_ptr->empty()) {

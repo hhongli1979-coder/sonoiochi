@@ -1394,7 +1394,7 @@ Status ComputePatchSize(const std::shared_ptr<CVTensor> &input_cv,
   if (input_cv->mat().data == nullptr) {
     RETURN_STATUS_UNEXPECTED("SlicePatches: Tensor could not convert to CV Tensor.");
   }
-  if (input_cv->Rank() != 3 && input_cv->Rank() != 2) {
+  if (input_cv->Rank() != DEFAULT_IMAGE_RANK && input_cv->Rank() != MIN_IMAGE_DIMENSION) {
     RETURN_STATUS_UNEXPECTED("SlicePatches: image shape is not <H,W,C> or <H,W>.");
   }
 
