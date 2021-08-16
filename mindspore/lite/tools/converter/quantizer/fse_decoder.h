@@ -30,9 +30,9 @@ class FSEDecoder {
   static int DeCompress(const schema::Tensor &src_tensor, Tensor *dst_tensor);
 
  private:
-  static int FSEDecode(BitStream *bs, float *buff, int buffc, uint16_t *nfreqs, int nfreqsc, const float *centroids,
+  static int FSEDecode(BitStream *bs, float *buff, int buff_count, uint16_t *frequency, int frequency_count, const float *centroids,
                 int table_log);
-  static int FSECreateStatesForDecoding(uint16_t *symbol_freqs, int symbol_freqs_count, int table_log, uint16_t *new_state, uint8_t *bit_count,
+  static int FSECreateStatesForDecoding(const uint16_t *symbol_frequency, int symbol_frequency_count, int table_log, uint16_t *new_state, uint8_t *bit_count,
                                  uint16_t *symbol_table);
 };
 }  // namespace mindspore::lite::quant
