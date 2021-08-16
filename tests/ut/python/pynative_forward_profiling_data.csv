@@ -1,0 +1,2 @@
+RealRunOpIndex,RealRunOpName,OpName,RealRunOpStartTime(s),OpDeviceStartTime(s),OpDeviceEndTime(s),RealRunOpEndTime(s)
+1,Reshape,nopnode,1629055446.532218,nopnode,nopnode,1629055446.532848
