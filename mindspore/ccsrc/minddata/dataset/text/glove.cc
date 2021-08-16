@@ -50,6 +50,6 @@ mindspore::MSTensor Vectors::Lookup(const std::string &token, bool lower_case_ba
 }
 
 Glove::Glove(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init,
-                   int max_vectors):Vectors(file_path, unknown_init, max_vectors){}
+                   int max_vectors):Vectors(file_path, unknown_init, max_vectors) {}
 }  // namespace dataset
 }  // namespace mindspore
