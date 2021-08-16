@@ -39,7 +39,7 @@ def test_from_file_Glove():
     testRes = glove.lookup(testString)
     testRes_array = testRes.asnumpy()
     res_array = res.asnumpy()
-    assert np.array_equal(res_array, testRes_array) == True
+    assert np.array_equal(res_array, testRes_array)
 
 if __name__ == '__main__':
     test_from_file_glove()
