@@ -24,11 +24,11 @@ namespace mindspore::lite::quant {
 constexpr int MAX_SYMS = 65534;
 constexpr int MAX_TABLE_LOG = 16;
 typedef struct {
-  uint16_t *syms;             // the place to store the quantized tensor
-  int symsc;                  // the number of symbols that exist
-  float centroids[MAX_SYMS];  // the mean of all the numbers that got quantized into it
-  uint16_t freqs[MAX_SYMS];   // holds the number of times each symbol appears in `*syms`
-  int sz;                     // the number of entries in `syms`
+  uint16_t *symbol_table;        // the place to store the quantized tensor
+  int symbol_table_count;        // the number of symbols that exist
+  float centroids[MAX_SYMS];     // the mean of all the numbers that got quantized into it
+  uint16_t frequency[MAX_SYMS];  // holds the number of times each symbol appears in `*symbol_table`
+  int size;                      // the number of entries in `symbol_table`
 } FSEQuant;
 
 class FSEEncoder {
@@ -38,17 +38,17 @@ class FSEEncoder {
   int Compress(schema::TensorT *tensor_input);
 
  private:
-  int FSECreateStatesForEncoding(uint16_t *nfreqs, int nfreqsc, int tablelog, uint32_t *dbitc, int16_t *dstate,
-                          uint16_t *codingtable, uint16_t *symtable);
+  int FSECreateStatesForEncoding(uint16_t *frequency, int frequency_count, int table_log, uint32_t *delta_bit_count,
+                                 int16_t *delta_state, uint16_t *coding_table, uint16_t *symbol_table);
 
-  uint16_t FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uint16_t state, uint32_t *dbitc, int16_t *dstate,
-                               uint16_t *codingtable);
+  uint16_t FSEEncodeSymbolGetNewState(BitStream *bs, uint16_t sym, uint16_t state, const uint32_t *delta_bit_count,
+                                      const int16_t *delta_state, uint16_t *coding_table);
 
-  int FSEEncode(BitStream *bs, uint16_t *data, int datac, uint16_t *nfreqs, int nfreqsc, int tablelog);
+  int FSEEncode(BitStream *bs, uint16_t *data, int data_count, uint16_t *frequency, int frequency_count, int table_log);
 
   void NormalizeFrequency(FSEQuant *q, int *table_log);
 
-  int SerializingToOut(schema::TensorT *tensor_input, BitStream* bs, const FSEQuant &quants,int table_log);
+  int SerializingToOut(schema::TensorT *tensor_input, BitStream *bs, const FSEQuant &fse_quant, int table_log);
 };
 }  // namespace mindspore::lite::quant
 #endif  // LITE_FSE_ENCODER_H
