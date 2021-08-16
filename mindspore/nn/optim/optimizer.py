@@ -629,7 +629,8 @@ class Optimizer(Cell):
         for _ in range(self.dev_num):
             param_group.append(F.make_tuple())
             key_group.append(F.make_tuple())
-        for i in range(self.param_length):
+        for j in range(self.param_length):
+            i = self.param_length - 1 - j
             param_group[self.param_rank[i]] = param_group[self.param_rank[i]] + (self.parameters[i],)
             key = P.MakeRefKey(self.param_names[i])()
             key_group[self.param_rank[i]] = key_group[self.param_rank[i]] + (key,)
