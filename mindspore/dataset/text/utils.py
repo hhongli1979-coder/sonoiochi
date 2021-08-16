@@ -21,14 +21,12 @@ from enum import IntEnum
 import numpy as np
 import mindspore
 import mindspore._c_dataengine as cde
-from mindspore import Tensor
-from numpy.core.defchararray import split
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "GloVe", "FastText", "CharNGram"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "GloVe"
 ]
 
 
@@ -350,4 +348,4 @@ class Glove(Vectors):
 
     def __init__(self, file_path, unknown_init=None, max_vectors=None):
         super(Glove, self).__init__(file_path, unknown_init=unknown_init,
-                                       max_vectors=max_vectors)
+                                    max_vectors=max_vectors)
