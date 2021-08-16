@@ -17,7 +17,6 @@ transforms and utils. transforms is a high performance
 NLP text processing module which is developed with ICU4C and cppjieba.
 utils provides some general methods for NLP text processing.
 """
-
 import platform
 from .transforms import Lookup, JiebaTokenizer, UnicodeCharTokenizer, Ngram, WordpieceTokenizer, \
     TruncateSequencePair, ToNumber, SlidingWindow, SentencePieceTokenizer, PythonTokenizer
