@@ -307,7 +307,11 @@ int InferShapePass::CopyPartialShapeToSubGraph(const CNodeT *partial_node, MetaG
     subgraph_input->dims = partial_input->dims;
     subgraph_input->format = partial_input->format;
     subgraph_input->data.resize(partial_input->data.size(), 0);
-    memcpy(subgraph_input->data.data(), partial_input->data.data(), partial_input->data.size());
+    if (partial_input->data.size() != 0 && memcpy_s(subgraph_input->data.data(), partial_input->data.size(),
+                                                    subgraph_input->data.data(), partial_input->data.size()) != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }

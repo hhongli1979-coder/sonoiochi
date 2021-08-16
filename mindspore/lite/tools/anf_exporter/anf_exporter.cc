@@ -50,6 +50,7 @@ using mindspore::ops::PrimitiveC;
 namespace mindspore::lite {
 namespace {
 constexpr int kIndexOfValueInputOfGetTupleItem = 2;
+constexpr const int kMaxDepth = 2048;
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
   auto succ_include_fv = [&fg](const AnfNodePtr &node) -> std::vector<AnfNodePtr> {
@@ -508,6 +509,11 @@ bool IsPartialFusion(const AnfNodePtr &node) {
 }
 
 FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
+  static int i = 0;
+  if (i > kMaxDepth) {
+    MS_LOG(ERROR) << "exceed max depth 2048!";
+    return nullptr;
+  }
   // get output
   CNodePtr call_cnode = nullptr;
   auto fg_output = func_graph->output();
