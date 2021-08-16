@@ -56,11 +56,11 @@ class Vectors{
     std::shared_ptr<VectorsOp> GetOp() { return this->vectorsop; }
 };
 class Glove: public Vectors{
-  public:
+ public:
     Glove(const std::string &file_path, std::shared_ptr<mindspore::MSTensor> unknown_init = nullptr,
         int max_vectors = INT_MAX);
-   	~Glove() = default;
-};	
+    ~Glove() = default;
+};
 
 }  // namespace dataset
 }  // namespace mindspore
