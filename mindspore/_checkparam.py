@@ -951,3 +951,34 @@ def args_type_check(*type_args, **type_kwargs):
         return wrapper
 
     return type_check
+
+
+_set_record = {}
+
+
+def args_unreset_check(*type_args, **type_kwargs):
+    """Check the entered non repeatable setting properties."""
+
+    def unreset_check(func):
+        sig = inspect.signature(func)
+        bound_types = sig.bind_partial(*type_args, **type_kwargs).arguments
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            nonlocal bound_types
+            bound_values = sig.bind(*args, **kwargs)
+            argument_dict = bound_values.arguments
+            if "kwargs" in bound_types:
+                bound_types = bound_types["kwargs"]
+            if "kwargs" in argument_dict:
+                argument_dict = argument_dict["kwargs"]
+            for name, value in argument_dict.items():
+                if name in bound_types:
+                    if name in _set_record.keys() or value in _set_record.values():
+                        raise TypeError("Attributes that cannot be set repeatedly.", argument_dict)
+                _set_record[name] = value
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return unreset_check
+    
