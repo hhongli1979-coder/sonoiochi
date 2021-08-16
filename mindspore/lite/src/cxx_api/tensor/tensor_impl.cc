@@ -92,4 +92,22 @@ std::vector<std::string> MSTensor::Impl::TensorImplToStrings(const std::shared_p
   return lite::MSTensorToStrings(lite_tensor);
 }
 #endif
+void MSTensor::Impl::FreeData() {
+  if (lite_tensor_->data() == nullptr) {
+    return;
+  }
+  if (!this->own_data_) {
+    return;
+  }
+  if (lite_tensor_->allocator() == nullptr) {
+    free(lite_tensor_->data());
+    lite_tensor_->set_data(nullptr);
+  } else {
+    lite_tensor_->allocator()->Free(lite_tensor_->data());
+    if (!IS_STATIC_ALLOCATOR(lite_tensor_->allocator()) ||
+        (lite_tensor_->allocator()->RefCount(lite_tensor_->data()) != 0)) {
+      lite_tensor_->set_data(nullptr);
+    }
+  }
+}
 }  // namespace mindspore

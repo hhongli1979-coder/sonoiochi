@@ -49,10 +49,7 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   int Execute() override;
 
-  int ReSize() override {
-    MS_LOG(ERROR) << "TensorRT does not support the resize function temporarily.";
-    return lite::RET_ERROR;
-  }
+  int ReSize();
 
   int BuildTensorRTGraph();
 
@@ -88,6 +85,9 @@ class TensorRTSubGraph : public kernel::Kernel {
   nvinfer1::IBuilderConfig *config_{nullptr};
   nvinfer1::ICudaEngine *engine_{nullptr};
   nvinfer1::IExecutionContext *trt_context_{nullptr};
+
+  int input_batchsize_index_{0};
+  int output_batchsize_index_{0};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_SUB_GTAPH_

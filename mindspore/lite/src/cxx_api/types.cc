@@ -343,6 +343,14 @@ void MSTensor::SetQuantParams(std::vector<QuantParam> quant_params) {
   return impl_->SetQuantParams(quant_params);
 }
 
+void MSTensor::FreeData() {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return;
+  }
+  return impl_->FreeData();
+}
+
 Buffer::Buffer() : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }
 Buffer::Buffer(const void *data, size_t data_len) : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }
 Buffer::~Buffer() = default;
