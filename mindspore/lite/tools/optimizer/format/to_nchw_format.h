@@ -30,9 +30,7 @@ class ToNCHWFormat : public ToFormatBase {
   ~ToNCHWFormat() = default;
 
  private:
-  STATUS GetTransNodeFormatType(const CNodePtr &cnode, opt::TransTypePair *trans_info) override;
-  STATUS DecideConvWeightSrcAndDstFormat(const CNodePtr &cnode, schema::Format *src_format,
-                                         schema::Format *dst_format) override;
+  void GetTransNodeFormatType(const CNodePtr &cnode, opt::TransTypePair *trans_info) override;
 };
 }  // namespace opt
 }  // namespace mindspore

@@ -296,6 +296,7 @@ class Seq2seqTrainOneStepWithLossScaleCell(nn.Cell):
                                                dtype=mstype.float32), name="loss_scale")
         self.add_flags(has_effect=True)
 
+        self.loss_scalar = P.ScalarSummary()
 
     def construct(self,
                   source_eos_ids,
@@ -364,7 +365,12 @@ class Seq2seqTrainOneStepWithLossScaleCell(nn.Cell):
         overflow = cond
         if sens is None:
             overflow = self.loss_scaling_manager(self.loss_scale, cond)
-        if not overflow:
-            self.optimizer(grads)
+        if overflow:
+            succ = False
+        else:
+            succ = self.optimizer(grads)
 
-        return (loss, cond, scaling_sens)
+        self.loss_scalar("loss", loss)
+
+        ret = (loss, cond, scaling_sens)
+        return F.depend(ret, succ)

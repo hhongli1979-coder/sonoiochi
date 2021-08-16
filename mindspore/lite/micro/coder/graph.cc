@@ -30,11 +30,8 @@
 
 namespace mindspore::lite::micro {
 CoderGraph::~CoderGraph() {
-  if (model_ != nullptr) {
-    model_->Free();
-    delete model_;
-    model_ = nullptr;
-  }
+  model_->Free();
+  delete model_;
   for (auto &tensor : all_tensors_) {
     delete tensor;
   }
