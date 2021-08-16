@@ -24,33 +24,13 @@
 #include "src/lite_kernel.h"
 #include "include/model.h"
 #include "coder/config.h"
+#include "coder/opcoders/coder_key.h"
+
 namespace mindspore::lite::micro {
 class OperatorCoder;
 using CoderCreatorFunc = std::function<std::unique_ptr<OperatorCoder>(
   const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors, const Model::Node *node,
   size_t node_index, Target target)>;
-
-class CoderKey {
- public:
-  CoderKey() = delete;
-
-  CoderKey(Target target, TypeId data_type, int op_type) : target_(target), data_type_(data_type), op_type_(op_type) {}
-
-  CoderKey AllKey() const {
-    CoderKey key(kAllTargets, data_type_, op_type_);
-    return key;
-  }
-
-  bool operator<(CoderKey rhs) const;
-  std::string ToString() const;
-
-  ~CoderKey() = default;
-
- private:
-  Target target_ = kTargetUnknown;
-  TypeId data_type_ = kTypeUnknown;
-  int op_type_ = schema::PrimitiveType_NONE;
-};
 
 class OpCoderFactory {
  public:
