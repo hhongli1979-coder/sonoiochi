@@ -132,6 +132,8 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/tools/common/flag_parser.cc
         ${LITE_DIR}/src/train/train_populate_parameter.cc
         ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
+        ${LITE_DIR}/tools/converter/quantizer/fse_decoder.cc
+        ${LITE_DIR}/tools/converter/quantizer/fse_bit_stream.cc
         )
 
 file(GLOB KERNEL_REG_SRC ${LITE_DIR}/src/registry/*.cc)
