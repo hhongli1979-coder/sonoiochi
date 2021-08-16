@@ -42,6 +42,7 @@ class Sampler : std::enable_shared_from_this<Sampler> {
   friend class ManifestDataset;
   friend class MindDataDataset;
   friend class MnistDataset;
+  friend class CmuArcticDataset;
   friend class RandomDataDataset;
   friend class TextFileDataset;
   friend class TFRecordDataset;
