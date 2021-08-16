@@ -247,6 +247,8 @@ class DebugServices {
 
   void RemoveWatchpoint(unsigned int id);
 
+  void ClearAllWatchpoints();
+
   void CheckWatchpointsForTensor(partitioned_names *chunk_names, partitioned_names *chunk_slots,
                                  partitioned_numbers *chunk_conditions, partitioned_id *const chunk_watchpoint_id,
                                  partitioned_parameters *chunk_parameters, partitioned_error_code *chunk_error_codes,

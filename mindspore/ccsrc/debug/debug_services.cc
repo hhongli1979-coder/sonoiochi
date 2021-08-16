@@ -84,6 +84,13 @@ void DebugServices::RemoveWatchpoint(unsigned int id) {
   watchpoint_table_.erase(id);
 }
 
+void DebugServices::ClearAllWatchpoints() {
+  if (!watchpoint_table_.empty()) {
+    MS_LOG(INFO) <<"clearing wps";
+    watchpoint_table_.clear();
+  }
+}
+
 std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor,
                                               void *const previous_tensor_ptr, uint32_t num_elements,
                                               uint32_t prev_num_elements, int tensor_dtype) {
