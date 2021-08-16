@@ -29,7 +29,8 @@ STATUS DecideMINDIRConvWeightSrcFormat(const CNodePtr &cnode, schema::QuantType 
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
-  int64_t format = prim->GetAttr(ops::kFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kFormat)) : 0;
+  int64_t format =
+    prim->GetAttr(ops::kOriginalFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kOriginalFormat)) : 0;
   if (format == schema::Format_NHWC) {
     *src_format = schema::Format_KHWC;
   } else if (format == schema::Format_NCHW) {
@@ -125,7 +126,8 @@ STATUS DecideONNXConvWeightSrcFormat(const CNodePtr &cnode, schema::QuantType qu
     return lite::RET_ERROR;
   }
   bool is_depth_wise = prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
-  int64_t format = prim->GetAttr(ops::kFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kFormat)) : 0;
+  int64_t format =
+    prim->GetAttr(ops::kOriginalFormat) != nullptr ? GetValue<int64_t>(prim->GetAttr(ops::kOriginalFormat)) : 0;
   switch (quant_type) {
     case schema::QuantType_AwareTraining: {
       if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion)) {
@@ -183,7 +185,9 @@ STATUS UnifyFormatToNHWC::GetTransNodeFormatType(const CNodePtr &cnode, opt::Tra
     trans_info->pre_ = opt::kNHWC2NCHW;
     trans_info->post_ = opt::kNCHW2NHWC;
   } else if (fmk_type_ == converter::kFmkTypeTf) {
-    if (specify_nhwc_op_map.find(prim->name()) != specify_nhwc_op_map.end() && opt::GetFormat(cnode) == NCHW) {
+    if (specify_nhwc_op_map.find(prim->name()) != specify_nhwc_op_map.end() &&
+        prim->GetAttr(ops::kOriginalFormat) != nullptr &&
+        GetValue<int64_t>(prim->GetAttr(ops::kOriginalFormat)) == NCHW) {
       trans_info->pre_ = opt::kNCHW2NHWC;
       trans_info->post_ = opt::kNHWC2NCHW;
     }
@@ -193,8 +197,8 @@ STATUS UnifyFormatToNHWC::GetTransNodeFormatType(const CNodePtr &cnode, opt::Tra
     }
   } else {
     if (specify_nhwc_op_map.find(prim->name()) != specify_nhwc_op_map.end()) {
-      if (fmk_type_ == converter::kFmkTypeOnnx && prim->GetAttr(ops::kFormat) != nullptr &&
-          GetValue<int64_t>(prim->GetAttr(ops::kFormat)) == NHWC) {
+      if (fmk_type_ == converter::kFmkTypeOnnx && prim->GetAttr(ops::kOriginalFormat) != nullptr &&
+          GetValue<int64_t>(prim->GetAttr(ops::kOriginalFormat)) == NHWC) {
         return lite::RET_OK;
       }
       trans_info->pre_ = opt::kNCHW2NHWC;

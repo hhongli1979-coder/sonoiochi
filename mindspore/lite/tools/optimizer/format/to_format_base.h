@@ -50,6 +50,9 @@ class ToFormatBase : public Pass {
   STATUS ConvWeightFormatTrans(const FuncGraphPtr &graph, std::set<AnfNodePtr> *has_visited);
 
  protected:
+  STATUS ResizeNodeProcess(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  STATUS ConvertResizeForConstShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  STATUS ConvertResizeForVariableShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   virtual STATUS GetTransNodeFormatType(const CNodePtr &cnode, opt::TransTypePair *trans_info) = 0;
   virtual void SetSensitiveOps() { sensitive_ops_ = opt::GetNHWCOpMap(); }
   virtual bool DecideWhetherHandleGraphInput(const FuncGraphPtr &func_graph, const ShapeVector &shape) { return true; }
