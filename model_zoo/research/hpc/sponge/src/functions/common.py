@@ -134,9 +134,12 @@ def get_pme_bc(fftx, ffty, fftz, box, beta):
 
     # (fftx, ffty, fftz / 2 + 1)
     msq = kxrp * kxrp + kyrp * kyrp + kzrp * kzrp
-    B1 = onp.broadcast_to(onp.array(B1).reshape(-1, 1, 1), msq.shape).ravel() # pylint: disable=R0913
-    B2 = onp.broadcast_to(onp.array(B2).reshape(1, -1, 1), msq.shape).ravel() # pylint: disable=R0913
-    B3 = onp.broadcast_to(onp.array(B3).reshape(1, 1, -1), msq.shape).ravel() # pylint: disable=R0913
+    B1 = onp.broadcast_to(
+        onp.array(B1).reshape(-1, 1, 1), msq.shape).ravel() # pylint: disable=too-many-function-args
+    B2 = onp.broadcast_to(
+        onp.array(B2).reshape(1, -1, 1), msq.shape).ravel() # pylint: disable=too-many-function-args
+    B3 = onp.broadcast_to(
+        onp.array(B3).reshape(1, 1, -1), msq.shape).ravel() # pylint: disable=too-many-function-args
     msq = msq.ravel()
 
     PME_BC = onp.zeros_like(msq)
