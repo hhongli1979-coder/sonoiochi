@@ -29,5 +29,4 @@ void CheckBatchSize(const int *count, const int *head, const size_t batch_size, 
                     cudaStream_t cuda_stream);
 void BufferSample(const size_t size, const size_t one_element, const int *index, const unsigned char *buffer,
                   unsigned char *out, cudaStream_t cuda_stream);
-void RandomGen(const int size, curandState *globalState, const int &seedc, float *out, cudaStream_t stream);
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_ADAM_IMPL_H_

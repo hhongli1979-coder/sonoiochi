@@ -15,16 +15,14 @@
  */
 #include "backend/kernel_compiler/gpu/rl/buffer_sample_gpu_kernel.h"
 
+#include <stdlib.h>
 #include <memory>
 #include <string>
 #include <vector>
 #include <algorithm>
-#include <limits>
-#include <chrono>
 
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/rl/rl_buffer_impl.cuh"
-#include "backend/kernel_compiler/gpu/cuda_impl/topk_impl.cuh"
 #include "runtime/device/gpu/gpu_common.h"
 
 namespace mindspore {
@@ -59,10 +57,7 @@ bool BufferSampleKernel::Init(const CNodePtr &kernel_node) {
   // count and head
   input_size_list_.push_back(sizeof(int));
   input_size_list_.push_back(sizeof(int));
-  workspace_size_list_.push_back(capacity_ * sizeof(curandState));
-  workspace_size_list_.push_back(capacity_ * sizeof(float));
-  workspace_size_list_.push_back(capacity_ * sizeof(int));
-  workspace_size_list_.push_back(capacity_ * sizeof(float));
+  workspace_size_list_.push_back(batch_size_ * sizeof(int));
   return true;
 }
 
@@ -74,34 +69,33 @@ bool BufferSampleKernel::Launch(const std::vector<AddressPtr> &inputs, const std
   int *head_addr = GetDeviceAddress<int>(inputs, element_nums_ + 1);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   CheckBatchSize(count_addr, head_addr, batch_size_, capacity_, cuda_stream);
-  int k_cut = 0;
+  int count = 0;
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpyAsync(&k_cut, count_addr, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
+                             cudaMemcpyAsync(&count, count_addr, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
                              "sync dev to host failed");
-  // 1 Generate random floats
-  auto States = GetDeviceAddress<void *>(workspaces, 0);
-  auto random_f = GetDeviceAddress<float>(workspaces, 1);
-  auto indexes = GetDeviceAddress<int>(workspaces, 2);
-  auto useless_out = GetDeviceAddress<float>(workspaces, 3);
-  int seedc = 0;
-  if (seed_ == 0) {
-    generator_.seed(std::chrono::system_clock::now().time_since_epoch().count());
-    seedc = generator_();
-  } else {
-    seedc = seed_;
+  // Generate random indexes
+  std::vector<int> indexes;
+  for (int i = 0; i < count; i++) {
+    indexes.push_back(i);
   }
+  if (seed_ == 0) {
+    std::srand(time(nullptr) * 1000 + clock());
+  } else {
+    std::srand(seed_);
+  }
+  random_shuffle(indexes.begin(), indexes.end());
+  auto indexes_dev = GetDeviceAddress<int>(workspaces, 0);
+  CHECK_CUDA_RET_WITH_EXCEPT(
+    kernel_node_,
+    cudaMemcpyAsync(indexes_dev, indexes.data(), batch_size_ * sizeof(int), cudaMemcpyHostToDevice, cuda_stream),
+    "sync host to dev failed");
 
-  float init_k = std::numeric_limits<float>::lowest();
-  curandState *devStates = reinterpret_cast<curandState *>(States);
-  RandomGen(k_cut, devStates, seedc, random_f, cuda_stream);
-  // 2 Sort the random floats, and get the sorted indexes as the random indexes
-  FastTopK(1, k_cut, random_f, k_cut, useless_out, indexes, init_k, cuda_stream);
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaDeviceSynchronize(), "cudaDeviceSync failed, sample-topk");
+  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaDeviceSynchronize(), "cudaDeviceSync failed, gen indexes");
   for (size_t i = 0; i < element_nums_; i++) {
     auto buffer_addr = GetDeviceAddress<unsigned char>(inputs, i);
     auto out_addr = GetDeviceAddress<unsigned char>(outputs, i);
     size_t size = batch_size_ * exp_element_list[i];
-    BufferSample(size, exp_element_list[i], indexes, buffer_addr, out_addr, cuda_stream);
+    BufferSample(size, exp_element_list[i], indexes_dev, buffer_addr, out_addr, cuda_stream);
   }
   return true;
 }

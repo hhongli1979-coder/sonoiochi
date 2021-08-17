@@ -68,7 +68,7 @@ class BufferCPUSampleKernel : public CPUKernel {
       indexes.push_back(i);
     }
     if (seed_ == 0) {
-      std::srand(time(nullptr));
+      std::srand(time(nullptr) * 1000 + clock());
     } else {
       std::srand(seed_);
     }
