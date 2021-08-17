@@ -609,6 +609,7 @@ build_lite()
 {
     [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output
     get_version
+    
     echo "============ Start building MindSpore Lite ${VERSION_STR} ============"
     local local_lite_platform=${LITE_PLATFORM}
     if [[ "${LITE_ENABLE_AAR}" == "on" ]]; then
