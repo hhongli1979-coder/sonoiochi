@@ -361,7 +361,7 @@ class GhostNet(nn.Cell):
                                    kernel_size=1, padding=0, stride=1,
                                    has_bias=True, pad_mode='pad')
         self.act2 = Activation('relu')
-        self.squeeze = P.Flatten()
+        self.squeeze = nn.Flatten()
         self.final_drop = final_drop
         if self.final_drop > 0:
             self.dropout = nn.Dropout(self.final_drop)
