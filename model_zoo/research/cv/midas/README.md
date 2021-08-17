@@ -260,16 +260,21 @@ python midas_export.py
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DEVICE_ID]
+bash run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DATASET_NAME] [DEVICE_ID]
 ```
 
 - `MODEL_PATH` mindir文件路径
 - `DATA_PATH` 推理数据集路径
+- `DATASET_NAME` 推理数据集名称
 - `DEVICE_ID` 可选，默认值为0。
 
 ### 结果
 
 推理结果保存在脚本执行的当前路径，你可以在result_val.json中看到以下精度计算结果。
+
+```text
+{"Kitti": 18.27 "Sintel":0.314 "TUM":13.27 }
+```
 
 # 模型描述
 
