@@ -15,21 +15,21 @@
 '''Simulation'''
 
 import numpy as np
-from src.angle import Angle
-from src.bd_baro import BD_BARO
-from src.bond import Bond
-from src.crd_molecular_map import CoordinateMolecularMap
-from src.dihedral import Dihedral
-from src.langevin_liujian_md import Langevin_Liujian
-from src.lennard_jones import Lennard_Jones_Information
-from src.mc_baro import MC_BARO
-from src.md_information import md_information
-from src.nb14 import NON_BOND_14
-from src.neighbor_list import neighbor_list
-from src.particle_mesh_ewald import Particle_Mesh_Ewald
-from src.restrain import Restrain_Information
-from src.simple_constrain import Simple_Constarin
-from src.vatom import Virtual_Information
+from src.potential.angle import Angle
+from src.potential.bond import Bond
+from src.potential.dihedral import Dihedral
+from src.potential.lennard_jones import Lennard_Jones_Information
+from src.potential.nb14 import NON_BOND_14
+from src.potential.particle_mesh_ewald import Particle_Mesh_Ewald
+from src.potential.restrain import Restrain_Information
+from src.potential.simple_constrain import Simple_Constarin
+from src.potential.vatom import Virtual_Information
+from src.control.bd_baro import BD_BARO
+from src.control.crd_molecular_map import CoordinateMolecularMap
+from src.control.langevin_liujian_md import Langevin_Liujian
+from src.control.mc_baro import MC_BARO
+from src.space.md_information import md_information
+from src.partition.neighbor_list import neighbor_list
 
 import mindspore.common.dtype as mstype
 from mindspore import Tensor, nn
