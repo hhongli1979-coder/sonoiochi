@@ -171,11 +171,11 @@ def run_eval(config):
         results[config.dataset_name] = eval_Kitti(data_path=data_path, result_path=result_path)
     elif config.dataset_name == 'Sintel':
         data_path = config.dataset_path + '/Sintel/'
-        result_path = config.dataset_path + '/Sintel/'
+        result_path = config.result_path + '/Sintel/'
         results[config.dataset_name] = eval_Sintel(data_path=data_path, result_path=result_path)
     elif config.dataset_name == 'TUM':
         data_path = config.dataset_path + '/TUM/'
-        result_path = config.dataset_path + '/TUM/TUM/'
+        result_path = config.result_path + '/TUM/TUM/'
         results[config.dataset_name] = eval_TUM(data_path=data_path, result_path=result_path)
     else:
         print("dataset error ")

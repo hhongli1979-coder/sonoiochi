@@ -64,7 +64,7 @@ fi
 
 function compile_app()
 {
-    cd ../ascend_310_infer || exit
+    cd ../ascend310_infer || exit
     if [ -f "Makefile" ]; then
         make clean
     fi
@@ -92,7 +92,7 @@ function infer()
     mkdir Sintel
     mkdir TUM
     cd ..
-    ../ascend_310_infer/main --midas_file=$model --image_path=$data_path --dataset_name=$dataset_name --device_id=$device_id &> infer.log
+    ../ascend310_infer/main --midas_file=$model --image_path=$data_path --dataset_name=$dataset_name --device_id=$device_id &> infer.log
 
     if [ $? -ne 0 ]; then
         echo "execute inference failed"
@@ -102,7 +102,7 @@ function infer()
 
 function cal_acc()
 {
-    python ./postprocess.py --dataset_path=$data_path --result_path=./result_Files --dataset_name=$dataset_name &> acc.log
+    python ../postprocess.py --dataset_path=$data_path --result_path=./result_Files --dataset_name=$dataset_name &> acc.log
     if [ $? -ne 0 ]; then
         echo "calculate accuracy failed"
         exit 1

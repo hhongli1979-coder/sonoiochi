@@ -70,13 +70,13 @@ std::vector<std::string> GetAlldir(const std::string& dir_name, const std::strin
 int WriteResult(const std::string& imageFile, const std::vector<MSTensor> &outputs,
                 const std::string & dataset_name, const std::string& seq) {
     std::string homePath;
-    if (dataset_name == "/Kitti") {
+    if (dataset_name == "Kitti") {
         int pos = seq.find('/');
         std::string seq1(seq, 0, pos);
-        homePath = "./result_Files"+ dataset_name + "/" + seq1;
+        homePath = "./result_Files/"+ dataset_name + "/" + seq1;
         std::cout << "1" << std::endl;
     } else {
-        homePath = "./result_Files"+ dataset_name + "/" + seq;
+        homePath = "./result_Files/"+ dataset_name + "/" + seq;
     }
     std::string path1 = "mkdir " + homePath;
     system(path1.c_str());
