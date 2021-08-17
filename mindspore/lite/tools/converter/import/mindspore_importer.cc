@@ -25,6 +25,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/parser/unify_format.h"
+#include "tools/converter/parser/lstm_adjust_pass.h"
 
 namespace mindspore::lite {
 namespace {
@@ -112,16 +113,22 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     return nullptr;
   }
   func_graph->set_attr("graph_name", MakeValue("main_graph"));
-  func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_MS)));
+  func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeMs)));
   STATUS status;
   if ((status = Mindir2AnfAdjust(func_graph, flag)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  auto unify_format = std::make_shared<UnifyFormatToNHWC>(lite::converter::FmkType_MS, flag.trainModel, flag.quantType);
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, flag.trainModel, flag.quantType);
   if (!unify_format->Run(func_graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
+    return nullptr;
+  }
+
+  auto lstm_adjust_pass = std::make_shared<opt::LstmAdjustPass>();
+  if (!lstm_adjust_pass->Run(func_graph)) {
+    MS_LOG(ERROR) << "Run mindir lstm adjust failed.";
     return nullptr;
   }
   return func_graph;

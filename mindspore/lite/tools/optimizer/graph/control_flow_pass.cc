@@ -199,7 +199,7 @@ int ControlFlowPass::CreateAfterGraph(const FuncGraphPtr &main_fg, const std::ve
   *after_fg = std::make_shared<FuncGraph>();
   auto manager = main_fg->manager();
   manager->AddFuncGraph(*after_fg);
-  (*after_fg)->set_attr("fmk", MakeValue(static_cast<int>(lite::converter::FmkType_TF)));
+  (*after_fg)->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeTf)));
   (*after_fg)->set_attr("graph_name", MakeValue(aim_cnode->fullname_with_scope() + "_after_fg"));
   (*after_fg)->set_manager(main_fg->manager());
 
@@ -211,7 +211,9 @@ int ControlFlowPass::CreateAfterGraph(const FuncGraphPtr &main_fg, const std::ve
       continue;
     }
     (*after_fg)->AddNode(cur_node);
-    cur_node->set_func_graph(*after_fg);
+    if (!utils::isa<ValueNodePtr>(cur_node)) {
+      cur_node->set_func_graph(*after_fg);
+    }
     if (cur_node == main_fg->output()) {
       (*after_fg)->set_output(cur_node, false);
     }

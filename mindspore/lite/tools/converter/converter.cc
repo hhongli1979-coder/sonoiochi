@@ -42,7 +42,7 @@ void InitConverterParameters(const converter::Flags &flag, converter::ConverterP
 
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
   FuncGraphPtr func_graph = nullptr;
-  if (flag.fmk == converter::FmkType::FmkType_MS) {
+  if (flag.fmk == converter::FmkType::kFmkTypeMs) {
     kernel::PopulateTrainParameters();
     MindsporeImporter ms_import;
     func_graph = ms_import.ImportMindIR(flag);
@@ -117,6 +117,14 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Transform meta graph failed " << status;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
+  }
+
+  // set output tensor names to the original names, the output_names is null in nnie converter.
+  auto output_names = ConverterContext::GetInstance()->GetGraphOutputTensorNames();
+  MS_ASSERT(output_names.size() == meta_graphT->outputIndex.size());
+  for (size_t idx = 0; idx < output_names.size(); idx++) {
+    auto &tensor = meta_graph->allTensors.at(meta_graph->outputIndex.at(idx));
+    tensor->name = output_names.at(idx);
   }
   return meta_graph;
 }

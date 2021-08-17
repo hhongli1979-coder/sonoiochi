@@ -58,6 +58,7 @@
 #include "tools/optimizer/graph/reduce_same_act_pass.h"
 #include "tools/optimizer/graph/split_one_pass.h"
 #include "tools/optimizer/graph/decrease_transpose_algo.h"
+#include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -114,7 +115,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
     fusion_pm->AddPass(std::make_shared<opt::AffineFusion>());
     fusion_pm->AddPass(std::make_shared<opt::AffineActivationFusion>());
   }
-  if (config->fmk == lite::converter::FmkType_MS) {
+  if (config->fmk == converter::kFmkTypeMs) {
     auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();
     if (remove_unused_cast_pass == nullptr) {
       MS_LOG(ERROR) << "RemoveUnusedCastOpPass should be specified";
@@ -194,8 +195,8 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter
 int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
-  if (config->fmk == lite::converter::FmkType_TFLITE || config->fmk == lite::converter::FmkType_TF ||
-      config->fmk == lite::converter::FmkType_ONNX) {
+  if (config->fmk == converter::kFmkTypeTflite || config->fmk == converter::kFmkTypeTf ||
+      config->fmk == converter::kFmkTypeOnnx) {
     graph_pm->AddPass(std::make_shared<opt::ControlFlowPass>());
   }
   auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
@@ -286,7 +287,7 @@ int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const con
     m_quantizer_->flags = *config;
     auto status = m_quantizer_->DoQuantize(old_graph);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Quant failed " << status;
+      MS_LOG(ERROR) << "DoQuantization failed " << status;
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
       return RET_ERROR;
     }
@@ -325,7 +326,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     return nullptr;
   }
 
-  if (!RunExternalPass(old_graph, registry::PassPosition::POSITION_BEGIN)) {
+  if (!RunExternalPass(old_graph, registry::POSITION_BEGIN)) {
     MS_LOG(ERROR) << "Run external pass failed, place is BEGIN";
     return nullptr;
   }
@@ -360,7 +361,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     return nullptr;
   }
 
-  if (!RunExternalPass(old_graph, registry::PassPosition::POSITION_END)) {
+  if (!RunExternalPass(old_graph, registry::POSITION_END)) {
     MS_LOG(ERROR) << "Run external pass failed, place is END";
     return nullptr;
   }
@@ -382,6 +383,11 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     MS_LOG(ERROR) << "Do Quantize failed.";
     return nullptr;
   }
+
+  if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat"})) {
+    MS_LOG(ERROR) << "Run transpose opt pass failed.";
+    return nullptr;
+  }
   return old_graph;
 }
 
@@ -393,6 +399,8 @@ void AnfTransform::AppendPassToStoreRoom(const converter::Flags *config) {
   registry::PassRegistry("InferShapePass", std::make_shared<opt::InferShapePass>(fmk, is_train));
   registry::PassRegistry("ToNCHWFormat", std::make_shared<opt::ToNCHWFormat>(fmk, is_train));
   registry::PassRegistry("ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train));
+  registry::PassRegistry("SpecifyGraphInputFormat",
+                         std::make_shared<opt::SpecifyGraphInputFormat>(config->graphInputFormat));
 }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const converter::Flags *config) {

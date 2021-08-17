@@ -43,7 +43,9 @@
 #if GPU_TENSORRT
 #include "src/delegate/tensorrt/tensorrt_delegate.h"
 #endif
-
+#if ENABLE_WEIGHT_DECODE
+#include "tools/converter/quantizer/fse_decoder.h"
+#endif
 namespace mindspore {
 namespace lite {
 namespace {
@@ -64,7 +66,9 @@ bool NeedBitUppackCheck(const schema::Tensor &src_tensor) {
 int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
   MS_ASSERT(dst_tensor != nullptr);
 #ifdef ENABLE_WEIGHT_DECODE
-  if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
+  if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_FSE) {
+    return quant::FSEDecoder::DeCompress(src_tensor, dst_tensor);
+  } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
     return IndexingDecompress(src_tensor, dst_tensor);
   } else if (src_tensor.weightQunatCompressType() == schema::WeightQunatCompressType_SPARSE) {
     return SparseDecompress(src_tensor, dst_tensor);
@@ -75,7 +79,6 @@ int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
     return RET_ERROR;
   }
 #endif
-
   if (!NeedBitUppackCheck(src_tensor)) {
     return RET_NO_CHANGE;
   } else {
@@ -126,14 +129,14 @@ int LiteSession::ConvertTensorsData(const lite::Model *model, size_t tensor_inde
   MS_ASSERT(dst_tensor != nullptr);
   if (src_tensor->data() != nullptr && src_tensor->data()->size() > 0) {
     if (dst_tensor->data_type() == kObjectTypeTensorType) {
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
       auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
       if (tensor_list->Decode(reinterpret_cast<const int *>(src_tensor->data()->data())) != RET_OK) {
         MS_LOG(ERROR) << "Decode tensorlist data failed";
         return RET_ERROR;
       }
 #else
-      MS_LOG(ERROR) << unsupport_control_tensorlist_log;
+      MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
       return RET_NOT_SUPPORT;
 #endif
     } else {
@@ -167,7 +170,7 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(src_tensor.dataType()) == kObjectTypeTensorType) {
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
     dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>(), src_category);
     // set tensor list datatype
     auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
@@ -176,7 +179,7 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
       tensor_list->set_tensors_data_type(tensor_data_type);
     }
 #else
-    MS_LOG(ERROR) << unsupport_control_tensorlist_log;
+    MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
 #endif
   } else {
     dst_tensor = new (std::nothrow)
@@ -416,10 +419,11 @@ void LiteSession::IsolateOutputTensor() {
           subgraph->set_out_tensor(new_tensor, i);
         }
       }
-
+#ifdef ENABLE_DELEGATE_USE
       if (subgraph->desc().delegate != nullptr) {
         continue;
       }
+#endif
       /* node input and output */
       auto nodes = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
       for (size_t i = 0; i < nodes.size(); i++) {
@@ -576,14 +580,18 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
   // find in_kernels and out_kernels for subgraphs
   for (auto kernel : this->kernels_) {
     kernel->FindInoutKernels(this->kernels_);
+#ifdef ENABLE_DELEGATE_USE
     if (kernel->desc().delegate != nullptr) {
       all_kernels.push_back(kernel);
     } else {
+#endif
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
       MS_ASSERT(sub_graph != nullptr);
       auto kernel_in_subgraph = sub_graph->nodes();
       all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
+#ifdef ENABLE_DELEGATE_USE
     }
+#endif
   }
 
   if (!use_mindrt_run) {
@@ -595,9 +603,11 @@ int LiteSession::PrepareKernels(Model *model, bool use_mindrt_run) {
 
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
+#ifdef ENABLE_DELEGATE_USE
     if (kernel->desc().delegate != nullptr) {
       continue;
     }
+#endif
     if (IsIsolatedSubGraph(kernel)) {
       static_cast<kernel::SubGraphKernel *>(kernel)->InitInputTensorInitRefCount();
     }
@@ -690,6 +700,7 @@ int LiteSession::Init(const Context *context) {
     }
   }
 #endif
+#ifdef ENABLE_DELEGATE_USE
   if (delegate_ != nullptr) {
     auto delegate_ret = delegate_->Init();
     if (delegate_ret == RET_NOT_SUPPORT) {
@@ -701,6 +712,7 @@ int LiteSession::Init(const Context *context) {
       return RET_ERROR;
     }
   }
+#endif
   ret = InitGPURuntime();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init GPU runtime failed.";
@@ -729,7 +741,9 @@ LiteSession::~LiteSession() {
     kernel = nullptr;
   }
   for (auto tensor : tensors_) {
-    MS_ASSERT(tensor != nullptr);
+    if (tensor == nullptr) {
+      continue;
+    }
     // Data of const tensor which doesn't own data will not freed.
     // Such as const data from meta_graph which will be freed when freeing meta_graph.
     if (tensor->IsConst() && !tensor->own_data()) {
@@ -844,9 +858,11 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
       return RET_ERROR;
     }
     auto ret = RET_OK;
+#ifdef ENABLE_DELEGATE_USE
     if (kernel->desc().delegate != nullptr) {
       ret = kernel->ReSize();
     } else {
+#endif
       if (kernel->subgraph_type() == kernel::kGpuSubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
@@ -856,7 +872,9 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
         auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
         ret = sub_graph->ReSize();
       }
+#ifdef ENABLE_DELEGATE_USE
     }
+#endif
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape is interrupted";
       continue;

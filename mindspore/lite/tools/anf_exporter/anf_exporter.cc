@@ -42,13 +42,14 @@
 #include "tools/common/node_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/quantizer/fix_bit_weight_quantizer.h"
+#include "tools/converter/quantizer/fse_encoder.h"
 
 using mindspore::ops::PrimitiveC;
 
 namespace mindspore::lite {
 namespace {
 constexpr int kIndexOfValueInputOfGetTupleItem = 2;
-
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
   auto succ_include_fv = [&fg](const AnfNodePtr &node) -> std::vector<AnfNodePtr> {
@@ -116,7 +117,17 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
     auto repetition_packed = false;
     MS_LOG(DEBUG) << dst_node->name;
     if (dst_node->quantType == schema::QuantType_QUANT_WEIGHT) {
-      if (bit_num <= kBitNum8) {
+      if (bit_num == 0) {
+        if (tensor_input->data.empty() || tensor_input->dims.size() <= 1) {
+          return RET_OK;
+        }
+        quant::FSEEncoder fse_encoder;
+        if (dst_node->primitive->value.type == PrimitiveType_GRU) {
+          fse_encoder.Compress(tensor_input);
+        } else {
+          fse_encoder.Compress(tensor_input);
+        }
+      } else if (bit_num <= kBitNum8) {
         repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
       } else {
         repetition_packed = PackRepetition<int16_t>(bit_num, tensor_input);
@@ -532,12 +543,8 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
   auto &final_meta_graph = meta_graphT->subGraph.at(final_meta_graph_index);
   meta_graphT->outputIndex.assign(final_meta_graph->outputIndices.begin(), final_meta_graph->outputIndices.end());
 
-  // set output tensor names to the original names, the output_names is null in nnie converter.
-  auto output_names = ConverterContext::GetInstance()->GetGraphOutputTensorNames();
-  MS_ASSERT(output_names.size() == meta_graphT->outputIndex.size());
-  for (size_t idx = 0; idx < output_names.size(); idx++) {
-    auto &tensor = meta_graphT->allTensors.at(meta_graphT->outputIndex.at(idx));
-    tensor->name = output_names.at(idx);
+  for (auto &output_index : meta_graphT->outputIndex) {
+    auto &tensor = meta_graphT->allTensors.at(output_index);
     ConverterContext::GetInstance()->UpdateGraphOutputDType(meta_graphT->outputIndex.size(), tensor->dataType);
   }
 
@@ -743,7 +750,6 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
           graph_inputs_has_exported_.find(input_node) == graph_inputs_has_exported_.end()) {
         graph_inputs_has_exported_.insert(input_node);
         meta_graphT->inputIndex.push_back(meta_graphT->allTensors.size() - 1);
-        meta_graphT->allTensors.back()->format = schema::Format_NHWC;
       }
     } else if (input_node->isa<ValueNode>()) {
       auto ret = ConvertInputValueNode(cnode, i, primitive_c, meta_graphT, fb_node);
