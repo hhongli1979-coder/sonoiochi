@@ -28,7 +28,7 @@ class MindDataTestPipeline : public UT::DatasetOpTesting {
  protected:
 };
 
-TEST_F(MindDataTestPipeline, TestTimeMaskingPipeline) {
+TEST_F(MindDataTestPipeline, DISABLED_TestTimeMaskingPipeline) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTimeMaskingPipeline.";
   // Original waveform
   std::shared_ptr<SchemaObj> schema = Schema();
@@ -89,7 +89,7 @@ TEST_F(MindDataTestPipeline, TestTimeMaskingWrongArgs) {
   EXPECT_EQ(iter, nullptr);
 }
 
-TEST_F(MindDataTestPipeline, TestTimeStretchPipeline) {
+TEST_F(MindDataTestPipeline, DISABLED_TestTimeStretchPipeline) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTimeStretchPipeline.";
   // op param
   int freq = 1025;
