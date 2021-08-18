@@ -37,7 +37,7 @@ class TestAbstract : public UT::Common {
   virtual void TearDown() {}
 };
 
-TEST_F(TestAbstract, TestParseDataClass) {
+TEST_F(TestAbstract, DISABLED_TestParseDataClass) {
   // Check initialization before callback to Python.
   if (Py_IsInitialized() == 0) {
     Py_Initialize();
