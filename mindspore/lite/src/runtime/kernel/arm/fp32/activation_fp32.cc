@@ -53,8 +53,6 @@ int ActivationCPUKernel::ReSize() { return RET_OK; }
 int ActivationCPUKernel::DoActivation(int task_id) {
   auto input_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-  MS_ASSERT(input_addr != nullptr);
-  MS_ASSERT(output_addr != nullptr);
   auto length = in_tensors_.at(0)->ElementsNum();
 
   int stride = UP_DIV(length, thread_count_);
