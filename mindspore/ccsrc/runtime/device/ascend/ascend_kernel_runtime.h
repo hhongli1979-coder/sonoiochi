@@ -104,6 +104,8 @@ class AscendKernelRuntime : public KernelRuntime {
   void SetMemUnitSize(const session::KernelGraph *graph);
   bool LaunchKernelDynamic(const session::KernelGraph *graph, bool profiling = false);
   bool LaunchKernelDynamicMock(const session::KernelGraph *graph);
+  void LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
+                                     const AddressPtrList &workspace, const AddressPtrList &outputs)
   bool SearchMemSwapScheme(const session::KernelGraph *graph);
   bool RefineMemSwapScheme(const session::KernelGraph *graph);
   bool AllocAtomicAddrCleanDynamicRes(const mindspore::CNodePtr &kernel, AddressPtrList *kernel_inputs);

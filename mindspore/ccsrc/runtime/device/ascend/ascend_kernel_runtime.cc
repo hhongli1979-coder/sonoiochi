@@ -1491,16 +1491,20 @@ bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph,
     if (!ret) {
       return false;
     }
-    if (AnfAlgo::IsCommunicationOp(kernel)) {
-      ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
+    if (profiling) {
+      LaunchKernelWithTimeProfiling(kernel, kernel_inputs, kernel_workspaces, kernel_outputs);
     } else {
-      ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      if (AnfAlgo::IsCommunicationOp(kernel)) {
+        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
+      } else {
+        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      }
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed.";
+        return false;
+      }
+      KernelLaunchProfiling(kernels[i]->fullname_with_scope());
     }
-    if (!ret) {
-      MS_LOG(ERROR) << "Launch kernel failed.";
-      return false;
-    }
-    KernelLaunchProfiling(kernels[i]->fullname_with_scope());
     FreeKernelDynamicRes(kernel, graph);
     if (!UpdateMemorySwapTask(kernel, false, profiling)) {
       return false;
@@ -1511,8 +1515,62 @@ bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph,
     return false;
   }
 
-  ClearSwapInfo(true);
+  ClearSwapInfo(false);
   return true;
+}
+
+void AscendKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
+                                                        const AddressPtrList &workspace, const AddressPtrList &outputs) {
+  MS_EXCEPTION_IF_NULL(mem_swap_manager_);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  float cost_time = 0;
+  rtEvent_t start = nullptr;
+  rtEvent_t end = nullptr;
+
+  auto ret = rtEventCreate(&start);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventCreate, ret[" << ret << "]";
+  }
+  ret = rtEventCreate(&end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventCreate, ret[" << ret << "]";
+  }
+  const bool is_communication_op = AnfAlgo::IsCommunicationOp(kernel);
+  const auto target_stream = is_communication_op ? communication_stream_ : stream_;
+  ret = rtEventRecord(start, target_stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventRecord, ret[" << ret << "]";
+  }
+  ret = kernel_mod->Launch(inputs, workspace, outputs, target_stream);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Launch kernel failed.";
+  }
+  ret = rtEventRecord(end, target_stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventRecord, ret[" << ret << "]";
+  }
+  ret = rtEventSynchronize(start);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventSynchronize, ret[" << ret << "]";
+  }
+  ret = rtEventSynchronize(end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventSynchronize, ret[" << ret << "]";
+  }
+  ret = rtEventElapsedTime(cost_time, start, end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventElapsedTime, ret[" << ret << "]";
+  }
+  ret = rtEventDestroy(start);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventDestroy, ret[" << ret << "]";
+  }
+  ret = rtEventDestroy(end);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rtEventDestroy, ret[" << ret << "]";
+  }
+  mem_swap_manager_->AddKernelExecutionPerform(kernel, cost_time);
 }
 
 bool AscendKernelRuntime::LaunchKernelDynamicMock(const session::KernelGraph *graph) {
