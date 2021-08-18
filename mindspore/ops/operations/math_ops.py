@@ -4083,7 +4083,7 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         return mstype.float32
 
 
-class Cos(PrimitiveWithInfer):
+class Cos(Primitive):
     r"""
     Computes cosine of input element-wise.
 
