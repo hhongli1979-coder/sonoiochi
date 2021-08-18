@@ -42,8 +42,8 @@ class DummyLogger:
 glog_level = os.environ.get("GLOG_v")
 if glog_level and int(glog_level) < 2:
     # when log level is below warning, mindspore log is enable
-    from mindspore import log
+    # from mindspore import log
 
-    logger = log
+    logger = DummyLogger
 else:
     logger = DummyLogger
