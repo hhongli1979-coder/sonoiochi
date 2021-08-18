@@ -14,12 +14,11 @@
 # ============================================================================
 """kernel build server"""
 import os
-from mindspore import log as logger
-from mindspore._extends.parallel_compile.akg_compiler.akg_process import create_akg_parallel_process
+from remote.kernel_build_server_log import logger
+from parallel_compile.akg_compiler.akg_process import create_akg_parallel_process
 
 
 class Messager:
-
     '''Messager'''
 
     def __init__(self, fdin, fdout):
@@ -172,7 +171,3 @@ class AkgBuilder():
                     break
         else:
             raise RuntimeError("Unknown message type: %s" % arg)
-
-
-def get_logger():
-    return logger

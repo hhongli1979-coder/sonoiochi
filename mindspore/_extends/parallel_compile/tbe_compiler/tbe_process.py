@@ -25,7 +25,7 @@ import tbe.common.context.op_context as op_context
 from tbe.common.buildcfg import build_config
 import te.platform.vector_random_buff as vector_random_buff
 import te.platform.cube_random_buff as cube_random_buff
-from mindspore import log
+from remote.kernel_build_server_log import logger as log
 from .tbe_common import check_kernel_info, TBEException
 from .helper import _op_select_format, _check_supported
 

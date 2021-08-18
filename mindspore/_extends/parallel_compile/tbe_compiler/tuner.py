@@ -27,7 +27,7 @@ from te_fusion.compile_task_manager import dispatch_autotune_task, import_py_mod
 import auto_tune
 from schedule_search.rl_online_tune import rl_tune_init, dispatch_fusion_tune_task, dispatch_single_tune_task, \
     rl_tune_deinit
-from mindspore import log
+from remote.kernel_build_server_log import logger as log
 from .compiler import build_op
 from .re_construct_json import single_to_fusion, fusion_to_fusion
 
