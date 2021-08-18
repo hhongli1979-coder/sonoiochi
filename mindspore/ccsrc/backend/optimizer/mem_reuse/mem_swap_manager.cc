@@ -223,37 +223,19 @@ bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
 
 void MemSwapManager::SaveUserKernelTopoOrder() {
   MS_EXCEPTION_IF_NULL(kernel_graph_);
-  const auto &graph_manager = kernel_graph_->manager();
-  MS_EXCEPTION_IF_NULL(graph_manager);
-  NodeUsersMap &user_map = graph_manager->node_users();
+  size_t topo_order = 0;
   for (const auto &kernel : execution_order_) {
-    auto iter = user_map.find(kernel);
-    if (iter == user_map.end()) {
+    if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
+      topo_order += 1;
       continue;
     }
-    AnfNodeIndexSet node_set = iter->second;
-    auto &kernel_exec_info = SearchKernelExecutionInfo(kernel);
-    for (auto &node_pair : node_set) {
-      auto user_kernel = node_pair.first;
-      if (!AnfAlgo::IsRealCNodeKernel(user_kernel)) {
-        continue;
-      }
-
-      if (opt::IsNopNode(user_kernel)) {
-        continue;
-      }
-
-      size_t user_kernel_topo_sort = SearchKernelExecutionInfo(user_kernel).topo_order_;
-      auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user_kernel, IntToSize(node_pair.second - 1));
-      auto &output_idx = kernel_with_index.second;
-      if (kernel_with_index.first.get() != kernel.get()) {
-        MS_LOG(EXCEPTION) << "Save user kernel topo order failed for op[" << AnfAlgo::GetCNodeName(kernel) << "]";
-      }
-      kernel_exec_info.node_users_map_[output_idx].push_back(user_kernel_topo_sort);
+    const auto input_num = AnfAlgo::GetInputTensorNum(kernel);
+    for (size_t input_idx = 0; input_idx < input_num; input_idx += 1) {
+      const auto &real_input_pair = AnfAlgo::GetPrevNodeOutput(kernel, input_idx, true);
+      auto &input_kernel_exec_info = SearchKernelExecutionInfo(real_input_pair.first);
+      input_kernel_exec_info.node_users_map_[real_input_pair.second].push_back(topo_order);
     }
-    for (auto &node_user_pair : kernel_exec_info.node_users_map_) {
-      sort(node_user_pair.second.begin(), node_user_pair.second.end());
-    }
+    topo_order += 1;
   }
 }
 
