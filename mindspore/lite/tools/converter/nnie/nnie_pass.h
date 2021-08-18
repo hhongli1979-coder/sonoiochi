@@ -96,13 +96,6 @@ class NniePass : public Pass {
   std::map<AnfNodePtr, AnfNodePtr> replaced_node_map_;
   std::map<std::string, AnfNodePtr> outname_node_map_;
 };
-
-class NnieDumpGraph : public Pass {
- public:
-  NnieDumpGraph() : Pass("NnieDumpGraph") {}
-  ~NnieDumpGraph() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
-};
 }  // namespace opt
 }  // namespace mindspore
 

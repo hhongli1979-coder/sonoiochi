@@ -165,9 +165,14 @@ std::shared_ptr<mindspore::kernel::Kernel> CustomCreateKernel(const std::vector<
 }  // namespace nnie
 }  // namespace mindspore
 namespace mindspore {
-namespace kernel {
-REGISTER_CUSTOM_KERNEL(CPU, NNIE, kNumberTypeFloat32, NNIE, nnie::CustomCreateKernel)
-REGISTER_CUSTOM_KERNEL(CPU, NNIE, kNumberTypeInt8, NNIE, nnie::CustomCreateKernel)
-REGISTER_CUSTOM_KERNEL(CPU, NNIE, kNumberTypeUInt8, NNIE, nnie::CustomCreateKernel)
-}  // namespace kernel
+namespace registry {
+namespace {
+const auto kFloat32 = DataType::kNumberTypeFloat32;
+const auto kInt8 = DataType::kNumberTypeInt8;
+const auto kUint8 = DataType::kNumberTypeUInt8;
+}  // namespace
+REGISTER_CUSTOM_KERNEL(CPU, NNIE, kFloat32, NNIE, nnie::CustomCreateKernel)
+REGISTER_CUSTOM_KERNEL(CPU, NNIE, kInt8, NNIE, nnie::CustomCreateKernel)
+REGISTER_CUSTOM_KERNEL(CPU, NNIE, kUint8, NNIE, nnie::CustomCreateKernel)
+}  // namespace registry
 }  // namespace mindspore

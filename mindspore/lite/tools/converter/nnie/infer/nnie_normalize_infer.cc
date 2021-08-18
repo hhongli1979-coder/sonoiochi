@@ -21,6 +21,7 @@
 #include "common/nnie_infer_util.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -35,23 +36,24 @@ std::shared_ptr<KernelInterface> NnieNormalizeInferCreater() {
   }
   return std::shared_ptr<KernelInterface>(nnie_normalize_infer);
 }
-int NnieNormalizeInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                                  const schema::Primitive *primitive) {
+Status NnieNormalizeInterface::Infer(std::vector<mindspore::MSTensor> *inputs,
+                                     std::vector<mindspore::MSTensor> *outputs, const schema::Primitive *primitive) {
   auto status = nnie::CheckCustomInputOutput(*inputs, *outputs, primitive);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Check custom input output failed.";
+    return kLiteError;
   }
   auto param = primitive->value_as_Custom();
   if (param->type()->str() != "Normalize") {
     MS_LOG(ERROR) << "current custom node isn't normalize op";
-    return RET_ERROR;
+    return kLiteError;
   }
   const auto &input = (*inputs)[0];
   auto &output = (*outputs)[0];
   //  output->data_type_ = input->data_type();
   //  output->format_ = input->format();  // TODO data_type && format needs to be set.
   output.SetShape(input.Shape());
-  return RET_OK;
+  return kSuccess;
 }
 REGISTER_CUSTOM_KERNEL_INTERFACE(NNIE, Normalize, NnieNormalizeInferCreater)
 

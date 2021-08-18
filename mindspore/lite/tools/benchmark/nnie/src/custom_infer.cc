@@ -20,6 +20,7 @@
 #include "include/errorcode.h"
 #include "src/nnie_print.h"
 #include "include/api/format.h"
+#include "include/registry/register_kernel_interface.h"
 
 using mindspore::kernel::KernelInterface;
 using mindspore::lite::RET_ERROR;
@@ -88,43 +89,43 @@ int GetCustomShape(const mindspore::schema::Custom *op, const std::string &attr,
   return RET_OK;
 }
 
-int CustomInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
-                           const mindspore::schema::Primitive *primitive) {
+Status CustomInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
+                              const mindspore::schema::Primitive *primitive) {
   if (inputs->empty()) {
     LOGE("Inputs size 0");
-    return RET_ERROR;
+    return kLiteError;
   }
   if (outputs->empty()) {
     LOGE("Outputs size 0");
-    return RET_ERROR;
+    return kLiteError;
   }
   if (primitive->value_type() != mindspore::schema::PrimitiveType_Custom) {
     LOGE("Primitive type is not PrimitiveType_Custom");
-    return RET_ERROR;
+    return kLiteError;
   }
 
   auto op = primitive->value_as_Custom();
   if (op->attr()->size() < 1) {
     LOGE("There are at least 1 attribute of Custom");
-    return RET_ERROR;
+    return kLiteError;
   }
   std::vector<std::vector<int64_t>> inputs_shape;
   if (GetCustomShape(op, "inputs_shape", &inputs_shape) != RET_OK) {
     LOGE("parser inputs_shape attribute err.");
-    return RET_ERROR;
+    return kLiteError;
   }
   std::vector<std::vector<int64_t>> outputs_shape;
   if (GetCustomShape(op, "outputs_shape", &outputs_shape) != RET_OK) {
     LOGE("parser outputs_shape attribute err.");
-    return RET_ERROR;
+    return kLiteError;
   }
   if (inputs_shape.size() != (inputs->size() - 1)) {
     LOGE("inputs num diff inputs_shape num.");
-    return RET_ERROR;
+    return kLiteError;
   }
   if (inputs_shape[0].size() != (*inputs)[0].Shape().size()) {
     LOGE("shape size err.");
-    return RET_ERROR;
+    return kLiteError;
   }
   bool resize_flag = false;
   int resize_num = 1;
@@ -135,7 +136,7 @@ int CustomInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector
         resize_num = (*inputs)[0].Shape()[i];
       } else {
         LOGE("Custom of NNIE only support batch_num resize.");
-        return RET_ERROR;
+        return kLiteError;
       }
     }
   }
@@ -149,7 +150,7 @@ int CustomInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector
     (*outputs)[i].SetDataType(DataType::kNumberTypeFloat32);
     (*outputs)[i].SetFormat(Format::NCHW);
   }
-  return RET_OK;
+  return kSuccess;
 }
 }  // namespace nnie
 }  // namespace mindspore
