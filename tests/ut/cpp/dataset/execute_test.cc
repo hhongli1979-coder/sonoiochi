@@ -221,7 +221,7 @@ TEST_F(MindDataTestExecute, TestTimeMasking) {
   EXPECT_TRUE(status.IsOk());
 }
 
-TEST_F(MindDataTestExecute, TestTimeStretchEager) {
+TEST_F(MindDataTestExecute, DISABLED_TestTimeStretchEager) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTimeStretchEager.";
   std::shared_ptr<Tensor> input_tensor_;
   // op param
