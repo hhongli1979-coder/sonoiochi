@@ -21,7 +21,9 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
@@ -32,10 +34,15 @@
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "src/common/prim_util.h"
+#include "src/lite_model.h"
 #include "src/common/tensor_util.h"
 #include "src/runtime/infer_manager.h"
+#ifdef ENABLE_RUNTIME_PASS
 #include "src/runtime/runtime_pass.h"
+#endif
+#ifdef ENABLE_AUTO_PARALLEL
 #include "src/sub_graph_split.h"
+#endif
 #ifdef ENABLE_WEIGHT_DECODE
 #include "src/weight_decoder.h"
 #endif
@@ -46,7 +53,9 @@
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
 #include "include/registry/register_kernel_interface.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/runtime/kernel/arm/base/partial_fusion.h"
+#endif
 
 namespace mindspore::lite {
 namespace {
@@ -686,6 +695,7 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
   return ret;
 }
 
+#ifdef GPU_OPENCL
 int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                              OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel) {
   MS_ASSERT(op_parameter != nullptr);
@@ -722,6 +732,7 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
   }
   return RET_NOT_SUPPORT;
 }
+#endif
 
 #ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
 int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
@@ -1439,6 +1450,7 @@ bool Scheduler::SubGraphHasScheduled(const int &index) {
 
 void Scheduler::SubGraphMarkScheduled(const int &index) { scheduled_subgraph_index_.insert(index); }
 
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 void Scheduler::SetSubgraphForPartialNode() {
   for (auto &pair : partial_kernel_subgraph_index_map_) {
     auto &partial_kernel = pair.first;
@@ -1447,6 +1459,7 @@ void Scheduler::SetSubgraphForPartialNode() {
       ->set_subgraph_kernel(subgraph_index_subgraph_kernel_map_.at(subgraph_index));
   }
 }
+#endif
 
 void CopyTensorList(TensorList *dst_tensor, TensorList *src_tensor) {
   dst_tensor->set_data_type(src_tensor->data_type());

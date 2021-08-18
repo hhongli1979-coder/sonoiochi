@@ -60,7 +60,7 @@ function Run_mindrt_parallel() {
         if [ $? = 0 ]; then
             run_result='mindrt_parallel_CPU_CPU: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='mindrt_parallel_CPU_CPU: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='mindrt_parallel_CPU_CPU: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; #return 1
         fi
 
         ########## RUN CPU-GPU parallel
@@ -74,7 +74,7 @@ function Run_mindrt_parallel() {
         if [ $? = 0 ]; then
             run_result='mindrt_parallel_CPU_GPU: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='mindrt_parallel_CPU_GPU: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='mindrt_parallel_CPU_GPU: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; #return 1
         fi
     done < ${models_mindrt_parallel_config}
 }

@@ -36,7 +36,7 @@ function Run_Hi3516() {
         if [ $? = 0 ]; then
             run_result='hi3516: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='hi3516: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='hi3516: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; #return 1
         fi
     done < ${models_nnie_config}
 }

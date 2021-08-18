@@ -20,9 +20,11 @@
 
 #include <memory>
 #include "src/tensor.h"
-#include "src/tensorlist.h"
 #include "nnacl/tensor_c.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
+#include "src/tensorlist.h"
 #include "nnacl/infer/common_infer.h"
+#endif
 #include "src/cxx_api/tensor/tensor_impl.h"
 
 namespace mindspore {

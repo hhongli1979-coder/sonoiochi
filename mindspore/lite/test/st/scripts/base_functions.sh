@@ -78,7 +78,7 @@ function Convert() {
       if [ $? = 0 ]; then
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
       else
-          converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5;return 1
+          converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5;#return 1
       fi
     done < ${cfg_file}
   done
@@ -233,7 +233,7 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
           run_result="$6_$7_${mode}: ${model_name} pass"; echo ${run_result} >> $5
         else
-          run_result="$6_$7_${mode}: ${model_name} failed"; echo ${run_result} >> $5; return 1
+          run_result="$6_$7_${mode}: ${model_name} failed"; echo ${run_result} >> $5; #return 1
         fi
       fi
       # run benchmark without clib data recurrently for guarding the repeated graph execution scene
@@ -256,7 +256,7 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
             run_result="$6_$7_${mode}_loop: ${model_name} pass"; echo ${run_result} >> $5
         else
-            run_result="$6_$7_${mode}_loop: ${model_name} failed"; echo ${run_result} >> $5; return 1
+            run_result="$6_$7_${mode}_loop: ${model_name} failed"; echo ${run_result} >> $5; #return 1
         fi
       fi
     done < ${cfg_file}

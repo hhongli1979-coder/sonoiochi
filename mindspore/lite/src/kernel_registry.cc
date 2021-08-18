@@ -47,7 +47,7 @@ namespace mindspore::lite {
 #ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
 namespace {
 const char *const kArchCPU = "CPU";
-void KernelKeyToKernelDesc(const KernelKey &key, KernelDesc *desc) {
+void KernelKeyToKernelDesc(const KernelKey &key, mindspore::lite::registry::KernelDesc *desc) {
   MS_ASSERT(desc != nullptr);
   desc->data_type = static_cast<DataType>(key.data_type);
   desc->type = key.type;
@@ -144,9 +144,10 @@ int KernelRegistry::GetCustomKernel(const std::vector<Tensor *> &in_tensors, con
                                     kernel::LiteKernel **kernel, const void *primitive) {
   MS_ASSERT(ms_ctx != nullptr);
   MS_ASSERT(kernel != nullptr);
-  KernelDesc desc;
+  mindspore::lite::registry::KernelDesc desc;
   KernelKeyToKernelDesc(key, &desc);
-  auto creator = registry::RegisterKernel::GetCreator(static_cast<const schema::Primitive *>(primitive), &desc);
+  mindspore::lite::registry::CreateKernel creator =
+    registry::RegisterKernel::GetCreator(static_cast<const schema::Primitive *>(primitive), &desc);
   if (creator == nullptr) {
     return RET_NOT_SUPPORT;
   }

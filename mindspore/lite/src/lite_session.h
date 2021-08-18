@@ -30,7 +30,9 @@
 #include "schema/model_generated.h"
 #include "src/executor.h"
 #include "src/tensor.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 #ifdef ENABLE_DELEGATE_USE
 #include "include/api/delegate.h"
 #endif

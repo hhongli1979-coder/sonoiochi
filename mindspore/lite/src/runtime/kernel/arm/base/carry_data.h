@@ -19,7 +19,9 @@
 #include <vector>
 #include "src/inner_kernel.h"
 #include "src/tensor.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 
 namespace mindspore::kernel {
 class CarryDataKernel : public InnerKernel {

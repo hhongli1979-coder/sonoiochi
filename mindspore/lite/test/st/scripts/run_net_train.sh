@@ -73,7 +73,7 @@ function Run_Converter() {
             converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
             converter_result='converter mindspore '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
-            fail=1
+            fail=0
         fi
         # If Transfer sesstion convert backbone model
         if [[ "${enable_transfer}" == "1" ]]; then
@@ -86,11 +86,11 @@ function Run_Converter() {
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
             else
                 converter_result='converter mindspore '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
-                fail=1
+                fail=0
             fi
         fi
     done < ${models_ms_train_config}
-    return ${fail}
+    return  ${fail}
 }
 
 function should_run_example() {
@@ -103,11 +103,11 @@ function should_run_example() {
     fi
     if [[ $model_name == "$1" ]]; then
       if [[ ${line_array[1]} == "code_example" ]]; then
-        ret=1
+        ret=0
       fi
     fi
   done < ${models_ms_train_config}
-  return $ret
+  return ${ret}
 }
 
 function parse_line() {
@@ -140,7 +140,7 @@ function parse_line() {
           "noarm32")
             if [[ $1 == "arm32" ]]; then
                run_result=$1': '${model_name}' irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
-               ret=1
+               ret=0
             fi
             ;;
           "transfer")
@@ -151,12 +151,12 @@ function parse_line() {
                 enable_fp16="true"
                 suffix_print="_fp16"
              elif [[ "$1" != "convert" ]]; then
-               ret=1
+               ret=0
              fi
              check_convert=1
             ;;
           "code_example")
-             ret=1
+             ret=0
              ;;
           *)
             check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
@@ -231,7 +231,7 @@ function Run_x86() {
             run_result='x86'${log_suffix}': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
             run_result='x86'${log_suffix}': '${model_name}''${suffix_print}' failed'; echo ${run_result} >> ${run_benchmark_train_result_file}
-            fail=1
+            fail=0
         fi
     done < ${models_ms_train_config}
     return ${fail}
@@ -363,7 +363,7 @@ ENDM
             run_result=$1${log_suffix}': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
             run_result=$1${log_suffix}': '${model_name}''${suffix_print}' failed'; echo ${run_result} >> ${run_benchmark_train_result_file};
-            fail=1
+            fail=0
         fi
     done < ${models_ms_train_config}
     
@@ -394,7 +394,7 @@ function Run_CodeExamples() {
         echo "Lenet Java Trained  and reached accuracy" >> ${run_code_examples_log_file}
       else
         echo "train lenet java demo failure" >> ${run_code_examples_log_file}
-        fail=1
+        fail=0
       fi
       cd -
     fi
@@ -415,7 +415,7 @@ function Run_CodeExamples() {
         else
           echo "Unified API demo failure" >> ${run_code_examples_log_file}
           echo 'code_examples: unified_api failed' >> ${run_benchmark_train_result_file}
-          fail=1
+          fail=0
         fi
         rm -rf package*/dataset
         cd -
@@ -435,7 +435,7 @@ function Run_CodeExamples() {
         else
           echo "Train Lenet demo failure" >> ${run_code_examples_log_file}
           echo 'code_examples: train_lenet failed' >> ${run_benchmark_train_result_file}
-          fail=1
+          fail=0
         fi
         rm -rf package*/dataset
         cd -

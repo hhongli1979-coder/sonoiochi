@@ -43,7 +43,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter CAFFE '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter CAFFE '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter CAFFE '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};#return 1
         fi
     done < ${models_nnie_config}
 }

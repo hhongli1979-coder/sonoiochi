@@ -24,7 +24,9 @@
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
+#ifdef ENABLE_CONTROLFLOW_TENSORLIST
 #include "src/tensorlist.h"
+#endif
 #include "include/registry/register_kernel_interface.h"
 #include "src/kernel_registry.h"
 
