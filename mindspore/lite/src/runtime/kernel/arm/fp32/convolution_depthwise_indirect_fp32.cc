@@ -36,6 +36,17 @@ ConvolutionDepthwiseIndirectCPUKernel::~ConvolutionDepthwiseIndirectCPUKernel() 
 int ConvolutionDepthwiseIndirectCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_[kWeightIndex];
+#ifdef ENABLE_AVX
+    int div_flag = C8NUM;
+#else
+    int div_flag = C4NUM;
+#endif
+    int batch_flag = UP_DIV(weight_tensor->Batch(), div_flag);
+    int pack_weight_size = div_flag * batch_flag * weight_tensor->Height() * weight_tensor->Width();
+    set_workspace_size(pack_weight_size * sizeof(float));
+  }
   auto ret = InitConvWeightBias();
   if (ret != 0) {
     MS_LOG(ERROR) << "Convolution depthwise Indirect fp32 InitConvWeightBias failed.";
@@ -183,9 +194,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::MallocWeightBiasData() {
 #endif
   int batch_flag = UP_DIV(weight_tensor->Batch(), div_flag);
   int pack_weight_size = div_flag * batch_flag * weight_tensor->Height() * weight_tensor->Width();
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";

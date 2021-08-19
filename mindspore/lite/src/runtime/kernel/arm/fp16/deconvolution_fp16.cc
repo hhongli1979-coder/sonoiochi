@@ -67,9 +67,7 @@ int DeConvolutionFp16CPUKernel::MallocWeightBiasData() {
   auto kernel_h = weight_tensor->Height();
   auto kernel_w = weight_tensor->Width();
   size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(weight_pack_size);
-  } else {
+  if (!op_parameter_->is_train_session_) {
     packed_weight_ = malloc(weight_pack_size);
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "deconv malloc packed_weight_ error!";
@@ -178,6 +176,15 @@ int DeConvolutionFp16CPUKernel::DoDeconv(int task_id) {
 int DeConvolutionFp16CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    auto input_channel = weight_tensor->Batch();
+    auto output_channel = weight_tensor->Channel();
+    auto kernel_h = weight_tensor->Height();
+    auto kernel_w = weight_tensor->Width();
+    size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
+    set_workspace_size(weight_pack_size);
+  }
   matmul_param_ = new (std::nothrow) MatMulParameter();
   if (matmul_param_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";

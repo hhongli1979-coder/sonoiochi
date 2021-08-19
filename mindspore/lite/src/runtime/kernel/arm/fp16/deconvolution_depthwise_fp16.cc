@@ -70,9 +70,7 @@ int DeconvolutionDepthwiseFp16CPUKernel::MallocWeightBiasData() {
   int OC8 = UP_DIV(weight_tensor->Batch(), C8NUM);
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
 
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float16_t));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -101,6 +99,12 @@ void DeconvolutionDepthwiseFp16CPUKernel::PackWeight() {
 int DeconvolutionDepthwiseFp16CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    int OC8 = UP_DIV(weight_tensor->Batch(), C8NUM);
+    int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
+    set_workspace_size(pack_weight_size * sizeof(float16_t));
+  }
   sliding_ = new (std::nothrow) SlidingWindowParam;
   if (sliding_ == nullptr) {
     MS_LOG(ERROR) << "new SlidingWindowParam fail!";

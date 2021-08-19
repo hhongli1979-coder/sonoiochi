@@ -85,10 +85,6 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
     }
   }
   // Train API
-  int Eval() override {
-    InnerKernel::Eval();
-    return conv_kernel_->Eval();
-  }
   int Train() override {
     InnerKernel::Train();
     return conv_kernel_->Train();
@@ -96,6 +92,10 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   void SetTrainable(bool trainable) override {
     InnerKernel::SetTrainable(trainable);
     return conv_kernel_->SetTrainable(trainable);
+  }
+  size_t workspace_size() override {
+    InnerKernel::workspace_size();
+    return conv_kernel_->workspace_size();
   }
 
  protected:

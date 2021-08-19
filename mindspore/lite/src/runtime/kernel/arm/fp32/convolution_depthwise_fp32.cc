@@ -26,6 +26,15 @@ namespace mindspore::kernel {
 int ConvolutionDepthwiseCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    int pack_weight_size = weight_tensor->Batch() * weight_tensor->Height() * weight_tensor->Width();
+    if (pack_weight_size >= std::numeric_limits<int>::max() / static_cast<int>(sizeof(float))) {
+      MS_LOG(ERROR) << "pack_weight_size is invalid, pack_weight_size: " << pack_weight_size;
+      return RET_ERROR;
+    }
+    set_workspace_size(pack_weight_size * sizeof(float));
+  }
   auto ret = InitConvWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Convolution depthwise fp32 InitConvWeightBias failed.";
@@ -104,9 +113,7 @@ int ConvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
     MS_LOG(ERROR) << "pack_weight_size is invalid, pack_weight_size: " << pack_weight_size;
     return RET_ERROR;
   }
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";

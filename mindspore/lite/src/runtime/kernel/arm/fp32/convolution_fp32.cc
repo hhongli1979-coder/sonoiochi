@@ -62,6 +62,15 @@ int ConvolutionCPUKernel::InitTmpBuffer() {
 int ConvolutionCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto filter_tensor = in_tensors_.at(kWeightIndex);
+    size_t in_channel = filter_tensor->Channel();
+    size_t out_channel = filter_tensor->Batch();
+    size_t oc_block_num = UP_ROUND(out_channel, OC_BLOCK);
+    size_t kernel_plane = filter_tensor->Height() * filter_tensor->Width();
+    size_t pack_weight_size = oc_block_num * in_channel * kernel_plane;
+    set_workspace_size(pack_weight_size * sizeof(float));
+  }
   auto ret = InitConvWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
@@ -162,9 +171,7 @@ int ConvolutionCPUKernel::MallocWeightBiasData() {
   size_t oc_block_num = UP_ROUND(out_channel, OC_BLOCK);
   size_t kernel_plane = filter_tensor->Height() * filter_tensor->Width();
   size_t pack_weight_size = oc_block_num * in_channel * kernel_plane;
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "malloc packed weight failed.";

@@ -41,9 +41,7 @@ int ConvolutionWinogradFP16CPUKernel::MallocWeightBiasData() {
   int oc_block_num = UP_DIV(out_channel, col_tile_);
   // init weight
   auto trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * col_tile_ * sizeof(float16_t);
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(trans_matrix_data_size);
-  } else {
+  if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
       packed_weight_ = malloc(trans_matrix_data_size);
       if (packed_weight_ == nullptr) {
@@ -148,6 +146,14 @@ int ConvolutionWinogradFP16CPUKernel::Init() {
 #else
   row_tile_ = C12NUM;
 #endif
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    int in_channel = weight_tensor->Channel();
+    int out_channel = weight_tensor->Batch();
+    int oc_block_num = UP_DIV(out_channel, col_tile_);
+    auto trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * col_tile_ * sizeof(float16_t);
+    set_workspace_size(trans_matrix_data_size);
+  }
   kernel_unit_ = conv_param_->kernel_h_;
   input_unit_ = output_unit_ + kernel_unit_ - 1;
   conv_param_->input_unit_ = input_unit_;

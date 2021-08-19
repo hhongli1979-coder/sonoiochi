@@ -27,6 +27,13 @@ namespace mindspore::kernel {
 int ConvolutionDepthwise3x3CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    int channel = weight_tensor->Batch();
+    int c4 = UP_ROUND(channel, C4NUM);
+    int pack_weight_size = c4 * C12NUM;
+    set_workspace_size(pack_weight_size * sizeof(float));
+  }
   auto ret = InitConvWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Convolution depthwise 3x3 fp32 InitConvWeightBias failed.";
@@ -117,9 +124,7 @@ int ConvolutionDepthwise3x3CPUKernel::MallocWeightBiasData() {
   int channel = weight_tensor->Batch();
   int c4 = UP_ROUND(channel, C4NUM);
   int pack_weight_size = c4 * C12NUM;
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
       packed_weight_ = malloc(pack_weight_size * sizeof(float));
       if (packed_weight_ == nullptr) {

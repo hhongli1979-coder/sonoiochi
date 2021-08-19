@@ -40,9 +40,7 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::MallocWeightBiasData() {
   int channel = weight_tensor->Batch();
   int c8 = UP_ROUND(channel, C8NUM);
   int pack_weight_size = c8 * C12NUM;
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float16_t));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
       packed_weight_ = malloc(pack_weight_size * sizeof(float16_t));
       if (packed_weight_ == nullptr) {
@@ -66,6 +64,13 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::MallocWeightBiasData() {
 }
 
 int ConvolutionDepthwise3x3Fp16CPUKernel::Init() {
+  if (op_parameter_->is_train_session_) {
+    auto weight_tensor = in_tensors_.at(kWeightIndex);
+    int channel = weight_tensor->Batch();
+    int c8 = UP_ROUND(channel, C8NUM);
+    int pack_weight_size = c8 * C12NUM;
+    set_workspace_size(pack_weight_size * sizeof(float16_t));
+  }
   auto ret = InitConvWeightBias();
   if (ret != 0) {
     MS_LOG(ERROR) << "Convolution depthwise 3x3 fp16 InitConvWeightBias failed.";

@@ -49,9 +49,7 @@ int ConvolutionFP16CPUKernel::MallocWeightBiasData() {
   int pack_weight_size = oc8 * in_channel * kernel_plane;
 
   // init weight
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(pack_weight_size * sizeof(float16_t));
-  } else {
+  if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
       packed_weight_ = malloc(pack_weight_size * sizeof(float16_t));
       if (packed_weight_ == nullptr) {
@@ -97,6 +95,15 @@ int ConvolutionFP16CPUKernel::InitTmpBuffer() {
 int ConvolutionFP16CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (op_parameter_->is_train_session_) {
+    auto filter_tensor = in_tensors_.at(kWeightIndex);
+    int in_channel = filter_tensor->Channel();
+    int out_channel = filter_tensor->Batch();
+    int oc8 = UP_ROUND(out_channel, col_tile_);
+    int kernel_plane = filter_tensor->Height() * filter_tensor->Width();
+    int pack_weight_size = oc8 * in_channel * kernel_plane;
+    set_workspace_size(pack_weight_size * sizeof(float16_t));
+  }
 #ifdef ENABLE_ARM64
   row_tile_ = C16NUM;
 #else

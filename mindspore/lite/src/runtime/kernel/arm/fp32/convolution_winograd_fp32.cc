@@ -103,7 +103,14 @@ int ConvolutionWinogradCPUKernel::Init() {
   input_unit_ = output_unit_ + kernel_unit_ - 1;
   conv_param_->input_unit_ = input_unit_;
   conv_param_->output_unit_ = output_unit_;
-
+  if (op_parameter_->is_train_session_) {
+    auto filter_tensor = in_tensors_.at(kWeightIndex);
+    int in_channel = filter_tensor->Channel();
+    int out_channel = filter_tensor->Batch();
+    auto trans_matrix_data_size =
+      input_unit_ * input_unit_ * in_channel * UP_ROUND(out_channel, oc_block_) * sizeof(float);
+    set_workspace_size(trans_matrix_data_size);
+  }
   auto ret = InitConvWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
@@ -192,9 +199,7 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
   // set data
   auto trans_matrix_data_size =
     input_unit_ * input_unit_ * in_channel * UP_ROUND(out_channel, oc_block_) * sizeof(float);
-  if (op_parameter_->is_train_session_) {
-    set_workspace_size(trans_matrix_data_size);
-  } else {
+  if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
       packed_weight_ = malloc(trans_matrix_data_size);
       if (packed_weight_ == nullptr) {
