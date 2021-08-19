@@ -134,9 +134,11 @@ if __name__ == "__main__":
     default_recurisive_init(network)
 
     if config.pretrained_backbone:
-        network = load_backbone(network, config.pretrained_backbone, config)
-        print(
-            'load pre-trained backbone {} into network'.format(config.pretrained_backbone))
+        if config.use_converted_backbone:
+            load_checkpoint(config.pretrained_backbone, network)
+        else:
+            network = load_backbone(network, config.pretrained_backbone, config)
+        print('load pre-trained backbone {} into network'.format(config.pretrained_backbone))
     else:
         print('Not load pre-trained backbone, please be careful')
 

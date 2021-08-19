@@ -37,6 +37,7 @@ wh_weight: 0.1
 off_weight: 1.0
 lm_weight: 0.1
 rotate: 0
+use_converted_backbone: False
 
 # for test
 mean: [0.408, 0.447, 0.470]
