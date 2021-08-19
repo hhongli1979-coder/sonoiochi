@@ -27,6 +27,7 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t kDimNumber = 4;
+constexpr int kNumResizeInputShape = 2;
 }  // namespace
 
 STATUS ToFormatBase::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm,
@@ -253,6 +254,85 @@ STATUS ToFormatBase::HandleGraphNode(const FuncGraphPtr &func_graph, const CNode
   }
   return lite::RET_OK;
 }
+STATUS ToFormatBase::ConvertResizeForConstShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  auto resize_shape_node = cnode->input(kNumResizeInputShape)->cast<ParameterPtr>();
+  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param());
+  auto shape_data = static_cast<float *>(shape_tensor->data_c());
+  std::vector<float> new_shape;
+  if (shape_tensor->shape().at(0) == 4) {
+    new_shape = {shape_data[0], shape_data[2], shape_data[3], shape_data[1]};
+  } else if (shape_tensor->shape().at(0) == 2) {
+    return RET_OK;
+  } else {
+    return RET_ERROR;
+  }
+  auto new_shape_node = func_graph->add_parameter();
+  auto tensor_info = lite::CreateTensorInfo(nullptr, 0, shape_tensor->shape(), shape_tensor->data_type());
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "create tensor info failed.";
+    return RET_ERROR;
+  }
+  auto new_bias_data = static_cast<float *>(tensor_info->data_c());
+  auto status = memcpy_s(new_bias_data, sizeof(float) * 4, new_shape.data(), sizeof(float) * 4);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return RET_ERROR;
+  }
+  status = lite::InitParameterFromTensorInfo(new_shape_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return RET_ERROR;
+  }
+  cnode->set_input(kNumResizeInputShape, new_shape_node);
+  return RET_OK;
+}
+
+STATUS ToFormatBase::ConvertResizeForVariableShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  auto gather_name = cnode->fullname_with_scope() + "_gather";
+  auto gather_input = cnode->input(kNumResizeInputShape);
+  if (fmk_type_ == converter::kFmkTypeOnnx || fmk_type_ == converter::kFmkTypeCaffe ||
+      fmk_type_ == converter::kFmkTypeMs) {
+    auto abstract = cnode->input(kNumResizeInputShape)->abstract();
+    std::vector<int> gather_indices = {0, 2, 3, 1};
+    auto tgather_cnode = opt::GenGatherNode(func_graph, gather_input, gather_indices, gather_name);
+    if (tgather_cnode == nullptr) {
+      MS_LOG(ERROR) << "create gather cnode failed.";
+      return RET_ERROR;
+    }
+    ShapeVector transfer_shape;
+    transfer_shape = {4};
+
+    auto trans_prim = GetValueNode<PrimitivePtr>(tgather_cnode->input(0));
+    MS_ASSERT(trans_prim != nullptr);
+    trans_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
+    tgather_cnode->set_abstract(abstract->Clone());
+    abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
+    func_graph->manager()->Replace(gather_input, tgather_cnode);
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
+  }
+  return RET_OK;
+}
+
+STATUS ToFormatBase::ResizeNodeProcess(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  if (fmk_type_ != converter::kFmkTypeOnnx) {
+    return RET_OK;
+  }
+  if (cnode->inputs().size() > 2 && utils::isa<ParameterPtr>(cnode->input(kNumResizeInputShape))) {
+    auto status = ConvertResizeForConstShape(func_graph, cnode);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "ConvertResizeForConstShape failed.";
+      return RET_ERROR;
+    }
+  } else if (cnode->inputs().size() > 2 && utils::isa<CNodePtr>(cnode->input(kNumResizeInputShape))) {
+    auto status = ConvertResizeForVariableShape(func_graph, cnode);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "ConvertResizeForVariableShape failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 
 bool ToFormatBase::BasicProcess(const FuncGraphPtr &func_graph, bool main_graph) {
   MS_ASSERT(func_graph != nullptr);
@@ -265,6 +345,10 @@ bool ToFormatBase::BasicProcess(const FuncGraphPtr &func_graph, bool main_graph)
     auto cnode = node->cast<CNodePtr>();
     if (IsSpecialType(cnode)) {
       continue;
+    }
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim->GetAttr(ops::kFormat) == nullptr && prim->GetAttr(ops::kOriginalFormat) != nullptr) {
+      prim->AddAttr(mindspore::ops::kFormat, prim->GetAttr(ops::kOriginalFormat));
     }
     if (opt::CheckPrimitiveType(node, prim::kPrimIf) || opt::CheckPrimitiveType(node, prim::kPrimWhile)) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
@@ -280,6 +364,12 @@ bool ToFormatBase::BasicProcess(const FuncGraphPtr &func_graph, bool main_graph)
       }
       (void)BasicProcess(sub_func_graph, false);
       continue;
+    }
+    if (CheckPrimitiveType(node, prim::kPrimResize)) {
+      status = ResizeNodeProcess(func_graph, cnode);
+      if (status != lite::RET_OK) {
+        return false;
+      }
     }
     status = HandleGraphNode(func_graph, cnode);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {

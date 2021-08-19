@@ -944,6 +944,9 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
     MS_LOG(ERROR) << "node " << op_type << " parser failed";
     return RET_ERROR;
   }
+  //  if (primitiveC->GetAttr(ops::kOriginalFormat) == nullptr) {
+  //    primitiveC->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(NHWC));
+  //  }
   node_output_num_[node_def.name()] = output_size;
   for (int i = 0; i < output_size; i++) {
     node_output_num_[node_def.name() + ":" + to_string(i)] = 1;
