@@ -14,6 +14,8 @@ function Run_Build_x86() {
   rm -rf ${nnie_code_path}/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/
   mkdir -p ${nnie_code_path}/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/ || exit 1
   cp -r ./tools/ ${nnie_code_path}/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/ || exit 1
+  mkdir -pv ${open_source_ms_path}/mindspore/lite/test/do_test
+  cp ./tools/converter/lib/*.so* ${open_source_ms_path}/mindspore/lite/test/do_test
 
   # compile nnie converter so
   export MSLITE_ENABLE_NNIE=on
@@ -94,7 +96,7 @@ function Run_Build_arm32() {
     echo "build arm32 for nnie failed"; return 1
   fi
 }
-exit 0
+
 # bashpath should be /home/jenkins/agent-working-dir/workspace/Compile_Lite_ARM32_3516D/
 basepath=$(pwd)
 echo "basepath is ${basepath}"

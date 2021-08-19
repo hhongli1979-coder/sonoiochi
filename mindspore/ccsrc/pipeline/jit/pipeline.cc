@@ -45,6 +45,7 @@
 #include "backend/session/executor_manager.h"
 #include "debug/trace.h"
 #include "debug/draw.h"
+#include "debug/common.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
@@ -1060,11 +1061,20 @@ void ExecutorPy::RunInitGraph(const py::dict &init_params, const std::string &ph
 
 void ExecutorPy::PyExePath(const py::object &py_exe_path) {
   if (!py::isinstance<py::str>(py_exe_path)) {
-    MS_LOG(EXCEPTION) << "Failed, phase input is not a str";
+    MS_LOG(EXCEPTION) << "Failed, py_exe_path input is not a str";
   }
   auto py_exe_path_s = py::cast<std::string>(py_exe_path);
   auto ms_context = MsContext::GetInstance();
   ms_context->set_param<std::string>(MS_CTX_PYTHON_EXE_PATH, py_exe_path_s);
+}
+
+void ExecutorPy::KernelBuildServerDir(const py::object &kernel_build_server_dir) {
+  if (!py::isinstance<py::str>(kernel_build_server_dir)) {
+    MS_LOG(EXCEPTION) << "Failed, kernel_build_server_dir input is not a str";
+  }
+  auto kernel_build_server_dir_s = py::cast<std::string>(kernel_build_server_dir);
+  auto ms_context = MsContext::GetInstance();
+  ms_context->set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, kernel_build_server_dir_s);
 }
 
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
@@ -1227,6 +1237,32 @@ void FinalizeHccl() {
   session::ExecutorManager::Instance().Clear();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 #endif
+}
+
+auto GetAscendRuntimeInstance() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  auto backend = ms_context->backend_policy();
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (backend == "ms" && device_target == kAscendDevice) {
+    return runtime_instance;
+  } else {
+    MS_LOG(EXCEPTION) << "Get MindSpore ascend runtime instance failed";
+  }
+}
+
+uint32_t GetHcclRankId() {
+  auto runtime_instance = GetAscendRuntimeInstance();
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  return runtime_instance->GetRankId();
+}
+
+uint32_t GetHcclRankSize() {
+  auto runtime_instance = GetAscendRuntimeInstance();
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  return runtime_instance->GetRankSize();
 }
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {

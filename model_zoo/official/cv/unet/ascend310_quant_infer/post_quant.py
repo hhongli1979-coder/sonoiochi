@@ -23,6 +23,7 @@ from mindspore import Tensor, context
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
+
 def quant_unet(network, dataset, input_data):
     """
     Export post training quantization model of AIR format.
