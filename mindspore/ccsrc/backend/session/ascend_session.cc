@@ -248,10 +248,18 @@ bool TensorNeedSync(const AnfNodePtr &parameter, const tensor::TensorPtr &tensor
   if (tensor->NeedSyncHostToDevice()) {
     return true;
   }
-  auto tensor_address = tensor->device_address();
+  auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   if (tensor_address != device_address) {
-    tensor->data_sync(false);
-    return true;
+    if (tensor_address.get() != nullptr && tensor_address->DeviceType() == device_address->DeviceType()) {
+      auto status = device_address->SyncDeviceToDevice(tensor->Size(), tensor->data_type(), tensor->data_c());
+      if (status == false) {
+        MS_LOG(EXCEPTION) << "SyncDeviceToDevice failed.";
+      }
+      return false;
+    } else {
+      tensor->data_sync(false);
+      return true;
+    }
   }
   return false;
 }
