@@ -129,17 +129,12 @@ rm -rf ${nnie_code_path}
 mkdir -p ${nnie_code_path}
 cd ${nnie_code_path} || exit 1
 
-if [[ "${GITEE_CREDENTIAL_USR}" && "${GITEE_CREDENTIAL_PSW}" ]]; then
-  gitee_user_name=${GITEE_CREDENTIAL_USR}
-  gitee_user_pass=${GITEE_CREDENTIAL_PSW}
-else
-  echo "ERROR: ENV GITEE_CREDENTIAL_USR or GITEE_CREDENTIAL_PSW not found."
-  exit 1
-fi
 
-git clone https://${gitee_user_name}:${gitee_user_pass}@gitee.com/ms-incubator/mindspore.git -b ${branch_name}
+gitee_user_name=gongdaguo%40huawei.com
+gitee_user_pass=gdg123456gdg
+git clone https://${gitee_user_name}:${gitee_user_pass}@gitee.com/gongdaguo/mindspore.git -b fix_secure
 if [[ $? -ne 0 ]]; then
-  echo "git clone https://gitee.com/ms-incubator/mindspore.git -b ${branch_name} failed."
+  echo "git clone https://gitee.com/gongdaguo/mindspore.git -b ${branch_name} failed."
   exit 1
 fi
 
