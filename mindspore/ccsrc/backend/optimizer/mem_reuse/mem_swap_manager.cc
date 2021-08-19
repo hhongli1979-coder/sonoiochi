@@ -232,6 +232,9 @@ void MemSwapManager::SaveUserKernelTopoOrder() {
     const auto input_num = AnfAlgo::GetInputTensorNum(kernel);
     for (size_t input_idx = 0; input_idx < input_num; input_idx += 1) {
       const auto &real_input_pair = AnfAlgo::GetPrevNodeOutput(kernel, input_idx, true);
+      if (!AnfAlgo::IsRealCNodeKernel(real_input_pair.first)) {
+        continue;
+      }
       auto &input_kernel_exec_info = SearchKernelExecutionInfo(real_input_pair.first);
       input_kernel_exec_info.node_users_map_[real_input_pair.second].push_back(topo_order);
     }
@@ -470,10 +473,7 @@ void MemSwapManager::AddKernelExecutionPerform(const AnfNodePtr &kernel, float p
 void MemSwapManager::AddKernelSwapPerform(const AnfNodePtr &kernel, size_t output_idx,
                                           const std::pair<float, float> &perform) {
   MS_EXCEPTION_IF_NULL(kernel);
-  auto iter = kernel_swap_perform_.find(kernel.get());
-  if (iter == kernel_swap_perform_.end()) {
-    kernel_swap_perform_[kernel.get()][output_idx] = perform;
-  }
+  kernel_swap_perform_[kernel.get()][output_idx] = perform;
 }
 
 void MemSwapManager::AddKernelMemSwapInfo(const AnfNodePtr &kernel, const MemSwapInfo &mem_swap_info) {
