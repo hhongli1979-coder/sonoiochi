@@ -86,6 +86,8 @@ class _MathBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
+        if x_dtype == mstype.tensor_type(mstype.complex64) or y_dtype == mstype.tensor_type(mstype.complex64):
+            return mstype.complex64
         validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
         return x_dtype
 
@@ -4357,6 +4359,8 @@ class Abs(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type):
         validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, self.name)
+        if x_type == mstype.tensor_type(mstype.complex64):
+            return mstype.float32
         return x_type
 
     def infer_value(self, x):
@@ -5175,3 +5179,121 @@ class IndexAdd(PrimitiveWithInfer):
             if dim != axis:
                 validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
         return x_shape
+
+class Conj(PrimitiveWithInfer):
+    """
+    Computes the element-wise conjugate of the given input tensor.
+
+    Inputs:
+        - **input** (Tensor, complex) - The input tensor to conjugate. types: complex64.
+
+    Outputs:
+        Tensor, has the same shape and dtype as input.
+
+    Raises:
+       TypeError: If the dtype of input is not one of: complex64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
+        >>> conj = ops.Conj()
+        >>> output = conj(x)
+        >>> print(output)
+        1.3-0.4j
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        return input_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype,
+                                           [mstype.complex64], self.name)
+        return input_dtype
+
+class Real(PrimitiveWithInfer):
+    """
+    Returns a Tensor that is the real part of the input.
+
+    Inputs:
+        - **input** (Tensor, complex) - The input tensor. types: complex64.
+
+    Outputs:
+        Tensor, has the float type.
+
+    Raises:
+       TypeError: If the dtype of input is not one of: complex64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
+        >>> conj = ops.Real()
+        >>> output = conj(x)
+        >>> print(output)
+        1.3
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        return input_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype,
+                                           [mstype.complex64], self.name)
+        if input_dtype == mstype.tensor_type(mstype.complex64):
+            return mstype.float32
+        return mstype.float64
+
+class Imag(PrimitiveWithInfer):
+    """
+    Returns a new tensor containing imaginary value of the input.
+
+    Inputs:
+        - **input** (Tensor, complex) - The input tensor. types: complex64.
+
+    Outputs:
+        Tensor, has the float type.
+
+    Raises:
+       TypeError: If the dtype of input is not one of: complex64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
+        >>> conj = ops.Real()
+        >>> output = conj(x)
+        >>> print(output)
+        0.4
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        return input_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype,
+                                           [mstype.complex64], self.name)
+        if input_dtype == mstype.tensor_type(mstype.complex64):
+            return mstype.float32
+        return mstype.float64
