@@ -42,7 +42,6 @@ TEST_F(TestAbstract, TestParseDataClass) {
   if (Py_IsInitialized() == 0) {
     Py_Initialize();
   }
-  PyEval_InitThreads();
 
   py::object fn = parse::python_adapter::GetPyFn("gtest_input.pipeline.parse.parser_test", "TestFoo");
 
