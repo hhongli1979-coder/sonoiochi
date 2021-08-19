@@ -49,6 +49,7 @@ namespace {
 constexpr int kBitNum8 = 8;
 constexpr int kBitNum16 = 16;
 constexpr int kIndexOfValueInputOfGetTupleItem = 2;
+constexpr const int kMaxDepth = 2048;
 
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
@@ -498,6 +499,12 @@ bool IsPartialFusion(const AnfNodePtr &node) {
 }
 
 FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
+  static int i = 0;
+  if (i > kMaxDepth) {
+    MS_LOG(ERROR) << "exceed max depth 2048!";
+    return nullptr;
+  }
+  i++;
   // get output
   CNodePtr call_cnode = nullptr;
   auto fg_output = func_graph->output();
@@ -522,6 +529,20 @@ FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph) {
   return nullptr;
 }
 
+int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
+                                   const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
+  MS_ASSERT(func_graph != nullptr);
+  meta_graphT->inputIndex.clear();
+  for (const auto &input : func_graph->get_inputs()) {
+    auto iter = graph_inputs_map_.find(input);
+    if (iter == graph_inputs_map_.end()) {
+      return RET_ERROR;
+    }
+    meta_graphT->inputIndex.emplace_back(iter->second);
+  }
+  return RET_OK;
+}
+
 int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
                                     const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
   auto final_fg = GetFinalGraph(func_graph);
@@ -533,12 +554,8 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
   auto &final_meta_graph = meta_graphT->subGraph.at(final_meta_graph_index);
   meta_graphT->outputIndex.assign(final_meta_graph->outputIndices.begin(), final_meta_graph->outputIndices.end());
 
-  // set output tensor names to the original names, the output_names is null in nnie converter.
-  auto output_names = ConverterContext::GetInstance()->GetGraphOutputTensorNames();
-  MS_ASSERT(output_names.size() == meta_graphT->outputIndex.size());
-  for (size_t idx = 0; idx < output_names.size(); idx++) {
-    auto &tensor = meta_graphT->allTensors.at(meta_graphT->outputIndex.at(idx));
-    tensor->name = output_names.at(idx);
+  for (auto &output_index : meta_graphT->outputIndex) {
+    auto &tensor = meta_graphT->allTensors.at(output_index);
     ConverterContext::GetInstance()->UpdateGraphOutputDType(meta_graphT->outputIndex.size(), tensor->dataType);
   }
 
@@ -548,6 +565,9 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive,
                                         bool train_flag) {
   this->train_flag_ = train_flag;
+  // hardcode for nnie and train
+  this->reorder_input_ = !(train_flag) && !(ConverterContext::GetInstance()->GetGraphInputTensorNames().empty());
+  this->graph_inputs_map_.clear();
   auto meta_graphT = std::make_unique<schema::MetaGraphT>();
   auto fmk = func_graph->get_attr("fmk");
   MS_ASSERT(fmk != nullptr);
@@ -562,7 +582,21 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
     return nullptr;
   }
 
-  SetMetaGraphOutput(func_graph, meta_graphT);
+  // train model's inputs need adjust
+  if (reorder_input_) {
+    ret = SetMetaGraphInput(func_graph, meta_graphT);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "SetMetaGraphInput failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
+      return nullptr;
+    }
+  }
+  ret = SetMetaGraphOutput(func_graph, meta_graphT);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetMetaGraphOutput failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
+    return nullptr;
+  }
 
   return meta_graphT.release();
 }
@@ -743,7 +777,12 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
       if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
           graph_inputs_has_exported_.find(input_node) == graph_inputs_has_exported_.end()) {
         graph_inputs_has_exported_.insert(input_node);
-        meta_graphT->inputIndex.push_back(meta_graphT->allTensors.size() - 1);
+        // train model's inputs need adjust
+        if (reorder_input_) {
+          graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
+        } else {
+          meta_graphT->inputIndex.push_back(meta_graphT->allTensors.size() - 1);
+        }
         meta_graphT->allTensors.back()->format = schema::Format_NHWC;
       }
     } else if (input_node->isa<ValueNode>()) {
