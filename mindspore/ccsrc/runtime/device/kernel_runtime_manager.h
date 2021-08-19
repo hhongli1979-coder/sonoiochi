@@ -39,7 +39,7 @@ class KernelRuntimeManager {
   KernelRuntime *GetSingleKernelRuntime(const std::string &device_name, uint32_t device_id);
   void ReleaseKernelRuntime(const std::string &device_name, uint32_t device_id);
   void ClearRuntimeResource();
-  void ClearGraphResource(uint32_t graph_id);
+  void ClearGraphResource(uint32_t graph_id, const std::vector<CNodePtr> &execution_order);
 
  private:
   KernelRuntimeManager() = default;

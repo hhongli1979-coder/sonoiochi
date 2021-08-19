@@ -22,6 +22,7 @@
 #include <map>
 #include <utility>
 #include <unordered_set>
+#include <tuple>
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
 #include "utils/convert_utils.h"
@@ -68,6 +69,7 @@ class KernelRuntime {
   virtual void AssignStaticMemoryInput(const session::KernelGraph *graph);
   virtual void AssignStaticMemoryValueNode(session::KernelGraph *graph);
   virtual void ClearGraphRuntimeResource(uint32_t graph_id);
+  virtual void ClearKernelAddressCache(uint32_t graph_id, const std::vector<CNodePtr> &execution_order);
   virtual bool SyncStream() = 0;
   virtual bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) = 0;
   virtual void ClearGlobalIdleMem() {}
@@ -142,6 +144,7 @@ class KernelRuntime {
                                          const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &workspace,
                                          const std::vector<AddressPtr> &outputs, void *stream);
+  bool IsKernelAddressExist(const CNodePtr &kernel);
 #if (ENABLE_CPU && !_WIN32)
   void GetFirstPSEmbeddingCache(const session::KernelGraph *graph, AnfNodePtr *const first_cache_input_index,
                                 size_t *const first_cache_size);
@@ -162,6 +165,7 @@ class KernelRuntime {
   std::map<uint32_t,
            std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>>
     graph_kernel_events_map_;
+  std::map<void *, std::tuple<AddressPtrList, AddressPtrList, AddressPtrList>> kernel_address_cache_;
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;
 }  // namespace device

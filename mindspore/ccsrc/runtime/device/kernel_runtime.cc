@@ -66,8 +66,11 @@ std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph *graph) {
 }
 }  // namespace
 constexpr size_t kMinInputSize = 2;
+constexpr size_t kInputAddrIdx = 0;
+constexpr size_t kWorkspaceAddrIdx = 1;
+constexpr size_t kOutputAddrIdx = 2;
 
-KernelRuntime::~KernelRuntime() {}
+KernelRuntime::~KernelRuntime() { kernel_address_cache_.clear(); }
 
 bool KernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) { return true; }
 
@@ -562,6 +565,15 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
   }
 }
 bool KernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) { return false; }
+
+bool KernelRuntime::IsKernelAddressExist(const CNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto iter = kernel_address_cache_.find(kernel.get());
+  if (iter != kernel_address_cache_.end()) {
+    return true;
+  }
+  return false;
+}
 
 DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -1059,7 +1071,22 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
       AddressPtrList kernel_inputs;
       AddressPtrList kernel_workspaces;
       AddressPtrList kernel_outputs;
-      GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+        GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+      } else {
+        if (!IsKernelAddressExist(kernel)) {
+          GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+          kernel_address_cache_.insert(
+            std::make_pair(kernel.get(), std::make_tuple(kernel_inputs, kernel_workspaces, kernel_outputs)));
+        } else {
+          const auto &kernel_addr = kernel_address_cache_[kernel.get()];
+          kernel_inputs = std::get<kInputAddrIdx>(kernel_addr);
+          kernel_workspaces = std::get<kWorkspaceAddrIdx>(kernel_addr);
+          kernel_outputs = std::get<kOutputAddrIdx>(kernel_addr);
+        }
+      }
       bool ret;
       if (AnfAlgo::IsCommunicationOp(kernel)) {
         if (pynative_mode_profiling_flag_) {
@@ -1108,6 +1135,15 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph *graph) {
 
 void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
+}
+
+void KernelRuntime::ClearKernelAddressCache(uint32_t graph_id, const std::vector<CNodePtr> &execution_order) {
+  MS_LOG(DEBUG) << "Clear graph:" << graph_id << " kernel address cache";
+  std::for_each(execution_order.begin(), execution_order.end(), [&](const CNodePtr &cnode) {
+    if (IsKernelAddressExist(cnode)) {
+      kernel_address_cache_.erase(cnode.get());
+    }
+  });
 }
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
