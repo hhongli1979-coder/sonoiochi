@@ -119,6 +119,7 @@ else()
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
+                -DCV_TRACE=OFF
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
     elseif(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
@@ -144,6 +145,7 @@ else()
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
                 -DWITH_LAPACK=OFF
+                -DCV_TRACE=OFF
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
     endif()
