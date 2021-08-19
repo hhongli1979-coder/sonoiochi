@@ -34,6 +34,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/imdb_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
@@ -166,6 +167,22 @@ PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                                                                            toStringMap(class_indexing), nullptr);
                       THROW_IF_ERROR(imagefolder->ValidateParams());
                       return imagefolder;
+                    }));
+                }));
+
+
+PYBIND_REGISTER(ImdbNode, 2, ([](const py::module *m) {
+                  (void)py::class_<ImdbNode, DatasetNode, std::shared_ptr<ImdbNode>>(*m, "ImdbNode",
+                                                                                     "to create an ImdbNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler,
+                                     py::list extensions) {
+                      // Don't update recursive to true
+                      bool recursive = false;  // Will be removed in future PR
+                      auto imdb =
+                        std::make_shared<ImdbNode>(dataset_dir, usage, toSamplerObj(sampler), recursive,
+                                                   toStringSet(extensions), nullptr);
+                      THROW_IF_ERROR(imdb->ValidateParams());
+                      return imdb;
                     }));
                 }));
 
