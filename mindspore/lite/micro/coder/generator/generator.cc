@@ -33,6 +33,7 @@
 #include "coder/generator/component/const_blocks/license.h"
 #include "coder/log.h"
 #include "coder/opcoders/parallel.h"
+#include "coder/registry/user_kernel_factory.h"
 
 namespace mindspore::lite::micro {
 int WriteContentToFile(const std::string &file, const std::string &content) {
@@ -96,6 +97,10 @@ int Generator::CodeStaticContent() {
     {net_src_file_path_ + "tensor.h", tensor_header},
     {net_src_file_path_ + "tensor.cc", tensor_source},
     {net_src_file_path_ + "mmodel.h", model_header}};
+
+  if (config_->CustomFlag()) {
+    const_blocks.emplace_back(std::make_pair(net_src_file_path_ + "custom_tensor.h", custom_tensor_source));
+  }
   if (config_->support_parallel()) {
     const_blocks.emplace_back(std::make_pair(net_src_file_path_ + kThreadWrapper, thread_header));
   }

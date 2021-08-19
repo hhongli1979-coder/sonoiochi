@@ -165,6 +165,15 @@ function(__install_micro_codegen)
             COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
     install(TARGETS cmsis_nn ARCHIVE DESTINATION ${CODEGEN_ROOT_DIR}/third_party/lib
             COMPONENT ${RUNTIME_COMPONENT_NAME})
+    install(FILES ${TOP_DIR}/mindspore/lite/build/micro/coder/registry/libregistry.so
+            DESTINATION ${CODEGEN_ROOT_DIR}/lib
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+    install(FILES ${TOP_DIR}/mindspore/lite/micro/coder/registry/user_kernel_register.h
+            DESTINATION ${CODEGEN_ROOT_DIR}/include/registry
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+    install(FILES ${TOP_DIR}/mindspore/lite/micro/coder/config.h
+            DESTINATION ${CODEGEN_ROOT_DIR}/include/registry/coder
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
     install(TARGETS codegen RUNTIME DESTINATION ${CODEGEN_ROOT_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 endfunction()
 

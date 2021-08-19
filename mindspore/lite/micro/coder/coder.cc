@@ -26,6 +26,7 @@
 #include "securec/include/securec.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
+#include "src/common/dynamic_library_loader.h"
 #include "coder/config.h"
 #include "coder/generator/component/component.h"
 
@@ -202,6 +203,16 @@ int RunCoder(int argc, const char **argv) {
   if (flags.help) {
     std::cerr << flags.Usage() << std::endl;
     return RET_OK;
+  }
+
+  static DynamicLibraryLoader dl_loader;
+  auto reg_lib = std::getenv("MS_REG_PLUGIN");
+  if (reg_lib) {
+    auto status = dl_loader.Open(reg_lib);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "open dynamic library failed. " << reg_lib;
+      return RET_ERROR;
+    }
   }
 
   Coder code_gen;

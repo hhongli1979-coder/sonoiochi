@@ -122,29 +122,25 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/sigmoid_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/relux_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/div_int8_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/int8/transpose_int8_coder.cc
         #### nnacl dequant coder
         ${MICRO_DIR}/coder/opcoders/nnacl/dequant/de_quant.cc
+        #### custom
+        ${MICRO_DIR}/coder/opcoders/custom/custom_coder.cc
         )
 
 set(LITE_SRC
-        ${LITE_DIR}/src/cxx_api/tensor_utils.cc
-        ${LITE_DIR}/src/cxx_api/types.cc
-        ${LITE_DIR}/src/cxx_api/tensor/tensor_impl.cc
         ${LITE_DIR}/src/common/file_utils.cc
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/prim_util.cc
         ${LITE_DIR}/src/common/string_util.cc
         ${LITE_DIR}/src/common/lite_utils.cc
         ${LITE_DIR}/src/common/tensor_util.cc
+        ${LITE_DIR}/src/common/dynamic_library_loader.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
-        ${LITE_DIR}/src/registry/register_kernel_interface.cc
-        ${LITE_DIR}/src/registry/kernel_interface_registry.cc
-        ${LITE_DIR}/src/registry/register_kernel.cc
-        ${LITE_DIR}/src/registry/register_kernel_impl.cc
         ${LITE_DIR}/src/lite_model.cc
         ${LITE_DIR}/src/ms_tensor.cc
         ${LITE_DIR}/src/tensorlist.cc
-        ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/weight_decoder.cc
         ${LITE_DIR}/src/huffman_decode.cc
         ${LITE_DIR}/src/common/log_adapter.cc
