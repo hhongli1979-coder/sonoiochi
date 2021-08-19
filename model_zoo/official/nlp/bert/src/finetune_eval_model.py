@@ -20,7 +20,10 @@ Bert finetune and evaluation model script.
 import mindspore.nn as nn
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.ops import operations as P
+import mindspore.ops as ops
+from mindspore import context
 from .bert_model import BertModel
+
 
 class BertCLSModel(nn.Cell):
     """
@@ -28,6 +31,7 @@ class BertCLSModel(nn.Cell):
     LCQMC(num_labels=2), Chnsenti(num_labels=2). The returned output represents the final
     logits as the results of log_softmax is proportional to that of softmax.
     """
+
     def __init__(self, config, is_training, num_labels=2, dropout_prob=0.0, use_one_hot_embeddings=False,
                  assessment_method=""):
         super(BertCLSModel, self).__init__()
@@ -56,10 +60,12 @@ class BertCLSModel(nn.Cell):
             logits = self.log_softmax(logits)
         return logits
 
+
 class BertSquadModel(nn.Cell):
     '''
     This class is responsible for SQuAD
     '''
+
     def __init__(self, config, is_training, num_labels=2, dropout_prob=0.0, use_one_hot_embeddings=False):
         super(BertSquadModel, self).__init__()
         if not is_training:
@@ -73,22 +79,36 @@ class BertSquadModel(nn.Cell):
         self.dtype = config.dtype
         self.log_softmax = P.LogSoftmax(axis=1)
         self.is_training = is_training
+        self.gpu_target = False
+        if context.get_context("device_target") == "GPU":
+            self.gpu_target = True
 
     def construct(self, input_ids, input_mask, token_type_id):
+        """Return the final logits as the results of log_softmax."""
         sequence_output, _, _ = self.bert(input_ids, token_type_id, input_mask)
         batch_size, seq_length, hidden_size = P.Shape()(sequence_output)
         sequence = P.Reshape()(sequence_output, (-1, hidden_size))
         logits = self.dense1(sequence)
         logits = P.Cast()(logits, self.dtype)
-        logits = P.Reshape()(logits, (batch_size, seq_length, self.num_labels))
-        logits = self.log_softmax(logits)
+        if self.gpu_target:
+            logits = P.Reshape()(logits, (batch_size, seq_length, self.num_labels))
+            logits = ops.transpose(logits, (0, 2, 1))
+            logits = P.Reshape()(logits, (batch_size * self.num_labels, seq_length))
+            logits = self.log_softmax(logits)
+            logits = P.Reshape()(logits, (batch_size, self.num_labels, seq_length))
+            logits = ops.transpose(logits, (0, 2, 1))
+        else:
+            logits = P.Reshape()(logits, (batch_size, seq_length, self.num_labels))
+            logits = self.log_softmax(logits)
         return logits
+
 
 class BertNERModel(nn.Cell):
     """
     This class is responsible for sequence labeling task evaluation, i.e. NER(num_labels=11).
     The returned output represents the final logits as the results of log_softmax is proportional to that of softmax.
     """
+
     def __init__(self, config, is_training, num_labels=11, use_crf=False, dropout_prob=0.0,
                  use_one_hot_embeddings=False):
         super(BertNERModel, self).__init__()
