@@ -64,7 +64,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flickr_dataset, \
-    check_sb_dataset, check_flowers102dataset
+    check_sb_dataset, check_imdbdataset, check_flowers102dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -3242,6 +3242,135 @@ class ImageFolderDataset(MappableDataset):
 
     def parse(self, children=None):
         return cde.ImageFolderNode(self.dataset_dir, self.decode, self.sampler, self.extensions, self.class_indexing)
+
+
+class ImdbDataset(MappableDataset):
+    """
+        A source dataset that reads text files from a tree of directories.
+        All text files within one folder have the same label.
+
+        The generated dataset has two columns: :py:obj:`[text, label]`.
+        The tensor of column :py:obj:`text` is of the string type.
+        The tensor of column :py:obj:`label` is of a scalar of uint32 type.
+
+        Args:
+            dataset_dir (str): Path to the root directory that contains the dataset.
+            usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`.
+            `train` will read from 25,000 train samples, `test` will read from 25,000 test
+            samples and `all` will read 25,000 train samples and 25,000 test samples.(default 'all')
+            num_samples (int, optional): The number of images to be included in the dataset
+                (default=None, all text files).
+            num_parallel_workers (int, optional): Number of workers to read the data
+                (default=None, set in the config).
+            shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+                (default=None, expected order behavior shown in the table).
+            sampler (Sampler, optional): Object used to choose samples from the
+                dataset (default=None, expected order behavior shown in the table).
+            extensions (list[str], optional): List of file extensions to be
+                included in the dataset (default=None).
+            decode (bool, optional): Decode the images after reading (default=False).
+            num_shards (int, optional): Number of shards that the dataset will be divided
+                into (default=None). When this argument is specified, `num_samples` reflects
+                the maximum sample number of per shard.
+            shard_id (int, optional): The shard ID within num_shards (default=None). This
+                argument can only be specified when num_shards is also specified.
+            cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+                (default=None, which means no cache is used).
+
+        Raises:
+            RuntimeError: If dataset_dir does not contain data files.
+            RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+            RuntimeError: If sampler and shuffle are specified at the same time.
+            RuntimeError: If sampler and sharding are specified at the same time.
+            RuntimeError: If num_shards is specified but shard_id is None.
+            RuntimeError: If shard_id is specified but num_shards is None.
+            RuntimeError: If class_indexing is not a dictionary.
+            ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+        Note:
+            - The shape of the test column.
+            - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+              The table below shows what input arguments are allowed and their expected behavior.
+
+        .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+           :widths: 25 25 50
+           :header-rows: 1
+
+           * - Parameter `sampler`
+             - Parameter `shuffle`
+             - Expected Order Behavior
+           * - None
+             - None
+             - random order
+           * - None
+             - True
+             - random order
+           * - None
+             - False
+             - sequential order
+           * - Sampler object
+             - None
+             - order defined by sampler
+           * - Sampler object
+             - True
+             - not allowed
+           * - Sampler object
+             - False
+             - not allowed
+
+        Examples:
+            >>> imdb_dataset_dir = "/path/to/imdb_dataset_directory"
+            >>>
+            >>> # 1) Read all samples (text files) in imdb_dataset_dir with 8 threads
+            >>> dataset = ds.ImdbDataset(dataset_dir=imdb_dataset_dir,
+            ...                                 num_parallel_workers=8)
+            >>>
+            >>> # 2) Read all samples (text files) from folder neg and folder pos with label 0 and 1
+            >>> dataset = ds.ImdbDataset(dataset_dir=imdb_dataset_dir)
+            >>>
+            >>> # 3) Read all samples (text files) in imdb_dataset_dir with extensions .txt (case sensitive)
+            >>> dataset = ds.ImdbDataset(dataset_dir=imdb_dataset_dir,
+            ...                                 extensions=[".txt",])
+
+        About ImageFolderDataset:
+
+        You can construct the following directory structure from your dataset files and read by MindSpore's API.
+
+        .. code-block::
+
+            .
+            └── imdb_dataset_directory
+                 ├── train
+                 │    ├── pos
+                 │    │    ├──xxx.txt
+                 │    │    ├──xxx.txt
+                 │    │    ├...
+                 │    ├── neg
+                 │    │    ├──xxx.txt
+                 │    │    ├──xxx.txt
+                 │    │    ├...
+                 ├── test
+                 │    ├── pos
+                 │    │    ├──xxx.txt
+                 │    │    ├──xxxtxt
+                 │    │    ├...
+                 │    ├── neg
+                 │    │    ├──xxx.txt
+                 │    │    ├──xxxtxt
+                 │    │    ├...
+        """
+    @check_imdbdataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+                 extensions=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.extensions = replace_none(extensions, [])
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.ImdbNode(self.dataset_dir, self.usage, self.sampler, self.extensions)
 
 
 class MnistDataset(MappableDataset):

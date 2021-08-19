@@ -80,6 +80,7 @@ SET(DE_UT_SRCS
         gnn_graph_test.cc
         image_folder_op_test.cc
         image_process_test.cc
+        imdb_op_test.cc
         interrupt_test.cc
         ir_callback_test.cc
         ir_sampler_test.cc
