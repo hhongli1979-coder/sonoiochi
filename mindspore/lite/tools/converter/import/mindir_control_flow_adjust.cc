@@ -117,7 +117,7 @@ int MindIRControlFlowAdjust::ModifyFgToCallAfterFg(const FuncGraphPtr &fg, const
 }
 
 int MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg, const CNodePtr &true_partial_node,
-                                               const CNodePtr &false_partial_node) {
+                                               const CNodePtr &false_partial_node, const string &switch_node_name) {
   auto true_partial_fg = GetPartialFg(true_partial_node);
   auto false_partial_fg = GetPartialFg(false_partial_node);
   if (true_partial_node == nullptr || false_partial_node == nullptr) {
@@ -141,9 +141,10 @@ int MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg, const CNo
   after_fg->set_attr("graph_name", MakeValue(false_partial_node->fullname_with_scope() + "_after_fg"));
   after_fg->set_manager(fg->manager());
 
+  int i = 0;
   for (auto &iter : true_partial_fg_output) {
     auto new_parameter = after_fg->add_parameter();
-    new_parameter->set_name(iter->fullname_with_scope() + "_after_parameter");
+    new_parameter->set_name(switch_node_name + ":" + std::to_string(i++));
     new_parameter->set_abstract(iter->abstract());
   }
 
@@ -216,7 +217,7 @@ int MindIRControlFlowAdjust::AddAfterFgForInlinedFg(const std::set<FuncGraphPtr>
         continue;
       }
 
-      int ret = AddAfterFuncGraph(graph, true_partial_node, false_partial_node);
+      int ret = AddAfterFuncGraph(graph, true_partial_node, false_partial_node, switch_cnode->fullname_with_scope());
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "AddAfterFuncGraph failed.";
         return ret;
