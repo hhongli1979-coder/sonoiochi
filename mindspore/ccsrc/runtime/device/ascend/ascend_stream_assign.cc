@@ -42,7 +42,7 @@ constexpr uint32_t kDeviceNumOfServer = 8;
 constexpr uint32_t kDeviceNumThreshold = 1024;
 const char kDefaultGroup[] = "__default_group";
 
-constexpr uint32_t kMaxStreamNum = 1024;
+constexpr uint32_t kMaxStreamNum = 2048;
 constexpr uint32_t kHcomSecondaryStreamNum = 3;
 
 constexpr uint32_t kMaxTaskNumPerStream = 1010;
