@@ -280,8 +280,8 @@ constexpr char kDecModeAesGcm[] = "AES-GCM";
 
 /// \brief CallBackParam defined input arguments for callBack function.
 struct MSCallBackParam {
-  std::string node_name_; /**< node name argument */
-  std::string node_type_; /**< node type argument */
+  std::string node_name; /**< node name argument */
+  std::string node_type; /**< node type argument */
 };
 
 /// \brief KernelCallBack defined the function pointer for callBack.
