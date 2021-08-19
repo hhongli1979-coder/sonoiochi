@@ -63,7 +63,46 @@ _concat = P.Concat(-1)
 _cumprod_default = P.CumProd()
 _round = P.Round()
 _rint = P.Rint()
+_eigh_l = P.Eigh('L')
+_eigh_u = P.Eigh('U')
 
+
+def eigh(x, uplo = "L"):
+    """
+    Return the eigenvalues and eigenvectors of a complexHermitian or real symmetric matrix
+
+    Args:
+        uplo (str): Specifies whether the calculation is done with the lower triangular part of a (‘L’, default) or
+                    the upper triangular part (‘U’). Irrespective of this value only the real parts of the diagonal
+                    will be considered in the computation to preserve the notion of a Hermitian matrix. It therefore
+                    follows that the imaginary part of the iagonal will always be treated as zero.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. support float16, float32 or float64 data type. the shape of x is (...,M,M)
+
+    Outputs:
+        w ((…, M) Tensor): The eigenvalues in ascending order, each repeated according to its multiplicity.
+        v ((…, M, M) Tensor): The column v[:, i] is the eigenvector corresponding to the eigenvalue w[i]. Will return
+                            a matrix object if a is a matrix object.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[3.5,0.5,0],[0.5,3.5,0],[0,0,2]], mindspore.float32)
+        >>> W,V = ops.Eigh(UPLO="L")(x)
+        >>> print(W)
+        [2.        3.        3.9999998]
+        >>> print(V)
+        [[ 0.          0.          1.        ]
+        [ 0.70710677 -0.70710677  0.        ]
+        [ 0.70710677  0.70710677  0.        ]]
+    """
+
+    if uplo == "L":
+        return _eigh_l(x)
+    else:
+        return _eigh_u(x)
 
 
 def absolute(x, dtype=None):

@@ -27,6 +27,59 @@ from .._utils import get_broadcast_shape
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
 
+class Eigh(PrimitiveWithInfer):
+    """
+    Return the eigenvalues and eigenvectors of a complexHermitian or real symmetric matrix
+
+    math:
+        det(X * W  - V*W) = 0
+        where W is the eigenvalues of input tensor X, V is the eigenvectors of input tensor X.
+
+    Args:
+        UPLO (str): Specifies whether the calculation is done with the lower triangular part of a (‘L’, default) or
+                    the upper triangular part (‘U’). Irrespective of this value only the real parts of the diagonal
+                    will be considered in the computation to preserve the notion of a Hermitian matrix. It therefore
+                    follows that the imaginary part of the iagonal will always be treated as zero.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. support float16, float32 or float64 data type. the shape of x is (...,M,M)
+
+    Outputs:
+        w ((…, M) Tensor): The eigenvalues in ascending order, each repeated according to its multiplicity.
+        v ((…, M, M) Tensor): The column v[:, i] is the eigenvector corresponding to the eigenvalue w[i]. Will return
+                            a matrix object if a is a matrix object.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[3.5,0.5,0],[0.5,3.5,0],[0,0,2]], mindspore.float32)
+        >>> W,V = ops.Eigh(UPLO="L")(x)
+        >>> print(W)
+        [2.        3.        3.9999998]
+        >>> print(V)
+        [[ 0.          0.          1.        ]
+        [ 0.70710677 -0.70710677  0.        ]
+        [ 0.70710677  0.70710677  0.        ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, UPLO='L'):
+        """Initialize Log1p."""
+        self.uplo = UPLO
+        validator.check_value_type("UPLO", UPLO, [str], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
+
+    def infer_shape(self, x_shape):
+        if len(x_shape) == 2:
+            return [x_shape[-1]], x_shape
+        return x_shape[:-1], x_shape
+
+    def infer_dtype(self, x_dtype):
+
+        return x_dtype, x_dtype
+
+
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     """Common infer for reduce operator"""
 
