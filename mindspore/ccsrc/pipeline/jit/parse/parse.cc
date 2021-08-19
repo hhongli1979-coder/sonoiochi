@@ -90,7 +90,6 @@ AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNo
 FuncGraphWeakPtr Parser::top_func_graph_ = FuncGraphWeakPtr();
 
 Parser::Parser(const std::shared_ptr<ParseAst> &ast) : ast_(ast) {
-  max_for_loop_count_str_ = common::GetEnv("ENV_FOR_TO_WHILE_LOOP");
   errcode_ = PARSE_SUCCESS;
   BuildMethodMap();
 }
@@ -1206,68 +1205,20 @@ FunctionBlockPtr Parser::GenerateBlockInFor(const TraceInfoPtr &trace_info) {
   return body_block;
 }
 
-int64_t Parser::GetForTransToWhileLoop() {
-  // int64 support 63bits positive num mostly.
-  constexpr auto kMaxNumLength = 10;
-  if (max_for_loop_count_str_.size() > kMaxNumLength || max_for_loop_count_str_.empty()) {
-    return MAX_FOR_LOOP_COUNT;
-  }
-  if (std::any_of(max_for_loop_count_str_.begin(), max_for_loop_count_str_.end(),
-                  [](char c) { return c < '0' || c > '9'; })) {
-    return MAX_FOR_LOOP_COUNT;
-  }
-  int64_t loop_count;
-  std::stringstream ss;
-  ss << max_for_loop_count_str_;
-  ss >> loop_count;
-  return loop_count;
-}
 // A for loop will generate 3 functions :the test, the body, and the continuation
 // for x in xs:
 //    body
-// It is compiled to be following statement
-// if len(xs) < max_loop_cnt, ParseForIter. Use iter to implement for loop, which always unroll loop
-// else, ParseForLoop. Use loop var to implement for loop, which always sink loop
+// If the function embed this for loop has flag fold_loop equals:
+// 1. true,  ParseForLoop is called which use loop var to implement for loop, which always sink loop.
+// 2. false or not set, ParseForIter is called which use iter to implement for loop, which always unroll loop;
 FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast For, create an if else statement";
   MS_EXCEPTION_IF_NULL(block);
-  // Create statement 'len(xs) < MAX_FOR_LOOP_COUNT'
-  AnfNodePtr op_len = block->MakeResolveSymbol(NAMED_PRIMITIVE_LEN);
-  py::object iter_obj = python_adapter::GetPyObjAttr(node, NAMED_PRIMITIVE_ITER);
-  AnfNodePtr iter_node = ParseExprNode(block, iter_obj);
-  CNodePtr len_iter = block->func_graph()->NewCNodeInOrder({op_len, iter_node});
-  CNodePtr bool_node = block->func_graph()->NewCNodeInOrder(
-    {NewValueNode(prim::kPrimScalarLt), len_iter, NewValueNode(GetForTransToWhileLoop())});
-
-  // Create statement 'if len(xs) < prim::MAX_FOR_LOOP_COUNT then ParseForIter else ParseForLoop'
-  FunctionBlockPtr true_block = nullptr;
-  FunctionBlockPtr false_block = nullptr;
-  {
-    TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>(block->func_graph()->debug_info()));
-    true_block = MakeFunctionBlock(*this);
+  // The default value of this flag is True unless user set it explicitly.
+  if (!func_graph_->has_flag(kFuncGraphFlagFoldLoop)) {
+    return ParseForLoop(block, node);
   }
-  {
-    TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>(block->func_graph()->debug_info()));
-    false_block = MakeFunctionBlock(*this);
-  }
-
-  MakeConditionBlocks(block, true_block, false_block);
-
-  FunctionBlockPtr after_block = nullptr;
-  {
-    TraceGuard guard(std::make_shared<TraceIfStmtAfterBranch>(block->func_graph()->debug_info()));
-    after_block = MakeFunctionBlock(*this);
-  }
-
-  FunctionBlockPtr true_end = ParseForIter(true_block, node);
-  true_end->Jump(after_block, nullptr);
-
-  FunctionBlockPtr false_end = ParseForLoop(false_block, node);
-  false_end->Jump(after_block, nullptr);
-
-  block->ConditionalJump(bool_node, true_block, false_block);
-  after_block->Mature();
-  return after_block;
+  return ParseForIter(block, node);
 }
 
 // A for loop will generate 3 functions :the test, the body, and the continuation
@@ -1365,6 +1316,12 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
 
   // Get variable name of 'x' in statement 'for x in xs'
   py::object target_node = python_adapter::GetPyObjAttr(node, "target");
+  py::str target_name = python_adapter::GetPyObjAttr(target_node, "id");
+  std::string target_name_id = target_name;
+  if (target_name_id != "_") {
+    MS_LOG(EXCEPTION) << "Not support to use loop variable inside loop yet, please change to '_' or set fold_loop to "
+                         "False or remove that flag";
+  }
 
   // Create statement 'len(xs)'
   py::object iter_obj = python_adapter::GetPyObjAttr(node, "iter");
