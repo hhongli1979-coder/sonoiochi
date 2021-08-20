@@ -85,7 +85,7 @@ bool SimplifyDataStructuresPass(const ResourcePtr &res) {
   return true;
 }
 
-bool TransformTopGraphPass(const ResourcePtr &res) {
+void TransformTopGraphPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "Transform top graph error.";
@@ -101,7 +101,6 @@ bool TransformTopGraphPass(const ResourcePtr &res) {
                    [](const AnfNodePtr &node) { return node->abstract(); });
     res->set_args_spec(abs_spec_list);
   }
-  return true;
 }
 
 bool CleanAfterOptAPass(const ResourcePtr &res) {
@@ -178,9 +177,7 @@ FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, co
 FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   MS_EXCEPTION_IF_NULL(res->func_graph());
-  if (!TransformTopGraphPass(res)) {
-    MS_LOG(EXCEPTION) << "Run TransformTopGraphPass failed";
-  }
+  TransformTopGraphPass(res);
 
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig bg_final_opt = opt::OptPassConfig({
