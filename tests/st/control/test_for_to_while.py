@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 import pytest
 import numpy as np
 
@@ -24,6 +23,7 @@ from mindspore.common import dtype as mstype
 
 grad_all = C.GradOperation(get_all=True)
 context.set_context(device_target="Ascend")
+
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
@@ -199,7 +199,7 @@ def test_grad_for_with_tensor_variable_range():
     net = ForWithTensorVariableRange()
     grad_net = Grad(net)
     result = grad_net(inputs)
-    expect = np.array(4).astype(np.float32)
+    expect = np.array(1).astype(np.float32)
     assert np.all(result.asnumpy() == expect)
 
 
@@ -208,9 +208,9 @@ def test_grad_for_with_tensor_variable_range():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_for_with_used_function():
-    class ForWithConstRange(nn.Cell):
+    class ForWithUsedFunction(nn.Cell):
         def __init__(self):
-            super(ForWithConstRange, self).__init__()
+            super(ForWithUsedFunction, self).__init__()
 
         def used_func(self, inputs, out):
             for _ in range(2):
@@ -222,7 +222,7 @@ def test_grad_for_with_used_function():
             return self.used_func(inputs, out)
 
     inputs = Tensor(np.array(10).astype(np.float32))
-    net = ForWithConstRange()
+    net = ForWithUsedFunction()
     net.add_flags(fold_loop=True)
     grad_net = Grad(net)
     result = grad_net(inputs)
@@ -235,9 +235,9 @@ def test_grad_for_with_used_function():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_for_with_inner_function():
-    class ForWithConstRange(nn.Cell):
+    class ForWithInnerFunction(nn.Cell):
         def __init__(self):
-            super(ForWithConstRange, self).__init__()
+            super(ForWithInnerFunction, self).__init__()
 
         def construct(self, inputs):
             def inner(inp, out):
@@ -249,7 +249,7 @@ def test_grad_for_with_inner_function():
             return inner(inputs, out)
 
     inputs = Tensor(np.array(10).astype(np.float32))
-    net = ForWithConstRange()
+    net = ForWithInnerFunction()
     net.add_flags(fold_loop=True)
     grad_net = Grad(net)
     result = grad_net(inputs)
@@ -262,9 +262,9 @@ def test_grad_for_with_inner_function():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_for_with_i_used_function():
-    class ForWithConstRange(nn.Cell):
+    class ForWithIWithUsedFunction(nn.Cell):
         def __init__(self):
-            super(ForWithConstRange, self).__init__()
+            super(ForWithIWithUsedFunction, self).__init__()
 
         def used_func(self, inputs, out):
             for i in range(2):
@@ -277,7 +277,7 @@ def test_grad_for_with_i_used_function():
             return self.used_func(inputs, out)
 
     inputs = Tensor(np.array(10).astype(np.float32))
-    net = ForWithConstRange()
+    net = ForWithIWithUsedFunction()
     net.add_flags(fold_loop=True)
     with pytest.raises(RuntimeError):
         net(inputs)
@@ -288,9 +288,9 @@ def test_grad_for_with_i_used_function():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_for_with_i_inner_function():
-    class ForWithConstRange(nn.Cell):
+    class ForWithIWithInnerFunction(nn.Cell):
         def __init__(self):
-            super(ForWithConstRange, self).__init__()
+            super(ForWithIWithInnerFunction, self).__init__()
 
         def construct(self, inputs):
             def inner(inp, out):
@@ -303,7 +303,7 @@ def test_grad_for_with_i_inner_function():
             return inner(inputs, out)
 
     inputs = Tensor(np.array(10).astype(np.float32))
-    net = ForWithConstRange()
+    net = ForWithIWithInnerFunction()
     net.add_flags(fold_loop=True)
     with pytest.raises(RuntimeError):
         net(inputs)

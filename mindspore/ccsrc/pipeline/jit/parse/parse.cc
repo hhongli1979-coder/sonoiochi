@@ -1214,8 +1214,7 @@ FunctionBlockPtr Parser::GenerateBlockInFor(const TraceInfoPtr &trace_info) {
 FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast For, create an if else statement";
   MS_EXCEPTION_IF_NULL(block);
-  // The default value of this flag is True unless user set it explicitly.
-  if (!func_graph_->has_flag(kFuncGraphFlagFoldLoop)) {
+  if (func_graph_->has_flag(kFuncGraphFlagFoldLoop)) {
     return ParseForLoop(block, node);
   }
   return ParseForIter(block, node);
