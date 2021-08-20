@@ -38,7 +38,8 @@ class MindIRControlFlowAdjust {
   std::vector<AnfNodePtr> GetFgOutput(const FuncGraphPtr &fg);
   int ModifyFgToCallAfterFg(const FuncGraphPtr &fg, const FuncGraphPtr &after_fg);
   bool HasCallAfter(const CNodePtr &partial_node);
-  int AddAfterFuncGraph(const FuncGraphPtr &fg, const CNodePtr &true_partial_node, const CNodePtr &false_partial_node);
+  int AddAfterFuncGraph(const FuncGraphPtr &fg, const CNodePtr &true_partial_node, const CNodePtr &false_partial_node,
+                        const string &switch_node_name);
   int AddAfterFgForInlinedFg(const std::set<FuncGraphPtr> &all_func_graphs);
   int InsertPartialFusionForRawCall(const std::set<FuncGraphPtr> &all_func_graphs);
 
