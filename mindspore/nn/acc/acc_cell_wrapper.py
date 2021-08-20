@@ -231,7 +231,7 @@ class AccTrainOneStepCell(TrainOneStepCell):
         return loss
 
     def _check_adasum_enable(self, optimizer, reducer_flag):
-        if not getattr(optimizer, "adasum") or not reducer_flag:
+        if not getattr(optimizer, "adasum", None) or not reducer_flag:
             return False
         _rank_size = get_group_size()
         _device_number = 8
