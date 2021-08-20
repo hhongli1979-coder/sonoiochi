@@ -19,6 +19,24 @@ from .._grad.grad_base import bprop_getters
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .. import operations as P
 
+
+@bprop_getters.register(P.MaskedFill)
+def get_bprop_masked_select(self):
+    """Generate bprop for MaskedFill"""
+    cast = P.Cast()
+    dtype = P.DType()
+    mul_op = P.Mul()
+    sum_op = P.ReduceSum()
+
+    def bprop(input_data, mask, value, out, dout):
+        mask = cast(mask, dtype(input_data))
+        dinput = mul_op(dout, (1 - mask))
+        dvalue = mul_op(dout, mask)
+        return dinput, zeros_like(mask), sum_op(dvalue)
+
+    return bprop
+
+
 @bprop_getters.register(P.TensorScatterSub)
 def get_bprop_tensor_scatter_sub(self):
     """Generate bprop for TensorScatterSub"""
