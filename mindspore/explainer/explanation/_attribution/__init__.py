@@ -15,7 +15,10 @@
 """Predefined Attribution explainers."""
 
 from .attribution import Attribution
+from ..._utils import DeprecatedError
 
 __all__ = [
     'Attribution'
 ]
+
+raise DeprecatedError()

@@ -18,6 +18,7 @@ from ._attribution.class_sensitivity import ClassSensitivity
 from ._attribution.faithfulness import Faithfulness
 from ._attribution.localization import Localization
 from ._attribution.robustness import Robustness
+from .._utils import DeprecatedError
 
 __all__ = [
     "ClassSensitivity",
@@ -25,3 +26,5 @@ __all__ = [
     "Localization",
     "Robustness"
 ]
+
+raise DeprecatedError()

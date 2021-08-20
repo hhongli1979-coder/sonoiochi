@@ -21,6 +21,7 @@ from mindspore.explainer._utils import (
     unify_targets,
 )
 
+from mindspore.explainer._utils import DeprecatedError
 from .backprop_utils import GradNet, get_bp_weights
 from .gradient import Gradient
 
@@ -87,6 +88,9 @@ class Deconvolution(ModifiedReLU):
     explained, Deconvolution modifies the propagation rule from directly backpropagating gradients to backprpagating
     positive gradients.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
     Note:
         The parsed `network` will be set to eval mode through `network.set_grad(False)` and `network.set_train(False)`.
         If you want to train the `network` afterwards, please reset it back to training mode through the opposite
@@ -106,6 +110,7 @@ class Deconvolution(ModifiedReLU):
         Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`, saliency maps.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument or input type problem.
         ValueError: Be raised for any input value problem.
 
@@ -132,6 +137,7 @@ class Deconvolution(ModifiedReLU):
 
     def __init__(self, network):
         super(Deconvolution, self).__init__(network, use_relu_backprop=True)
+        raise DeprecatedError()
 
 
 class GuidedBackprop(ModifiedReLU):
@@ -141,6 +147,9 @@ class GuidedBackprop(ModifiedReLU):
     Guided-Backpropagation method is an extension of Gradient method. On top of the original ReLU operation in the
     network to be explained, Guided-Backpropagation introduces another ReLU operation to filter out the negative
     gradients during backpropagation.
+
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
 
     Note:
         The parsed `network` will be set to eval mode through `network.set_grad(False)` and `network.set_train(False)`.
@@ -161,6 +170,7 @@ class GuidedBackprop(ModifiedReLU):
         Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`, saliency maps.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument or input type problem.
         ValueError: Be raised for any input value problem.
 
@@ -187,3 +197,4 @@ class GuidedBackprop(ModifiedReLU):
 
     def __init__(self, network):
         super(GuidedBackprop, self).__init__(network, use_relu_backprop=False)
+        raise DeprecatedError()

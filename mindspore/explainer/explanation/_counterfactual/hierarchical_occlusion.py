@@ -25,6 +25,7 @@ from mindspore import nn
 from mindspore import Tensor
 from mindspore.ops import Squeeze
 from mindspore.train._utils import check_value_type
+from mindspore.explainer._utils import DeprecatedError
 
 
 AUTO_LAYER_MAX = 3                       # maximum number of layer by auto settings
@@ -386,6 +387,9 @@ class Searcher:
     """
     Edit step searcher.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
     Args:
         network (Cell): Image tensor in CHW or NCHW(N=1) format.
         win_sizes (Union(list[int], optional): Moving square window size (length of side) of layers,
@@ -395,6 +399,7 @@ class Searcher:
         by_masking (bool): Whether it is masking mode.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         ValueError: Be raised for any data or settings' value problem.
         TypeError: Be raised for any data or settings' type problem.
         RuntimeError: Be raised if this function was invoked before.
@@ -446,6 +451,7 @@ class Searcher:
         self._win_sizes = copy.copy(win_sizes) if win_sizes else None
         self._strides = copy.copy(strides) if strides else None
         self._by_masking = by_masking
+        raise DeprecatedError()
 
     @property
     def network(self):
