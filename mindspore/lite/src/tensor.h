@@ -27,7 +27,6 @@
 #include "include/ms_tensor.h"
 #include "include/api/format.h"
 #include "src/runtime/inner_allocator.h"
-
 #include "src/common/log_adapter.h"
 #include "schema/model_generated.h"
 #include "src/common/utils.h"
@@ -120,7 +119,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void *ReallocData();
 
-  void *data() override { return this->data_; }
+  void *data() override;
 
   virtual void *data_c() const { return data_; }
 

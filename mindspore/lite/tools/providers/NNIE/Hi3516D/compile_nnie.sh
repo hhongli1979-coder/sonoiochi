@@ -14,13 +14,13 @@ function Run_Build_x86() {
   rm -rf ${nnie_code_path}/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/
   mkdir -p ${nnie_code_path}/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/ || exit 1
   cp -r ./tools/ ${nnie_code_path}/mindspore/mindspore/lite/tools/converter/nnie/third_party/ms_lite/ || exit 1
-  mkdir -pv ${open_source_ms_path}/mindspore/lite/test/do_test
-  cp ./tools/converter/lib/*.so* ${open_source_ms_path}/mindspore/lite/test/do_test
 
   # compile nnie converter so
   export MSLITE_ENABLE_NNIE=on
   export MSLITE_ENABLE_CONVERTER=off
   export MSLITE_ENABLE_TRAIN=off
+  export MSLITE_ENABLE_TOOLS=off
+  export MSLITE_ENABLE_TESTCASES=off
   bash ${nnie_code_path}/mindspore/build.sh -I x86_64 -j ${thread_num}
   if [ $? = 0 ]; then
     echo "build x86 for nnie success"

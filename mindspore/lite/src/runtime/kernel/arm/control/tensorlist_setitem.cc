@@ -25,9 +25,19 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TensorListSetItem;
-
+namespace {
+constexpr int kNumInputSize = 3;
+}
 namespace mindspore::kernel {
-int TensorListSetItemCPUKernel::Init() { return RET_OK; }
+int TensorListSetItemCPUKernel::Init() {
+  CHECK_LESS_RETURN(in_tensors_.size(), kNumInputSize);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.at(0));
+  CHECK_NULL_RETURN(in_tensors_.at(1));
+  CHECK_NULL_RETURN(in_tensors_.at(2));
+  CHECK_NULL_RETURN(out_tensors_.at(0));
+  return RET_OK;
+}
 
 int TensorListSetItemCPUKernel::CheckParam() {
   if (in_tensors_[1]->data_type() != kNumberTypeInt && in_tensors_[1]->data_type() != kNumberTypeInt32) {
@@ -56,7 +66,9 @@ int TensorListSetItemCPUKernel::IncrementOutputSize(int origin_size) {
 
 int TensorListSetItemCPUKernel::Run() {
   input0_ = reinterpret_cast<lite::TensorList *>(in_tensors_[0]);
+  CHECK_NULL_RETURN(input0_);
   output0_ = reinterpret_cast<lite::TensorList *>(out_tensors_[0]);
+  CHECK_NULL_RETURN(output0_);
   if (CheckParam() != RET_OK) {
     MS_LOG(ERROR) << "check param failed.";
     return RET_ERROR;
@@ -71,7 +83,6 @@ int TensorListSetItemCPUKernel::Run() {
     }
   }
   input2_ = in_tensors_[2];
-  MS_ASSERT(input2_ != nullptr);
   if (!input0_->IsCompatibleShape(input2_->shape())) {
     return RET_ERROR;
   }

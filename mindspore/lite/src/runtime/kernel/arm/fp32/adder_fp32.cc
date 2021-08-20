@@ -25,6 +25,7 @@ using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::Format;
 using mindspore::schema::PrimitiveType_AdderFusion;
@@ -33,6 +34,9 @@ namespace mindspore::kernel {
 int AdderCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   auto ret = InitWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
@@ -60,6 +64,7 @@ int AdderCPUKernel::ReSize() {
 }
 
 int AdderCPUKernel::InitWeightBias() {
+  CHECK_NULL_RETURN(conv_param_);
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   int kernel_h = filter_tensor->Height();
   int kernel_w = filter_tensor->Width();
@@ -67,12 +72,15 @@ int AdderCPUKernel::InitWeightBias() {
   int out_channel = filter_tensor->Batch();
   conv_param_->input_channel_ = in_channel;
   conv_param_->output_channel_ = out_channel;
+  MS_CHECK_FALSE(INT_MUL_OVERFLOW(kernel_h, kernel_w), RET_ERROR);
   int kernel_plane = kernel_h * kernel_w;
   const int oc_block = C4NUM;
   int oc_block_num = UP_DIV(out_channel, C4NUM);
   int pack_weight_size = oc_block_num * oc_block * in_channel * kernel_plane;
 
   auto origin_weight = reinterpret_cast<float *>(filter_tensor->MutableData());
+  CHECK_NULL_RETURN(origin_weight);
+  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
   packed_weight_ = malloc(pack_weight_size * sizeof(float));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed weight failed.";
@@ -80,7 +88,7 @@ int AdderCPUKernel::InitWeightBias() {
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   RowMajor2Col4Major(origin_weight, reinterpret_cast<float *>(packed_weight_), out_channel, in_channel * kernel_plane);
-
+  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, oc_block_num * oc_block * sizeof(float));
   bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * oc_block * sizeof(float)));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc bias failed.";
@@ -89,7 +97,9 @@ int AdderCPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc_block_num * oc_block * sizeof(float));
 
   if (in_tensors_.size() == kInputSize2) {
+    CHECK_NULL_RETURN(in_tensors_.at(kBiasIndex));
     auto ori_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->MutableData());
+    CHECK_NULL_RETURN(ori_bias);
     memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
@@ -103,12 +113,14 @@ int AdderCPUKernel::RunImpl(int task_id) {
   auto ori_input_data = reinterpret_cast<float *>(input_tensor->MutableData());
   MS_ASSERT(ori_input_data != nullptr);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  CHECK_NULL_RETURN(output_addr);
   AdderFp32(ori_input_data, packed_input_, reinterpret_cast<float *>(packed_weight_),
             reinterpret_cast<float *>(bias_data_), col_major_input_, output_addr, task_id, conv_param_);
   return RET_OK;
 }
 
 int AdderImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto adder = reinterpret_cast<AdderCPUKernel *>(cdata);
   auto error_code = adder->RunImpl(task_id);
   if (error_code != RET_OK) {

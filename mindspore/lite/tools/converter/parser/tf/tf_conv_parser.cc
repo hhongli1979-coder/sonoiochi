@@ -28,12 +28,12 @@ ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                      std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::Conv2DFusion>();
-
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   prim->set_pad({0, 0, 0, 0});
   prim->set_group(1);
 
   auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
-  prim->set_format(format);
+  prim->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
 
   std::vector<int64_t> dilations(2);
   if (ParseDilations(tf_op, format, &dilations) != RET_OK) {
@@ -60,9 +60,6 @@ ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
     prim->set_out_channel(kernels[3]);
     prim->set_in_channel(kernels[2]);
   } else {
-    prim->set_kernel_size({0, 0});
-    prim->set_out_channel(1);
-    prim->set_in_channel(1);
     MS_LOG(WARNING) << "parsing of kernelH/W channelIn/Out is delayed";
   }
 
@@ -84,8 +81,10 @@ ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   if (tf_op.op() == "DepthwiseConv2dNative") {
     prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
-    prim->set_group(prim->get_in_channel());
-    prim->set_out_channel(prim->get_in_channel());
+    if (prim->GetAttr(ops::kInChannel) != nullptr) {
+      prim->set_group(prim->get_in_channel());
+      prim->set_out_channel(prim->get_in_channel());
+    }
   }
 
   return prim.release();

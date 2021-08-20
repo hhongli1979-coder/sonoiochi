@@ -34,6 +34,7 @@
     - [推理过程](#推理过程)
         - [用法](#用法-2)
         - [结果](#结果)
+    - [导出onnx模型与推理](#导出onnx模型与推理)
     - [模型描述](#模型描述)
     - [性能](#性能)
         - [预训练性能](#预训练性能)
@@ -65,7 +66,7 @@ BERT的主干结构为Transformer。对于BERT_base，Transformer包含12个编�
     - 将数据集转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的create_pretraining_data.py文件，同时下载对应的vocab.txt文件, 如果出现AttributeError: module 'tokenization' has no attribute 'FullTokenizer’，请安装bert-tensorflow。
 - 生成下游任务数据集
     - 下载数据集进行微调和评估，如[CLUENER](https://github.com/CLUEbenchmark/CLUENER2020)、[TNEWS](https://github.com/CLUEbenchmark/CLUE)、[SQuAD v1.1训练集](https://rajpurkar.github.io/SQuAD-explorer/dataset/train-v1.1.json)、[SQuAD v1.1验证集](https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json)等。
-    - 将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py文件。
+    - 将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py或run_squad.py文件。
 
 # 环境要求
 
@@ -95,17 +96,17 @@ bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.jso
 - 在`finetune_eval_config.py`中设置BERT网络配置和优化器超参。
 
 - 分类任务：在scripts/run_classifier.sh中设置任务相关的超参。
-- 运行`bash scripts/run_classifier.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_classifier.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_classifier.sh
 
 - NER任务：在scripts/run_ner.sh中设置任务相关的超参。
-- 运行`bash scripts/run_ner.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_ner.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_ner.sh
 
 - SQUAD任务：在scripts/run_squad.sh中设置任务相关的超参。
--运行`bash scripts/run_squad.py`，对BERT-base和BERT-NEZHA模型进行微调。
+-运行`bash scripts/run_squad.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_squad.sh
 ```
@@ -124,19 +125,19 @@ bash scripts/run_distributed_pretrain_for_gpu.sh 8 40 /path/cn-wiki-128
 - 在`finetune_eval_config.py`中设置BERT网络配置和优化器超参。
 
 - 分类任务：在scripts/run_classifier.sh中设置任务相关的超参。
-- 运行`bash scripts/run_classifier.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_classifier.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_classifier.sh
 
 - NER任务：在scripts/run_ner.sh中设置任务相关的超参。
-- 运行`bash scripts/run_ner.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- 运行`bash scripts/run_ner.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
   bash scripts/run_ner.sh
 
-- SQUAD任务：在scripts/run_squad.sh中设置任务相关的超参。
--运行`bash scripts/run_squad.py`，对BERT-base和BERT-NEZHA模型进行微调。
+- SQUAD任务：在scripts/run_squad_gpu.sh中设置任务相关的超参。
+-运行`bash scripts/run_squad_gpu.sh`，对BERT-base和BERT-NEZHA模型进行微调。
 
-  bash scripts/run_squad.sh
+  bash scripts/run_squad_gpu.sh
 ```
 
 - 在ModelArts上运行(如果你想在modelarts上运行，可以参考以下文档 [modelarts](https://support.huaweicloud.com/modelarts/))
@@ -266,7 +267,8 @@ For example, the schema file of cn-wiki-128 dataset for pretraining shows as fol
         --README.md
     ├─run_classifier.sh                       # Ascend或GPU设备上单机分类器任务shell脚本
     ├─run_ner.sh                              # Ascend或GPU设备上单机NER任务shell脚本
-    ├─run_squad.sh                            # Ascend或GPU设备上单机SQUAD任务shell脚本
+    ├─run_squad.sh                            # Ascend设备上单机SQUAD任务shell脚本
+    ├─run_squad_gpu.sh                        # GPU设备上单机SQUAD任务shell脚本
     ├─run_standalone_pretrain_ascend.sh       # Ascend设备上单机预训练shell脚本
     ├─run_distributed_pretrain_ascend.sh      # Ascend设备上分布式预训练shell脚本
     ├─run_distributed_pretrain_gpu.sh         # GPU设备上分布式预训练shell脚本
@@ -673,6 +675,31 @@ bash run_infer_310.sh [MINDIR_PATH] [LABEL_PATH] [DATA_FILE_PATH] [DATASET_FORMA
 ```eval log
 F1 0.931243
 ```
+
+## 导出onnx模型与推理
+
+当前已支持导出bert分类任务的ONNX模型, 并可通过ONNXRuntime等第三方工具加载ONNX进行推理。
+
+- 导出ONNX
+
+```shell
+python export.py --config_path [../../task_classifier_config.yaml] --file_format ["ONNX"] --export_ckpt_file [CKPT_PATH] --num_class [NUM_CLASS] --export_file_name [EXPORT_FILE_NAME]
+```
+
+`CKPT_PATH`为必选项, 是某个分类任务模型训练完毕的ckpt文件路径。
+`NUM_CLASS`为必选项, 是该分类任务模型的类别数。
+`EXPORT_FILE_NAME`为可选项, 是导出ONNX模型的名字, 如果未设置则ONNX模型会以默认名保存在当前目录下。
+
+运行结束后, 当前文件目录下会保存bert该分类任务模型的ONNX模型。
+
+- 加载ONNX并推理
+
+```shell
+python run_eval_onnx.py --config_path [../../task_classifier_config.yaml] --eval_data_file_path [EVAL_DATA_FILE_PATH] --export_file_name [EXPORT_FILE_NAME]
+```
+
+`EVAL_DATA_FILE_PATH`为必选项, 是该分类任务所用数据集的eval数据。
+`EXPORT_FILE_NAME`为可选项, 是导出ONNX步骤中ONNX的模型名, 此处用于加载指定ONNX模型进行推理。
 
 ## 模型描述
 
