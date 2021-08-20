@@ -30,6 +30,8 @@ if config.backbone in ("resnet_v1.5_50", "resnet_v1_101", "resnet_v1_152"):
     from src.FasterRcnn.faster_rcnn_resnet import FasterRcnn_Infer
 elif config.backbone == "resnet_v1_50":
     from src.FasterRcnn.faster_rcnn_resnet50v1 import FasterRcnn_Infer
+elif config.backbone == 'inception_resnet_v2':
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import FasterRcnn_Infer
 
 def modelarts_pre_process():
     pass

@@ -44,6 +44,8 @@ if config.backbone in ("resnet_v1.5_50", "resnet_v1_101", "resnet_v1_152"):
     from src.FasterRcnn.faster_rcnn_resnet import Faster_Rcnn_Resnet
 elif config.backbone == "resnet_v1_50":
     from src.FasterRcnn.faster_rcnn_resnet50v1 import Faster_Rcnn_Resnet
+elif config.backbone == 'inception_resnet_v2':
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import Faster_Rcnn_InceptionResnetV2
 
 if config.device_target == "GPU":
     context.set_context(enable_graph_kernel=True)
@@ -125,7 +127,10 @@ def modelarts_pre_process():
 def train_fasterrcnn():
     """ train_fasterrcnn """
     dataset_size, dataset = train_fasterrcnn_()
-    net = Faster_Rcnn_Resnet(config=config)
+    if config.backbone == 'inception_resnet_v2':
+        net = Faster_Rcnn_InceptionResnetV2(config)
+    else:
+        net = Faster_Rcnn_Resnet(config=config)
     net = net.set_train()
 
     load_path = config.pre_trained
