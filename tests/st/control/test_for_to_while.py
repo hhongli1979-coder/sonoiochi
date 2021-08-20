@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+from mindspore.ops.composite.base import add_flags
 import pytest
 import numpy as np
 
@@ -22,6 +23,7 @@ from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 
 grad_all = C.GradOperation(get_all=True)
+grad_first = C.GradOperation()
 context.set_context(device_target="Ascend")
 
 
@@ -295,7 +297,7 @@ def test_grad_for_with_i_inner_function():
         def construct(self, inputs):
             def inner(inp, out):
                 for i in range(2):
-                    out = out + inputs
+                    out = out + inp
                     i = i + 1
                 return out
 
@@ -307,3 +309,101 @@ def test_grad_for_with_i_inner_function():
     net.add_flags(fold_loop=True)
     with pytest.raises(RuntimeError):
         net(inputs)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_grad_func_for_wo_i():
+    @add_flags(fold_loop=True)
+    def top(inputs):
+        out = inputs
+        for _ in range(2):
+            out = out + inputs
+        return out
+
+    inputs = Tensor(np.array(10).astype(np.float32))
+    result = grad_first(top)(inputs)
+    expect = np.array(3).astype(np.float32)
+    assert np.all(result.asnumpy() == expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_grad_func_for_with_i():
+    @add_flags(fold_loop=True)
+    def top(inputs):
+        out = inputs
+        for i in range(2):
+            out = out + inputs
+            i = i + 1
+        return out
+
+    inputs = Tensor(np.array(10).astype(np.float32))
+    with pytest.raises(RuntimeError):
+        grad_first(top)(inputs)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_grad_func_for_with_used_function():
+    def used_func(inputs, out):
+        for i in range(2):
+            out = out + inputs
+            i = i + 1
+        return out
+
+    @add_flags(fold_loop=True)
+    def top(inputs):
+        out = inputs
+        return used_func(inputs, out)
+
+    inputs = Tensor(np.array(10).astype(np.float32))
+    result = grad_first(top)(inputs)
+    expect = np.array(3).astype(np.float32)
+    assert np.all(result.asnumpy() == expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_grad_func_for_with_inner_function():
+    @add_flags(fold_loop=True)
+    def top(inputs):
+        def inner(inp, out):
+            for _ in range(2):
+                out = out + inp
+            return out
+        out = inputs
+        return inner(inputs, out)
+
+    inputs = Tensor(np.array(10).astype(np.float32))
+    result = grad_first(top)(inputs)
+    expect = np.array(3).astype(np.float32)
+    assert np.all(result.asnumpy() == expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_grad_func_for_with_i_inner_function():
+    @add_flags(fold_loop=True)
+    def top(inputs):
+        def inner(inp, out):
+            for i in range(2):
+                out = out + inp
+                i = i + 1
+            return out
+        out = inputs
+        return inner(inputs, out)
+
+    inputs = Tensor(np.array(10).astype(np.float32))
+    with pytest.raises(RuntimeError):
+        grad_first(top)(inputs)
