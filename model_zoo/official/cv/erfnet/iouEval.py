@@ -1,6 +1,6 @@
 import torch
 
-class iouEval:
+class iouEval_1:
 
     def __init__(self, nClasses, ignoreIndex=19):
         self.nClasses = nClasses

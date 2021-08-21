@@ -58,6 +58,7 @@ CityScapesRoot = "/path/to/cityscapes" # 数据集根目录
 在run_8p.sh中, 修改**RANK_TABLE_FILE**.
 
 在run_8p.sh脚本中,
+
 + line8: 设置训练的模型, **encode="true"** 表示训练encoder, **encode="false"** 表示训练ERFNet.
 
 + line36: 设置预训练的ckpt的绝对路径, **--pretrain ''** 表示从头训练.

@@ -5,7 +5,7 @@ def colormap_cityscapes():
     cmap[0, :] = np.array([128, 64, 128])
     cmap[1, :] = np.array([244, 35, 232])
     cmap[2, :] = np.array([70, 70, 70])
-    cmap[3, :] = np.array([102,102,156])
+    cmap[3, :] = np.array([102, 102, 156])
     cmap[4, :] = np.array([190, 153, 153])
     cmap[5, :] = np.array([153, 153, 153])
 

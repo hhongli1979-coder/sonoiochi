@@ -29,9 +29,9 @@ train_encode = getBool(config.encode)
 global_size = int(os.environ["RANK_SIZE"])
 attach_decoder = getBool(config.attach_decoder)
 
-context.set_context(mode = context.GRAPH_MODE)
-context.set_context(device_target = "Ascend")
-context.set_context(device_id = int(os.environ["DEVICE_ID"]))
+context.set_context(mode=context.GRAPH_MODE)
+context.set_context(device_target="Ascend")
+context.set_context(device_id=int(os.environ["DEVICE_ID"]))
 context.set_context(save_graphs=False)
 
 seed_seed() # 初始随机种子

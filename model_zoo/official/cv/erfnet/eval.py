@@ -18,7 +18,7 @@ from mindspore import context
 import numpy as np
 import torch
 
-from iouEval import iouEval
+from iouEval import iouEval_1
 from util import getCityLossWeight, getBool, seed_seed
 from model import ERFNet, Encoder_pred
 from dataset import getCityScapesDataLoader_GeneratorDataset
@@ -83,7 +83,7 @@ class SoftmaxCrossEntropyLoss(nn.Cell):
         return loss
 
 def IOU_1(network_trainefd, dataloader, num_class, enc):
-    ioueval = iouEval(num_class)
+    ioueval = iouEval_1(num_class)
     loss = SoftmaxCrossEntropyLoss(num_class, getCityLossWeight(enc))
     loss_list = []
     network_new = network_trainefd

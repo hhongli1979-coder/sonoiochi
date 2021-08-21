@@ -45,7 +45,7 @@ def getCityLossWeight(encode):
     # return (2, 1) # gamma, alpha
 
     weight = Tensor(np.zeros(20, dtype=np.float32))
-    if (encode):
+    if encode:
         weight[0] = 2.3653597831726
         weight[1] = 4.4237880706787
         weight[2] = 2.9691488742828

@@ -81,7 +81,7 @@ class MyCoTransform:
             target = Resize(height, Image.NEAREST)(target)
 
             # Random hflip
-            if (random.random() < 0.5):
+            if random.random() < 0.5:
                 image = image.transpose(Image.FLIP_LEFT_RIGHT)
                 target = target.transpose(Image.FLIP_LEFT_RIGHT)
         else:
@@ -181,7 +181,7 @@ class InderDataSet:
         with open(file_path, "r") as file:
             lines = file.read()
         lines = lines.split("\n")
-        lines = [ line.strip(" ") for line in lines]
+        lines = [line.strip(" ") for line in lines]
         lines = [line for line in lines if line != ""]
         self.data_paths = lines
 
@@ -216,7 +216,7 @@ def getCityScapesDataLoader_mindrecordDataset(data_path, batch_size, enc, height
         num_parallel_workers=8, shuffle=shuffle, shard_id=rank_id, num_shards=global_size)
     transform = MyCoTransform(enc, aug, height, if_from_mindrecord=True)
     dataloader = dataloader.map(operations=transform, \
-        input_columns=["data", "label"], output_columns=["data", "label"],
+        input_columns=["data", "label"], output_columns=["data", "label"], \
         num_parallel_workers=8, python_multiprocessing=True)
 
     if shuffle:

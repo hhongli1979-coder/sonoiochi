@@ -29,7 +29,7 @@ do
     --encode ${encode} \
     --epoch 150 \
     --run_eval true \
-    --save_path $(pwd)/ \
+    --save_path '$(pwd)/' \
     --pretrain /home/gpf/ERFNet/log/log0/ERFNet-65_248.ckpt \
     --attach_decoder false \
     --start_epoch 65 \

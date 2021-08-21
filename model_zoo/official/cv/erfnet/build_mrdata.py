@@ -35,7 +35,7 @@ if __name__ == '__main__':
         with open(img_path, 'rb') as f:
             sample_['data'] = f.read()
 
-        with open( label_path, 'rb') as f:
+        with open(label_path, 'rb') as f:
             sample_['label'] = f.read()
         data_list.append(sample_)
         cnt += 1

@@ -5,9 +5,9 @@ import os
 from mindspore import Model, Tensor
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager
 import mindspore.common.dtype as mstype
-from mindspore import nn as nn
+from mindspore import nn as mnn
 from mindspore import numpy as mnp
-from mindspore import ops as ops
+from mindspore import ops as mops
 from mindspore.ops import operations as P
 from mindspore.train.callback import Callback
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
@@ -25,7 +25,7 @@ from model import ERFNet, Encoder_pred
 from dataset import getCityScapesDataLoader_mindrecordDataset
 
 # Pytorch NLLLoss + log_softmax
-class SoftmaxCrossEntropyLoss(nn.Cell):
+class SoftmaxCrossEntropyLoss(mnn.Cell):
 
     def __init__(self, num_cls, weight):
         super(SoftmaxCrossEntropyLoss, self).__init__()
@@ -33,7 +33,7 @@ class SoftmaxCrossEntropyLoss(nn.Cell):
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0.0, mstype.float32)
         self.cast = P.Cast()
-        self.ce = nn.SoftmaxCrossEntropyWithLogits()
+        self.ce = mnn.SoftmaxCrossEntropyWithLogits()
         self.not_equal = P.NotEqual()
         self.num_cls = num_cls
         self.mul = P.Mul()
@@ -41,10 +41,10 @@ class SoftmaxCrossEntropyLoss(nn.Cell):
         self.div = P.RealDiv()
         self.transpose = P.Transpose()
         self.reshape = P.Reshape()
-        self.unsqueeze = ops.ExpandDims()
-        self.get_size = ops.Size()
-        self.exp = ops.Exp()
-        self.pow = ops.Pow()
+        self.unsqueeze = mops.ExpandDims()
+        self.get_size = mops.Size()
+        self.exp = mops.Exp()
+        self.pow = mops.Pow()
 
         self.weight = weight
         if isinstance(self.weight, tuple):
@@ -74,7 +74,7 @@ class SoftmaxCrossEntropyLoss(nn.Cell):
             weight = mnp.copy(self.weight)
             weight = self.cast(weight, mstype.float32)
             weight = self.unsqueeze(weight, 0)
-            expand = ops.BroadcastTo(pred.shape)
+            expand = mops.BroadcastTo(pred.shape)
             weight = expand(weight)
             weight_masked = weight[mnp.arange(num), labels]
             loss = self.ce(pred, one_hot_labels)
@@ -155,7 +155,7 @@ def train(trainConfig):
     else:
         network = ERFNet(trainConfig.num_class, weight_init)
     network.set_train(True)
-    
+
     dataloader = getCityScapesDataLoader_mindrecordDataset(ms_train_data, 6, \
         encode, trainConfig.train_img_size, shuffle=True, aug=True, \
         rank_id=rank_id, global_size=rank_size, repeat=trainConfig.repeat)
@@ -163,10 +163,10 @@ def train(trainConfig):
     if trainConfig.if_adam:
         # opt = nn.Adam(network.trainable_params(), trainConfig.learning_rate, \
         # weight_decay=1e-4, eps=1e-08, loss_scale=32)
-        opt = nn.Adam(network.trainable_params(), trainConfig.learning_rate, \
+        opt = mnn.Adam(network.trainable_params(), trainConfig.learning_rate, \
             weight_decay=1e-4, eps=1e-08)
     else:
-        opt = nn.Momentum(network.trainable_params(), trainConfig.learning_rate, \
+        opt = mnn.Momentum(network.trainable_params(), trainConfig.learning_rate, \
             momentum=trainConfig.momentum, weight_decay=trainConfig.weight_decay)
 
     loss = SoftmaxCrossEntropyLoss(trainConfig.num_class, getCityLossWeight(encode))
