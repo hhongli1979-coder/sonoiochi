@@ -26,7 +26,6 @@ void BroadcastToCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   size_t input_shape_size = input_shape_.size();
   size_t output_shape_size = output_shape_.size();
-
   if (output_shape_size < input_shape_size) {
     MS_LOG(EXCEPTION) << "Cannot broadcast input tensor with shape " << input_shape_
                       << " to  a smaller dimension shape " << output_shape_ << ".";
@@ -86,6 +85,5 @@ bool BroadcastToCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs, cons
                 << " execute failed.";
   return false;
 }
-
 }  // namespace kernel
 }  // namespace mindspore

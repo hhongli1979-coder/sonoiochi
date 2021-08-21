@@ -19,11 +19,10 @@
 
 namespace mindspore {
 namespace kernel {
-
 template <typename T>
 void MaskedSelectCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num != 2) {
+  if (input_num != kInputNum) {
     MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but MaskedSelectCPUKernel needs 2 input.";
   }
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
