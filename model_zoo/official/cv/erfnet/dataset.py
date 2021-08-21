@@ -54,11 +54,11 @@ class MyCoTransform:
         self.ratio = 1.2 # 1阶段使用
         # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-    def process_one(self, input, target, height):
+    def process_one(self, image, target, height):
         if self.augment:
 
             # GaussianBlur
-            input = input.filter(MyGaussianBlur(radius=random.random()))
+            image = image.filter(MyGaussianBlur(radius=random.random()))
 
             if random.random() > 0.5: # random crop
 
@@ -74,45 +74,43 @@ class MyCoTransform:
                 y = int(random.random()*(1024-h))
 
                 box = (x, y, x+w, y+h)
-                input = input.crop(box)
+                image = image.crop(box)
                 target = target.crop(box)
 
-            input =  Resize(height, Image.BILINEAR)(input)
+            image = Resize(height, Image.BILINEAR)(image)
             target = Resize(height, Image.NEAREST)(target)
 
             # Random hflip
-            hflip = random.random()
-            if (hflip < 0.5):
-                input = input.transpose(Image.FLIP_LEFT_RIGHT)
+            if (random.random() < 0.5):
+                image = image.transpose(Image.FLIP_LEFT_RIGHT)
                 target = target.transpose(Image.FLIP_LEFT_RIGHT)
         else:
-            input =  Resize(height, Image.BILINEAR)(input)
+            image = Resize(height, Image.BILINEAR)(image)
             target = Resize(height, Image.NEAREST)(target)
 
-        input = np.array(input).astype(np.float32) / 255
-        input = input.transpose(2, 0, 1)
+        image = np.array(image).astype(np.float32) / 255
+        image = image.transpose(2, 0, 1)
 
-        if (self.enc):
-            target = Resize(int(height/8), Image.NEAREST)(target)
+        target = Resize(int(height/8), Image.NEAREST)(target) if self.enc else target
         target = np.array(target).astype(np.uint32)
         target[target == 255] = 19
-        return input, target
+        return image, target
 
-    def process_one_infer(self, input, height):
-        input = Resize(height, Image.BILINEAR)(input)
-        input = np.array(input).astype(np.float32) / 255
-        input = input.transpose(2, 0, 1)
-        return input
+    def process_one_infer(self, image, height):
+        image = Resize(height, Image.BILINEAR)(image)
+        image = np.array(image).astype(np.float32) / 255
+        image = image.transpose(2, 0, 1)
+        return image
 
-    def __call__(self, input, target=None):
+    def __call__(self, image, target=None):
         if self.if_from_mindrecord:
-            input = Image.open(BytesIO(input))
+            image = Image.open(BytesIO(image))
             target = Image.open(BytesIO(target))
         if target is None:
-            input = self.process_one_infer(input, self.height)
-            return input
-        input, target = self.process_one(input, target, self.height)
-        return input, target
+            image = self.process_one_infer(image, self.height)
+            return image
+        image, target = self.process_one(image, target, self.height)
+        return image, target
 
 class cityscapes:
 
@@ -184,7 +182,7 @@ class InderDataSet:
             lines = file.read()
         lines = lines.split("\n")
         lines = [ line.strip(" ") for line in lines]
-        lines = [line for line in lines if line!=""]
+        lines = [line for line in lines if line != ""]
         self.data_paths = lines
 
     def __getitem__(self, index):
@@ -223,6 +221,7 @@ def getCityScapesDataLoader_mindrecordDataset(data_path, batch_size, enc, height
 
     if shuffle:
         dataloader = dataloader.shuffle(batch_size*10)
+
     dataloader = dataloader.batch(batch_size, drop_remainder=False)
     if repeat > 1:
         dataloader = dataloader.repeat(repeat)

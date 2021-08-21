@@ -3,42 +3,26 @@
 # coding=utf-8
 import os
 from argparse import ArgumentParser
-
-import mindspore
-import numpy as np
-import random
-from util import getCityLossWeight, getBool, seed_seed
-
-from iouEval import iouEval
-from model import ERFNet, Encoder_pred
-from dataset import getCityScapesDataLoader_GeneratorDataset
-import torch
+import math
 
 # mindspore lib
-from mindspore import Model, Tensor
+from mindspore import Tensor
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
 import mindspore.numpy as mnp
 import mindspore.ops as ops
 from mindspore.ops import operations as P
-from mindspore.train.serialization import load_param_into_net, load_checkpoint, _update_param
-from mindspore.context import ParallelMode
+from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from mindspore import context
 
-# %%
-# mindspore
-import mindspore
-from mindspore import Tensor, context
-import mindspore.nn as nn
-import mindspore.ops as ops
-from mindspore.common.initializer import Normal
-from mindspore.common.parameter import Parameter
-import mindspore.numpy as mnp
-# 第三方库
 import numpy as np
+import torch
 
 from iouEval import iouEval
-import math
+from util import getCityLossWeight, getBool, seed_seed
+from iouEval import iouEval
+from model import ERFNet, Encoder_pred
+from dataset import getCityScapesDataLoader_GeneratorDataset
 
 # Pytorch NLLLoss + log_softmax
 class SoftmaxCrossEntropyLoss(nn.Cell):
@@ -103,10 +87,10 @@ def IOU_1(network_trainefd, dataloader, num_class, enc):
     ioueval = iouEval(num_class)
     loss = SoftmaxCrossEntropyLoss(num_class, getCityLossWeight(enc))
     loss_list = []
-    network = network_trainefd
-    network.set_train(False)
+    network_new = network_trainefd
+    network_new.set_train(False)
     for index, (images, labels) in enumerate(dataloader):
-        preds = network(images)
+        preds = network_new(images)
         l = loss(preds, labels)
         loss_list.append(float(str(l)))
         print("step {}/{}: loss:  ".format(index+1, dataloader.get_dataset_size()), l)
@@ -120,7 +104,7 @@ def IOU_1(network_trainefd, dataloader, num_class, enc):
     return mean_iou, mean_loss, iou_class
 
 # %%
-def eval(network, eval_dataloader, ckptPath, encode, num_class=20, weight_init = "XavierUniform"):
+def evalNetwork(network, eval_dataloader, ckptPath, encode, num_class=20, weight_init="XavierUniform"):
 
     # load model checkpoint
     if ckptPath is None:
@@ -139,18 +123,18 @@ def eval(network, eval_dataloader, ckptPath, encode, num_class=20, weight_init =
         print("mean_loss", mean_loss, file=file)
         print("iou_class", iou_class, file=file)
 
-def listCKPTPath(model_root_path, enc):
-    paths = []
-    names = os.listdir(model_root_path)
+def listCKPTPath(model_root_path_1, enc):
+    paths_1 = []
+    names = os.listdir(model_root_path_1)
     for name in names:
         if name.endswith(".ckpt") and name+".metric.txt" not in names:
             if enc and name.startswith("Encoder"):
-                ckpt_path = os.path.join(model_root_path, name)
-                paths.append(ckpt_path)
+                ckpt_path = os.path.join(model_root_path_1, name)
+                paths_1.append(ckpt_path)
             elif not enc and name.startswith("ERFNet"):
-                ckpt_path = os.path.join(model_root_path, name)
-                paths.append(ckpt_path)
-    return paths
+                ckpt_path = os.path.join(model_root_path_1, name)
+                paths_1.append(ckpt_path)
+    return paths_1
 
 if __name__ == "__main__":
 
@@ -174,29 +158,29 @@ if __name__ == "__main__":
     context.set_context(device_id=device_id)
     context.set_context(save_graphs=False)
 
-    eval_dataloader = getCityScapesDataLoader_GeneratorDataset(CityScapesRoot, "val", 6, \
+    eval_dataloader_1 = getCityScapesDataLoader_GeneratorDataset(CityScapesRoot, "val", 6, \
                                                                encode, 512, False, False)
 
-    weight_init = "XavierUniform"
-    if encode:
-        network = Encoder_pred(20, weight_init, train=False)
+    weight_init_1 = "XavierUniform"
+    if encode_1:
+        network_1 = Encoder_pred(20, weight_init_1, train=False)
     else:
-        network = ERFNet(20, weight_init, train=False)
+        network_1 = ERFNet(20, weight_init_1, train=False)
 
     if not run_distribute:
         if os.path.isdir(model_root_path):
-            paths = listCKPTPath(model_root_path, encode)
+            paths = listCKPTPath(model_root_path, encode_1)
             for path in paths:
-                eval(network, eval_dataloader, path, encode)
+                evalNetwork(network_1, eval_dataloader_1, path, encode_1)
         else:
-            eval(network, eval_dataloader, model_root_path, encode)
+            evalNetwork(network_1, eval_dataloader_1, model_root_path, encode_1)
     else:
         rank_id = int(os.environ["RANK_ID"])
         rank_size = int(os.environ["RANK_SIZE"])
         assert os.path.isdir(model_root_path)
-        ckpt_files_path = listCKPTPath(model_root_path, encode)
+        ckpt_files_path = listCKPTPath(model_root_path, encode_1)
         n = math.ceil(len(ckpt_files_path) / rank_size)
         ckpt_files_path = ckpt_files_path[rank_id*n : rank_id*n + n]
 
         for path in ckpt_files_path:
-            eval(network, eval_dataloader, path, encode)
+            evalNetwork(network_1, eval_dataloader_1, path, encode_1)

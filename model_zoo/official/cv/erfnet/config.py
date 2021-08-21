@@ -30,12 +30,12 @@ global_size = int(os.environ["RANK_SIZE"])
 attach_decoder = getBool(config.attach_decoder)
 
 context.set_context(mode = context.GRAPH_MODE)
-context.set_context(device_target ="Ascend")
-context.set_context(device_id=int(os.environ["DEVICE_ID"]))
+context.set_context(device_target = "Ascend")
+context.set_context(device_id = int(os.environ["DEVICE_ID"]))
 context.set_context(save_graphs=False)
 
 seed_seed() # 初始随机种子
-weight_init=XavierUniform() # 权重初始化
+weight_init = XavierUniform() # 权重初始化
 CityScapesRoot = "/home/gpf/cityscapes" # 数据集根目录
 ms_train_data = "/home/gpf/train.mindrecord" # mindrecord 训练数据
 ms_val_data = "/home/gpf/val.mindrecord" # mindrecord 验证数据
@@ -70,7 +70,7 @@ class TrainConfig:
         self.if_train_dataset_shuffle = True
 
         self.train_img_size = 512
-        self.learning_rate = getLR(config.lr, self.start_epoch, self.all_epoch, 496,
+        self.learning_rate = getLR(config.lr, self.start_epoch, self.all_epoch, 496, \
             run_distribute=run_distribute, global_size=global_size, repeat=self.repeat)
 
 # eval config

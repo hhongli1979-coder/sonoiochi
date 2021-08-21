@@ -4,7 +4,8 @@ class iouEval:
 
     def __init__(self, nClasses, ignoreIndex=19):
         self.nClasses = nClasses
-        self.ignoreIndex = ignoreIndex if nClasses>ignoreIndex else -1 #if ignoreIndex is larger than nClasses, consider no ignoreIndex
+        if not nClasses > ignoreIndex:
+            self.ignoreIndex = -1
         self.reset()
 
     def reset (self):

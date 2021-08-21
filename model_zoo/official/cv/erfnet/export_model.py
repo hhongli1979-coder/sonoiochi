@@ -1,7 +1,7 @@
-import numpy as np
-import mindspore as ms
 from mindspore import Tensor, context, load_checkpoint, export
 from model import ERFNet
+
+import numpy as np
 
 net = ERFNet(20, "XavierUniform", train=False)
 

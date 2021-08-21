@@ -1,9 +1,10 @@
-import os
 from argparse import ArgumentParser
-import numpy as np
+
 from mindspore.mindrecord import FileWriter
-from dataset import cityscapes_datapath
+
 from tqdm import tqdm
+
+from dataset import cityscapes_datapath
 
 # python build_mrdata.py --dataset_path /home/gpf/cityscapes/  --subset train --output_name train.mindrecord
 if __name__ == '__main__':
@@ -17,7 +18,7 @@ if __name__ == '__main__':
     output_name = config.output_name
     subset = config.subset
     dataset_path = config.dataset_path
-    assert subset == "val" or subset == "train"
+    assert subset in ("train", "val")
 
     dataPathLoader = cityscapes_datapath(dataset_path, subset)
 
@@ -33,6 +34,7 @@ if __name__ == '__main__':
 
         with open(img_path, 'rb') as f:
             sample_['data'] = f.read()
+
         with open( label_path, 'rb') as f:
             sample_['label'] = f.read()
         data_list.append(sample_)

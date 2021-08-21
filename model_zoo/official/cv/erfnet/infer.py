@@ -18,7 +18,7 @@ from dataset import getCityScapesDataLoader_GeneratorDataset
 
 
 # %%
-def infer(network, eval_dataloader, ckptPath, output_path):
+def infer(network_1, eval_dataloader, ckptPath, output_path_1):
     colorize = Colorize_cityscapes()
 
     # load model checkpoint
@@ -29,21 +29,22 @@ def infer(network, eval_dataloader, ckptPath, output_path):
     else:
         print("load model checkpoint {}!".format(ckptPath))
         param_dict = load_checkpoint(ckptPath)
-        load_param_into_net(network, param_dict)
+        load_param_into_net(network_1, param_dict)
 
     all_time = 0
     for index, (images, labels) in enumerate(eval_dataloader):
+        labels = 1
         begin = time.time()
-        preds = network(images)
+        preds = network_1(images)
         end = time.time()
         all_time += end - begin
         preds = np.argmax(preds.asnumpy(), axis=1).astype(np.uint8)
         for i, pred in enumerate(preds):
             colorized_pred = colorize(pred)
-            cv2.imwrite(os.path.join(output_path, str(index)+"_"+str(i)+".jpg"), \
+            cv2.imwrite(os.path.join(output_path_1, str(index)+"_"+str(i)+".jpg"), \
                 colorized_pred)
-        print("batch {} done.".format(index))
 
+        print("batch {} done.".format(index))
     print( "%.4f frames per sec" % (eval_dataloader.get_dataset_size()/all_time))
 
 if __name__ == "__main__":
