@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t kInputNum = 2;
 template <typename T>
 class MaskedSelectCPUKernel : public CPUKernel {
  public:
