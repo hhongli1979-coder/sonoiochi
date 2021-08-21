@@ -31,7 +31,8 @@ void GatherV2CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   if (axis_ < 0) {
     axis_ = axis_ + SizeToLong(input_shape_.size());
   }
-  axis_ += 4 - input_shape_.size();
+  const size_t expand_dim = 4;
+  axis_ += expand_dim - input_shape_.size();
   CPUKernelUtils::ExpandDimsTo4(&input_shape_);
   CPUKernelUtils::ExpandDimsTo4(&output_shape_);
 }
