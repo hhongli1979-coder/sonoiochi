@@ -32,7 +32,7 @@ do
     --encode ${encode} \
     --epoch 150 \
     --run_eval true \
-    --save_path $(pwd)/ \
+    --save_path '$(pwd)/' \
     --pretrain '' \
     --start_epoch 0 \
     --attach_decoder false \
@@ -55,7 +55,7 @@ do
     --data_path /home/gpf/cityscapes \
     --run_distribute true \
     --encode ${encode} \
-    --model_root_path $(pwd) \
+    --model_root_path '$(pwd)' \
     --device_id ${devices[i]} \
     > log${i}_eval.txt 2>&1 &
 }

@@ -32,8 +32,9 @@ def infer(network_1, eval_dataloader, ckptPath, output_path_1):
         load_param_into_net(network_1, param_dict)
 
     all_time = 0
-    
+
     for index, (images, labels) in eval_dataloader:
+        print(labels)
         begin = time.time()
         preds = network_1(images)
         end = time.time()

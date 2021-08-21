@@ -50,11 +50,11 @@ class iouEval_1:
             dim=3, keepdim=True
         ).squeeze()
         fpmult = x_onehot * (1-y_onehot-ignores)
-        fp = torch.sum(torch.sum(torch.sum(fpmult, di\
-            m=0, keepdim=True), dim=2, keepdim=True), dim=3, keepdim=True).squeeze()
+        fp = torch.sum(torch.sum(torch.sum(fpmult, dim=0, \
+            keepdim=True), dim=2, keepdim=True), dim=3, keepdim=True).squeeze()
         fnmult = (1-x_onehot) * (y_onehot)
-        fn = torch.sum(torch.sum(torch.sum(fnmult, di\
-            m=0, keepdim=True), dim=2, keepdim=True), dim=3, keepdim=True).squeeze()
+        fn = torch.sum(torch.sum(torch.sum(fnmult, dim=0, \
+            keepdim=True), dim=2, keepdim=True), dim=3, keepdim=True).squeeze()
 
         self.tp += tp.double().cpu()
         self.fp += fp.double().cpu()

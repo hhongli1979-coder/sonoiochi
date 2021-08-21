@@ -51,7 +51,7 @@ do
     --data_path /home/gpf/cityscapes \
     --run_distribute true \
     --encode ${encode} \
-    --model_root_path $(pwd) \
+    --model_root_path '$(pwd)' \
     --device_id ${devices[i]} \
     > log${i}_eval.txt 2>&1 &
 }

@@ -17,7 +17,7 @@ python -u ../train_CityScapes.py \
     --encode ${encode} \
     --epoch 150 \
     --run_eval true \
-    --save_path $(pwd) \
+    --save_path '$(pwd)' \
     --pretrain /home/gpf/ERFNet/log_single_device/ERFNet_1-11_496.ckpt \
     --start_epoch 65 \
     --attach_decoder false \
@@ -27,6 +27,6 @@ python -u ../eval.py \
   --data_path /home/gpf/cityscapes \
   --run_distribute false \
   --encode ${encode} \
-  --model_root_path $(pwd) \
+  --model_root_path '$(pwd)' \
   --device_id ${DEVICE_ID} \
   > log_eval.txt 2>&1 &
