@@ -42,7 +42,9 @@ void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides),
                        [](const int64_t &value) { return static_cast<int>(value); });
   auto dim = origin_kernel_sizes.size();
-  if (dim < 4 || dim > 5 || dim != strides.size()) {
+  const size_t dim_min = 4;
+  const size_t dim_max = 5;
+  if (dim < dim_min || dim > dim_max || dim != strides.size()) {
     MS_LOG(EXCEPTION) << "Invalid kernel size " << origin_kernel_sizes.size() << " or stride size " << strides.size();
   }
   std::vector<int> stride;
@@ -50,7 +52,8 @@ void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dnnl::memory::dims strides_dims;
   std::vector<size_t> kernel_size;
   std::vector<int> dummy_dilation;
-  for (size_t i = 2; i < dim; ++i) {
+  const size_t dim_pad = 2;
+  for (size_t i = dim_pad; i < dim; ++i) {
     stride.emplace_back(strides[i]);
     kernels_dims.emplace_back(origin_kernel_sizes[i]);
     strides_dims.emplace_back(strides[i]);
@@ -62,12 +65,12 @@ void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   std::vector<int> int_padding_r;
   const std::string pad_mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
   GetPadding(kernel_node, pad_mode, src_shape, kernel_size, stride, &int_padding_l, &int_padding_r, dummy_dilation);
-  if (int_padding_l.size() != dim - 2 || int_padding_r.size() != dim - 2) {
+  if (int_padding_l.size() != dim - dim_pad || int_padding_r.size() != dim - dim_pad) {
     MS_LOG(EXCEPTION) << "Pooling get padding failed!";
   }
   dnnl::memory::dims padding_l;
   dnnl::memory::dims padding_r;
-  for (size_t i = 0; i < dim - 2; ++i) {
+  for (size_t i = 0; i < dim - dim_pad; ++i) {
     padding_l.emplace_back(int_padding_l[i]);
     padding_r.emplace_back(int_padding_r[i]);
   }
