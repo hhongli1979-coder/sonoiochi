@@ -25,17 +25,13 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameCos = "Cos";
 class MS_CORE_API Cos : public PrimitiveC {
  public:
-  Cos() : PrimitiveC(kNameCos) {}
+  Cos() : PrimitiveC(prim::kPrimCos->name()) {}
   ~Cos() = default;
   MS_DECLARE_PARENT(Cos, PrimitiveC);
   void Init(float alpha = 0.0);
 };
-AbstractBasePtr CosInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
-using PrimCos = std::shared_ptr<Cos>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_COS_H_
