@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t kInputMinNum = 2;
 template <typename T>
 class EltWiseGradCPUKernel : public CPUKernel {
  public:
