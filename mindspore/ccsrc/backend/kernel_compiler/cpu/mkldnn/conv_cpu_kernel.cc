@@ -110,7 +110,7 @@ void ConvCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool ConvCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                           const std::vector<kernel::AddressPtr> & /*workspace*/,
+                           const std::vector<kernel::AddressPtr> & /* workspace */,
                            const std::vector<kernel::AddressPtr> &outputs) {
   if (inputs.size() < kConvInputTensorNum || outputs.empty()) {
     MS_LOG(EXCEPTION) << "Error input output size!";
