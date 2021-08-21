@@ -20,7 +20,6 @@ import torch
 
 from iouEval import iouEval
 from util import getCityLossWeight, getBool, seed_seed
-from iouEval import iouEval
 from model import ERFNet, Encoder_pred
 from dataset import getCityScapesDataLoader_GeneratorDataset
 
@@ -104,7 +103,7 @@ def IOU_1(network_trainefd, dataloader, num_class, enc):
     return mean_iou, mean_loss, iou_class
 
 # %%
-def evalNetwork(network, eval_dataloader, ckptPath, encode, num_class=20, weight_init="XavierUniform"):
+def evalNetwork(network, eval_dataloader, ckptPath, encode_1, num_class=20, weight_init="XavierUniform"):
 
     # load model checkpoint
     if ckptPath is None:
@@ -116,7 +115,7 @@ def evalNetwork(network, eval_dataloader, ckptPath, encode, num_class=20, weight
         param_dict = load_checkpoint(ckptPath)
         load_param_into_net(network, param_dict)
 
-    mean_iou, mean_loss, iou_class = IOU_1(network, eval_dataloader, num_class, encode)
+    mean_iou, mean_loss, iou_class = IOU_1(network, eval_dataloader, num_class, encode_1)
     with open(ckptPath + ".metric.txt", "w") as file:
         print("model path", ckptPath, file=file)
         print("mean_iou", mean_iou, file=file)

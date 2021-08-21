@@ -18,7 +18,9 @@
 上表显示了其readme中称能达到的结果和论文中声称的结果.
 
 测试和训练时图片的输入大小尺寸会影响精度, cityscapes数据集中的图片尺寸全部是2048x1024. 论文和pytorch的具体实现, 对于图片尺寸的处理也有所不同.
+
 + 论文中声称对图片和标签进行2倍下采样(1024x512)再进行训练, 测试时在1024x512下进行推断, 然后对prediction进行插值到2048x1024再和label计算IOU.
+
 + 在pytorch的实现中, 训练和测试均在下采样后的1024x512下进行.
 
 实测Pytorch实现在val上能达到70.7%的IOU.使用mindspore对erfnet进行复现, 多卡训练精度达到70.9%的IOU.
@@ -31,7 +33,7 @@ Ascend
 
 [**The Cityscapes dataset**](https://www.cityscapes-dataset.com/): 要求数据解压完毕, 在本地的目录如下所示
 
-```
+```sh
 ├── gtFine .................................. ground truth
 └── leftImg8bit ............................. 训练集&测试集&验证集
 ```
@@ -57,19 +59,29 @@ CityScapesRoot = "/path/to/cityscapes" # 数据集根目录
 
 在run_8p.sh脚本中,
 + line8: 设置训练的模型, **encode="true"** 表示训练encoder, **encode="false"** 表示训练ERFNet.
+
 + line36: 设置预训练的ckpt的绝对路径, **--pretrain ''** 表示从头训练.
+
 + line37: 设置开始的epoch数, **--start_epoch 0**表示从头训练.
+
 + line38: 设置是否在Encoder前加上decoder, **--attach_decoder false**, 在第三阶段从训练encoder转为训练ERFnet时,设置为true, 其余时间false.
+
 + line39: 设置早停epoch, **--early_stop_epoch 65**表示在第65个epoch停止训练
 
 在model.py脚本中,
+
 + line77: 1,2,4阶段使用这行, 注释掉78行.
+
 + line78: 在3阶段使用这行, 注释掉77行.
 
 在dataset.py脚本中,
+
 + line58: 2, 3, 4阶段使用这行, 注释掉59行.
+
 + line59: 1阶段使用这行, 注释掉58行
+
 + line71: 2, 3, 4阶段使用这行, 注释掉72行.
+
 + line72: 1阶段使用这行, 注释掉71行.
 
 ### 1. Encoder前65个epoch
@@ -175,7 +187,6 @@ nohup bash run_8p.sh &
 ## 验证
 
 训练之后, 脚本会调用验证代码, 对不同的ckpt文件, 会加上后缀.metrics.txt, 其中包含测试精度.
-
 
 ## 交付
 

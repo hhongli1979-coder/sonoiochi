@@ -34,7 +34,7 @@ class non_bottleneck_1d(nn.Cell):
             padding=(dilated, dilated, 0, 0), pad_mode='pad', \
             has_bias=True, dilation=(dilated, 1), weight_init=weight_init)
         self.conv1x3_2 = nn.Conv2d(chann, chann, (1, 3), stride=1, \
-            padding=(0, 0, dilated, dilated),pad_mode='pad', \
+            padding=(0, 0, dilated, dilated), pad_mode='pad', \
             has_bias=True, dilation=(1, dilated), weight_init=weight_init)
         self.bn1 = nn.BatchNorm2d(chann, eps=1e-03)
         self.bn2 = nn.BatchNorm2d(chann, eps=1e-03)

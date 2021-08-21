@@ -33,7 +33,7 @@ def infer(network_1, eval_dataloader, ckptPath, output_path_1):
 
     all_time = 0
     for index, (images, labels) in enumerate(eval_dataloader):
-        labels = 1
+        # labels
         begin = time.time()
         preds = network_1(images)
         end = time.time()
@@ -45,7 +45,7 @@ def infer(network_1, eval_dataloader, ckptPath, output_path_1):
                 colorized_pred)
 
         print("batch {} done.".format(index))
-    print( "%.4f frames per sec" % (eval_dataloader.get_dataset_size()/all_time))
+    print("%.4f frames per sec" % (eval_dataloader.get_dataset_size()/all_time))
 
 if __name__ == "__main__":
 
