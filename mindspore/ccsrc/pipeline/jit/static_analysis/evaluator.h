@@ -358,6 +358,7 @@ class JEvaluator : public Evaluator {
 };
 
 void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList *broaded_args);
+void UnconditionalBroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList *broaded_args);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_EVALUATOR_H_

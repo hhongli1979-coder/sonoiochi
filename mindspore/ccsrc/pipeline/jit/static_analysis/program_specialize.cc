@@ -610,7 +610,11 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
     auto argvals = argvals_map.first;
     args_vector.push_back(argvals);
     broaded_argvals.clear();
-    BroadenArgs(argvals, &broaded_argvals);
+    if (func_graph_->has_flag(kFuncGraphFlagRecursiveLoopHeader)) {
+      UnconditionalBroadenArgs(argvals, &broaded_argvals);
+    } else {
+      BroadenArgs(argvals, &broaded_argvals);
+    }
     (void)choices.insert(broaded_argvals);
     MS_LOG(DEBUG) << "Broaded_argvals: " << broaded_argvals.size() << ", " << ::mindspore::ToString(broaded_argvals);
   }

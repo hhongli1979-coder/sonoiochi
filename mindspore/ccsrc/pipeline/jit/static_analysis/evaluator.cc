@@ -274,8 +274,32 @@ void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList 
                        });
 }
 
+void UnconditionalBroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList *broaded_args) {
+  MS_EXCEPTION_IF_NULL(broaded_args);
+  (void)std::transform(
+    args_spec_list.begin(), args_spec_list.end(), std::back_inserter(*broaded_args),
+    [](const AbstractBasePtr &arg) -> AbstractBasePtr {
+      MS_EXCEPTION_IF_NULL(arg);
+      if (arg->GetValueTrack() != kAnyValue) {
+        // Unconditional broaden number
+        if (arg->isa<AbstractScalar>() && arg->GetTypeTrack() != nullptr && arg->GetTypeTrack()->isa<Number>()) {
+          return arg->AbstractBase::Broaden();
+        }
+        return arg->Broaden();
+      }
+      return arg;
+    });
+}
+
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
   MS_EXCEPTION_IF_NULL(func_graph_);
+  if (func_graph_->has_flag(kFuncGraphFlagRecursiveLoopHeader)) {
+    AbstractBasePtrList broaded_list;
+    UnconditionalBroadenArgs(args_spec_list, &broaded_list);
+    MS_LOG(DEBUG) << func_graph_->ToString() << " original: " << mindspore::ToString(args_spec_list)
+                  << ", broaded: " << mindspore::ToString(broaded_list);
+    return broaded_list;
+  }
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
     AbstractBasePtrList broaded_list;
     BroadenArgs(args_spec_list, &broaded_list);

@@ -1155,6 +1155,7 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
     TraceGuard guard(std::make_shared<TraceWhileAfter>(block->func_graph()->debug_info()));
     after_block = MakeFunctionBlock(*this);
   }
+  header_block->func_graph()->set_flag(kFuncGraphFlagRecursiveLoopHeader, true);
 
   body_block->AddPrevBlock(header_block);
   after_block->AddPrevBlock(header_block);
