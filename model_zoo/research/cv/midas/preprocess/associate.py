@@ -33,17 +33,10 @@
 #
 # Requirements:
 # sudo apt-get install python-argparse
-
-"""
-The Kinect provides the color and depth images in an un-synchronized way. This means that the set of time stamps from the color images do not intersect with those of the depth images. Therefore, we need some way of associating color images to depth images.
-
-For this purpose, you can use the ''associate.py'' script. It reads the time stamps from the rgb.txt file and the depth.txt file, and joins them by finding the best matches.
-"""
+"""preprocess TUM."""
 
 import argparse
-import sys
-import os
-import numpy
+
 
 
 def read_file_list(filename):
@@ -52,7 +45,7 @@ def read_file_list(filename):
 
     File format:
     The file format is "stamp d1 d2 d3 ...", where stamp denotes the time stamp (to be matched)
-    and "d1 d2 d3.." is arbitary data (e.g., a 3D position and 3D orientation) associated to this timestamp.
+    and "d1 d2 d3.." is arbitrary data (e.g., a 3D position and 3D orientation) associated to this timestamp.
 
     Input:
     filename -- File name
@@ -64,10 +57,10 @@ def read_file_list(filename):
     file = open(filename)
     data = file.read()
     lines = data.replace(",", " ").replace("\t", " ").split("\n")
-    list = [[v.strip() for v in line.split(" ") if v.strip() != ""] for line in lines if
+    lists = [[v.strip() for v in line.split(" ") if v.strip() != ""] for line in lines if
             len(line) > 0 and line[0] != "#"]
-    list = [(float(l[0]), l[1:]) for l in list if len(l) > 1]
-    return dict(list)
+    lists1 = [(float(l[0]), l[1:]) for l in lists if len(l) > 1]
+    return dict(lists1)
 
 
 def associate(first_list, second_list, offset, max_difference):
@@ -93,15 +86,15 @@ def associate(first_list, second_list, offset, max_difference):
                          for b in second_keys
                          if abs(a - (b + offset)) < max_difference]
     potential_matches.sort()
-    matches = []
-    for diff, a, b in potential_matches:
+    matche = []
+    for _, a, b in potential_matches:
         if a in first_keys and b in second_keys:
             first_keys.remove(a)
             second_keys.remove(b)
-            matches.append((a, b))
+            matche.append((a, b))
 
-    matches.sort()
-    return matches
+    matche.sort()
+    return matche
 
 
 if __name__ == '__main__':
@@ -110,9 +103,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='''
     This script takes two data files with timestamps and associates them   
     ''')
-    parser.add_argument('first_file', default = r'E:\迅雷下载\rgbd_dataset_freiburg2_desk_with_person\rgbd_dataset_freiburg2_desk_with_person\rgb.txt',
+    parser.add_argument('first_file', default=r'E:\rgbd_dataset_freiburg2_desk_with_person\rgb.txt',
                         help='first text file (format: timestamp data)')
-    parser.add_argument('second_file', default = r'E:\迅雷下载\rgbd_dataset_freiburg2_desk_with_person\rgbd_dataset_freiburg2_desk_with_person\depth.txt',
+    parser.add_argument('second_file', default=r'E:\rgbd_dataset_freiburg2_desk_with_person\depth.txt',
                         help='second text file (format: timestamp data)')
     parser.add_argument('--first_only', help='only output associated lines from first file', action='store_true')
     parser.add_argument('--offset', help='time offset added to the timestamps of the second file (default: 0.0)',
@@ -121,21 +114,19 @@ if __name__ == '__main__':
                         help='maximally allowed time difference for matching entries (default: 0.02)', default=0.02)
     args = parser.parse_args()
 
-    first_list = read_file_list(args.first_file)
-    print(first_list)
-    second_list = read_file_list(args.second_file)
+    first_list1 = read_file_list(args.first_file)
+    print(first_list1)
+    second_list1 = read_file_list(args.second_file)
 
-    matches = associate(first_list, second_list, float(args.offset), float(args.max_difference))
-    with open("associate.txt","w") as f:
+    matches = associate(first_list1, second_list1, float(args.offset), float(args.max_difference))
+    with open("associate.txt", "w") as f:
 
         if args.first_only:
-            for a, b in matches:
+            for a1, b1 in matches:
 
-                print("%f %s" % (a, " ".join(first_list[a])))
+                print("%f %s" % (a1, " ".join(first_list1[a1])))
         else:
-            for a, b in matches:
+            for a2, b2 in matches:
 
-                f.write(' '.join(first_list[a]) + " " + ' '.join(second_list[b]) + '\n')
-                print("%f %s %f %s" % (a, " ".join(first_list[a]), b - float(args.offset), " ".join(second_list[b])))
-
-
+                f.write(' '.join(first_list1[a2]) + " " + ' '.join(second_list1[b2]) + '\n')
+                print("%f %s %f %s" % (a2, " ".join(first_list1[a2]), b2 - float(args.offset), " ".join(second_list1[b2])))

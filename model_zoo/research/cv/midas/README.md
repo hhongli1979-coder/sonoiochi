@@ -265,7 +265,7 @@ bash run_infer_310.sh [MODEL_PATH] [DATA_PATH] [DATASET_NAME] [DEVICE_ID]
 
 - `MODEL_PATH` mindir文件路径
 - `DATA_PATH` 推理数据集路径
-- `DATASET_NAME` 推理数据集名称，名称分别为Kitti，TUM，Sintel。 
+- `DATASET_NAME` 推理数据集名称，名称分别为Kitti，TUM，Sintel。
 - `DEVICE_ID` 可选，默认值为0。
 
 ### 结果
