@@ -47,7 +47,7 @@ def _conv_bn_relu(in_channel,
                    padding=padding,
                    dilation=dilation,
                    pad_mode=pad_mode),
-         nn.BatchNorm2d(out_channel, momentum=0.7, eps=1e-3),
+         #  nn.BatchNorm2d(out_channel, momentum=0.7, eps=1e-3),
          nn.LeakyReLU(alpha)]
     )
 

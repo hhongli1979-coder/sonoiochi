@@ -34,7 +34,7 @@ def conv_block(in_channels,
                    padding=padding,
                    dilation=dilation,
                    pad_mode=pad_mode),
-         nn.BatchNorm2d(out_channels, momentum=0.7, eps=1e-3),
+         #  nn.BatchNorm2d(out_channels, momentum=0.7, eps=1e-3),
          nn.ReLU()]
     )
 

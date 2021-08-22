@@ -90,7 +90,7 @@ loss_name="StridedSlice-op575"  #StridedSlice-op607
 # loss_name="StridedSlice-op788,StridedSlice-op860,StridedSlice-op824"
 # loss_name=""
 model_name_suffix="train"
-while getopts "fhi:t:pdve:m:Fob" opt; do
+while getopts "fhi:t:pdve:m:Fobl:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
