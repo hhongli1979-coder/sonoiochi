@@ -33,6 +33,116 @@
 namespace mindspore {
 namespace kernel {
 using mindspore::kernel::tbe::TbeUtils;
+
+GlobalBuildManager::GlobalBuildManager() {
+  worker_ = std::make_shared<std::thread>(&GlobalBuildManager::WaitAndUpdate, this);
+}
+
+bool GlobalBuildManager::AddTask(const std::vector<AnfNodePtr> &anf_nodes, kernel::BuildContext *build_context) {
+  // std::unique_lock<std::mutex> lock(build_mutex_);
+  // === ignore start ===
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto tune_mode = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
+  std::string offline_tune = common::GetEnv("ENABLE_TUNE_DUMP");
+  if (!offline_tune.empty()) {
+    for (char & j : offline_tune) {
+      j = tolower(j);
+    }
+    if (!(offline_tune == "true" || offline_tune == "false")) {
+      MS_LOG(ERROR) << "The value of ENABLE_TUNE_DUMP must be 'true' or 'false'";
+      return false;
+    }
+  }
+  // === ignore end ===
+
+  for (const auto &anf_node : anf_nodes) {
+    // gen kernel json
+    if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
+      continue;
+    }
+    const std::string &processor = tbe::GetProcessor(anf_node);
+    nlohmann::json kernel_json;
+    TbeKernelJsonCreator creator(SINGLE_BUILD);
+    if (!creator.GenTbeSingleKernelJson(anf_node, &kernel_json)) {
+      MS_LOG(ERROR) << "GenTbeSingleKernelJson failed";
+      TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump());
+      return false;
+    }
+    // get size
+    std::vector<size_t> input_size_list;
+    std::vector<size_t> output_size_list;
+    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list, anf_node);
+    // search cache
+    const std::string &json_name = creator.json_name();
+    if (build_manager_.SearchInCache(json_name, processor, input_size_list, output_size_list, anf_node.get()) &&
+        ((!offline_tune.empty() && offline_tune != "true") || tune_mode == "NO_TUNE")) {
+      continue;
+    }
+    // same op not need build, but need wait build finish to set kernel mode
+    if (processed_kernel_.find(json_name) != processed_kernel_.end()) {
+      build_manager_.SaveSameOpInfo(anf_node, json_name, input_size_list, output_size_list);
+      MS_LOG(INFO) << "Same found:" << json_name;
+      continue;
+    }
+    (void)processed_kernel_.insert(json_name);
+    // op build
+    TbeUtils::SaveJsonInfo(kernel_json["op_info"]["kernel_name"], kernel_json.dump());
+    auto task_id = ParallelBuildManager::StartCompileOp(kernel_json);
+    build_manager_.SaveTaskInfo(task_id, anf_node, json_name, input_size_list, output_size_list);
+
+    build_context->AddTaskId(task_id);
+
+    auto iter = ready_flag_.try_emplace(task_id, false);
+    MS_LOG(INFO) << "===debug=== anf_node:" << anf_node->fullname_with_scope() << " task_id:" << task_id;
+    if (!iter.second) {
+      MS_LOG(EXCEPTION) << "Tbe build task_id:" << task_id << " already exist";
+    }
+  }
+  build_cv_.notify_all();
+  return true;
+}
+
+void GlobalBuildManager::WaitForTask(int task_id) {
+  std::unique_lock<std::mutex> lock(build_mutex_);
+  build_cv_.wait(lock, [this, task_id](){ return TaskReady(task_id); });
+}
+
+void GlobalBuildManager::WaitAndUpdate() {
+  try {
+    while (true) {
+      std::unique_lock<std::mutex> lock(build_mutex_);
+      MS_LOG(INFO) << "TBE start cv wait";
+      build_cv_.wait(lock, [this]() { return !build_manager_.IsAllTaskFinish(); });
+      MS_LOG(INFO) << "TBE end cv wait";
+
+      int task_id = -1;
+      std::string task_result;
+      std::string build_result;
+      MS_LOG(INFO) << "WaitOne start";
+      auto ret = ParallelBuildManager::WaitOne(&task_id, &task_result, &build_result);
+      MS_LOG(INFO) << "WaitOne end";
+      if (!ret) {
+        MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id
+                                    << " trace: " << trace::DumpSourceLines(build_manager_.GetAnfNodeByTaskID(task_id));
+      }
+
+      if (task_result != "Success") {
+        MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result
+                                    << " trace: " << trace::DumpSourceLines(build_manager_.GetAnfNodeByTaskID(task_id));
+      }
+      (void) build_manager_.TaskFinishProcess(task_id, build_result);
+      // TODO: Update same json op
+      ready_flag_[task_id] = true;
+      build_cv_.notify_all();
+    }
+  } catch (std::exception &e) {
+    MS_LOG(ERROR) << "catch exception:" << e.what();
+    MsException::Instance().SetException();
+    return;
+  }
+}
+
 bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
   auto build_manger = std::make_shared<ParallelBuildManager>();
   MS_EXCEPTION_IF_NULL(build_manger);
@@ -263,6 +373,8 @@ KernelModPtr ParallelBuildManager::GenKernelMod(const std::vector<size_t> &input
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   kernel_mod_ptr->SetInputSizeList(input_size_list);
   kernel_mod_ptr->SetOutputSizeList(output_size_list);
+
+  // TODO: Set After Tbe Build Success.
   kernel_mod_ptr->SetWorkspaceSizeList(kernel_json_info.workspaces);
   return kernel_mod_ptr;
 }

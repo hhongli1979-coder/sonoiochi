@@ -33,14 +33,25 @@ class Debugger;
 namespace device {
 class LaunchKernel;
 namespace ascend {
+
+class AscendMemoryBlock : public MemoryBlock {
+ public:
+  AscendMemoryBlock(void *ptr, size_t size, bool from_mem_pool = false) : MemoryBlock(ptr, size, from_mem_pool) {}
+  ~AscendMemoryBlock() override;
+};
+
 class AscendDeviceAddress : public DeviceAddress {
  public:
-  explicit AscendDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
+  explicit AscendDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr,
+                                                                       size,
+                                                                       std::make_shared<AscendMemoryBlock>(ptr,
+                                                                                                           size,
+                                                                                                           false)) {}
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id)
-      : DeviceAddress(ptr, size, format, type_id) {}
+    : DeviceAddress(ptr, size, format, type_id, std::make_shared<AscendMemoryBlock>(ptr, size, false)) {}
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                                const KernelWithIndex &node_index)
-      : DeviceAddress(ptr, size, format, type_id, node_index) {}
+    : DeviceAddress(ptr, size, format, type_id, node_index, std::make_shared<AscendMemoryBlock>(ptr, size, false)) {}
   ~AscendDeviceAddress() override;
   bool SyncDeviceToHost(size_t size, void *const host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;

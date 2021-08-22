@@ -22,6 +22,9 @@
 #endif
 #include "utils/ms_context.h"
 
+// TODO:REMOVE
+#include "runtime/device/ascend/ascend_device_address.h"
+
 namespace mindspore {
 namespace device {
 constexpr size_t kAlignBytes = 32;
@@ -151,6 +154,12 @@ bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr address, size_t 
   address->ptr_ = device_ptr;
   address->size_ = size;
   address->from_mem_pool_ = true;
+  if (address->memory_block_ == nullptr) {
+    address->SetMemoryBlock(std::make_shared<ascend::AscendMemoryBlock>(device_ptr, size, true));
+  } else {
+    address->memory_block_->set_from_mem_pool(true);
+    address->memory_block_->set_ptr(device_ptr);
+  }
   return true;
 }
 

@@ -18,6 +18,7 @@
 #define MINDSPORE_DEVICE_TENSOR_H
 
 #include <string>
+#include <utility>
 #include <vector>
 #include <memory>
 #include <map>
@@ -63,12 +64,22 @@ static const std::map<DeviceAddressType, std::string> kDeviceTypeToName = {{Devi
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
-  explicit DeviceAddress(void *ptr, size_t size) : ptr_(ptr), size_(size) {}
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
-      : ptr_(ptr), size_(size), format_(format), type_id_(type_id) {}
+  explicit DeviceAddress(void *ptr, size_t size, std::shared_ptr<MemoryBlock> memory_block = nullptr)
+    : ptr_(ptr), size_(size), memory_block_(std::move(memory_block)) {}
+  explicit DeviceAddress(void *ptr,
+                         size_t size,
+                         const string &format,
+                         TypeId type_id,
+                         std::shared_ptr<MemoryBlock> memory_block = nullptr)
+    : ptr_(ptr), size_(size), format_(format), type_id_(type_id), memory_block_(std::move(memory_block)) {}
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                         const KernelWithIndex &node_index)
-      : ptr_(ptr), size_(size), format_(format), type_id_(type_id), node_index_(node_index) {}
+                         const KernelWithIndex &node_index, std::shared_ptr<MemoryBlock> memory_block = nullptr)
+    : ptr_(ptr),
+      size_(size),
+      format_(format),
+      type_id_(type_id),
+      node_index_(node_index),
+      memory_block_(memory_block) {}
   virtual ~DeviceAddress() { ptr_ = nullptr; }
   const void *GetPtr() const { return ptr_; }
   size_t GetSize() const { return size_; }
@@ -93,6 +104,17 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 #endif
 
+  void ClearMemoryBlock() {
+    memory_block_ = nullptr;
+    communication_memory_block_ = nullptr;
+    // ptr_ = nullptr;
+  }
+
+  void SetMemoryBlock(const std::shared_ptr<MemoryBlock> &memory_block) { memory_block_ = memory_block; }
+  std::shared_ptr<MemoryBlock> GetMemoryBlock() const {
+    return communication_memory_block_ != nullptr ? communication_memory_block_ : memory_block_;
+  }
+
  protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
@@ -110,6 +132,10 @@ class DeviceAddress : public mindspore::DeviceSync {
   ShapeVector host_shape_{};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
+
+  mutable std::shared_ptr<MemoryBlock> memory_block_{nullptr};
+  std::shared_ptr<MemoryBlock> communication_memory_block_{nullptr};
+
   friend class KernelRuntime;
   friend class MemoryManager;
   friend class mindspore::device::ascend::tasksink::TaskGenerator;
