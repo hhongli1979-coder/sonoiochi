@@ -35,6 +35,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cmu_arctic_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
@@ -218,6 +219,28 @@ PYBIND_REGISTER(CmuArcticNode, 2, ([](const py::module *m) {
                       auto cmuarctic = std::make_shared<CmuArcticNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(cmuarctic->ValidateParams());
                       return cmuarctic;
+                    }));
+                }));
+
+
+PYBIND_REGISTER(PennTreebankNode, 2, ([](const py::module *m) {
+                  (void)py::class_<PennTreebankNode, DatasetNode, std::shared_ptr<PennTreebankNode>>(*m, "PennTreebankNode",
+                                                                                                     "to create a PennTreebankNode")
+                    .def(py::init([](std::string dataset_dir, int32_t num_samples, int32_t shuffle, std::string usage, int32_t num_shards, int32_t shard_id)
+                      auto penn_treebank = std::make_shared<PennTreebankNode>(dataset_dir, num_samples, toShuffleMode(shuffle), usage, num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(penn_treebank->ValidateParams());
+                      return penn_treebank;
+                    }));
+                }));
+
+
+PYBIND_REGISTER(PennTreebankNode, 2, ([](const py::module *m) {
+                  (void)py::class_<PennTreebankNode, DatasetNode, std::shared_ptr<PennTreebankNode>>(*m, "PennTreebankNode",
+                                                                                                     "to create a PennTreebankNode")
+                    .def(py::init([](std::string dataset_dir, int32_t num_samples, int32_t shuffle, std::string usage, int32_t num_shards, int32_t shard_id)
+                      auto penn_treebank = std::make_shared<PennTreebankNode>(dataset_dir, num_samples, toShuffleMode(shuffle), usage, num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(penn_treebank->ValidateParams());
+                      return penn_treebank;
                     }));
                 }));
 
