@@ -20,5 +20,9 @@ template <typename T>
 void AdamWeightDecay(const int &element_num_, const bool &need_decay, const float *beta1, const float *one_sub_beta1,
                      const float *beta2, const float *one_sub_beta2, const float *epsilon, const float *lr,
                      const float *weight_decay, T *m, T *v, T *param, T *gradient, cudaStream_t stream);
+template <typename T>
+void AdamPynative(const int &element_num_, const float *beta1, const float *one_sub_beta1, const float *beta2,
+                  const float *one_sub_beta2, const float *epsilon, const float *lr, T *m, T *v, T *param,
+                  const float *weight_decay, cudaStream_t stream);
 
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_ADAM_WEIGHT_DECAY_H_

@@ -28,15 +28,17 @@ namespace kernel {
 template <typename T>
 class FusedAdamWeightDecayGpuKernel : public GpuKernel {
  public:
-  FusedAdamWeightDecayGpuKernel() : element_nums_(0), weight_decay_(false) {}
+  FusedAdamWeightDecayGpuKernel() : element_nums_(0), weight_decay_(false), pynative_(false) {}
   ~FusedAdamWeightDecayGpuKernel() override = default;
 
   bool Init(const CNodePtr &kernel_node) override {
     auto node_name = AnfAlgo::GetCNodeName(kernel_node);
-    if (node_name == "FusedAdamWeightDecay") {
+    if (node_name == "FusedAdamWeightDecay" || node_name == "FusedAdamWeightDecayPynative") {
       weight_decay_ = true;
     }
-
+    if (node_name == "FusedAdamPynative" || node_name == "FusedAdamWeightDecayPynative") {
+      pynative_ = true;
+    }
     auto shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 7);
     element_nums_ = 1;
     for (auto i : shape) {
@@ -62,8 +64,16 @@ class FusedAdamWeightDecayGpuKernel : public GpuKernel {
     T *param = GetDeviceAddress<T>(inputs, 6);
     T *m = GetDeviceAddress<T>(inputs, 7);
     T *v = GetDeviceAddress<T>(inputs, 8);
-    T *gradient = GetDeviceAddress<T>(inputs, 9);
     float *weight_decay = nullptr;
+    if (pynative_) {
+      if (weight_decay_) {
+        weight_decay = GetDeviceAddress<float>(inputs, 9);
+      }
+      AdamPynative(element_nums_, beta1, one_sub_beta1, beta2, one_sub_beta2, epsilon, lr, m, v, param, weight_decay,
+                   reinterpret_cast<cudaStream_t>(stream_ptr));
+      return true;
+    }
+    T *gradient = GetDeviceAddress<T>(inputs, 9);
     if (weight_decay_) {
       weight_decay = GetDeviceAddress<float>(inputs, 10);
     }
@@ -79,12 +89,21 @@ class FusedAdamWeightDecayGpuKernel : public GpuKernel {
     input_size_list_.push_back(sizeof(float));
     input_size_list_.push_back(sizeof(float));
     input_size_list_.push_back(sizeof(float));
-    input_size_list_.push_back(element_nums_ * sizeof(T));
     input_size_list_.push_back(sizeof(float));
     input_size_list_.push_back(sizeof(float));
     input_size_list_.push_back(element_nums_ * sizeof(T));
+    input_size_list_.push_back(element_nums_ * sizeof(T));
+    input_size_list_.push_back(element_nums_ * sizeof(T));
+    if (!pynative_) {
+      input_size_list_.push_back(element_nums_ * sizeof(T));
+    }
     if (weight_decay_) {
       input_size_list_.push_back(sizeof(float));
+    }
+    // input[1] and input[3] are gradient_with_beta in pynative adam.
+    if (pynative_) {
+      input_size_list_[1] = element_nums_ * sizeof(T);
+      input_size_list_[3] = element_nums_ * sizeof(T);
     }
     output_size_list_.push_back(element_nums_ * sizeof(T));
   }
@@ -96,6 +115,7 @@ class FusedAdamWeightDecayGpuKernel : public GpuKernel {
 
   int element_nums_;
   bool weight_decay_;
+  bool pynative_;
 };
 }  // namespace kernel
 }  // namespace mindspore
