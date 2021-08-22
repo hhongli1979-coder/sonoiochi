@@ -29,7 +29,6 @@ endif()
 add_library(cpp-API OBJECT
         audio.cc
         config.cc
-        data_helper.cc
         datasets.cc
         execute.cc
         iterator.cc

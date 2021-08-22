@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -698,6 +699,383 @@ class AlbumDataset : public Dataset {
                const std::vector<std::vector<char>> &column_names, bool decode,
                const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
   ~AlbumDataset() = default;
+
+  /// \brief Create an Album dataset while taking in a path to an image folder.
+  ///     Creates the output directory if doesn't exist.
+  /// \param[in] in_dir Image folder directory that takes in images.
+  /// \param[in] out_dir Directory containing output JSON files.
+  /// \return Status The status code returned.
+  Status CreateAlbum(const std::string &in_dir, const std::string &out_dir) {
+    return CreateAlbumIF(StringToChar(in_dir), StringToChar(out_dir));
+  }
+
+  /// \brief Update a JSON file field with a vector of string values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional input for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<std::string> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), VectorStringToChar(value), StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of bool values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<bool> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of int8 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<int8_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of uint8 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<uint8_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of int16 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<int16_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of uint16 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<uint16_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of int32 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<int32_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of uint32 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<uint32_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of int64 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<int64_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of uint64 values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<uint64_t> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of float values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<float> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a vector of double values.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value array to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateArray(const std::string &in_file, const std::string &key, const std::vector<double> &value,
+                     const std::string &out_file = "") {
+    return UpdateArrayIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a string value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const std::string &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), StringToChar(value), StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a bool value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const bool &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an int8 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const int8_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an uint8 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const uint8_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an int16 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const int16_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an uint16 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const uint16_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an int32 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const int32_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an uint32 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const uint32_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an int64 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const int64_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with an uint64 value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const uint64_t &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a float value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const float &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Update a JSON file field with a double value.
+  /// \param in_file The input file name to read in.
+  /// \param key Key of field to write to.
+  /// \param value Value to write to file.
+  /// \param out_file Optional parameter for output file path, will write to input file if not specified.
+  /// \return Status The status code returned.
+  Status UpdateValue(const std::string &in_file, const std::string &key, const double &value,
+                     const std::string &out_file = "") {
+    return UpdateValueIF(StringToChar(in_file), StringToChar(key), value, StringToChar(out_file));
+  }
+
+  /// \brief Template function to write tensor to file.
+  /// \param[in] in_file File to write to.
+  /// \param[in] data Array of type T values.
+  /// \return Status The status code returned.
+  template <typename T>
+  Status WriteBinFile(const std::string &in_file, const std::vector<T> &data) {
+    std::ofstream o(in_file, std::ios::binary | std::ios::out);
+    if (!o.is_open()) {
+      return Status(kMDUnexpectedError, "Error opening Bin file to write");
+    }
+    size_t length = data.size();
+    o.write(reinterpret_cast<const char *>(&data[0]), std::streamsize(length * sizeof(T)));
+    o.close();
+    return Status::OK();
+  }
+
+  /// \brief Write pointer to bin, use pointer to avoid memcpy.
+  /// \param[in] in_file File name to write to.
+  /// \param[in] data Pointer to data.
+  /// \param[in] length Length of values to write from pointer.
+  /// \return Status The status code returned.
+  template <typename T>
+  Status WriteBinFile(const std::string &in_file, T *data, size_t length) {
+    std::ofstream o(in_file, std::ios::binary | std::ios::out);
+    if (!o.is_open()) {
+      return Status(kMDUnexpectedError, "Error opening Bin file to write");
+    }
+    o.write(reinterpret_cast<const char *>(data), std::streamsize(length * sizeof(T)));
+    o.close();
+    return Status::OK();
+  }
+
+  /// \brief Helper function to copy content of a tensor to buffer.
+  /// \note This function iterates over the tensor in bytes.
+  /// \param[in] tensor_addr The memory held by a tensor.
+  /// \param[in] tensor_size The amount of data in bytes in tensor_addr, e.g. tensor->SizeInBytes().
+  /// \param[out] addr The address to copy tensor data to.
+  /// \param[in] buffer_size The buffer size of addr.
+  /// \return The size of the tensor (bytes copied).
+  size_t DumpData(const unsigned char *tensor_addr, const size_t &tensor_size, void *addr, const size_t &buffer_size);
+
+  /// \brief Helper function to delete key in JSON file.
+  /// \note This function will return okay even if key not found.
+  /// \param[in] in_file JSON file to remove key from.
+  /// \param[in] key The key to remove.
+  /// \return Status The status code returned.
+  Status RemoveKey(const std::string &in_file, const std::string &key, const std::string &out_file = "") {
+    return RemoveKeyIF(StringToChar(in_file), StringToChar(key), StringToChar(out_file));
+  }
+
+ private:
+  // Helper functions for dual ABI support.
+  Status CreateAlbumIF(const std::vector<char> &in_dir, const std::vector<char> &out_dir);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<std::vector<char>> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key, const std::vector<bool> &value,
+                       const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key, const std::vector<int8_t> &value,
+                       const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<uint8_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<int16_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<uint16_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<int32_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<uint32_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<int64_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                       const std::vector<uint64_t> &value, const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key, const std::vector<float> &value,
+                       const std::vector<char> &out_file);
+  Status UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key, const std::vector<double> &value,
+                       const std::vector<char> &out_file);
+
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const std::vector<char> &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const bool &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int8_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const uint8_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int16_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const uint16_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int32_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const uint32_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int64_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const uint64_t &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const float &value,
+                       const std::vector<char> &out_file);
+  Status UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const double &value,
+                       const std::vector<char> &out_file);
+  Status RemoveKeyIF(const std::vector<char> &in_file, const std::vector<char> &key, const std::vector<char> &out_file);
 };
 
 /// \brief Function to create an AlbumDataset.
@@ -983,7 +1361,7 @@ class CocoDataset : public Dataset {
 ///     - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
 ///                                 ['iscrowd', dtype=uint32], ['area', dtype=uitn32]].
 /// \param[in] dataset_dir Path to the root directory that contains the dataset.
-/// \param[in] annotation_file Path to the annotation json.
+/// \param[in] annotation_file Path to the annotation JSON.
 /// \param[in] task Set the task type of reading coco data, now support 'Detection'/'Stuff'/'Panoptic'/'Keypoint'.
 /// \param[in] decode Decode the images after reading.
 /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
@@ -1010,7 +1388,7 @@ inline std::shared_ptr<CocoDataset> Coco(const std::string &dataset_dir, const s
 ///     - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
 ///                                 ['iscrowd', dtype=uint32], ['area', dtype=uitn32]].
 /// \param[in] dataset_dir Path to the root directory that contains the dataset.
-/// \param[in] annotation_file Path to the annotation json.
+/// \param[in] annotation_file Path to the annotation JSON.
 /// \param[in] task Set the task type of reading coco data, now support 'Detection'/'Stuff'/'Panoptic'/'Keypoint'.
 /// \param[in] decode Decode the images after reading.
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
@@ -1035,7 +1413,7 @@ inline std::shared_ptr<CocoDataset> Coco(const std::string &dataset_dir, const s
 ///     - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
 ///                                 ['iscrowd', dtype=uint32], ['area', dtype=uitn32]].
 /// \param[in] dataset_dir Path to the root directory that contains the dataset.
-/// \param[in] annotation_file Path to the annotation json.
+/// \param[in] annotation_file Path to the annotation JSON.
 /// \param[in] task Set the task type of reading coco data, now support 'Detection'/'Stuff'/'Panoptic'/'Keypoint'.
 /// \param[in] decode Decode the images after reading.
 /// \param[in] sampler Sampler object used to choose samples from the dataset.

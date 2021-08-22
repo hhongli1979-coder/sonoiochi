@@ -79,6 +79,7 @@
 #endif
 
 #include "minddata/dataset/core/config_manager.h"
+#include "minddata/dataset/util/json_helper.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/services.h"
 
@@ -815,6 +816,160 @@ AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vect
   auto ds = std::make_shared<AlbumNode>(CharToString(dataset_dir), CharToString(data_schema),
                                         VectorCharToString(column_names), decode, sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+// Create a numbered json file from image folder
+Status AlbumDataset::CreateAlbumIF(const std::vector<char> &in_dir, const std::vector<char> &out_dir) {
+  auto jh = JsonHelper();
+  return jh.CreateAlbum(CharToString(in_dir), CharToString(out_dir));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<std::vector<char>> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), VectorCharToString(value), CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<bool> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<int8_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<uint8_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<int16_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<uint16_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<int32_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<uint32_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<int64_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<uint64_t> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<float> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateArrayIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<double> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateArray(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const std::vector<char> &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), CharToString(value), CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const bool &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int8_t &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const uint8_t &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int16_t &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const uint16_t &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int32_t &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const uint32_t &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const int64_t &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                   const uint64_t &value, const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const float &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::UpdateValueIF(const std::vector<char> &in_file, const std::vector<char> &key, const double &value,
+                                   const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.UpdateValue(CharToString(in_file), CharToString(key), value, CharToString(out_file));
+}
+
+Status AlbumDataset::RemoveKeyIF(const std::vector<char> &in_file, const std::vector<char> &key,
+                                 const std::vector<char> &out_file) {
+  auto jh = JsonHelper();
+  return jh.RemoveKey(CharToString(in_file), CharToString(key), CharToString(out_file));
+}
+
+size_t AlbumDataset::DumpData(const unsigned char *tensor_addr, const size_t &tensor_size, void *addr,
+                              const size_t &buffer_size) {
+  auto jh = JsonHelper();
+  return jh.DumpData(tensor_addr, tensor_size, addr, buffer_size);
 }
 
 #ifndef ENABLE_ANDROID

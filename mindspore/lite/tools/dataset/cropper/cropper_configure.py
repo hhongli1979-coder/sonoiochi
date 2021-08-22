@@ -65,7 +65,6 @@ EXTERNAL_DEPS = [
 
 # API files which the corresponding objects and all objects for their dependencies must always be included.
 ESSENTIAL_FILES_1 = [
-    "api/data_helper.cc",
     "api/datasets.cc",
     "api/execute.cc",
     "api/iterator.cc",

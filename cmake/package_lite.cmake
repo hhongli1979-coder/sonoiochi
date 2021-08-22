@@ -29,7 +29,6 @@ if(BUILD_MINDDATA STREQUAL "full")
     # full header files
     install(FILES
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/constants.h
-            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/data_helper.h
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/execute.h
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/iterator.h
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/samplers.h
