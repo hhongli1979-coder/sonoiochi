@@ -28,7 +28,7 @@ epoch_num = 1
 if (len(sys.argv) > 1):
     epoch_num = int(sys.argv[1])
 
-check_inf=True
+check_inf=False
 is_training=True
 
 if check_inf:
@@ -71,7 +71,7 @@ if check_inf==True:
     batch_gt_box2 = M.Tensor(np.zeros((batch_y_true_2.shape[0],1,4), np.float32))
 else:
     if (image_from_dataset):
-        ds, data_size = create_yolo_dataset(image_dir="/home/nizzan/work/datasets/coco2014/train2014", anno_path="/home/nizzan/work/datasets/coco2014/annotations/instances_train2014.json", is_training=True,
+        ds, data_size = create_yolo_dataset(image_dir="/opt/share/dataset/coco2014/train2014", anno_path="/opt/share/dataset/coco2014/annotations/instances_train2014.json", is_training=True,
                                             batch_size=3, max_epoch=20,
                                             device_num=1, rank=0, config=config)
 
@@ -199,8 +199,8 @@ else:
     # saveT(y2[1][1], name + "_output1.bin") 
     # saveT(y2[2][1], name + "_output2.bin")
 
-    saveT(y[0][1], name + "_output3.bin")
-    saveT(y[1][1], name + "_output1.bin") 
+    saveT(y[0][1], name + "_output1.bin")
+    saveT(y[1][1], name + "_output3.bin") 
     saveT(y[2][1], name + "_output2.bin")
 
 
