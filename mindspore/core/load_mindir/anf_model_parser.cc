@@ -307,16 +307,14 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
   node->set_debug_info(debug_info_ptr);
   node->set_name(debug_info_name);
 
-  // Set abstract of the parameter
   if (value_proto.tensor_size() > 0) {
     const mind_ir::TensorProto &tensor_proto = value_proto.tensor(0);
     tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(tensor_proto);
     MS_EXCEPTION_IF_NULL(tensor_info);
     auto tensor_abstract = tensor_info->ToAbstract();
     node->set_abstract(tensor_abstract);
-  } else if (value_proto.has_denotation()) {
-    MS_LOG(DEBUG) << "Not tensor. parameter type: " << value_proto.denotation();
   }
+
   anfnode_build_map_[value_proto.name()] = node;
   return true;
 }
@@ -495,7 +493,6 @@ bool MSANFModelParser::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
     shape.push_back(attr_tensor.dims(i));
   }
   tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
-  MS_EXCEPTION_IF_NULL(tensor_info);
   const std::string &tensor_buf = attr_tensor.raw_data();
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
@@ -573,7 +570,6 @@ bool MSANFModelParser::ObtainValueNodeInTensorForm(const std::string &value_node
     shape.push_back(attr_tensor.dims(i));
   }
   tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
-  MS_EXCEPTION_IF_NULL(tensor_info);
   const std::string &tensor_buf = attr_tensor.raw_data();
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
@@ -778,11 +774,11 @@ AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_pr
   // Operator maybe CNode,FuncGraph or Parameter.
 
   if (node_type.size() > kOpTypeFlagSize && node_type.substr(0, kOpTypeFlagSize) == kOperatorTypeFlag) {
-    auto anfNode = GetAnfNode(node_type.substr(kOpTypeFlagSize));
-    if (anfNode == nullptr) {
-      MS_LOG(EXCEPTION) << "Can't find the ref:" << node_type;
+    auto it = anfnode_build_map_.find(node_type.substr(kOpTypeFlagSize));
+    if (it != anfnode_build_map_.end()) {
+      return it->second;
     }
-    return anfNode;
+    MS_LOG(EXCEPTION) << "Can't find the ref:" << node_type;
   }
 
   // Operator is  primitive.
@@ -794,12 +790,9 @@ AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_pr
     if (node_type.compare(0, strlen(kDoSignaturePrimitivePrefix), kDoSignaturePrimitivePrefix) == 0) {
       auto op_name = node_type.substr(strlen(kDoSignaturePrimitivePrefix));
       prim = std::make_shared<prim::DoSignaturePrimitive>(op_name, std::make_shared<Primitive>(op_name));
-      MS_EXCEPTION_IF_NULL(prim);
       prim->set_instance_name(op_name);
     } else {
-      MS_LOG(DEBUG) << "Special node_type: " << node_type;
       prim = std::make_shared<Primitive>(node_type);
-      MS_EXCEPTION_IF_NULL(prim);
       prim->set_instance_name(node_type);
     }
   }
@@ -831,10 +824,9 @@ void MSANFModelParser::SetCNodeAbastract(const mind_ir::NodeProto &node_proto, C
     cnode_ptr->set_abstract(nullptr);
     return;
   }
-
-  // If the operator is not a primitive, the abstract will been set to null.
-  // Because there are not some operators in front end, the abstract of primitive should be reserved.
-  if (prim == nullptr) {
+  // Set abstract of switch(c,f,t)() to null
+  prim = GetCNodePrimitive(operatorPtr);
+  if (IsPrimitiveEquals(prim::kPrimSwitch, prim) || IsPrimitiveEquals(prim::kPrimSwitchLayer, prim)) {
     cnode_ptr->set_abstract(nullptr);
     return;
   }
@@ -902,12 +894,12 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(BuildOperatorNode(node_proto));
   for (int i = 0; i < node_proto.input_size(); ++i) {
-    auto anfNode = GetAnfNode(node_proto.input(i));
-    if (anfNode == nullptr) {
-      MS_LOG(ERROR) << node_name << " input " << i << node_proto.input(i) << "can't find in nodes have parsed";
+    const std::string &input_name = node_proto.input(i);
+    if (anfnode_build_map_.find(input_name) == anfnode_build_map_.end()) {
+      MS_LOG(ERROR) << node_name << " input " << i << input_name << "can't find in nodes have parsed";
       return nullptr;
     }
-    inputs.push_back(anfNode);
+    inputs.push_back(anfnode_build_map_[input_name]);
   }
 
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
@@ -928,8 +920,9 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
 }
 
 bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph,
-                                               const mind_ir::GraphProto &importProto) {
+                                               const mind_ir::GraphProto &importProto, const CNodePtr &cnode_ptr) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
+  MS_EXCEPTION_IF_NULL(cnode_ptr);
   if (importProto.output_size() < 0 || importProto.output_size() > INT_MAX) {
     MS_LOG(ERROR) << "importProto.output_size is : " << importProto.output_size();
     return false;
@@ -942,16 +935,10 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
     for (int out_size = 0; out_size < importProto.output_size(); ++out_size) {
       const mind_ir::ValueInfoProto &output_node = importProto.output(out_size);
       const std::string &out_tuple = output_node.name();
-      auto anfNode = GetAnfNode(out_tuple);
-      if (anfNode == nullptr) {
-        MS_LOG(ERROR) << "Miss return node: " << out_tuple;
-        return false;
-      }
-      inputs.push_back(anfNode);
-      elem.push_back(anfNode->abstract());
+      inputs.push_back(anfnode_build_map_[out_tuple]);
+      elem.push_back(anfnode_build_map_[out_tuple]->abstract());
     }
     auto maketuple_ptr = outputFuncGraph->NewCNode(inputs);
-    MS_EXCEPTION_IF_NULL(maketuple_ptr);
     maketuple_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     inputs.clear();
     inputs.push_back(NewValueNode(prim::kPrimReturn));
@@ -960,22 +947,16 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
     MS_EXCEPTION_IF_NULL(return_node);
     return_node->set_load_flag(true);
     outputFuncGraph->set_return(return_node);
-    MS_LOG(DEBUG) << "Construct funcgraph finined, all success.";
+    MS_LOG(INFO) << "Construct funcgraph finined, all success.";
   } else {
     inputs.clear();
     inputs.push_back(NewValueNode(prim::kPrimReturn));
-    auto nodeName = importProto.output(0).name();
-    auto anfNode = GetAnfNode(nodeName);
-    if (anfNode == nullptr) {
-      MS_LOG(ERROR) << "Miss return node: " << nodeName;
-      return false;
-    }
-    inputs.push_back(anfNode);
+    inputs.push_back(cnode_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     MS_EXCEPTION_IF_NULL(return_node);
     return_node->set_load_flag(true);
     outputFuncGraph->set_return(return_node);
-    MS_LOG(DEBUG) << "Construct funcgraph finined, all success!";
+    MS_LOG(INFO) << "Construct funcgraph finined, all success!";
   }
   return true;
 }
@@ -987,7 +968,7 @@ bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
     MS_LOG(ERROR) << "importProto.node_size is : " << importProto.node_size();
     return false;
   }
-  MS_LOG(DEBUG) << "The node size : " << importProto.node_size();
+  MS_LOG(INFO) << "The CNdoe size : " << importProto.node_size();
   CNodePtr cnode_ptr = nullptr;
   for (int i = 0; i < importProto.node_size(); ++i) {
     const mind_ir::NodeProto &node_proto = importProto.node(i);
@@ -1006,7 +987,8 @@ bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
     }
   }
 
-  return BuildReturnForFuncGraph(outputFuncGraph, importProto);
+  BuildReturnForFuncGraph(outputFuncGraph, importProto, cnode_ptr);
+  return true;
 }
 
 bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto) {
@@ -1096,18 +1078,5 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto) {
   // Release resource
   anfnode_build_map_.clear();
   return dstGraph;
-}
-
-AnfNodePtr MSANFModelParser::GetAnfNode(const std::string &node_name) {
-  auto it = anfnode_build_map_.find(node_name);
-  if (it == anfnode_build_map_.end()) {
-    return nullptr;
-  }
-  FuncGraphPtr func_graph_ptr = GetValueNode<FuncGraphPtr>(it->second);
-  if (func_graph_ptr) {
-    return NewValueNode(func_graph_ptr);
-  } else {
-    return it->second;
-  }
 }
 }  // namespace mindspore

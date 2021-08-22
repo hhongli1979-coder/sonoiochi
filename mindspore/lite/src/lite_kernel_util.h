@@ -37,7 +37,7 @@ class LiteKernelUtil {
 
   static int SetInput(const LiteKernel &kernelMod, const std::vector<lite::Tensor *> &inputs);
 
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
+#ifdef ENABLE_CONTROL_TENSORLIST
   static bool IsSwitchCall(kernel::LiteKernel *kernel);
 #endif
 

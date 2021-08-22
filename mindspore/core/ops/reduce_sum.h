@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameReduceSum = "ReduceSum";
-class MS_CORE_API ReduceSum : public Reduce {
+class ReduceSum : public Reduce {
  public:
   ReduceSum() : Reduce(kNameReduceSum) { InitIOName({"x", "axis"}, {"y"}); }
   ~ReduceSum() = default;
