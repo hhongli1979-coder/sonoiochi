@@ -17,20 +17,36 @@ import numpy as np
 from mindspore import Tensor
 from mindspore.common import dtype
 from mindspore.nn.parallel import MultiHeadAttention, FeedForward, TransformerEncoderLayer, TransformerEncoder, \
-    TransformerDecoder, TransformerDecoderLayer, Transformer
+    TransformerDecoder, TransformerDecoderLayer, Transformer, LayerNorm, Dropout
 from mindspore.common.api import _executor
 
 
+def test_layernorm():
+    model = LayerNorm(normalized_shape=(1024,))
+
+    encoder_input_value = Tensor(np.ones((2, 1024)), dtype.float32)
+    _executor.compile(model, encoder_input_value)
+
+
+def test_dropout():
+    model = Dropout(keep_prob=0.1)
+
+    encoder_input_value = Tensor(np.ones((2, 1024)), dtype.float32)
+    _executor.compile(model, encoder_input_value)
+
+
 def test_transformer_encoder_only():
+    batch_size = 2
     model = Transformer(encoder_layers=2,
                         decoder_layers=0,
+                        batch_size=batch_size,
                         hidden_size=64,
                         ffn_hidden_size=64,
                         src_seq_length=16,
                         tgt_seq_length=32)
 
-    encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
-    encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), dtype.float16)
+    encoder_input_value = Tensor(np.ones((batch_size, 20, 64)), dtype.float32)
+    encoder_input_mask = Tensor(np.ones((batch_size, 1, 20, 20)), dtype.float16)
 
     _executor.compile(model, encoder_input_value, encoder_input_mask)
 
@@ -39,6 +55,7 @@ def test_encoder_and_decoder():
     model = Transformer(encoder_layers=1,
                         decoder_layers=2,
                         hidden_size=64,
+                        batch_size=2,
                         ffn_hidden_size=64,
                         src_seq_length=20,
                         tgt_seq_length=20)
@@ -59,6 +76,7 @@ def test_encoder_and_decoder():
 def test_transformer_encoder():
     model = TransformerEncoder(num_layers=2,
                                hidden_size=8,
+                               batch_size=2,
                                ffn_hidden_size=64,
                                seq_length=16,
                                num_heads=2)
@@ -73,7 +91,7 @@ def test_transformer_encoder():
 
 def test_transformer_encoder_layer():
     model = TransformerEncoderLayer(hidden_size=8, ffn_hidden_size=64, seq_length=16,
-                                    num_heads=2)
+                                    num_heads=2, batch_size=2)
 
     encoder_input_value = Tensor(np.ones((2, 16, 8)), dtype.float32)
     encoder_input_mask = Tensor(np.ones((2, 1, 16, 16)), dtype.float16)
@@ -85,7 +103,7 @@ def test_transformer_encoder_layer():
 
 def test_transformer_encoder_layer_post_ture():
     model = TransformerEncoderLayer(hidden_size=8, ffn_hidden_size=64, seq_length=16,
-                                    num_heads=2, post_layernorm_residual=True)
+                                    num_heads=2, batch_size=2, post_layernorm_residual=True)
 
     encoder_input_value = Tensor(np.ones((2, 16, 8)), dtype.float32)
     encoder_input_mask = Tensor(np.ones((2, 1, 16, 16)), dtype.float16)
@@ -100,7 +118,9 @@ def test_transformer_decoder():
                                hidden_size=64,
                                ffn_hidden_size=64,
                                num_heads=2,
-                               seq_length=10)
+                               batch_size=2,
+                               src_seq_length=10,
+                               tgt_seq_length=10)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
 
@@ -118,7 +138,9 @@ def test_transformer_decoder_layer():
         hidden_size=64,
         ffn_hidden_size=64,
         num_heads=2,
-        seq_length=10)
+        batch_size=2,
+        tgt_seq_length=10,
+        src_seq_length=10)
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
 
@@ -133,7 +155,10 @@ def test_transformer_decoder_layer():
 
 def test_multihead_attention():
     model = MultiHeadAttention(hidden_size=15,
-                               num_heads=3)
+                               num_heads=3,
+                               batch_size=2,
+                               src_seq_length=20,
+                               tgt_seq_legnth=20)
     from_tensor = Tensor(np.ones((2, 20, 15)), dtype.float32)
     to_tensor = Tensor(np.ones((2, 20, 15)), dtype.float16)
     attention_mask = Tensor(np.ones((2, 1, 20, 20)), dtype.float16)
