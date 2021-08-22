@@ -18,21 +18,15 @@ import numpy as np
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
-from mindspore.common.seed import _get_graph_seed
-from mindspore._checkparam import Validator
-from mindspore import context
 from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
-from mindspore.nn.layer import Dense
+from mindspore._checkparam import Validator
+from .layers import LayerNorm, Dropout, Linear
 
 __all__ = [
-    "Dropout",
-    "LayerNorm",
-    "Linear",
     "AttentionMask",
     "VocabEmbedding",
     "MultiHeadAttention",
@@ -54,6 +48,7 @@ class TransformerParallelConfig:
             dp (int): The data parallel way. Default: 1
             mp (int): The model parallel way. Default: 1
             pp (int): The number of the pipeline stage. Should be a positive value. Default: 1.
+            micro_size (int): The micore size of the batches for the pipeline training. Default: 1.
             optimizer_parallel (bool): Enable optimizer state sharding or not. Default: True.
             gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
             recompute (bool): Enable recomputation of the transformer block or not. Default: False.
@@ -65,15 +60,18 @@ class TransformerParallelConfig:
         Examples:
             >>> config=TransformerParallelConfig(dp=1, mp=1)
     """
-    def __init__(self, dp=1, mp=1, pp=1, recompute=False, optimizer_parallel=True, gradient_aggregation_group=4,
+
+    def __init__(self, dp=1, mp=1, pp=1, micro_size=1, recompute=False, optimizer_parallel=True,
+                 gradient_aggregation_group=4,
                  vocab_emb_dp=True):
-        self.dp = dp
-        self.mp = mp
-        self.pp = pp
-        self.recompute = recompute
-        self.optimizer_parallel = optimizer_parallel
-        self.gradient_aggregation_group = gradient_aggregation_group
-        self.vocab_emb_dp = vocab_emb_dp
+        self._dp = dp
+        self._mp = mp
+        self._pp = pp
+        self._micro_size = micro_size
+        self._recompute = recompute
+        self._optimizer_parallel = optimizer_parallel
+        self._gradient_aggregation_group = gradient_aggregation_group
+        self._vocab_emb_dp = vocab_emb_dp
 
     def __str__(self):
         info = "[TransformerParallelConfig]" + '\n'
@@ -82,261 +80,80 @@ class TransformerParallelConfig:
             info += var_info
         return info
 
+    @property
+    def vocab_emb_dp(self):
+        return self._vocab_emb_dp
+
+    @vocab_emb_dp.setter
+    def vocab_emb_dp(self, value):
+        Validator.check_bool(value, "vocab_emb_dp")
+        self._vocab_emb_dp = value
+
+    @property
+    def optimizer_parallel(self):
+        return self._optimizer_parallel
+
+    @optimizer_parallel.setter
+    def optimizer_parallel(self, value):
+        Validator.check_bool(value, "optimizer_parallel")
+        self._optimizer_parallel = value
+
+    @property
+    def recompute(self):
+        return self._recompute
+
+    @recompute.setter
+    def recompute(self, value):
+        Validator.check_bool(value, "recompute")
+        self._recompute = value
+
+    @property
+    def gradient_aggregation_group(self):
+        return self._gradient_aggregation_group
+
+    @gradient_aggregation_group.setter
+    def gradient_aggregation_group(self, value):
+        Validator.check_positive_int(value, "gradient_aggregation_group")
+        self._gradient_aggregation_group = value
+
+    @property
+    def micro_size(self):
+        return self._micro_size
+
+    @micro_size.setter
+    def micro_size(self, value):
+        Validator.check_positive_int(value, "micro_size")
+        self._micro_size = value
+
+    @property
+    def pp(self):
+        return self._pp
+
+    @pp.setter
+    def pp(self, value):
+        Validator.check_positive_int(value, "pp")
+        self._pp = value
+
+    @property
+    def dp(self):
+        return self._dp
+
+    @dp.setter
+    def dp(self, value):
+        Validator.check_positive_int(value, "dp")
+        self._dp = value
+
+    @property
+    def mp(self):
+        return self._mp
+
+    @mp.setter
+    def mp(self, value):
+        Validator.check_positive_int(value, "mp")
+        self._mp = value
 
 # In case the user doesn't pass a config as args.
 default_transformer_config = TransformerParallelConfig()
-
-class Dropout(Cell):
-    r"""
-        A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
-        Args:
-            keep_prob: the keep probability of the inputs. Default 0.5
-            dtype: the input type. Default mstype.float32
-
-        Inputs:
-            x: To be dropped tensor.
-
-        Returns:
-            a tensor with dropped value.
-        Examples:
-            >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
-            >>> net = nn.transformer.Dropout(keep_prob=0.8)
-            >>> net.set_train()
-            Dropout<keep_prob=0.8>
-            >>> output = net(x)
-            >>> print(output.shape)
-            (2, 2, 3)
-    """
-
-    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
-        super(Dropout, self).__init__()
-        if keep_prob <= 0 or keep_prob > 1:
-            raise ValueError(
-                "dropout probability should be a number in range (0, 1], but got {}".format(
-                    keep_prob))
-        Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
-        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
-        self.keep_prob = keep_prob
-        self.is_ascend = context.get_context('device_target') in ["Ascend"]
-        if self.is_ascend:
-            seed0, seed1 = _get_graph_seed(0, "dropout")
-            self.seed0 = seed0
-            self.seed1 = seed1
-            self.dtype = dtype
-            self.get_shape = P.Shape()
-            self.dropout_gen_mask = P.DropoutGenMask(Seed0=self.seed0, Seed1=self.seed1)
-            self.dropout_do_mask = P.DropoutDoMask()
-            self.cast = P.Cast()
-        else:
-            self.dropout = P.Dropout(keep_prob)
-
-    def construct(self, x):
-        if not self.training:
-            return x
-
-        if not self.is_ascend:
-            out, _ = self.dropout(x)
-            return out
-
-        if self.keep_prob == 1:
-            return x
-
-        shape = self.get_shape(x)
-        dtype = P.DType()(x)
-        keep_prob = self.cast(self.keep_prob, dtype)
-        output = self.dropout_gen_mask(shape, keep_prob)
-        return self.dropout_do_mask(x, output, keep_prob)
-
-    def extend_repr(self):
-        return 'keep_prob={}, dtype={}'.format(self.keep_prob, self.dtype)
-
-    def shard(self, strategy):
-        r"""
-        Set the shard for the dropout. the strategy size should be equal to the inputs.
-
-        Args:
-            strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
-        Examples:
-            >>> net = nn.transformer.Dropout(keep_prob=0.8)
-            >>> net.set_train()
-            Dropout<keep_prob=0.8>
-            >>> net.shard(((2, 1),))
-        """
-        if self.is_ascend:
-            self.dropout_gen_mask.shard(strategy)
-            self.dropout_do_mask.shard(strategy)
-        else:
-            self.dropout.shard(strategy)
-
-
-class LayerNorm(Cell):
-    r"""
-        A self-defined layer norm operation using reduce sum and reduce mean
-
-        Args:
-            normalized_shape (tuple): The shape of the input tensor
-            dp (int): The data parallel way of the inputs, Default:1
-            eps (float): The epsilon value of the denominator. Default 1e-5.
-        Inputs:
-            - **x** (Tensor) - Tensor of shape :math:`(batch, seq\_length, hidden\_size)`.
-
-        Outputs:
-            Tensor of shape :math:`(batch, seq_length, hidden_size)`.
-    """
-
-    def __init__(self, normalized_shape, eps=1e-5):
-        super(LayerNorm, self).__init__()
-        self.gamma = Parameter(initializer('ones', normalized_shape), name="gamma", parallel_optimizer=False)
-        self.beta = Parameter(initializer('zeros', normalized_shape), name="beta", parallel_optimizer=False)
-        self.mean = P.ReduceMean(keep_dims=True)
-        self.square = P.Square()
-        self.sqrt = P.Sqrt()
-        self.sub1 = P.Sub()
-        self.sub2 = P.Sub()
-        self.add = P.TensorAdd()
-        self.eps = eps
-        self.mul = P.Mul()
-        self.add2 = P.TensorAdd()
-        self.real_div = P.RealDiv()
-
-    def construct(self, x):
-        r"""
-          x : batch x seq_length x hidden_size
-        """
-        mean = self.mean(x, -1)
-        diff = self.sub1(x, mean)
-        variance = self.mean(self.square(diff), -1)
-        variance_eps = self.sqrt(self.add(variance, self.eps))
-        output = self.real_div(diff, variance_eps)
-        output = self.add2(self.mul(output, self.gamma), self.beta)
-        return output
-
-    def shard(self, strategy):
-        r"""
-        Set the shard for the layer norm. the strategy size should be equal to the inputs.
-
-        Args:
-            strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
-        Examples:
-            >>> net = nn.transformer.LayerNorm(normalized_shape=(1024, 10))
-            >>> net.shard(((10, 2, 1),))
-        """
-        self.mean.shard(strategy)
-        self.square.shard(strategy)
-        self.sqrt.shard(strategy)
-        self.sub1.shard((strategy[0], strategy[0]))
-        self.sub2.shard((strategy[0], strategy[0]))
-        self.add.shard((strategy[0], ()))
-        self.mul.shard((strategy[0], (1,)))
-        self.add2.shard((strategy[0], (1,)))
-        self.real_div.shard((strategy[0], strategy[0]))
-
-
-class Linear(Dense):
-    r"""
-    The dense connected layer. Once the parallel mode is enabled, the input shape should be
-    3-D tensor.
-
-    Applies dense connected layer for the input. This layer implements the operation as:
-
-    .. math::
-        \text{outputs} = \text{activation}(\text{X} * \text{kernel} + \text{bias}),
-
-    where :math:`X` is the input tensors, :math:`\text{activation}` is the activation function passed as the activation
-    argument (if passed in), :math:`\text{kernel}` is a weight matrix with the same
-    data type as the :math:`X` created by the layer, and :math:`\text{bias}` is a bias vector
-    with the same data type as the :math:`X` created by the layer (only if has_bias is True).
-
-    Args:
-        in_channels (int): The number of channels in the input space.
-        out_channels (int): The number of channels in the output space.
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
-            is same as `x`. The values of str refer to the function `initializer`. Default: 'normal'.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
-            same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
-        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
-        activation (str): activate function applied to the output of the fully connected layer,
-            eg. 'ReLU'.Default: None.
-        compute_dtype (mstype): The computation type. Default: mstype.float16
-    Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
-          to :math:`in\_channels` in `Inputs`.
-
-    Outputs:
-        Tensor of shape :math:`(*, out\_channels)`.
-
-    Raises:
-        TypeError: If `in_channels` or `out_channels` is not an int.
-        TypeError: If `has_bias` is not a bool.
-        TypeError: If `activation` is not one of str, Cell, Primitive, None.
-        ValueError: If length of shape of `weight_init` is not equal to 2 or shape[0] of `weight_init`
-                    is not equal to `out_channels` or shape[1] of `weight_init` is not equal to `in_channels`.
-        ValueError: If length of shape of `bias_init` is not equal to 1
-                    or shape[0] of `bias_init` is not equal to `out_channels`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
-    Examples:
-        >>> x = Tensor(np.ones((10, 20, 3)), mindspore.float32)
-        >>> net = Linear(3, 4)
-        >>> output = net(x)
-        >>> print(output.shape)
-        (10, 20, 4)
-    """
-
-    @cell_attr_register(attrs=['has_bias', 'in_channels', 'out_channels', 'shard_output', 'activation'])
-    def __init__(self,
-                 in_channels,
-                 out_channels,
-                 weight_init='normal',
-                 bias_init='zeros',
-                 has_bias=True,
-                 activation=None,
-                 compute_dtype=mstype.float16):
-        super(Linear, self).__init__(in_channels=in_channels,
-                                     out_channels=out_channels,
-                                     weight_init=weight_init,
-                                     bias_init=bias_init,
-                                     has_bias=has_bias,
-                                     activation=activation)
-        if activation and not isinstance(activation, str):
-            raise ValueError("Activation can only be str, but found type {}".format(activation))
-        self.act_name = activation
-        self.dtype = compute_dtype
-        self.cast = P.Cast()
-        self.has_bias = self.has_bias
-
-    def construct(self, x):
-        out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
-        x = P.Reshape()(x, (-1, self.in_channels))
-        weight = self.cast(self.weight, self.dtype)
-        x = self.matmul(x, weight)
-        x = self.bias_add(x, self.cast(self.bias, self.dtype))
-        output = P.Reshape()(x, out_shape)
-        if self.activation_flag:
-            output = self.activation(output)
-        return output
-
-    def shard(self, strategy_matmul, strategy_bias=None, strategy_activation=None):
-        r"""
-         Set the shard for the linear. the strategy size should be equal to the inputs.
-
-         Args:
-             strategy_matmul (tuple): The strategy for the matmul. Should be the same shape as the inputs.
-             strategy_bias (tuple): The strategy for the bias_add. Should be the same shape as the inputs.
-             strategy_activation (tuple): The strategy for the strategy_activation. Should be the same shape as
-                the inputs.
-         Examples:
-             >>> net = nn.transformer.Linear(16, 8, has_bias=True)
-             >>> net.shard(strategy_matmul=((2, 1), (2, 1)),
-             >>>           strategy_bias=((2, 2), (2,)))
-         """
-        self.matmul.shard(strategy_matmul)
-        if self.has_bias:
-            self.bias_add.shard(strategy_bias)
-        if self.activation_flag:
-            getattr(self.activation, self.act_name).shard(strategy_activation)
 
 
 class FeedForward(Cell):
@@ -402,9 +219,10 @@ class FeedForward(Cell):
 
 class AttentionMask(Cell):
     r"""
-    Get the Lower triangular matrix.
+    Get the Lower triangular matrix from the input mask. The input mask is a 2D tensor (N, seq_length) with 1s and 0s.
+    1 indicates the current position is a valid token, otherwise not.
     Args:
-        seq_length: the length of the
+        seq_length(int): the sequence length of the input tensor.
         parallel_config(parallel_config): the parallel configure
     Inputs:
         input_mask: the mask indicating whether each position is a valid input with (batch_size, seq_length)
@@ -413,6 +231,16 @@ class AttentionMask(Cell):
 
     Supported Platforms:
         ``Ascend`` ``GPU``
+
+    Examples:
+        >>> mask = nn.parallel.AttentionMask(seq_length=4)
+        >>> mask_array = np.array([[1, 1, 1, 0]], np.int32)
+        >>> inputs = Tensor(mask_array)
+        >>> res = mask(inputs)
+        [[[1, 0, 0, 0],
+         [1, 1, 0, 0],
+         [1, 1, 1, 0],
+         [0, 0, 0, 0],]]
     """
 
     def __init__(self, seq_length, parallel_config=default_transformer_config):
@@ -481,7 +309,7 @@ class VocabEmbedding(Cell):
         if parallel_config.vocab_emb_dp:
             self.gather = P.GatherV2().shard(((1, 1), (parallel_config.dp, 1)))
         else:
-            if self.embedding_size % parallel_config.mp != 0:
+            if self.vocab_size % parallel_config.mp != 0:
                 raise ValueError(f"The vocab size of the embedding {self.vocab_size} must be a "
                                  f"multiple of parallel_config.mp {parallel_config.mp}.")
             self.gather = P.GatherV2().shard(((parallel_config.mp, 1), (1, 1)))
@@ -588,7 +416,6 @@ class MultiHeadAttention(Cell):
                              hidden_size).to_float(compute_dtype)
         self.dense3.shard(strategy_matmul=((parallel_config.dp, 1), (parallel_config.mp, 1)),
                           strategy_bias=((parallel_config.dp, parallel_config.mp), (parallel_config.mp,)))
-
 
     def construct(self, from_tensor, to_tensor, attention_mask, layer_past=None):
         """
@@ -921,14 +748,39 @@ class TransformerDecoderLayer(Cell):
         return output, layer_present
 
 
-def set_parallel_configure_for_layer(network, layer_id, offset, layers, parallel_config):
-    # Used for the pipeline's stages setting
-    network.pipeline_stage = (layer_id + offset) // int(layers / parallel_config.pp)
-    # Used for optimizer's fusion tag
-    network.set_comm_fusion(int((layer_id + offset) / parallel_config.gradient_aggregation_group))
-    # Used for enabling recomputation of the block
-    if parallel_config.recompute:
-        network.recompute()
+def _get_lambda_func(total_layer=None):
+    r"""
+        A wrapper function of specifying pipeline stage and gradient aggregation fusion. If the total layer
+        is not None, for example, set in the transformer model, the pipeline stage setting function will be
+        `(layer_id + 0) // (total_layers / parallel_config.pp)` for the encoder and, `(layer_id + offset) //
+        (total_layers / parallel_config.pp)` for the decoder, where `offset` is the layers in the encoder.
+    """
+    def _set_parallel_configure_for_layer(network, layer_id, offset, parallel_config, layers):
+        r"""
+            Default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`.
+
+            Args:
+                network(Cell): Represents the transformer block
+                layer_id(int): Means the layer index for the current module, counts from zero.
+                offset(int): Means the layer_index needs a offset, if there are other modules in the net.
+                layers(int): The total layers used for the model.
+        """
+        # override the layers
+        if total_layer:
+            layers = total_layer
+        # Used for the pipeline's stages setting
+        if layers < parallel_config.pp:
+            raise ValueError(f"layers {layers} must be larger than pipeline stage {parallel_config.pp}")
+
+        pp_dis = max(int(layers / parallel_config.pp), 1)
+        network.pipeline_stage = (layer_id + offset) // pp_dis
+        # Used for optimizer's fusion tag
+        dis = max(int(layers / parallel_config.gradient_aggregation_group), 1)
+        network.set_comm_fusion(int((layer_id + offset) / dis))
+        # Used for enabling recomputation of the block
+        if parallel_config.recompute:
+            network.recompute()
+    return _set_parallel_configure_for_layer
 
 
 class TransformerEncoder(Cell):
@@ -945,8 +797,12 @@ class TransformerEncoder(Cell):
         attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
         hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
-        lambda_func: a function can specific the fusion index, pipeline stages and recompute attribute.
-            Default: set_parallel_configure_for_layer
+        lambda_func: A function can specific the fusion index, pipeline stages and recompute attribute. If the user
+            wants to specific the pipeline stage and gradient aggregation fusion, the user can pass a function
+            that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
+            represents the transformer block, `layer_id(int)` means the layer index for the current module, counts from
+            zero, `offset(int)` means the layer_index needs a offset, if there are other modules in the net. The
+            default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`.
         offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
             overlap with the encoder layer.
         parallel_config(TransformerParallelConfig): The parallel configure.
@@ -979,7 +835,7 @@ class TransformerEncoder(Cell):
                  hidden_dropout_rate=0.1,
                  hidden_act='gelu',
                  post_layernorm_residual=False,
-                 lambda_func=set_parallel_configure_for_layer,
+                 lambda_func=None,
                  offset=0,
                  parallel_config=default_transformer_config):
         super(TransformerEncoder, self).__init__()
@@ -995,8 +851,12 @@ class TransformerEncoder(Cell):
                                             hidden_act=hidden_act,
                                             post_layernorm_residual=post_layernorm_residual,
                                             parallel_config=parallel_config)
-            lambda_func(block, layer_id=i, offset=offset,
-                        layers=num_layers, parallel_config=parallel_config)
+            # If the user doesn't pass the fusion function, use the default one
+            if not lambda_func:
+                lambda_func = _get_lambda_func()
+
+            lambda_func(block, layer_id=i, layers=num_layers,
+                        offset=offset, parallel_config=parallel_config)
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, layer_past=None):
@@ -1018,7 +878,7 @@ class TransformerDecoder(Cell):
     Transformer Decoder module with multi-layer.
 
     Args:
-        num_layers(int): The layers of the `TransformerEncoderLayer`
+        num_layers(int): The layers of the `TransformerEncoderLayer`.
         hidden_size(int): The hidden size of the input.
         ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
         seq_length(int): The seq_length of the input tensor.
@@ -1029,9 +889,15 @@ class TransformerDecoder(Cell):
         hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
         offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
             overlap with the encoder layer.
-        lambda_func: a function can specific the fusion index, pipeline stages and recompute attribute.
-            Default: set_parallel_configure_for_layer
+        lambda_func: A function can specific the fusion index, pipeline stages and recompute attribute. If the user
+            wants to specific the pipeline stage and gradient aggregation fusion, the user can pass a function
+            that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
+            represents the transformer block, `layer_id(int)` means the layer index for the current module, counts from
+            zero, `offset(int)` means the layer_index needs a offset, if there are other modules in the net. The
+            default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`.
+            Default: None
         parallel_config(TransformerParallelConfig): The parallel configure.
+
     Inputs:
         hidden_stats: the input tensor with shape [batch_size, seq_length, hidden_size]
         attention_mask: the attention mask for decoder with shape [batch_size, 1, seq_length, seq_length]
@@ -1052,6 +918,7 @@ class TransformerDecoder(Cell):
         >>> decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), dtype.float16)
         >>> memory_mask = Tensor(np.ones((2, 1, 10, 20)), dtype.float16)
         >>> model(decoder_input_value, decoder_input_mask, encoder_input_value, memory_mask)
+
     """
 
     def __init__(self,
@@ -1064,7 +931,7 @@ class TransformerDecoder(Cell):
                  hidden_dropout_rate=0.1,
                  post_layernorm_residual=False,
                  hidden_act='gelu',
-                 lambda_func=set_parallel_configure_for_layer,
+                 lambda_func=None,
                  offset=0,
                  parallel_config=default_transformer_config):
         super(TransformerDecoder, self).__init__()
@@ -1080,10 +947,13 @@ class TransformerDecoder(Cell):
                                             hidden_act=hidden_act,
                                             post_layernorm_residual=post_layernorm_residual,
                                             parallel_config=parallel_config)
+            # If the user doesn't pass the fusion function, use the default one
+            if not lambda_func:
+                lambda_func = _get_lambda_func()
 
-            # Used for the pipeline's stages setting
-            lambda_func(block, layer_id=i, offset=offset,
-                        layers=num_layers + offset, parallel_config=parallel_config)
+            lambda_func(block, layer_id=i, layers=num_layers,
+                        offset=offset, parallel_config=parallel_config)
+
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, encoder_output, memory_mask, layer_past=None):
@@ -1122,8 +992,13 @@ class Transformer(Cell):
         attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
         hidden_act(str): The activation of the internal feedforward layer. Default 'gelu'.
-        lambda_func: a function can specific the fusion index, pipeline stages and recompute attribute.
-            Default: set_parallel_configure_for_layer
+        lambda_func: A function can specific the fusion index, pipeline stages and recompute attribute. If the user
+            wants to specific the pipeline stage and gradient aggregation fusion, the user can pass a function
+            that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
+            represents the transformer block, `layer_id(int)` means the layer index for the current module, counts from
+            zero, `offset(int)` means the layer_index needs a offset, if there are other modules in the net. The
+            default setting for the pipeline is: `(layer_id + offset) // ((encoder_layers + decoder_length)
+            / pipeline_stage)`.
         parallel_config(TransformerParallelConfig): The parallel configure. Default 'default_transformer_config'
     Inputs:
         encoder_inputs: the input tensor with shape [batch_size, seq_length, hidden_size]
@@ -1140,15 +1015,15 @@ class Transformer(Cell):
     Supported Platforms:
         ``Ascend`` ``GPU``
     Examples:
-        >>> model = Transformer(encoder_layers=1, decoder_layers=2, hidden_size=64, ffn_hidden_size=64, \
-        >>>      src_seq_length=20, tgt_seq_length=20)
+        >>> model = Transformer(encoder_layers=1, decoder_layers=2, hidden_size=64, ffn_hidden_size=64,
+        ...      src_seq_length=20, tgt_seq_length=20)
         >>> encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
         >>> encoder_input_mask = Tensor(np.ones((2, 1, 20, 20)), dtype.float16)
         >>> decoder_input_value = Tensor(np.ones((2, 10, 64)), dtype.float32)
         >>> decoder_input_mask = Tensor(np.ones((2, 1, 10, 10)), dtype.float16)
         >>> memory_mask = Tensor(np.ones((2, 1, 10, 20)), dtype.float16)
-        >>> model(encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask, \
-        >>>              memory_mask)
+        >>> model(encoder_input_value, encoder_input_mask, decoder_input_value, decoder_input_mask,
+        ...              memory_mask)
     """
 
     def __init__(self,
@@ -1163,11 +1038,14 @@ class Transformer(Cell):
                  hidden_dropout_rate=0.1,
                  hidden_act='gelu',
                  post_layernorm_residual=False,
-                 lambda_func=set_parallel_configure_for_layer,
+                 lambda_func=None,
                  parallel_config=default_transformer_config):
         super(Transformer, self).__init__()
 
         # The shard setting of Transformer is set within the class StackedTransformer
+        if not lambda_func:
+            lambda_func = _get_lambda_func(total_layer=encoder_layers+decoder_layers)
+
         if encoder_layers > 0:
             self.encoder = TransformerEncoder(num_layers=encoder_layers,
                                               hidden_size=hidden_size,
