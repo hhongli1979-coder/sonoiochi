@@ -78,7 +78,7 @@ loss_scale = M.train.loss_scale_manager.FixedLossScaleManager(loss_scale_value, 
 
 # build_train_network replaces TrainWrap
 net = M.build_train_network(net, optimizer, loss_scale_manager=loss_scale,
-                                          level="O0", keep_batchnorm_fp32=False)
+                                          level="O0", keep_batchnorm_fp32=True)
 # net = TrainingWrapper(net, optimizer)
 # print(net)
 
