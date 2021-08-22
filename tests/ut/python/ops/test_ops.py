@@ -51,6 +51,7 @@ class TargetNet(nn.Cell):
     def construct(self, x, y):
         return self.mul(x, y)
 
+
 # Recursive GradOperation in Cell.
 class Grad(nn.Cell):
     def __init__(self, network):
@@ -61,16 +62,21 @@ class Grad(nn.Cell):
     def construct(self, x, y):
         return self.grad(self.network)(x, y)
 
+
 # Recursive GradOperaton with GradOperation object.
 grad1 = C.GradOperation()
+
+
 @ms_function
 def f1(x, y):
     return grad1(grad1(TargetNet()))(x, y)
+
 
 # Recursive GradOperaton with F.grad.
 @ms_function
 def f2(x, y):
     return F.grad(F.grad(TargetNet()))(x, y)
+
 
 def test_recursive_grad():
     x = Tensor(3, mstype.float32)
@@ -930,6 +936,7 @@ class StridedSliceNet(nn.Cell):
         out_3 = self.strided_slice_3(x, self.begins, self.ends, self.strides) + self.const_3
         return out_0, out_1, out_2, out_3
 
+
 @pytest.mark.skip(reason='0 in shape is not support')
 def test_strided_slice_const():
     class StridedSLiceConstNet(nn.Cell):
@@ -1731,6 +1738,26 @@ test_case_nn_ops = [
         'block': P.MaxPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14]]}),
+    ('MaxPool', {
+        'block': P.MaxPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="PAD",
+                           pad=2, ceil_mode=True, global_pooling=False),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('MaxPool', {
+        'block': P.MaxPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="PAD",
+                           pad=2, ceil_mode=False, global_pooling=False),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('MaxPool', {
+        'block': nn.MaxPool2d(kernel_size=(2, 2), stride=(2, 2), pad_mode="PAD",
+                              pad=2, ceil_mode=True, global_pooling=False),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('MaxPool', {
+        'block': P.MaxPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="PAD",
+                           pad=2, ceil_mode=False, global_pooling=False),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
     ('MaxPoolGrad', {
         'block': G.MaxPoolGrad(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[3, 4, 6, 6], [3, 4, 3, 3], [3, 4, 3, 3]],
@@ -2375,8 +2402,7 @@ test_case_array_ops = [
     ('Stack_0', {
         'block': NetForStackInput(P.Stack()),
         'desc_inputs': [[2, 2], [2, 2], [2, 2]],
-        'desc_bprop': [[3, 2, 2]],
-    }),
+        'desc_bprop': [[3, 2, 2]],}),
     ('Stack_1', {
         'block': NetForStackInput(P.Stack(axis=-2)),
         'desc_inputs': [[3, 2, 3], [3, 2, 3], [3, 2, 3]],

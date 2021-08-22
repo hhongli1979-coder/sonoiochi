@@ -774,7 +774,9 @@ class _PoolGrad(PrimitiveWithInfer):
 
         validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        if pad_mode == "CALCULATED":
+            pad_mode = "PAD"
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
@@ -873,6 +875,32 @@ class MaxPoolGrad(_PoolGrad):
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
         super(MaxPoolGrad, self).__init__(kernel_size, strides, pad_mode, data_format)
+
+    def infer_shape(self, x1_shape, x2_shape, grad_shape):
+        return x1_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
+        return x1_dtype
+
+
+class MaxPoolV3Grad(_PoolGrad):
+    """Performs gradients of the max pool operation."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="CALCULATED", pad=0,
+                 data_format="NCHW", global_pooling=False, ceil_mode=False):
+        super(MaxPoolV3Grad, self).__init__(kernel_size, strides, pad_mode, data_format)
+        if self.pad_mode == "PAD" and context.get_context("device_target") == "GPU":
+            raise ValueError("pad mode only support on Ascend target")
+        if self.pad_mode in ('PAD', "CALCULATED"):
+            self.add_prim_attr("pad_mode", "CALCULATED")
+
+        validator.check_value_type("global_pooling", global_pooling, [bool], self.name)
+        self.add_prim_attr("global_pooling", global_pooling)
+
+        validator.check_value_type("ceil_mode", ceil_mode, [bool], self.name)
+        self.add_prim_attr("ceil_mode", ceil_mode)
+        self.add_prim_attr("pads", pad)
 
     def infer_shape(self, x1_shape, x2_shape, grad_shape):
         return x1_shape

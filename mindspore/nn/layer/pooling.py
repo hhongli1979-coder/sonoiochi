@@ -29,7 +29,7 @@ class _PoolNd(Cell):
     def __init__(self, kernel_size, stride, pad_mode, data_format="NCHW"):
         """Initialize _PoolNd."""
         super(_PoolNd, self).__init__()
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.cls_name)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
@@ -128,13 +128,17 @@ class MaxPool2d(_PoolNd):
         (1, 2, 2, 2)
     """
 
-    def __init__(self, kernel_size=1, stride=1, pad_mode="valid", data_format="NCHW"):
+    def __init__(self, kernel_size=1, stride=1, pad_mode="valid", data_format="NCHW",
+                 pad=0, global_pooling=False, ceil_mode=False):
         """Initialize MaxPool2d."""
         super(MaxPool2d, self).__init__(kernel_size, stride, pad_mode, data_format)
         self.max_pool = P.MaxPool(kernel_size=self.kernel_size,
                                   strides=self.stride,
                                   pad_mode=self.pad_mode,
-                                  data_format=self.format)
+                                  data_format=self.format,
+                                  pad=pad,
+                                  global_pooling=global_pooling,
+                                  ceil_mode=ceil_mode)
 
     def construct(self, x):
         out = self.max_pool(x)
