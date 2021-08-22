@@ -86,7 +86,7 @@ enableFp16="false"
 save_inference=0
 inference=""
 
-loss_name="StridedSlice-op575"  #StridedSlice-op607
+loss_name="StridedSlice-op305"  # mini_yolo without batch
 # loss_name="StridedSlice-op788,StridedSlice-op860,StridedSlice-op824"
 # loss_name=""
 model_name_suffix="train"
