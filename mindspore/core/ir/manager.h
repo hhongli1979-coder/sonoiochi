@@ -345,6 +345,12 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager>, 
 
   IncludeType Limit(const AnfNodePtr &node);
 
+  // Control flow Graph will gen anfNode circle like func0->Switch(cond, func1, func2)->func1->func0,
+  // the anfNode circle will cause shared_ptr circle, Use this function to break the circle.
+  // Used after optimizer. The circles in prim bprop cache can't broken by this function,
+  // This function just used for pynative mode.
+  void BreakControlLoop();
+
   // Static Analysis
   NodeUsersMap node_users_;
   AnfNodeSet all_nodes_;  // managed nodes
@@ -382,6 +388,9 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager>, 
 
   bool is_manage_;
   std::function<IncludeType(AnfNodePtr)> limit_;
+
+  // Only used for break control loop, may has switch node not belong to func_graphs_
+  std::set<CNodePtr> switch_nodes_;
 };
 
 class FuncGraphTransaction {
