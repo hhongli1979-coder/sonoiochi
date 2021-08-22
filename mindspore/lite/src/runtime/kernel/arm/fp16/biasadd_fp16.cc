@@ -72,10 +72,10 @@ int BiasAddCPUFp16Kernel::Run() {
     ms_context_->allocator->Free(tile_bias);
     return RET_NULL_PTR;
   }
-  auto ret = BroadcastAddFp16(in, bias_data_, tile_in, tile_bias, out, data_size, bias_param_);
+  BroadcastAddFp16(in, bias_data_, tile_in, tile_bias, out, data_size, bias_param_);
   ms_context_->allocator->Free(tile_in);
   ms_context_->allocator->Free(tile_bias);
-  return ret;
+  return RET_OK;
 }
 
 BiasAddCPUFp16Kernel::~BiasAddCPUFp16Kernel() {
