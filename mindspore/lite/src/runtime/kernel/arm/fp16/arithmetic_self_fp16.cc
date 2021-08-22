@@ -17,6 +17,7 @@
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 #include "src/kernel_registry.h"
 #include "nnacl/fp16/arithmetic_self_fp16.h"
+#include "nnacl/fp16/cast_fp16.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -83,10 +84,19 @@ int ArithmeticSelfFp16CPUKernel::Run() {
     input_fp16_ptr_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
   }
   output_fp16_ptr_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
+  if (output_tensor->data_type() == kNumberTypeFloat32) {
+    output_fp16_ptr_ = new float16_t[output_tensor->ElementsNum()];
+  }
 
   auto ret = ParallelLaunch(this->ms_context_, ArithmeticSelfRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticSelfRun error error_code[" << ret << "]";
+  }
+
+  if (output_tensor->data_type() == kNumberTypeFloat32) {
+    Float16ToFloat32(output_fp16_ptr_, reinterpret_cast<float *>(output_tensor->MutableData()),
+                     output_tensor->ElementsNum());
+    delete output_fp16_ptr_;
   }
   return ret;
 }

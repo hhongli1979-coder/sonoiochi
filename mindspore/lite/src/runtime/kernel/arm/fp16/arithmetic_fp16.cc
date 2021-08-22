@@ -57,6 +57,7 @@ int ArithmeticFP16CPUKernel::CheckDataType() {
       (in1_dataType != kNumberTypeFloat16 && in1_dataType != kNumberTypeFloat32)) {
     MS_LOG(ERROR)
       << "The dataTypes of input tensor0 and input tensor1 should be any of float16 and float32, otherwise got error.";
+    MS_LOG(ERROR) << "Input0: " << in0_dataType << " ,Input1: " << in1_dataType;
     return RET_ERROR;
   }
   return RET_OK;
