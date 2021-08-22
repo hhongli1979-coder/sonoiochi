@@ -49,14 +49,6 @@ enum ParseStatusCode : int64_t {
   PARSE_FAILURE = 0xFF
 };
 
-// max loop count of for statement, when loop count is less then this value, the for loop will be unrolled, otherwise it
-//  will be sunk(i.e. not unrolled)
-// NOTE: Since when the for loop was unrolled, it depends backend operators `tuple_getitem` and `scalar_add` which were
-//  not implemented, so here set MAX_FOR_LOOP_COUNT to int64_t max limit to override default value `600`. This will make
-//  the for loop will always be unrolled, but don't worry about the memory were exhausted, an exception will be raised
-//  when function call depth exceeds the limit `context.get_context('max_call_depth')`.
-const int64_t MAX_FOR_LOOP_COUNT = std::numeric_limits<int64_t>::max();
-
 class AstNodeType;
 class ParseAst;
 

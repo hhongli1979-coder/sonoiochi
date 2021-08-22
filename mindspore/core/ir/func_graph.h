@@ -90,6 +90,13 @@ const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
 const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
 const char kFuncGraphFlagRecursive[] = "Recursive";
+// Whether while loop with scalar condition or for loop will be unrolled or not, if it's false or not set, loop will be
+// unrolled, otherwise it will be sunk(i.e. not unrolled) NOTE:
+// 1. Since when the for loop was unrolled, it depends backend operators `tuple_getitem` and `scalar_add` which were
+//  not implemented.
+// 2. When the loop get unrolled is too large, an exception may be raised  when function call depth exceeds the limit
+// `context.get_context('max_call_depth')`.
+const char kFuncGraphFlagFoldLoop[] = "fold_loop";
 
 namespace abstract {
 class AbstractKeywordArg;
