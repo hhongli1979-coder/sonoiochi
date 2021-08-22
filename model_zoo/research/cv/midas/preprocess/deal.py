@@ -18,6 +18,7 @@ import os
 import argparse
 
 def deal(args):
+    """deal Kitti."""
     #data_path = '/opt_data/xidian_wks/czp/data/Kitti_raw_data'
     #val_path = glob.glob(os.path.join(data_path, 'val', '*', 'proj_depth', 'groundtruth', 'image_02', '*.png'))
 
@@ -53,4 +54,3 @@ if __name__ == '__main__':
     parser.add_argument('--image_path', default='./')
     args1 = parser.parse_args()
     deal(args1)
-
