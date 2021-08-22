@@ -17,6 +17,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     mappable_leaf_op.cc
     nonmappable_leaf_op.cc
     flickr_op.cc
+    penn_treebank_op.cc
     )
 
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES

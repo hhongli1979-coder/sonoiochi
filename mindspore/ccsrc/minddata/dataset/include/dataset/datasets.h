@@ -69,6 +69,7 @@ class FilterDataset;
 class CSVDataset;
 class TransferDataset;
 class ConcatDataset;
+class PennTreebankDataset;
 class RenameDataset;
 
 class SentencePieceVocab;
@@ -1596,6 +1597,38 @@ inline std::shared_ptr<CmuArcticDataset> CmuArctic(const std::string &dataset_di
                                            const std::reference_wrapper<Sampler> sampler,
                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CmuArcticDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+
+class PennTreebankDataset : public Dataset {
+ public:
+  explicit PennTreebankDataset(const std::vector<char> &dataset_dir, int64_t num_samples,
+                               ShuffleMode shuffle,const std::vector<char> &usage, int32_t num_shards, int32_t shard_id,
+                               const std::shared_ptr<DatasetCache> &cache);
+  ~PennTreebankDataset() = default;
+};
+
+/// \brief Function to create a TextFileDataset.
+/// \note The generated dataset has one column ['text'].
+/// \param[in] dataset_files List of files to be read to search for a pattern of files. The list
+///     will be sorted in a lexicographical order.
+/// \param[in] num_samples The number of samples to be included in the dataset
+///     (Default = 0 means all samples).
+/// \param[in] shuffle The mode for shuffling data every epoch (Default=ShuffleMode.kGlobal).
+///     Can be any of:
+///     ShuffleMode.kFalse - No shuffling is performed.
+///     ShuffleMode.kFiles - Shuffle files only.
+///     ShuffleMode.kGlobal - Shuffle both the files and samples.
+/// \param[in] num_shards Number of shards that the dataset should be divided into (Default = 1).
+/// \param[in] shard_id The shard ID within num_shards. This argument should be
+///     specified only when num_shards is also specified (Default = 0).
+/// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
+/// \return Shared pointer to the TextFileDataset.
+inline std::shared_ptr<PennTreebankDataset> PennTreebank(const std::string &dataset_dir,int64_t num_samples = 0,
+                                                         ShuffleMode shuffle = ShuffleMode::kGlobal,const std::string &usage = "all",
+                                                         int32_t num_shards = 1,int32_t shard_id = 0,const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<PennTreebankDataset>(StringToChar(dataset_dir), num_samples, shuffle, StringToChar(usage), num_shards,
+                                               shard_id, cache);
 }
 
 
