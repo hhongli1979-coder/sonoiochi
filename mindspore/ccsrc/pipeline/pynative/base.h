@@ -55,12 +55,11 @@ struct OpExecInfo {
   size_t next_input_index = 0;
   std::string op_name;
   std::string op_info;
-  std::string next_op_name = "";
+  std::string next_op_name;
   PrimitivePyPtr py_primitive;
   AbstractBasePtr abstract;
-
-  py::list op_inputs;
-  std::vector<int64_t> inputs_mask;
+  ValuePtrList op_inputs;
+  std::vector<int64_t> op_inputs_mask;
 };
 using OpExecInfoPtr = std::shared_ptr<OpExecInfo>;
 

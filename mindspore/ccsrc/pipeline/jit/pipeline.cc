@@ -890,13 +890,39 @@ void Pipeline::Run(const std::string &phase_s) {
   MS_LOG(INFO) << "End";
 }
 
+void ProcessWeightsArgs(const ResourcePtr &res, VectorRef *const arg_list) {
+  MS_EXCEPTION_IF_NULL(res);
+  auto graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+  // Graph include input params and weight params
+  std::vector<AnfNodePtr> graph_params = graph->parameters();
+  std::size_t graph_params_size = graph_params.size();
+  if ((*arg_list).size() != graph_params_size) {
+    for (std::size_t i = (*arg_list).size(); i < graph_params_size; i++) {
+      MS_EXCEPTION_IF_NULL(graph_params[i]);
+      auto param_ptr = (graph_params[i])->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(param_ptr);
+      if (!param_ptr->has_default()) {
+        MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param";
+      }
+      if (!param_ptr->default_param()->isa<Tensor>()) {
+        MS_LOG(EXCEPTION) << "Parameter[" << param_ptr->ToString()
+                          << "] is not initialized, need to call `.init_data()`";
+      }
+      arg_list->push_back(param_ptr->default_param());
+    }
+  }
+}
+
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list) {
   MS_EXCEPTION_IF_NULL(arg_list);
   std::size_t size = args.size();
   bool arg_list_inited = !arg_list->empty();
+  const auto &ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // Get all params value
   for (std::size_t i = 0; i < size; i++) {
     py::object arg = args[i];
-    auto ms_context = MsContext::GetInstance();
     if (ms_context->backend_policy() == kMsConvert && py::isinstance<py::array>(arg)) {
       MS_LOG(EXCEPTION) << "The " << i << "th arg is numpy array, not tensor.";
     }
@@ -914,28 +940,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
     }
     (*arg_list)[i] = converted;
   }
-
-  MS_EXCEPTION_IF_NULL(res);
-  auto graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<AnfNodePtr> graph_params = graph->parameters();
-  std::size_t graph_params_size = graph_params.size();
-  if ((*arg_list).size() != graph_params_size) {
-    // maybe some default parameter
-    for (std::size_t i = (*arg_list).size(); i < graph_params_size; i++) {
-      MS_EXCEPTION_IF_NULL(graph_params[i]);
-      auto param_ptr = (graph_params[i])->cast<ParameterPtr>();
-      MS_EXCEPTION_IF_NULL(param_ptr);
-      if (!param_ptr->has_default()) {
-        MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param";
-      }
-      if (!param_ptr->default_param()->isa<Tensor>()) {
-        MS_LOG(EXCEPTION) << "Parameter[" << param_ptr->ToString()
-                          << "] is not initialized, need to call `.init_data()`";
-      }
-      arg_list->push_back(param_ptr->default_param());
-    }
-  }
+  ProcessWeightsArgs(res, arg_list);
 }
 
 void ExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list) {

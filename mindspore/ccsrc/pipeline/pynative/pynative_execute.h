@@ -179,18 +179,18 @@ class GradExecutor {
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
   void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
-  AnfNodePtr GetInput(const py::object &obj, bool op_mask);
-  std::string GetCellId(const py::object &obj, const py::args &args);
-  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info, const py::object &ret);
+  AnfNodePtr GetInput(const ValuePtr &obj, bool op_mask);
+  std::string GetCellId(const py::object &cell, const ValuePtrList &args);
+  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info, const ValuePtr &out_value);
   bool need_construct_graph() const { return !cell_stack_.empty() && grad_flag_; }
-  void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const AnfNodePtr &cnode);
-  void DoOpGrad(const OpExecInfoPtr &op_exec_info, const AnfNodePtr &node, const py::object &op_out);
-  void MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &fprop_g, const py::object &out,
-                                const py::args &args, const std::string &graph_phase);
-  void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args,
+  void SaveOutputNodeMap(const std::string &obj_id, const ValuePtr &out_real, const AnfNodePtr &cnode);
+  void DoOpGrad(const OpExecInfoPtr &op_exec_info, const AnfNodePtr &node, const ValuePtr &op_out);
+  void MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &fprop_g, const ValuePtr &out,
+                                const ValuePtrList &args, const std::string &graph_phase);
+  void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const ValuePtrList &args,
                               const OpExecInfoPtr &op_exec_info, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode);
-  void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const py::object &out_real);
+  void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const ValuePtr &out_real);
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   py::object CheckGraph(const py::object &cell, const py::args &args);
   void RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args);
@@ -206,8 +206,8 @@ class GradExecutor {
   bool IsNestedGrad() const;
   void SwitchTopcell();
   size_t GetHighOrderStackSize() const { return high_order_stack_.size(); }
-  void MakeNestedCnode(const py::object &cell, const std::string &cell_id, const py::args &forward_args,
-                       const pipeline::ResourcePtr &resource, const py::object &out);
+  void MakeNestedCnode(const py::object &cell, const std::string &cell_id, const ValuePtrList &forward_args,
+                       const pipeline::ResourcePtr &resource, const ValuePtr &out);
   void PushCellStack(const std::string &cell_id);
   void PopCellStack();
   void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell);
@@ -215,9 +215,9 @@ class GradExecutor {
   // Manage information of top cell.
   FuncGraphPtr GetDfbuilder(const std::string &cell_id = "");
   pipeline::ResourcePtr GetResource(const std::string &cell_id = "");
-  void HandleInputArgsForTopCell(const py::args &args, bool is_bprop_top);
-  void InitResourceAndDfBuilder(const std::string &cell_id, const py::args &args);
-  void MakeNewTopGraph(const string &cell_id, const py::args &args, bool is_topest);
+  void HandleInputArgsForTopCell(const ValuePtrList &args, bool is_bprop_top);
+  void InitResourceAndDfBuilder(const std::string &cell_id, const ValuePtrList &args);
+  void MakeNewTopGraph(const string &cell_id, const ValuePtrList &args, bool is_topest);
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled);
   // Manage resource when run grad process.
   bool IsBpropGraph(const std::string &cell_id);
@@ -225,22 +225,22 @@ class GradExecutor {
   void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
   void NewGraphInner(py::object *ret, const py::object &cell, const py::args &args);
   void EndGraphInner(py::object *ret, const py::object &cell, const py::object &out, const py::args &args);
-  void DoGradForCustomBprop(const py::object &cell, const py::object &out, const py::args &args);
-  std::string GetGradCellId(bool has_sens, const py::object &cell, const py::args &args,
-                            py::args *forward_args = nullptr);
+  void DoGradForCustomBprop(const py::object &cell, const ValuePtr &out, const ValuePtrList &args);
+  std::string GetGradCellId(bool has_sens, const py::object &cell, const ValuePtrList &args,
+                            ValuePtrList *forward_args = nullptr);
   void GradNetInner(py::object *ret, const prim::GradOperationPtr &grad, const py::object &cell,
                     const py::object &weights, const py::args &args);
   FuncGraphPtr GetBpropGraph(const prim::GradOperationPtr &grad, const py::object &cell,
-                             const std::vector<AnfNodePtr> &weights, size_t arg_size, const py::args &args);
+                             const std::vector<AnfNodePtr> &weights, size_t arg_size, const ValuePtrList &args);
   std::vector<AnfNodePtr> GetWeightsArgs(const py::object &weights, const FuncGraphPtr &df_builder);
-  abstract::AbstractBasePtrList GetArgsSpec(const py::args &args, const FuncGraphPtr &bprop_graph);
+  abstract::AbstractBasePtrList GetArgsSpec(const ValuePtrList &args, const FuncGraphPtr &bprop_graph);
   // Manage resource for construct forward graph.
   std::string &graph_phase() { return graph_phase_; }
-  AnfNodePtr GetObjNode(const py::object &obj, const std::string &obj_id);
-  AnfNodePtr MakeValueNode(const py::object &obj, const std::string &obj_id);
-  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &id, const AnfNodePtr &node,
+  AnfNodePtr GetObjNode(const ValuePtr &obj, const std::string &obj_id);
+  AnfNodePtr MakeValueNode(const ValuePtr &obj, const std::string &obj_id);
+  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &args, const AnfNodePtr &node,
                                       const std::vector<int64_t> &index_sequence, bool is_param = false);
-  void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &args, const AnfNodePtr &node,
+  void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &args, const AnfNodePtr &node,
                                   bool is_param = false);
   void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param) {
     top_cell()->graph_info_map()[g]->params[id] = param;
@@ -253,7 +253,7 @@ class GradExecutor {
                                 const std::vector<int64_t> &index) {
     top_cell()->graph_info_map()[g]->node_map[id] = std::make_pair(node, index);
   }
-  void CreateMakeTupleNodeForMultiOut(const FuncGraphPtr &curr_g, const py::object &out, const std::string &out_id);
+  void CreateMakeTupleNodeForMultiOut(const FuncGraphPtr &curr_g, const ValuePtr &out, const std::string &out_id);
 
  private:
   bool grad_flag_{false};
@@ -304,12 +304,12 @@ class ForwardExecutor {
  private:
   GradExecutorPtr grad() const;
   MsBackendPolicy InitEnv(const OpExecInfoPtr &op_exec_info);
-  py::tuple RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_exec_info);
+  ValueTuplePtr RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_exec_info);
   void RunMixedPrecisionCastOp(const OpExecInfoPtr &op_exec_info, py::object *ret);
-  py::object RunOpInVM(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *status);
-  py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *status);
-  py::object RunOpWithBackendPolicy(MsBackendPolicy backend_policy, const OpExecInfoPtr &op_exec_info,
-                                    PynativeStatusCode *status);
+  ValueTuplePtr RunOpInVM(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *status);
+  ValueTuplePtr RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *status);
+  ValueTuplePtr RunOpWithBackendPolicy(MsBackendPolicy backend_policy, const OpExecInfoPtr &op_exec_info,
+                                       PynativeStatusCode *status);
   void GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info, abstract::AbstractBasePtrList *args_spec_list);
   void GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info, const abstract::AbstractBasePtrList &args_spec_list,
                            bool *prim_cache_hit);
@@ -319,10 +319,9 @@ class ForwardExecutor {
   void SetCastForInputs(const OpExecInfoPtr &op_exec_info);
   void SetParameterMixPrecisionCast(const OpExecInfoPtr &op_exec_info);
   void SetImplicitCast(const OpExecInfoPtr &op_exec_info);
-  py::object DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, const std::string &op_name, size_t index);
-  py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple, const std::string &op_name,
-                                          size_t index);
-  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
+  ValuePtr DoParamMixPrecisionCast(bool *is_cast, const ValuePtr &obj, const std::string &op_name, size_t index);
+  ValuePtr DoParamMixPrecisionCastTuple(bool *is_cast, const ValuePtr &tuple, const std::string &op_name, size_t index);
+  ValuePtr DoAutoCast(const ValuePtr &arg, const TypeId &type_id, const std::string &op_name, size_t index);
   void DoSignatrueCast(const PrimitivePyPtr &prim, const std::map<SignatureEnumDType, TypeId> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
 
