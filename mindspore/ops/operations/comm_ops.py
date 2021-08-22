@@ -298,6 +298,7 @@ class _MicroStepAllGather(PrimitiveWithInfer):
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 1)
+        self.add_prim_attr('do_mirror', False)
         self.mean_flag = mean_flag
 
     def infer_shape(self, x_shape, z_shape):
@@ -830,13 +831,16 @@ virtual_dataset = _VirtualDataset()
 class _VirtualAssignAdd(PrimitiveWithInfer):
     """
     Auto parallel virtual operator. Do nothing in forward, do AssignAdd in backward. It is only for
-    internal use of parallel modules and cannot be called by users.
+    internal use of parallel modules and cannot be called by users. If passed a group, then a reduce scatter
+    will be inserted at the backward.
 
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, group=None, fusion=None):
         """Initialize _VirtualAssignAdd."""
+        self.group = group
+        self.fusion = fusion
 
     def infer_shape(self, x_shape, y_shape):
         return x_shape

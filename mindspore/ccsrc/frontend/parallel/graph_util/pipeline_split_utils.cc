@@ -108,6 +108,22 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   cnode->AddPrimalAttr(STRATEGY, strategy);
 }
 
+CNodePtr find_node_with_micro_size(const AnfNodePtr &node_user, const FuncGraphManagerPtr &manager) {
+  // Recursively find micro tags, this may takes much more time if layers are too much
+  auto node_users_map = manager->node_users();
+  auto users = node_users_map[node_user];
+  for (auto &temp_user : users) {
+    auto cnode = temp_user.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (!cnode->HasPrimalAttr(MICRO)) {
+      return find_node_with_micro_size(temp_user.first, manager);
+    } else {
+      return cnode;
+    }
+  }
+  return nullptr;
+}
+
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter) {
   auto cnode = node_user.first->cast<CNodePtr>();
@@ -116,6 +132,7 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   }
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
+  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && enable_parallel_optimizer) {
     return;
   }
@@ -124,7 +141,29 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
     MS_LOG(WARNING) << cnode->DebugString() << " can not insert _VirtualAssignAdd.";
     return;
   }
-  OperatorAttrs attrs;
+  auto param_ptr = accu_parameter->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param_ptr);
+  // If grad_accumulation_shard is ture, a ReduceScatter will be inserted at each micro step,
+  // So the fusion id should be different for each micro step
+  // otherwise they will be fused into the one ReduceScatter alone micro_steps.
+  // if grad_accumulation_shard is false, we pass an empty group, so no ReduceScatter will be inserted
+  ValuePtr args1 = nullptr;
+  ValuePtr args2 = nullptr;
+  ValuePtr micro = nullptr;
+  int64_t step = 0;
+  if (grad_accumulation_shard) {
+    MS_LOG(INFO) << "Start to find the micro_step for parameter " << param_ptr->name();
+    auto cnode_with_micro_size = find_node_with_micro_size(cnode, manager);
+    if (cnode_with_micro_size && cnode_with_micro_size->HasPrimalAttr(MICRO)) {
+      micro = cnode_with_micro_size->GetPrimalAttr(MICRO);
+      step = GetValue<int64_t>(micro);
+    }
+  }
+  args1 = MakeValue(param_ptr->user_data<TensorLayout>()->opt_shard_group());
+  args2 = MakeValue(param_ptr->param_info()->comm_fusion() + step * PIPELINE_FUSTION_OFFSET);
+  Attr group = std::make_pair("group", args1);
+  Attr fusion = std::make_pair("fusion", args2);
+  OperatorAttrs attrs = {group, fusion};
   auto py_instance = CreatOpInstance(attrs, VIRTUAL_ASSIGN_ADD, VIRTUAL_ASSIGN_ADD);
   auto value_node = NewValueNode(py_instance);
   std::vector<AnfNodePtr> virtual_node_input = {value_node, cnode->input(IntToSize(node_user.second)), accu_parameter};

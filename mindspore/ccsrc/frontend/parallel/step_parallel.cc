@@ -132,6 +132,7 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
 
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
 
   if (grad_accumulation_step > 1 || split_stage_num > 1) {
     auto parameters = root->parameters();
@@ -189,7 +190,8 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
   SetCommunicationOpGroupLabel(new_node_input);
   // gradient accumulation
   if (grad_accumulation_step > 1) {
-    SetMiniStepOpDoMirrorLabel(new_node_input, root->has_flag(ACCUMULATION));
+    bool do_mirror = root->has_flag(ACCUMULATION) && !grad_accumulation_shard;
+    SetMiniStepOpDoMirrorLabel(new_node_input, do_mirror);
   }
   return new_node_input;
 }
@@ -1510,6 +1512,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
                               const AnfNodePtr &node, const std::string &op_name, bool is_shared_param) {
   MS_EXCEPTION_IF_NULL(res.first);
   MS_EXCEPTION_IF_NULL(node);
+  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
   auto cnode = res.first->cast<CNodePtr>();
   auto graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -1541,6 +1544,11 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   AddCommOpFusionType(allgather, node);
   // add gradients mean
   AddCommOpMeanFlag(allgather);
+  if (op_name == MICRO_STEP_ALL_GATHER) {
+    // When grad_accumulation_shard is enabled, the ReduceScatter is inserted at each micro step
+    // so no need to do backward for the micro_step_allgather
+    AddCommOpMirrorFlag(allgather, !grad_accumulation_shard);
+  }
 }
 
 static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &parameter,
