@@ -74,8 +74,8 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
-   --layerCheckSum=true \
-   --timeProfiling=true \
+   --layerCheckSum=false \
+   --timeProfiling=false \
    --numThreads=${threads} \
    --inferenceFile=${inference} \
    --lossName=${loss_name}
@@ -85,14 +85,10 @@ platform="arm"
 enableFp16="false"
 save_inference=0
 inference=""
-loss_name="StridedSlice-op2294,StridedSlice-op2258,StridedSlice-op2222"  # yolo real data, with batchNorm
-# loss_name="StridedSlice-op573,StridedSlice-op537,StridedSlice-op501" # yolo real data, without batchNorm
-loss_name="StridedSlice-op1007,StridedSlice-op971,StridedSlice-op935" # yolo real data, with batchNorm docker 210712
-# loss_name="StridedSlice-op585,StridedSlice-op549,StridedSlice-op513" # yolo real data, without batchNorm docker 210712
-# loss_name="StridedSlice-op350" 
-loss_name="StridedSlice-op928,StridedSlice-op892,StridedSlice-op856"
-# loss_name="StridedSlice-op927,StridedSlice-op891,StridedSlice-op855" # Adam
-loss_name=""
+
+loss_name="StridedSlice-op575"  #StridedSlice-op607
+# loss_name="StridedSlice-op788,StridedSlice-op860,StridedSlice-op824"
+# loss_name=""
 model_name_suffix="train"
 while getopts "fhi:t:pdve:m:Fob" opt; do
     case ${opt} in

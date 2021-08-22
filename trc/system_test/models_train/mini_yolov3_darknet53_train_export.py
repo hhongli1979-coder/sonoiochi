@@ -28,7 +28,8 @@ n = YOLOV3DarkNet53(is_training=True)
 # image=M.Tensor(np.random.normal(0., 1., (3,3,416,416)), M.float32)
 # image = M.Tensor(np.random.randn(3,3,416, 416), mstype.float32)
 # image = M.Tensor(np.ones((3,3,416, 416), np.float32))
-ds, data_size = create_yolo_dataset(image_dir="/home/nizzan/work/datasets/coco2014/train2014", anno_path="/home/nizzan/work/datasets/coco2014/annotations/instances_train2014.json", is_training=True,
+
+ds, data_size = create_yolo_dataset(image_dir="/opt/share/dataset/coco2014/train2014", anno_path="/opt/share/dataset/coco2014/annotations/instances_train2014.json", is_training=True,
                                         batch_size=3, max_epoch=320,
                                         device_num=1, rank=0, config=config)
 
@@ -66,6 +67,7 @@ for i, data in enumerate(data_loader):
         # batch_gt_box2 = M.Tensor.from_numpy(data['gt_box3'])
         print("batch_y_true_0.shape:", batch_y_true_0.shape)
         print("batch_gt_box0: ", batch_gt_box0.shape)
+        break
 
 net = YoloWithLossCell(n)
 # print("after YoloWithLossCell")
@@ -119,8 +121,8 @@ print("y2[3]\n",y2[3].shape, y2[3].size)
 if True:
     name = "../train_io/mini_yolov3_darknet53"
     # saveT(y_true_1, name + "_input1.bin")
-    saveT(batch_y_true_0, name + "_input2.bin")
-    saveT(image, name + "_input1.bin")
+    saveT(batch_y_true_0, name + "_input1.bin")
+    saveT(image, name + "_input2.bin")
     # saveT(gt_box1, name + "_input3.bin")
     saveT(batch_gt_box0, name + "_input3.bin")
 
