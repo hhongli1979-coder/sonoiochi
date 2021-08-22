@@ -104,6 +104,10 @@ AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const A
 }
 
 AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CNodePtr &depend) {
+  // If the depend node only be used by update_state, do not eliminate
+  if (OnlyUsedByOneNode(depend, update_state)) {
+    return nullptr;
+  }
   auto input_monad = depend->inputs().back();
   if (!HasAbstractMonad(input_monad)) {
     // Skip if Depend attach input is not a monad.
