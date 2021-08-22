@@ -41,6 +41,8 @@ import weakref
 import platform
 import psutil
 import numpy as np
+import scipy.io as sio 
+import mindspore.common.dtype as mstype
 
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
@@ -60,7 +62,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
     check_celebadataset, check_minddataset,check_cmu_arctic_dataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
     check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
-    check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
+    check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, check_svhn_dataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
@@ -5679,3 +5681,118 @@ class PaddedDataset(GeneratorDataset):
         super().__init__(dataset, column_names=dataset.column_names, num_shards=None, shard_id=None, shuffle=False)
         self._dataset_size = len(dataset.padded_samples)
         self.padded_samples = padded_samples
+
+class _SVHNDataset:
+    """
+        Load SVHN Dataset
+    """
+    def __init__(self, dataset_dir, usage):
+        self.dataset_dir = dataset_dir
+        self.usage = usage
+        
+        if usage == "all":
+            flag = 0
+            for filename in ["train_32x32.mat", "test_32x32.mat", "extra_32x32.mat"]:
+                mat_data = sio.loadmat(os.path.join(dataset_dir, filename))
+
+                current_data = np.transpose(mat_data['X'], [3,0,1,2])
+                current_label = mat_data['y'].astype(np.int64).squeeze()
+                np.place(current_label, current_label == 10, 0)
+                
+                if flag == 0:
+                    flag = 1  
+                    self.data = current_data
+                    self.labels = current_label
+                else:
+                    self.data = np.concatenate((self.data, current_data))
+                    self.labels = np.concatenate((self.labels, current_label))
+            return
+        if usage == "train":
+            filename = "train_32x32.mat"
+        elif usage == "test":
+            filename = "test_32x32.mat"
+        else: # usage == "extra"   
+            filename = "extra_32x32.mat"
+            
+        # reading(loading) mat file as array
+        mat_data = sio.loadmat(os.path.join(dataset_dir, filename))
+
+        self.data = np.transpose(mat_data['X'], [3,0,1,2])
+
+        self.labels = mat_data['y'].astype(np.int64).squeeze()
+        np.place(self.labels, self.labels == 10, 0)
+
+    def __getitem__(self, index):
+        image, label = self.data[index], self.labels[index]
+        return (image, label)
+
+    def __len__(self) -> int:
+        return len(self.data)
+        
+class SVHNDataset(GeneratorDataset):
+    """
+    Creates a dataset with given data slices, mainly for loading Python data into dataset.
+
+    This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
+    below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter 'sampler'
+         - Parameter 'shuffle'
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str): one of 'train', 'test' or 'extra' (default='train').
+        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all images).
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
+            (default=None, expected order behavior shown in the table).
+        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
+            input is required (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            Random accessible input is required. When this argument is specified, 'num_samples' reflects the max
+            sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
+            when num_shards is also specified. Random accessible input is required.
+
+    Examples:
+        >>> svhn_dataset_dir = "/path/to/svhn_dataset_directory"
+        >>> dataset = ds.SVHNDataset(dataset_dir=svhn_dataset_dir,
+        >>>                                usage="train")
+    """
+
+    @check_svhn_dataset
+    def __init__(self, dataset_dir, usage="train", num_samples=None, num_parallel_workers=1, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None):
+        dataset = _SVHNDataset(dataset_dir, usage)
+
+        schema = Schema()
+        schema.add_column(name='image', de_type=mstype.uint8)
+        schema.add_column(name='label', de_type=mstype.int64)
+
+        super().__init__(dataset, column_names=None, column_types=None, schema=schema, num_samples=num_samples,
+                         num_parallel_workers=num_parallel_workers, shuffle=shuffle, sampler=sampler,
+                         num_shards=num_shards, shard_id=shard_id)
+

@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1324,7 +1324,6 @@ def check_numpyslicesdataset(method):
 
     return new_method
 
-
 def check_paddeddataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(PaddedDataset)."""
 
@@ -1341,9 +1340,40 @@ def check_paddeddataset(method):
 
     return new_method
 
+def check_svhn_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(SVHNDataset)."""
+    
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+        dataset_dir = param_dict.get('dataset_dir')
+        if not dataset_dir:
+            raise ValueError("dataset_dir cannot be empty.")
+        check_dir(dataset_dir)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        check_file(os.path.join(dataset_dir, "train_32x32.mat"))
+        check_file(os.path.join(dataset_dir, "test_32x32.mat"))
+        check_file(os.path.join(dataset_dir, "extra_32x32.mat"))
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "extra", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
 
 def check_cache_option(cache):
     """Sanity check for cache parameter"""
+    
     if cache is not None:
         type_check(cache, (cache_client.DatasetCache,), "cache")
 
@@ -1362,3 +1392,4 @@ def check_to_device_send(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
