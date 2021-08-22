@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,19 +20,16 @@
 #include <fstream>
 #include <future>
 #include <iostream>
+#include <limits>
 #include <mutex>
-#include <memory>
 #include <sstream>
 #include <stdexcept>
-#include <string>
-#include <unordered_set>
-#include <unordered_map>
-#include <utility>
 #include <tuple>
-#include <limits>
+#include <unordered_set>
+#include <utility>
 
-#include "minddata/dataset/text/vectorsop.h"
 #include "debug/common.h"
+#include "minddata/dataset/text/vectorsop.h"
 
 namespace mindspore {
 namespace dataset {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-#include <vector>
-
 #include "minddata/dataset/text/vectors.h"
 
 namespace mindspore {
@@ -26,7 +24,7 @@ Vectors::Vectors(const std::string &file_path, std::shared_ptr<mindspore::MSTens
     Tensor::CreateFromMSTensor(*unknown_ms, &unknown_init);
   }
   try {
-    if (max_vectors <= 0) throw "Division by zero condition!";
+    if (max_vectors <= 0) throw "The value of max_Vectors cannot be less than zero";
     VectorsOp::BuildFromFile(&(this->vectorsop), file_path, unknown_init, max_vectors);
   } catch (const char *msg) {
     std::cerr << msg << std::endl;
