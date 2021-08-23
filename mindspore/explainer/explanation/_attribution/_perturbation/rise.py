@@ -22,7 +22,7 @@ from mindspore.train._utils import check_value_type
 
 from .perturbation import PerturbationAttribution
 from .... import _operators as op
-from ...._utils import resize
+from ...._utils import DeprecatedError, resize
 
 
 class RISE(PerturbationAttribution):
@@ -38,6 +38,9 @@ class RISE(PerturbationAttribution):
         attribution = \sum_{i}f_c(I\odot M_i)  M_i
 
     For more details, please refer to the original paper via: `RISE <https://arxiv.org/abs/1806.07421>`_.
+
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
 
     Args:
         network (Cell): The black-box model to be explained.
@@ -60,6 +63,7 @@ class RISE(PerturbationAttribution):
         of shape (N, 1, H, w), saliency maps.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument or input type problem.
         ValueError: Be raised for any input value problem.
 
@@ -105,6 +109,7 @@ class RISE(PerturbationAttribution):
         self._perturbation_mode = 'constant'  # setting the perturbed pixels to a constant value
         self._base_value = 0  # setting the perturbed pixels to this constant value
         self._num_classes = None  # placeholder of self._num_classes just for future assignment in other methods
+        raise DeprecatedError()
 
     def _generate_masks(self, data, batch_size):
         """Generate a batch of binary masks for data."""

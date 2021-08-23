@@ -13,3 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Counterfactual modules."""
+
+from ..._utils import DeprecatedError
+
+raise DeprecatedError()

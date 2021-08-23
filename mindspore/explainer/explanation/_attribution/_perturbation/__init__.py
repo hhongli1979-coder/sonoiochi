@@ -13,3 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ Perturbation-based _attribution explainer. """
+
+from ...._utils import DeprecatedError
+
+raise DeprecatedError()

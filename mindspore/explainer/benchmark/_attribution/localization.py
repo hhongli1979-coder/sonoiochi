@@ -18,7 +18,7 @@ import numpy as np
 from mindspore.train._utils import check_value_type
 from .metric import LabelSensitiveMetric
 from ..._operators import maximum, reshape, Tensor
-from ..._utils import format_tensor_to_ndarray
+from ..._utils import DeprecatedError, format_tensor_to_ndarray
 
 
 def _get_max_position(saliency):
@@ -53,12 +53,16 @@ class Localization(LabelSensitiveMetric):
     of the bounding box and the salient region over the area of the salient region. The salient region is defined as
     the region whose value exceeds :math:`\theta * \max{saliency}`.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
     Args:
         num_labels (int): Number of classes in the dataset.
         metric (str, optional): Specific metric to calculate localization capability.
             Options: "PointingGame", "IoSR". Default: "PointingGame".
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument type problem.
 
     Supported Platforms:
@@ -80,6 +84,7 @@ class Localization(LabelSensitiveMetric):
             self._metric_arg = 15
         else:
             self._metric_arg = 0.5
+        raise DeprecatedError()
 
     @staticmethod
     def _verify_metrics(metric):

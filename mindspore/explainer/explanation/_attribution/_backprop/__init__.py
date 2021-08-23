@@ -13,3 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Backprop-base _attribution explainer."""
+
+from ...._utils import DeprecatedError
+
+raise DeprecatedError()

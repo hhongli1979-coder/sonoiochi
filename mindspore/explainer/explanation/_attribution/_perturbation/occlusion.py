@@ -23,7 +23,7 @@ import mindspore.nn as nn
 from .ablation import Ablation
 from .perturbation import PerturbationAttribution
 from .replacement import Constant
-from ...._utils import abs_max
+from ...._utils import abs_max, DeprecatedError
 
 
 def _generate_patches(array, window_size: Tuple, strides: Tuple):
@@ -49,6 +49,9 @@ class Occlusion(PerturbationAttribution):
 
     For more details, please refer to the original paper via: `<https://arxiv.org/abs/1311.2901>`_.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
     Args:
         network (Cell): The black-box model to be explained.
         activation_fn (Cell): The activation layer that transforms logits to prediction probabilities. For
@@ -68,6 +71,7 @@ class Occlusion(PerturbationAttribution):
         Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`, saliency maps.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument or input type problem.
         ValueError: Be raised for any input value problem.
 
@@ -100,6 +104,7 @@ class Occlusion(PerturbationAttribution):
         self._aggregation_fn = abs_max
         self._get_replacement = Constant(base_value=0.0)
         self._num_sample_per_dim = 32  # specify the number of perturbations each dimension.
+        raise DeprecatedError()
 
     def __call__(self, inputs, targets):
         """Call function for 'Occlusion'."""

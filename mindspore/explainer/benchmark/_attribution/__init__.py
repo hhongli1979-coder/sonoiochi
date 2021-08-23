@@ -13,3 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Predefined XAI metrics"""
+
+from ..._utils import DeprecatedError
+
+raise DeprecatedError()

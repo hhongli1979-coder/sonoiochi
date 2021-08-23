@@ -15,6 +15,7 @@
 """Utils for MindExplain"""
 
 __all__ = [
+    'DeprecatedError',
     'ForwardProbe',
     'abs_max',
     'calc_auc',
@@ -41,6 +42,13 @@ import mindspore.ops.operations as op
 _Array = np.ndarray
 _Module = nn.Cell
 _Tensor = ms.Tensor
+
+
+class DeprecatedError(RuntimeError):
+    def __init__(self):
+        message = f"mindspore.explainer is deprecated, " \
+                  f"please use MindSpore XAI instead: https://gitee.com/mindspore/xai ."
+        super().__init__(message)
 
 
 def abs_max(gradients):

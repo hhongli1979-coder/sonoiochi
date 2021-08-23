@@ -16,7 +16,7 @@
 """GradCAM."""
 
 from mindspore.ops import operations as op
-from mindspore.explainer._utils import ForwardProbe, retrieve_layer, unify_inputs, unify_targets
+from mindspore.explainer._utils import DeprecatedError, ForwardProbe, retrieve_layer, unify_inputs, unify_targets
 
 from .backprop_utils import get_bp_weights, GradNet
 from .intermediate_layer import IntermediateLayerAttribution
@@ -53,6 +53,9 @@ class GradCAM(IntermediateLayerAttribution):
     For more details, please refer to the original paper: `GradCAM <https://openaccess.thecvf.com/content_ICCV_2017/
     papers/Selvaraju_Grad-CAM_Visual_Explanations_ICCV_2017_paper.pdf>`_.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
     Note:
         The parsed `network` will be set to eval mode through `network.set_grad(False)` and `network.set_train(False)`.
         If you want to train the `network` afterwards, please reset it back to training mode through the opposite
@@ -73,6 +76,7 @@ class GradCAM(IntermediateLayerAttribution):
         Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`, saliency maps.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument or input type problem.
         ValueError: Be raised for any input value problem.
 
@@ -107,6 +111,7 @@ class GradCAM(IntermediateLayerAttribution):
         self._intermediate_grad = None
         self._aggregation_fn = _gradcam_aggregation
         self._resize_mode = 'bilinear'
+        raise DeprecatedError()
 
     def _hook_cell(self):
         if self._saliency_cell:
