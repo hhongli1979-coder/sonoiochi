@@ -19,7 +19,7 @@ import numpy as np
 from mindspore.explainer.explanation import RISE
 from .metric import LabelAgnosticMetric
 from ... import _operators as ops
-from ..._utils import calc_correlation
+from ..._utils import calc_correlation, DeprecatedError
 
 
 class ClassSensitivity(LabelAgnosticMetric):
@@ -32,9 +32,19 @@ class ClassSensitivity(LabelAgnosticMetric):
     better class sensitivity will receive lower correlation score. To make the evaluation results intuitive, the
     returned score will take negative on correlation and normalize.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
+    Raises:
+        DeprecatedError: Be raised due to deprecation.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
     """
+
+    def __init__(self):
+        super().__init__()
+        raise DeprecatedError()
 
     def evaluate(self, explainer, inputs):
         """

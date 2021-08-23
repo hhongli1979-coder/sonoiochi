@@ -17,7 +17,7 @@ from copy import deepcopy
 
 from mindspore.train._utils import check_value_type
 from mindspore.explainer._operators import Tensor
-from mindspore.explainer._utils import abs_max, unify_inputs, unify_targets
+from mindspore.explainer._utils import abs_max, DeprecatedError, unify_inputs, unify_targets
 
 from .. import Attribution
 from .backprop_utils import get_bp_weights, GradNet
@@ -33,6 +33,9 @@ class Gradient(Attribution):
     .. math::
 
         attribution = \frac{\partial{y}}{\partial{x}}
+
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
 
     Note:
         The parsed `network` will be set to eval mode through `network.set_grad(False)` and `network.set_train(False)`.
@@ -51,6 +54,7 @@ class Gradient(Attribution):
         Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`, saliency maps.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument type problem.
         ValueError: Be raised for any input value problem.
 
@@ -81,6 +85,7 @@ class Gradient(Attribution):
         self._backward_model.set_grad(False)
         self._grad_net = GradNet(self._backward_model)
         self._aggregation_fn = abs_max
+        raise DeprecatedError()
 
     def __call__(self, inputs, targets):
         """Call function for `Gradient`."""
