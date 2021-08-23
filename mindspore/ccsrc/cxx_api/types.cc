@@ -380,6 +380,8 @@ std::vector<QuantParam> MSTensor::QuantParams() const { MS_LOG_EXCEPTION << "Inv
 
 void MSTensor::SetQuantParams(std::vector<QuantParam>) { MS_LOG_EXCEPTION << "Invalid implement."; }
 
+void MSTensor::FreeData() { MS_LOG_EXCEPTION << "Invalid implement."; }
+
 Buffer::Buffer() : impl_(std::make_shared<Impl>()) {}
 Buffer::Buffer(const void *data, size_t data_len) : impl_(std::make_shared<Impl>(data, data_len)) {}
 Buffer::~Buffer() = default;

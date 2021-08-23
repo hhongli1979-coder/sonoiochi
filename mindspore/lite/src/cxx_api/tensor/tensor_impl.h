@@ -248,6 +248,8 @@ class MSTensor::Impl {
 
   void set_from_session(bool from_session) { from_session_ = from_session; }
 
+  void FreeData();
+
  private:
   tensor::MSTensor *lite_tensor_ = nullptr;
   std::string tensor_name_ = "";

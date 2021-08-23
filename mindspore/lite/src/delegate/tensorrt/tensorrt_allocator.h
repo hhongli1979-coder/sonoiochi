@@ -24,8 +24,9 @@
 
 namespace mindspore::lite {
 struct CudaTensorParam {
-  void *data;
-  bool isValidMem;
+  void *data = nullptr;
+  bool isValidMem = false;
+  size_t size = 0;
 };
 class TensorRTAllocator {
  public:
@@ -34,6 +35,8 @@ class TensorRTAllocator {
   ~TensorRTAllocator() = default;
 
   void *MallocDeviceMem(const mindspore::MSTensor &host_tensor, size_t size);
+
+  void *MallocDeviceMem(const std::string &name, size_t size, DataType data_type);
 
   void *GetDevicePtr(const std::string &tensor_name);
 

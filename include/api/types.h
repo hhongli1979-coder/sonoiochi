@@ -199,6 +199,10 @@ class MS_API MSTensor {
   void SetData(void *data);
   std::vector<QuantParam> QuantParams() const;
   void SetQuantParams(std::vector<QuantParam> quant_args);
+
+  /// \brief Free data in MSTensor. Only valid for Lite.
+  void FreeData();
+
   const std::shared_ptr<Impl> impl() const { return impl_; }
 
  private:
