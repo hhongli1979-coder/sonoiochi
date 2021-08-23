@@ -50,7 +50,8 @@ void SplitCPUKernel<T>::LaunchSplit(T *input, T **output, size_t size) {
   param.num_split_ = output_num_;
   param.split_dim_ = axis_;
   param.strides_[input_shape_.size() - 1] = 1;
-  for (int i = input_shape_.size() - 2; i >= 0; i--) {
+  const size_t drop_dim = 1;
+  for (int i = input_shape_.size() - 1 - drop_dim; i >= 0; i--) {
     param.strides_[i] = param.strides_[i + 1] * input_shape_[i + 1];
   }
   auto split_sizes = std::make_unique<int[]>(param.num_split_);
