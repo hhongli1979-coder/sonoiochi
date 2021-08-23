@@ -105,6 +105,75 @@ void ConvOutNc8hw8Fp16(const float16_t *input_data, float16_t *packed_input, con
   }
 }
 
+void Conv1x1OutNc8hw8Fp16(const float16_t *input, float16_t *pack_input, const float16_t *weight, const float16_t *bias,
+                          float16_t *output, int task_id, bool slice_input, const MatMulParameter *param) {
+#ifdef ENABLE_ARM64
+  const int tile_n = 16;
+#else
+  const int tile_n = 12;
+#endif
+  int input_block = UP_DIV(param->row_, tile_n);
+  int weight_block = UP_DIV(param->col_, C8NUM);
+  int input_start_block = 0;
+  int input_end_block = input_block;
+  int weight_start_block = 0;
+  int weight_end_block = weight_block;
+
+  if (slice_input) {
+    int block_per_thread = UP_DIV(input_block, param->op_parameter_.thread_num_);
+    input_start_block = block_per_thread * task_id;
+    input_end_block = MSMIN(input_start_block + block_per_thread, input_block);
+    input += input_start_block * tile_n * param->deep_;
+    pack_input += input_start_block * tile_n * param->deep_;
+
+    int cur_row_cnt = MSMIN(block_per_thread * tile_n, param->row_ - input_start_block * tile_n);
+#ifdef ENABLE_ARM64
+    RowMajor2Col16MajorFp16Opt(input, pack_input, cur_row_cnt, param->deep_);
+#else
+    RowMajor2Col12MajorFp16Opt(input, pack_input, cur_row_cnt, param->deep_);
+#endif
+  } else {
+    int block_per_thread = UP_DIV(weight_block, param->op_parameter_.thread_num_);
+    weight_start_block = block_per_thread * task_id;
+    weight_end_block = MSMIN(weight_start_block + block_per_thread, weight_block);
+    weight += weight_start_block * C8NUM * param->deep_;
+    bias += weight_start_block * C8NUM;
+  }
+  if (input_start_block >= input_end_block || weight_start_block >= weight_end_block) {
+    return;
+  }
+
+  for (int i = input_start_block; i < input_end_block; i++) {
+    int real_in_row = (i != input_block - 1) ? tile_n : param->row_ - i * tile_n;
+    for (int j = weight_start_block; j < weight_end_block; j++) {
+      int real_weight_row = (j != weight_block - 1) ? C8NUM : param->col_ - j * C8NUM;
+      int weight_offset = j * C8NUM * param->deep_;
+      int bias_offset = j * real_weight_row;
+      int out_offset = j * param->row_ * C8NUM + i * tile_n * real_weight_row;
+
+      if (i == 0 && j == 0) {
+        printf("  input first 512: ");
+        for (int k = 0; k < 512; k++) {
+          printf("%f ", ((float16_t *)pack_input)[k]);
+        }
+        printf("\n  weight first 256: ");
+        for (int k = 0; k < 256; k++) {
+          printf("%f ", ((float16_t *)weight)[k]);
+        }
+        printf("\n  bias first 8: ");
+        for (int k = 0; k < 8; k++) {
+          printf("%f ", ((float16_t *)bias)[k]);
+        }
+        printf("\n");
+      }
+
+      MatMulFp16(pack_input, weight + weight_offset, output + out_offset, bias + bias_offset, param->act_type_,
+                 param->deep_, real_in_row, real_weight_row, real_weight_row, OutType_Nhwc);
+    }
+    pack_input += real_in_row * param->deep_;
+  }
+}
+
 // fp16 convolution winograd
 void ConvWinogardFp16(const float16_t *input_data, const float16_t *trans_weight, const float16_t *bias_data,
                       float16_t *output_data, TmpBufferAddressFp16 *buffer_list, int task_id,

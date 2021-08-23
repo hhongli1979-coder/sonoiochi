@@ -141,7 +141,7 @@ bool Nc4hw4PassValid(const InnerContext *context, std::vector<kernel::LiteKernel
       }
     }
   }
-  return false;
+  return true;
 }
 
 void Nc4hw4PassAct(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *tensors) {
