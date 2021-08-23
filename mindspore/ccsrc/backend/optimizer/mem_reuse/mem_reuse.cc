@@ -404,6 +404,7 @@ void MemReuseUtil::SetRefNodeOutputRefCount() {
       MS_EXCEPTION_IF_NULL(origin_pair.first);
       if (origin_pair.first->isa<CNode>()) {
         auto cnode = origin_pair.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
         auto origin_ptr = GetRef(cnode, origin_pair.second);
         if (origin_ptr == nullptr) {
           continue;

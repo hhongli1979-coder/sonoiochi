@@ -1447,7 +1447,7 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
       const auto &output_pair = GetPrevNodeOutput(kernel, i);
       if (graph->IsInRefOutputMap(output_pair)) {
         const auto &ref_origin_pair = graph->GetRefCorrespondOutput(output_pair);
-        device_address = GetMutableOutputAddr(ref_origin_pair.first, ref_origin_pair.second);
+        device_address = GetMutableOutputAddr(ref_origin_pair.first, ref_origin_pair.second, false);
         device_address->set_status(DeviceAddressStatus::kInDevice);
         device_address->set_ptr(nullptr);
       }
@@ -1463,6 +1463,15 @@ void AscendKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kern
       mem_manager_->FreeMemFromMemPool(device_address);
     }
   }
+}
+
+DeviceAddressPtr AscendKernelRuntime::GetRealOutputDeviceAddress(const KernelGraphPtr &graph,
+                                                                 const KernelWithIndex kernel_index) {
+  if (!graph->IsInRefOutputMap(kernel_index)) {
+    return GetMutableOutputAddr(kernel_index.first, kernel_index.second, false);
+  }
+  const auto &ref_origin_pair = graph->GetRefCorrespondOutput(kernel_index);
+  return GetMutableOutputAddr(ref_origin_pair.first, ref_origin_pair.second, false);
 }
 
 bool AscendKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bool profiling) {
@@ -1558,7 +1567,7 @@ void AscendKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtEventSynchronize, ret[" << ret << "]";
   }
-  ret = rtEventElapsedTime(cost_time, start, end);
+  ret = rtEventElapsedTime(&cost_time, start, end);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtEventElapsedTime, ret[" << ret << "]";
   }
