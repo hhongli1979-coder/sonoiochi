@@ -403,7 +403,7 @@ python ${train_code_path}/eval.py --data_root=/PATH/TO/DATA  \
 
 Our result were obtained by running the applicable training script. To achieve the same results, follow the steps in the Quick Start Guide.
 
-#### Training accuracy
+#### Testing accuracy
 
 | **Network**    | OS=16 | OS=8 | MS   | Flip  | mIOU+ResNet  | mIOU+Res2Net |
 | :----------: | :-----: | :----: | :----: | :-----: | :-----: | :-------------: |
