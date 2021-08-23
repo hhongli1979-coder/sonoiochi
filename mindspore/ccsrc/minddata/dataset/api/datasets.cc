@@ -1139,14 +1139,22 @@ MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vect
 }
 
 CmuArcticDataset::CmuArcticDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+<<<<<<< HEAD
                                    const std::shared_ptr<Sampler> &sampler,
+=======
+                                   const std::shared_ptr<Sampler> &sampler, 
+>>>>>>> 04aefdd006ea4534eb63ef366472a50a74b81a67
                                    const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<CmuArcticNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
+<<<<<<< HEAD
 CmuArcticDataset::CmuArcticDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+=======
+CmuArcticDataset::CmuArcticDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, 
+>>>>>>> 04aefdd006ea4534eb63ef366472a50a74b81a67
                                    const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
   auto sampler_obj = sampler ? sampler->Parse() : nullptr;
   auto ds = std::make_shared<CmuArcticNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
@@ -1230,7 +1238,11 @@ TFRecordDataset::TFRecordDataset(const std::vector<std::vector<char>> &dataset_f
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
+<<<<<<< HEAD
 PennTreebankDataset::PennTreebankDataset(const std::vector<char> &dataset_dir, int64_t num_samples, ShuffleMode shuffle,
+=======
+PennTreebankDataset::PennTreebankDataset(const std::vector<char> &dataset_dir, int64_t num_samples, ShuffleMode shuffle, 
+>>>>>>> 04aefdd006ea4534eb63ef366472a50a74b81a67
                                          const std::vector<char> &usage, int32_t num_shards, int32_t shard_id,
                                          const std::shared_ptr<DatasetCache> &cache) {
   auto ds = std::make_shared<PennTreebankNode>(CharToString(dataset_dir), num_samples, shuffle, CharToString(usage),
