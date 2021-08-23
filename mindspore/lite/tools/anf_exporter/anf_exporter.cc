@@ -369,7 +369,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       return RET_ERROR;
     }
 
-    RemoveIfDepend(cnode);
+    (void)RemoveIfDepend(cnode);
     if (prim->name() == mindspore::ops::kNameDepend || prim->name() == mindspore::lite::kNameTupleGetItem ||
         prim->name() == mindspore::lite::kNameMakeTuple) {
       continue;
@@ -377,7 +377,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     if (prim->name() == "make_tuple") {
       continue;
     }
-    RemoveIfMakeTuple(cnode);
+    (void)RemoveIfMakeTuple(cnode);
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";

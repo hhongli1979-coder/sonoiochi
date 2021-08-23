@@ -56,7 +56,7 @@ STATUS FindAreaSurroundedByTranspose(const FuncGraphPtr &func_graph, const CNode
       middle_nodes->insert(cur_node);
       // insert pre nodes.
       auto origin_inputs = cur_node->inputs();
-      lite::RemoveIfDepend(cur_node);
+      (void)lite::RemoveIfDepend(cur_node);
       for (size_t i = 1; i < cur_node->size(); ++i) {
         if (!utils::isa<CNodePtr>(cur_node->input(i))) {
           continue;
@@ -307,7 +307,7 @@ STATUS DecreaseTransposeAlgo::InsertPreTransNode(const FuncGraphPtr &func_graph,
   MS_ASSERT(trans_insert_info != nullptr);
   TransTypePair trans_info;
   auto origin_inputs = cnode->inputs();
-  lite::RemoveIfMakeTuple(cnode);
+  (void)lite::RemoveIfMakeTuple(cnode);
   RemoveIfMonad(cnode);
   if (!transpose_strategy_.CanFusionIfInsert(func_graph, cnode, &trans_info, trans_insert_info)) {
     cnode->set_inputs(origin_inputs);
@@ -518,8 +518,12 @@ void DecreaseTransposeAlgo::SetSubGraphOutput(const CNodePtr &cnode, const FuncG
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_input = return_node->inputs();
-  lite::RemoveIfDepend(return_node);
-  lite::RemoveIfMakeTuple(return_node);
+  bool is_changed = true;
+  size_t loop_count = 0;
+  while (is_changed) {
+    is_changed = lite::RemoveIfDepend(return_node) || lite::RemoveIfMakeTuple(return_node);
+    loop_count++;
+  }
   for (size_t i = 1; i < return_node->size(); ++i) {
     if (!CheckPrimitiveType(return_node->input(i), prim::kPrimTranspose)) {
       continue;
@@ -547,8 +551,12 @@ void DecreaseTransposeAlgo::SetSubGraphAbstract(const CNodePtr &cnode, const Fun
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_inputs = return_node->inputs();
-  lite::RemoveIfDepend(return_node);
-  lite::RemoveIfMakeTuple(return_node);
+  bool is_changed = true;
+  size_t loop_count = 0;
+  while (is_changed && loop_count < MAX_LOOP_COUNT) {
+    is_changed = lite::RemoveIfDepend(return_node) || lite::RemoveIfMakeTuple(return_node);
+    loop_count++;
+  }
   AbstractBasePtrList abstract_list;
   bool infer_done = true;
   for (size_t i = 1; i < return_node->size(); ++i) {
