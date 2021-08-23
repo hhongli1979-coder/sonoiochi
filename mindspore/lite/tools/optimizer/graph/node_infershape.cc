@@ -32,6 +32,7 @@ namespace opt {
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
+constexpr size_t MAX_LOOP_COUNT = 10;
 void FreeTensors(std::vector<lite::Tensor *> *tensors) {
   if (tensors == nullptr) {
     return;
@@ -235,8 +236,12 @@ STATUS NodeInferShape::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
   MS_ASSERT(cnode != nullptr);
   MS_ASSERT(inputs != nullptr);
   auto origin_inputs = cnode->inputs();
-  lite::RemoveIfDepend(cnode);
-  lite::RemoveIfMakeTuple(cnode);
+  bool is_changed = true;
+  int loop_count = 0;
+  while (is_changed && loop_count < MAX_LOOP_COUNT) {
+    is_changed = lite::RemoveIfDepend(cnode) || lite::RemoveIfMakeTuple(cnode);
+    loop_count++;
+  }
   RemoveIfMonad(cnode);
   std::vector<lite::Tensor *> const_inputs;
   if (GetCNodeConstInput(cnode, &const_inputs) != lite::RET_OK) {

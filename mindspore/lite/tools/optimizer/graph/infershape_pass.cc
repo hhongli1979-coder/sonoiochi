@@ -18,6 +18,9 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr size_t MAX_LOOP_COUNT = 10;
+}  // namespace
 bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func_graph is nullptr.";
@@ -176,8 +179,12 @@ void InferShapePass::SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_input = return_node->inputs();
-  lite::RemoveIfDepend(return_node);
-  lite::RemoveIfMakeTuple(return_node);
+  bool is_changed = true;
+  size_t loop_count = 0;
+  while (is_changed && loop_count < MAX_LOOP_COUNT) {
+    is_changed = lite::RemoveIfDepend(return_node) || lite::RemoveIfMakeTuple(return_node);
+    loop_count++;
+  }
   for (size_t i = 1; i < return_node->size(); ++i) {
     if (!opt::CheckPrimitiveType(return_node->input(i), prim::kPrimTranspose)) {
       continue;
@@ -205,8 +212,12 @@ void InferShapePass::SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraphP
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_inputs = return_node->inputs();
-  lite::RemoveIfDepend(return_node);
-  lite::RemoveIfMakeTuple(return_node);
+  bool is_changed = true;
+  size_t loop_count = 0;
+  while (is_changed && loop_count < MAX_LOOP_COUNT) {
+    is_changed = lite::RemoveIfDepend(return_node) || lite::RemoveIfMakeTuple(return_node);
+    loop_count++;
+  }
   AbstractBasePtrList abstract_list;
   bool infer_done = true;
   for (size_t i = 1; i < return_node->size(); ++i) {
