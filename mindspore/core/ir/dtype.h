@@ -251,18 +251,18 @@ struct MS_CORE_API TypeListEqual {
   bool operator()(TypePtrList const &lhs, TypePtrList const &rhs) const;
 };
 
-MS_CORE_API extern const TypePtr kTypeExternal;
-MS_CORE_API extern const TypePtr kTypeEnv;
-MS_CORE_API extern const TypePtr kTypeType;
-MS_CORE_API extern const TypePtr kString;
-MS_CORE_API extern const TypePtr kList;
-MS_CORE_API extern const TypePtr kTuple;
-MS_CORE_API extern const TypePtr kDict;
-MS_CORE_API extern const TypePtr kSlice;
-MS_CORE_API extern const TypePtr kKeyword;
-MS_CORE_API extern const TypePtr kTensorType;
-MS_CORE_API extern const TypePtr kTensorTypeFP16;
-MS_CORE_API extern const TypePtr kTensorTypeFP32;
+extern const TypePtr kTypeExternal;
+extern const TypePtr kTypeEnv;
+extern const TypePtr kTypeType;
+extern const TypePtr kString;
+extern const TypePtr kList;
+extern const TypePtr kTuple;
+extern const TypePtr kDict;
+extern const TypePtr kSlice;
+extern const TypePtr kKeyword;
+extern const TypePtr kTensorType;
+extern const TypePtr kTensorTypeFP16;
+extern const TypePtr kTensorTypeFP32;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_H_
