@@ -42,7 +42,7 @@ Status FrequencyMaskingOp::Compute(const std::shared_ptr<Tensor> &input, std::sh
   TensorShape input_shape = input->shape();
   CHECK_FAIL_RETURN_UNEXPECTED(
     input_shape[-2] >= frequency_mask_param_,
-    "FrequencyMasking: frequency_mask_param should be less than the length of frequency dimension.");
+    "FrequencyMasking: frequency_mask_param should be less than or equal to the length of frequency dimension.");
 
   std::shared_ptr<Tensor> input_tensor;
   // typecast
