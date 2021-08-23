@@ -184,9 +184,9 @@ class _MindSporeFunction:
         if key not in ms_compile_cache.keys():
             is_compile = False
             if self.obj is None:
-                is_compile = self._executor.compile(self.fn, args_list, phase, True, "")
+                is_compile = self._executor.compile(self.fn, args_list, phase, True)
             else:
-                is_compile = self._executor.compile(self.obj, args_list, phase, True, "")
+                is_compile = self._executor.compile(self.obj, args_list, phase, True)
             if not is_compile:
                 raise RuntimeError("Executor compile failed.")
             if context.get_context("enable_ge"):

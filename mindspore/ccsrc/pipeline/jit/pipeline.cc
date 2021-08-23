@@ -187,6 +187,11 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
     res_mng->AddFuncGraph(fg);
     fg->set_manager(res_mng);
   }
+  resource->set_func_graph(fg);
+
+  if (queue_name.empty()) {
+    return;
+  }
   auto cnodes = fg->GetOrderedCnodes();
   for (auto cnode : cnodes) {
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -195,7 +200,6 @@ void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_na
       break;
     }
   }
-  resource->set_func_graph(fg);
 }
 
 void CacheFuncGraph(const ResourcePtr &resource) {
