@@ -78,32 +78,31 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
     MS_LOG(ERROR) << "data_len is error.";
     return nullptr;
   }
-  void *new_data = nullptr;
-  if (data != nullptr) {
-    new_data = malloc(data_len);
-    if (new_data == nullptr) {
-      MS_LOG(ERROR) << "Allocate data failed.";
-      return nullptr;
-    }
-    ::memcpy(new_data, data, data_len);
-  }
-  auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, new_data, data_len);
-  if (impl == nullptr) {
-    MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
+  if (data_len > 0 && data == nullptr) {
+    MS_LOG(ERROR) << "Mull data ptr of tensor.";
     return nullptr;
   }
-  auto ms_tensor = new (std::nothrow) MSTensor(impl);
-  if (ms_tensor == nullptr) {
+  auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, nullptr, data_len);
+  if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
     return nullptr;
   }
   impl->set_own_data(true);
+
+  auto ms_tensor = new (std::nothrow) MSTensor(impl);
+  if (ms_tensor == nullptr) {
+    MS_LOG(ERROR) << "Allocate tensor impl failed.";
+    return nullptr;
+  }
+
+  if (data != nullptr) {
+    if (ms_tensor->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      delete ms_tensor;
+      return nullptr;
+    }
+    ::memcpy(ms_tensor->MutableData(), data, data_len);
+  }
   return ms_tensor;
 }
 
@@ -129,6 +128,7 @@ MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType
 }
 
 MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &inputs) {
+#ifndef STRING_KERNEL_CLIP
   auto impl = Impl::StringsToTensorImpl(CharToString(name), VectorCharToString(inputs));
   if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
@@ -140,15 +140,25 @@ MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std
     return nullptr;
   }
   return ms_tensor;
+#else
+  MS_LOG(ERROR) << unsupport_string_tensor_log;
+  return nullptr;
+#endif
 }
 
 std::vector<std::vector<char>> MSTensor::TensorToStringChars(const MSTensor &tensor) {
+#ifndef STRING_KERNEL_CLIP
   if (tensor.impl_ == nullptr) {
     MS_LOG(ERROR) << "Invalid tensor.";
     std::vector<std::vector<char>> empty;
     return empty;
   }
   return VectorStringToChar(Impl::TensorImplToStrings(tensor.impl_));
+#else
+  std::vector<std::vector<char>> empty;
+  MS_LOG(ERROR) << unsupport_string_tensor_log;
+  return empty;
+#endif
 }
 
 MSTensor *MSTensor::Clone() const {
@@ -161,26 +171,27 @@ MSTensor *MSTensor::Clone() const {
     MS_LOG(ERROR) << "Illegal data size of tensor.";
     return nullptr;
   }
-  auto new_data = malloc(data_len);
-  if (new_data == nullptr) {
-    MS_LOG(ERROR) << "Allocate data failed.";
-    return nullptr;
-  }
-  memset(new_data, 0, data_len);
-  auto impl = Impl::CreateTensorImpl(this->Name(), this->DataType(), this->Shape(), new_data, data_len);
+  auto impl = Impl::CreateTensorImpl(this->Name(), this->DataType(), this->Shape(), nullptr, data_len);
   if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    free(new_data);
     return nullptr;
   }
+  impl->set_own_data(true);
+
   auto ms_tensor = new (std::nothrow) MSTensor(impl);
   if (ms_tensor == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    free(new_data);
     return nullptr;
   }
-  ::memcpy(new_data, impl_->MutableData(), data_len);
-  impl->set_own_data(true);
+
+  if (impl_->Data() != nullptr) {
+    if (ms_tensor->MutableData() == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      delete ms_tensor;
+      return nullptr;
+    }
+    ::memcpy(ms_tensor->MutableData(), impl_->MutableData(), data_len);
+  }
   return ms_tensor;
 }
 

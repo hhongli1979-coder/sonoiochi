@@ -36,6 +36,7 @@ class LogLevel(Enum):
     INFO = 1
     WARNING = 2
     ERROR = 3
+    ERROR_MANAGER = 4
 
 
 class JobStatus(Enum):
@@ -71,12 +72,13 @@ def _get_message(msg, args):
 class TbeJob:
     """ Tbe compilation job """
 
-    def __init__(self, source_id, job_id, job_type, content, json_str, sys_info):
+    def __init__(self, source_id, job_id, job_type, content, fusion_op_name, json_str, sys_info):
         self.source_id = source_id
         self.id = job_id
         self.type = JobType(job_type)
         self.status = JobStatus.JOB_INITIAL
         self.content = content
+        self.fusion_op_name = fusion_op_name
         self.result = ""
         self.process_info = []
         self.json_string = json_str
@@ -139,6 +141,29 @@ class TbeJob:
         self.process_info.append(message)
         self._sys_logger.error(msg, *args, **kwargs)
 
+    def error_manager(self, msg, *args, **kwargs):
+        """
+        log exception level info
+        :param msg:
+        :param args:
+        :return:
+        """
+        if not msg:
+            self.warning("Get empty error manager message, op_name: {}".format(self.fusion_op_name))
+            return
+        exception_info = msg[0]
+        if not isinstance(exception_info, dict):
+            self.warning("Get illegal error manager message, op_name: {}".format(self.fusion_op_name))
+            return
+        op_name = self.fusion_op_name
+        if len(msg) >= 2:
+            op_name = msg[1]
+        exception_info["op_name"] = op_name
+        processed_msg = json.dumps(exception_info)
+        message = LogMessage(len(self.process_info), LogLevel.ERROR_MANAGER, processed_msg)
+        self.process_info.append(message)
+        self._sys_logger.exception(msg, *args, **kwargs)
+
     def get_result(self):
         """
         Get tht job process result string
@@ -149,8 +174,8 @@ class TbeJob:
         result["source_id"] = self.source_id
         result["job_id"] = self.id
         result["job_type"] = self.type.value
+        result["fusion_op_name"] = self.fusion_op_name
         result["result"] = self.result
-        self.debug("Resp result:{}".format(json.dumps(result)))
         process_info = []
         for info in self.process_info:
             msg = {"index": info.index, "level": info.level.value, "message": info.info}

@@ -36,28 +36,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-enum class TcpUserCommand {
-  kPush,
-  kPull,
-  kCount,
-  kReachThreshold,
-  kResetCount,
-  kGetMetadata,
-  kUpdateMetadata,
-  kCounterEvent,
-  kPullWeight,
-  kPushWeight,
-  kSyncIteration,
-  kNotifyLeaderToNextIter,
-  kPrepareForNextIter,
-  kProceedToNextIter,
-  kEndLastIter,
-
-  kStartFLJob,
-  kUpdateModel,
-  kGetModel
-};
-
 const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kPush, "push"},
   {TcpUserCommand::kPull, "pull"},
@@ -76,7 +54,8 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kEndLastIter, "endLastIter"},
   {TcpUserCommand::kStartFLJob, "startFLJob"},
   {TcpUserCommand::kUpdateModel, "updateModel"},
-  {TcpUserCommand::kGetModel, "getModel"}};
+  {TcpUserCommand::kGetModel, "getModel"},
+  {TcpUserCommand::kPushMetrics, "pushMetrics"}};
 
 class TcpCommunicator : public CommunicatorBase {
  public:
@@ -102,6 +81,7 @@ class TcpCommunicator : public CommunicatorBase {
                      std::shared_ptr<std::vector<unsigned char>> *output = nullptr) {
     const std::string &msg_str = pb_msg.SerializeAsString();
     std::shared_ptr<unsigned char[]> msg(new unsigned char[msg_str.size()]);
+    MS_ERROR_IF_NULL_W_RET_VAL(msg, false);
     size_t dest_size = msg_str.size();
     size_t src_size = msg_str.size();
     auto ret = memcpy_s(msg.get(), dest_size, msg_str.c_str(), src_size);
