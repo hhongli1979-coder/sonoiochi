@@ -46,7 +46,6 @@ __global__ void LJ_Direct_CF_Force_With_Atom_Energy_CUDA(const int atom_numbers,
     float dr_1;
     float beta_dr;
     float frc_cf_abs;
-
     float ene_lin = 0.;
     float ene_lin2 = 0.;
 
@@ -119,6 +118,7 @@ void LJDirectCFForceWithAtomEnergy(const int atom_numbers, const float cutoff, c
                                    const float *d_LJ_A, const float *d_LJ_B, float *frc_f, float *atom_energy,
                                    cudaStream_t stream) {
   Reset_List<<<ceilf(static_cast<float>(3. * atom_numbers) / 128), 128, 0, stream>>>(3 * atom_numbers, frc_f, 0.);
+  Reset_List<<<ceilf(static_cast<float>(atom_numbers) / 128), 128, 0, stream>>>(atom_numbers, atom_energy, 0.);
   VECTOR *frc = reinterpret_cast<VECTOR *>(frc_f);
   VECTOR *scaler = const_cast<VECTOR *>(reinterpret_cast<const VECTOR *>(scaler_f));
   int max_neighbor_numbers = 800;

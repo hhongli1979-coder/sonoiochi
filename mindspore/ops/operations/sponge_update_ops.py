@@ -1389,3 +1389,589 @@ class ConstrainForceCycle(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('constant_rs', constant_rs_dtype, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('constrain_ks', constrain_ks_dtype, [mstype.float32], self.name)
         return mstype.float32
+
+class PMEEnergyWithVirial(PrimitiveWithInfer):
+
+    """
+    Calculate the Coulumb energy of the system using PME method.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, excluded_numbers, beta, fftx, ffty, fftz, box_length_0, box_length_1,
+                 box_length_2, max_neighbor_numbers=800, need_update=0):
+        """Initialize PMEEnergy."""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('excluded_numbers', excluded_numbers, int, self.name)
+        validator.check_value_type('beta', beta, float, self.name)
+        validator.check_value_type('fftx', fftx, int, self.name)
+        validator.check_value_type('ffty', ffty, int, self.name)
+        validator.check_value_type('fftz', fftz, int, self.name)
+        validator.check_value_type('box_length_0', box_length_0, float, self.name)
+        validator.check_value_type('box_length_1', box_length_1, float, self.name)
+        validator.check_value_type('box_length_2', box_length_2, float, self.name)
+        validator.check_value_type('max_neighbor_numbers', max_neighbor_numbers, int, self.name)
+        validator.check_value_type('need_update', need_update, int, self.name)
+        self.atom_numbers = atom_numbers
+        self.excluded_numbers = excluded_numbers
+        self.beta = beta
+        self.fftx = fftx
+        self.ffty = ffty
+        self.fftz = fftz
+        self.box_length_0 = box_length_0
+        self.box_length_1 = box_length_1
+        self.box_length_2 = box_length_2
+
+        self.need_update = need_update
+        self.init_prim_io_names(
+            inputs=['uint_crd', 'charge', 'nl_numbers', 'nl_serial', 'scaler', 'excluded_list_start',
+                    'excluded_list', 'excluded_atom_numbers', 'factor', 'box_length', 'beta'],
+            outputs=['reciprocal_ene', 'self_ene', 'direct_ene', 'correction_ene'])
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('excluded_numbers', self.excluded_numbers)
+        self.add_prim_attr('beta', self.beta)
+        self.add_prim_attr('fftx', self.fftx)
+        self.add_prim_attr('ffty', self.ffty)
+        self.add_prim_attr('fftz', self.fftz)
+        self.add_prim_attr('box_length_0', self.box_length_0)
+        self.add_prim_attr('box_length_1', self.box_length_1)
+        self.add_prim_attr('box_length_2', self.box_length_2)
+        self.add_prim_attr('max_neighbor_numbers', self.max_neighbor_numbers)
+        self.add_prim_attr('need_update', self.need_update)
+
+    def infer_shape(self, uint_crd, charge, nl_numbers, nl_serial, scaler, excluded_list_start,
+                    excluded_list, excluded_atom_numbers, factor, box_length, beta):
+        cls_name = self.name
+        n = self.atom_numbers
+        validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
+        validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
+        validator.check_int(len(nl_serial), 2, Rel.LE, "nl_serial_dim", cls_name)
+        validator.check_int(len(excluded_list_start), 1, Rel.EQ, "excluded_list_start_dim", cls_name)
+        validator.check_int(len(excluded_atom_numbers), 1, Rel.EQ, "excluded_atom_numbers_dim", cls_name)
+        validator.check_int(len(excluded_list), 1, Rel.GE, "excluded_list", cls_name)
+
+        validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(charge[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape[0]", cls_name)
+        validator.check_int(nl_serial[0], n, Rel.LE, "nl_serial_shape[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial_shape[1]", cls_name)
+        validator.check_int(excluded_list_start[0], n, Rel.EQ, "excluded_list_start_shape", cls_name)
+        validator.check_int(excluded_atom_numbers[0], n, Rel.EQ, "excluded_atom_numbers_shape", cls_name)
+        validator.check_int(excluded_list[0], 0, Rel.GE, "excluded_list_shape", cls_name)
+        return (1,), (1,), (1,), (1,)
+
+    def infer_dtype(self, uint_crd, charge, nl_numbers, nl_serial, scaler, excluded_list_start,
+                    excluded_list, excluded_atom_numbers, factor, box_length, beta):
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('nl_numbers', nl_numbers, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('nl_serial', nl_serial, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('excluded_list_start', excluded_list_start, [mstype.int32],
+                                           self.name)
+        validator.check_tensor_dtype_valid('excluded_list', excluded_list, [mstype.int32],
+                                           self.name)
+        validator.check_tensor_dtype_valid('excluded_atom_numbers', excluded_atom_numbers, [mstype.int32],
+                                           self.name)
+        return charge, charge, charge, charge
+
+class LJForceWithVirialEnergy(PrimitiveWithInfer):
+    """
+    Calculate the Lennard-Jones force and PME direct force together.
+
+    The calculation formula of Lennard-Jones part is the same as operator
+    LJForce(), and the PME direct part is within PME method.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, cutoff, pme_beta, max_neighbor_numbers=800):
+        """Initialize LJForceWithPMEDirectForce."""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('cutoff', cutoff, float, self.name)
+        validator.check_value_type('pme_beta', pme_beta, float, self.name)
+        validator.check_value_type('max_neighbor_numbers', max_neighbor_numbers, int, self.name)
+        self.atom_numbers = atom_numbers
+        self.cutoff = cutoff
+        self.pme_beta = pme_beta
+        self.max_neighbor_numbers = max_neighbor_numbers
+        self.init_prim_io_names(
+            inputs=['uint_crd', 'LJtype', 'charge', 'scaler', 'nl_numbers', 'nl_serial', 'd_LJ_A', 'd_LJ_B'],
+            outputs=['frc', 'virial', 'atom_energy'])
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('cutoff', self.cutoff)
+        self.add_prim_attr('pme_beta', self.pme_beta)
+        self.add_prim_attr('max_neighbor_numbers', self.max_neighbor_numbers)
+
+    def infer_shape(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b):
+        cls_name = self.name
+        n = self.atom_numbers
+        q = d_lj_a[0]
+        validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(ljtype), 1, Rel.EQ, "LJtype_dim", cls_name)
+        validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
+        validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
+
+        validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(ljtype[0], n, Rel.EQ, "LJtype_shape", cls_name)
+        validator.check_int(charge[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
+        validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
+        return [n, 3], [n,], [n,]
+
+    def infer_dtype(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b):
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('LJtype', ljtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('nl_numbers', nl_numbers, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('nl_serial', nl_serial, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('d_LJ_A', d_lj_a, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('d_LJ_B', d_lj_b, [mstype.float32], self.name)
+        return mstype.float32, mstype.float32, mstype.float32
+
+class LJForceWithPMEDirectForceUpdate(PrimitiveWithInfer):
+    """
+    Calculate the Lennard-Jones force and PME direct force together.
+
+    The calculation formula of Lennard-Jones part is the same as operator
+    LJForce(), and the PME direct part is within PME method.
+
+    Args:
+        atom_numbers(int32): the number of atoms, n.
+        cutoff_square(float32): the square value of cutoff.
+        pme_beta(float32): PME beta parameter, same as operator PMEReciprocalForce().
+
+    Inputs:
+        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinate value of each atom.
+        - **LJtype** (Tensor, int32) - [n,], the Lennard-Jones type of each atom.
+        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
+        - **scaler** (Tensor, float32) - [3,], the scale factor between real
+          space coordinate and its unsigned int value.
+        - **nl_numbers** - (Tensor, int32) - [n,], the each atom.
+        - **nl_serial** - (Tensor, int32) - [n, 800], the neighbor list of each atom, the max number is 800.
+        - **d_LJ_A** (Tensor, float32) - [q,], the Lennard-Jones A coefficient of each kind of atom pair.
+          q is the number of atom pair.
+        - **d_LJ_B** (Tensor, float32) - [q,], the Lennard-Jones B coefficient of each kind of atom pair.
+          q is the number of atom pair.
+
+    Outputs:
+        - **frc** (Tensor, float32), [n, 3], the force felt by each atom.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, cutoff, pme_beta, need_update=0):
+        """Initialize LJForceWithPMEDirectForce."""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('cutoff', cutoff, float, self.name)
+        validator.check_value_type('pme_beta', pme_beta, float, self.name)
+        self.atom_numbers = atom_numbers
+        self.cutoff = cutoff
+        self.pme_beta = pme_beta
+        self.need_update = need_update
+        self.init_prim_io_names(
+            inputs=['uint_crd', 'LJtype', 'charge', 'scaler', 'nl_numbers', 'nl_serial', 'd_LJ_A', 'd_LJ_B', 'beta'],
+            outputs=['frc'])
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('cutoff', self.cutoff)
+        self.add_prim_attr('pme_beta', self.pme_beta)
+        self.add_prim_attr('need_update', self.need_update)
+
+    def infer_shape(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b, beta):
+        cls_name = self.name
+        n = self.atom_numbers
+        q = d_lj_a[0]
+        validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(ljtype), 1, Rel.EQ, "LJtype_dim", cls_name)
+        validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
+        validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
+
+        validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(ljtype[0], n, Rel.EQ, "LJtype_shape", cls_name)
+        validator.check_int(charge[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
+        validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
+        return [n, 3]
+
+    def infer_dtype(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b, beta):
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('LJtype', ljtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('nl_numbers', nl_numbers, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('nl_serial', nl_serial, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('d_LJ_A', d_lj_a, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('d_LJ_B', d_lj_b, [mstype.float32], self.name)
+        return mstype.float32
+
+class PMEReciprocalForceUpdate(PrimitiveWithInfer):
+    """
+    Calculate the reciprocal part of long-range Coulumb force using
+    PME(Particle Meshed Ewald) method. Assume the number of atoms is n.
+
+    The detailed calculation formula of PME(Particle Meshed Ewald) method
+    can be found in this paper: A Smooth Particle Mesh Ewald Method. DOI:
+    10.1063/1.470117.
+
+    Args:
+        atom_numbers(int32): the number of atoms, n.
+        beta(float32): the PME beta parameter, determined by the
+                       non-bond cutoff value and simulation precision tolerance.
+        fftx(int32): the number of points for Fourier transform in dimension X.
+        ffty(int32): the number of points for Fourier transform in dimension Y.
+        fftz(int32): the number of points for Fourier transform in dimension Z.
+        box_length_0(float32): the value of boxlength idx 0
+        box_length_1(float32): the value of boxlength idx 1
+        box_length_2(float32): the value of boxlength idx 2
+
+    Inputs:
+        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value of each atom.
+        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
+
+    Outputs:
+        - **force** (Tensor, float32) - [n, 3], the force felt by each atom.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, beta, fftx, ffty, fftz,
+                 box_length_0, box_length_1, box_length_2, need_update=0):
+        """Initialize PMEReciprocalForce."""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('beta', beta, float, self.name)
+        validator.check_value_type('fftx', fftx, int, self.name)
+        validator.check_value_type('ffty', ffty, int, self.name)
+        validator.check_value_type('fftz', fftz, int, self.name)
+        validator.check_value_type('box_length_0', box_length_0, float, self.name)
+        validator.check_value_type('box_length_1', box_length_1, float, self.name)
+        validator.check_value_type('box_length_2', box_length_2, float, self.name)
+        self.atom_numbers = atom_numbers
+        self.beta = beta
+        self.fftx = fftx
+        self.ffty = ffty
+        self.fftz = fftz
+        self.box_length_0 = box_length_0
+        self.box_length_1 = box_length_1
+        self.box_length_2 = box_length_2
+        self.need_update = need_update
+
+        self.init_prim_io_names(inputs=['uint_crd', 'charge', 'box_length', 'beta'],
+                                outputs=['force'])
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('beta', self.beta)
+        self.add_prim_attr('fftx', self.fftx)
+        self.add_prim_attr('ffty', self.ffty)
+        self.add_prim_attr('fftz', self.fftz)
+        self.add_prim_attr('box_length_0', self.box_length_0)
+        self.add_prim_attr('box_length_1', self.box_length_1)
+        self.add_prim_attr('box_length_2', self.box_length_2)
+        self.add_prim_attr('need_update', self.need_update)
+
+    def infer_shape(self, uint_crd_shape, charge_shape, box_length, beta):
+        cls_name = self.name
+        n = self.atom_numbers
+        validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(charge_shape), 1, Rel.EQ, "charge_dim", cls_name)
+
+        validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(charge_shape[0], n, Rel.EQ, "charge_shape", cls_name)
+        return uint_crd_shape
+
+    def infer_dtype(self, uint_crd_type, charge_type, box_length, beta):
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd_type, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge_type, [mstype.float32], self.name)
+        return charge_type
+
+class PMEExcludedForceUpdate(PrimitiveWithInfer):
+    """
+    Calculate the excluded  part of long-range Coulumb force using
+    PME(Particle Meshed Ewald) method. Assume the number of atoms is
+    n, and the length of excluded list is E.
+
+    Args:
+        atom_numbers(int32): the number of atoms, n.
+        excluded_numbers(int32): the length of excluded list, E.
+        beta(float32): the PME beta parameter, determined by the
+          non-bond cutoff value and simulation precision tolerance.
+
+    Inputs:
+        - **uint_crd** (Tensor, uint32) - [n, 3], the unsigned int coordinates value of each atom.
+        - **scaler** (Tensor, float32) - [3,], the scale factor between real space
+          coordinates and its unsigned int value.
+        - **charge** (Tensor, float32) - [n,], the charge carried by each atom.
+        - **excluded_list_start** (Tensor, int32) - [n,], the start excluded index
+          in excluded list for each atom.
+        - **excluded_list** (Tensor, int32) - [E,], the contiguous join of excluded
+          list of each atom. E is the number of excluded atoms.
+        - **excluded_atom_numbers** (Tensor, int32) - [n,], the number of atom excluded
+          in excluded list for each atom.
+
+    Outputs:
+        - **force** (Tensor, float32) - [n, 3], the force felt by each atom.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, excluded_numbers, beta, need_update=0):
+        """Initialize PMEExcludedForce."""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('excluded_numbers', excluded_numbers, int, self.name)
+        validator.check_value_type('beta', beta, float, self.name)
+        self.atom_numbers = atom_numbers
+        self.excluded_numbers = excluded_numbers
+        self.beta = beta
+        self.need_update = need_update
+        self.init_prim_io_names(
+            inputs=['uint_crd', 'sacler', 'charge', 'excluded_list_start', 'excluded_list',
+                    'excluded_atom_numbers', 'beta'],
+            outputs=['force'])
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('excluded_numbers', self.excluded_numbers)
+        self.add_prim_attr('beta', self.beta)
+        self.add_prim_attr('need_update', self.need_update)
+
+    def infer_shape(self, uint_crd_shape, sacler_shape, charge_shape, excluded_list_start_shape, excluded_list_shape,
+                    excluded_atom_numbers_shape, beta):
+        cls_name = self.name
+        n = self.atom_numbers
+        validator.check_int(len(uint_crd_shape), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(sacler_shape), 1, Rel.EQ, "sacler_dim", cls_name)
+        validator.check_int(len(charge_shape), 1, Rel.EQ, "charge_dim", cls_name)
+        validator.check_int(len(excluded_list_start_shape), 1, Rel.EQ, "excluded_list_start_dim", cls_name)
+        validator.check_int(len(excluded_atom_numbers_shape), 1, Rel.EQ, "excluded_atom_numbers_dim", cls_name)
+
+        validator.check_int(uint_crd_shape[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(sacler_shape[0], 3, Rel.EQ, "sacler_shape", cls_name)
+        validator.check_int(charge_shape[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(excluded_list_start_shape[0], n, Rel.EQ, "excluded_list_start_shape", cls_name)
+        validator.check_int(excluded_atom_numbers_shape[0], n, Rel.EQ, "excluded_atom_numbers_shape", cls_name)
+        return [n, 3]
+
+    def infer_dtype(self, uint_crd_type, sacler_type, charge_type, excluded_list_start_type, excluded_list_type,
+                    excluded_atom_numbers_type, beta):
+        validator.check_tensor_dtype_valid('sacler', sacler_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd_type, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('excluded_list_start', excluded_list_start_type, [mstype.int32],
+                                           self.name)
+        validator.check_tensor_dtype_valid('excluded_list', excluded_list_type, [mstype.int32],
+                                           self.name)
+        validator.check_tensor_dtype_valid('excluded_atom_numbers', excluded_atom_numbers_type, [mstype.int32],
+                                           self.name)
+        return mstype.float32
+
+class LJForceWithVirialEnergyUpdate(PrimitiveWithInfer):
+    """
+    Calculate the Lennard-Jones force and PME direct force together.
+
+    The calculation formula of Lennard-Jones part is the same as operator
+    LJForce(), and the PME direct part is within PME method.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, atom_numbers, cutoff, pme_beta, max_neighbor_numbers=800, need_update=0):
+        """Initialize LJForceWithPMEDirectForce."""
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        validator.check_value_type('cutoff', cutoff, float, self.name)
+        validator.check_value_type('pme_beta', pme_beta, float, self.name)
+        validator.check_value_type('max_neighbor_numbers', max_neighbor_numbers, int, self.name)
+        validator.check_value_type('need_update', need_update, int, self.name)
+        self.atom_numbers = atom_numbers
+        self.cutoff = cutoff
+        self.pme_beta = pme_beta
+        self.max_neighbor_numbers = max_neighbor_numbers
+        self.need_update = need_update
+        self.init_prim_io_names(
+            inputs=['uint_crd', 'LJtype', 'charge', 'scaler', 'nl_numbers', 'nl_serial', 'd_LJ_A', 'd_LJ_B'],
+            outputs=['frc', 'virial', 'atom_energy'])
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+        self.add_prim_attr('cutoff', self.cutoff)
+        self.add_prim_attr('pme_beta', self.pme_beta)
+        self.add_prim_attr('max_neighbor_numbers', self.max_neighbor_numbers)
+        self.add_prim_attr('need_update', self.need_update)
+
+    def infer_shape(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b, beta):
+        cls_name = self.name
+        n = self.atom_numbers
+        q = d_lj_a[0]
+        validator.check_int(len(uint_crd), 2, Rel.EQ, "uint_crd_dim", cls_name)
+        validator.check_int(len(ljtype), 1, Rel.EQ, "LJtype_dim", cls_name)
+        validator.check_int(len(charge), 1, Rel.EQ, "charge_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(nl_numbers), 1, Rel.EQ, "nl_numbers_dim", cls_name)
+        validator.check_int(len(nl_serial), 2, Rel.EQ, "nl_serial_dim", cls_name)
+        validator.check_int(len(scaler), 1, Rel.EQ, "scaler_dim", cls_name)
+        validator.check_int(len(d_lj_b), 1, Rel.EQ, "d_LJ_B_dim", cls_name)
+
+        validator.check_int(uint_crd[0], n, Rel.EQ, "uint_crd_shape[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd_shape[1]", cls_name)
+        validator.check_int(ljtype[0], n, Rel.EQ, "LJtype_shape", cls_name)
+        validator.check_int(charge[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(nl_numbers[0], n, Rel.EQ, "nl_numbers_shape", cls_name)
+        validator.check_int(nl_serial[0], n, Rel.EQ, "nl_serial_shape[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.EQ, "nl_serial_shape[1]", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler_shape", cls_name)
+        validator.check_int(d_lj_b[0], q, Rel.EQ, "d_LJ_B_shape[0]", cls_name)
+        return [n, 3], [n,], [n,]
+
+    def infer_dtype(self, uint_crd, ljtype, charge, scaler, nl_numbers, nl_serial, d_lj_a, d_lj_b, beta):
+        validator.check_tensor_dtype_valid('uint_crd', uint_crd, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('LJtype', ljtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('scaler', scaler, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('nl_numbers', nl_numbers, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('nl_serial', nl_serial, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('d_LJ_A', d_lj_a, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('d_LJ_B', d_lj_b, [mstype.float32], self.name)
+        return mstype.float32, mstype.float32, mstype.float32
+
+class Dihedral14ForceWithAtomEnergyVirial(PrimitiveWithInfer):
+    """
+    Calculate the Lennard-Jones and Coulumb energy correction and force correction
+    for each necessary dihedral 1,4 terms together and add them to the total force
+    and potential energy for each atom.
+
+    The calculation formula of force correction is the same as operator
+    :class:`Dihedral14LJForceWithDirectCF`, and the energy correction part is the same
+    as operator :class:`Dihedral14LJEnergy` and :class:`Dihedral14CFEnergy`.
+
+    Because there is a large amount of inputs and each of them are related,
+    there is no way to construct `Examples` using random methods. For details, refer the webpage `SPONGE in MindSpore
+    <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/hpc/sponge>`_.
+
+    Args:
+        nb14_numbers (int32): the number of necessary dihedral 1,4 terms m.
+        atom_numbers (int32): the number of atoms n.
+
+    Inputs:
+        - **uint_crd_f** (Tensor) - The unsigned int coordinate value of each atom.
+          The data type is uint32 and the shape is :math:`(n, 3)`.
+        - **LJ_type** (Tensor) - The Lennard-Jones type of each atom.
+          The data type is int32 and the shape is :math:`(n,)`.
+        - **charge** (Tensor) - The charge of each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **boxlength_f** (Tensor) - The length of molecular simulation box in 3 dimensions.
+          The data type is float32 and the shape is :math:`(3,)`.
+        - **a_14** (Tensor) - The first atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **b_14** (Tensor, int32) - [m,], the second atom index of each dihedral 1,4 term.
+          The data type is int32 and the shape is :math:`(m,)`.
+        - **lj_scale_factor** (Tensor) - The scale factor for the
+          Lennard-Jones part of force correction of each dihedral 1,4 term.
+          The data type is float32 and the shape is :math:`(m,)`.
+        - **cf_scale_factor** (Tensor) - The scale factor for the
+          Coulomb part of force correction for each dihedral 1,4 terms.
+          The data type is float and the shape is :math:`(m,)`.
+        - **LJ_type_A** (Tensor) - The A parameter in Lennard-Jones scheme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+        - **LJ_type_B** (Tensor) - The B parameter in Lennard-Jones shceme of each atom pair type.
+          q is the number of atom pair. The data type is float32 and the shape is :math:`(q,)`.
+
+    Outputs:
+        - **frc_f** (Tensor) - The force felt by each atom.
+          The data type is float32 and the shape is :math:`(n, 3)`.
+        - **atom_energy** (Tensor) - The accumulated potential energy for each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+        - **atom_virial** (Tensor) - The accumulated potential virial for each atom.
+          The data type is float32 and the shape is :math:`(n,)`.
+
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, nb14_numbers, atom_numbers):
+        """Initialize Dihedral14LJCFForceWithAtomEnergy."""
+        validator.check_value_type('nb14_numbers', nb14_numbers, int, self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, int, self.name)
+        self.dihedral_14_numbers = nb14_numbers
+        self.atom_numbers = atom_numbers
+
+        self.init_prim_io_names(
+            inputs=['uint_crd_f', 'LJtype', 'charge', 'boxlength_f', 'a_14', 'b_14', 'lj_scale_factor',
+                    'cf_scale_factor',
+                    'LJ_type_A', 'LJ_type_B'],
+            outputs=['frc_f', 'atom_energy', 'atom_virial'])
+        self.add_prim_attr('dihedral_14_numbers', self.dihedral_14_numbers)
+        self.add_prim_attr('atom_numbers', self.atom_numbers)
+
+    def infer_shape(self, uint_crd_f_shape, ljtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
+                    lj_scale_factor_shape, cf_scale_factor_shape, lj_type_a_shape, lj_type_b_shape):
+        cls_name = self.name
+        n = self.atom_numbers
+        m = self.dihedral_14_numbers
+        q = lj_type_a_shape[0]
+        validator.check_int(len(uint_crd_f_shape), 2, Rel.EQ, "uint_crd_f_dim", cls_name)
+        validator.check_int(len(ljtype_shape), 1, Rel.EQ, "LJtype_dim", cls_name)
+        validator.check_int(len(charge_shape), 1, Rel.EQ, "charge_dim", cls_name)
+        validator.check_int(len(boxlength_f_shape), 1, Rel.EQ, "boxlength_f_dim", cls_name)
+        validator.check_int(len(a_14_shape), 1, Rel.EQ, "a_14_dim", cls_name)
+        validator.check_int(len(b_14_shape), 1, Rel.EQ, "b_14_dim", cls_name)
+        validator.check_int(len(lj_scale_factor_shape), 1, Rel.EQ, "lj_scale_factor_dim", cls_name)
+        validator.check_int(len(cf_scale_factor_shape), 1, Rel.EQ, "cf_scale_factor_dim", cls_name)
+        validator.check_int(len(lj_type_b_shape), 1, Rel.EQ, "LJ_type_B_dim", cls_name)
+
+        validator.check_int(uint_crd_f_shape[0], n, Rel.EQ, "uint_crd_f_shape[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f_shape[1]", cls_name)
+        validator.check_int(ljtype_shape[0], n, Rel.EQ, "LJtype_shape", cls_name)
+        validator.check_int(charge_shape[0], n, Rel.EQ, "charge_shape", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f_shape", cls_name)
+        validator.check_int(lj_type_b_shape[0], q, Rel.EQ, "LJ_type_B_shape", cls_name)
+        validator.check_int(a_14_shape[0], m, Rel.EQ, "a_14_shape", cls_name)
+        validator.check_int(b_14_shape[0], m, Rel.EQ, "b_14_shape", cls_name)
+        validator.check_int(lj_scale_factor_shape[0], m, Rel.EQ, "lj_scale_factor_shape", cls_name)
+        validator.check_int(cf_scale_factor_shape[0], m, Rel.EQ, "cf_scale_factor_shape", cls_name)
+        return uint_crd_f_shape, charge_shape, charge_shape
+
+    def infer_dtype(self, uint_crd_f_dtype, ljtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
+                    lj_scale_factor_type, cf_scale_factor_type, lj_type_a_type, lj_type_b_type):
+        validator.check_tensor_dtype_valid('uint_crd_f', uint_crd_f_dtype, [mstype.uint32], self.name)
+        validator.check_tensor_dtype_valid('LJtype', ljtype_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('charge', charge_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('boxlength_f', boxlength_f_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('a_14', a_14_type, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('b_14', b_14_type, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('lj_scale_factor', lj_scale_factor_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('cf_scale_factor', cf_scale_factor_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('LJ_type_A', lj_type_a_type, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('LJ_type_B', lj_type_b_type, [mstype.float32], self.name)
+
+        return charge_dtype, charge_dtype, charge_dtype

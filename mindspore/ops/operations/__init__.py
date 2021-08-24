@@ -117,9 +117,11 @@ from .sponge_update_ops import (v0coordinaterefresh, v1coordinaterefresh, v2coor
                                 refreshuintcrd, lastcrdtodr, refreshcrdvel, calculatenowrapcrd, refreshboxmaptimes,
                                 totalc6get, copyfrctosystemgrad, CrdToUintCrdQuarter,
                                 MDIterationLeapFrogLiujianWithMaxVel, GetCenterOfMass, MapCenterOfMass,
-                                NeighborListUpdateNew, MDIterationLeapFrog,
-                                MDIterationLeapFrogWithMaxVel, MDIterationGradientDescent,
-                                BondForceWithAtomEnergyAndVirial, ConstrainForceCycle)
+                                NeighborListUpdateNew, MDIterationLeapFrog, MDIterationLeapFrogWithMaxVel,
+                                MDIterationGradientDescent, BondForceWithAtomEnergyAndVirial, ConstrainForceCycle,
+                                PMEEnergyWithVirial, LJForceWithVirialEnergy, LJForceWithPMEDirectForceUpdate,
+                                PMEReciprocalForceUpdate, PMEExcludedForceUpdate, LJForceWithVirialEnergyUpdate,
+                                Dihedral14ForceWithAtomEnergyVirial)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 
 __all__ = [
@@ -521,6 +523,7 @@ __all__ = [
     "MDIterationLeapFrogLiujianWithMaxVel",
     "GetCenterOfMass",
     "MapCenterOfMass",
+    "MDIterationLeapFrog",
     "MDIterationLeapFrogWithMaxVel",
     "MDIterationGradientDescent",
     "BondForceWithAtomEnergyAndVirial",
@@ -530,6 +533,13 @@ __all__ = [
     "BufferGetItem",
     "BufferSample",
     "NeighborListUpdateNew",
+    "LJForceWithVirialEnergy",
+    "LJForceWithPMEDirectForceUpdate",
+    "PMEReciprocalForceUpdate",
+    "PMEExcludedForceUpdate",
+    "PMEEnergyWithVirial",
+    "LJForceWithVirialEnergyUpdate",
+    "Dihedral14ForceWithAtomEnergyVirial",
 ]
 
 __all__.sort()

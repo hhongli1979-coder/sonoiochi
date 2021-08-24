@@ -16,16 +16,6 @@
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/pme/pme_reciprocal_force_impl.cuh"
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/pme/pme_common.cuh"
 
-__global__ void PME_BCFQ(cufftComplex *PME_FQ, float *PME_BC, int PME_Nfft) {
-  int index = blockDim.x * blockIdx.x + threadIdx.x;
-  if (index < PME_Nfft) {
-    float tempf = PME_BC[index];
-    cufftComplex tempc = PME_FQ[index];
-    PME_FQ[index].x = tempc.x * tempf;
-    PME_FQ[index].y = tempc.y * tempf;
-  }
-}
-
 __global__ void PME_Final(int *PME_atom_near, const float *charge, const float *PME_Q, VECTOR *force,
                           const VECTOR *PME_frxyz, const UNSIGNED_INT_VECTOR *PME_kxyz,
                           const _VECTOR PME_inverse_box_vector, const int atom_numbers) {
