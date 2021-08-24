@@ -24,6 +24,7 @@
 #include "src/runtime/kernel/arm/fp16/convolution_depthwise_slidewindow_fp16.h"
 #include "src/runtime/kernel/arm/fp16/convolution_depthwise_3x3_fp16.h"
 #include "src/runtime/kernel/arm/base/group_convolution_creator.h"
+#include "nnacl/base/conv_common_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -113,7 +114,9 @@ int ConvolutionDelegateFP16CPUKernel::ReSize() {
   }
   // copied weight and bias are not be used anymore,free them.
   FreeCopiedData();
-  return fp16_conv_kernel_->ReSize();
+  auto ret = fp16_conv_kernel_->ReSize();
+  set_workspace_size(fp16_conv_kernel_->workspace_size());
+  return ret;
 }
 
 kernel::InnerKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
@@ -146,9 +149,9 @@ kernel::InnerKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *
   return kernel;
 }
 
-kernel::InnerKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &inputs,
-                                             const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                             const lite::InnerContext *ctx, void *origin_weight, void *origin_bias) {
+kernel::InnerKernel *ConvolutionDelegateFP16CPUKernel::CpuConvFp16KernelSelect(
+  const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
+  const lite::InnerContext *ctx, void *origin_weight, void *origin_bias) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   bool use_winograd = false;
   int out_unit;
@@ -170,6 +173,8 @@ kernel::InnerKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &
     free(op_parameter);
     return nullptr;
   }
+  kernel->set_name(this->name());
+
   // Once kernel is selected, init func will invoke InitWeightAndBias
   auto ret = kernel->Init();
   if (ret != RET_OK) {

@@ -21,6 +21,7 @@ namespace mindspore::lite::micro {
 
 extern const char tensor_header[];
 extern const char tensor_source[];
+extern const char custom_params_source[];
 
 }  // namespace mindspore::lite::micro
 

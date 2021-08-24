@@ -43,7 +43,8 @@ using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, Primitive
 using AnfVisitFuncion = std::function<Any(const AnfNodePtr &node, int index)>;
 using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
-
+using Address = kernel::Address;
+using AddressPtr = kernel::AddressPtr;
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 struct KernelWithIndexCmp {
   bool operator()(const KernelWithIndex &key1, const KernelWithIndex &key2) const {
@@ -285,6 +286,7 @@ class AnfRuntimeAlgorithm {
   // Find real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);
+  static void GetAllVisitedCNode(const CNodePtr &cnode, std::vector<AnfNodePtr> *used_kernels);
   static void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
   // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
@@ -308,6 +310,10 @@ class AnfRuntimeAlgorithm {
   static bool IsControlOpExecInBackend(const AnfNodePtr &node);
 
   static bool IsNodeInputContainMonad(const AnfNodePtr &node);
+  // Save inputs/outputs/workspace address in kernel_mod.
+  static void CacheAddrForGraph(const KernelGraphPtr &kernel_graph);
+  static void CacheAddrForKernel(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
+  static void CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

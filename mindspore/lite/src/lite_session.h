@@ -30,8 +30,10 @@
 #include "schema/model_generated.h"
 #include "src/executor.h"
 #include "src/tensor.h"
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
-#ifdef ENABLE_DELEGATE_USE
+#endif
+#ifndef DELEGATE_CLIP
 #include "include/api/delegate.h"
 #endif
 #if GPU_OPENCL
@@ -49,7 +51,10 @@ class LiteSession : public session::LiteSession {
 
   static session::LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
 
-  virtual int Init(const Context *context);
+  static int CreateSessionByBuf(const char *model_buf, size_t size, session::LiteSession *session);
+  static int CreateSessionByPath(const std::string &model_path, session::LiteSession *session);
+
+  virtual int Init(InnerContext *context);
 
   void BindThread(bool if_bind) override;
 
@@ -75,6 +80,8 @@ class LiteSession : public session::LiteSession {
   void set_model(Model *model) { this->model_ = model; }
 
   const std::vector<kernel::LiteKernel *> &get_kernels() const { return this->kernels_; }
+
+  const Delegate *get_delegate() const { return this->delegate_.get(); }
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);

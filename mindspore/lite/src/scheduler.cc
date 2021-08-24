@@ -21,7 +21,9 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
+#endif
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
@@ -32,11 +34,17 @@
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "src/common/prim_util.h"
+#include "src/lite_model.h"
 #include "src/common/tensor_util.h"
+#include "src/common/context_util.h"
 #include "src/runtime/infer_manager.h"
+#ifndef RUNTIME_PASS_CLIP
 #include "src/runtime/runtime_pass.h"
+#endif
+#ifndef AUTO_PARALLEL_CLIP
 #include "src/sub_graph_split.h"
-#ifdef ENABLE_WEIGHT_DECODE
+#endif
+#ifndef WEIGHT_DECODE_CLIP
 #include "src/weight_decoder.h"
 #endif
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
@@ -46,7 +54,9 @@
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
 #include "include/registry/register_kernel_interface.h"
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/runtime/kernel/arm/base/partial_fusion.h"
+#endif
 
 namespace mindspore::lite {
 namespace {
@@ -69,7 +79,7 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
     return RET_OK;
   }
   for (auto kernel : dst_kernels) {
-#ifdef ENABLE_DELEGATE_USE
+#ifndef DELEGATE_CLIP
     // delegate graph kernel
     if (kernel->desc().delegate != nullptr) {
       continue;
@@ -101,7 +111,7 @@ int Scheduler::SchedulePreProcess() {
   }
 
   if (context_->enable_parallel_ && infershape_ret != RET_INFER_INVALID) {
-#ifdef ENABLE_AUTO_PARALLEL
+#ifndef AUTO_PARALLEL_CLIP
     auto search_sub_graph =
       SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
     search_sub_graph.SubGraphSplit();
@@ -113,12 +123,27 @@ int Scheduler::SchedulePreProcess() {
   return RET_OK;
 }
 
+int Scheduler::CheckCpuValid(std::vector<kernel::LiteKernel *> *dst_kernels) {
+  if (context_->IsCpuEnabled() == true) {
+    return RET_OK;
+  }
+  for (auto kernel : *dst_kernels) {
+    if (kernel->desc().arch == kernel::KERNEL_ARCH::kCPU) {
+      MS_LOG(ERROR) << "kernel: " << kernel->name() << " only support in CPU.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
 int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   int check_input_ret = CheckInputParam(dst_kernels);
   if (check_input_ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputParam failed! ret: " << check_input_ret;
     return check_input_ret;
   }
+
+  schema_version_ = reinterpret_cast<LiteModel *>(src_model_)->GetSchemaVersion();
 
   int ret = SchedulePreProcess();
   if (ret != RET_OK) {
@@ -133,31 +158,31 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     return ret;
   }
 
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
   SetSubgraphForPartialNode();
 #endif
 
-  if (delegate_ != nullptr) {
-#ifdef ENABLE_DELEGATE_USE
-    ret = ReplaceDelegateKernels(dst_kernels);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Repalce delegate kernels failed.";
-      return ret;
-    }
-#else
-    MS_LOG(ERROR) << unsuppor_delegate_log;
-    return RET_ERROR;
-#endif
+#ifndef DELEGATE_CLIP
+  ret = InitDelegateKernels(dst_kernels);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Repalce delegate kernels failed.";
+    return ret;
   }
+#endif
 
-#ifdef ENABLE_RUNTIME_PASS
-  if (Nc4hw4PassValid(context_, dst_kernels)) {
-    Nc4hw4Pass(dst_kernels, src_tensors_);
+  ret = CheckCpuValid(dst_kernels);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "kernels invalid in set devices.";
+    return ret;
   }
-#endif
 
   FindAllInoutKernels(*dst_kernels);
-#ifdef ENABLE_CONTROL_TENSORLIST
+
+#ifndef RUNTIME_PASS_CLIP
+  Nc4hw4Pass(context_, dst_kernels, src_tensors_);
+#endif
+
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
   if (IsControlFlowParttern(*dst_kernels)) {
     ret = ConstructControlFlowMainGraph(dst_kernels);
     if (ret != RET_OK) {
@@ -174,7 +199,7 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
       MS_LOG(ERROR) << "ConstructSubGraphs failed.";
       return ret;
     }
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
   }
 #endif
 
@@ -203,7 +228,7 @@ int Scheduler::CheckInputParam(std::vector<kernel::LiteKernel *> *dst_kernels) {
   return RET_OK;
 }
 
-#ifdef ENABLE_DELEGATE_USE
+#ifndef DELEGATE_CLIP
 int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels) {
   std::vector<kernel::Kernel *> kernels;
   for (size_t i = 0; i < dst_kernels->size(); i++) {
@@ -212,7 +237,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_ker
 
   ms_inputs_ = LiteTensorsToMSTensors(inputs_);
   ms_outputs_ = LiteTensorsToMSTensors(outputs_);
-  auto schema_version = static_cast<SchemaVersion>(VersionManager::GetInstance()->GetSchemaVersion());
+  auto schema_version = static_cast<SchemaVersion>(schema_version_);
   DelegateModel *model =
     new (std::nothrow) DelegateModel(&kernels, ms_inputs_, ms_outputs_, primitives_, schema_version);
   if (model == nullptr) {
@@ -272,6 +297,67 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_ker
   delete model;
   return RET_OK;
 }
+
+int Scheduler::InitDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels) {
+  /* no delegate valid */
+  if (delegate_ == nullptr) {
+    return RET_OK;
+  }
+
+  /* tensor RT delegate  :  high Priority */
+  if (context_->delegate != nullptr) {
+    auto ret = ReplaceDelegateKernels(dst_kernels);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Tensor RT repalce delegate kernels failed.";
+      return ret;
+    }
+  }
+
+  /* NPU delegate  :  check Priority */
+  std::vector<kernel::LiteKernel *> src_kernels = *dst_kernels;
+  dst_kernels->clear();
+
+  while (!src_kernels.empty()) {
+    std::vector<kernel::LiteKernel *> tmp_kernels;
+    kernel::LiteKernel *remain_kernel = nullptr;
+
+    /* Loop for npu-subgraph */
+    while (!src_kernels.empty()) {
+      auto kernel = src_kernels.front();
+      VectorErase(&src_kernels, kernel);
+      bool priority_ret = DeviceTypePriority(context_, DT_NPU, KernelArchToDeviceType(kernel->desc().arch));
+      if (priority_ret == true) {
+        tmp_kernels.push_back(kernel);
+      } else {
+        remain_kernel = kernel;
+        break;
+      }
+    }
+
+    /* start current NPU-kernels replace */
+    if (tmp_kernels.empty()) {
+      if (remain_kernel != nullptr) {
+        dst_kernels->push_back(remain_kernel);
+        remain_kernel = nullptr;
+      }
+      continue;
+    }
+    auto ret = ReplaceDelegateKernels(&tmp_kernels);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "NPU delegate repalce delegate kernels failed.";
+      return ret;
+    }
+
+    dst_kernels->insert(dst_kernels->end(), tmp_kernels.begin(), tmp_kernels.end());
+    tmp_kernels.clear();
+    if (remain_kernel != nullptr) {
+      dst_kernels->push_back(remain_kernel);
+      remain_kernel = nullptr;
+    }
+  }
+
+  return RET_OK;
+}
 #endif
 
 void Scheduler::FindNodeInoutTensors(const lite::Model::Node &node, std::vector<Tensor *> *inputs,
@@ -298,16 +384,15 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*node, &inputs, &outputs);
   int ret;
-#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
-  ret = KernelInferShape(inputs, outputs, node->primitive_, context_->GetProviders());
+#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
+  ret = KernelInferShape(inputs, outputs, node->primitive_, context_->GetProviders(), schema_version_);
   if (ret != RET_NOT_SUPPORT) {
     return ret;
   }
 #endif
 
-  int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
-  auto parame_gen =
-    PopulateRegistry::GetInstance()->GetParameterCreator(GetPrimitiveType(node->primitive_), schema_version);
+  auto parame_gen = PopulateRegistry::GetInstance()->GetParameterCreator(
+    GetPrimitiveType(node->primitive_, schema_version_), schema_version_);
   if (parame_gen == nullptr) {
     MS_LOG(ERROR) << "parameter generator is nullptr.";
     FreeOpParameters();
@@ -315,7 +400,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   }
   auto parameter = parame_gen(primitive);
   if (parameter == nullptr) {
-    MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << PrimitiveTypeName(GetPrimitiveType(primitive));
+    MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << GetPrimitiveTypeName(primitive, schema_version_);
     FreeOpParameters();
     return RET_ERROR;
   }
@@ -329,11 +414,12 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
     op_parameters_[node->output_indices_.at(0)] = parameter;
   }
 
-  if (IsCallNode(primitive)) {
+  if (IsCallNode(primitive, schema_version_)) {
     return InferCallShape(node);
   }
   ret = KernelInferShape(inputs, outputs, parameter);
 
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
   bool not_able_to_infer = false;
   for (auto &input : inputs) {
     if (input->data_type() == kObjectTypeTensorType) {
@@ -348,6 +434,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
     }
     return RET_INFER_INVALID;
   }
+#endif
 
   if (ret == RET_OK) {
     for (auto &output : outputs) {
@@ -374,7 +461,7 @@ void Scheduler::FreeOpParameters() {
 }
 
 int Scheduler::RestoreSubGraphInput(const lite::Model::Node *partial_node) {
-  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_);
+  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_, schema_version_);
   auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
   for (size_t i = 0; i < subgraph->input_indices_.size(); ++i) {
     auto &subgraph_input = src_tensors_->at(subgraph->input_indices_[i]);
@@ -391,7 +478,7 @@ void CopyCommonTensor(Tensor *dst_tensor, Tensor *src_tensor) {
 }
 
 int Scheduler::CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node) {
-  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_);
+  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_, schema_version_);
   auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
   if (subgraph->input_indices_.size() != partial_node->input_indices_.size()) {
     MS_LOG(ERROR) << "partial node " << partial_node->name_ << " inputs size: " << partial_node->input_indices_.size()
@@ -420,12 +507,12 @@ int Scheduler::CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node)
 int Scheduler::InferPartialShape(const lite::Model::Node *node) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(node != nullptr);
-  if (!IsPartialNode(node->primitive_)) {
+  if (!IsPartialNode(node->primitive_, schema_version_)) {
     MS_LOG(ERROR) << "Node is not a partial";
     return RET_PARAM_INVALID;
   }
   CopyPartialShapeToSubGraph(node);
-  int subgraph_index = GetPartialGraphIndex(node->primitive_);
+  int subgraph_index = GetPartialGraphIndex(node->primitive_, schema_version_);
   auto ret = InferSubGraphShape(subgraph_index);
   if (ret != RET_OK) {
     MS_LOG(WARNING) << "infer subgraph: " << subgraph_index << " failed, ret:" << ret;
@@ -439,7 +526,7 @@ Model::Node *Scheduler::NodeInputIsPartial(const lite::Model::Node *node) {
   MS_ASSERT(node != nullptr);
   for (auto &iter : src_model_->all_nodes_) {
     if (iter->output_indices_ == node->input_indices_) {
-      if (IsPartialNode(iter->primitive_)) {
+      if (IsPartialNode(iter->primitive_, schema_version_)) {
         return iter;
       } else {
         return nullptr;
@@ -452,7 +539,7 @@ Model::Node *Scheduler::NodeInputIsPartial(const lite::Model::Node *node) {
 int Scheduler::InferCallShape(const lite::Model::Node *node) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(node != nullptr);
-  if (!IsCallNode(node->primitive_)) {
+  if (!IsCallNode(node->primitive_, schema_version_)) {
     MS_LOG(ERROR) << "Node is not a call cnode";
     return RET_PARAM_INVALID;
   }
@@ -461,7 +548,7 @@ int Scheduler::InferCallShape(const lite::Model::Node *node) {
   if (partial_input) {
     return InferPartialShape(partial_input);
   }
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
   auto switch_input = NodeInputIsSwitch(node);
   if (switch_input) {
     return InferSwitchShape(switch_input);
@@ -486,14 +573,14 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index) {
       MS_LOG(ERROR) << "Op " << node->name_ << " should exist in model!";
       return RET_ERROR;
     }
-    auto type = GetPrimitiveType(primitive);
     auto ret = InferNodeShape(node);
     if (ret == RET_INFER_INVALID) {
-      MS_LOG(INFO) << "InferShape interrupted, name: " << node->name_ << ", type: " << PrimitiveTypeName(type)
-                   << ", set infer flag to false.";
+      MS_LOG(INFO) << "InferShape interrupted, name: " << node->name_
+                   << ", type: " << GetPrimitiveTypeName(primitive, schema_version_) << ", set infer flag to false.";
       subgraph_infershape_ret = RET_INFER_INVALID;
     } else if (ret != RET_OK) {
-      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: " << PrimitiveTypeName(type);
+      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_
+                    << ", type: " << GetPrimitiveTypeName(primitive, schema_version_);
       return RET_INFER_ERR;
     }
   }
@@ -648,7 +735,7 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
     cpu_desc.data_type = kNumberTypeFloat16;
   }
   int ret;
-#ifdef ENABLE_WEIGHT_DECODE
+#ifndef WEIGHT_DECODE_CLIP
   ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kernel_data_type);
   if (ret != RET_OK) {
     MS_LOG(DEBUG) << "Dequant input tensors failed: " << ret;
@@ -687,6 +774,7 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
   return ret;
 }
 
+#ifdef GPU_OPENCL
 int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                              OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel) {
   MS_ASSERT(op_parameter != nullptr);
@@ -698,7 +786,7 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
       gpu_desc.data_type = kNumberTypeFloat16;
     }
     int ret;
-#ifdef ENABLE_WEIGHT_DECODE
+#ifndef WEIGHT_DECODE_CLIP
     // weight dequant
     ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kNumberTypeFloat32);
     if (ret != RET_OK) {
@@ -723,13 +811,14 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
   }
   return RET_NOT_SUPPORT;
 }
+#endif
 
-#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
+#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
 int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                                   const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel) {
   MS_ASSERT(kernel != nullptr);
   int ret = RET_NOT_SUPPORT;
-  auto prim_type = GetPrimitiveType(node->primitive_);
+  auto prim_type = GetPrimitiveType(node->primitive_, schema_version_);
   if (prim_type == schema::PrimitiveType_Custom) {
     for (auto &&device : context_->device_list_) {
       if (!device.provider_.empty() && !device.provider_device_.empty()) {
@@ -754,7 +843,7 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
   if (!context_->IsProviderEnabled()) {
     return ret;
   }
-  if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
+  if (schema_version_ == SCHEMA_V0) {
     return ret;
   }
   for (auto &&device : context_->device_list_) {
@@ -782,7 +871,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) ? kNumberTypeFloat32 : GetFirstFp32Fp16OrInt8Type(in_tensors);
   kernel::LiteKernel *kernel = nullptr;
   int status;
-#ifdef ENABLE_CUSTOM_KERNEL_REGISTRY
+#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
   status = FindProviderKernel(in_tensors, out_tensors, node, data_type, &kernel);
   if (status == RET_OK && kernel != nullptr) {
     return kernel;
@@ -791,14 +880,26 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   MS_ASSERT(!node->output_indices_.empty());
   OpParameter *op_parameter = op_parameters_[node->output_indices_.at(0)];
   if (op_parameter == nullptr) {
-    MS_LOG(ERROR) << "Can not find OpParameter!type: " << PrimitiveTypeName(GetPrimitiveType(node->primitive_));
+    MS_LOG(ERROR) << "Can not find OpParameter!type: " << GetPrimitiveTypeName(node->primitive_, schema_version_);
     return nullptr;
   }
+
+#ifdef WEIGHT_DECODE_CLIP
+  if ((op_parameter->quant_type_ == schema::QuantType_QUANT_WEIGHT) ||
+      (node->quant_type_ == schema::QuantType_QUANT_WEIGHT)) {
+    MS_LOG(ERROR) << unsupport_weight_decode_log;
+    return nullptr;
+  }
+#endif
+
   int kernel_thread_count = op_parameter->thread_num_;
   op_parameter->is_train_session_ = is_train_session_;
   kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
+
 #ifdef GPU_OPENCL
-  if (node->device_type_ == DT_GPU || node->device_type_ == kDefaultDeviceType) {
+  bool gpu_priority = DeviceTypePriority(context_, DT_GPU, DT_CPU);
+  bool use_gpu_kernel = node->device_type_ == DT_GPU || node->device_type_ == kDefaultDeviceType;
+  if (gpu_priority && use_gpu_kernel) {
     status = FindGpuKernel(in_tensors, out_tensors, op_parameter, desc, &kernel);
     if (status == RET_OK) {
       return kernel;
@@ -865,7 +966,7 @@ namespace {
 kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
                                              const std::vector<lite::Tensor *> *in_tensors,
                                              const std::vector<lite::Tensor *> *out_tensors, kernel::SubGraphType type,
-                                             const InnerContext &context) {
+                                             const InnerContext &context, int schema_version) {
   if (type == kernel::kApuSubGraph) {
     return nullptr;
   }
@@ -936,6 +1037,7 @@ kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKerne
     return nullptr;
   }
   sub_graph->set_context(&context);
+  sub_graph->SetSchemaVersion(schema_version);
   return sub_graph;
 }
 
@@ -979,10 +1081,10 @@ kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *
   MS_ASSERT(src_node != nullptr);
   auto *primitive = src_node->primitive_;
   MS_ASSERT(primitive != nullptr);
-  if (!IsPartialNode(primitive)) {
+  if (!IsPartialNode(primitive, schema_version_)) {
     return nullptr;
   }
-  auto subgraph_index = GetPartialGraphIndex(src_node->primitive_);
+  auto subgraph_index = GetPartialGraphIndex(src_node->primitive_, schema_version_);
   auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index);
   subgraph_kernel->set_name("subgraph_" + std::to_string(subgraph_index));
   return subgraph_kernel;
@@ -1001,7 +1103,7 @@ int Scheduler::SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_
     MS_ASSERT(!node->output_indices_.empty());
     OpParameter *op_parameter = op_parameters_[node->output_indices_.at(0)];
     if (op_parameter == nullptr) {
-      MS_LOG(ERROR) << "Can not find OpParameter!type: " << PrimitiveTypeName(GetPrimitiveType(node->primitive_));
+      MS_LOG(ERROR) << "Can not find OpParameter!type: " << GetPrimitiveTypeName(node->primitive_, schema_version_);
       return RET_ERROR;
     }
     kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat16,
@@ -1014,12 +1116,12 @@ int Scheduler::SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_
     std::vector<Tensor *> inputs;
     std::vector<Tensor *> outputs;
     FindNodeInoutTensors(*node, &inputs, &outputs);
-
+#ifndef WEIGHT_DECODE_CLIP
     if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
       *prefer_data_type = kNumberTypeFloat32;
       return RET_OK;
     }
-
+#endif
     TypeId data_type = GetFirstFp32Fp16OrInt8Type(inputs);
     if (data_type != kNumberTypeFloat32 && data_type != kNumberTypeFloat16) {
       *prefer_data_type = kNumberTypeFloat32;
@@ -1057,9 +1159,13 @@ kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
     return {};
   }
   FindAllInoutKernels(kernels);
-  auto cur_sub_graph_type = GetKernelSubGraphType(kernels.front(), *context_, true);
+  kernel::SubGraphType cur_sub_graph_type = kernel::kCpuFP32SubGraph;
+  if (!kernels.empty()) {
+    cur_sub_graph_type = GetKernelSubGraphType(kernels.front(), *context_, true);
+  }
   MS_LOG(INFO) << "cur_sub_graph_type: " << cur_sub_graph_type;
-  auto subgraph_kernel = CreateSubGraphKernel(kernels, &in_tensors, &out_tensors, cur_sub_graph_type, *context_);
+  auto subgraph_kernel =
+    CreateSubGraphKernel(kernels, &in_tensors, &out_tensors, cur_sub_graph_type, *context_, schema_version_);
   if (subgraph_kernel == nullptr) {
     MS_LOG(ERROR) << "CreateSubGraphKernel failed, cur_sub_graph_type: " << cur_sub_graph_type;
     return nullptr;
@@ -1090,7 +1196,7 @@ kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
   op_parameters_[src_node->output_indices_.at(0)] = nullptr;
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
-                  << ", type: " << PrimitiveTypeName(GetPrimitiveType(src_node->primitive_));
+                  << ", type: " << GetPrimitiveTypeName(src_node->primitive_, schema_version_);
     return nullptr;
   }
   SetKernelTensorDataType(kernel);
@@ -1109,9 +1215,9 @@ bool Scheduler::IsControlFlowPattern(const lite::Model::Node &partial_node) {
     }
   }
 
-  return partial_node_output == nullptr
-           ? false
-           : (IsCallNode(partial_node_output->primitive_) || IsSwitchNode(partial_node_output->primitive_));
+  return partial_node_output == nullptr ? false
+                                        : (IsCallNode(partial_node_output->primitive_, schema_version_) ||
+                                           IsSwitchNode(partial_node_output->primitive_, schema_version_));
 }
 
 int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type) {
@@ -1145,13 +1251,12 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     auto *primitive = node->primitive_;
     MS_ASSERT(primitive != nullptr);
     kernel::LiteKernel *kernel = nullptr;
-    auto prim_type = GetPrimitiveType(primitive);
 
-    if (IsPartialNode(primitive)) {
+    if (IsPartialNode(primitive, schema_version_)) {
       if (IsControlFlowPattern(*node)) {
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
-        auto partial_subgraph_index = GetPartialGraphIndex(primitive);
+        auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
           partial_kernel_subgraph_index_map_[kernel] = partial_subgraph_index;
           MS_LOG(INFO) << "subgraph has scheduled. ";
@@ -1161,7 +1266,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
           subgraphs_to_schedule_.push_back(partial_subgraph_index);
         }
 #else
-        MS_LOG(ERROR) << unsupport_control_tensorlist_log;
+        MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
         return RET_ERROR;
 #endif
       } else {
@@ -1172,7 +1277,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     }
     if (kernel == nullptr || ret != RET_OK) {
       MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << node->name_
-                    << ", type: " << PrimitiveTypeName(prim_type);
+                    << ", type: " << GetPrimitiveTypeName(primitive, schema_version_);
       return RET_ERROR;
     }
     kernel->set_is_model_output(IsContain(graph_output_node_indexes_, size_t(node_index)));
@@ -1224,7 +1329,7 @@ bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const ke
 }
 
 kernel::LiteKernel *FindAllSubGraphKernels(const std::vector<kernel::LiteKernel *> &sorted_kernels,
-                                           const InnerContext &context, size_t *cur_index) {
+                                           const InnerContext &context, size_t *cur_index, int schema_version) {
   std::vector<kernel::LiteKernel *> sub_kernels;
   sub_kernels.emplace_back(sorted_kernels[*cur_index]);
   auto cur_sub_graph_type = GetKernelSubGraphType(sorted_kernels[*cur_index], context);
@@ -1232,7 +1337,7 @@ kernel::LiteKernel *FindAllSubGraphKernels(const std::vector<kernel::LiteKernel 
     auto cur_kernel = sorted_kernels[*cur_index];
     MS_ASSERT(GetKernelSubGraphType(cur_kernel, context) != kernel::kApuSubGraph);
     // already a subgraph or a delegate
-#ifdef ENABLE_DELEGATE_USE
+#ifndef DELEGATE_CLIP
     if (cur_kernel->desc().delegate != nullptr) {
       --(*cur_index);
       break;
@@ -1245,7 +1350,7 @@ kernel::LiteKernel *FindAllSubGraphKernels(const std::vector<kernel::LiteKernel 
     }
     sub_kernels.emplace_back(cur_kernel);
   }
-  return CreateSubGraphKernel(sub_kernels, nullptr, nullptr, cur_sub_graph_type, context);
+  return CreateSubGraphKernel(sub_kernels, nullptr, nullptr, cur_sub_graph_type, context, schema_version);
 }
 }  // namespace
 
@@ -1262,7 +1367,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     MS_ASSERT(cur_kernel != nullptr);
     // Not support APU now
     MS_ASSERT(GetKernelSubGraphType(cur_kernel, *context_) != kernel::kApuSubGraph);
-#ifdef ENABLE_DELEGATE_USE
+#ifndef DELEGATE_CLIP
     if (cur_kernel->desc().delegate != nullptr) {
       dst_kernel->emplace_back(cur_kernel);
       continue;
@@ -1273,7 +1378,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
       dst_kernel->emplace_back(cur_kernel);
       continue;
     }
-    auto subgraph = FindAllSubGraphKernels(src_kernel, *context_, &index);
+    auto subgraph = FindAllSubGraphKernels(src_kernel, *context_, &index, schema_version_);
     if (subgraph == nullptr) {
       MS_LOG(ERROR) << "Create SubGraphKernel failed";
       return RET_ERROR;
@@ -1281,7 +1386,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     dst_kernel->emplace_back(subgraph);
   }
   for (auto *subgraph : *dst_kernel) {
-#ifdef ENABLE_DELEGATE_USE
+#ifndef DELEGATE_CLIP
     auto subgraph_delegate = subgraph->desc().delegate;
     if (subgraph_delegate == nullptr) {
 #endif
@@ -1290,7 +1395,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
         MS_LOG(ERROR) << "Init SubGraph failed: " << ret;
         return ret;
       }
-#ifdef ENABLE_DELEGATE_USE
+#ifndef DELEGATE_CLIP
     }
 #endif
   }
@@ -1303,7 +1408,7 @@ TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_ten
     if (dtype == kObjectTypeString) {
       return kNumberTypeFloat32;
     }
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
     if (dtype == kObjectTypeTensorType) {
       auto tensor_list = reinterpret_cast<TensorList *>(tensor);
       auto tensor_list_dtype = tensor_list->tensors_data_type();
@@ -1388,11 +1493,11 @@ kernel::SubGraphType Scheduler::PartialSubGraphType(const std::vector<kernel::Li
   return kernel::kCpuFP32SubGraph;
 }
 
-#ifdef ENABLE_CONTROL_TENSORLIST
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 int Scheduler::InferSwitchShape(const lite::Model::Node *switch_node) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(switch_node != nullptr);
-  if (!IsSwitchNode(switch_node->primitive_)) {
+  if (!IsSwitchNode(switch_node->primitive_, schema_version_)) {
     MS_LOG(ERROR) << "Node is not a switch";
     return RET_PARAM_INVALID;
   }
@@ -1402,7 +1507,8 @@ int Scheduler::InferSwitchShape(const lite::Model::Node *switch_node) {
   for (auto &node : src_model_->all_nodes_) {
     if ((IsContain(node->output_indices_, true_branch_output_index) ||
          IsContain(node->output_indices_, false_branch_output_index)) &&
-        IsPartialNode(node->primitive_) && partial_cnode_inferred_.find(node) == partial_cnode_inferred_.end()) {
+        IsPartialNode(node->primitive_, schema_version_) &&
+        partial_cnode_inferred_.find(node) == partial_cnode_inferred_.end()) {
       partial_cnode_inferred_.insert(node);
       partial_cnode_to_infer.push_back(node);
     }
@@ -1424,7 +1530,7 @@ Model::Node *Scheduler::NodeInputIsSwitch(const lite::Model::Node *node) {
   MS_ASSERT(node != nullptr);
   for (auto &iter : src_model_->all_nodes_) {
     if (iter->output_indices_ == node->input_indices_) {
-      if (IsSwitchNode(iter->primitive_)) {
+      if (IsSwitchNode(iter->primitive_, schema_version_)) {
         return iter;
       } else {
         return nullptr;
@@ -1440,6 +1546,7 @@ bool Scheduler::SubGraphHasScheduled(const int &index) {
 
 void Scheduler::SubGraphMarkScheduled(const int &index) { scheduled_subgraph_index_.insert(index); }
 
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 void Scheduler::SetSubgraphForPartialNode() {
   for (auto &pair : partial_kernel_subgraph_index_map_) {
     auto &partial_kernel = pair.first;
@@ -1448,6 +1555,7 @@ void Scheduler::SetSubgraphForPartialNode() {
       ->set_subgraph_kernel(subgraph_index_subgraph_kernel_map_.at(subgraph_index));
   }
 }
+#endif
 
 void CopyTensorList(TensorList *dst_tensor, TensorList *src_tensor) {
   dst_tensor->set_data_type(src_tensor->data_type());
@@ -1486,7 +1594,8 @@ int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *
     }
   }
   auto cur_subgraph_type = PartialSubGraphType(main_graph_kernels);
-  auto subgraph_kernel = CreateSubGraphKernel(main_graph_kernels, nullptr, nullptr, cur_subgraph_type, *context_);
+  auto subgraph_kernel =
+    CreateSubGraphKernel(main_graph_kernels, nullptr, nullptr, cur_subgraph_type, *context_, schema_version_);
   if (subgraph_kernel == nullptr) {
     MS_LOG(ERROR) << "create main graph for control flow model failed.";
     return RET_ERROR;
