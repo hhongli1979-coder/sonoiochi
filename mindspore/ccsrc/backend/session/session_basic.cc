@@ -35,6 +35,7 @@
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/device/pynative_profiling.h"
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
@@ -2232,7 +2233,11 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   CreateOutputPlaceholder(kernel_graph, inputs, graph_output_info.graph_outputs, &graph_output_info.output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
+  auto build_start = GetTime();
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
+  auto build_end = GetTime();
+  auto &profiler_inst = device::PynativeProfiler::GetInstance();
+  profiler_inst.SetBackwardBuildOpsTime(std::make_pair(build_start, build_end));
 
   // Clear bucket resources every step
   if (kernel_graph->is_bprop()) {
@@ -2252,9 +2257,11 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
 
     // Build and run current single op
     VectorRef op_outputs;
+    auto run_op_start = GetTime();
     RunOpImpl(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
               input_tensor_info.input_tensors_mask);
-
+    auto run_op_end = GetTime();
+    profiler_inst.SetBackwardRunOpImplTime(std::make_pair(run_op_start, run_op_end));
     graph_output_info.graph_output_tensors.clear();
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);
@@ -2264,6 +2271,7 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
       AddGradAddrToBucket(graph_id, graph_output_info.graph_output_tensors);
     }
   }
+
   MS_LOG(INFO) << "Finish!";
 }
 
