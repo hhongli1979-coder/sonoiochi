@@ -84,10 +84,10 @@ class MS_CORE_API TypeEllipsis : public Type {
 };
 using TypeEllipsisPtr = std::shared_ptr<TypeEllipsis>;
 
-MS_CORE_API extern const TypePtr kTypeNone;
-MS_CORE_API extern const TypePtr kTypeNull;
-MS_CORE_API extern const TypePtr kTypeEllipsis;
-MS_CORE_API extern const TypePtr kAnyType;
+extern const TypePtr kTypeNone;
+extern const TypePtr kTypeNull;
+extern const TypePtr kTypeEllipsis;
+extern const TypePtr kAnyType;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_EMPTY_H_

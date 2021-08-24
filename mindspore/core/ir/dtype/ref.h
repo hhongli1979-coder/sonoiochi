@@ -53,8 +53,8 @@ class MS_CORE_API RefType : public TensorType {
 };
 using RefTypePtr = std::shared_ptr<RefType>;
 
-MS_CORE_API extern const TypePtr kRefKeyType;
-MS_CORE_API extern const TypePtr kRefType;
+extern const TypePtr kRefKeyType;
+extern const TypePtr kRefType;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_REF_H_

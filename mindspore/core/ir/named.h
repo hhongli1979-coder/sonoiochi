@@ -84,7 +84,7 @@ class MS_CORE_API None : public Named {
   MS_DECLARE_PARENT(None, Named);
   abstract::AbstractBasePtr ToAbstract() override;
 };
-MS_CORE_API extern const NamedPtr kNone;
+extern const NamedPtr kNone;
 
 class MS_CORE_API Null : public Named {
  public:
@@ -93,7 +93,7 @@ class MS_CORE_API Null : public Named {
   MS_DECLARE_PARENT(Null, Named);
   abstract::AbstractBasePtr ToAbstract() override;
 };
-MS_CORE_API extern const NamedPtr kNull;
+extern const NamedPtr kNull;
 
 class MS_CORE_API Ellipsis : public Named {
  public:
@@ -102,6 +102,6 @@ class MS_CORE_API Ellipsis : public Named {
   MS_DECLARE_PARENT(Ellipsis, Named);
   abstract::AbstractBasePtr ToAbstract() override;
 };
-MS_CORE_API extern const NamedPtr kEllipsis;
+extern const NamedPtr kEllipsis;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_NAMED_H_
