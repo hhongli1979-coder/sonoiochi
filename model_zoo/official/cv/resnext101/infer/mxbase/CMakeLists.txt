@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.14.0)
 project(resnext101)
 set(TARGET resnext101)
 add_definitions(-DENABLE_DVPP_INTERFACE)
-add_compile_options(-std=c++11 -fPIE -fstack-protector-all -fPIC -Wall -Dgoogle=mindxsdk_private -D_GLIBCXX_USE_CXX11_ABI=0)
+add_compile_options(-std=c++11 -fPIE -fstack-protector-all -fPIC -Wall
+-Dgoogle=mindxsdk_private -D_GLIBCXX_USE_CXX11_ABI=0)
 add_link_options(-Wl,-z,relro,-z,now,-z,noexecstack -pie)
 
 
