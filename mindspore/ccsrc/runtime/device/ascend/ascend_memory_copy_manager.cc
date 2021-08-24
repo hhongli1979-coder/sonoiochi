@@ -47,7 +47,8 @@ void AscendMemCopyManager::AddMemSwapOutTask(const DeviceAddressPtr &device_addr
   MS_EXCEPTION_IF_NULL(device_ptr);
   device_address->set_status(DeviceAddressStatus::kInDeviceToHost);
 
-  ret = rtMemcpyAsync(host_addr.addr, host_addr.size, device_ptr, device_address->GetSize(), RT_MEMCPY_DEVICE_TO_HOST, swap_out_stream_);
+  const size_t real_device_size = std::min(device_address->GetSize(), host_addr.size);
+  ret = rtMemcpyAsync(host_addr.addr, host_addr.size, device_ptr, real_device_size, RT_MEMCPY_DEVICE_TO_HOST, swap_out_stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtMemcpyAsync, ret[" << ret << "]";
   }
@@ -84,11 +85,11 @@ void AscendMemCopyManager::AddMemSwapInTask(const DeviceAddressPtr &device_addre
       MS_LOG(EXCEPTION) << "Call rtEventCreate, ret[" << ret << "]";
     }
   }
-  const auto device_ptr = device_address->GetPtr();
+  const auto device_ptr = device_address->GetMutablePtr();
   MS_EXCEPTION_IF_NULL(device_ptr);
   device_address->set_status(DeviceAddressStatus::kInHostToDevice);
 
-  auto ret = rtMemcpyAsync(host_addr.addr, host_addr.size, device_ptr, device_address->GetSize(), RT_MEMCPY_HOST_TO_DEVICE, swap_in_stream_);
+  auto ret = rtMemcpyAsync(device_ptr, device_address->GetSize(), host_addr.addr, host_addr.size, RT_MEMCPY_HOST_TO_DEVICE, swap_in_stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtMemcpyAsync, ret[" << ret << "]";
   }
