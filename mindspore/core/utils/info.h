@@ -214,6 +214,7 @@ class GraphDebugInfo : public DebugInfo {
       auto context_info = TraceManager::CurrentContextInfo();
       py_func_name_ = context_info->func_name();
       deco_loc_ = nullptr;
+      get_id();
     }
   }
 
