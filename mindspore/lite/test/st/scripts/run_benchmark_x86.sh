@@ -302,7 +302,7 @@ fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-avx" ]]; then
     wait ${Run_x86_avx_PID}
     Run_x86_avx_status=$?
-
+    cat ${run_x86_avx_log_file}
     if [[ ${Run_x86_avx_status} != 0 ]];then
         echo "Run_x86 avx failed"
         cat ${run_x86_avx_log_file}

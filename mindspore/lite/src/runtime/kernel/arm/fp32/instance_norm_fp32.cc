@@ -69,6 +69,7 @@ int InstanceNormRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) 
 }
 
 int InstanceNormCPUKernel::Run() {
+  MS_LOG(ERROR) << "=======================instance_norm======================================";
   src_data_ = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   gamma_data_ = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   beta_data_ = reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
