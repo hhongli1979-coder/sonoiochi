@@ -49,7 +49,7 @@ if __name__ == "__main__":
         init()
         args.device_num = get_group_size()
         rank_id = get_rank()
-        context.set_auto_parallel_context(parallel_mode=context.ParallelMode.AUTO_PARALLEL, \
+        context.set_auto_parallel_context(parallel_mode=context.ParallelMode.DATA_PARALLEL, \
                                           gradients_mean=True, \
                                           device_num=args.device_num)
     else:
