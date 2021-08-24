@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,15 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""hub config"""
+"""hub config."""
 from src.image_classification import get_network
 
-def resnext101_net(*args, **kwargs):
-    return get_network(*args, **kwargs)
-
 def create_network(name, *args, **kwargs):
-    """create_network about resnext101"""
-    if name == "resnext101":
-        platform = "Ascend"
-        return resnext101_net(platform=platform, *args, **kwargs)
-    raise NotImplementedError(f"{name} is not implemented in the repo")
+    if name != "renext50":
+        raise NotImplementedError(f"{name} is not implemented in the repo")
+    net = get_network(*args, **kwargs)
+    return net
