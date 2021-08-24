@@ -83,6 +83,47 @@ class Eigh(PrimitiveWithInfer):
         return x_dtype, x_dtype
 
 
+class GatherBatch(PrimitiveWithInfer):
+    r"""
+    Returns a slice of the input tensor based on the specified indices and axis.
+
+    Slices the input tensor base on the indices at specified axis. See the following example for more clear.
+
+    Inputs:
+        - **input_params** (Tensor) - The shape of tensor is :math:`(N, x_1, x_2, ..., x_R)`.
+          The original Tensor, where the N is the batch number.
+        - **input_indices** (Tensor) - The shape of tensor is :math:`(N, y_1, y_2, ..., y_S)`.
+          Specifies the indices of elements of the original Tensor. Must be in the range
+          `[0, input_param.shape[1 + axis])`. The data type can be int32 or int64.
+        - **axis** (int) - Specifies the dimension index to gather indices.
+
+    Outputs:
+        Tensor, the shape of tensor is
+        :math:`input\_params.shape[:axis + 1] + input\_indices.shape + input\_params.shape[axis + 2:]`.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+        TypeError: If `input_indices` is not an int.
+
+    Supported Platforms:
+        ``GPU``
+    """
+    @prim_attr_register
+    def __init__(self, axis=0):
+        self.axis = axis
+        self.add_prim_attr("axis", self.axis)
+        self.init_prim_io_names(inputs=['params', 'indices'], outputs=['output'])
+
+    def infer_shape(self, params_shape, indices_shape):
+        validator.check_equal_int(params_shape[0], indices_shape[0], "batchsize", self.name)
+
+        return params_shape[:self.axis+1] + indices_shape[1:] + params_shape[self.axis + 2:]
+
+    def infer_dtype(self, params_dtype, indices_dtype):
+
+        return params_dtype
+
+
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     """Common infer for reduce operator"""
 
