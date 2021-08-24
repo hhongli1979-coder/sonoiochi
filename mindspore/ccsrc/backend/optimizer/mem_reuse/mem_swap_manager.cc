@@ -179,19 +179,21 @@ bool MemSwapManager::IsCommunicationRelevantOp(const AnfNodePtr &kernel) const {
     return true;
   }
 
-  MS_EXCEPTION_IF_NULL(kernel_graph_);
-  const auto &graph_manager = kernel_graph_->manager();
-  MS_EXCEPTION_IF_NULL(graph_manager);
-  NodeUsersMap &user_map = graph_manager->node_users();
-  auto iter = user_map.find(kernel);
-  bool adjacent_with_communication_op = false;
-  if (iter != user_map.end()) {
-    AnfNodeIndexSet node_set = iter->second;
-    adjacent_with_communication_op = std::any_of(
-      node_set.begin(), node_set.end(),
-      [](const std::pair<AnfNodePtr, int> &node_pair) { return AnfAlgo::IsCommunicationOp(node_pair.first); });
+  auto &kernel_exec_info = SearchKernelExecutionInfo(kernel);
+  const size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    const auto &users = kernel_exec_info.node_users_map_[output_index];
+    const auto users_size = users.size();
+    for (size_t i = 0; i < users_size; i += 1) {
+      const auto user_topo = users[i];
+      const auto &user_kernel = execution_order_[user_topo];
+      MS_EXCEPTION_IF_NULL(user_kernel);
+      if (AnfAlgo::IsCommunicationOp(user_kernel)) {
+        return true;
+      }
+    }
   }
-  return adjacent_with_communication_op;
+  return false;
 }
 
 bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
