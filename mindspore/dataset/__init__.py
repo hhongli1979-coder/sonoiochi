@@ -27,6 +27,7 @@ from .core import config
 from .engine import *
 from .engine.cache_client import DatasetCache
 from .engine.datasets import *
+from .engine.pandas import *
 from .engine.graphdata import GraphData
 from .engine.samplers import *
 from .engine.serializer_deserializer import compare, deserialize, serialize, show

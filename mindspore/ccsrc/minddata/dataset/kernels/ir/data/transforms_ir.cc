@@ -43,6 +43,7 @@
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/data/unique_op.h"
 #include "minddata/dataset/kernels/plugin_op.h"
+#include "minddata/dataset/core/config_manager.h"
 #endif
 
 #include "minddata/dataset/kernels/ir/validators.h"
@@ -310,6 +311,17 @@ Status PluginOperation::ValidateParams() {
 }
 std::shared_ptr<TensorOp> PluginOperation::Build() {
   return std::make_shared<PluginOp>(lib_path_, func_name_, user_args_);
+}
+Status PandasOperation::ValidateParams() {
+  std::string err_msg;
+  err_msg += func_name_.empty() ? "func_name_ is empty, please specify function name to load." : "";
+  if (!err_msg.empty()) {
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+std::shared_ptr<TensorOp> PandasOperation::Build() {
+  return std::make_shared<PyFuncOp>( factory_fn_(func_name_, user_args_));
 }
 #endif
 }  // namespace transforms

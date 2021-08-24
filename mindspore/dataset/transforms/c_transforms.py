@@ -20,6 +20,7 @@ import numpy as np
 
 import mindspore.common.dtype as mstype
 import mindspore._c_dataengine as cde
+from ..core import config
 
 from .validators import check_num_classes, check_ms_type, check_fill_value, check_slice_option, check_slice_op, \
     check_mask_op, check_pad_end, check_concat_type, check_random_transform_ops, check_plugin
@@ -502,3 +503,23 @@ class Plugin(TensorOperation):
 
     def parse(self):
         return cde.PluginOperation(self.lib_path, self.func_name, self.user_args)
+
+class PandasOp(TensorOperation):
+    """
+    Pandas support for MindData. Use this class to dynamically load a .so file (shared library) and execute its symbols.
+
+    Args:
+        func_name (str): Name of the function to apply.
+        user_args (str, optional): Serialized args to pass to the plugin. Only needed if "func_name" requires one.
+
+    Examples:
+        >>> op = c_transforms.PandasOp("Sum")
+        >>> image_folder_dataset = image_folder_dataset.map(operations=op)
+    """
+
+    def __init__(self, func_name, user_args=None):
+        self.func_name = func_name
+        self.user_args = str() if (user_args is None) else user_args
+
+    def parse(self):
+        return cde.PandasOperation(self.func_name, self.user_args, config.get_factory())

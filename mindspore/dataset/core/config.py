@@ -22,17 +22,20 @@ import time
 import numpy
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
+from mindspore.dataset.transforms.factory import pandas_factory, me_factory
 
 __all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'set_num_parallel_workers',
            'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
            'get_monitor_sampling_interval', 'set_callback_timeout', 'get_callback_timeout',
            'set_auto_num_workers', 'get_auto_num_workers', 'set_enable_shared_mem', 'get_enable_shared_mem',
-           'set_sending_batches', 'load', '_init_device_info']
+           'set_sending_batches', 'set_factory', 'get_factory', 'load', '_init_device_info']
+           ##'set_sending_batches', 'set_factory', 'get_factory', 'load', '_init_device_info']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
 
 _config = cde.GlobalContext.config_manager()
+_factory = pandas_factory 
 
 
 def _init_device_info():
@@ -469,3 +472,29 @@ def set_sending_batches(batch_num):
     if not isinstance(batch_num, int):
         raise TypeError("batch_num must be an int dtype.")
     _config.set_sending_batches(batch_num)
+def set_factory(fn_type, factory_fn):
+    """
+    Set the default factory to use to create generic functions
+
+    Args:
+        fn_type(int): (TODO, needs to be enum.. for now 1 == pyfunc.. later add C fns) 
+        fn_factory(function): function to call to create generic ops...  This factory shoudl accept "type, args" 
+        and return a callable class or function that will be called per element of the dataset).
+
+    Raises:
+        TypeError: If enable is not an integer data type.
+
+    Examples:
+        >>> # Enable shared memory feature to improve the performance of Python multiprocessing.
+        >>> ds.config.set_factory(enable_shared_mem(True)
+    """
+
+    global _factory
+    if not isinstance(fn_type, int):
+        raise TypeError("fn_type must be of type int")
+    _factory  = factory_fn
+    ##_config.set_factory(fn_type, factory_fn)
+
+def get_factory():
+    global _factory
+    return _factory

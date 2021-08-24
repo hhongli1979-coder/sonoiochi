@@ -23,6 +23,7 @@
 
 #include <nlohmann/json.hpp>
 
+///#include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
@@ -33,6 +34,12 @@
 //    "numParallelWorkers": 3
 // }
 //
+#ifdef ENABLE_PYTHON
+#include "pybind11/numpy.h"
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
+namespace py = pybind11;
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -238,6 +245,19 @@ class ConfigManager {
   // @return - Flag to indicate whether shared memory for multi-processing is enabled
   bool enable_shared_mem() { return enable_shared_mem_; }
 
+  // setter function
+  // @param type - integer
+  // @param function pointer - factory function
+  //void set_factory(int factory_type, py::function factory_fn) {
+
+  // factory_type_ = factory_type;
+  //  factory_fn_ = std::move(factory_fn);
+  //}
+  
+  // getter function
+  // @return - Flag to indicate whether shared memory for multi-processing is enabled
+  //py::function get_factory() { return factory_fn_; }
+
  private:
   int32_t num_parallel_workers_;
   int32_t worker_connector_size_;
@@ -262,6 +282,8 @@ class ConfigManager {
   int32_t auto_num_workers_num_shards_;
   uint8_t auto_worker_config_;
   bool enable_shared_mem_;
+  //uint8_t factory_type_;
+  //py::function factory_fn_;
   // Private helper function that takes a nlohmann json format and populates the settings
   // @param j - The json nlohmann json info
   Status FromJson(const nlohmann::json &j);

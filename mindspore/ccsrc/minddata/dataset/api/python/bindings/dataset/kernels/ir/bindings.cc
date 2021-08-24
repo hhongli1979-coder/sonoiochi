@@ -58,6 +58,13 @@ PYBIND_REGISTER(
       *m, "PluginOperation")
       .def(py::init<std::string, std::string, std::string>());
   }));
+PYBIND_REGISTER(
+  PandasOperation, 1, ([](const py::module *m) {
+    (void)py::class_<transforms::PandasOperation, TensorOperation, std::shared_ptr<transforms::PandasOperation>>(
+      *m, "PandasOperation")
+      .def(py::init<std::string, std::string, py::function>());
+  }));
+
 
 PYBIND_REGISTER(NoOp, 1, ([](const py::module *m) {
                   (void)py::class_<NoOp, TensorOp, std::shared_ptr<NoOp>>(*m, "NoOp").def(py::init<>());

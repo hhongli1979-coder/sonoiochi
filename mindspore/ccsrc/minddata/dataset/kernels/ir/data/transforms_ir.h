@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "minddata/dataset/core/data_type.h"
+#include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/kernels/ir/tensor_operation.h"
 
 namespace mindspore {
@@ -46,6 +47,7 @@ constexpr char kRandomChoiceOperation[] = "RandomChoice";
 constexpr char kTypeCastOperation[] = "TypeCast";
 constexpr char kUniqueOperation[] = "Unique";
 constexpr char kPluginOperation[] = "Plugin";
+constexpr char kPandasOperation[] = "Pandas";
 /* ####################################### Derived TensorOperation classes ################################# */
 
 class ComposeOperation : public TensorOperation {
@@ -290,6 +292,24 @@ class PluginOperation : public TensorOperation {
   std::string lib_path_;
   std::string func_name_;
   std::string user_args_;
+};
+class PandasOperation : public TensorOperation {
+ public:
+  explicit PandasOperation(const std::string &func_name, const std::string &user_args, py::function factory_fn)
+      : func_name_(func_name), user_args_(user_args), factory_fn_(factory_fn) {}
+
+  ~PandasOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kPluginOperation; }
+
+ private:
+  std::string func_name_;
+  std::string user_args_;
+  py::function factory_fn_;
 };
 
 #endif
