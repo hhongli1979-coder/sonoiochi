@@ -5262,3 +5262,29 @@ class IndexAdd(PrimitiveWithInfer):
             if dim != axis:
                 validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
         return x_shape
+
+class JacobiRightMultiply(PrimitiveWithInfer):
+    r"""
+    TODO: kernel introduction
+    // 函数功能说明
+    Args:
+
+    Inputs:
+
+    Outputs:
+
+    Support Platform:
+        'GPU'
+    Examples:
+
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize JacobiRightMultiply"""
+
+    def infer_shape(self):
+        pass
+
+    def infer_dtype(self):
+        pass
