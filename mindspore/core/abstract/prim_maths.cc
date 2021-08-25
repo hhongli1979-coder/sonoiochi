@@ -332,6 +332,18 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 
+AbstractBasePtr InferImplJacobiLeftMultiply(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 4);
+  auto input_three = CheckArg<AbstractTensor>(op_name, args_spec_list, 3);
+  MS_EXCEPTION_IF_NULL(input_three);
+  MS_EXCEPTION_IF_NULL(input_three->shape());
+  auto input_three_shape = input_three->shape()->shape();
+  TypePtr input_three_type = input_three->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(input_three_type, std::make_shared<Shape>(input_three_shape));
+}
+
 AbstractBasePtr InferImplBatchMatMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   constexpr auto kBatchMatMulInputNum = 2;
