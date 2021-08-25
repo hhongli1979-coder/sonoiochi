@@ -112,10 +112,10 @@ python3 eval.py
 
 ### Evaluation Result
 
-The result are evaluated by the value of AP (mean Average Precision), and the format is as following.
+The result are evaluated by the value of PSNR, and the format is as following.
 
 ```bash
-current valid perfs [mAP: 49.1, AP50: 67.1, AP_small: 31.0, AP_medium: 52.6, AP_large: 63.7]
+INFO finished host evaluation, id: 44, performance: {'PSNR': 43.35796722215399, 'latency': 0.5015704035758972}
 ```
 
 ## Performance
@@ -124,13 +124,11 @@ current valid perfs [mAP: 49.1, AP50: 67.1, AP_small: 31.0, AP_medium: 52.6, AP_
 
 The Results on detection tasks are listed as below.
 
-COCO results:
+DIV2K results:
 
-| Method | mAP | AP50 | AP_small | AP_medium | AP_large |
-| ----- | ----- | ----- | ----- | ----- | ----- |
-| **sr_ea** | **49.1** | **67.1** | **31.0** | **52.6** | **63.7** |
-| AmoebaNet | 43.4 | - | - | - | - |
-| NAS-FPN | 48.0 | - | - | - | - |
+| Method | PSNR |
+| ----- | ----- |
+| **sr_ea** | **43.35** |
 
 
 ## ModeZoo Homepage

@@ -7,18 +7,6 @@ eval:
     pipe_step:
         type: TrainPipeStep
         models_folder: ~
-    search_space:
-        type: SearchSpace
-        modules: ['custom']
-        custom:
-            type: MtMSR
-            in_channel: 3
-            out_channel: 3
-            upscale: 2
-            rgb_mean: [0.4040, 0.4371, 0.4488]
-            candidates: [res2, res3]
-            block_range: [10, 80]
-            cib_range: [3, 4]
     dataset:
         type: DIV2K
         common:
@@ -41,10 +29,6 @@ eval:
             upscale: 2
             crop: 64
             pin_memory: false
-        val:
-            val_data_type: "val2017"
-            test_batch_size: 2
-
     trainer:
         with_train: False
         type: Trainer
@@ -73,4 +57,3 @@ eval:
             metric:
                 type: PSNR
             load_pkl: False
-
