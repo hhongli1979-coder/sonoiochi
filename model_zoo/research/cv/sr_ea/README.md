@@ -35,13 +35,11 @@ The search space of CCRN-NAS is a combination of three types of blocks:
   – Change the kernel size of a random residual block from 2 to 3 or from 3 to 2.
   – A residual block is added to the random number of layers, and the kernel size is randomly generated in 2 and 3.
 
-
 ## Dataset
 
 The benchmark datasets can be downloaded as follows:
 
 [DIV2K](https://cv.snu.ac.kr/research/EDSR/DIV2K.tar).
-
 
 ## Requirements
 
@@ -102,6 +100,7 @@ sh scripts/run_distributed.sh
 > Inference example:
 
 Modify src/eval.yml:
+
 ```bash
 models_folder: [CHECKPOINT_PATH]
 ```
@@ -129,7 +128,6 @@ DIV2K results:
 | Method | PSNR |
 | ----- | ----- |
 | **sr_ea** | **43.35** |
-
 
 ## ModeZoo Homepage
 

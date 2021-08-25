@@ -86,7 +86,6 @@ The benchmark datasets can be downloaded as follows:
 
 [DIV2K](https://cv.snu.ac.kr/research/EDSR/DIV2K.tar).
 
-
 ## Requirements
 
 ### Hardware (Ascend)
@@ -112,7 +111,7 @@ esr_ea
 ├── train.py # pre-training entry
 ├── image
 │   ├── esr_arch.png # the illustration of esr_ea network
-│   └── esr_block.png # 
+│   └── esr_block.png #
 ├── readme.md # Readme
 ├── scripts
 │   ├── run_distributed.sh # pre-training script for all tasks
@@ -147,6 +146,7 @@ sh scripts/run_distributed.sh
 > Inference example:
 
 Modify src/eval.yml:
+
 ```bash
 models_folder: [CHECKPOINT_PATH]
 ```
@@ -175,9 +175,6 @@ DIV2K results:
 | ----- | ----- |
 | **esr_ea** | **41.08** |
 
-
 ## ModeZoo Homepage
 
 Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
-
-
