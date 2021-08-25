@@ -67,6 +67,7 @@ void MD_Iteration_Leap_Frog_With_LiuJian_With_Max_Vel(const int atom_numbers, co
                                                       cudaStream_t stream) {
   Rand_Normal<<<ceilf(static_cast<float>(float4_numbers) / 32.), 32, 0, stream>>>(float4_numbers, rand_state,
                                                                                   reinterpret_cast<float4 *>(rand_frc));
+  Reset_List<<<ceilf(static_cast<float>(3. * atom_numbers) / 128), 128, 0, stream>>>(3 * atom_numbers, output, 0.);
   VECTOR *d_vel = reinterpret_cast<VECTOR *>(vel);
   VECTOR *d_crd = reinterpret_cast<VECTOR *>(crd);
   VECTOR *d_frc = reinterpret_cast<VECTOR *>(frc);

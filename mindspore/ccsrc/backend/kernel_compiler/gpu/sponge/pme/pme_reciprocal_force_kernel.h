@@ -144,9 +144,8 @@ class PMEReciprocalForceGpuKernel : public GpuKernel {
 
  protected:
   void InitSizeLists() override {
-    input_size_list_.push_back(sizeof(VECTOR));
     input_size_list_.push_back(atom_numbers * sizeof(UNSIGNED_INT_VECTOR));
-    input_size_list_.push_back(atom_numbers * sizeof(VECTOR));
+    input_size_list_.push_back(atom_numbers * sizeof(float));
 
     workspace_size_list_.push_back(atom_numbers * sizeof(UNSIGNED_INT_VECTOR));
     workspace_size_list_.push_back(atom_numbers * sizeof(VECTOR));
