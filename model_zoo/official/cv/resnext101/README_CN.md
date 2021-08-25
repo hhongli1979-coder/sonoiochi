@@ -2,7 +2,7 @@
 
 # 1 简述
 
-### 1.1 ResNeXt101说明
+## 1.1 ResNeXt101说明
 
 ResNeXt是一个简单、高度模块化的图像分类网络架构。ResNeXt的设计为统一的、多分支的架构，该架构仅需设置几个超参数。此策略提供了一个新维度，我们将其称为“基数”（转换集的大小），它是深度和宽度维度之外的一个重要因素。ResNeXt模型用一种平行堆叠相同与哦噗结构的blocks代替原来ResNet的三层卷积的block，在不明显增加参数数量级的情况下提升了模型的准确率，同时由于拓扑结构相同，超参数也减少了，便于模型移植。ResNeXt有不同的网络层数，常用的有50-layer、101-layer。
 
@@ -10,13 +10,13 @@ ResNeXt是一个简单、高度模块化的图像分类网络架构。ResNeXt的
 
 [论文](https://arxiv.org/abs/1611.05431)：  Xie S, Girshick R, Dollár, Piotr, et al. Aggregated Residual Transformations for Deep Neural Networks. 2016.
 
-### 1.2 模型架构
+## 1.2 模型架构
 
 ResNeXt整体网络架构如下：
 
 [链接](https://arxiv.org/abs/1611.05431)
 
-### 1.3 特性
+## 1.3 特性
 
 #### 1.3.1 混合精度
 
@@ -24,7 +24,7 @@ ResNeXt整体网络架构如下：
 
 以FP16算子为例，如果输入数据类型为FP32，MindSpore后台会自动降低精度来处理数据。用户可打开INFO日志，搜索“reduce precision”查看精度降低的算子。
 
-### 1.4 环境要求
+## 1.4 环境要求
 
 - 硬件（Ascend或GPU）
     - 准备Ascend或GPU处理器搭建硬件环境。
@@ -34,7 +34,7 @@ ResNeXt整体网络架构如下：
     - [MindSpore教程](https://www.mindspore.cn/tutorials/zh-CN/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/docs/api/zh-CN/master/index.html)
 
-### 1.5 脚本说明
+## 1.5 脚本说明
 
 **脚本及样例代码**(代码总目录resnext101)
 
@@ -53,44 +53,44 @@ resnext101
 │   ├── mxbase
 │   └── sdk
 │   │     ├── classification_task_metric.py  
-│   │     ├── main.py 
-│   │     ├── resnext101.pipeline 
-│   │     ├── run.sh 
+│   │     ├── main.py
+│   │     ├── resnext101.pipeline
+│   │     ├── run.sh
 ├── modelarts
 │     └── start_train.py    #modelarts上的启动文件
 ├── scripts
 │   ├── docker_start.sh
-│   ├── run_distribute_train.sh 			  # 启动Ascend分布式训练(8卡) 
-│   ├── run_distribute_train_for_gpu.sh       # 启动GPU分布式训练（8卡）
-│   ├── run_eval.sh                            # 启动Ascend评估
+│   ├── run_distribute_train.sh #启动Ascend分布式训练(8卡)
+│   ├── run_distribute_train_for_gpu.sh       #启动GPU分布式训练（8卡）
+│   ├── run_eval.sh                            #启动Ascend评估
 │   ├── run_infer_310.sh
-│   ├── run_standalone_train.sh               # 启动Ascend单机训练（单卡）
-│   └── run_standalone_train_for_gpu.sh       # 启动GPU单机训练（单卡） 
+│   ├── run_standalone_train.sh               #启动Ascend单机训练（单卡）
+│   └── run_standalone_train_for_gpu.sh       #启动GPU单机训练（单卡）
 ├── src
-│   ├── _pycache_ 
+│   ├── _pycache_
 │   ├── backbone
-│   │     ├── _pycache_   
+│   │     ├── _pycache_
 │   │     ├── _init_.py     #初始化
-│   │     └── resnet.py     # ResNeXt骨干网络,包括ResNet、ResNeXt50和ResNeXt101 
+│   │     └── resnet.py     # ResNeXt骨干网络,包括ResNet、ResNeXt50和ResNeXt101
 │   ├── model_utils
-│   │     ├── _pycache_   
-│   │     ├── config.py          # 参数配置
+│   │     ├── _pycache_
+│   │     ├── config.py          #参数配置
 │   │     ├── device_adapter.py  #设备配置
 │   │     ├── local_adapter.py   #本地设备配置
 │   │     └── moxing_adapter.py  #modelarts设备配置
-│   ├── utils 
+│   ├── utils
 │   │     ├── init.py   #初始化
-│   │     ├── auto_mixed_precision.py #混合精度   
+│   │     ├── auto_mixed_precision.py #混合精度
 │   │     ├── cunstom_op.py           #网络操作
 │   │     ├── logging.py              #打印日志
 │   │     ├── optimizers_init_.py     #获取参数
 │   │     ├── sampler.py              #分布式采样器
 │   │     └── var_init.py             #计算增益值
-│   ├── _init_ 
+│   ├── _init_
 │   ├── crossentropy.py           # ImageNet2012数据集的损失定义
-│   ├── dataset.py                # 数据预处理                  
+│   ├── dataset.py                # 数据预处理
 │   ├── head.py                   # 头文件
-│   ├── image_classification.py   # 图像分类网络架构，包括   
+│   ├── image_classification.py   # 图像分类网络架构，包括ResNext50和ResNeXt101
 │   └──lr_generator.py  # 生成每个步骤的学习率
 ├── creat_imagenet2012_label.py
 ├── default_config.yaml #参数配置文件
@@ -105,13 +105,8 @@ resnext101
 └── train.py                            # 训练模型代码
 
 ```
-
-
-
 # 2 训练
-
-### 2.1 数据集
-
+## 2.1 数据集
 使用的数据集：[ImageNet](http://www.image-net.org/)
 
 - 数据集大小：约125G, 共1000个类，包含120万张彩色图像
@@ -122,28 +117,20 @@ resnext101
 - 数据格式：RGB图像。
 
   - 注：数据在src/dataset.py中处理
-
-    
-
-### 2.2 训练过程
-
-
+  
+## 2.2 训练过程
 
 2.2.1**将源码上传至训练服务器任意目录（如：“/root/RMX/”）。**
-
-
 
 ```shell
 # 在环境上执行
 cd /root/RMX/resnext101
 ```
-
 2.2.2编译镜像
 
 ```shell
 docker build -t docker_image --build-arg FROM_IMAGE_NAME=base_image:tag .
 ```
-
 ***参数说明：***
 
 | 参数         | 说明                                                         |
@@ -155,17 +142,14 @@ docker build -t docker_image --build-arg FROM_IMAGE_NAME=base_image:tag .
 a. 首先我们要先看自己的裸机是x86架构还是arm架构,
 
 ```
-uname -a 
+uname -a
 ```
-
 b.我们根据上面的选择下载基础镜像的版本
 
 命令行实例
-
 ```
 docker build -t resnext101ms --build-arg FROM_IMAGE_NAME=ascendhub.huawei.com/public-ascendhub/ascend-mindspore-x86:21.0.1 .
 ```
-
 参数说明：
 
 最后的"."别忘记
@@ -177,9 +161,7 @@ docker build -t resnext101ms --build-arg FROM_IMAGE_NAME=ascendhub.huawei.com/pu
 ```shell
 bash scripts/docker_start.sh docker_image data_dir model_dir
 ```
-
 命令行实例
-
 ```shell
 bash scripts/docker_start.sh resnext101ms infer/data/images/imagenet /root/RMX/resnext101/
 ```
@@ -196,23 +178,19 @@ Ascend:
     bash run_standalone_train.sh DEVICE_ID DATA_PATH
 
 ```
-
 **参数说明：**
 
 RANK_TABLE_FILE的获取：
 
  (1)通过[hccl_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools)找到hccl_tools.py,将其复制在/root/RMX/resnext101/src中
 
- (2)命令行如下（在裸机上）：	
+ (2)命令行如下（在裸机上）：
 
 ```shell
 cd /root/RMX/resnext101/src
 python hccl_tools.py --device_num "[0,8)"
 ```
-
 经过这一步我们得到hccl_8p_01234567_182.138.104.162.json文件
-
-
 
 ```shell
 # Ascend分布式训练示例（在容器中，8卡）
@@ -266,10 +244,7 @@ bash scripts/run_eval.sh 0 infer/data/images/imagenet/val /root/RMX/resnext101/o
 2021-08-02 01:41:01,398:INFO:after allreduce eval: top5_correct=47211, tot=49920,acc=94.57%(TOP5)
 
 ```
-
-
-
-### 2.3 转换AIR模型
+## 2.3 转换AIR模型
 
 用法
 
@@ -286,35 +261,28 @@ python export.py --device_target Ascend --checkpoint_file_path /root/RMX/resnext
 结果生成resnext101.air的文件
 
 # 3 推理
-
-### 3.1 准备容器环境
-
+## 3.1 准备容器环境
 1. 推理数据准备
 
 （1）获取数据。
 
    请用户自行准备好数据集，例如我们以imagenet数据集为例。
-
    数据集的存储目录格式如下。
 
 ```
 |---- train
-	  |----xxxxxx.jpeg
+      |----xxxxxx.jpeg
 |---- train_label.txt
 |---- train_label.txt
 |---- val
       |----xxxxxx.jpeg
 |---- val_label.txt
 ```
-
-
-
 2. 将软件包上传至推理服务器任意目录（如”/root/REE“）
 
 ```
 cd root/REE/resnext101/infer
 ```
-
 3. 下载MindX SDK开发套件(mxManufacture)。
 
 - 下载路径：https://www.hiascend.com/software/mindx-sdk/sdk-detail
@@ -341,7 +309,6 @@ docker build -t infer_image --build-arg FROM_IMAGE_NAME=base_image:tag --build-a
 实例：
 docker build -t resnext101msarm_infer --build-arg FROM_IMAGE_NAME=ascendhub.huawei.com/public-ascendhub/ascend-infer-arm:21.0.1 --build-arg SDK_PKG=Ascend-mindxsdk-mxmanufacture_2.0.2_linux-aarch64.run .
 ```
-
 **说明：**最后的"."不要忘记
 
 5. 启动容器
@@ -367,9 +334,7 @@ bash docker_start_infer.sh infer_image model_dir data_dir
 bash infer/docker_start_infer.sh infer_image model_dir /data/imagnet_val
 ```
 
-
-
-### 3.2 模型转换
+## 3.2 模型转换
 
 进入到推理容器环境，具体操作见”准备容器环境“
 
@@ -459,22 +424,10 @@ atc --input_format=NCHW \
 --precision_mode=allow_fp32_to_fp16  \
 --op_select_implmode=high_precision
 ```
-
-
-
-**---结束**
-
-
-
-### 3.3 sdk推理
-
-
-
+---结束
+## 3.3 sdk推理
 **前提条件**：进入推理容器环境
-
-
-
-#### 推理过程
+### 推理过程
 
 1. 安装MindX SDK开发套件。
 
@@ -499,7 +452,6 @@ atc --input_format=NCHW \
   ```shell
   chmod +x Ascend-mindxsdk-mxmanufacture_{version}_linux-aarch64.run
   ```
-
   4、执行如下命令，校验套件包的一致性和完整性：
 
   ```shell
@@ -509,33 +461,30 @@ atc --input_format=NCHW \
   若显示如下信息，说明套件包满足一致性和完整性：
 
   ```
-  Verifying archive integrity...  100%   SHA256 checksums are OK. All good.    
+  Verifying archive integrity...  100%   SHA256 checksums are OK. All good.
   ```
 
   5、创建MindX SDK开发套件包的安装路径。
 
-  - ​		若用户想指定安装路径，需要先创建安装路径。以安装路径“/home/work/MindX_SDK”为例：
+  - 若用户想指定安装路径，需要先创建安装路径。以安装路径“/home/work/MindX_SDK”为例：
 
   ```shell
   mkdir -p /home/work/MindX_SDK
   ```
-
   - 若用户未指定安装路径，软件会默认安装到MindX SDK开发套件包所在的路径。
 
   6、安装MindX SDK开发套件包。
 
-  - ​	若用户指定了安装路径。以安装路径“/home/work/MindX_SDK”为例：
+  - 若用户指定了安装路径。以安装路径“/home/work/MindX_SDK”为例：
 
   ```shell
   ./Ascend-mindxsdk-mxmanufacture_{version}_linux-aarch64.run --install --install-path=/home/work/MindX_SDK
   ```
-
   - 若用户未指定安装路径：
 
   ```shell
   ./Ascend-mindxsdk-mxmanufacture_2.0.1_linux-aarch64.run --install
   ```
-
   ![image-20210803113503558](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210803113503558.png)
 
   ![image-20210803113544581](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210803113544581.png)***说明*：**MindX SDK安
@@ -563,8 +512,6 @@ atc --input_format=NCHW \
 4. 进入“/home/HwHiAiUser/mxManufacture/samples/mxManufacture/python/pipeline”目录。
 
    “modelPath”、“postProcessConfigPath”、"labelPath"和"postProcessLibPath"这三个参数需要修改
-
-**原版**
 
 ```shell
 {
@@ -647,8 +594,6 @@ atc --input_format=NCHW \
 
 根据实际情况修改main.py文件中的 **pipeline**、 **dir_name**和 ***res_dir_name***文件路径。
 
-
-
 ```shell
 # import StreamManagerApi.py
 from StreamManagerApi import *
@@ -686,7 +631,6 @@ if __name__ == '__main__':
         os.makedirs(res_dir_name)
     for file_name in file_list:
 ```
-
 6. 运行推理服务。
 
 进入“mxManufacture/samples/mxManufacture/python”目录，执行推理命令。
@@ -694,13 +638,10 @@ if __name__ == '__main__':
 ```shell
 bash run.sh /data/imagnet_val/imagenet/ resnext101_8p_result
 ```
-
 参数说明：
 
 - 参数1：验证集路径。注意在传参时验证集目录后需要加“/”。
 - 参数2：推理结果保存路径。
-
-
 
 ![image-20210804191648475](C:\Users\任美香\AppData\Roaming\Typora\typora-user-images\image-20210804191648475.png)
 
@@ -717,11 +658,7 @@ b. 执行run.sh脚本。
 ```
 bash run.sh /data/imagnet_val/imagenet/ resnext101_8p_result
 ```
-
 c. 在日志目录“/home/HwHiAiUser/mxManufacture/logs/”查看性能统计结果。
-
-
-
 d.进入“/mxManufacture/samples/mxManufacture/python”目录。
 
 1. 将软件包中classification_task_metric.py文件拷贝到该目录下。
@@ -730,7 +667,6 @@ d.进入“/mxManufacture/samples/mxManufacture/python”目录。
 ```
 python3.7 classification_task_metric.py resnext101_8p_result/ /data/imagnet_val/val_lable.txt ./ ./resnext101_8p_result.json
 ```
-
 参数说明：
 
 - 第一个参数（resnext101_npu_result/）：推理结果保存路径。
@@ -743,7 +679,6 @@ python3.7 classification_task_metric.py resnext101_8p_result/ /data/imagnet_val/
 ```shell
 cat result.json
 ```
-
 result.json示例如下：
 
 ```shell
@@ -781,13 +716,8 @@ result.json示例如下：
   ]
 }
 ```
-
-
-
-### 3.4 mxBase推理
-
-#### 推理过程
-
+## 3.4 mxBase推理
+### 推理过程
 mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的run包中。mxBase提供的API可查看mxVison的开发资料和头文件，本章将通过链接SO的方式进行编译。
 
 操作步骤：
@@ -810,7 +740,6 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
            return ret;
      }
    ```
-
    2.编译工程
 
    ```shell
@@ -818,16 +747,30 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
    doc2unix 'find . *.sh'
    bash build.sh
    ```
-
    3. 运行推理服务。
+      (1)建立保存结果的文件夹“result”
 
       ```shell
-      ./resnext101 image_path
+      mkdir result
       ```
-
-      参数说明：image_path 推理图片路径，如“../data/images/imagenet/”
-
       
+      (2)运行推理程序脚本
+      
+      ```shell
+      bash run.sh 
+      ```
+      run.sh中的内容
+      
+      ```shell
+      export LD_LIBRARY_PATH=${MX_SDK_HOME}/lib:${MX_SDK_HOME}/lib/modelpostprocessors:
+      ${MX_SDK_HOME}/opensource/lib:${MX_SDK_HOME}/opensource/lib64:/usr/local/
+      Ascend/ascend-toolkit/latest/acllib/lib64:${LD_LIBRARY_PATH}
+      echo $LD_LIBRARY_PATH
+      
+      ./resnext101  /data/imagenet_val/
+      ```
+      
+      参数说明：image_path 推理图片路径，如“../data/images/imagenet/”      
 
 # 4 在Modelarts上的应用
 
@@ -841,31 +784,29 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
 - 算法输出:
   - 训练生成的ckpt模型
 
-### 4.1 数据集准备
+## 4.1 数据集准备
 
 下载cifar10数据集用于modelarts上的模型训练，数据集目录为
 
 ```
 |-----train  #共10个类别
-	  |----0
-	  		 |----xxx.jpeg
-	  		 |----xxx.jpeg
-	  		 ......
-	  |----1
-	  |----2
-	  |----3
-	  .....
+      |----0
+           |----xxx.jpeg
+           |----xxx.jpeg
+           ......
+           |----1
+           |----2
+           |----3
+           .....
 |-----val    #共10个类别
-	  |----0
-	  |----1
-	  |----2
-	  |----3
-	  .....
+      |----0
+      |----1
+      |----2
+      |----3
+      .....
 ```
 
-
-
-### 4.2 训练过程
+## 4.2 训练过程
 
 4.2.1 先创建一个obs桶，如：”resnext01“
 
@@ -879,7 +820,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
 |-----code#存放ResNext101所有的代码，将模型的代码全部上传到这个文件夹
 |-----dataset   #存放数据集
 |-----logs      #用于存放训练日志
-|-----output    #用于存放训练模型.ckpt、冻结模型.air等 
+|-----output    #用于存放训练模型.ckpt、冻结模型.air等
 ```
 
 **说明：**
@@ -919,105 +860,3 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
 | 名称         | 训练作业的名称，也可自定义                                   |
 | 训练输入     | 点击”选择数据存储位置“按钮从你创建的obs桶中选择模型的训练数据 |
 | 训练输出     | 选择存放模型输出的目录，如obs桶中的output目录                |
-| 资源类型     | 选择Ascend                                                   |
-| 规格         | Ascend: 1*Ascend 910(32GB) \| ARM:24核96GB                   |
-| 作业日志路径 | 选择你创建的obs桶中的logs文件夹                              |
-
-点击"提交"按钮开始进入训练
-
-(3) 训练输出文件
-
-训练完成后的输出文件如下
-
-```
-训练输出目录
-  |- resnet-graph.meta
-  |- 0-5_136.ckpt
-  |- 0-10_136.ckpt
-  |- ...
-```
-
-### 4.3 迁移学习指导
-
-4.3.1 在obs桶中的output目录下创建一个文件夹pre_train，将预训练上传到obs该目录下
-
-```
-obs数据目录
-  |---- XXXX   #obs桶的名称
-       |----output
-            |----pre_train
-                 |----0-150_1251.ckpt
-```
-
-4.3.2 在Modelarts管理控制台，在左侧导航栏中选择"算法管理”创建算法，过程如上面已经讲过的训练过程，只是需要修改一些超参数
-
-class_nums，增加checkpoint_url和checkpoint_file_path两个参数
-
-参数设置如下：
-
-```
-num_classes = 10
-checkpoint_url="obs//resnext101/output/pre_train/" ##.ckpt文件在obs桶中的目录，
-checkpoint_file_path = /cache/checkpoint_path/xxx.ckpt
-```
-
-创建迁移学习算法
-
-4.3.3 按照上面讲的训练过程创建训练作业，进行迁移学习训练。
-
-### 4.4 冻结模型
-
-4.4.1先创建算法
-
-在Modelarts管理控制台，在左侧导航栏中选择"算法管理”创建算法，过程如上面已经讲过的训练过程，只是需要修改一些超参数
-
-class_nums，在创建算法的时候选择"export.py"启动文件，增加checkpoint_url和checkpoint_file_path两个参数
-
-参数设置如下：
-
-```
-checkpoint_url="obs//resnext101/output/pre_train/" ##.ckpt文件在obs桶中的目录，
-checkpoint_file_path = /cache/checkpoint_path/xxx.ckpt
-file_name=  ##导出冻结模型的文件名
-file_format=AIR ##导出模型的格式
-```
-
-4.4.2 创建训练作业
-
-- 选择训练输入、训练输出、资源类型、规格和作业日志，点击提交，查看输出模型（.air）和日志
-
-在输出模型的目录中找到冻结好的模型（.air）
-
-### 4.5 结束
-
-# 5 性能描述
-
-#### 5.1 训练性能
-
-| 参数          | ResNeXt101                                |
-| ------------- | ----------------------------------------- |
-| 资源          | Ascend 910                                |
-| MindSpore版本 | 1.2.0                                     |
-| 数据集        | ImageNet                                  |
-| 训练参数      | default_config.yaml                       |
-| 优化器        | Momentum                                  |
-| 损失函数      | Softmax交叉熵                             |
-| batch_size    | 1                                         |
-| 准确率        | acc=79.57%(TOP1)8卡                       |
-| 总时长        | 8.3小时 （8卡）                           |
-| 大小          | 388.48MB(ckpt)/171.95MB(air)/100.34MB(om) |
-
-
-
-#### 5.2 推理性能
-
-| 参数                | ResNeXt101                      |
-| ------------------- | --------------------------- |
-| 资源            | Ascend 310; OS Euler2.8     |
-| 上传日期        | 06/22/2021 (month/day/year) |
-| MindSpore版本   | 1.2.0                       |
-| 数据集             | ImageNet                    |
-| batch_size          | 1                           |
-| 输出             | 概率                    |
-| 准确率            | TOP1: 79.57%, TOP5: 94.58% |
-
