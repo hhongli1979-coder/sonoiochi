@@ -24,7 +24,7 @@ We take RDN as the basic network structure and Efficient Dense Block (RDB) as th
 
 ![block](image/esr_block.png)
 
-The proposed algorithm has two steps : network structure search and full training. In order to speed up the search, the model evaluation is usually acheived by means of fast training. Fully train on a large data set needs to be performed after we have the searched candidates.
+The proposed algorithm has two steps : network structure search and full training. In order to speed up the search, the model evaluation is usually achieved by means of fast training. Fully train on a large data set needs to be performed after we have the searched candidates.
 
 The following is an example of the searched:
 
