@@ -38,11 +38,12 @@ enum InitState { UnInit = 0, InitSuccess = 1, InitFailed = 2 };
 struct GpuInfo {
   GpuType type = OTHER;
 };
+class OpenCLRuntimeInnerWrapper;
 class OpenCLRuntimeWrapper;
 class OpenCLRuntime {
  public:
+  friend OpenCLRuntimeInnerWrapper;
   friend OpenCLRuntimeWrapper;
-
   ~OpenCLRuntime();
   OpenCLRuntime(const OpenCLRuntime &) = delete;
   OpenCLRuntime &operator=(const OpenCLRuntime &) = delete;
@@ -117,7 +118,7 @@ class OpenCLRuntime {
   std::vector<unsigned char> GetProgramBinary(const cl::Program &program);
   bool LoadSource(const std::string &program_name, const std::string &source);
   int BuildKernel(const cl::Kernel &kernel, const std::string &program_name, const std::string &kernel_name,
-                  const std::vector<std::string> &build_options_ext = {});
+                  const std::vector<std::string> &build_options_ext = {}, const bool is_builtin = true);
   int RunKernel(const cl::Kernel &kernel, const cl::NDRange &global, const cl::NDRange &local,
                 cl::CommandQueue *command_queue = nullptr, cl::Event *event = nullptr);
   int ReadOrWriteImage(void *buffer, void *data, bool is_read);
@@ -214,12 +215,12 @@ class OpenCLRuntime {
   const std::string cache_version_{"V0.1"};
 };
 
-class OpenCLRuntimeWrapper {
+class OpenCLRuntimeInnerWrapper {
  public:
-  OpenCLRuntimeWrapper() { ocl_runtime_ = OpenCLRuntime::GetInstance(); }
-  ~OpenCLRuntimeWrapper() { OpenCLRuntime::DeleteInstance(); }
-  OpenCLRuntimeWrapper(const OpenCLRuntimeWrapper &) = delete;
-  OpenCLRuntimeWrapper &operator=(const OpenCLRuntimeWrapper &) = delete;
+  OpenCLRuntimeInnerWrapper() { ocl_runtime_ = OpenCLRuntime::GetInstance(); }
+  ~OpenCLRuntimeInnerWrapper() { OpenCLRuntime::DeleteInstance(); }
+  OpenCLRuntimeInnerWrapper(const OpenCLRuntimeInnerWrapper &) = delete;
+  OpenCLRuntimeInnerWrapper &operator=(const OpenCLRuntimeInnerWrapper &) = delete;
   OpenCLRuntime *GetInstance() { return ocl_runtime_; }
 
  private:

@@ -135,7 +135,7 @@ int SparseToDenseOpenCLKernel::CheckSpecs() {
 }
 
 int SparseToDenseOpenCLKernel::SetConstArgs() {
-  auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime_wrapper = lite::opencl::OpenCLRuntimeInnerWrapper();
   GpuTensorInfo img_info(out_tensors_[0]);
   size_t dtype = enable_fp16_ ? sizeof(cl_half) : sizeof(cl_float);
   stride_w = img_info.RowPitch() / dtype;
