@@ -14,23 +14,16 @@
 # ============================================================================
 """Eval"""
 import os
-import time
 import datetime
-import glob
 import numpy as np
 import mindspore.nn as nn
-
-from mindspore import Tensor, context
-from mindspore.context import ParallelMode
-from mindspore.communication.management import init, get_rank, get_group_size, release
+from mindspore import context
+from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 
 from src.utils.logging import get_logger
-from src.utils.auto_mixed_precision import auto_mixed_precision
-from src.utils.var_init import load_pretrain_model
-from src.image_classification import get_network
 from src.dataset import classification_dataset
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
@@ -147,5 +140,6 @@ def test():
 
     import pdb;pdb.set_trace()
     print('class indexing', de_dataset.get_class_indexing())
-
-test()
+    
+if __name__ == '__main__':
+    test()

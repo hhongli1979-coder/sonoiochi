@@ -52,6 +52,6 @@ link_directories(${MXBASE_POST_LIB_DIR})
 
 add_executable(${TARGET} main_opencv.cpp Resnext101ClassifyOpencv.cpp)
 
-target_link_libraries(${TARGET} glog cpprest mxbase resnext101postprocess opencv_world stdc++fs)
+target_link_libraries(${TARGET} glog cpprest mxbase resnet50postprocess opencv_world stdc++fs)
 
 install(TARGETS ${TARGET} RUNTIME DESTINATION ${PROJECT_SOURCE_DIR}/)

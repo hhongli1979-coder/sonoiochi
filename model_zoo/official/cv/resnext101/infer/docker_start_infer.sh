@@ -37,7 +37,7 @@ function param_check() {
     fi
 
      if [ -z "${data_dir}" ]; then
-	echo "please input data_dir"
+		echo "please input data_dir"
         show_help
         exit 1
     fi

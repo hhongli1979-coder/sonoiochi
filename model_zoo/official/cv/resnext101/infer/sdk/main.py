@@ -15,19 +15,12 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 """
-import base64
 import datetime
-import heapq
 import json
 import os
 import sys
-import cv2
-import numpy as np
-
 from StreamManagerApi import StreamManagerApi
 from StreamManagerApi import MxDataInput
-from StreamManagerApi import RoiBoxVector
-from StreamManagerApi import RoiBox
 
 if __name__ == '__main__':
     # init stream manager
@@ -91,8 +84,7 @@ if __name__ == '__main__':
             with open(res_dir_name + "/" + file_name[:-5] + '.txt', 'w') as f_write:
                 f_write.write("")
             continue
-        res_vec = load_dict.get('MxpiClass')  
-       
+        res_vec = load_dict.get('MxpiClass')
         with open(res_dir_name + "/" + file_name[:-5] + '_1.txt', 'w') as f_write:
             res_list = [str(item.get("classId")) + " " for item in res_vec]
             f_write.writelines(res_list)
@@ -100,4 +92,3 @@ if __name__ == '__main__':
 
     # destroy streams
     stream_manager_api.DestroyAllStreams()
-
