@@ -302,6 +302,10 @@ void PSContext::set_fl_server_port(uint16_t fl_server_port) { fl_server_port_ = 
 
 uint16_t PSContext::fl_server_port() const { return fl_server_port_; }
 
+void PSContext::set_fl_server_ip(const std::string &fl_server_ip) { fl_server_ip_ = fl_server_ip; }
+
+std::string PSContext::fl_server_ip() const { return fl_server_ip_; }
+
 void PSContext::set_fl_client_enable(bool enabled) { fl_client_enable_ = enabled; }
 
 bool PSContext::fl_client_enable() { return fl_client_enable_; }

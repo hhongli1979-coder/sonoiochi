@@ -364,6 +364,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("scheduler_port", &PSContext::scheduler_port, "Get scheduler port.")
     .def("set_fl_server_port", &PSContext::set_fl_server_port, "Set federated learning server port.")
     .def("fl_server_port", &PSContext::fl_server_port, "Get federated learning server port.")
+    .def("set_fl_server_ip", &PSContext::set_fl_server_ip, "Set federated learning server ip.")
+    .def("fl_server_ip", &PSContext::fl_server_ip, "Get federated learning server ip.")
     .def("set_fl_client_enable", &PSContext::set_fl_client_enable, "Set federated learning client.")
     .def("fl_client_enable", &PSContext::fl_client_enable, "Get federated learning client.")
     .def("set_start_fl_job_threshold", &PSContext::set_start_fl_job_threshold,

@@ -116,6 +116,9 @@ class PSContext {
   void set_fl_server_port(uint16_t fl_server_port);
   uint16_t fl_server_port() const;
 
+  void set_fl_server_ip(const std::string &fl_server_ip);
+  std::string fl_server_ip() const;
+
   // Set true if this process is a federated learning worker in cross-silo scenario.
   void set_fl_client_enable(bool enabled);
   bool fl_client_enable();
@@ -201,6 +204,7 @@ class PSContext {
         server_mode_(""),
         resetter_round_(ResetterRound::kNoNeedToReset),
         fl_server_port_(6668),
+        fl_secrver_ip_(""),
         fl_client_enable_(false),
         fl_name_(""),
         start_fl_job_threshold_(0),
@@ -248,6 +252,9 @@ class PSContext {
 
   // Http port of federated learning server.
   uint16_t fl_server_port_;
+
+  // Http ip of federated learning server.
+  std::string fl_secrver_ip_;
 
   // Whether this process is the federated client. Used in cross-silo scenario of federated learning.
   bool fl_client_enable_;

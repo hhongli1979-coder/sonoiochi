@@ -54,6 +54,7 @@ _set_ps_context_func_map = {
     "scheduler_ip": ps_context().set_scheduler_ip,
     "scheduler_port": ps_context().set_scheduler_port,
     "fl_server_port": ps_context().set_fl_server_port,
+    "fl_server_ip": ps_context().set_fl_server_ip,
     "enable_fl_client": ps_context().set_fl_client_enable,
     "start_fl_job_threshold": ps_context().set_start_fl_job_threshold,
     "start_fl_job_time_window": ps_context().set_start_fl_job_time_window,
