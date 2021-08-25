@@ -16,7 +16,6 @@
 Data operations, will be used in train.py and eval.py
 """
 import numpy as np
-from src.config import config_gpu as cfg
 
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
@@ -31,29 +30,47 @@ class toBGR():
         return img
 
 
-def create_dataset(dataset_path, do_train, rank, group_size, repeat_num=1):
+def create_dataset(dataset_path, do_train, rank, group_size, repeat_num=1,
+                   num_parallel_workers=8, batch_size=128,
+                   drop_remainder=True, shuffle=True,
+                   cutout=False, cutout_length=56, normalize=False):
     """
     create a train or eval dataset
 
     Args:
         dataset_path(string): the path of dataset.
         do_train(bool): whether dataset is used for train or eval.
-        rank (int): The shard ID within num_shards (default=None).
-        group_size (int): Number of shards that the dataset should be divided into (default=None).
-        repeat_num(int): the repeat times of dataset. Default: 1.
+        rank(int): The shard ID within num_shards (default=None).
+        group_size(int): Number of shards that the dataset should be divided into (default=None).
+        repeat_num(int): the repeat times of dataset (Default:1).
+        num_parallel_workers(int): the number of parallel workers (Default:8).
+        batch_size(int): the batch size for dataset (Default:128).
+        drop_remainder(bool): whether to drop the remainder in dataset (Default:True).
+        shuffle(bool): whether to shuffle the dataset (Default:True).
+        cutout(bool): whether to cutout the data during trainning (Default:False).
+        cutout_length(int): the length to cutout data when cutout is True (Default:56).
+        normalize(bool): whether to normalize the data (Default:False).
 
     Returns:
         dataset
     """
-    if group_size == 1:
-        data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=cfg.work_nums, shuffle=True)
+    if group_size == 1  or not do_train:
+        data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=num_parallel_workers,
+                                         shuffle=shuffle)
+        print(dataset_path)
     else:
-        data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=cfg.work_nums, shuffle=True,
+        data_set = ds.ImageFolderDataset(dataset_path, num_parallel_workers=num_parallel_workers,
+                                         shuffle=shuffle,
                                          num_shards=group_size, shard_id=rank)
-    # define map operations
+        print(dataset_path, ' group_size = ', group_size, ' rank = ', rank)
+    # define transform operations
     if do_train:
         trans = [
             C.RandomCropDecodeResize(224),
+        ]
+        if cutout:
+            trans += [C.CutOut(length=cutout_length, num_patches=1)]
+        trans += [
             C.RandomHorizontalFlip(prob=0.5),
             C.RandomColorAdjust(brightness=0.4, contrast=0.4, saturation=0.4)
         ]
@@ -63,17 +80,25 @@ def create_dataset(dataset_path, do_train, rank, group_size, repeat_num=1):
             C.Resize(256),
             C.CenterCrop(224)
         ]
+
     trans += [
         toBGR(),
         C.Rescale(1.0 / 255.0, 0.0),
+    ]
+
+    if normalize:
+        trans += [C.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])]
+    trans += [
         C.HWC2CHW(),
         C2.TypeCast(mstype.float32)
     ]
 
     type_cast_op = C2.TypeCast(mstype.int32)
-    data_set = data_set.map(operations=trans, input_columns="image", num_parallel_workers=cfg.work_nums)
-    data_set = data_set.map(operations=type_cast_op, input_columns="label", num_parallel_workers=cfg.work_nums)
+    data_set = data_set.map(operations=trans, input_columns="image",
+                            num_parallel_workers=num_parallel_workers)
+    data_set = data_set.map(operations=type_cast_op, input_columns="label",
+                            num_parallel_workers=num_parallel_workers)
     # apply batch operations
-    data_set = data_set.batch(cfg.batch_size, drop_remainder=True)
+    data_set = data_set.batch(batch_size, drop_remainder=drop_remainder)
 
     return data_set
