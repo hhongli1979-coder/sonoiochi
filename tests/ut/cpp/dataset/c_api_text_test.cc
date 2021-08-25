@@ -14,22 +14,32 @@
  * limitations under the License.
  */
 #include <memory>
-#include <vector>
 #include <string>
+#include <typeinfo>
+#include <unordered_map>
+#include <vector>
+
 
 #include "common/common.h"
 #include "include/api/status.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/engine/datasetops/parallel_op.h"
 #include "minddata/dataset/include/dataset/config.h"
 #include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/iterator.h"
 #include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/text/vectors.h"
 #include "minddata/dataset/text/vocab.h"
+#include "minddata/dataset/util/status.h"
 
 using namespace mindspore::dataset;
 using mindspore::Status;
 using mindspore::dataset::ShuffleMode;
 using mindspore::dataset::Tensor;
+using mindspore::dataset::Vectors;
 using mindspore::dataset::Vocab;
+using MSTensorVec = std::vector<mindspore::MSTensor>;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
  protected:
@@ -3542,4 +3552,181 @@ TEST_F(MindDataTestPipeline, TestWhitespaceTokenizerSuccess1) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsSuccess1) {
+  // Test with only one parameter
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsSuccess1.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir);
+  std::vector<std::string> words = {"The", "no", ".", "OF", "to", "and", "None"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      0, 0, 0, 0, 0, 0,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      0.70853, 0.57088, -0.4716, 0.18048, 0.54449, 0.72603,
+      0.68047, -0.039263, 0.30186, -0.17792, 0.42962, 0.032246,
+      0.26818, 0.14346, -0.27877, 0.016257, 0.11384, 0.69923,
+      0, 0, 0, 0, 0, 0};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp, true);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsSuccess2) {
+  //  Test with two parameters
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsSuccess2.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t));
+  std::vector<std::string> words = {"the", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      0.70853, 0.57088, -0.4716, 0.18048, 0.54449, 0.72603,
+      0.68047, -0.039263, 0.30186, -0.17792, 0.42962, 0.032246,
+      0.26818, 0.14346, -0.27877, 0.016257, 0.11384, 0.69923,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsSuccess3) {
+  //  Test with three parameters
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsSuccess3.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  std::vector<std::string> words = {"the", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsSuccess4) {
+  //  Test with three parameters and Lookup lower_case_backup=True
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsSuccess4.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  std::vector<std::string> words = {"The", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      0.418, 0.24968, -0.41242, 0.1217, 0.34527, -0.04445718411,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp, true);
+  EXPECT_MSTENSOR_EQ(res, expected);
+}
+
+TEST_F(MindDataTestPipeline, TestVectorsSuccess5) {
+  //  Test with three parameters and Lookup lower_case_backup=False
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVectorsSuccess5.";
+  std::string vectors_dir = datasets_root_path_ + "/testVectors/words.txt";
+
+  int max_vectors = 3;
+  std::vector<double> unkLabels = {-1, -1, -1, -1, -1, -1};
+  TensorPtr tensor_temp;
+  Tensor::CreateFromVector(unkLabels, TensorShape({6}), &tensor_temp);
+  auto t = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(tensor_temp));
+
+  std::shared_ptr<Vectors> vectors = std::make_shared<Vectors>(vectors_dir,
+                                                               std::make_shared<mindspore::MSTensor>(t), max_vectors);
+  std::vector<std::string> words = {"The", "no", ".", "of", "to", "and", "none"};
+  std::vector<std::string> wordTemp;
+
+  std::vector<double> labels = {
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      0.15164, 0.30177, -0.16763, 0.17684, 0.31719, 0.33973,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1,
+      -1, -1, -1, -1, -1, -1};
+  TensorPtr expected_ptr;
+  dsize_t dim = 6;
+  std::vector<dsize_t> shape = {(dsize_t)words.size(), dim};
+  Tensor::CreateFromVector(labels, TensorShape(shape), &expected_ptr);
+  auto expected = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(expected_ptr));
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    wordTemp.push_back(words[i]);
+  }
+  mindspore::MSTensor res = vectors->Lookup(wordTemp, false);
+  EXPECT_MSTENSOR_EQ(res, expected);
 }
