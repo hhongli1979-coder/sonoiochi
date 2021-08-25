@@ -345,6 +345,9 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   func_graph_cache_[args_spec_list] = cloned_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
   engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);
+  if (this->bound_node() != nullptr) {
+    UpdateDebugInfo(cloned_func_graph, scope_, this->bound_node()->debug_info());
+  }
   return cloned_func_graph;
 }
 

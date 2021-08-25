@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "base/base.h"
+#include "ir/scope.h"
 #include "utils/trace_info.h"
 
 namespace mindspore {
@@ -181,7 +182,7 @@ class DebugInfo : public Base {
 
 class NodeDebugInfo : public DebugInfo {
  public:
-  NodeDebugInfo() {
+  NodeDebugInfo() : DebugInfo() {
     if (TraceManager::CurrentContextInfo() != nullptr) {
       auto context_info = TraceManager::CurrentContextInfo();
       py_func_belonged_ = context_info->func_name();
@@ -243,6 +244,8 @@ class GraphDebugInfo : public DebugInfo {
 };
 
 using GraphDebugInfoPtr = std::shared_ptr<GraphDebugInfo>;
+
+void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const DebugInfoPtr &debug_info);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_INFO_H_
