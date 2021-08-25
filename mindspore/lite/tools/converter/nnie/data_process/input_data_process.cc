@@ -129,12 +129,12 @@ int ReadImagePreprocess(std::vector<std::vector<std::vector<float>>> *batch_inpu
     } else if (input_shape[1] == kChannelNumOne) {
       image = cv::imread(image_real_path, cv::IMREAD_GRAYSCALE);
     } else {
-      std::cerr << "unspport mean channel num:" << channel_mean.size();
+      std::cerr << "unsupported mean channel num:" << channel_mean.size();
       return RET_ERROR;
     }
 
     cv::Mat temp;
-    cv::resize(image, temp, cv::Size(input_shape[2], input_shape[3]));
+    cv::resize(image, temp, cv::Size(input_shape[3], input_shape[2]));
     cv::Mat floatMat;
     std::vector<float> mean_val(input_shape[1], 0);
     if (mean_val.size() != channel_mean.size()) {

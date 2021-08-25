@@ -41,7 +41,7 @@
 #define ACCESS access
 #define RMDIR(a) rmdir((a))
 #endif
-
+static bool g_isFloatInput = false;
 namespace mindspore {
 namespace opt {
 namespace {
@@ -248,11 +248,13 @@ STATUS InputsDataGenerate(std::vector<std::vector<std::vector<float>>> *batch_in
     return RET_ERROR;
   }
   if (iter->second == std::to_string(SVP_BLOB_TYPE_S32)) {
+    g_isFloatInput = true;
     if (FloatInputsDataGenerate(image_list, input_shape, batch_inputs) != RET_OK) {
       MS_LOG(ERROR) << "Get Float InputData Fail.";
       return RET_ERROR;
     }
   } else {
+    g_isFloatInput = false;
     if (iter->second != std::to_string(SVP_BLOB_TYPE_U8) && iter->second != std::to_string(SVP_BLOB_TYPE_YUV420SP) &&
         iter->second != std::to_string(SVP_BLOB_TYPE_YUV422SP)) {
       MS_LOG(ERROR) << "image_type set error:" << iter->second;
@@ -386,8 +388,12 @@ STATUS GenerateInputData(const std::vector<std::vector<int>> &inputs_shape, int 
     for (size_t idx = 0; idx < batch_inputs.size(); idx++) {
       auto input_shape = inputs_shape.at(idx);
       auto src_data = batch_inputs.at(idx).at(time);
-      float *batch_input = new float[src_data.size()];
-      if (fmk == nnie::FmkType_CAFFE && input_shape.size() == nnie::kInputSizeFour &&
+      float *batch_input = new (std::nothrow) float[src_data.size()];
+      if (batch_input == nullptr) {
+        MS_LOG(ERROR) << "new float[] failed.";
+        return RET_ERROR;
+      }
+      if (g_isFloatInput && fmk == nnie::FmkType_CAFFE && input_shape.size() == nnie::kInputSizeFour &&
           nnie::NCHW2NHWC<float>(src_data.data(), batch_input, input_shape) != RET_OK) {
         MS_LOG(ERROR) << "generate input data failed from txt file.";
         return RET_ERROR;
@@ -562,6 +568,10 @@ STATUS GenerateCustomData(const std::map<std::string, std::vector<int>> &custom_
         fin.seekg(0, std::ios::end);
         auto size = fin.tellg();
         char *buf = new (std::nothrow) char[size];
+        if (buf == nullptr) {
+          MS_LOG(ERROR) << "new char[] failed.";
+          return RET_ERROR;
+        }
         fin.seekg(0, std::ios::beg);
         fin.read(buf, size);
         fin.close();
