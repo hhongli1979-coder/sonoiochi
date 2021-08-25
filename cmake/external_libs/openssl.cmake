@@ -11,7 +11,10 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     LIBS ssl crypto
     URL ${REQ_URL}
     MD5 ${MD5}
-    CONFIGURE_COMMAND ./config no-zlib no-shared)
+    CONFIGURE_COMMAND ./config no-zlib no-shared
+    PATCHES ${MS_TOP_DIR}/third_party/patch/openssl/CVE-2021-3711.patch
+    PATCHES ${MS_TOP_DIR}/third_party/patch/openssl/CVE-2021-3712.patch
+    )
   include_directories(${openssl_INC})
   add_library(mindspore::ssl ALIAS openssl::ssl)
   add_library(mindspore::crypto ALIAS openssl::crypto)
