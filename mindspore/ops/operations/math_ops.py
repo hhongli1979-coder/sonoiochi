@@ -5262,3 +5262,78 @@ class IndexAdd(PrimitiveWithInfer):
             if dim != axis:
                 validator.check('x dim %d' % dim, x_shape[dim], "y dim %d" % dim, y_shape[dim], Rel.EQ, self.name)
         return x_shape
+
+class JacobiLeftMultiply(PrimitiveWithInfer):
+    """
+    Define JacobiLeftMultiply operators
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize JacobiLeftMultiply"""
+
+    def infer_shape(self):
+        pass
+
+    def infer_dtype(self):
+        pass
+
+class JacobiRightMultiply(PrimitiveWithInfer):
+    """
+    Define JacobiRightMultiply operators
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize JacobiRightMultiply"""
+
+    def infer_shape(self):
+        pass
+
+    def infer_dtype(self):
+        pass
+
+class ListRightMultiply(PrimitiveWithInfer):
+    """
+    Define ListRightMultiply operators
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListRightMultiply"""
+
+    def infer_shape(self):
+        pass
+
+    def infer_dtype(self):
+        pass
+
+class ColumnSquare(PrimitiveWithInfer):
+    """
+    Define ColumnSquare operators
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ColumnSquare"""
+
+    def infer_shape(self):
+        pass
+
+    def infer_dtype(self):
+        pass
+
+class JacobiBlockJtJ(PrimitiveWithInfer):
+    """
+    Define JacobiBlockJtJ operators
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize JacobiBlockJtJ"""
+
+    def infer_shape(self):
+        pass
+
+    def infer_dtype(self):
+        pass

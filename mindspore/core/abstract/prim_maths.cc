@@ -332,6 +332,69 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 
+AbstractBasePtr InferImplJacobiLeftMultiply(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 4);
+  auto input_three = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+  MS_EXCEPTION_IF_NULL(input_three);
+  MS_EXCEPTION_IF_NULL(input_three->shape());
+  auto input_three_shape = input_three->shape()->shape();
+  auto output_shape = {input_three_shape[1], input_three_shape[3]};
+  TypePtr input_three_type = input_three->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(input_three_type, std::make_shared<Shape>(output_shape));
+}
+
+AbstractBasePtr InferImplJacobiRightMultiply(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                             const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto input_two = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(input_two);
+  MS_EXCEPTION_IF_NULL(input_two->shape());
+  auto input_two_shape = input_two->shape()->shape();
+  ShapeVector output_shape = {input_two_shape[1], input_two_shape[0]};
+  TypePtr input_two_type = input_two->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(input_two_type, std::make_shared<Shape>(output_shape));
+}
+
+AbstractBasePtr InferImplListRightMultiply(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto da = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(da);
+  MS_EXCEPTION_IF_NULL(da->shape());
+  auto da_shp = da->shape()->shape();
+  ShapeVector output_shape = {da_shp[0], da_shp[1]};
+  TypePtr da_type = da->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(da_type, std::make_shared<Shape>(output_shape));
+}
+
+AbstractBasePtr InferImplColumnSquare(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto da = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+  MS_EXCEPTION_IF_NULL(da);
+  MS_EXCEPTION_IF_NULL(da->shape());
+  auto output_shp = da->shape()->shape();
+  TypePtr output_type = da->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(output_type, std::make_shared<Shape>(output_shp));
+}
+
+AbstractBasePtr InferImplJacobiBlockJtJ(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto da = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+  MS_EXCEPTION_IF_NULL(da);
+  MS_EXCEPTION_IF_NULL(da->shape());
+  auto output_shp = da->shape()->shape();
+  TypePtr output_type = da->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(output_type, std::make_shared<Shape>(output_shp));
+}
+
 AbstractBasePtr InferImplBatchMatMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   constexpr auto kBatchMatMulInputNum = 2;

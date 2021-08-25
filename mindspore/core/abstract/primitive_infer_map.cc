@@ -86,6 +86,11 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Maths
     {prim::kPrimSquare, {InferImplSquare, nullptr, true}},
     {prim::kPrimMatMul, {InferImplMatMul, nullptr, true}},
+    {prim::kPrimJacobiLeftMultiply, {InferImplJacobiLeftMultiply, nullptr, true}},
+    {prim::kPrimJacobiRightMultiply, {InferImplJacobiRightMultiply, nullptr, true}},
+    {prim::kPrimListRightMultiply, {InferImplListRightMultiply, nullptr, true}},
+    {prim::kPrimColumnSquare, {InferImplColumnSquare, nullptr, true}},
+    {prim::kPrimJacobiBlockJtJ, {InferImplJacobiBlockJtJ, nullptr, true}},
     {prim::kPrimBatchMatMul, {InferImplBatchMatMul, nullptr, true}},
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, nullptr, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, nullptr, true}},
@@ -222,6 +227,11 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimDivNoNan, {InferImplDivNoNan, nullptr, true}},
     {prim::kPrimLinSpace, {InferImplLinSpace, nullptr, true}},
 
+    {prim::kPrimJacobiLeftMultiply, {InferImplJacobiLeftMultiply, nullptr, true}},
+    {prim::kPrimJacobiRightMultiply, {InferImplJacobiRightMultiply, nullptr, true}},
+    {prim::kPrimListRightMultiply, {InferImplListRightMultiply, nullptr, true}},
+    {prim::kPrimColumnSquare, {InferImplColumnSquare, nullptr, true}},
+    {prim::kPrimJacobiBlockJtJ, {InferImplJacobiBlockJtJ, nullptr, true}},
     {prim::kPrimLess, {InferImplLess, nullptr, true}},
     {prim::kPrimStack, {InferImplStack, nullptr, true}},
     {prim::kPrimPad, {InferImplPad, nullptr, true}},
