@@ -332,6 +332,19 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 
+AbstractBasePtr InferImplListRightMultiply(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto da = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(da);
+  MS_EXCEPTION_IF_NULL(da->shape());
+  auto da_shp = da->shape()->shape();
+  ShapeVector output_shape = {da_shp[0], da_shp[1]};
+  TypePtr da_type = da->element()->GetTypeTrack();
+  return std::make_shared<AbstractTensor>(da_type, std::make_shared<Shape>(output_shape));
+}
+
 AbstractBasePtr InferImplBatchMatMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   constexpr auto kBatchMatMulInputNum = 2;
