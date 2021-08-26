@@ -1,6 +1,6 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-image=mindspore/mindspore-gpu:1.2.0
+image=mindspore/mindspore-gpu:1.3.0
 models_path=${base}/trc/ops_test/models_train
 mindir_path=${base}/trc/ops_test/mindir
 docker run --user "$(id -u):$(id -g)" \
@@ -14,9 +14,9 @@ if [ "$?" != "0" ]; then
 fi
 
 if [ "$?" = "0" ]; then
-  lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-linux-x64
+  lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.3.0-linux-x64
   LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
-  ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-linux-x64/tools/converter/converter/converter_lite \
+  ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.3.0-linux-x64/tools/converter/converter/converter_lite \
    --fmk=MINDIR --trainModel=true --modelFile=${mindir_path}/$1_train.mindir --outputFile=${mindir_path}/$1_train.mindir
   # ${base}/trc/run_converter.sh ${mindir_path}/$1_train.mindir
 fi

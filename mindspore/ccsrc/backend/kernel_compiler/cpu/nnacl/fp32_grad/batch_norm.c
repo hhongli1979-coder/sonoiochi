@@ -19,7 +19,7 @@
 
 void var2Invar(float *save_var, int size, float eps) {
   for (int i = 0; i < size; i++) {
-    save_var[i] = 1.0f / sqrt(save_var[i] + eps);
+    save_var[i] = 1.0 / sqrt(save_var[i] + eps);
   }
 }
 
@@ -44,9 +44,9 @@ void backwardAll(const float *restrict in, const float *restrict yt, const float
     for (int c = 0; c < ch; c++) {
       // dx_2
       int ix = i * ch + c;
-      float x_hat = (in[ix] - mean[c]) * invar[c];
-      float dx_hat = yt[ix] * scale[c];
-      dx[ix] = 1.0f / N * (invar[c]) * (N * dx_hat - dxhat_sum[c] - x_hat * dxhathat_sum[c]);
+      double x_hat = (in[ix] - mean[c]) * invar[c];
+      double dx_hat = yt[ix] * scale[c];
+      dx[ix] =  (invar[c]) * (N * dx_hat - dxhat_sum[c] - x_hat * dxhathat_sum[c]) / N;
     }
   }
 }

@@ -74,8 +74,8 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
-   --layerCheckSum=false \
-   --timeProfiling=false \
+   --layerCheckSum=true \
+   --timeProfiling=true \
    --numThreads=${threads} \
    --inferenceFile=${inference} \
    --lossName=${loss_name}
@@ -86,7 +86,7 @@ enableFp16="false"
 save_inference=0
 inference=""
 
-loss_name="StridedSlice-op305"  # mini_yolo without batch
+#loss_name="StridedSlice-op305"  # mini_yolo without batch
 # loss_name="StridedSlice-op788,StridedSlice-op860,StridedSlice-op824"
 # loss_name=""
 model_name_suffix="train"

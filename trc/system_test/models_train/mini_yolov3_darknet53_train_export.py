@@ -13,7 +13,7 @@ sys.path.append(model_zoo_path + '/official/cv/yolov3_darknet53/')
 
 from mini_yolo import YOLOV3DarkNet53, TrainingWrapper, YoloWithLossCell
 
-image_from_dataset = False
+image_from_dataset = True
 
 if image_from_dataset:
     from src.yolo_dataset import create_yolo_dataset
@@ -59,43 +59,42 @@ else:
     batch_gt_box0=M.Tensor.reshape(batch_gt_box0, (3,50,4))
 
 net = YoloWithLossCell(n)
-optimizer = M.nn.Momentum(net.trainable_params(), 0.001, 0.9, use_nesterov=False)
+optimizer = M.nn.Momentum(net.trainable_params(),
+                          0.001, 0.9, use_nesterov=False)
 
 loss_scale_value = 1.0
-loss_scale = M.train.loss_scale_manager.FixedLossScaleManager(loss_scale_value, drop_overflow_update=False)
+loss_scale = M.train.loss_scale_manager.FixedLossScaleManager(
+    loss_scale_value, drop_overflow_update=False)
 
 # build_train_network replaces TrainWrap
 net = M.build_train_network(net, optimizer, loss_scale_manager=loss_scale,
-                                          level="O0", keep_batchnorm_fp32=True)
+                            level="O0", keep_batchnorm_fp32=True)
 
 print("export file")
-export(net, image, batch_y_true_0, batch_gt_box0, file_name="mini_yolov3_darknet53_train", file_format='MINDIR')
-if check_inf==True:
+net.set_train(True)
+export(net, image, batch_y_true_0, batch_gt_box0,
+       file_name="mini_yolov3_darknet53_train", file_format='MINDIR')
+if check_inf == True:
     export(n, image, file_name="mini_yolov3_darknet53_inf", file_format='MINDIR')
 # print("finish export")
-setupGradPrint(net)
+#setupGradPrint(net)
 
-n.set_train(False)
-y = n(image)
+z = net(image, batch_y_true_0, batch_gt_box0)
 
-n.set_train(True)
-for i in range(epoch_num):
-    z = net(image, batch_y_true_0, batch_gt_box0)
-
-n.set_train(False)
+net.set_train(False)
 y2 = n(image)
 # print("\ny2:",len(y2), len(y2[0]))
 
-print("y2[0]\n",y2[0].shape, y2[0].size)
-print("y2[1]\n",y2[1].shape, y2[1].size)
-print("y2[2]\n",y2[2].shape, y2[2].size)
-print("y2[3]\n",y2[3].shape, y2[3].size)
+print("y2[0]\n", y2[0].shape, y2[0].size)
+print("y2[1]\n", y2[1].shape, y2[1].size)
+print("y2[2]\n", y2[2].shape, y2[2].size)
+print("y2[3]\n", y2[3].shape, y2[3].size)
 
 # save inputs\outputs files
 name = "../train_io/mini_yolov3_darknet53"
 if image_from_dataset:
     saveT(batch_y_true_0, name + "_input1.bin")
-    saveT(image, name + "_input2.bin")
+    saveT(M.Tensor(image.asnumpy().transpose(0, 2, 3, 1)), name + "_input2.bin")
     saveT(batch_gt_box0, name + "_input3.bin")
 
 saveT(y2[1], name + "_output1.bin")

@@ -47,11 +47,31 @@ def _conv_bn_relu(in_channel,
                    padding=padding,
                    dilation=dilation,
                    pad_mode=pad_mode),
-        # nn.BatchNorm2d(out_channel, momentum=momentum, eps=eps),
+         nn.BatchNorm2d(out_channel, momentum=momentum, eps=eps),
          nn.LeakyReLU(alpha)]
     )
 
-
+def _conv_relu(in_channel,
+                  out_channel,
+                  ksize,
+                  stride=1,
+                  padding=0,
+                  dilation=1,
+                  alpha=0.1,
+                  momentum=0.9,
+                  eps=1e-5,
+                  pad_mode="same"):
+    """Get a conv2d batchnorm and relu layer"""
+    return nn.SequentialCell(
+        [nn.Conv2d(in_channel,
+                   out_channel,
+                   kernel_size=ksize,
+                   stride=stride,
+                   padding=padding,
+                   dilation=dilation,
+                   pad_mode=pad_mode),
+         nn.LeakyReLU(alpha)]
+    )
 class YoloBlock(nn.Cell):
     """
     YoloBlock for YOLOv3.
@@ -75,11 +95,11 @@ class YoloBlock(nn.Cell):
         self.conv0 = _conv_bn_relu(in_channels, out_chls, ksize=1)
         self.conv1 = _conv_bn_relu(out_chls, out_chls_2, ksize=3)
 
-        self.conv2 = _conv_bn_relu(out_chls_2, out_chls, ksize=1)
-        self.conv3 = _conv_bn_relu(out_chls, out_chls_2, ksize=3)
+        self.conv2 = _conv_relu(out_chls_2, out_chls, ksize=1)
+        self.conv3 = _conv_relu(out_chls, out_chls_2, ksize=3)
 
-        self.conv4 = _conv_bn_relu(out_chls_2, out_chls, ksize=1)
-        self.conv5 = _conv_bn_relu(out_chls, out_chls_2, ksize=3)
+        self.conv4 = _conv_relu(out_chls_2, out_chls, ksize=1)
+        self.conv5 = _conv_relu(out_chls, out_chls_2, ksize=3)
 
         self.conv6 = nn.Conv2d(out_chls_2, out_channels, kernel_size=1, stride=1, has_bias=True)
 
@@ -123,12 +143,12 @@ class YOLOv3(nn.Cell):
         self.backbone = backbone
         self.backblock0 = YoloBlock(backbone_shape[-1], out_chls=backbone_shape[-2], out_channels=out_channel)
 
-        self.conv1 = _conv_bn_relu(in_channel=backbone_shape[-2], out_channel=backbone_shape[-2]//2, ksize=1)
+        self.conv1 = _conv_relu(in_channel=backbone_shape[-2], out_channel=backbone_shape[-2]//2, ksize=1)
         self.backblock1 = YoloBlock(in_channels=backbone_shape[-2]+backbone_shape[-3],
                                     out_chls=backbone_shape[-3],
                                     out_channels=out_channel)
 
-        self.conv2 = _conv_bn_relu(in_channel=backbone_shape[-3], out_channel=backbone_shape[-3]//2, ksize=1)
+        self.conv2 = _conv_relu(in_channel=backbone_shape[-3], out_channel=backbone_shape[-3]//2, ksize=1)
         self.backblock2 = YoloBlock(in_channels=backbone_shape[-3]+backbone_shape[-4],
                                     out_chls=backbone_shape[-4],
                                     out_channels=out_channel)

@@ -1,7 +1,8 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
 #docker_image=mindspore_dev_pytorch:1.1.0
-docker_image=mindspore/mindspore-gpu:1.2.0
+#docker_image=mindspore/mindspore-gpu:1.2.0
+docker_image=mindspore_build:210712
 docker run -it --user $(id -u):$(id -g) \
 --env CLOUD_MODEL_ZOO=${base}/model_zoo \
 -w ${base} \
