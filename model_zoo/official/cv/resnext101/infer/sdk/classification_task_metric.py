@@ -157,7 +157,7 @@ if __name__ == '__main__':
         # the path to store the results json path
         result_json_path = sys.argv[3]
         # result json file name
-        json_file_name = sys.argv[4]
+        result_json_file_name = sys.argv[4]
     except IndexError:
         print("Please enter target file result folder | ground truth label file | result json file folder | "
               "result json file name, such as ./result val_label.txt . result.json")
@@ -174,5 +174,5 @@ if __name__ == '__main__':
 
     img_label_dict = cre_groundtruth_dict_fromtxt(annotation_file_path)
     create_visualization_statistical_result(folder_davinci_target,
-                                            result_json_path, json_file_name,
+                                            result_json_path, result_json_file_name,
                                             img_label_dict, topn=5)
