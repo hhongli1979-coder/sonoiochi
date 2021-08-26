@@ -1,5 +1,4 @@
 # coding=utf-8
-
 """
 Copyright 2020 Huawei Technologies Co., Ltd
 
@@ -32,7 +31,7 @@ if __name__ == '__main__':
 
     # create streams by pipeline config file
     with open("resnext101.pipeline", 'rb') as f:
-#    with open("pipeline.json", 'rb') as f:
+        #    with open("pipeline.json", 'rb') as f:
         pipelineStr = f.read()
     ret = stream_manager_api.CreateMultipleStreams(pipelineStr)
 
@@ -52,17 +51,18 @@ if __name__ == '__main__':
     #for file_name in file_list[:1000]:
     for file_name in file_list:
         file_path = os.path.join(dir_name, file_name)
-        if not (file_name.lower().endswith(".jpg") or file_name.lower().endswith(".jpeg")):
+        if not (file_name.lower().endswith(".jpg")
+                or file_name.lower().endswith(".jpeg")):
             continue
 
         with open(file_path, 'rb') as f:
             data_input.data = f.read()
 
-
         empty_data = []
         stream_name = b'im_resnet50'
         in_plugin_id = 0
-        unique_id = stream_manager_api.SendData(stream_name, in_plugin_id, data_input)
+        unique_id = stream_manager_api.SendData(stream_name, in_plugin_id,
+                                                data_input)
         if unique_id < 0:
             print("Failed to send data to stream.")
             exit()
@@ -72,8 +72,8 @@ if __name__ == '__main__':
         end_time = datetime.datetime.now()
         print('sdk run time: {}'.format((end_time - start_time).microseconds))
         if infer_result.errorCode != 0:
-            print("GetResultWithUniqueId error. errorCode=%d, errorMsg=%s" % (
-                infer_result.errorCode, infer_result.data.decode()))
+            print("GetResultWithUniqueId error. errorCode=%d, errorMsg=%s" %
+                  (infer_result.errorCode, infer_result.data.decode()))
             exit()
 
         # print the infer result
@@ -81,11 +81,13 @@ if __name__ == '__main__':
         print("process img: {}, infer result: {}".format(file_name, infer_res))
         load_dict = json.loads(infer_result.data.decode())
         if load_dict.get('MxpiClass') is None:
-            with open(res_dir_name + "/" + file_name[:-5] + '.txt', 'w') as f_write:
+            with open(res_dir_name + "/" + file_name[:-5] + '.txt',
+                      'w') as f_write:
                 f_write.write("")
             continue
         res_vec = load_dict.get('MxpiClass')
-        with open(res_dir_name + "/" + file_name[:-5] + '_1.txt', 'w') as f_write:
+        with open(res_dir_name + "/" + file_name[:-5] + '_1.txt',
+                  'w') as f_write:
             res_list = [str(item.get("classId")) + " " for item in res_vec]
             f_write.writelines(res_list)
             f_write.write('\n')
