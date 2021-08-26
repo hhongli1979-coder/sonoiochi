@@ -13,7 +13,6 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-import pytest
 import mindspore.dataset.text as text
 from mindspore import Tensor
 
@@ -80,24 +79,24 @@ def test_from_not_exist_file():
     myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
     myMaxVectors = 5
     try:
-        vector = text.Vectors(PRE_TRAINING_NOT_EXIST_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
-    except Exception as e:
+        text.Vectors(PRE_TRAINING_NOT_EXIST_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
+    except FileNotFoundError as e:
         assert str(e) == "Sorry, the file does not exist."
 
 def test_with_wrong_max_vectors():
     myUnk = Tensor(np.array([-1, -1, -1, -1, -1]))
     myMaxVectors = -1
     try:
-        vector = text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
-    except Exception as e:
+        text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
+    except ValueError as e:
         assert str(e) == "max_vectors cannot be less than or equal to zero."
 
 def test_with_not_wrong_unknowninit():
     myUnk = Tensor(np.array([-1, -1, -1, -1]))
     myMaxVectors = 5
     try:
-        vector = text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
-    except Exception as e:
+        text.Vectors(PRE_TRAINING_WORD_VECTORS_FILE, unknown_init=myUnk, max_vectors=myMaxVectors)
+    except TypeError as e:
         assert str(e) == "The count of `unknown_init`s element is different with word vector."
 
 if __name__ == '__main__':
