@@ -16,13 +16,13 @@
 
 #include "Resnext101ClassifyOpencv.h"
 #include "MxBase/Log/Log.h"
-#include "dirent.h"
+#include <dirent.h>
 
 namespace {
 const uint32_t CLASS_NUM = 1000;
 }  // namespace
 
-APP_ERROR ScanImages(const std::string &path, std::vector<std::string> &imgFiles) {
+APP_ERROR ScanImages(const std::string &path, const std::vector<std::string> &imgFiles) {
   DIR *dirPtr = opendir(path.c_str());
   if (dirPtr == nullptr) {
     LogError << "opendir failed. dir:" << path;

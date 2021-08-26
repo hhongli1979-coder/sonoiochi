@@ -116,7 +116,7 @@ resnext101
    - 训练集：120G，120万张图像
    - 测试集：5G，5万张图像
 
-  (2)数据格式：RGB图像。 
+  (2)数据格式：RGB图像。
    - 注：数据在src/dataset.py中处理
 
 ## 2.2 训练过程
@@ -288,7 +288,7 @@ python export.py --device_target Ascend --checkpoint_file_path /root/RMX/resnext
 请用户自行准备好图片数据集，包含训练集和验证集两部分（训练集10个类别，验证集10个类别），目录参考：
 ├── cifar10
 │    ├──train      ##共有10个类别，目录从0到9
-│    │    ├──0   
+│    │    ├──0
 │    │          ├──xxx.jpeg
 │    │          ├──xxx.jpeg
 │    │          ├──xxx.jpeg
@@ -308,10 +308,10 @@ python export.py --device_target Ascend --checkpoint_file_path /root/RMX/resnext
 加载预训练模型，train.py中加载预训练模型的代码如下所示。
 
 ```python
-# network    
-config.logger.important_info('start create network')    
-# get network and init    
-network = get_network(network=config.network,  num_classes=config.num_classes, platform=config.device_target)     
+# network
+config.logger.important_info('start create network')
+# get network and init
+network = get_network(network=config.network,  num_classes=config.num_classes, platform=config.device_target)
 load_pretrain_model(config.checkpoint_file_path, network, config)##加载预训练模型
 
 ```
@@ -327,7 +327,7 @@ device_target: "Ascend"
 checkpoint_file_path: "xx/xxxxxx.ckpt"  ##迁移学习预训练模型.ckpt文件
 Training optionsimage_size: [224,224]
 num_classes: 10   ##迁移学习类别数
-batch_size: 1 
+batch_size: 1
 lr: 0.4
 lr_scheduler: "cosine_annealing"
 lr_epochs: [30,60,90,120]
@@ -335,20 +335,20 @@ lr_gamma: 0.1
 eta_min: 0
 T_max: 150
 max_epoch: 150
-warmup_epochs: 1 
+warmup_epochs: 1
 weight_decay: 0.0001
 momentum: 0.9
 is_dynamic_loss_scale: 0
 loss_scale: 1024
 label_smooth: 1
 label_smooth_factor: 0.1
-per_batch_size: 128 
+per_batch_size: 128
 ckpt_interval: 5
 ckpt_save_max: 5
 is_save_on_master: 1
 rank_save_ckpt_flag: 0
 outputs_dir: ""
-log_path: "./output_log" 
+log_path: "./output_log"
 ```
 
 2.3.3 迁移学习训练如下：
@@ -356,7 +356,7 @@ log_path: "./output_log"
 ```shell
 Ascend:
     # Ascend单机迁移学习示例
-    bash run_distribute_train.sh [DEVICE_ID] [DATA_PATH] [CHECKPOINT_FILE_PATH]    
+    bash run_distribute_train.sh [DEVICE_ID] [DATA_PATH] [CHECKPOINT_FILE_PATH]
     # Ascend分布式迁移学习示例（8卡）
     bash run_standalone_train.sh [RANK_TABLE_FILE] [DATA_PATH] [CHECKPOINT_FILE_PATH]
 ```
@@ -375,7 +375,7 @@ Ascend:
 # Ascend单机迁移学习示例
 bash scripts/run_standalone_train.sh 0 /dataset/cifar10/train LOG0/output/2021-07-31_time_08_27_42/ckpt_0/0-150_1251.ckpt
 # Ascend分布式迁移学习示例（8卡）
-bash scripts/run_distribute_train.sh hccl_8p_01234567_127.0.0.1.json 
+bash scripts/run_distribute_train.sh hccl_8p_01234567_127.0.0.1.json
 LOG0/output/2021-07-31_time_08_27_42/ckpt_0/0-150_1251.ckpt
 ```
 
@@ -552,7 +552,7 @@ atc --input_format=NCHW \
 --op_select_implmode=high_precision
 ```
 
----结束 
+---结束
 
 ## 3.3 sdk推理
 
@@ -598,13 +598,13 @@ atc --input_format=NCHW \
 
   (5)、创建MindX SDK开发套件包的安装路径。
 
-  - 若用户想指定安装路径，需要先创建安装路径。以安装路径“/home/work/MindX_SDK”为例：
+  若用户想指定安装路径，需要先创建安装路径。以安装路径“/home/work/MindX_SDK”为例：
 
   ```shell
   mkdir -p /home/work/MindX_SDK
   ```
 
-  - 若用户未指定安装路径，软件会默认安装到MindX SDK开发套件包所在的路径。
+  若用户未指定安装路径，软件会默认安装到MindX SDK开发套件包所在的路径。
 
   (6)、安装MindX SDK开发套件包。
 
@@ -896,7 +896,7 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
    (2). 运行推理程序脚本
 
 ```shell
- bash run.sh 
+ bash run.sh
 ```
 
   run.sh中的内容
@@ -907,7 +907,6 @@ mxBase是MindX SDK中的一个组件，其头文件和SO均集成在mxVison的ru
   ${MX_SDK_HOME}/opensource/lib:${MX_SDK_HOME}/opensource/lib64:/usr/local/
   Ascend/ascend-toolkit/latest/acllib/lib64:${LD_LIBRARY_PATH}
   echo $LD_LIBRARY_PATH
-  
   ./resnext101  /data/imagenet_val/
 ```
 
@@ -1035,12 +1034,12 @@ python3.7 classification_task_metric.py result/ /data/imagnet_val/val_lable.txt 
 ## 4.4 迁移学习
 
   (1)、数据集准备
-  请参见“训练 > 迁移学习指导”，准备训练所需数据集，将其和标签文件上传至对应OBS桶中。 
+  请参见“训练 > 迁移学习指导”，准备训练所需数据集，将其和标签文件上传至对应OBS桶中。
 
   (2)、在modelarts界面上设置参数如下：
 
 ```python
-checkpoint_file_path=/cache/checkpoint_path/xxx.ckpt        
+checkpoint_file_path=/cache/checkpoint_path/xxx.ckpt
 checkpoint_url设置为在obs中ckpt文件的目录   如：obs://resnext101ms-rmx/output/2021-08-16_time_11_30_14/ckpt_0/
 在modelarts的界面上设置代码的路径 "/path/ResNeXt"。
 在modelarts的界面上设置模型的启动文件 "train.py" 。
@@ -1061,7 +1060,7 @@ checkpoint_url设置为在obs中ckpt文件的目录   如：obs://resnext101ms-r
   (2)、 在modelarts界面上设置参数如下
 
 ```python
-checkpoint_file_path=/cache/checkpoint_path/xxx.ckpt        
+checkpoint_file_path=/cache/checkpoint_path/xxx.ckpt
 checkpoint_url设置为在obs中ckpt文件的目录   如：obs://resnext101ms-rmx/output/2021-08-16_time_11_30_14/ckpt_0/
 file_format设置为AIR
 在modelarts的界面上设置代码的路径 "/path/ResNeXt"。
