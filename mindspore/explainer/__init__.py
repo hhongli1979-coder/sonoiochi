@@ -15,5 +15,8 @@
 """Provides explanation runner high-level APIs."""
 
 from ._image_classification_runner import ImageClassificationRunner
+from ._utils import DeprecatedError
 
 __all__ = ['ImageClassificationRunner']
+
+raise DeprecatedError()

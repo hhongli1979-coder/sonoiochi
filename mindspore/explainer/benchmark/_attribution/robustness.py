@@ -22,12 +22,16 @@ from mindspore.train._utils import check_value_type
 from mindspore import log
 from .metric import LabelSensitiveMetric
 from ...explanation._attribution._perturbation.replacement import RandomPerturb
+from ..._utils import DeprecatedError
 
 
 class Robustness(LabelSensitiveMetric):
     """
     Robustness perturbs the inputs by adding random noise and choose the maximum sensitivity as evaluation score from
     the perturbations.
+
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
 
     Args:
         num_labels (int): Number of classes in the dataset.
@@ -37,6 +41,7 @@ class Robustness(LabelSensitiveMetric):
             as when combining this function with network, the final output is the probability of the input.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument type problem.
 
     Supported Platforms:
@@ -50,6 +55,7 @@ class Robustness(LabelSensitiveMetric):
         self._num_perturbations = 10  # number of perturbations used in evaluation
         self._threshold = 0.1  # threshold to generate perturbation
         self._activation_fn = activation_fn
+        raise DeprecatedError()
 
     def evaluate(self, explainer, inputs, targets, saliency=None):
         """

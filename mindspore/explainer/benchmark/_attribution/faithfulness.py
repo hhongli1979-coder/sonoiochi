@@ -22,7 +22,7 @@ import mindspore as ms
 from mindspore import log, nn
 from mindspore.train._utils import check_value_type
 from .metric import LabelSensitiveMetric
-from ..._utils import calc_auc, format_tensor_to_ndarray
+from ..._utils import calc_auc, DeprecatedError, format_tensor_to_ndarray
 from ...explanation._attribution import Attribution as _Attribution
 from ...explanation._attribution._perturbation.replacement import Constant, GaussianBlur
 from ...explanation._attribution._perturbation.ablation import AblationWithSaliency
@@ -361,6 +361,9 @@ class Faithfulness(LabelSensitiveMetric):
 
     For all the three metrics, higher value indicates better faithfulness.
 
+    .. warning:
+        mindspore.explainer is deprecated, please use MindSpore XAI instead: https://gitee.com/mindspore/xai .
+
     Args:
         num_labels (int): Number of labels.
         activation_fn (Cell): The activation layer that transforms logits to prediction probabilities. For
@@ -372,6 +375,7 @@ class Faithfulness(LabelSensitiveMetric):
             Default: 'NaiveFaithfulness'.
 
     Raises:
+        DeprecatedError: Be raised due to deprecation.
         TypeError: Be raised for any argument type problem.
 
     Supported Platforms:
@@ -397,6 +401,7 @@ class Faithfulness(LabelSensitiveMetric):
                     perturb_method=perturb_method,
                     base_value=base_value
                 )
+        raise DeprecatedError()
 
     def evaluate(self, explainer, inputs, targets, saliency=None):
         """

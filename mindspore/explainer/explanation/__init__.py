@@ -19,6 +19,7 @@ from ._attribution._backprop.gradcam import GradCAM
 from ._attribution._backprop.modified_relu import Deconvolution, GuidedBackprop
 from ._attribution._perturbation.occlusion import Occlusion
 from ._attribution._perturbation.rise import RISE
+from .._utils import DeprecatedError
 
 __all__ = [
     'Gradient',
@@ -28,3 +29,5 @@ __all__ = [
     'Occlusion',
     'RISE',
 ]
+
+raise DeprecatedError()
