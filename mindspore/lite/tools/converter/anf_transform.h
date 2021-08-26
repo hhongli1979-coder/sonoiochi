@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 #include <set>
+#include "tools/converter/sparsifier/sparsifier.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/storage.h"
@@ -39,6 +40,8 @@ class AnfTransform {
  private:
   std::unique_ptr<quant::Quantizer> m_quantizer_ = nullptr;
 
+  std::unique_ptr<sparsify::Sparsifier> m_sparsifier_ = nullptr;
+
   FuncGraphPtr TransformFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
 
   static int RunFusionPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
@@ -50,6 +53,10 @@ class AnfTransform {
   static int RunConstFoldPass(const FuncGraphPtr &olde_graph, const converter::Flags *config);
 
   static int RunParallelPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  STATUS DoSparsify(const FuncGraphPtr &old_graph, const converter::Flags *config);
+
+  STATUS DoSingleGraphSparsify(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
   int DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
 

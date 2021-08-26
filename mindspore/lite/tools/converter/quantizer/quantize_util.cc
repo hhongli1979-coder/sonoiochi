@@ -42,7 +42,7 @@
 #include "ops/split.h"
 #include "ops/transpose.h"
 #include "tools/converter/ops/ops_def.h"
-//#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"

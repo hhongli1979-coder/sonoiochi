@@ -70,6 +70,12 @@ enum QuantType: int {
     QUANT_ALL
 }
 
+enum SparsifyType: int {
+    SPARSIFY_NONE,
+    TraingAware,
+    PostTraining
+}
+
 table Primitive {
     value: PrimitiveType;
 }

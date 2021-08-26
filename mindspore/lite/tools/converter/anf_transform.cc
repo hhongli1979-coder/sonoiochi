@@ -59,6 +59,7 @@
 #include "tools/optimizer/graph/split_one_pass.h"
 #include "tools/optimizer/graph/decrease_transpose_algo.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
+#include "tools/converter/sparsifier/post_training_sparsifier.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/optimizer/parallel/split_strategy.h"
@@ -265,6 +266,41 @@ void AnfTransform::GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGr
   }
 }
 
+int AnfTransform::DoSingleGraphSparsify(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  // quant
+  if (config->sparsifyType == schema::SparsifyType_PostTraining) {
+    this->m_sparsifier_ = std::make_unique<sparsify::PostTrainingSparsifier>(old_graph, config->configFile);
+    if (m_sparsifier_ == nullptr) {
+      MS_LOG(ERROR) << "New PostTrainingQuantizer failed";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
+      return RET_ERROR;
+    }
+  }
+  if (m_sparsifier_ != nullptr) {
+    m_sparsifier_->flags = *config;
+    auto status = m_sparsifier_->DoSparsify(old_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Quant failed " << status;
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+int AnfTransform::DoSparsify(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  std::set<FuncGraphPtr> all_func_graphs{};
+  GetFuncGraphs(old_graph, &all_func_graphs);
+  for (auto &item : all_func_graphs) {
+    auto status = DoSingleGraphSparsify(item, config);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do Quantize failed.";
+      return status;
+    }
+  }
+  return RET_OK;
+}
+
 int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // quant
   if (config->quantType == schema::QuantType_PostTraining) {
@@ -374,6 +410,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
   status = RunParallelPass(old_graph, config);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run convert pass failed.";
+    return nullptr;
+  }
+
+  status = DoSparsify(old_graph, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do Quantize failed.";
     return nullptr;
   }
 

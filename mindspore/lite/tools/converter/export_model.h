@@ -18,10 +18,13 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_EXPORT_MODEL_H
 
 #include "tools/converter/converter_flags.h"
+#include "ir/func_graph.h"
 
 namespace mindspore {
 namespace lite {
 void ExportModelInit(lite::converter::Flags *flag);
+
+FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph);
 }  // namespace lite
 }  // namespace mindspore
 
