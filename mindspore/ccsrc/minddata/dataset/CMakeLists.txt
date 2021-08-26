@@ -279,6 +279,11 @@ else()
 endif()
 
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
+                                          mindspore::avcodec
+                                          mindspore::avformat
+                                          mindspore::avutil
+                                          mindspore::swresample
+                                          mindspore::swscale
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
                                           mindspore::sentencepiece_train ${ICU_LIB})
 if(ENABLE_GPUQUE)

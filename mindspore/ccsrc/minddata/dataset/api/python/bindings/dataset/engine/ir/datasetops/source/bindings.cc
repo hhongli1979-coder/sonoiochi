@@ -34,6 +34,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/libri_speech_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
@@ -207,6 +208,16 @@ PYBIND_REGISTER(MindDataNode, 2, ([](const py::module *m) {
                       minddata->SetSampleBytes(&sample_bytes);
                       THROW_IF_ERROR(minddata->ValidateParams());
                       return minddata;
+                    }));
+                }));
+
+PYBIND_REGISTER(LibriSpeechNode, 2, ([](const py::module *m) {
+                  (void)py::class_<LibriSpeechNode, DatasetNode, std::shared_ptr<LibriSpeechNode>>(*m, "LibriSpeechNode",
+                                                                                       "to create an LibriSpeechNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto librispeech = std::make_shared<LibriSpeechNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(librispeech->ValidateParams());
+                      return librispeech;
                     }));
                 }));
 
